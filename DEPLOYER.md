@@ -691,6 +691,30 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
    - Each question in the demo spends 1 question of the Daily question cap. If the owner plans a
      rehearsal and a talk on the same UTC day, tell the owner the cap value.
 
+10. **The full Evaluation run with the AgentCore judges.** Do this check after check 8 approved the company set, in
+    mode `none` only (in mode `secret-header` the runner gets 403; report that this run remains open). This is the
+    first run that goes from the question to the judged score: the judges were proven against AWS only on fixture
+    data. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
+    Each case uses 1 question of the Daily question cap, and each answered case makes 4 `Evaluate` calls to
+    AgentCore. The question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done,
+    `logs:FilterLogEvents` on `/rag/audit-retrieval` and `bedrock-agentcore:Evaluate`. Check the remaining cap
+    first, as in check 8, step 5.
+    1. Run the cases against the API, then score the observations with the judges.
+
+       ```bash
+       RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
+         pnpm run eval:live
+       pnpm run eval:score --observations judged-run.json --judge agentcore
+       ```
+
+    2. Report to the owner the full output, the per-category scores (faithfulness, correctness and relevance next to
+       citation recall and refusal correctness) and the exit code of `eval:score`. The owner sets the pass marks.
+    - Worked when: `eval:score` prints 1 line per case and 1 line per category, with the judge scores, and exits
+      with 0 (every category with a pass mark meets it) or 1 (a category is below its pass mark; report it).
+    - Exit code 2 is inconclusive: a case has no answer or no judge verdict, a file cannot be read, or a usage error.
+      The output names what was not measured. Report it; do not run again before the owner decides, because a
+      run spends the cap again.
+
 Optional, mode `none` only: the Bruno collection, by `bruno/README.md`, "Against
 production".
 
@@ -768,6 +792,42 @@ actions this guide lists. Stop and report when anything else would need to chang
 
 Report: the section and step number, the exact command, and its full output. Do not guess. Do not
 work around a refusal.
+
+---
+
+## 9. After go-live: review the Non-answer check
+
+The Non-answer check is the model call that reads an answer after the grounding check and refuses it when the answer
+only says that the documents hold no answer. The owner kept it and wants to see its use after 1 month of real use,
+then decides whether to reopen the decision (D-298). You count its calls and its refusals and report the numbers.
+The owner decides; do not judge the numbers.
+
+1. Ask the owner for the go-live date, the day Users got access. Do the count 1 month after it. The log group
+   `/rag/audit-retrieval` keeps records for 1 month, so do not wait longer than that.
+2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` (eu-west-1), with the time range
+   from the go-live date to now.
+
+   ```
+   filter outcome = 'answered' or (outcome = 'refused' and @message like /"type":"non-answer-check"/)
+   | fields strcontains(@message, '"type":"non-answer-check"') as refusedByCheck
+   | stats count(*) as checkCalls, sum(refusedByCheck) as checkRefusals
+   ```
+
+3. Report to the owner the 2 numbers, `checkCalls` and `checkRefusals`, and the time range.
+   - Worked when: the query returns 1 row with both numbers.
+   - The check runs on every answered record and on every record it refused, so those 2 together are its calls.
+     A record it refused has a step of `"type":"non-answer-check"` in the field `steps`. An answered record whose
+     check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call; the
+     pattern above does not count it as a refusal.
+   - The result holds counts only, no question text.
+   - A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes
+     the counts: report the range you used.
+   - [VERIFY] The query has not run against a deployed log group. If it returns an error or a row of 0, report the
+     exact output and stop.
+
+The fields come from the audit record (`outcome`, `steps`) and the step type written by the check. The saved query
+"RAG unanswered questions (run for 7 days)" uses the same match on `"type":"non-answer-check"`
+(see "Weekly report" in [docs/RUNBOOK.md][runbook]).
 
 <!-- Link targets for the reference-style links above. The docs site (docs/deployer-guide.md) redefines them from docs/. -->
 [dev-guide]: docs/deploy-dev-from-a-laptop.md
