@@ -84,7 +84,7 @@ We considered denied topics in the input-output guardrail. We did not choose the
 | Freshness field on every answer and refusal | `index: { updatedAt, stale, partial }` |
 | Stale-index rule | [D-75](../decision-log.md#d-75) |
 | Release rule, 1 release, the MVP | [D-213](../decision-log.md#d-213) |
-| Calibration needs owner golden set and pass marks | D-213, ticket 88 |
+| Calibration needs owner golden set and pass marks | D-213; the Deployer calibrates it in `DEPLOYER.md` section 5, check 8, step 6 |
 | Eval harness rules | `eval/AGENTS.md` |
 | Retrieval score rejection | D-24 |
 | Denied topics trial | [D-155](../decision-log.md#d-155) |

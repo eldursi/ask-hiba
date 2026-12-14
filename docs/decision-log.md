@@ -3128,3 +3128,9 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Reason.** The system is greenfield. The docs describe the system as it is; git holds the history. A fact from a deleted page that a live page needs is now written in that live page, for example the "why not native AWS" answer in `docs/system/alternatives-and-cost.md`.
 - **Older entries.** Entries that name `docs/archive/` or `docs/research/` record moves made at the time. Those files no longer exist.
 - **Replaces.** D-80, D-112 and D-197 (archive historical docs and closed research notes, and exclude them from the live-document tests).
+
+<a id="d-307"></a>
+### D-307 🟢 The Deployer runs the quick check and calibrates the grounding threshold *(2026-12-14, owner decision)*
+
+- **Decision.** The steps left before production go to the Deployer in `DEPLOYER.md`: the first CI run (section 4), the cost tag (section 4, step 10), the real-corpus Evaluation set (section 5, check 8), the quick check with a question the company pages answer (section 5, check 3) and the grounding threshold, which the owner picks from the first Evaluation run (section 5, check 8, step 6). The plan row for the threshold is removed.
+- **Reason.** Each step needs the company account, its pages or its CI, which only the Deployer has.

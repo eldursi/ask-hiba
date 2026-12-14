@@ -83,8 +83,7 @@ Rules: see the root AGENTS.md.
 - The reranker (context `rerankerModelArn`) lives in eu-central-1;
   `model-region-check.ts` allows it there. `bedrock:Rerank` has no resource type, so it is granted on `*`, and only when
   `rerankerModelArn` is set.
-- There is 1 answer path, Converse, with hybrid retrieval (D-235). It has no retriever switch;
-  the removed retriever switch (D-235) and context `generationPath` (D-203) are not read. The query role holds no `bedrock:Retrieve`.
+- There is 1 answer path, Converse, with hybrid retrieval (D-235). The query role holds no `bedrock:Retrieve`.
 - `scripts/deploy-production.ts` review refuses a production vector index that is not `ENHANCED` (`indexModeVerdict`);
   a first deploy only warns, because a new vector bucket defaults to `ENHANCED`.
 - Ownership expiry is fixed, never renewed: `IMPORT_LOCK` (import timeout 12 h + 30 min queue handoff = 45,000 s) and

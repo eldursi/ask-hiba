@@ -21,12 +21,11 @@ To build a row, follow `AGENTS.md`, "Workflow for a ticket".
 
 ## Open rows
 
-Order: R15; R27 (ticket 00f) last.
+Order: R27 (ticket 00f) last.
 
 | ID | Change | Done when | Ticket |
 |---|---|---|---|
 | R1 (proof) | Model spend carries the `project=rag-system` tag. The tagged profile is built ([D-107](../decision-log.md#d-107)); only the bill evidence is open. | Cost Explorer shows Bedrock spend under `project=rag-system` after a dev query. | 02 |
-| R15 (threshold) | Calibrate the grounding threshold (0.6 in dev and production, provisional). The guardrail filters are built ([D-125](../decision-log.md#d-125)). | Threshold set from the company evaluation set (D-226). | none |
 | R27 (00f) | A verified dev deploy in a new account from a fresh clone. | Fresh clone, toolchain check PASS, pre-deploy checks PASS, dev deploy, documented quick check result. | 00f |
 
 ## Open questions (owner)

@@ -591,6 +591,14 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
      and an `index` with `"partial":false`. With `"partial":true`, see section 6.
    - A reply with `"refused":true` and no citations means the index does not hold an answer. Try a
      question copied from an indexed page.
+   - Mode `none`: then run the quick check with the question that worked. It also checks that a question
+     outside the pages is refused and that a request with empty text is rejected.
+
+     ```bash
+     RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
+     ```
+
+     Worked when: it exits 0. It prints how many questions of the Daily question cap it used; report its summary.
    - Mode `secret-header`. This call sends no secret. Worked when: HTTP 403 with
      `"kind":"request/forbidden"`. Then a User asks the same question in Backstage. Worked when:
      Backstage shows an answer with at least 1 citation.
@@ -679,6 +687,11 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
       - Worked when: both print 1 line per case and 1 line per category. Exit code 2 (`INCONCLUSIVE`)
         names what was not measured, for example the Daily question cap. Exit 1 is a score below a pass mark: report it.
       - Report the per-category lines to the owner. The owner sets the pass marks from this first run.
+   6. Calibrate the grounding threshold. `groundingThreshold` in `deployment/production.json` is 0.6, a
+      provisional value: an answer whose grounding score is below it is refused. Send the owner the Refusal
+      correctness lines, every approved case that was refused, and every case that was answered with a wrong fact.
+      The owner picks the value. Change `groundingThreshold`, deploy as in section 4, and run step 5 again.
+      - Worked when: the owner confirms the value in writing.
 
 9. **A Backstage page for the owner's demo.** The owner presents the service live, so the owner
    needs a Backstage page that shows the chat widget. Do this check after a User got a cited
