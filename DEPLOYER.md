@@ -182,6 +182,8 @@ Do each check below. Write down every value: section 3 uses them.
    - **A runner.** It is a Docker executor that can reach `docker.io`, `registry.npmjs.org`,
      `awscli.amazonaws.com`, the Debian package mirror `deb.debian.org` (the deploy jobs run `apt-get`),
      and `pypi.org` with `files.pythonhosted.org` (the documentation job runs `pip install`).
+     The `dependency-audit` job asks the audit service of `registry.npmjs.org`. If the company sends npm traffic
+     through its own registry, that registry must answer `pnpm audit`; if the job fails with a network or 404 error, stop and report.
    - **Untagged jobs.** No job in `.gitlab-ci.yml` has `tags:`. In **Settings, CI/CD, Runners**, the
      runner must show "Run untagged jobs". If no such runner exists, stop and report: adding `tags:`
      is a change to `.gitlab-ci.yml`.

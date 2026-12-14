@@ -3,7 +3,7 @@
 Status: ready-for-agent after ticket 01 (the spike) decides between design Z+ and the fallback X. Written 2026-12-03. Revised 2026-12-03 after the Codex review and the owner answers.
 Tickets: `issues/01` to `issues/20`, in build order.
 Inputs: `requirements.md` (RQ-1 to RQ-115), `state-design-options.md` (options X, Y, Z), `research-change-state.md`.
-This plan supersedes `.scratch/ingestion-typescript/spec.md` sections 6, 7 and 8 and its open tickets 06, 07 and 08.
+This plan supersedes sections 6, 7 and 8 of the first TypeScript ingestion spec (deleted, in git history) and its open tickets 06, 07 and 08.
 Its analysis (sections 1 to 5, risks R1 to R13) stays as history.
 
 Terms used here (the full list is in `requirements.md`):

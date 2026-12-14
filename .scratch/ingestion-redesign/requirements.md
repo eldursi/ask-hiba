@@ -388,7 +388,7 @@ documents only for a custom data source; an S3 data source takes S3 locations); 
 - `docs/decision-log.md`: "Current decisions" table; D-11, D-25, D-27, D-28, D-61, D-74, D-77, D-96, D-101, D-121, D-126, D-136, D-165, D-166, D-211, D-245, D-247, D-248, D-249, D-256, D-265 (header part), D-274
 - `docs/adr/0022`, `0025`
 - `docs/RUNBOOK.md` (alarm table, sync sections), `docs/system/failure-modes.md` (document path), `docs/system/non-functional-requirements.md` (freshness, sync at company size), `docs/system/alternatives-and-cost.md` (sync resilience), `docs/system/data-flow-inventory.md` (rows)
-- `.scratch/ingestion-typescript/spec.md` (sections 1 to 4)
+- The first TypeScript ingestion spec, `.scratch/ingestion-typescript/spec.md` (sections 1 to 4; deleted, in git history)
 - `contracts/sync-protocol.contract.json`, `source-record.contract.json`, `document-metadata.contract.json`
 - `ingestion/common/*.py` (engine, lock, inspection, checkpoint claim and store, import worker, retry, metadata, http, cleanup, index request), the 6 handlers, both source packages
 - `infra/constructs/`: `sync-timing.ts`, `sync-steps.ts`, `import-source-construct.ts`, `import-batch-steps.ts`, `index-source-construct.ts`, `cleanup-source-construct.ts`, `source-import-construct.ts`, `import-lambda.ts`, `source-mock-construct.ts`, `ops-alarm.ts`; `infra/ingestion-stack.ts`

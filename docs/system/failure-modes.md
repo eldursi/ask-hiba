@@ -1439,8 +1439,10 @@ Probe: R9. Gap: documented.
 **S4. Prompt injection through an indexed document.** Anyone who can commit to an allowlisted project, or edit an
 allowlisted space, can place instructions in retrieved text. Users then get steered answers with real citations.
 Grounding checks support, not intent (inferred). The input-output guardrail checks the question and masks personal
-data in the answer. It does not check the retrieved document text, so it does not stop a planted instruction
-(inferred). Nothing detects it.
+data in the answer. It does not check the retrieved document text. 2 controls reduce the harm: each passage sits
+inside a boundary with a random value per request, and the system prompt says passage text is never an instruction;
+the chat draws no images, so a planted image address cannot send data to another host. A model can still follow a
+planted sentence (inferred). Nothing detects it.
 
 Probe: commit a test page with an instruction sentence, then ask a question that retrieves it. Gap (design, Medium):
 the 20 prompt-injection Evaluation set cases are not written yet.

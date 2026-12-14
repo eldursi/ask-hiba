@@ -15,7 +15,7 @@ This is the deployer's only ticket. It starts after every build ticket is done o
 - [ ] After the deploy: the `SyncNoRedrive` managed policy is new (its description changed, D-231); attach it again to every Owner and Deployer role (`DEPLOYER.md`, "Redrive is denied").
 - [ ] After the deploy and the activation delay, the `project` cost tag shows Active (activated in the management account if the account is in an Organization).
 - [ ] A list of every point where the agent had to guess (empty, or each item turned into a fix or a ticket).
-- [ ] Green checkpoint: `pnpm run check`, both Python suites and `mkdocs build --strict` exit 0, with test counts recorded.
+- [ ] Green checkpoint: `pnpm run check` and `zensical build --strict` exit 0, with test counts recorded.
 
 ## Test seam
 Manual, with the agent.

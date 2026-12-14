@@ -10,7 +10,7 @@ With the tagged profile deployed in dev and the `project` cost tag active, run a
 
 ## Done when
 - [ ] Cost Explorer evidence (date, amount, filter) recorded in `docs/decision-log.md`.
-- [ ] Green checkpoint: `pnpm run check`, both Python suites and `mkdocs build --strict` exit 0, with test counts recorded.
+- [ ] Green checkpoint: `pnpm run check` and `zensical build --strict` exit 0, with test counts recorded.
 
 ## Test seam
 Manual.

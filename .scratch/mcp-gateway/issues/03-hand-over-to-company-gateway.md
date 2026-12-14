@@ -21,6 +21,6 @@ Spec: ../spec.md
 - [ ] The company gateway lists and answers `ask_the_docs` (ticket 02 calls pass there).
 - [ ] The ADR exists; `docs/system/architecture.md` shows the gateway.
 - [ ] Our test gateway is gone from dev.
-- [ ] Decision-log entry; `mkdocs build --strict` exits 0.
+- [ ] Decision-log entry; `zensical build --strict` exits 0.
 
 ## Comments

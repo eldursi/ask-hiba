@@ -88,7 +88,7 @@ The toolchain table shows which tool we use for each concern, which version it r
 | IaC | AWS CDK v2 - library `aws-cdk-lib` **2.277.0**, CLI `aws-cdk` **2.1148.1**; app entry `pnpm exec tsx infra/app.ts` | `package.json`, `cdk.json` |
 | CDK app runner | `tsx` (no pre-compile step for synth) | `cdk.json` |
 | Docs generator | Zensical, classic theme variant, `docs_dir: docs`, mermaid via `pymdownx.superfences` | `mkdocs.yml`, `requirements-docs.txt` |
-| CI | GitLab CI: 4 `validate` jobs (`backend` runs `pnpm run check` = `tsc → eslint → lint:mermaid → vitest → cdk synth`), then the manual `deployment:review` and `deployment:production` | `.gitlab-ci.yml`, `package.json`, `docs/ci-pipeline.md` |
+| CI | GitLab CI: 5 `validate` jobs (`backend` runs `pnpm run check` = `tsc → eslint → lint:mermaid → vitest → cdk synth`), then the manual `deployment:review` and `deployment:production` | `.gitlab-ci.yml`, `package.json`, `docs/ci-pipeline.md` |
 
 ---
 
@@ -119,26 +119,26 @@ functions run the pinned SDK version and not the runtime's. The setting is `bund
 
 | Package | Range | Resolved | Why it's here |
 |---|---|---|---|
-| `aws-cdk-lib` | `^2.277.0` | 2.277.0 | All infra constructs (see `services.md`) |
-| `aws-cdk` | `^2.1148.1` | 2.1148.1 | The `cdk` CLI (`pnpm run synth`, the deploy scripts) |
+| `aws-cdk-lib` | `^2.278.0` | 2.278.0 | All infra constructs (see `services.md`) |
+| `aws-cdk` | `^2.1149.0` | 2.1149.0 | The `cdk` CLI (`pnpm run synth`, the deploy scripts) |
 | `constructs` | `^10.8.1` | 10.8.1 | CDK construct base classes |
 | `esbuild` | `^0.28.2` | 0.28.2 | Bundles each Node Lambda (`NodejsFunction`) at synth |
 | `typescript` | `^6.0.3` | 6.0.3 | `pnpm run typecheck` (`tsc --noEmit`). Version 6, not 7: `typescript-eslint` does not support 7 yet |
 | `tsx` | `^4.23.15` | 4.23.15 | Runs `infra/app.ts` directly as the CDK app |
-| `vitest` | `^5.1.1` | 5.1.1 | Unit + architecture tests (`tests/architecture/*.architecture.test.ts`) |
-| `@vitest/coverage-v8` | `5.1.1` (exact) | 5.1.1 | Coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
-| `eslint` | `^10.15.0` | 10.15.0 | Flat-config lint |
-| `typescript-eslint` | `^8.73.0` | 8.73.0 | TS parser + plugin for the flat config |
-| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `tests/export-allowlist-synth.test.ts`; owner approval, D-256) |
-| `@types/node` | `^24.19.2` | 24.19.2 | `types: ["node"]` in `tsconfig.json` (node:net, node:fs, node:url, node:path are used in infra) |
+| `vitest` | `^5.1.2` | 5.1.2 | Unit + architecture tests (`tests/architecture/*.architecture.test.ts`) |
+| `@vitest/coverage-v8` | `5.1.2` (exact) | 5.1.2 | Coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
+| `eslint` | `^10.16.0` | 10.16.0 | Flat-config lint |
+| `typescript-eslint` | `^8.74.0` | 8.74.0 | TS parser + plugin for the flat config |
+| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `tests/export-allowlist-synth.test.ts`; owner approval, D-256). Version 1, not 2: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
+| `@types/node` | `^24.19.4` | 24.19.4 | Matches the Node 24 Lambda runtime. `types: ["node"]` in `tsconfig.json` (node:net, node:fs, node:url, node:path are used in infra) |
 
 ---
 
 ## Frontend workspace (`frontend/`)
 
 The frontend has its own workspace, and its root manifest declares the workspace `packages/*` (the 2 Backstage plugins) and
-dev-deps `typescript ^5.5.4` (→ 5.9.3), `vitest ^2.1.9` (→ 2.1.9), `eslint ^9.39.5`,
-`typescript-eslint ^8.70.1`, `eslint-plugin-jsx-a11y ^6.10.2` and `eslint-plugin-react-hooks ^5.2.0`
+dev-deps `typescript ^6.0.3` (→ 6.0.3), `vitest ^5.1.2` (→ 5.1.2), `eslint ^10.16.0`,
+`typescript-eslint ^8.74.0`, `eslint-plugin-jsx-a11y ^6.10.2` and `eslint-plugin-react-hooks ^7.1.1`
 (`pnpm run lint`, `frontend/eslint.config.mjs`).
 
 ### Backstage frontend plugin (`frontend/packages/backstage-plugin-rag`)
@@ -152,9 +152,9 @@ It calls the backend plugin, not the RAG API.
 | `@material-ui/icons` | `^4.11.3` | 4.11.3 | Icons |
 | `react-markdown` | `10.1.0` (exact) | 10.1.0 | Renders the model's Markdown answer |
 | `react` / `react-dom` / `react-router-dom` (peers) | `^18.0.0` / `^6.30.2` | 18.3.1 / 6.30.6 | Host-provided |
-| `@testing-library/react` / `-jest-dom` / `-user-event` (dev) | `^16.3.3` / `^7.0.0` / `^14.6.7` | 16.3.3 / 7.0.0 / 14.6.13 | Component tests |
-| `jsdom` (dev) | `^25.0.1` | 25.0.1 | Vitest DOM environment |
-| `typescript`, `vitest`, `@types/react`, `@types/react-dom` (dev) | - | 5.9.3, 2.1.9, 18.3.31, 18.3.7 | Build + test |
+| `@testing-library/react` / `-jest-dom` / `-user-event` (dev) | `^16.3.3` / `^8.0.0` / `^14.6.14` | 16.3.3 / 8.0.0 / 14.6.14 | Component tests |
+| `jsdom` (dev) | `^25.0.1` | 25.0.1 | Vitest DOM environment. Version 25, not 31: 31 reports CSS support for `field-sizing`, so 1 chat test needs a new setup |
+| `typescript`, `vitest`, `@types/react`, `@types/react-dom` (dev) | - | 6.0.3, 5.1.2, 18.3.31, 18.3.7 | Build + test |
 
 ### Backstage backend plugin (`frontend/packages/backstage-plugin-rag-backend`)
 `@internal/plugin-rag-backend` serves `POST /query` and `POST /feedback` behind Backstage sign-in. It
@@ -165,7 +165,7 @@ The header logic is in `frontend/packages/backstage-plugin-rag-backend/src/route
 |---|---|---|
 | `@backstage/backend-plugin-api` | `^1.9.1` (resolves 1.12.0) | Backend plugin registration and the sign-in check |
 | `express` | `4.22.3` (exact) | The Backstage backend router |
-| `typescript`, `vitest`, `@types/node`, `@types/express` (dev) | `5.9.3`, `2.1.9`, `22.20.5`, `4.17.25` | Build + test |
+| `typescript`, `vitest`, `@types/node`, `@types/express` (dev) | `6.0.3`, `^5.1.2`, `^24.19.4`, `4.17.25` | Build + test |
 
 ---
 
@@ -220,11 +220,11 @@ A Node API that the Lambda runtime lacks fails at cold start, not in `pnpm run c
 Mitigation: the same major version everywhere.
 Where it lives: `.gitlab-ci.yml`, `frontend/package.json` (`engines.node`), `Runtime.NODEJS_24_X` (`NODEJS_24_X`).
 
-### 4. The frontend has older tooling than the root (Low)
+### 4. 3 upgrades wait (Low)
 
-The root has `vitest 5.1.1` and TypeScript 6.0.3, while the frontend has `vitest 2.1.9` and TypeScript 5.9.3. The frontend upgrade is not done.
+Every dependency is the newest release that is at least 7 days old (`minimumReleaseAge: 10080` in both `pnpm-workspace.yaml` files), except where the Lambda runtime or the Backstage host decides the major version. 3 upgrades wait: TypeScript 7 (`typescript-eslint` does not support it yet), `jsonata` 2 (async `evaluate`) and `jsdom` 31 (1 chat test setup).
 
-Mitigation: review row FE-8.
+CI runs `pnpm audit --prod --audit-level=high` in both workspaces. The frontend accepts 1 react-router advisory, because every Backstage release still requires react-router 6 (`auditConfig.ignoreGhsas` in `frontend/pnpm-workspace.yaml`).
 
 ### 5. Every Node Lambda bundles its own AWS SDK (Low)
 
@@ -235,13 +235,13 @@ Where it lives: `bundling: { externalModules: [] }`, set on each of these functi
 
 ### 6. Vendored Mermaid has no dependency tracking (Low)
 
-A 3.4 MB minified bundle sits in `docs/javascripts/`, and the vendored woff2 fonts are the same. `pnpm audit` and Dependabot-style tools cannot see them.
+A 3.4 MB minified bundle sits in `docs/javascripts/`, and the vendored woff2 fonts are the same. The `pnpm audit` job in CI cannot see them.
 A refresh is a manual re-vendor, which is acceptable for an internal docs site.
 
 ### 7. The root lint is thin (Low)
 
 `typescript-eslint` is installed, but the root ESLint config adds no general rules for TypeScript files. Its only rule is `no-restricted-imports`, which bans AWS SDK and CDK imports in `src/core`, `src/modules` and `ingestion/core`.
-Root lint excludes `frontend/**`, and `frontend/` has its own ESLint 9 config with the `jsx-a11y` and `react-hooks` plugins.
+Root lint excludes `frontend/**`, and `frontend/` has its own ESLint 10 config with the `jsx-a11y` and `react-hooks` plugins.
 
 Mitigation: an architecture test.
 Where it lives: `eslint.config.mjs`, `tests/architecture/no-aws-in-core.architecture.test.ts`.

@@ -11,7 +11,7 @@ Owner-run steps: choose where CI runs (the pipeline is GitLab CI; the repo's rem
 ## Done when
 - [ ] Every step has recorded evidence on the board.
 - [ ] Citations verified on real GitLab and Confluence documents.
-- [ ] Green checkpoint: `pnpm run check`, both Python suites and `mkdocs build --strict` exit 0, with test counts recorded.
+- [ ] Green checkpoint: `pnpm run check` and `zensical build --strict` exit 0, with test counts recorded.
 
 ## Test seam
 Manual, with `pnpm run quick-check` and the live eval runner.
