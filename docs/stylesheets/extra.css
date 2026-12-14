@@ -13,10 +13,6 @@ body {
   --docs-note: #eff6ff;
   --docs-warning: #fff7e6;
   --docs-warning-line: #d97706;
-  --docs-status: #13231f;
-  --docs-status-ink: #ffffff;
-  --docs-status-muted: #d1e0d7;
-  --docs-status-accent: #8ed1be;
   background: var(--docs-paper);
   color: var(--docs-ink);
   font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -37,10 +33,6 @@ body[data-md-color-scheme="slate"] {
   --docs-note: #172554;
   --docs-warning: #422006;
   --docs-warning-line: #fbbf24;
-  --docs-status: #0b1512;
-  --docs-status-ink: #f8fafc;
-  --docs-status-muted: #c2d7cc;
-  --docs-status-accent: #8ed1be;
 }
 
 /* The theme uses these variables for controls, Mermaid, and sticky navigation titles. */
@@ -336,32 +328,6 @@ body,
 .md-typeset .mermaid:focus-visible {
   outline: 2px solid var(--docs-accent);
   outline-offset: 2px;
-}
-
-.md-typeset .rag-status-callout {
-  display: grid;
-  gap: 0.9rem;
-  margin: 1.25rem 0 1.5rem;
-  border: 1px solid var(--docs-status);
-  border-radius: 0.6rem;
-  padding: clamp(1.1rem, 3vw, 2rem);
-  background: var(--docs-status);
-  color: var(--docs-status-ink);
-}
-
-.md-typeset .rag-status-item {
-  display: grid;
-  gap: 0.25rem;
-  border-left: 3px solid var(--docs-status-accent);
-  padding-left: 1rem;
-}
-
-.md-typeset .rag-status-item strong {
-  color: var(--docs-status-ink);
-}
-
-.md-typeset .rag-status-item span {
-  color: var(--docs-status-muted);
 }
 
 .md-footer,

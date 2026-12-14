@@ -270,6 +270,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 - **Cost.** Model token rates are estimates until the first real bill.
 - **Production.** The destination account needs model access, configured sources, a protected GitLab CI run,
   Backstage-host proof and the operational drills. We must prove the live KB lifecycle again there.
+- **Company scale is unproven.** Confluence spaces, permissions and delete behaviour, and a first GitLab import of about 960 projects through ImportSource and IndexSource, run only on the source mock so far.
 - **Lock-in and black-box tuning.** The managed service owns chunking, embedding and indexing. The Corpus bucket and
   the generation interface reduce the lock-in, and the guardrails and the steps in the audit record give control
   around the box.

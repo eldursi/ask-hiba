@@ -58,12 +58,14 @@ extra_javascript:
 nav:
   - Home: index.md
   - Understand it:
-      - User journeys (start here): system/journeys.md
+      - Repo explorer, interactive (start here): system/repo-explorer.html
+      - User journeys: system/journeys.md
       - "Journey 1: an employee asks": system/journey-employee.md
       - "Journey 2: a content owner edits": system/journey-content-owner.md
       - "Journey 3: the deployer and the owner": system/journey-deployer-owner.md
       - System map, what runs now: system/system-map.md
       - Glossary: glossary.md
+      - Writing style: writing-style.md
       - Rules for builders, AGENTS.md: agent-rules.md
   - How it works:
       - Diagrams, from the code: system/diagrams.md
@@ -92,7 +94,6 @@ nav:
       - Owner checklist: owner-checklist.md
       - Decision log: decision-log.md
       - ADRs:
-          - Writing style: writing-style.md
           - ADR template: adr/template.md
           - 0005 Org-wide cost cap only: adr/0005-org-wide-cost-cap-only-no-per-team-breakdown.md
           - 0007 Cost control, cap and budgets: adr/0007-cost-control-mechanism-query-count-cap.md
