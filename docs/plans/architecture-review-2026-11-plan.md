@@ -21,17 +21,14 @@ To build a row, follow `AGENTS.md`, "Workflow for a ticket".
 
 ## Open rows
 
-Order: R4, R14, R15 and the R26 parts; R27 (ticket 00f) last.
+Order: R15; R27 (ticket 00f) last.
 
 | ID | Change | Done when | Ticket |
 |---|---|---|---|
 | R1 (proof) | Model spend carries the `project=rag-system` tag. The tagged profile is built ([D-107](../decision-log.md#d-107)); only the bill evidence is open. | Cost Explorer shows Bedrock spend under `project=rag-system` after a dev query. | 02 |
-| R4 | Choose the generation model and the Non-answer check model on the golden set. | A recorded eval run per candidate in `eval/`; `modelArn` and `nonAnswerCheckModelArn` set from it. | 14 |
-| R14 | Retrieval accuracy on S3 Vectors. Hybrid search is the only retrieval path (D-235). Measure Frankfurt reranking on the Converse path against it. Native query decomposition was removed with the earlier answer path (D-203). | Golden-set results with cost and p95 latency per lever; losers switched off. | 21 |
-| R15 (threshold) | Calibrate the 0.7 grounding threshold. The guardrail filters are built ([D-125](../decision-log.md#d-125)). | Threshold set from the company evaluation set (D-226). | 14 |
-| R26 (parts) | The exact-ID table is retired ([D-268](../decision-log.md#d-268), ADR-0024). The Non-answer check stays, because D-294 needs it; its cost is checked after go-live ([D-298](../decision-log.md#d-298)). | Each result recorded with evidence. | 42, done (39 is moot after D-268) |
-| R27 (00f) | A verified dev deploy in a new account from a fresh clone. | Fresh clone, doctor PASS, preflight PASS, dev deploy, documented smoke result. | 00f |
+| R15 (threshold) | Calibrate the grounding threshold (0.6 in dev and production, provisional). The guardrail filters are built ([D-125](../decision-log.md#d-125)). | Threshold set from the company evaluation set (D-226). | none |
+| R27 (00f) | A verified dev deploy in a new account from a fresh clone. | Fresh clone, toolchain check PASS, pre-deploy checks PASS, dev deploy, documented quick check result. | 00f |
 
 ## Open questions (owner)
 - How many GitLab projects, Confluence spaces and documents? (gitlab.com allows 2,000 requests a minute per user.)
-- Is the `project` cost tag active? (ticket 63)
+- Is the `project` cost tag active in the company account? It is active in dev. (ticket 63)

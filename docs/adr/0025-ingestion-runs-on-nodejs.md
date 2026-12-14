@@ -30,13 +30,11 @@ We also considered putting the code in the query Lambda's folder. We did not cho
 
 ## Consequences
 
-Ingestion and the query Lambda share 1 toolchain, with 1 language, 1 test runner and 1 layering rule, and they share contract types directly. No production code is Python, and a test fails on any `.py` file under the ingestion folder. Python stays in the repository for `zensical` (the docs builder) and for the scripts that build the documentation diagrams. The evaluation code is TypeScript too.
+Ingestion and the query Lambda share 1 toolchain, with 1 language, 1 test runner and 1 layering rule, and they share contract types directly. No production code is Python, and a test fails on any `.py` file under the ingestion folder. Python stays in the repository for `zensical` (the docs builder) and for the scripts that build the documentation diagrams. The evaluation code (`eval/`) also runs on Node.js with the same rule, and a test fails on any `.py` file under `eval/`.
 
 Ingestion depends on 5 AWS SDK packages that the owner approved, and on the 2 DynamoDB packages that the query Lambda already uses.
 
 The HTTP client for the source APIs refuses redirects. So no access token follows a redirect to another host.
-
-Amendment: the evaluation code (`eval/`) runs on Node.js with the same rule, and a test fails on any `.py` file under `eval/`.
 
 We revisit this decision if Dunelm changes its main language, or if ingestion needs a library that exists only for another language.
 
@@ -48,7 +46,7 @@ We revisit this decision if Dunelm changes its main language, or if ingestion ne
 | Only files that read the environment | `process.env`, in `ingestion/handlers/` |
 | Bundling | `NodejsFunction` |
 | Query Lambda folder (not used for ingestion) | `src/` |
-| Test that fails on a `.py` file | `tests/no-python-ingestion.test.ts` |
+| Tests that fail on a `.py` file | `tests/no-python-ingestion.test.ts`, `tests/no-python-eval.test.ts` |
 | The 5 approved AWS SDK packages | `@aws-sdk/client-s3`, `client-sfn`, `client-bedrock-agent`, `client-cloudwatch`, `client-secrets-manager` |
 | The 2 DynamoDB packages | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` |
 | Redirect refusal | `redirect: 'error'` in the HTTP client |

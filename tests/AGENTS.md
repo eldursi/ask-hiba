@@ -13,7 +13,7 @@ Rules: see the root AGENTS.md.
   `queryLambdaEnv` find the 1 query Lambda (the function with `CONVERSATION_TABLE_NAME`); `policyStatements`,
   `asDeployedEnv`, `grantCovers`, `PRODUCTION_CONTEXT`. A new synth test uses these, not its own copy.
 - `test-app.ts` - `testApp(props)` and `testOutdir()`, the 1 way to make a CDK `App` (or to call `buildApp`): its own `outdir`, removed when the test file ends (D-232).
-  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the 8 bundled Lambdas; `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`export-allowlist-synth.test.ts`).
+  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`export-allowlist-synth.test.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
 - `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (decision log,

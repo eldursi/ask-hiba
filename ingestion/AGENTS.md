@@ -57,7 +57,8 @@ A third source needs all of these, in 1 change:
 2. Its name in `SYNC_SOURCES` and its defaults in `SOURCE_IMPORT_DEFAULTS` (`../infra/constructs/sync-timing.ts`).
 3. A `SOURCE_IMPORTS` entry (handler, allowlist file, S3 keys) in `../infra/constructs/source-import-construct.ts`.
 4. In `../infra/ingestion-stack.ts`: a `SourceImportConstruct`, a `branches` entry (`SyncBranch[]`, from `sync-steps.ts`) and a data source id.
-5. Its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`).
+5. Its prefix and its allowlist file name in `../contracts/runtime-constants.ts`, its env names (base URL, secret ARN)
+   in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`).
    2 places outside `SYNC_SOURCES` still name the sources: the allowlist file name in
    `../infra/constructs/cleanup-source-construct.ts`, and the source folders that `../infra/constructs/index-source-construct.ts`
    leaves out of the index Lambda assets. The cleanup knows no cursor shape (RQ-109).

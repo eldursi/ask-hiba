@@ -83,9 +83,9 @@ The toolchain table shows which tool we use for each concern, which version it r
 | Node (Lambda runtime) | `Runtime.NODEJS_24_X` | `infra/constructs/query-api-construct.ts`, `cost-control-construct.ts`, `evaluation-schedule-construct.ts` |
 | Node (ingestion Lambda runtime) | `Runtime.NODEJS_24_X` | `infra/constructs/import-lambda.ts` (`ingestionFunction`) |
 | TypeScript | `^6.0.3` → **6.0.3**; `target ES2022`, `module/moduleResolution NodeNext`, `strict`, `noUnusedLocals/Parameters` | `package.json`, `tsconfig.json` |
-| Test runner | Vitest `^5.1.1` → **5.1.1**; globs `src/**/*.test.ts`, `contracts/**/*.test.ts`, `ingestion/**/*.test.ts`, `eval/**/*.test.ts`, `tests/**/*.test.ts` | `package.json`, `vitest.config.ts` |
-| Linter | ESLint 10 flat config + `typescript-eslint`; one real rule: `no-restricted-imports` banning AWS SDK/CDK inside `src/core/**` and `src/modules/**` (invariant #2) | `eslint.config.mjs` |
-| IaC | AWS CDK v2 - library `aws-cdk-lib` **2.277.0**, CLI `aws-cdk` **2.1148.1**; app entry `pnpm exec tsx infra/app.ts` | `package.json`, `cdk.json` |
+| Test runner | Vitest `^5.1.2` → **5.1.2**; globs `src/**/*.test.ts`, `contracts/**/*.test.ts`, `ingestion/**/*.test.ts`, `eval/**/*.test.ts`, `tests/**/*.test.ts` | `package.json`, `vitest.config.ts` |
+| Linter | ESLint 10 flat config + `typescript-eslint`; one real rule: `no-restricted-imports` banning AWS SDK/CDK inside `src/core/**`, `src/modules/**` and `ingestion/core/**` (AGENTS.md rule 3) | `eslint.config.mjs` |
+| IaC | AWS CDK v2 - library `aws-cdk-lib` **2.278.0**, CLI `aws-cdk` **2.1149.0**; app entry `pnpm exec tsx infra/app.ts` | `package.json`, `cdk.json` |
 | CDK app runner | `tsx` (no pre-compile step for synth) | `cdk.json` |
 | Docs generator | Zensical, classic theme variant, `docs_dir: docs`, mermaid via `pymdownx.superfences` | `mkdocs.yml`, `requirements-docs.txt` |
 | CI | GitLab CI: 5 `validate` jobs (`backend` runs `pnpm run check` = `tsc → eslint → lint:mermaid → vitest → cdk synth`), then the manual `deployment:review` and `deployment:production` | `.gitlab-ci.yml`, `package.json`, `docs/ci-pipeline.md` |
@@ -94,25 +94,25 @@ The toolchain table shows which tool we use for each concern, which version it r
 
 ## Backend / infra — runtime dependencies (`package.json` → `dependencies`)
 
-The runtime dependencies are 14 packages. 5 resolve to 3.1170.0, `@aws-sdk/client-s3vectors` resolves to 3.1177.0, 5 resolve to 3.1183.0, `@aws-sdk/client-bedrock` resolves to 3.1187.0, `@aws-sdk/client-bedrock-agentcore` resolves to 3.1188.0 and `htmlparser2` resolves to 12.0.0.
+The runtime dependencies are 14 packages. The 13 AWS SDK packages resolve to 3.1185.0, and `htmlparser2` resolves to 12.0.0.
 The Node Lambdas **bundle** these packages instead of using the runtime's built-in SDK. We do this on purpose, so that the
 functions run the pinned SDK version and not the runtime's. The setting is `bundling: { externalModules: [] }`.
 
 | Package | Range | Resolved | Why it's here |
 |---|---|---|---|
-| `@aws-sdk/client-bedrock` | `^3.1187.0` | 3.1187.0 | `GetGuardrail` in the grounding guardrail check (`scripts/grounding-guardrail-check.ts`) |
-| `@aws-sdk/client-bedrock-agentcore` | `^3.1188.0` | 3.1188.0 | `Evaluate` for the AgentCore judges of the evaluation scorer (`eval/agentcore-judges.ts`) |
-| `@aws-sdk/client-bedrock-agent` | `^3.1183.0` | 3.1183.0 | `GetIngestionJob` and `ListIngestionJobs` for the Knowledge Base ingestion job (`ingestion/aws/inspection.ts`, `ingestion/aws/clients.ts`) |
-| `@aws-sdk/client-bedrock-agent-runtime` | `^3.1170.0` | 3.1170.0 | `Rerank` (`src/implementations/bedrock/converse-generation.ts`; the Rerank client in `client.ts`) |
-| `@aws-sdk/client-bedrock-runtime` | `^3.1170.0` | 3.1170.0 | `ApplyGuardrail` (grounding), `Converse` (answer, rewrite and Non-answer check) and `InvokeModel` (the query embedding) (`src/implementations/bedrock/{guardrails-grounding,bedrock-non-answer-check,converse-generation}.ts`, `src/implementations/s3vectors/hybrid-retrieval.ts`) |
-| `@aws-sdk/client-cloudwatch` | `^3.1183.0` | 3.1183.0 | `PutMetricData` for the freshness metric (`ingestion/aws/freshness-metric.ts`) |
-| `@aws-sdk/client-cloudwatch-logs` | `^3.1170.0` | 3.1170.0 | Immutable `/query` audit sink (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`) |
-| `@aws-sdk/client-dynamodb` | `^3.1170.0` | 3.1170.0 | Base client for cost guard / freshness check / feedback / conversation turns |
-| `@aws-sdk/lib-dynamodb` | `^3.1170.0` | 3.1170.0 | Document client (auto-marshalling) so implementations never touch raw `AttributeValue` (`src/implementations/dynamo/client.ts`) |
-| `@aws-sdk/client-s3` | `^3.1183.0` | 3.1183.0 | Corpus objects, state files and conditional writes of the ingestion (`ingestion/aws/corpus-store.ts`, `state-store.ts`, `s3-conditional.ts`) |
-| `@aws-sdk/client-secrets-manager` | `^3.1183.0` | 3.1183.0 | `GetSecretValue` for the source tokens (`ingestion/aws/secrets.ts`) |
-| `@aws-sdk/client-sfn` | `^3.1183.0` | 3.1183.0 | `DescribeExecution` and `StartExecution` for the index requests (`ingestion/aws/inspection.ts`, `ingestion/handlers/index-consumer.ts`) |
-| `@aws-sdk/client-s3vectors` | `^3.1177.0` | 3.1177.0 | `QueryVectors` for hybrid search (`src/implementations/s3vectors/{client,hybrid-retrieval}.ts`); `GetIndex` for the index-mode check of `deploy:review` (`scripts/deploy-production.ts` `indexModeVerdict`). |
+| `@aws-sdk/client-bedrock` | `^3.1185.0` | 3.1185.0 | `GetGuardrail` in the grounding guardrail check (`scripts/grounding-guardrail-check.ts`) |
+| `@aws-sdk/client-bedrock-agentcore` | `^3.1185.0` | 3.1185.0 | `Evaluate` for the AgentCore judges of the evaluation scorer (`eval/agentcore-judges.ts`) |
+| `@aws-sdk/client-bedrock-agent` | `^3.1185.0` | 3.1185.0 | `GetIngestionJob` and `ListIngestionJobs` for the Knowledge Base ingestion job (`ingestion/aws/inspection.ts`, `ingestion/aws/clients.ts`) |
+| `@aws-sdk/client-bedrock-agent-runtime` | `^3.1185.0` | 3.1185.0 | `Rerank` (`src/implementations/bedrock/converse-generation.ts`; the Rerank client in `client.ts`) |
+| `@aws-sdk/client-bedrock-runtime` | `^3.1185.0` | 3.1185.0 | `ApplyGuardrail` (grounding), `Converse` (answer, rewrite and Non-answer check) and `InvokeModel` (the query embedding) (`src/implementations/bedrock/{guardrails-grounding,bedrock-non-answer-check,converse-generation}.ts`, `src/implementations/s3vectors/hybrid-retrieval.ts`) |
+| `@aws-sdk/client-cloudwatch` | `^3.1185.0` | 3.1185.0 | `PutMetricData` for the freshness metric (`ingestion/aws/freshness-metric.ts`) |
+| `@aws-sdk/client-cloudwatch-logs` | `^3.1185.0` | 3.1185.0 | Immutable `/query` audit sink (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`) |
+| `@aws-sdk/client-dynamodb` | `^3.1185.0` | 3.1185.0 | Base client for cost guard / freshness check / feedback / conversation turns |
+| `@aws-sdk/lib-dynamodb` | `^3.1185.0` | 3.1185.0 | Document client (auto-marshalling) so implementations never touch raw `AttributeValue` (`src/implementations/dynamo/client.ts`) |
+| `@aws-sdk/client-s3` | `^3.1185.0` | 3.1185.0 | Corpus objects, state files and conditional writes of the ingestion (`ingestion/aws/corpus-store.ts`, `state-store.ts`, `s3-conditional.ts`) |
+| `@aws-sdk/client-secrets-manager` | `^3.1185.0` | 3.1185.0 | `GetSecretValue` for the source tokens (`ingestion/aws/secrets.ts`) |
+| `@aws-sdk/client-sfn` | `^3.1185.0` | 3.1185.0 | `DescribeExecution` and `StartExecution` for the index requests (`ingestion/aws/inspection.ts`, `ingestion/handlers/index-consumer.ts`) |
+| `@aws-sdk/client-s3vectors` | `^3.1185.0` | 3.1185.0 | `QueryVectors` for hybrid search (`src/implementations/s3vectors/{client,hybrid-retrieval}.ts`); `GetIndex` for the index-mode check of `deploy:review` (`scripts/deploy-production.ts` `indexModeVerdict`). |
 | `htmlparser2` | `^12.0.0` | 12.0.0 | HTML parsing for the draft evaluation set (`eval/draft-evaluation-set.ts`) |
 
 ## Backend / infra — dev dependencies
@@ -154,7 +154,7 @@ It calls the backend plugin, not the RAG API.
 | `react` / `react-dom` / `react-router-dom` (peers) | `^18.0.0` / `^6.30.2` | 18.3.1 / 6.30.6 | Host-provided |
 | `@testing-library/react` / `-jest-dom` / `-user-event` (dev) | `^16.3.3` / `^8.0.0` / `^14.6.14` | 16.3.3 / 8.0.0 / 14.6.14 | Component tests |
 | `jsdom` (dev) | `^25.0.1` | 25.0.1 | Vitest DOM environment. Version 25, not 31: 31 reports CSS support for `field-sizing`, so 1 chat test needs a new setup |
-| `typescript`, `vitest`, `@types/react`, `@types/react-dom` (dev) | - | 6.0.3, 5.1.2, 18.3.31, 18.3.7 | Build + test |
+| `typescript`, `vitest`, `@types/react`, `@types/react-dom` (dev) | - | 6.0.3, 5.1.2, 18.3.32, 18.3.7 | Build + test |
 
 ### Backstage backend plugin (`frontend/packages/backstage-plugin-rag-backend`)
 `@internal/plugin-rag-backend` serves `POST /query` and `POST /feedback` behind Backstage sign-in. It
@@ -165,7 +165,7 @@ The header logic is in `frontend/packages/backstage-plugin-rag-backend/src/route
 |---|---|---|
 | `@backstage/backend-plugin-api` | `^1.9.1` (resolves 1.12.0) | Backend plugin registration and the sign-in check |
 | `express` | `4.22.3` (exact) | The Backstage backend router |
-| `typescript`, `vitest`, `@types/node`, `@types/express` (dev) | `6.0.3`, `^5.1.2`, `^24.19.4`, `4.17.25` | Build + test |
+| `typescript`, `vitest`, `@types/node`, `@types/express` (dev) | `6.0.3`, `5.1.2`, `^24.19.4`, `4.17.25` | Build + test |
 
 ---
 
@@ -187,7 +187,7 @@ We copy 2 third-party assets into the repo, because the docs must render offline
 
 | Asset | Version | Why vendored |
 |---|---|---|
-| `docs/javascripts/mermaid.min.js` (3.4 MB) | mermaid **11.16.0**, per the pinned comment in `mkdocs.yml` | Docs must render offline / behind a firewall; loading it before Material's own loader stops Material fetching mermaid from unpkg at view time |
+| `docs/javascripts/mermaid.min.js` (3.4 MB) | mermaid **11.16.0**, the version string in the bundle | Docs must render offline / behind a firewall; loading it before Material's own loader stops Material fetching mermaid from unpkg at view time |
 | `docs/stylesheets/fonts/*.woff2` + `fonts.css` | Inter / Newsreader / IBM Plex Mono latin subsets | Same reason; generated by `scripts/vendor-fonts.mjs` from the Google Fonts css2 endpoint at build time |
 
 ---

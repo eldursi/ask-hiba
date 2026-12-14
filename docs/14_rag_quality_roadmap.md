@@ -19,7 +19,7 @@ out-of-corpus scores overlap. In-corpus scores run from 0.588 to 0.882 and out-o
 "Q3 revenue" scores 0.631, above a real in-corpus Question at 0.588. No floor separates the 2 groups without false refusals.
 
 We use a narrow **Non-answer check** instead. It is a one-word ANSWERED/NO_ANSWER `Converse` call, and `AnswerPolicy` refuses only on an explicit
-non-answer, after grounding passes. When the check's model call fails, the answer continues unchecked. Ticket 42 decides on the Evaluation set whether the check earns its cost.
+non-answer, after grounding passes. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use (D-298).
 
 Where it lives: `NonAnswerCheck` and `BedrockNonAnswerCheck` (ADR-0008). The env setting `NON_ANSWER_CHECK=off` turns the check off.
 
@@ -46,7 +46,7 @@ Where it lives: the missing `RetrieveAndGenerate` path is D-203. The identifier 
 The default is 12 results. To fix recall, we propose to raise it toward **20-40**. Then we propose to either rerank or, without a reranker,
 **place highest-scoring chunks at the top AND bottom** of the prompt context and cap what we pass to the LLM.
 The reordering counters "lost in the middle", where a model attends less to the middle of a long context.
-The answer path can rerank in eu-central-1, inside the EU, when `rerankerModelArn` is set. Ticket 21 decides whether to set it.
+The answer path can rerank in eu-central-1, inside the EU, when `rerankerModelArn` is set. Then retrieval fetches 100 candidates and Rerank passes the top 20 to the model (D-289).
 Watch input-token cost and latency (R9).
 
 Where it lives: `numberOfResults` is already configurable by env.
@@ -64,7 +64,7 @@ It must measure the right things, split so that each regression has a cause:
 The managed
 [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/)
 LLM-judge is an alternative to a hand-rolled Eval judge.
-Today the CI job `eval-gate` runs the scorer tests and scores observations only when a live run supplies them. A score below the pass marks fails the job and blocks the later stages. A live Evaluation run in CI is proposed, not built (D-213, ticket 88).
+Today the CI job `eval-gate` checks that the scorer fails on a below-pass-mark fixture, and it scores observations only when a live run supplies them. A score below the pass marks fails the job and blocks the later stages. A live Evaluation run in CI is proposed, not built (D-213, ticket 88).
 We also propose a human-reviewed subset, because LLM-judge faithfulness is imperfect.
 
 ### R6. Graded post-generation self-check  ·  effort M
@@ -91,6 +91,6 @@ It extends R1's one-word Non-answer check, and it overlaps with R5's generation 
   is not supported on S3 Vectors, so the code calls `QueryVectors` itself.
 
 ## Bottom line
-**R2 + R3** are small-effort and S3-Vectors-compatible, and ticket 21 measures both. **R5** (eval) is the
+**R2 + R3** are small-effort and S3-Vectors-compatible. No ticket measures them: the owner chose the reranker settings without a measurement (D-289). **R5** (eval) is the
 calibration backbone that R1 depends on. Hybrid search is built and on
 by default.

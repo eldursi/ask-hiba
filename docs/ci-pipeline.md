@@ -67,7 +67,7 @@ The deployer sets the items in the table.
 | AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: `DEPLOYER.md`, section 2, item 7. |
 | `EVAL_OBSERVATIONS` | Variable (optional) | Path of an observations file from a live run. Unset: `eval-gate` checks only that the check can fail. |
 | `deployment/production.json` | In the repo | Must hold reviewed, non-placeholder facts. `DEPLOYER.md`, section 3, says how to fill it. |
-| Runner | GitLab project | Docker executor with network access to `docker.io`, `registry.npmjs.org`, `awscli.amazonaws.com` and the package registry. |
+| Runner | GitLab project | Docker executor with network access to `docker.io`, `registry.npmjs.org`, `awscli.amazonaws.com`, `deb.debian.org` (the deploy jobs run `apt-get`), and `pypi.org` with `files.pythonhosted.org` (the `documentation` job runs `pip install`). |
 
 The project URL in the `.gitlab-ci.yml` header is a comment. It does not route anywhere, and GitLab ignores it. The deployer does not edit it.
 A pipeline in the real project proves a CI run, and that comment does not.

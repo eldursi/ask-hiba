@@ -120,7 +120,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 ### 7. AWS Lambda
 
-We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `SourceImportConstruct`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `addImportLambda` (`infra/constructs/import-lambda.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry `Export` and `Ingest` names.
+We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `SourceImportConstruct`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `addImportLambda` (`infra/constructs/import-lambda.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry the `Import` and `Index` names.
 
 | Logical ID | Runtime | File | Purpose |
 |---|---|---|---|
@@ -135,6 +135,7 @@ We run the query API, the importers, the sync helpers and a few opt-in or CDK-pr
 | `SeedCorpus` / `Site/Deploy` handlers | CDK-provided | `aws-s3-deployment` | Asset uploads |
 | `AwsCustomResource` provider | CDK-provided | `infra/constructs/invocation-logging-construct.ts` (`aws-cdk-lib/custom-resources`) | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
 | `AwsCustomResource` provider (`TextSearchConfig`) | CDK-provided | `infra/constructs/s3-vectors-kb-construct.ts` | Always: calls S3 Vectors `UpdateMetadataConfiguration` to turn on full-text search on the index |
+| `AwsCustomResource` provider (`GroundingGuardrail`) | CDK-provided | `infra/constructs/query-guardrails.ts` | Always: writes the grounding guardrail with its Standard tier, because CloudFormation cannot set the tier |
 
 ### 8. Amazon API Gateway (REST)
 
@@ -176,19 +177,19 @@ Alarms tell the Owner when a sync, an answer path or the cost guard needs attent
   `TimedOutExecutionsAlarm` (for ImportSource: the 12 h timeout) and `AbortedExecutionsAlarm`;
   `ImportSourceScheduleDlqAlarm`; `IndexSourceDlqAlarm`, `IndexSourceQueueAgeAlarm`;
   `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`.
-- `RagRetrievalStack` (13): `QueryApiApi5xxAlarm`, `QueryApiQueryFnErrorsAlarm`, `QueryApiQueryFnThrottlesAlarm`,
+- `RagRetrievalStack` (14): `QueryApiApi5xxAlarm`, `QueryApiQueryFnErrorsAlarm`, `QueryApiQueryFnThrottlesAlarm`,
   `QueryApiQueryFnDurationAlarm` (p95 > 80 % of the 25 s timeout), `ObservabilityBedrockThrottlesAlarm`,
   `ObservabilityRefusalRateAlarm`, `ObservabilityAuditDeliveryFailedAlarm`, `CostControlBudgetWatcherErrorsAlarm`,
   `CostControlSpendStopSetAlarm`, `FeedbackNotifyDlqAlarm` (`FeedbackNotifyDlq` visible messages >= 1 in 5 min,
-  `infra/constructs/feedback-notify-construct.ts`) and the 3 alarms below.
+  `infra/constructs/feedback-notify-construct.ts`) and the 4 alarms below.
 
 No alarm covers a failed ImportSource or IndexSource run. A failed run sends its own email.
 
 These alarms fire on the first event:
 
-- `ObservabilityCapReachedAlarm` and `ObservabilityPermanentRetrievalErrorsAlarm`
+- `ObservabilityCapReachedAlarm`, `ObservabilityPermanentRetrievalErrorsAlarm` and `ObservabilityGroundingUnavailableAlarm`
   (`infra/constructs/observability-construct.ts`): metric filters on `/rag/audit-retrieval` for `errorKind`
-  `cost/over-cap` and `retrieval/permanent`, Sum >= 1 in 5 min.
+  `cost/over-cap`, `retrieval/permanent` and `grounding/backend-unavailable`, Sum >= 1 in 5 min.
 - `CostControlBudgetWatcherUnrecognisedAlarm` (`infra/constructs/cost-control-construct.ts`): the Budget watcher got a
   delivery it cannot read as a Budgets message (`RAG_BUDGET_WATCHER_UNRECOGNISED`).
 
@@ -431,7 +432,7 @@ version parameter, which is infrastructure, not app config.
 
 | Required at cold start | Optional |
 |---|---|
-| `SYSTEM_STATE_TABLE_NAME`, `DAILY_CAP`, `INDEX_WARN_AFTER_HOURS`, `GUARDRAIL_ID`, `GUARDRAIL_VERSION`, `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `VECTOR_INDEX_ARN`, `EMBEDDING_MODEL_ARN`, `MODEL_ARN` (`required-at-cold-start`: synth runs without it, a cold start fails) | `FRESHNESS_REQUIRED_SOURCES` (empty = no source, D-206), `TRUSTED_ORIGINS`, `NUMBER_OF_RESULTS`, `SUPPRESS_DEPRECATED`, `GENERATION_TEMPERATURE`, `GENERATION_MAX_TOKENS`, `RERANKER_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `NON_ANSWER_CHECK`, `API_PROTECTION` (`none` default), `API_PROTECTION_SECRET_ARN` (required when `secret-header`) |
+| `SYSTEM_STATE_TABLE_NAME`, `DAILY_CAP`, `INDEX_WARN_AFTER_HOURS`, `CONVERSATION_WINDOW_TURNS`, `GUARDRAIL_ID`, `GUARDRAIL_VERSION`, `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `VECTOR_INDEX_ARN`, `EMBEDDING_MODEL_ARN`, `MODEL_ARN` (`required-at-cold-start`: synth runs without it, a cold start fails) | `FRESHNESS_REQUIRED_SOURCES` (empty = no source, D-206), `TRUSTED_ORIGINS`, `NUMBER_OF_RESULTS`, `SUPPRESS_DEPRECATED`, `RERANK_CANDIDATES`, `PASSAGES_TO_MODEL`, `GENERATION_TEMPERATURE`, `GENERATION_MAX_TOKENS`, `RERANKER_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `NON_ANSWER_CHECK`, `API_PROTECTION` (`none` default), `API_PROTECTION_SECRET_ARN` (required when `secret-header`) |
 
 **Budget watcher Lambda**: `SYSTEM_STATE_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID`.
 

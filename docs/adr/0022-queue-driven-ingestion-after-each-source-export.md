@@ -111,7 +111,7 @@ The index workflow `IndexSource` has 10 states: `AcceptIndexRequest`, `StartInge
 | Quota | [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) |
 | Event counts on dev | `IndexSource` success with 1 poll: 35 events, as estimated (`gitlab-gitlab-l6-003014`); `IndexSource` Accept failure: 13 (`replay-l9-20261202T230332Z`); `ImportSource` success with 1 cleanup round: 31 (`gitlab-l6-003014`); child: 11 for 1 round, 20 with a Retry-After round; a run with `StartIngestionJob` twice has 38 events against 35 without a retry (`confluence-confluence-3table-1796250901`, D-265) |
 | Partial result for an unreadable project or space | D-74 |
-| Index request message | `ingestionRequest` in `contracts/sync-protocol.contract.json` (version 1); a new source only sends this message, and the consumer reads `source` and `exportId` |
+| Index request message | `indexRequest` in `contracts/sync-protocol.contract.json`, with 5 keys; a new source only sends this message, and the consumer reads `source` and `importId` |
 | Queue alarms | `IndexSourceQueueAgeAlarm` (request waits over 1 hour), `IndexSourceDlqAlarm` (request fails 5 times) |
 | Lambda ids | importer `Fn` under each importer construct, finaliser `FinaliseFn` |
 | Importer construct ids | `GitLabImport` and `ConfluenceImport`, giving the Lambda ids `GitLabImportFn` and `ConfluenceImportFn` |

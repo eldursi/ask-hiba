@@ -19,7 +19,8 @@ Rules: see the root AGENTS.md.
 - `implementations/bedrock/converse-generation.ts` - `ConverseGeneration`, the 1 answer path (D-203): retrieve, optional Rerank, Converse with the
   input-output guardrail, and the follow-up rewrite from the `history` the Router passes. With a reranker, `compose.ts` retrieves
   `rerankCandidates` (default 100) and Rerank keeps `passagesToModel` (default 20); otherwise retrieval returns `numberOfResults`.
-  Each passage reaches the model as `[n] <title> (last updated: <date>)` (`core/passage-header.ts`); the grounding source uses the same header
+  Each passage reaches the model as `[n] <title> (last updated: <date>)` (`core/passage-header.ts`) inside a `<passage>` tag that carries a random
+  per-request boundary, so a page cannot close its own passage; the grounding source uses the same header
   and body, each distinct pair once. `retrievedSources` in the audit record lists the passages sent to the model (D-289).
 - `implementations/s3vectors/hybrid-retrieval.ts` - `hybridRetriever`, the only retriever (D-235): 1 embedding with
   the KB's model, then 1 S3 Vectors `QueryVectors` with a vector and a keyword (BM25) part. While the full-text field builds, it

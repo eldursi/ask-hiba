@@ -115,7 +115,7 @@ The CDK app builds every stack, and every stack deploys to eu-west-1.
 
 | Stack | Owns | Entry point |
 |---|---|---|
-| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic. With at least 1 source: the importer and cleanup Lambdas, ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas | `infra/ingestion-stack.ts` |
+| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas | `infra/ingestion-stack.ts` |
 | `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
 | `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/web-stack.ts` |
 

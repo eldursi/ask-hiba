@@ -485,9 +485,10 @@ The person with AWS admin rights does this in the AWS console. An agent cannot.
 
 1. Sign in to the new account. Select region **Europe (Ireland) eu-west-1**.
 2. Open **Amazon Bedrock**, then **Model catalog**.
-3. Request access to **Claude Haiku 4.5** and **Amazon Titan Text Embeddings V2**.
-4. Submit the Anthropic use case form once for the account (Model catalog, Anthropic).
-5. Wait until both models show access granted. This takes a few minutes.
+3. Submit the Anthropic use case form once for the account (Model catalog, Anthropic), unless the organization already submitted it.
+4. Open **Claude Haiku 4.5** in the playground and send 1 message. Serverless models need no access request, but the
+   first call starts the model's AWS Marketplace subscription for the account. Titan Text Embeddings V2 is an Amazon model and needs neither step.
+5. Wait until both models are available. The subscription can take up to 15 minutes.
 
 Without both models, the Knowledge Base cannot be created and every answer fails.
 

@@ -1,4 +1,4 @@
-// Static-hosting stack: RagDocsStack publishes the built MkDocs site. A thin wrapper over
+// Static-hosting stack: RagDocsStack publishes the built docs site (zensical). A thin wrapper over
 // StaticSiteConstruct (private S3 + CloudFront/OAC). It is added only by `--context docsStack=true`
 //; a flag with no `site/` build fails synth, and a build folder alone changes nothing.
 // Region eu-west-1 (AGENTS.md rule 1) - CloudFront itself is global-edge, the stack resources are regional.

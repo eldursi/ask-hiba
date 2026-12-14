@@ -760,8 +760,8 @@ before it and a random suffix after it.
   The test gateway is development-only and exists only when a developer deploys it. Production builds refuse it.
   A company gateway needs client identity, access controls and approval before use.
   See `docs/connect-ai-coding-tool.md`.
-- **Agent skill:** `skills/ask-dunelm-docs/SKILL.md` calls the development API by default and works only in mode
-  `none`. To point it at another deployment, a User sets `ASK_THE_DOCS_URL` to that API's URL.
+- **Agent skill:** `skills/ask-dunelm-docs/SKILL.md` reads the API URL from `ASK_THE_DOCS_URL` and works only in mode
+  `none`. It has no default URL: a User sets `ASK_THE_DOCS_URL` to the URL of the API to ask.
 - `frontend/packages/backstage-plugin-rag/README.md`: the Backstage install and the shared secret (section 4, step 9).
 - [docs/manual-cdk-deployment.md][manual-cdk]: the checks before access opens, and the cleanup after a failed first deploy, for the person with AWS admin rights.
 - [docs/13_connecting_data_sources.md][sources]: each source, its token and its settings.

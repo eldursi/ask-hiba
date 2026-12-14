@@ -35,6 +35,7 @@ Rules: see the root AGENTS.md.
   - `toolchain-check.sh` - the toolchain check.
   - `deploy-dev.sh` - dev pre-deploy checks, diff and deploy (the only laptop deploy path).
   - `deploy-production.ts` - `validate`, `review`, `deploy` (deploy runs in GitLab CI only).
+  - `grounding-guardrail-check.ts` - the read-back of the published grounding guardrail that `deploy-production.ts` runs.
   - `quick-check.mjs` - 7-check quick check of a deployed API (`pnpm run quick-check`).
   - `try-it.sh` - 9-stage manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`README-try-it.md`).
   - `content-pause.ts` - Content pause and resume (`pnpm run content-pause`).
@@ -52,7 +53,8 @@ Rules: see the root AGENTS.md.
 - Ingestion to retrieval: `RetrievalStackProps` takes SystemStateTable (CDK id `FreshnessTable`, ADR-0024) and the sources, the ops topic,
   and for hybrid search the vector index ARN and the KB's embedding model ARN.
 - Infra to Lambda code: `import type` only from `../src/` (a construct's `ENTRY` path string is fine). A shared value lives
-  in `../contracts/`: header names in `http-headers.ts`, table keys and runtime facts in `runtime-constants.ts`.
+  in `../contracts/`: header names in `http-headers.ts`, table keys and runtime facts in `runtime-constants.ts`,
+  the ingestion Lambda env names in `ingestion-env.ts`.
   Pinned by `../tests/architecture/no-aws-in-core.architecture.test.ts`.
 - Infra to the query Lambda: environment variables only. Each setting is 1 row in `../contracts/query-settings.ts`
   (env name, context key, presence, parser with its range, default). `retrieval-stack.ts` parses the context once

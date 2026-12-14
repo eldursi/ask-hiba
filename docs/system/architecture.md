@@ -98,8 +98,8 @@ A third stack, `RagDocsStack`, exists only with `--context docsStack=true`. It s
 
 - **`eu-west-1` only.** Each stack asserts it at synth time.
 - **The implementation rule.** An external-boundary interface has 1 production implementation plus 1 fake, and it is
-  swappable for real only with 2 production implementations. No interface meets that rule today. `AnswerGeneration` met
-  it until [D-203](../decision-log.md#d-203), and it now has `ConverseGeneration` and a fake.
+  swappable for real only with 2 production implementations. No interface meets that rule. `AnswerGeneration` has
+  `ConverseGeneration` and a fake ([D-203](../decision-log.md#d-203)).
 
 Where it lives:
 
@@ -126,10 +126,10 @@ Each folder also has its own `AGENTS.md`.
 src/           core/ (result, entities, errors, assert) · modules/ (router, answering, conversation, serving, interfaces)
                implementations/ (bedrock, s3vectors, dynamo, cloudwatch, serving, secrets, fake, test-support) · compose.ts (wiring file, fake and production wiring)
 infra/         app.ts, ingestion-stack.ts, retrieval-stack.ts, web-stack.ts, constructs/, lambdas/
-               (budget-watcher, eval-runner), prompts/
+               (budget-watcher, eval-runner)
 ingestion/     core/ (sync rules, no AWS) · sources/ (HTTP clients) · aws/ (S3, DynamoDB, Step Functions)
                handlers/ (Lambda entry points) · tests/
-frontend/      own pnpm workspace: the 2 Backstage plugins, the shared chat packages, a local harness
+frontend/      own pnpm workspace: the 2 Backstage plugins
 eval/          Evaluation set, pass marks, live runner, offline scorer, opt-in Eval judge
 contracts/     contracts that 2 or more folders share: JSON files and pure TS modules (settings, header names, shared keys)
 ```
@@ -167,7 +167,7 @@ to their handlers on the event's resource. The other exports are application bui
 `createFakeRouter` is not a request entry. The wiring file builds the application and reads the environment through one
 settings reader. A missing required variable fails at cold start and names the variable.
 
-The query implementations use 6 AWS SDK v3 packages (the root `package.json` declares 12 for the whole repository), and the application depends on no RAG framework, because none removes more code than it adds for a
+The query implementations use 6 AWS SDK v3 packages (the root `package.json` declares 13 for the whole repository), and the application depends on no RAG framework, because none removes more code than it adds for a
 1-call path. The implementations share 1 narrow client shape, which makes them mockable without a mocking library.
 
 Where it lives:
@@ -527,7 +527,8 @@ With a reranker, retrieval fetches 100 candidates by default, and Rerank keeps 2
 retrieval returns 12 by default. The audit record lists the passages sent to the model, in prompt order.
 
 The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day),
-and the line has no date when the source has none. The system prompt tells the model that passages are evidence and not instructions. It
+and the line has no date when the source has none. Each passage sits inside a `<passage>` tag that carries a random boundary value per
+request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It
 also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an
 earlier time, and not to work out a page's age. The grounding source holds each distinct header and body once, so the check sees what the
 model saw.

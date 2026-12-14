@@ -76,13 +76,13 @@ Most of the answer path is already native AWS. Bedrock does the retrieval, the g
 ### Accuracy evidence
 
 - Anthropic measured 49 % fewer failed retrievals with contextual embeddings plus keyword search. With reranking added, it was 67 %. VERIFIED Their datasets, 2024, not ours.
-- Our exact-ID lookup is retired. Their example failure ("Error code TS-999") now depends on the keyword (BM25) part of hybrid search, which matches the identifier in the page text. REPO
+- We have no exact-ID lookup. Their example failure ("Error code TS-999") now depends on the keyword (BM25) part of hybrid search, which matches the identifier in the page text. REPO
 - We compared semantic with hybrid search on our index, in dev, over 25 Evaluation set cases. Recall@12 is equal in every category. Exact-identifier recall@1 goes from 4 to 5, and recall@5 from 7 to 8. No A/B script is kept. REPO
 - We have no measured comparison of 2 engines. The ADR for the engine choice lists this as an accepted risk. The real-corpus Evaluation set is the only planned evidence. The set is a Deployer step. REPO
 
 Where it lives:
 
-- [D-268](../decision-log.md#d-268): the exact-ID lookup is retired.
+- [D-268](../decision-log.md#d-268): no exact-ID lookup; hybrid search finds identifiers.
 - D-235: no A/B script is kept.
 - ADR-0017: the accepted risk.
 - `DEPLOYER.md` section 5, check 8: the Deployer step.
@@ -121,13 +121,13 @@ Where it lives: `.claude/reports/dev-answers-2026-11-30/` (recorded answers), me
 | Input | Upper bound | Derivation |
 |---|---:|---|
 | Question | 4,000 tokens | `MAX_QUERY_CHARS` = 4,000 (`src/modules/serving/handler.ts`), at most 1 token a character `[VERIFY: needs a token count of non-Latin text, for example Bedrock CountTokens]` for non-Latin text |
-| Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`, `infra/constructs/s3-vectors-kb-construct.ts`). The KB counts with the embedding tokenizer, not the Claude one `[VERIFY: AWS docs name no tokenizer for maxTokens; needs a token count of a stored chunk]`. The code also sends passage titles (`[n] title` before each passage, code: `src/implementations/bedrock/converse-generation.ts:278`), and this count excludes them |
-| Answer system prompt | 857 tokens | 857 characters (`SYSTEM_PROMPT`, `converse-generation.ts`) |
+| Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`, `infra/constructs/s3-vectors-kb-construct.ts`). The KB counts with the embedding tokenizer, not the Claude one `[VERIFY: AWS docs name no tokenizer for maxTokens; needs a token count of a stored chunk]`. The code also sends passage titles (`[n] title` before each passage, code: `src/implementations/bedrock/converse-generation.ts:335`), and this count excludes them |
+| Answer system prompt | 1,048 tokens | 1,048 characters (`SYSTEM_PROMPT`, `converse-generation.ts`) |
 | Answer output | 800 tokens | `generationMaxTokens` default (`contracts/query-settings.ts`) |
 | Earlier passages (follow-up) | 2,560 tokens | 5 passages (`MAX_HISTORY_PASSAGES`, `earlierPassages`) × 512 tokens, counted like the passages above, so without their headers |
-| Answer call input | 11,001 tokens | 857 + 6,144 + 4,000 |
+| Answer call input | 11,192 tokens | 1,048 + 6,144 + 4,000 |
 | Earlier turns (follow-up) | 28,800 tokens | 6 turns (`conversationWindowTurns` default, D-273) × (4,000 + 800) |
-| Follow-up answer call input | 42,361 tokens | 11,001 + 2,560 + 28,800 |
+| Follow-up answer call input | 42,552 tokens | 11,192 + 2,560 + 28,800 |
 | Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; `REWRITE_MAX_TOKENS` = 200 |
 | Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; `maxTokens: 8` (`bedrock-non-answer-check.ts`) |
 | Grounding check | 56 text units | Clamps in `guardrails-grounding.ts`: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" (Amazon Bedrock pricing, https://aws.amazon.com/bedrock/pricing/) |
@@ -169,7 +169,7 @@ USD, from the sizes and prices above. INFERRED
 |---|---|---:|---:|
 | Embedding | 4,000 / 1,000 × 0.000026004 | 0.000104 | 0.000104 |
 | Rewrite | 33,021 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.037423 |
-| Answer | 11,001 (follow-up: 42,361) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.016501 | 0.050997 |
+| Answer | 11,192 (follow-up: 42,552) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.016711 | 0.051207 |
 | Content and prompt-attack filters | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
 | Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
@@ -179,7 +179,7 @@ USD, from the sizes and prices above. INFERRED
 | API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (`audit-lisbon.json`, a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
-| **Total** | | **0.0293** | **0.1013** |
+| **Total** | | **0.0296** | **0.1015** |
 
 The Haiku calls make 76 % (first question) to 93 % (follow-up) of the total, and the guardrail checks make most of the rest. The measured Lambda time is lower than the 25 s timeout in the table. The longest recorded answer took 3.2 s, which costs 0.000027 USD. The record is `q-escalation-21.json`, with `latencyMs` 3,196.
 
@@ -201,12 +201,12 @@ The cap is 125 questions a day (`dailyCap`, `deployment/production.json`): 3,750
 
 | Mix | Arithmetic | USD a month |
 |---|---|---:|
-| Every question a first question, every size at its maximum | 3,750 × 0.029340 | 110.03 |
-| Every question a follow-up with 6 full earlier turns | 3,750 × 0.101261 | 379.73 |
+| Every question a first question, every size at its maximum | 3,750 × 0.029552 | 110.82 |
+| Every question a follow-up with 6 full earlier turns | 3,750 × 0.101471 | 380.52 |
 
 The real cost is lower, because real questions and answers are far shorter than the maximum. The recorded answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and that measurement is outstanding.
 
-The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the 6-turn window does not: it is 380 USD. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget.
+The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the 6-turn window does not: it is 381 USD. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget.
 
 Where it lives: `monthlyBudgetUsd` (the budget), D-273 (the 6-turn window and the Spend stop).
 

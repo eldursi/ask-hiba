@@ -16,7 +16,6 @@ After each table, a second table names the files, settings and tests behind each
 | `Planned` | The intent is written down, but no code enforces it. |
 | `Unverified` | A number is stated, but nothing in the repo measures or enforces it. |
 | `Not built (owner decision)` | Left out on purpose. The entry names the decision; a change needs a new decision. |
-| `Retired` | Does not apply. The entry names the decision that retired it. |
 
 A status has no qualifier. A limit or a missing proof goes in the target or evidence column.
 
@@ -406,7 +405,6 @@ This section lists what the system refuses to do, such as deploy outside the EU 
 | NFR-OPS-05 | `Partial` | Generation must run on a model the owner approves, set as configuration and inside the EU. | `modelArn` and the optional `nonAnswerCheckModelArn` come from CDK context. The dev deploy script defaults to the `eu.` Claude Haiku 4.5 profile. Open: the owner chooses the production model. |
 | NFR-OPS-06 | `Partial` | Laptops must deploy dev only. Production must deploy only through CI behind a manual approval that shows `cdk diff`. | Hard rule. The CI file has 2 manual jobs, `deployment:review` and `deployment:production`. The GitLab CI pipeline has not run. |
 | NFR-OPS-07 | `Partial` | An Owner must be able to stop all spend within minutes. | The Spend stop blocks answer requests only. It does not stop ingestion spend: import, embedding and ingestion jobs keep running. To stop them, follow "To stop ingestion" in the [RUNBOOK](../RUNBOOK.md#spend-stop-blocks-all-query-spend). No production Spend stop drill has run. |
-| NFR-OPS-08 | `Retired` | The bundled generation prompt file must keep 2 placeholders. | Not applicable. The file went with the removed `RetrieveAndGenerate` rollback. The Converse prompt is the `SYSTEM_PROMPT` constant. |
 | NFR-OPS-09 | `Implemented` | A change to a create-once KB or index setting must need a maintenance window (empty the index, destroy, redeploy), and the runbook must write the procedure. | An operational constraint. |
 | NFR-OPS-10 | `Implemented` | A runbook must give each alarm its meaning and first action, and a failure-mode list must say what can fail and what catches it. | The runbook has 1 row per pinned alarm id. |
 | NFR-OPS-11 | `Implemented` | A new machine, a target account and a deployment must each have a check. | The toolchain check prints 1 PASS or FAIL line per tool. The dev deploy script with `--checks` checks the account read-only. The quick check checks a deployment. |
@@ -423,7 +421,6 @@ Where it lives:
 | NFR-OPS-05 | [D-45](../decision-log.md#d-45), [D-52](../decision-log.md#d-52); `MODEL_PROFILE_ID` in `scripts/deploy-dev.sh` | Open, owner: choose the production model (ticket 14) |
 | NFR-OPS-06 | `deployment:review`, `deployment:production` in `.gitlab-ci.yml`; `AGENTS.md` ("Deploying") | `tests/production-deploy-guard.test.ts`, `tests/block-non-dev-deploy-hook.test.ts` |
 | NFR-OPS-07 | `docs/RUNBOOK.md` "Spend stop" | None |
-| NFR-OPS-08 | Retired | [D-203](../decision-log.md#d-203), `src/implementations/bedrock/converse-generation.ts` |
 | NFR-OPS-09 | `docs/RUNBOOK.md` "Known operational caveats"; [D-22](../decision-log.md#d-22) | D-22 |
 | NFR-OPS-10 | `docs/RUNBOOK.md`, `docs/system/failure-modes.md`; [failure-modes.md](failure-modes.md) | `tests/architecture/alarm-names.architecture.test.ts`, `tests/doc-drift.test.ts` |
 | NFR-OPS-11 | `./scripts/toolchain-check.sh`, `./scripts/deploy-dev.sh --checks`, `pnpm run quick-check`; `scripts/toolchain-check.sh`, `scripts/deploy-dev.sh`, `scripts/quick-check.mjs` | `tests/toolchain-check-script.test.ts`, `tests/deploy-checks-cli.test.ts`, `tests/quick-check-script.test.ts` |

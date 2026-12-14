@@ -480,7 +480,7 @@ graph LR
 
 ### Operations and optional resources
 
-**Part 8 of 11 - alarms and observability of the retrieval stack.** The stack has 13 alarms. Part 8 shows 9 of them, part 9 shows the feedback-notify DLQ alarm, and part 10 shows the 3 cost alarms.
+**Part 8 of 11 - alarms and observability of the retrieval stack.** The stack has 14 alarms. Part 8 shows 10 of them, part 9 shows the feedback-notify DLQ alarm, and part 10 shows the 3 cost alarms.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%

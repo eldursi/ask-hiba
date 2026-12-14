@@ -119,7 +119,7 @@ For urgent removal, use the Content pause procedure in `docs/RUNBOOK.md`.
 _Avoid_: tombstone, soft delete, deletion flag
 
 **Held-back document**:
-A document that an Import does not send to the index (`excluded` in the code). Causes: its metadata is too large for the Knowledge Base, it is not UTF-8, its metadata file is malformed, or it failed to read in 3 runs. A body has no size cap. The importer reads a document held back after 3 failed reads (`unread-3-runs`) again on every import. It reads a document held back for any other reason again only when its source version changes (DR-6). Alarm and metric names keep "HeldBack".
+A document that an Import does not send to the index (`heldBack` in the code). Causes: its metadata is too large for the Knowledge Base, it is not UTF-8, its metadata file is malformed, or it failed to read in 3 runs. A body has no size cap. The importer reads a document held back after 3 failed reads (`unread-3-runs`) again on every import. It reads a document held back for any other reason again only when its source version changes (DR-6). Alarm and metric names also say "HeldBack".
 _Avoid_: quarantine, quarantined document
 
 **Import completeness**:

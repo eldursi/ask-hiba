@@ -6,7 +6,7 @@ This review looked for code, tests, docs and assets that repeat each other, and 
 
 - **The 3 high findings and the allowlist file names are fixed.** The Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names now live in `contracts/`, and both `infra/` and `ingestion/` import them. `tests/one-home-constants.test.ts` fails on a new copy. The Backstage plugins keep their own header names, because each plugin must install on its own, and `tests/backstage-plugin-wire-contract.test.ts` compares them with the contracts.
 - **The 11 "delete" candidates are deleted**, with the duplicate unknown-mode test, the 2 unused key builders and the unused test helpers.
-- **Of the "ask the owner" candidates**, the deck backups and the finished specs and records in `.scratch/` are deleted. The archive folder, the research notes and ADR-0023 are deleted, with the decision-log entries that later entries replace. The facts that live pages need are now written in those pages.
+- **Of the "ask the owner" candidates**, the deck backups, the ingestion-redesign records, the 3 finished feature specs and the spike in `.scratch/` are deleted. The ingestion-redesign spec and its research notes stay. The archive folder, the research notes and ADR-0023 are deleted, with the decision-log entries that later entries replace. The facts that live pages need are now written in those pages.
 - **The other medium and low findings are open.** The text below is the review as written.
 
 ## Summary
