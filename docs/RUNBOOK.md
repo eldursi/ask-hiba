@@ -46,7 +46,7 @@ For manual calls, a Bruno collection holds ready-made requests to `/query` and `
 
 **CI verification jobs (`stage: validate` in `.gitlab-ci.yml`).** CI means continuous integration:
 the automatic checks that the pipeline defines for every change. The pipeline is defined but has never run. The jobs are `backend`,
-`eval-gate`, `documentation` and `frontend`. Each job can run by hand with the command in its definition.
+`eval-gate`, `documentation`, `frontend` and `dependency-audit`. Each job can run by hand with the command in its definition.
 A test, `tests/doc-drift.test.ts`, fails if a job is missing from this list.
 
 **How the quick check reports a failure.** We tested the script against a local server that returns a fixed status, and these are the results:

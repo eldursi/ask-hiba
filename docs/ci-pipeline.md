@@ -19,6 +19,7 @@ They run in this order. The `validate` jobs need no AWS credentials, and they ru
 | `eval-gate` | validate | `node:24` | `pnpm run eval:score` must exit 1 on the below-pass-mark fixture; if `EVAL_OBSERVATIONS` is set, it scores that file and fails below a pass mark | every branch pipeline |
 | `documentation` | validate | `python:3.14` | `pip install -r requirements-docs.txt`, then `zensical build --clean --strict` | every branch pipeline |
 | `frontend` | validate | `node:24` | in `frontend/`: install, `lint`, `typecheck`, `test`, `pack:check` (packs both Backstage plugin tarballs and checks they install alone) | every branch pipeline |
+| `dependency-audit` | validate | `node:24` | `pnpm audit --prod --audit-level=high` in the repository root, then the same in `frontend/`; fails on any high or critical advisory in production dependencies | every branch pipeline |
 | `deployment:review` | review | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:review`; writes `deployment-review.json` | manual, with the production rules (below) |
 | `deployment:production` | deploy | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:production` with the review artifact | manual, with the production rules (below), needs `deployment:review` |
 
@@ -35,7 +36,7 @@ The image tags follow the version pins.
 Node is pinned by `.nvmrc` (24) and Python by `.python-version` (3.14).
 
 Where it lives: `tests/toolchain-pnpm.test.ts` and `tests/toolchain-version.test.ts` enforce the pins.
-`tests/doc-drift.test.ts` requires `docs/RUNBOOK.md` to name every `validate` job.
+`tests/doc-drift.test.ts` requires `docs/RUNBOOK.md` to name every `validate` job, and `tests/ci-dependency-audit.test.ts` pins the `dependency-audit` job.
 
 ## Gates on the production jobs
 
@@ -85,6 +86,8 @@ zensical build --strict                                # job: documentation
 The `eval-gate` job runs `pnpm run eval:score` from the repository root against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json`. It expects exit code 1.
 When `EVAL_OBSERVATIONS` is set, the job also scores that run (the variable holds a path from the repository root), and a below-mark score fails the validate stage and blocks deployment review.
 This conflicts with D-213, which says evaluation scores block no release. The pipeline has not run in the destination project. Resolve the conflict before relying on either behaviour.
+
+For the `dependency-audit` job, run `pnpm audit --prod --audit-level=high` in the repository root and again in `frontend/`.
 
 For the frontend job, run `cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
 

@@ -2,7 +2,23 @@
 packages:
   - packages/*
 
+# Owner rule: every dependency is at its newest release that is at least 7 days old.
+minimumReleaseAge: 10080
+
 # See pnpm-workspace.yaml at the repo root: every dependency build script needs a decision.
 allowBuilds:
   esbuild: true
   fsevents: false
+
+# Security fixes for transitive dependencies of the Backstage packages (`pnpm audit --prod` in CI).
+# cross-spawn: Windows command and argument injection, fixed in 7.1.1 (same major version).
+overrides:
+  cross-spawn: ^7.1.2
+
+# Accepted advisory (owner decision, decision log D-305): GHSA-x8j4-g9rr-8j87, a ReDoS (a crafted address
+# that makes route matching slow) in react-router 6. The fix exists only in react-router 7, and every
+# Backstage release still requires react-router 6; at run time the plugin uses the Backstage host's copy.
+# Remove this entry when the host moves to react-router 7. Every other high or critical finding fails CI.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-x8j4-g9rr-8j87

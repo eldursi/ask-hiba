@@ -8,7 +8,5 @@ allowBuilds:
   esbuild: true
   # Optional macOS file watcher; vitest and vite fall back to polling without it.
   fsevents: false
-minimumReleaseAgeExclude:
-  - '@vitest/mocker@5.1.1'
-  - '@vitest/spy@5.1.1'
-  - vitest@5.1.1
+# Owner rule: every dependency is at its newest release that is at least 7 days old.
+minimumReleaseAge: 10080

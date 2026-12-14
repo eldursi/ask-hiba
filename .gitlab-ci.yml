@@ -81,6 +81,19 @@ frontend:
     - pnpm run test
     - pnpm run pack:check
 
+# Dependency scan: fails on any high or critical advisory in the production dependencies of both pnpm
+# workspaces (the root, and `frontend/` with its own lockfile). The audit reads the lockfile and asks
+# the npm registry, so it needs no install.
+dependency-audit:
+  stage: validate
+  image: node:24
+  before_script:
+    - !reference [.pnpm-setup, script]
+  script:
+    - pnpm audit --prod --audit-level=high
+    - cd frontend
+    - pnpm audit --prod --audit-level=high
+
 # Production deploy: inert until the destination project has protected variables, a short-lived AWS
 # identity, and deployment/production.json holds reviewed real values. AWS CLI v2 is installed only
 # in these manual jobs.
