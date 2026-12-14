@@ -13,17 +13,20 @@
       "Bash(pnpm exec cdk synth*)",
       "Bash(pnpm exec cdk diff*)",
       "Bash(pnpm install --frozen-lockfile)",
-      "Bash(python3 -m unittest *)",
-      "Bash(cd eval && python3 -m unittest *)",
-      "Bash(mkdocs build --strict)",
-      "Bash(./scripts/doctor.sh)",
       "Bash(./scripts/deploy-dev.sh)",
       "Bash(./scripts/deploy-dev.sh *)",
       "Bash(git status*)",
       "Bash(git diff*)",
       "Bash(git log*)",
       "Bash(git show*)",
-      "Bash(git branch --list*)"
+      "Bash(git branch --list*)",
+      "Bash(zensical build --strict)",
+      "mcp__aws-mcp__aws___search_documentation",
+      "mcp__playwright__browser_take_screenshot",
+      "mcp__aws-mcp__aws___get_tasks",
+      "Bash(aws sts get-caller-identity *)",
+      "mcp__claude-artifacts__guide",
+      "mcp__aws-mcp__aws___retrieve_skill"
     ],
     "ask": [
       "Bash(./scripts/deploy-dev.sh *--deploy*)"
