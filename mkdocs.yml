@@ -109,7 +109,6 @@ nav:
           - 0020 API protection modes: adr/0020-api-protection-modes-none-and-secret-header.md
           - 0021 Semantic chunking: adr/0021-semantic-chunking-on-both-kb-data-sources.md
           - 0022 Queue-driven ingestion: adr/0022-queue-driven-ingestion-after-each-source-export.md
-          - 0023 Exact index rows (superseded by 0024): adr/0023-exact-index-per-document.md
           - 0024 Three DynamoDB tables: adr/0024-three-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
@@ -117,25 +116,8 @@ nav:
       - Redundancy and deletions: reviews/redundancy-and-deletions.md
       - Best practices: reviews/best-practices.md
   - Plans:
-      - Open scalability suggestions: research/scalability-review-2026-11-25.md
       - Architecture review 2026-11, open rows: plans/architecture-review-2026-11-plan.md
       - RAG quality roadmap: 14_rag_quality_roadmap.md
-  - Dated records:
-      - Live seam tests 2026-11-26: archive/live-proof-2026-11-26.md
-      - DynamoDB cutover to 3 tables (used in dev 2026-12-02): archive/dynamodb-cutover.md
-      - Research for open decisions:
-          - Why not X? and aws-samples: research/why-not-x-and-aws-samples-2026-11-25.md
-          - Why not native AWS?: research/why-not-native-aws-2026-11-25.md
-          - Guardrail tiers, Rerank, S3 Vectors: research/bedrock-guardrail-rerank-s3vectors-2026-11-18.md
-          - Backstage to API, Entra ID: research/backstage-entra-m2m-auth-2026-11-25.md
-          - Backstage host sign-in: research/backstage-host-auth-2026-11-25.md
-          - Recency in answers: research/recency-in-rag-2026-12-04.md
-          - Grounding Classic or Standard: research/grounding-standard-tier-2026-12-04.md
-      - Archive:
-          - Decision log archive: archive/decision-log-archive.md
-          - ADR-0015 S3 Vectors bake-off: archive/adr/0015-challenger-classic-kb-s3-vectors-bakeoff-decides.md
-          - ADR-0001 No self-managed search fallback: archive/adr/0001-early-eval-is-the-risk-control-not-a-self-managed-fallback.md
-          - ADR-0002 One release, eval gates nothing: archive/adr/0002-defer-eval-harness-keep-week-one-smoke-test.md
 
 validation:
   nav:
@@ -143,7 +125,3 @@ validation:
   links:
     not_found: warn
     anchors: warn
-
-# Closed-decision notes stay built (links to them work) but are not in the nav.
-not_in_nav: |
-  archive/research/*

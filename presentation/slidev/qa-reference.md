@@ -92,7 +92,7 @@ Use it after slide 86, or with the appendix (slide 87, then `g` and the slide nu
    running cost and operations: OpenSearch Serverless has a standing cost with or without questions; Aurora
    pgvector has a cost floor, a database to operate and, at the time, semantic-only search. S3 Vectors had the
    lowest running cost and plain CloudFormation. It was chosen without a bake-off; the stores were not benchmarked.
-   Evidence: ADR-0017; D-148; D-01, D-03; `docs/system/alternatives-and-cost.md` options table (OpenSearch standing
+   Evidence: ADR-0017; D-148; D-01; `docs/system/alternatives-and-cost.md` options table (OpenSearch standing
    price not re-checked); archive ADR-0015 rethink (Aurora); slide 24. Status: decided (not measured).
 
 4. **Why keep the Bedrock Knowledge Base at all, if queries bypass it?**
@@ -143,7 +143,7 @@ Use it after slide 86, or with the appendix (slide 87, then `g` and the slide nu
    waits for running importer calls, releases the lock and emails. The other source is unaffected, because it runs in
    its own execution. An unreadable project or space is different: if the other projects or spaces and the cleanup complete, the last
    complete sync advances with `partial` set (D-74).
-   Evidence: slides 18, 29; `infra/constructs/import-source-construct.ts`; D-257, D-260. Status: decided; tested in the simulator, not on real sources.
+   Evidence: slides 18, 29; `infra/constructs/import-source-construct.ts`; D-257, D-265. Status: decided; tested in the simulator, not on real sources.
 
 2. **What does the index serve after a failed Bedrock ingestion job?**
    Unknown. The design assumes the previous vectors keep serving; no test has shown it.
@@ -157,7 +157,7 @@ Use it after slide 86, or with the appendix (slide 87, then `g` and the slide nu
    No. The import takes the per-source lock and keeps it when it sends the index request; the IndexSource
    run takes the lock over and releases it with the commit. Nothing renews it. The source is never
    unlocked in between. A request that arrives after its lock was released is refused (`LockLost`).
-   Evidence: ADR-0022 (Locking decision); D-258. Status: decided; deployed to dev with a mock source, not on real sources.
+   Evidence: ADR-0022 (Locking decision); D-265. Status: decided; deployed to dev with a mock source, not on real sources.
 
 5. **Who records that indexing completed?**
    IndexSource. After a complete job following a complete import, its finalise Lambda writes the marker

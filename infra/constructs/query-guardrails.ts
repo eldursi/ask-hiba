@@ -87,7 +87,7 @@ export function createQueryGuardrails(
 
   // The grounding guardrail always runs on the Standard tier (ADR-0008 amendment, D-291): it passes
   // answers with a small reasoning step that Classic refuses, and still blocks wrong facts (dev
-  // experiment, docs/research/grounding-standard-tier-2026-12-04.md). CloudFormation's
+  // experiment, 11 cases). CloudFormation's
   // AWS::Bedrock::Guardrail cannot set the grounding tier, so an AwsCustomResource owns this guardrail:
   // it is the only writer, and it sends the full policy, tierConfig included, on create and on every
   // update (AWS: an update without tierConfig resets the tier to CLASSIC). Move it back to a native

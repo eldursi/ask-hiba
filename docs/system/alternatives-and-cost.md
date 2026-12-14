@@ -6,7 +6,7 @@ This page is for the owner who judges the engine choice and the cost. It answers
 2. What does a question cost, and what limits stop the spend?
 3. What keeps the documents fresh when a sync step fails?
 
-Prices come from the pricing research and the AWS Price List API. Code facts match the code in this repository.
+Prices come from the AWS Price List API (eu-west-1) and the AWS pricing pages. Code facts match the code in this repository.
 
 Each claim carries a label:
 
@@ -41,11 +41,6 @@ Some words used below:
 | EU data | Storage, vectors and embeddings run in eu-west-1. Generation and the grounding guardrail use `eu.` cross-Region profiles that stay in EU Regions. | `AGENTS.md` rule 1 |
 | Non-EU models | The deploy refuses a model whose destination Regions leave the EU. | `infra/model-region-check.ts` |
 
-Reviews:
-
-- [Why not native AWS](../research/why-not-native-aws-2026-11-25.md).
-- [Why not X](../research/why-not-x-and-aws-samples-2026-11-25.md).
-
 We compare ourselves with the AWS options on 2 layers (INFERRED). On the policy layer we are stronger than any AWS reference design. We have cite or refuse, the index age on every answer, a hard cost cap and an audit record. On the retrieval layer we are closer to the managed option. We have hybrid search on the S3 Vectors index itself. A reranker runs only when a reranker model is configured, and none is configured by default.
 
 AWS's decision guide says to try Amazon Q Business first, then Bedrock Knowledge Bases, then a custom build. VERIFIED We sit between options 2 and 3. The table below gives the reason for each step away from Q Business. The setting that turns the reranker on is `rerankerModelArn`.
@@ -56,11 +51,25 @@ AWS's decision guide says to try Amazon Q Business first, then Bedrock Knowledge
 |---|---|---|---|
 | **Ours: KB on S3 Vectors** (`RagIngestionStack` + `RagRetrievalStack`) | n/a | Lowest running cost; plain CloudFormation; full control of the answer check, cost cap and audit. Retrieval is hybrid (keyword plus vector), with no reranker by default. REPO | [ADR-0017](../adr/0017-owner-selects-s3-vectors-two-stack-target.md); owner decision |
 | **Bedrock Managed KB** | Hybrid search always on; a managed reranker (with the managed embedding model only); native connectors including Confluence; sync scheduling; your own KMS key. VERIFIED | It cannot use our S3 Vectors bucket (owner rule). AWS does not say where its managed models run, so the EU rule is unconfirmed. Price: about 4 USD per 1,000 agentic calls plus 5 USD per GB-month. VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
-| **KB on OpenSearch Serverless** | AWS documents KB hybrid search on RDS, OpenSearch Serverless and MongoDB, not on S3 Vectors. Our code calls the S3 Vectors hybrid query itself instead. The Confluence connector on a customer-managed KB works only with OpenSearch Serverless. VERIFIED | OpenSearch Serverless with a minimum capacity above 0 OCUs has a standing cost, with or without questions. That did not fit about 100 users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0 (AWS docs: Managing capacity limits for Amazon OpenSearch Serverless, https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html). An OCU above the minimum costs 0.251 USD an hour in eu-west-1 (Price List API: SKU `2YZ5SY9HGB8A5FTN` search, `DBZRWXD8CUQAHNXK` indexing). Whether a Bedrock KB works on a 0-OCU collection group is `[VERIFY: needs a test KB]`. The Confluence connector is closed to new customer-managed KBs. | ADR-0015 (archived) (hybrid search facts); ADR-0017 (lowest running cost) |
+| **KB on OpenSearch Serverless** | AWS documents KB hybrid search on RDS, OpenSearch Serverless and MongoDB, not on S3 Vectors. Our code calls the S3 Vectors hybrid query itself instead. The Confluence connector on a customer-managed KB works only with OpenSearch Serverless. VERIFIED | OpenSearch Serverless with a minimum capacity above 0 OCUs has a standing cost, with or without questions. That did not fit about 100 users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0 (AWS docs: Managing capacity limits for Amazon OpenSearch Serverless, https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html). An OCU above the minimum costs 0.251 USD an hour in eu-west-1 (Price List API: SKU `2YZ5SY9HGB8A5FTN` search, `DBZRWXD8CUQAHNXK` indexing). Whether a Bedrock KB works on a 0-OCU collection group is `[VERIFY: needs a test KB]`. The Confluence connector is closed to new customer-managed KBs. | ADR-0017 (lowest running cost) |
 | **Amazon Q Business** | Per-user permissions (Identity Center); connectors for Confluence, Jira, GitHub. VERIFIED | No GitLab connector; you cannot choose or pin the model; about 400 USD per month fixed at 100 users. AWS calls Quick Suite its "next evolution". VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
 | **AWS sample: `aws-samples/bedrock-chat`** (and the Generative AI Application Builder solution) | Cognito sign-in with WAF; hybrid search through OpenSearch Serverless; multi-tenant KBs; WebSocket streaming. VERIFIED from each README | No cite-or-refuse check, no Content pause and no hard Daily question cap.<br>By default, anyone with the URL can sign up.<br>It defaults Bedrock to us-east-1.<br>AWS support for the Application Builder ends on 2027-02-28; AWS points to native Bedrock KB.<br>`aws-genai-llm-chatbot` is archived.<br>VERIFIED | `AGENTS.md` rule 11: a library earns its place by removing more code than it adds. |
 
 Also checked: Amazon Kendra is closed to new customers. VERIFIED
+
+### Why not native AWS agents, or a framework
+
+Most of the answer path is already native AWS. Bedrock does the retrieval, the generation, the PII mask and the grounding check; AWS Budgets stops the spend and API Gateway throttles requests. Our own code holds only the parts no AWS service offers: the index age on every answer, the daily question cap, the audit record and the importers. Therefore the question is whether a native agent service or a framework would replace those parts, and for each option the answer is no for now.
+
+| Option | Why we do not use it | Decision |
+|---|---|---|
+| **AgentCore Harness or Runtime** (an agent loop) | The model decides when to search, so the number of model calls per question varies. A price-model estimate puts a question at 1.6 to 3.5 times today's cost. The cap, the grounding check and the audit would still need our Lambda in front. INFERRED | No agent loop; it reopens only with Evaluation set evidence and a new ADR ([D-142](../decision-log.md#d-142)) |
+| **AgentCore Memory** | Our `ConversationTable` already keeps the last turns. Memory would add a second store of user questions and answers. INFERRED | Not used |
+| **AgentCore Gateway** | Per-user limits need a per-user token that Backstage does not send. Its limits fail open and are weak below about 1 request a second, and it cannot run the grounding check, which needs source, question and answer together. VERIFIED | Later, only to expose our own MCP server ([D-152](../decision-log.md#d-152)) |
+| **AgentCore Evaluations** | No reason against: it grades answers outside the answer path. | Adopted for evaluation |
+| **Bedrock Agents (classic)** | In maintenance mode and closed to new customers. VERIFIED | Not used |
+| **Strands, LangChain, LangGraph, LlamaIndex** | Our answer path is fixed code with 1 model call. A framework would wrap that call and still leave the cap, the grounding check and the audit to us, so it adds more code than it removes. INFERRED | Not used (`AGENTS.md` rule 11) |
+| **Amazon Quick, Atlassian Rovo, GitLab Duo, Glean** | Each is a separate product with its own UI, not our Backstage chat. None documents EU-only model processing for both GitLab and Confluence. INFERRED | Not used |
 
 **What would change the decision.** Only the owner reopens a closed option. The Managed KB reopens only if the owner drops the "own S3 vector bucket" rule. An agent loop is a separate question, and it reopens only with Evaluation set evidence and a new ADR. The closures are recorded as [D-149](../decision-log.md#d-149) and [D-142](../decision-log.md#d-142).
 
@@ -214,7 +223,7 @@ For scale: dev tagged spend for 1 to 30 November was 1.17 USD (`cost-explorer-no
 
 ### Closed options, for comparison
 
-From the pricing research.
+From the AWS Price List API and the AWS pricing pages.
 
 - **Managed KB (closed):** about 4 USD per 1,000 agentic calls plus 5 USD per GB-month. VERIFIED
 - **Q Business Lite (closed):** 402 USD a month, flat at 100 users. VERIFIED

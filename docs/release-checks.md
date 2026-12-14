@@ -212,14 +212,13 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 flowchart LR
   A[1. cdk diff in dev] --> B[2. Deploy to dev]
   B --> C[3. Run the checks]
-  C --> D[4. Write the dated proof file]
+  C --> D[4. Record the output]
   D --> E[5. Production through CI]
 ```
 
 1. Run API-1 and FB-1 in dev. Stop if either shows a replace.
 2. Deploy to dev (`docs/deploy-dev-from-a-laptop.md`).
 3. Wait about 15 min for the TLS policy. Run every check above.
-4. Record the commands and the full output in a new file, `docs/archive/live-proof-<date>.md`, in the style of
-   [live-proof-2026-11-26.md](archive/live-proof-2026-11-26.md). Add it to `nav` in `mkdocs.yml`.
+4. Record the commands and the full output in the release ticket.
 5. Deploy to production through GitLab CI (`DEPLOYER.md` section 4). Run the checks again. CI-1 to CI-3
    run in the pipeline itself.

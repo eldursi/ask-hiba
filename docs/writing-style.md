@@ -1,7 +1,7 @@
 # Writing style
 
-These rules apply to ADRs and to the documents in `docs/`. They do not apply to the decision log, the
-archive, the research notes or the `AGENTS.md` files: those keep their current form. The rules come
+These rules apply to ADRs and to the documents in `docs/`. They do not apply to the decision log or the
+`AGENTS.md` files: those keep their current form. The rules come
 from the ADRs of the Next e-commerce wiki, which the owner chose as the model (D-295).
 
 ## Sentences

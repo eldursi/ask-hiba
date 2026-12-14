@@ -35,7 +35,7 @@ has not run. The production settings file still holds placeholder values.
 
 This is the only dev status block. Other pages link here and do not repeat it.
 
-In dev we deployed both stacks in the cutover order, retrieval first and then ingestion. The feedback email pipe is
+In dev we deployed both stacks. The feedback email pipe is
 deployed, and only the 3 DynamoDB tables exist. Dev imports from the source mock, not from a real GitLab or Confluence,
 and both schedules are `DISABLED`. A person starts each sync by hand.
 
@@ -59,7 +59,6 @@ default, and a plain redeploy keeps 40. The production cap is 125.
 
 | What | Exact name |
 |---|---|
-| Cutover order | `RagRetrievalStack`, then `RagIngestionStack` ([dynamodb-cutover.md](../archive/dynamodb-cutover.md), archived) |
 | Feedback email pipe, its dev test | `FeedbackNotify` ([D-270](../decision-log.md#d-270)) |
 | The 3 DynamoDB tables, the proven checks | [D-268](../decision-log.md#d-268) |
 | Source mock settings | context `sourceMock=true`, `gitlabProjects=meridian/handbook`, `confluenceSpaces=ENG` |

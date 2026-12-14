@@ -189,7 +189,7 @@ So let's see what that choice looks like in code.
 - Overlap evidence: Chroma, "Evaluating Chunking Strategies for Retrieval" (2024): 400-token chunks with 0 overlap had slightly higher recall than with 200 overlap; Bennani and Moslonka, arXiv:2601.14123 (2026): "overlap provides no measurable benefit". No study measured overlap added to semantic chunks. Summary in .claude/research/semantic-chunking-overlap.md.
 - API reference ChunkingConfiguration: FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE. Evidence type: external guidance, not compared on our documents.
 - The console also shows "Default chunking" (about 300 tokens, keeps whole sentences); it is the default setting, not a fifth API strategy. Semantic chunking calls a foundation model during ingestion, so it costs more than fixed size (kb-chunking.html, read 2026-12-03).
-- Sources: components/anim/ChunkCompare.vue (invented page); ADR-0021; D-128; docs/archive/research/kb-chunking-hierarchical-semantic-2026-11-19.md.
+- Sources: components/anim/ChunkCompare.vue (invented page); ADR-0021; D-128.
 -->
 
 ---
@@ -272,7 +272,7 @@ Each one is then embedded and written into S3 Vectors.
 
 **Reference (not spoken):**
 - Shown lines are copied from the `CfnDataSource` block. Line 5 stands for the omitted `dataSourceConfiguration` block, and `semanticChunkingConfiguration` is wrapped onto 3 lines to fit at 18 px. The source has it on 1 line. The synthesized template (2026-12-03) has the same 3 values on both data sources, `rag-s3v-kb-s3-gitlab-sem` and `rag-s3v-kb-s3-confluence-sem`.
-- 512: ADR-0021 line 11 ("the same ceiling as before, so the prompt size stays comparable"); docs/archive/research/kb-chunking-hierarchical-semantic-2026-11-19.md, "Why these settings" (also keeps the eval baseline comparable; Titan V2 takes 8,192 tokens; SemanticChunkingConfiguration maxTokens range 1 to 8,192).
+- 512: ADR-0021 line 11 ("the same ceiling as before, so the prompt size stays comparable"); it also keeps the eval baseline comparable. Titan V2 takes 8,192 tokens, and SemanticChunkingConfiguration accepts maxTokens from 1 to 8,192.
 - Sources: infra/constructs/s3-vectors-kb-construct.ts (CfnDataSource, lines about 209-230); ADR-0021; D-22; D-128; AGENTS.md "Cannot change in place".
 -->
 

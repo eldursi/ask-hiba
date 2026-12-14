@@ -396,7 +396,7 @@ label-only `deprecated` change by itself.
 Where it lives: the alarm is `GitLabImportStaleProjectAlarm` (`StaleProjects-<source>`), and the log line is `RAG_INGEST_PROJECT_STALE`.
 The list settings are `gitlabProjects` and `confluenceSpaces`.
 
-The readability rule is ADR-0010. D-74 and D-261 record the decision to keep an unreadable scope.
+The readability rule is ADR-0010. D-74 and D-265 record the decision to keep an unreadable scope.
 
 ## Cost cap
 The system limits the number of questions for the whole organisation each day (UTC day: Coordinated Universal Time).

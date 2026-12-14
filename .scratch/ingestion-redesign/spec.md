@@ -525,7 +525,7 @@ Same as the old plan, with 1 added check.
 
 ## 8. Docs and ADRs to update (ticket 18 does the work; ticket 02 the records)
 
-- New ADR-0026 "Ingestion state: 1 file per scope" (RD-4 to RD-8, RD-14, RD-15, DR-1 to DR-14, LD-1 to LD-6, the result of ticket 01). It supersedes the checkpoint claim, repair and RQ-42 parts of D-263 and D-265, and the state version number of D-194. ADR-0025 gets a 1-line pointer only (LD-3).
+- New ADR-0026 "Ingestion state: 1 file per scope" (RD-4 to RD-8, RD-14, RD-15, DR-1 to DR-14, LD-1 to LD-6, the result of ticket 01). It supersedes the checkpoint claim, repair and RQ-42 parts of D-265, and the state version number of D-194. ADR-0025 gets a 1-line pointer only (LD-3).
 - Amend ADR-0022: no `unrepaired` check, and cleanup runs only after a clean Map.
 - `docs/decision-log.md`: new D-ids from D-275. The lead assigns them. Entries: state design (RD-4), 3-failure hold-back and its retry (RD-5, RD-14, amends D-61 and D-27), body cap dropped (RD-8, amends D-61), removal by prefix and lease (RD-7, DR-12), generators dropped (RD-8, amends D-179), parent id dropped from the Confluence token (RD-15), spike result, switch results. Update the "Current decisions" table row "Ingestion language".
 - `docs/RUNBOOK.md`: error rows (remove `UnrepairedClaims`; rename `CheckpointOwned` to `ScopeOwned`, with the alarm text; rewrite `StateCorruptError` and `CleanupUnsafe`; add `CorpusWriteRefused`), "Delete 1 corrupt checkpoint" becomes "Reset 1 scope" (LD-5: pause, drain, delete prefix and state file, resume), "Withdrawn content", held-back rows (3 runs, retried each import, no 1 MB cap), the `RAG_INGEST_RECOVERED` term.

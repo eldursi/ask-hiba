@@ -5,8 +5,6 @@
 > - Deployer for the company account: this page only, from top to bottom.
 > - Developer with a dev account: [docs/deploy-dev-from-a-laptop.md][dev-guide]. Never use it for the company account.
 > - Owner: [docs/RUNBOOK.md][runbook]. Developer: [AGENTS.md][agents].
->
-> Dated pages (live proofs, verification, research) are records. If one conflicts with this page, this page wins.
 
 > **API access: read before you deploy.** The default API mode is `none`, which the owner has accepted.
 > In this mode the API has no authentication, so anyone who learns its URL can read every indexed page.

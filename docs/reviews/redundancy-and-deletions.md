@@ -6,7 +6,7 @@ This review looked for code, tests, docs and assets that repeat each other, and 
 
 - **The 3 high findings and the allowlist file names are fixed.** The Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names now live in `contracts/`, and both `infra/` and `ingestion/` import them. `tests/one-home-constants.test.ts` fails on a new copy. The Backstage plugins keep their own header names, because each plugin must install on its own, and `tests/backstage-plugin-wire-contract.test.ts` compares them with the contracts.
 - **The 11 "delete" candidates are deleted**, with the duplicate unknown-mode test, the 2 unused key builders and the unused test helpers.
-- **Of the "ask the owner" candidates**, the deck backups and the finished specs and records in `.scratch/` are deleted. `docs/archive/` stays: the decision log links to it 74 times and it holds the full text of superseded decisions.
+- **Of the "ask the owner" candidates**, the deck backups and the finished specs and records in `.scratch/` are deleted. The archive folder, the research notes and ADR-0023 are deleted, with the decision-log entries that later entries replace. The facts that live pages need are now written in those pages.
 - **The other medium and low findings are open.** The text below is the review as written.
 
 ## Summary
@@ -17,7 +17,7 @@ This review looked for code, tests, docs and assets that repeat each other, and 
 - The largest dead weight is local and untracked: `cdk.out/` (240 MB), `site/` (21 MB), `.cache/` (14 MB), and 7 Python-era folders under `ingestion/` that hold only `.pyc` files. The largest tracked dead weight is 9.0 MB of old deck PDFs in 5 backup folders and 3.8 MB of diagram PNGs that no page shows.
 - Side findings (not redundancy, found on the way):
   - The appendix slide uses `<EuDataMap>` (`presentation/slidev/sections/appendix.md:91`), but no `EuDataMap.vue` and no `europe-map.json` exist. Git has no record of either file.
-  - ADRs 0023 to 0026 are missing from the `mkdocs.yml` nav.
+  - ADRs 0024 to 0026 were missing from the `mkdocs.yml` nav.
 
 Terms used below:
 - A *contract* is a file in `contracts/` that both sides of a boundary import or test against.
@@ -192,7 +192,7 @@ Terms used below:
 | `.scratch/ingestion-typescript/spec.md`, `.scratch/eval-typescript/spec.md`, `.scratch/conversation-window/spec.md` | The features exist (TypeScript ingestion, TypeScript eval, `conversationWindowTurns`) | Only `docs/decision-log.md` names them | Decision-log mentions become dead paths (plain text, not links: not checked) | ask |
 | `.scratch/architecture-review-2026-11/spike-82/` (`spike.py`, `score.mts`, `results.json`) | Finished spike | Only `docs/decision-log.md` names it | Same as above | ask |
 | `sample-confluence/bodies/` (10 files), `sample-confluence/pages.json` | No code reads them; `corpus/` is the copy the tests read | `git grep -E "pages\.json\|bodies"` over infra, tests, ingestion and scripts finds only unrelated comments; the tests read `corpus/` (`tests/evaluation-set-corpus.test.ts:11`, `ingestion/tests/metadata-size-budget.test.ts:12`) | The README "Files" list; the human source for editing `corpus/` | ask |
-| `docs/archive/*` (8 files, including `dynamodb-cutover.md`) | Closed decisions and a finished migration record; greenfield needs no migration notes | `mkdocs.yml` nav lists 6; `docs/decision-log.md` links to them | The nav entries and links fail `zensical build --strict` until the links and nav entries go too | ask |
+| The archive folder (8 files, including the DynamoDB cutover record) | Closed decisions and a finished migration record; greenfield needs no migration notes | `mkdocs.yml` nav lists 6; `docs/decision-log.md` links to them | The nav entries and links fail `zensical build --strict` until the links and nav entries go too | ask |
 | `.python-version` | Looked Python-era | Python 3.14 still runs zensical (CI `python:3.14`), the 5 diagram builders and 2 deck scripts | pyenv picks another Python locally | keep |
 | `requirements-docs.txt` | Looked Python-era | `.gitlab-ci.yml` job `documentation` installs it | The CI docs job | keep |
 | `mkdocs.yml` | The builder is zensical | zensical reads `mkdocs.yml`; the nav and snippets live there | The docs site | keep |
@@ -212,5 +212,5 @@ Terms used below:
 - The `.claude/` working folders (archive, backups, reports and the others). They are the owner's ignored working files, and I did not judge them.
 - `frontend/node_modules`, `node_modules` and the lock files.
 - Whether `tests/removed-features.test.ts`, `tests/no-python-*.test.ts` and similar "stays removed" tests still earn their place in a greenfield repo.
-- `docs/research/*.md` (8 pages in the nav): I did not judge whether each one is still current.
+- The 8 research notes in the nav: I did not judge whether each one was still current.
 - `bruno/` requests against the current API.

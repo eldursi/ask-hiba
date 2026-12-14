@@ -244,7 +244,7 @@ And that brings me to the end.
 - Open risk (D-149): `Evaluate` takes OpenTelemetry spans; our pipeline is not an agent, so `agentcoreSpans` (`eval/agentcore-judges.ts`) builds them from the question, the cited chunks and the answer.
 - Test sets: D-213 (measures, gates nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
 - Register: SEC-01, SEC-02, SEC-04, EVAL-01, OPS-01, OPS-02, OPS-04, DX-01, SYNC-01, SYNC-04, DATA-02.
-- Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); docs/archive/live-proof-2026-11-26.md:11; .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
+- Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
 - Diagram: components/anim/NextProveChange.vue (steps 0 to 4). No official AgentCore icon is in the repo, so the node uses the Amazon Bedrock icon with the full service name.
 -->
 

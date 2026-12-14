@@ -31,15 +31,7 @@ Ownership, freshness and question limits are separate application components. IA
 
 Exact lookup and deterministic related links do not exist. The owner accepts the loss of aliases that exist only in stripped front matter. Existing identifier metadata stays available for evaluation drafting, and no alias processing replaces it. Document checkpoints, versions, pagination and S3 repair information stay durable.
 
-The deployment rules for these tables are short.
-
-- The owner approves permanent deletion of ExactIndexTable and CostTable in the reviewed deployment.
-- Required spending-stop and counter records must move first.
-- No orphaned tables and no compatibility framework remain.
-- Development policies delete removed tables.
-- Production retention needs an explicit reviewed adjustment.
-- A deployment of the 5-table layout follows the cutover procedure. The procedure accounts for indexing requests, running executions, checkpoint repair and pending feedback notifications.
-- Local implementation includes no deployment, no data move and no table deletion.
+A new deployment creates the 3 tables directly. No deployment holds a fourth table, and no compatibility code or data move exists.
 
 We considered a fourth table for exact lookup. We did not choose it because it serves only optional links and adds consistency and repair work.
 
@@ -49,7 +41,6 @@ We considered a fourth table for exact lookup. We did not choose it because it s
 - Users cannot find a document through an alias that exists only in stripped front matter.
 - Conversation and feedback keep their separate lifetimes.
 - An active conversation can keep a cited passage longer than 24 hours.
-- A production deployment needs a reviewed retention adjustment and a record move before the old tables are deleted.
 
 We revisit this decision if exact lookup or related links show product value, or if a data kind needs a secondary index.
 
@@ -63,5 +54,3 @@ We revisit this decision if exact lookup or related links show product value, or
 | Conversation window setting | `conversationWindowTurns`, default 6 |
 | Passage caps | `src/modules/conversation/turn-caps.ts` |
 | Workflow responsibilities (15 / 5 / 10) | D-265 |
-| Tables deleted in the 5-table cutover | ExactIndexTable, CostTable |
-| Cutover procedure | [dynamodb-cutover](../archive/dynamodb-cutover.md) |

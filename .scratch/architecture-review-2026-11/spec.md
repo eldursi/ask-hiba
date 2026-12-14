@@ -44,8 +44,8 @@ Citation resolution, the cost cap, Tombstones and EU residency.
    quarantine. A bad project keeps its documents. Every answer shows the index age instead of a refusal.
 3. Parts with no user are gone: the Jira tier, attachment extraction, the IP allowlist, the
    CloudFront web app and the per-file hash manifests.
-4. Every question is generated, grounded and capped. Exact-lookup hits come back as related links,
-   and the chat shows them (D-160). Confluence pages are stored as rendered HTML (D-126).
+4. Every question is generated, grounded and capped. The exact lookup and the related links are
+   retired (D-268). Confluence pages are stored as rendered HTML (D-126).
 5. The default answer path is Converse generation on hybrid retrieval (D-180). The query Lambda reads
    the S3 Vectors index itself: 1 `QueryVectors` call combines vector and keyword search.
    There is no rollback path (D-203). Follow-up questions use the `ConversationTable`.

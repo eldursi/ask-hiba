@@ -77,7 +77,6 @@ We considered denied topics in the input-output guardrail. We did not choose the
 | Refusal text | `REFUSAL_TEXT` |
 | Guardrail block text | `GUARDRAIL_BLOCK_TEXT` |
 | Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, context `groundingThreshold`, code default 0.7; dev `--context groundingThreshold=0.6`; production 0.6 in `deployment/production.json` (D-292, D-293) |
-| Standard tier evidence, 11 cases | `docs/research/grounding-standard-tier-2026-12-04.md` |
 | Tier setting | context `guardrailTier` |
 | Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts` |
 | Non-answer check | `BedrockNonAnswerCheck`; reply text rules D-294 |

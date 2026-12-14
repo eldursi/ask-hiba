@@ -18,7 +18,7 @@ Choose the row that matches your work. Read the pages of that row in order.
 | **On-call owner** | 1. [Runbook](RUNBOOK.md)<br>2. [Failure modes](system/failure-modes.md)<br>3. [System map](system/system-map.md) |
 | **Content owner** (writes the source pages) | 1. [Content owner journey](system/journey-content-owner.md)<br>2. [Connect data sources](13_connecting_data_sources.md) |
 
-Need a page that is not in a path? Use the site navigation or search. Some dated records are not in the navigation.
+Need a page that is not in a path? Use the site navigation or search.
 
 ## Overview pages
 

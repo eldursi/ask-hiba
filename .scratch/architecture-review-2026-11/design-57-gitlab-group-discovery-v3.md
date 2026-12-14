@@ -11,7 +11,7 @@
 > The text below is the 2026-11-18 draft, kept as it was.
 
 Status: draft v3 for owner review (2026-11-18). Not built.
-GitLab API facts come from `docs/archive/research/gitlab-discovery-api-2026-11-18.md` ("the research").
+GitLab API facts come from `docs/archive/research/gitlab-discovery-api-2026-11-18.md` (deleted, in git history) ("the research").
 `[VERIFY]` marks a fact that no primary source or live run confirms. Section 6 lists them.
 
 The chief of staff's direction for v3 (owner-facing recommendation, 2026-11-18):

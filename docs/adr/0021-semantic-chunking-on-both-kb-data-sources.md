@@ -61,5 +61,4 @@ We revisit this decision if retrieval quality shows that repeated text between c
 | Deletion behaviour | `dataDeletionPolicy: DELETE`; production `UpdateReplacePolicy: Retain`; manual cleanup with `DeleteDataSource` |
 | Vector index settings (unchanged by chunking) | 1024 dimensions, cosine, float32, 5 `nonFilterableMetadataKeys` |
 | Index check | `ListVectors` on the dev index |
-| Chunking research | `docs/archive/research/kb-chunking-hierarchical-semantic-2026-11-19.md` |
 | CloudFormation property | `ChunkingConfiguration`, "Update requires: Replacement" |

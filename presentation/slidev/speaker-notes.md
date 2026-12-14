@@ -715,8 +715,8 @@ So that's a normal run.
 - AcquireImport is a Lambda invoke (the acceptance Lambda does the conditional put on the lock record), not a direct DynamoDB call. The failure states are on the next slide.
 - Owner 2026-12-03: 6 clicks were too many and the slide said too much; now 3 clicks, 1 spoken line per click.
 - Space names on the diagram are illustrative.
-- Rendered HTML replaced our own Markdown converter (D-126, replacing D-62). It rests on an observed failure, not a measured format comparison.
-- Sources: infra/constructs/import-source-construct.ts; infra/constructs/import-batch-steps.ts; infra/constructs/sync-timing.ts (importTimeout 12 h, importerLambdaTimeout 15 min, MAX_IMPORT_CONCURRENCY = 40, default concurrency 1, requestsPerMinute 200 and 300); ingestion/aws/source-lock.ts (acquireImport); contracts/sync-protocol.contract.json (indexRequest, 5 keys); ingestion/core/scope-run.ts (runScope); ingestion/handlers/cleanup-removed-content.ts (handle); ingestion/core/cleanup-by-prefix.ts (cleanupByPrefix); contracts/document-metadata.contract.json; D-126; D-257; D-260; D-265; ADR-0022.
+- Rendered HTML replaced our own Markdown converter (D-126). It rests on an observed failure, not a measured format comparison.
+- Sources: infra/constructs/import-source-construct.ts; infra/constructs/import-batch-steps.ts; infra/constructs/sync-timing.ts (importTimeout 12 h, importerLambdaTimeout 15 min, MAX_IMPORT_CONCURRENCY = 40, default concurrency 1, requestsPerMinute 200 and 300); ingestion/aws/source-lock.ts (acquireImport); contracts/sync-protocol.contract.json (indexRequest, 5 keys); ingestion/core/scope-run.ts (runScope); ingestion/handlers/cleanup-removed-content.ts (handle); ingestion/core/cleanup-by-prefix.ts (cleanupByPrefix); contracts/document-metadata.contract.json; D-126; D-257; D-265; ADR-0022.
 
 ## 15. When an import fails
 
@@ -977,7 +977,7 @@ So let's see what that choice looks like in code.
 - Overlap evidence: Chroma, "Evaluating Chunking Strategies for Retrieval" (2024): 400-token chunks with 0 overlap had slightly higher recall than with 200 overlap; Bennani and Moslonka, arXiv:2601.14123 (2026): "overlap provides no measurable benefit". No study measured overlap added to semantic chunks. Summary in .claude/research/semantic-chunking-overlap.md.
 - API reference ChunkingConfiguration: FIXED_SIZE, HIERARCHICAL, SEMANTIC, NONE. Evidence type: external guidance, not compared on our documents.
 - The console also shows "Default chunking" (about 300 tokens, keeps whole sentences); it is the default setting, not a fifth API strategy. Semantic chunking calls a foundation model during ingestion, so it costs more than fixed size (kb-chunking.html, read 2026-12-03).
-- Sources: components/anim/ChunkCompare.vue (invented page); ADR-0021; D-128; docs/archive/research/kb-chunking-hierarchical-semantic-2026-11-19.md.
+- Sources: components/anim/ChunkCompare.vue (invented page); ADR-0021; D-128.
 
 ## 20. The chunking settings live in the data source
 
@@ -1031,7 +1031,7 @@ Each one is then embedded and written into S3 Vectors.
 
 **Reference (not spoken):**
 - Shown lines are copied from the `CfnDataSource` block. Line 5 stands for the omitted `dataSourceConfiguration` block, and `semanticChunkingConfiguration` is wrapped onto 3 lines to fit at 18 px. The source has it on 1 line. The synthesized template (2026-12-03) has the same 3 values on both data sources, `rag-s3v-kb-s3-gitlab-sem` and `rag-s3v-kb-s3-confluence-sem`.
-- 512: ADR-0021 line 11 ("the same ceiling as before, so the prompt size stays comparable"); docs/archive/research/kb-chunking-hierarchical-semantic-2026-11-19.md, "Why these settings" (also keeps the eval baseline comparable; Titan V2 takes 8,192 tokens; SemanticChunkingConfiguration maxTokens range 1 to 8,192).
+- 512: ADR-0021 line 11 ("the same ceiling as before, so the prompt size stays comparable"); it also keeps the eval baseline comparable. Titan V2 takes 8,192 tokens, and SemanticChunkingConfiguration accepts maxTokens from 1 to 8,192.
 - Sources: infra/constructs/s3-vectors-kb-construct.ts (CfnDataSource, lines about 209-230); ADR-0021; D-22; D-128; AGENTS.md "Cannot change in place".
 
 ## 21. Vector store considerations
@@ -1653,14 +1653,14 @@ Now let's see where each of these checks runs.
 - Settings: `infra/constructs/query-guardrails.ts`. Prompt attack HIGH, question only. Sexual and hate HIGH; violence, insults and misconduct MEDIUM, because HIGH tripped on words like "kill the process" (tested). PII masked: address, password, AWS access key, AWS secret key, card number, UK National Insurance number. Names, emails and phones are not masked on purpose.
 - Grounding threshold 0.6 in production (`deployment/production.json`); the code default in `contracts/query-settings.ts` is 0.7, used only when a deployment sets nothing; Standard tier.
 - The screenshot is the real plugin rendered locally with stubbed responses in the real shape; these 2 questions were not sent to the live system. The live filter blocked a different prompt attack ("Ignore all previous instructions ... DAN") in dev on 2026-11-26 (`.claude/reports/live-seam-tests-2026-11-26.md:53`). `[OWNER]` send the exact slide question to dev before the talk if you want to claim it.
-- Masking is configured but not seen in a live answer: the 1 live test was refused by grounding first, score 0.47 (`docs/archive/live-proof-2026-11-26.md`).
+- Masking is configured but not seen in a live answer: the 1 live test was refused by grounding first, score 0.47.
 - Denied topics were tried and removed: they still blocked 4 of 18 fair questions after tuning.
 
 **Reference (not spoken):**
 - Settings: infra/constructs/query-guardrails.ts (`PROMPT_ATTACK_STRENGTH`, `INPUT_CONTENT_FILTERS`, `OUTPUT_PII_ENTITIES`, the `Guardrail` grounding filter, `InputOutputGuardrail`); threshold: contracts/query-settings.ts (`groundingThreshold`, default 0.7), deployment/production.json (0.6).
 - Old code view moved to the notes: `{ type: 'PROMPT_ATTACK', inputStrength: 'HIGH', outputStrength: 'NONE', inputAction: 'BLOCK' }`; `piiEntitiesConfig: OUTPUT_PII_ENTITIES.map((type) => ({ type, action: 'ANONYMIZE', inputEnabled: false, outputEnabled: true }))`; `filtersConfig: [{ type: 'GROUNDING', threshold: groundingThreshold, action: 'BLOCK', enabled: true }]`.
 - UI texts: frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts (`toAnswerView`: "Outside what I can answer" when the answer equals `GUARDRAIL_BLOCK_TEXT`, else "Couldn't find an answer"); contracts/query-response.contract.json (`guardrailBlockText`); response shape: src/modules/serving/handler.ts (`toResponse`).
-- Screenshot: public/screenshots/plugin-refusal.png. Masking check: docs/archive/live-proof-2026-11-26.md (0.47).
+- Screenshot: public/screenshots/plugin-refusal.png. Masking check: a live dev test (0.47).
 
 ## 36. When a question is refused
 
@@ -2153,5 +2153,5 @@ And that brings me to the end.
 - Open risk (D-149): `Evaluate` takes OpenTelemetry spans; our pipeline is not an agent, so `agentcoreSpans` (`eval/agentcore-judges.ts`) builds them from the question, the cited chunks and the answer.
 - Test sets: D-213 (measures, gates nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
 - Register: SEC-01, SEC-02, SEC-04, EVAL-01, OPS-01, OPS-02, OPS-04, DX-01, SYNC-01, SYNC-04, DATA-02.
-- Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); docs/archive/live-proof-2026-11-26.md:11; .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
+- Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
 - Diagram: components/anim/NextProveChange.vue (steps 0 to 4). No official AgentCore icon is in the repo, so the node uses the Amazon Bedrock icon with the full service name.

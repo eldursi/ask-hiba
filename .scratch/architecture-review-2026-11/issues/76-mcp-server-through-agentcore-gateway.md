@@ -2,7 +2,7 @@
 
 Status: needs-info
 Blocked by: none. Open: the company policy check `[VERIFY]` and the identity-provider choice. AgentCore Gateway is chosen (D-162); first clients are Cursor and Kiro (D-154). Company concern is MCP servers written by others; our own is allowed (owner, D-152)
-Plan row: owner idea 2026-11-25 (D-150); "The case for AgentCore Gateway" in `docs/research/why-not-x-and-aws-samples-2026-11-25.md`
+Plan row: owner idea 2026-11-25 (D-150); "The case for AgentCore Gateway" in `docs/research/why-not-x-and-aws-samples-2026-11-25.md` (deleted, in git history)
 Spec: ../spec.md (Access)
 
 ## What to build
@@ -35,9 +35,9 @@ The Gateway's own Knowledge Base tool needs a Managed KB, which is closed (D-149
 - 2026-11-25 (D-151): owner asked whether Backstage should call the Gateway too, long term. Answer: yes, once MCP is allowed, 1 Gateway can front both (Backstage through an HTTP passthrough target, agents through MCP), with 1 Entra ID token check. API Gateway must then accept only the Gateway (IAM), or there are 2 doors. Not before MCP is allowed.
 - 2026-11-25 (late evening, D-154): owner: not MVP ("the MCP isn't MVP right now"); first clients Cursor and Kiro; AgentCore Gateway or our own code with the MCP TypeScript SDK: undecided. The identity provider for MCP clients is part of the shelved Entra work (ticket 77), a to-do. Plan and diagrams: the handoff of 2026-11-25 18:14, sections 3.3, 7 and 8 (Phase B).
 - 2026-11-25 (night, D-155): the plan for when this ticket starts (moved here from the session handoff of 2026-11-25
-  18:14, so it lives in the repo). Facts with links: `docs/research/why-not-x-and-aws-samples-2026-11-25.md`
+  18:14, so it lives in the repo). Facts with links: `docs/research/why-not-x-and-aws-samples-2026-11-25.md` (deleted, in git history)
   (Gateway case), D-153 (the deleted well-architected proposal; SEC02-BP02, SEC09-BP03),
-  `docs/research/backstage-entra-m2m-auth-2026-11-25.md` (Entra token claims).
+  `docs/research/backstage-entra-m2m-auth-2026-11-25.md` (deleted, in git history) (Entra token claims).
   - B0, owner gate (1 batch): the first client (Cursor or Kiro, D-154); the identity provider (Entra ID, which needs
     2 app registrations and an Entra admin; Cognito; or IAM); "one way in": production API mode `secret-header`, with
     the Gateway sending the secret (and dev too?); the company policy owner confirms the Gateway counts as our own

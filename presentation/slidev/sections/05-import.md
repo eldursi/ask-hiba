@@ -202,8 +202,8 @@ So that's a normal run.
 - AcquireImport is a Lambda invoke (the acceptance Lambda does the conditional put on the lock record), not a direct DynamoDB call. The failure states are on the next slide.
 - Owner 2026-12-03: 6 clicks were too many and the slide said too much; now 3 clicks, 1 spoken line per click.
 - Space names on the diagram are illustrative.
-- Rendered HTML replaced our own Markdown converter (D-126, replacing D-62). It rests on an observed failure, not a measured format comparison.
-- Sources: infra/constructs/import-source-construct.ts; infra/constructs/import-batch-steps.ts; infra/constructs/sync-timing.ts (importTimeout 12 h, importerLambdaTimeout 15 min, MAX_IMPORT_CONCURRENCY = 40, default concurrency 1, requestsPerMinute 200 and 300); ingestion/aws/source-lock.ts (acquireImport); contracts/sync-protocol.contract.json (indexRequest, 5 keys); ingestion/core/scope-run.ts (runScope); ingestion/handlers/cleanup-removed-content.ts (handle); ingestion/core/cleanup-by-prefix.ts (cleanupByPrefix); contracts/document-metadata.contract.json; D-126; D-257; D-260; D-265; ADR-0022.
+- Rendered HTML replaced our own Markdown converter (D-126). It rests on an observed failure, not a measured format comparison.
+- Sources: infra/constructs/import-source-construct.ts; infra/constructs/import-batch-steps.ts; infra/constructs/sync-timing.ts (importTimeout 12 h, importerLambdaTimeout 15 min, MAX_IMPORT_CONCURRENCY = 40, default concurrency 1, requestsPerMinute 200 and 300); ingestion/aws/source-lock.ts (acquireImport); contracts/sync-protocol.contract.json (indexRequest, 5 keys); ingestion/core/scope-run.ts (runScope); ingestion/handlers/cleanup-removed-content.ts (handle); ingestion/core/cleanup-by-prefix.ts (cleanupByPrefix); contracts/document-metadata.contract.json; D-126; D-257; D-265; ADR-0022.
 -->
 
 ---

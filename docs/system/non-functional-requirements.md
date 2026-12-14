@@ -18,7 +18,7 @@ After each table, a second table names the files, settings and tests behind each
 | `Not built (owner decision)` | Left out on purpose. The entry names the decision; a change needs a new decision. |
 | `Retired` | Does not apply. The entry names the decision that retired it. |
 
-A status has no qualifier. A limit or a missing proof goes in the target or evidence column. Where a live record exists, the evidence links it ([live 11-26](../archive/live-proof-2026-11-26.md)).
+A status has no qualifier. A limit or a missing proof goes in the target or evidence column.
 
 Other pages own several topics, so this page does not repeat them. Sync design is in [architecture](architecture.md) and [diagrams](diagrams.md).
 The source lock is in the [domain model](../04_domain_model.md), and the reason for the cost cap is in [alternatives and cost](alternatives-and-cost.md).
@@ -173,7 +173,7 @@ The monthly budget is not a step in the request. It acts later: at 100 % it sets
 | Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/handler.ts`) |
 | Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: `DEPLOYER.md`, "The file, filled" | `deployment/production.json` |
 | AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100% of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
-| Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 TPM and 10,000 RPM. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s | AWS quotas, read live ([scalability review](../research/scalability-review-2026-11-25.md) rows KB-4, KB-11) |
+| Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 TPM and 10,000 RPM. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s | AWS quotas, read live in Service Quotas |
 | Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable (live dev Service Quotas `L-26C560CE`, `L-DE641971`). `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)) | The only answer path calls both on every question |
 
 

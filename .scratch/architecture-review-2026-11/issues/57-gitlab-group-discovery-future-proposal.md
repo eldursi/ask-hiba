@@ -15,7 +15,7 @@ Name GitLab groups; a repository opts in with `rag.internal/rag-index: "true"` i
 presence). Design: `../design-57-gitlab-group-discovery-v3.md` ("discovery adds, never removes on its own": a project
 is withdrawn only on a positive signal; everything else is stale and a human removes it).
 Codex reviews: `.claude/reports/codex-design-57-review-2026-11-18.md` (rounds 1 and 2).
-Primary-source facts: `docs/archive/research/gitlab-discovery-api-2026-11-18.md` (group access tokens need
+Primary-source facts: `docs/archive/research/gitlab-discovery-api-2026-11-18.md` (deleted, in git history) (group access tokens need
 a Premium plan on gitlab.com; `ref=HEAD`; Link-header pagination; 404 can mean no access).
 
 ## Before any build

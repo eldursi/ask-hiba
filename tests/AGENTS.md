@@ -17,7 +17,7 @@ Rules: see the root AGENTS.md.
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
 - `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (decision log,
-  ADRs, plans, research notes, `../docs/archive/`) are excluded by path. A new doc check reads `LIVE_DOCS`.
+  ADRs, plans) are excluded by path. A new doc check reads `LIVE_DOCS`.
 - `spawn-timeout.ts` - `useSpawnTimeout()`, the 1 home for the timeout of tests that spawn a real process.
 - `asl-simulator.ts` - `simulate` runs a synthesized Step Functions definition with mocked Task results;
   `definitions` reads it from a template. Its own tests: `asl-simulator.test.ts`. An unsupported ASL field

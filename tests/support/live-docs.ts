@@ -8,8 +8,6 @@ const HISTORICAL = [
   'docs/decision-log.md',
   'docs/adr/',
   'docs/plans/',
-  'docs/archive/',
-  'docs/research/', // research notes quote sources as they were on the day
 ];
 
 /** Every live (non-historical) markdown file in the repository, repo-relative. */

@@ -127,7 +127,7 @@ Source column: `T:` means a Python test file in `ingestion/tests/`. `TS:` means 
 | RQ-39 | A scope that fails does not stop other scopes. A source that fails does not stop the other source. | D-98, D-265, AR: sync-machines (source independence) | must |
 | RQ-40 | A scope removed from the allowlist loses its documents, metadata files, checkpoint and saved listing at the next import. Work is bounded per call and resumes. | RUNBOOK "Withdrawn content", T: test_cleanup_removed_content | must |
 | RQ-41 | Cleanup deletes only inside the removed scope's own prefix. A checkpoint with a foreign key refuses the cleanup before any delete. A configured scope is never touched. | T: test_cleanup_removed_content (foreign key, configured scope) | must |
-| RQ-42 | The next import must not send an index request while a configured scope may hold a torn write (RQ-55). | D-263 line in D-265, AR: sync-machines (unrepaired claims) | must |
+| RQ-42 | The next import must not send an index request while a configured scope may hold a torn write (RQ-55). | D-265 (unrepaired claims), AR: sync-machines (unrepaired claims) | must |
 
 ### 2.4 Documents, metadata and citations
 
