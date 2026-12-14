@@ -3134,3 +3134,8 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 
 - **Decision.** The steps left before production go to the Deployer in `DEPLOYER.md`: the first CI run (section 4), the cost tag (section 4, step 10), the real-corpus Evaluation set (section 5, check 8), the quick check with a question the company pages answer (section 5, check 3) and the grounding threshold, which the owner picks from the first Evaluation run (section 5, check 8, step 6). The plan row for the threshold is removed.
 - **Reason.** Each step needs the company account, its pages or its CI, which only the Deployer has.
+
+### D-308 🟢 The repo explorer is built from files in the repo *(2026-12-14, owner decision)*
+
+- **Decision.** `docs/system/repo-explorer.html` is built by `scripts/repo-explorer/build.mjs` from a template, a file map and the review, all in the same folder. `tests/repo-explorer.test.ts` fails when the map misses a tracked file or names one that is gone, or when the page differs from the build.
+- **Reason.** Without the builder in the repo, every change to the page means editing 450 KB of HTML by hand, and nothing notices when the map falls behind the code.
