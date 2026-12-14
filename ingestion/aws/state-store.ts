@@ -2,6 +2,7 @@
 // every indexed prefix (spec 2.2). Every write is `If-Match` on the ETag of the previous write, or
 // `If-None-Match: *` for the first, so 2 writers cannot both win (spec 2.8). The loser gets `StateConflict`.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
+import { STATE_ROOT } from '../../contracts/runtime-constants.js';
 import type { StateStorePort, StoredState } from '../core/scope-run.js';
 import { stateKey, type SourceName } from '../core/state.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
@@ -14,7 +15,6 @@ export class StateConflict extends Error {
   }
 }
 
-const STATE_ROOT = 'ingestion-state/';
 
 /** The state files of the scope run (`StateStorePort`). Keys come from `stateKey` (core/state.ts), their 1 home. */
 export class StateStore implements StateStorePort {

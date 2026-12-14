@@ -1,10 +1,7 @@
-// Python's `parse_epoch` date reading (ticket 22, item 10). The old importer read every date with
-// `datetime.fromisoformat`, and on a `ValueError` with `date.fromisoformat` (`common/metadata.py:46`). So a compact
+// The ISO date reader for metadata dates. It reads a date-time, and when that fails a plain date. So a compact
 // date (`20260601`), a week date (`2026-W22-3`), an hour-only time (`T10`), a basic time (`101530`) or an offset
-// with seconds gave a date. This is a port of the C functions of Python 3.14.7 (`Modules/_datetimemodule.c`:
-// `_find_isoformat_datetime_separator`, `parse_isoformat_date`, `parse_hh_mm_ss_ff`, `parse_isoformat_time`,
-// `datetime_fromisoformat`, `date_fromisoformat`). The C code reads UTF-8 bytes up to a NUL; `at(i)` gives 0 past
-// the end in the same way. The tests compare against Python 3.14 on each input (`tests/common.test.ts`).
+// with seconds gives a date. The code reads UTF-8 bytes up to a NUL; `at(i)` gives 0 past the end in the same way.
+// The tests list the accepted inputs and their numbers (`tests/common.test.ts`).
 
 class Invalid extends Error {}
 const fail = (): never => { throw new Invalid(); };
@@ -153,7 +150,7 @@ function parseTime(b: Bytes, start: number): { clock: number[]; offsetUs: number
   return { clock: clock.parts, offsetUs: sign * ((h * 3600 + m * 60 + s) * 1_000_000 + us) };
 }
 
-/** The fields of a valid Python `datetime`, or a failure where its constructor raises. */
+/** Accepts a valid date-time and fails on an invalid one. */
 function checked(y: number, mo: number, d: number, h = 0, mi = 0, s = 0): void {
   if (y < 1 || y > 9999 || mo < 1 || mo > 12 || d < 1 || d > daysInMonth(y, mo)) fail();
   if (h > 23 || mi > 59 || s > 59) fail();
@@ -197,7 +194,7 @@ function dateMicros(text: string): bigint {
 }
 
 /**
- * Python's `int(timedelta.total_seconds())`: the exact quotient `micros / 10**6` rounded once to the nearest float, then
+ * The whole seconds of a microsecond count: the exact quotient `micros / 10**6` rounded once to the nearest float, then
  * truncated toward 0. The rounding reaches the next whole second away from 0 only when the distance to it is under
  * half the float spacing just below it. A tie needs a spacing of 2^-6 s or more (2^47 s from 1970), far outside the
  * years 1 to 9999, so none can occur.
@@ -217,9 +214,9 @@ function pythonSeconds(micros: bigint): number {
 }
 
 /**
- * Python's `parse_epoch` after its strip and `Z` replacement: `int(datetime.fromisoformat(text).timestamp())`, a naive
- * value read as UTC; on a `ValueError`, midnight UTC of `date.fromisoformat(text)`; `null` when both raise. The arithmetic is
- * exact in BigInt microseconds, so the years 1 to 9999 give Python's number, also where the microseconds pass 2^53.
+ * The epoch seconds of a date-time text after its strip and `Z` replacement: a naive value reads as UTC; when the
+ * date-time does not parse, midnight UTC of the plain date; `null` when both fail. The arithmetic is
+ * exact in BigInt microseconds, so the years 1 to 9999 give the exact truncated number, also where the microseconds pass 2^53.
  */
 export function isoEpochSeconds(text: string): number | null {
   for (const read of [datetimeMicros, dateMicros]) {

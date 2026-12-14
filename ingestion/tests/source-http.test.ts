@@ -18,7 +18,7 @@ describe('TestValidatedHttpsBase', () => {
 });
 
 describe('TestQuoting', () => {
-  it('quote matches python urllib quote', () => {
+  it('quote percent-encodes like urllib quote', () => {
     expect(quote('team/repo')).toBe('team%2Frepo');
     expect(quote("a b#?!'()*~_.-")).toBe('a%20b%23%3F%21%27%28%29%2A~_.-');
     expect(quote('docs/a b.md', '/')).toBe('docs/a%20b.md');

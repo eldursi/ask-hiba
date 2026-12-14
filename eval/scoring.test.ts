@@ -1,4 +1,4 @@
-// Unit tests for the offline scorer: no AWS. Ported from the Python test_scoring.py.
+// Unit tests for the offline scorer: no AWS.
 import { describe, expect, it } from 'vitest';
 import { JudgeError, type Judge, type JudgeScore } from './agentcore-judges.js';
 import { aggregate, FAITHFULNESS_FAILS_AT, scoreCase, scoreRun, type CaseResult, type ObservationEntry } from './scoring.js';

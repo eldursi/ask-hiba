@@ -5,9 +5,6 @@
 import { pyStripStart } from './formats.js';
 import { parseEpoch, serializeMetadata } from './metadata.js';
 
-// Indexed prefix: the Confluence data source reads confluence/.
-export const PAGE_PREFIX = 'confluence/';
-
 /** 1 page as the client reads it: the rendered body plus what the metadata file needs. */
 export interface ConfluencePage {
   readonly space: string;
@@ -34,8 +31,6 @@ export function pageText(page: ConfluencePage): string {
   const body = pyStripStart(page.bodyHtml).startsWith(heading) ? page.bodyHtml : `${heading}\n${page.bodyHtml}`;
   return `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${title}</title></head>\n<body>\n${body}\n</body></html>\n`;
 }
-
-export const pageKey = (page: Pick<ConfluencePage, 'space' | 'pageId'>): string => `${PAGE_PREFIX}${page.space}/${page.pageId}.html`;
 
 /**
  * The typed metadata file, the same form as GitLab's. Keys shared with GitLab (source, url, title,

@@ -9,7 +9,6 @@ import { Topic } from 'aws-cdk-lib/aws-sns';
 import { QueryApiConstruct, type QueryApiConstructProps } from '../infra/constructs/query-api-construct.js';
 import { testApp } from './support/test-app.js';
 import { parseQueryContext } from '../contracts/query-settings.js';
-import { synthRetrieval } from './support/synth.js';
 
 function build(override: Record<string, unknown>): void {
   const stack = new Stack(testApp(), 'T', { env: { region: 'eu-west-1' } });
@@ -34,11 +33,5 @@ describe('QueryApiConstruct required props', () => {
   });
   it('fails without a freshness table', () => {
     expect(() => build({ systemStateTable: undefined })).toThrow(/systemStateTable/);
-  });
-});
-
-describe('QueryApiConstruct apiProtection', () => {
-  it('fails synth on an unknown mode and lists the allowed modes', () => {
-    expect(() => synthRetrieval({ apiProtection: 'iam' })).toThrow(/apiProtection.*"iam".*allowed: none/);
   });
 });

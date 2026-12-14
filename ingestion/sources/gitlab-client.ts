@@ -1,5 +1,4 @@
 // GitLabHttpSource over the GitLab REST API (v4, `read_api`) on the built-in `fetch` (ADR-0014, R5, R7).
-// The twin of gitlab_import/gitlab_client.py; the method names are the Python ones in camelCase.
 //
 // The importer reads only allowlisted projects and their Markdown files. Requests: `head` reads the project
 // (its `default_branch`) and that branch (its HEAD commit), 2 calls, all an unchanged project costs.

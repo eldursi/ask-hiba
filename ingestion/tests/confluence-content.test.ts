@@ -1,7 +1,7 @@
 // Twin of test_confluence_content.py. Confluence content: the stored HTML document around the
 // rendered body, and the page metadata file.
 import { describe, expect, it } from 'vitest';
-import { buildPageMetadata, pageKey, pageText } from '../core/confluence-content.js';
+import { buildPageMetadata, pageText } from '../core/confluence-content.js';
 import { confluencePage } from './support/docs.js';
 
 describe('TestPageText', () => {
@@ -21,14 +21,10 @@ describe('TestPageText', () => {
     expect(text).toContain('<body>\n<h1>Runbook</h1><p>Restart the pod.</p>\n</body>');
   });
 
-  it('a body that starts with U+0085 before the title heading gets no second one (Python lstrip, D-284)', () => {
-    // JavaScript trimStart keeps U+0085; Python str.lstrip removes it, so the old code added a second heading.
+  it('a body that starts with U+0085 before the title heading gets no second one (D-284)', () => {
+    // JavaScript trimStart keeps U+0085, but the whitespace rule removes it, so no second heading is added.
     const text = pageText(confluencePage(1, { title: 'Runbook', body: '\u0085<h1>Runbook</h1><p>Restart the pod.</p>' }));
     expect(text.split('<h1>').length - 1).toBe(1);
-  });
-
-  it('the key is the space and page id as html', () => {
-    expect(pageKey(confluencePage(7, { space: 'OPS' }))).toBe('confluence/OPS/7.html');
   });
 });
 
@@ -45,7 +41,7 @@ describe('TestPageFreshnessMetadata', () => {
   it('version time becomes numeric modified at', () => {
     expect(buildPageMetadata(confluencePage(1, { updatedAt: '2024-06-01T00:00:00.000Z' })))
       .toContain('"modified_at":{"value":{"numberValue":1717200000,"type":"NUMBER"}}');
-    // Item 10: a compact createdAt, as Python's parse_epoch read it (common/metadata.py:46).
+    // Item 10: a compact createdAt.
     expect(buildPageMetadata(confluencePage(1, { updatedAt: '20260601' })))
       .toContain('"modified_at":{"value":{"numberValue":1780272000,"type":"NUMBER"}}');
   });

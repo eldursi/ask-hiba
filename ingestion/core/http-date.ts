@@ -1,8 +1,6 @@
-// Python's `email.utils.parsedate_to_datetime` (3.14), ported for `Retry-After` (ticket 22, item 12). The old importer
-// read an HTTP-date `Retry-After` with it (`common/retry.py:37`), so the IMF-fixdate, the RFC 850 date
-// (`Friday, 04-Dec-26 12:15:00 GMT`) and other RFC 2822 forms all gave a wait. A date with no zone (the asctime form,
-// or `-0000`) gave a naive value, which the old importer refused. The structure follows CPython
-// `Lib/email/_parseaddr.py` `_parsedate_tz`; the tests compare against Python 3.14 on each input (`tests/retry.test.ts`).
+// The HTTP-date reader for `Retry-After`. It accepts the IMF-fixdate, the RFC 850 date
+// (`Friday, 04-Dec-26 12:15:00 GMT`) and other RFC 2822 forms, and gives a wait. A date with no zone (the asctime form,
+// or `-0000`) gives a naive value, which it refuses. The tests list the accepted and refused inputs (`tests/retry.test.ts`).
 import { pySplit, pyStrip } from './formats.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec',
@@ -21,7 +19,7 @@ function digitValue(ch: string): number {
   return back % 10;
 }
 
-/** Python `int(text)` for base 10: whitespace, a sign, Unicode decimal digits and single `_` between digits. */
+/** A base 10 integer: whitespace, a sign, Unicode decimal digits and single `_` between digits. */
 function pyInt(text: string): number | null {
   const m = /^([+-]?)(\p{Nd}(?:_?\p{Nd})*)$/u.exec(pyStrip(text));
   if (!m) return null;
@@ -66,7 +64,7 @@ function parseDateTz(data: string): { fields: number[]; offset: number | null } 
     yy = yy.slice(0, -1);
     if (!yy) return null;
   }
-  // Python asks `isdigit()`; a non-decimal digit (a superscript) fails `int()` below on both paths.
+  // A non-decimal digit (a superscript) fails the integer read below on both paths.
   if (!DECIMAL.test(yy[0] ?? '')) [yy, tz] = [tz, yy];
   if (tm.endsWith(',')) tm = tm.slice(0, -1);
   let clock = tm.split(':');

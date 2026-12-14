@@ -96,7 +96,7 @@ describe('TestCommitThroughTheEngine', () => {
     expect(table.conditions.slice(-2)).toEqual(['attribute_not_exists(pk) OR snapshotCapturedAt <= :captured', 'lockOwner = :me']);
   });
 
-  // Added: a commit without a job id is refused (the Python refused it with ValueError).
+  // Added: a commit without a job id is refused (refused with a ValueError).
   it('a commit without a job id is refused', async () => {
     const table = new FakeControlTable();
     await expect((await locked(table)).commit('gitlab', 'exec-1', exported(), '', LATER)).rejects.toThrow(InvalidEvent);

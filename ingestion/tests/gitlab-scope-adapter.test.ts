@@ -438,10 +438,10 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     expect(api.fileReads.length).toBe(reads);
   });
 
-  it('a tree walk reads a held-back file that reverted to its stored blob, so deprecated clears (Python test_withdrawn_content.py:140-145, G2)', async () => {
+  it('a tree walk reads a held-back file that reverted to its stored blob, so deprecated clears (G2)', async () => {
     const bucket = new Bucket('gitlab');
     const { api, adapter } = make({ [PROJECT]: { 'bad.md': '# old text' } });
-    api.options.compare = 404; // every changed head walks the tree, as the Python test's compare=False
+    api.options.compare = 404; // every changed head walks the tree, as with compare=false
     const flag = (): boolean => JSON.parse(bucket.text(`gitlab/${PROJECT}/bad.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue;
     await bucket.run(adapter(), PROJECT, 1);
     expect(flag()).toBe(false);
@@ -503,12 +503,12 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       expect(bucket.text(`gitlab/${PROJECT}/b.md`)).toContain('fixed');
     });
 
-    it('FR-ING-12: an unread newer version keeps the old one live in runs 2 and 3; held back in run 4, the old one is deprecated; a readable version clears it (Python test_withdrawn_content.py:83-92, 117-123)', async () => {
+    it('FR-ING-12: an unread newer version keeps the old one live in runs 2 and 3; held back in run 4, the old one is deprecated; a readable version clears it', async () => {
       const { api, adapter, bucket } = await failingCompare();
       const flag = (): boolean => JSON.parse(bucket.text(`gitlab/${PROJECT}/b.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue;
       for (const run of [2, 3]) {
         await bucket.run(adapter(), PROJECT, run);
-        expect(flag()).toBe(false); // unread: kept, as Python
+        expect(flag()).toBe(false); // unread: kept
       }
       const puts = bucket.s3.puts.length;
       expect(await bucket.run(adapter(), PROJECT, 4)).toEqual({ status: 'complete', partial: true });
@@ -579,7 +579,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       expect(after.cursor).toEqual({ branch: 'main', sha: api.headSha(PROJECT) });
     });
 
-    it('item 13: a file that fails once and then reverts to its stored blob does not block later imports (Codex sequence; Python had no lasting failure record)', async () => {
+    it('item 13: a file that fails once and then reverts to its stored blob does not block later imports (Codex sequence)', async () => {
       const bucket = new Bucket('gitlab');
       const { api, adapter } = make({ [PROJECT]: { 'a.md': '# A\nx', 'c.md': '# C\nx' } });
       const commit = (n: number) => { api.options.sha = String(n).repeat(40); };

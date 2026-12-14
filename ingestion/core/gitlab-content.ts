@@ -4,8 +4,6 @@
 import { pySplitLines, pyStrip, pyStripEnd } from './formats.js';
 import { fit, parseEpoch } from './metadata.js';
 
-// Object-key prefix in the corpus bucket; the KB's S3 data source reads only this prefix.
-export const S3_PREFIX = 'gitlab';
 // A metadata `stringListValue` holds 1 to 10 items (Bedrock MetadataAttributeValue).
 export const MAX_METADATA_IDENTIFIERS = 10;
 // Identifier kinds: `identifierKinds` in contracts/document-metadata.contract.json. Ingestion emits only
@@ -40,7 +38,7 @@ const unifyLineEnds = (text: string): string => text.replace(/\r\n?/g, '\n');
  * change and cause a re-embed (I1).
  */
 export function normalize(text: string): string {
-  // After the per-line strip, only newlines can trail; the outer pyStripEnd drops them in linear time (ticket 23, item 1).
+  // After the per-line strip, only newlines can trail; the outer pyStripEnd drops them in linear time.
   const body = pyStripEnd(unifyLineEnds(text).split('\n').map(pyStripEnd).join('\n'));
   return body ? `${body}\n` : '';
 }
@@ -90,14 +88,6 @@ export function parseIdentifiers(value: string): readonly Identifier[] {
  * and normalized, so the body SHA is stable across cosmetic edits.
  */
 export const cleanMarkdown = (markdown: string): string => normalize(parseFrontMatter(markdown).body);
-
-/**
- * The object key `gitlab/<repo>/<path>`. The repo is in it, so the same path in 2 repos does not
- * collide and a removal marker is per repo document.
- */
-export function s3KeyFor(repo: string, path: string): string {
-  return `${S3_PREFIX}/${repo.replace(/^\/+|\/+$/g, '')}/${path.replace(/^\/+/, '')}`;
-}
 
 /** A `.md` file: the only files the importer reads (D-11). */
 export const inScope = (path: string): boolean => path.toLowerCase().endsWith('.md');

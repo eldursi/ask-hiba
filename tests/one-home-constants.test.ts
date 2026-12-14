@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { synthRetrieval } from './support/synth.js';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, CONFLUENCE_PREFIX, GITLAB_PREFIX, STATE_ROOT } from '../contracts/runtime-constants.js';
+import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 
 const ROOT = join(import.meta.dirname, '..');
 const source = (file: string) => readFileSync(join(ROOT, file), 'utf8');
@@ -35,6 +37,17 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['src/implementations/serving/lambda-handler.ts', "'x-rag-session-id'"],
   ['src/implementations/serving/lambda-handler.ts', "'x-rag-user'"],
   ['src/implementations/serving/lambda-handler.ts', "'x-rag-shared-secret'"],
+  // The corpus layout and the allowlist file names: home contracts/runtime-constants.ts. Infra writes the IAM
+  // patterns and the bundle; ingestion writes the keys and reads the files.
+  ['infra/config.ts', "'gitlab/'"],
+  ['infra/config.ts', "'confluence/'"],
+  ['infra/constructs/source-import-construct.ts', 'ingestion-state/'],
+  ['infra/constructs/source-import-construct.ts', '.json'],
+  ['infra/constructs/cleanup-source-construct.ts', 'ingestion-state/'],
+  ['infra/constructs/cleanup-source-construct.ts', '.json'],
+  ['ingestion/core/state.ts', "'ingestion-state/'"],
+  ['ingestion/aws/state-store.ts', "'ingestion-state/'"],
+  ['ingestion/handlers/config.ts', '.json'],
   // The top-k default 12: home DEFAULT_NUMBER_OF_RESULTS in src/implementations/s3vectors/hybrid-retrieval.ts
   ['src/implementations/bedrock/converse-generation.ts', '= 12;'],
 ];
@@ -42,6 +55,26 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
 describe('1 home per constant', () => {
   it.each(NO_COPY)('%s does not repeat %s', (file, literal) => {
     expect(source(file)).not.toContain(literal);
+  });
+
+  // The ingestion Lambda env var names: home contracts/ingestion-env.ts. Constructs write them, handlers read
+  // them. A bare name or a dotted read such as `process.env.NAME` is a copy; only `INGESTION_ENV.NAME` is the import.
+  const ENV_FILES = [
+    'infra/constructs/source-import-construct.ts', 'infra/constructs/cleanup-source-construct.ts',
+    'infra/constructs/index-source-construct.ts', 'infra/ingestion-stack.ts',
+    'ingestion/handlers/cleanup-removed-content.ts', 'ingestion/handlers/accept-index-request.ts',
+    'ingestion/handlers/finalise-index.ts', 'ingestion/handlers/index-consumer.ts',
+    'ingestion/handlers/run-import.ts', 'ingestion/handlers/config.ts',
+  ];
+  it.each(ENV_FILES)('%s repeats no ingestion env var name', (file) => {
+    const copies = Object.values(INGESTION_ENV).filter((name) => new RegExp(`(?<!INGESTION_ENV\\.)(?<!\\w)${name}(?!\\w)`).test(source(file)));
+    expect(copies).toEqual([]);
+  });
+
+  it('pins the deployed corpus layout, allowlist file names and env var names', () => {
+    expect([GITLAB_PREFIX, CONFLUENCE_PREFIX, STATE_ROOT]).toEqual(['gitlab/', 'confluence/', 'ingestion-state/']);
+    expect([ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE]).toEqual(['allowed-projects.json', 'allowed-spaces.json']);
+    expect(Object.entries(INGESTION_ENV).filter(([key, value]) => key !== value)).toEqual([]);
   });
 
   it('contracts/runtime-constants.ts names the Content pause key once', () => {

@@ -40,7 +40,7 @@ function confluenceApi(overrides: Route = () => undefined as unknown as Response
 const sourceFor = (baseUrl: string, api: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource =>
   new ConfluenceHttpSource({ baseUrl, email: 'e', apiToken: 't', spaces: ['ENG'], retry, fetch: api.fetch });
 
-/** The sync the Python test runs through the adapter: space id, listing, then each page read. */
+/** The sync through the adapter: space id, listing, then each page read. */
 async function sync(baseUrl: string, api = confluenceApi()) {
   const source = sourceFor(baseUrl, api);
   const spaceId = await source.spaceId('ENG');

@@ -20,7 +20,7 @@ Terms used here (the full list is in `requirements.md`):
 
 - Work happens on branch `ingestion-typescript`, in the worktree `/Users/hibaeldursi/Code/rag-system-ingestion-ts`.
   Do not build in the main checkout.
-- State now (2026-12-04): tickets 01 to 19 and 21 to 23 are done, committed on `ingestion-typescript` and pushed to `main`. Finished ticket records sit in `records/`. Dev runs the TypeScript ingestion with the source mock
+- State now (2026-12-04): tickets 01 to 19 and 21 to 23 are done, committed on `ingestion-typescript` and pushed to `main`. Dev runs the TypeScript ingestion with the source mock
   (D-285); its schedules are DISABLED, as before the switch. Ticket 19 also fixed the ops alarm emails (the OpsAlerts topic
   policy now lets CloudWatch publish). Accepted gaps (D-285): the acceptance retry under DynamoDB throttling is proven by unit
   tests only; Init Duration is 2 to 3.3x Python, judged on total cold time; a cleanup overlapping a writing importer was not run live.

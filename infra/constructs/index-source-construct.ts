@@ -26,6 +26,7 @@ import { Construct } from 'constructs';
 import { ingestionFunction } from './import-lambda.js';
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
 import { EXECUTION, EXECUTION_EXPR, LAST_COMPLETE_SYNC_METRIC_NAME, OWNERS, SYNC_METRIC_NAMESPACE, jsonataState, notify } from './sync-steps.js';
 import {
@@ -73,9 +74,11 @@ export class IndexSource extends Construct {
       memorySize: CONTROL_MEMORY_MB,
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
-        DATA_SOURCES: dataSources, SYSTEM_STATE_TABLE_NAME: controlTable.tableName, KNOWLEDGE_BASE_ID: kbId,
-        IMPORT_OWNERSHIP_SECONDS: String(IMPORT_LOCK.toSeconds()), INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
-        DRAIN_SECONDS: String(SYNC_TIMING.drainWait.toSeconds()),
+        [INGESTION_ENV.DATA_SOURCES]: dataSources, [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
+        [INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS]: String(IMPORT_LOCK.toSeconds()),
+        [INGESTION_ENV.INDEX_OWNERSHIP_SECONDS]: String(INDEX_LOCK.toSeconds()),
+        [INGESTION_ENV.DRAIN_SECONDS]: String(SYNC_TIMING.drainWait.toSeconds()),
       },
       logGroup: opsLogGroup(this, 'AcceptLogs'),
     });
@@ -85,8 +88,9 @@ export class IndexSource extends Construct {
       memorySize: CONTROL_MEMORY_MB,
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
-        DATA_SOURCES: dataSources, SYSTEM_STATE_TABLE_NAME: controlTable.tableName, KNOWLEDGE_BASE_ID: kbId,
-        METRIC_NAMESPACE: SYNC_METRIC_NAMESPACE, METRIC_NAME: LAST_COMPLETE_SYNC_METRIC_NAME,
+        [INGESTION_ENV.DATA_SOURCES]: dataSources, [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
+        [INGESTION_ENV.METRIC_NAMESPACE]: SYNC_METRIC_NAMESPACE, [INGESTION_ENV.METRIC_NAME]: LAST_COMPLETE_SYNC_METRIC_NAME,
       },
       logGroup: opsLogGroup(this, 'FinaliseLogs'),
     });
@@ -219,7 +223,7 @@ export class IndexSource extends Construct {
       entryFile: 'index-consumer.ts',
       memorySize: CONTROL_MEMORY_MB,
       timeout: SYNC_TIMING.consumerTimeout,
-      environment: { STATE_MACHINE_ARN: this.stateMachine.stateMachineArn },
+      environment: { [INGESTION_ENV.STATE_MACHINE_ARN]: this.stateMachine.stateMachineArn },
       logGroup: opsLogGroup(this, 'ConsumerLogs'),
     });
     consumer.addEventSource(new SqsEventSource(this.queue, { batchSize: 1 }));

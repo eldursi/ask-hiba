@@ -1,5 +1,5 @@
 // The offline gate the CI `eval-gate` job runs: exit 0 at the pass marks, 1 below a pass mark, 2 inconclusive.
-// Ported from the Python test_score_cli.py. `main` takes its judge factory, environment and output as parameters.
+// `main` takes its judge factory, environment and output as parameters.
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

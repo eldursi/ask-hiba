@@ -12,6 +12,8 @@ import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import { CleanupSource } from './cleanup-source-construct.js';
 import { CONFLUENCE_PREFIX, CORPUS_PREFIX } from '../config.js';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, STATE_ROOT } from '../../contracts/runtime-constants.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { addLogEventAlarms, addImportLambda, allowlistJson, grantSourceLock } from './import-lambda.js';
 import type { SourceImportSettings, SyncSource } from './sync-timing.js';
 
@@ -32,16 +34,16 @@ export const SOURCE_IMPORTS: Readonly<Record<SyncSource, SourceImport>> = {
   gitlab: {
     label: 'GitLab',
     entryFile: 'gitlab-import.ts',
-    allowlistFile: 'allowed-projects.json',
+    allowlistFile: ALLOWED_PROJECTS_FILE,
     // The state folder; `stateKey` in ingestion/core/state.ts builds the key inside it.
-    objectKeyPatterns: [`${CORPUS_PREFIX}*`, 'ingestion-state/gitlab/*'],
+    objectKeyPatterns: [`${CORPUS_PREFIX}*`, `${STATE_ROOT}gitlab/*`],
   },
   confluence: {
     label: 'Confluence',
     entryFile: 'confluence-import.ts',
-    allowlistFile: 'allowed-spaces.json',
+    allowlistFile: ALLOWED_SPACES_FILE,
     // The state folder; `stateKey` in ingestion/core/state.ts builds the key inside it.
-    objectKeyPatterns: [`${CONFLUENCE_PREFIX}*`, 'ingestion-state/confluence/*'],
+    objectKeyPatterns: [`${CONFLUENCE_PREFIX}*`, `${STATE_ROOT}confluence/*`],
   },
 };
 
@@ -73,12 +75,12 @@ export class SourceImportConstruct extends Construct {
       fnId: 'Fn', // with the construct id: GitLabImportFn, ConfluenceImportFn
       entryFile: spec.entryFile,
       environment: {
-        S3_BUCKET: props.corpusBucket.bucketName,
+        [INGESTION_ENV.S3_BUCKET]: props.corpusBucket.bucketName,
         ...props.environment,
-        SOURCE_NAME: props.source,
-        SYSTEM_STATE_TABLE_NAME: props.controlTable.tableName,
-        REQUESTS_PER_MINUTE: String(props.settings.requestsPerMinute),
-        CONCURRENCY: String(props.settings.concurrency),
+        [INGESTION_ENV.SOURCE_NAME]: props.source,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.controlTable.tableName,
+        [INGESTION_ENV.REQUESTS_PER_MINUTE]: String(props.settings.requestsPerMinute),
+        [INGESTION_ENV.CONCURRENCY]: String(props.settings.concurrency),
       },
       reservedConcurrency: props.settings.concurrency,
       bundledFiles: { [spec.allowlistFile]: allowlistJson(props.allowlist) },

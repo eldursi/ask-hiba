@@ -57,11 +57,10 @@ describe('TestRetryPolicy', () => {
     await expect(policy.call(failing(...Array.from({ length: 4 }, () => httpError('u', 503))))).rejects.toBeInstanceOf(HttpError);
   });
 
-  // Ticket 22, item 12: Python parsed Retry-After with email.utils.parsedate_to_datetime (common/retry.py:37), which
-  // takes RFC 850 and other RFC 2822 forms; a date with no zone (asctime, -0000) is refused. Expected: Python 3.14.
-  it('Retry-After takes the same forms as Python, with the same seconds', () => {
+  // Retry-After takes RFC 850 and other RFC 2822 forms; a date with no zone (asctime, -0000) is refused.
+  it('Retry-After takes RFC 850 and RFC 2822 forms, with the exact seconds', () => {
     const now = new Date('2026-12-04T12:00:00Z');
-    const python: [string, number | null][] = [
+    const cases: [string, number | null][] = [
       ["120", 120],
       [" 120 ", 120],
       ["Fri, 04 Dec 2026 12:15:00 GMT", 900],
@@ -89,10 +88,10 @@ describe('TestRetryPolicy', () => {
       ["Fri, 04 Dec 2026 12:15:00+0000", 900],
       ["Fri, 04 Dec 2026 12:15:00 gmt", 900],
     ];
-    for (const [input, seconds] of python) expect([input, retryAfterSeconds(input, now)]).toEqual([input, seconds]);
+    for (const [input, seconds] of cases) expect([input, retryAfterSeconds(input, now)]).toEqual([input, seconds]);
   });
 
-  // Python test_retry.py:45-51 (BadStatusLine, IncompleteRead are transient), RQ-63 "broken response" (D4).
+  // A broken or incomplete HTTP reply is transient, RQ-63 "broken response" (D4).
   it('a reply that is not valid HTTP (an undici parser error) is transient, as a broken response', async () => {
     expect(isTransient(parserError())).toBe(true);
     expect(isTransient(parserError('HPE_INVALID_CONSTANT'))).toBe(true);
@@ -112,7 +111,7 @@ describe('TestRetryPolicy', () => {
     expect(isTransient(httpError('u', 499))).toBe(false);
   });
 
-  // Added (R7 "timeout"): Python retries every socket timeout, the connect and body timeouts too.
+  // Added (R7 "timeout"): every socket timeout is transient, the connect and body timeouts too.
   it('connect body and socket timeouts are transient', () => {
     for (const code of ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ETIMEDOUT']) {
       expect(isTransient(fetchFailed(code))).toBe(true);

@@ -1,5 +1,4 @@
-// The evaluation set drafting assistant. A fake Converse client, zero AWS. Ported from the Python
-// test_draft_evaluation_set.py.
+// The evaluation set drafting assistant. A fake Converse client, zero AWS.
 //
 // The model drafts candidates, a second call critiques each one, and the owner approves. The script never writes the
 // reviewed draft or `evaluation_set.json`, and it calls only an `eu.` inference profile.

@@ -1,5 +1,4 @@
-// The AgentCore built-in judges and their span input. A fake client, zero AWS. Ported from the Python
-// test_aws_judges.py and test_builtin_judges.py.
+// The AgentCore built-in judges and their span input. A fake client, zero AWS.
 // `Evaluate` takes 1 evaluator per call and the evaluator id, never an ARN
 // (https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_Evaluate.html).
 import { EvaluateCommand } from '@aws-sdk/client-bedrock-agentcore';

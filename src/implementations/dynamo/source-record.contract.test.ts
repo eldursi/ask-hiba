@@ -1,4 +1,4 @@
-// The TypeScript half of `contracts/source-record.contract.json`. The Python half
+// The TypeScript half of `contracts/source-record.contract.json`. The ingestion half
 // is `ingestion/tests/source-record.test.ts`, which builds `lastCompleteSync.example.item` from
 // `lastCompleteSync.example.commit` through the engine's writer.
 //
@@ -40,13 +40,13 @@ function gateOver(item: Record<string, unknown>): DynamoFreshnessCheck {
 }
 
 describe('source-record contract: the TypeScript reader', () => {
-  it('reads the key the Python writer writes', () => {
+  it('reads the key the ingestion writer writes', () => {
     expect(example.item[CONTRACT.partitionKey]).toBe(`${CONTRACT.lastCompleteSync.pkPrefix}${SOURCE}`);
     expect(Object.keys(example.item).sort()).toEqual([...CONTRACT.lastCompleteSync.attributes].sort());
   });
 
   // The reader dates the index from `snapshotCapturedAt` and reads `partial` as written.
-  it('reads the last complete sync item the Python writer produces, partial included', async () => {
+  it('reads the last complete sync item the ingestion writer produces, partial included', async () => {
     expect(await gateOver(example.item).authorizeAnswering()).toEqual({
       ok: true,
       value: {

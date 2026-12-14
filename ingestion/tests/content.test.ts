@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { contentSha, pyStrip, pyStripEnd } from '../core/formats.js';
 import { metadataKey } from '../core/state.js';
 import {
-  buildMetadata, cleanMarkdown, inScope, normalize, parseFrontMatter, parseIdentifiers, s3KeyFor, titleFor,
+  buildMetadata, cleanMarkdown, inScope, normalize, parseFrontMatter, parseIdentifiers, titleFor,
   type SourceDoc,
 } from '../core/gitlab-content.js';
 
@@ -91,8 +91,7 @@ describe('TestIdentifiers', () => {
 });
 
 describe('TestKeysAndMetadata', () => {
-  it('s3 key includes repo to avoid collisions', () => {
-    expect(s3KeyFor('team/repo', 'docs/x.md')).toBe('gitlab/team/repo/docs/x.md');
+  it('metadata file key is the object key plus .metadata.json', () => {
     expect(metadataKey('gitlab/a.md')).toBe('gitlab/a.md.metadata.json');
   });
 
@@ -139,18 +138,17 @@ describe('FreshnessMetadata', () => {
   });
 });
 
-// Ticket 22, item 11: Python strip(), rstrip() and splitlines() use Python's whitespace and line-break sets
-// (gitlab_import/content.py:28 and :66, gitlab_client.py:48-54). JS trim() differs: it also trims U+FEFF and keeps
-// U+001C to U+001F and U+0085. Expected values: Python 3.14 on each input.
-describe('Python whitespace (item 11)', () => {
-  it('normalize strips trailing Python whitespace per line, and keeps U+FEFF', () => {
+// The whitespace and line-break sets of `pyStrip`, `pyStripEnd` and `pySplitLines` (`ingestion/core/formats.ts`).
+// JS trim() differs: it also trims U+FEFF and keeps U+001C to U+001F and U+0085.
+describe('whitespace rules', () => {
+  it('normalize strips trailing whitespace per line, and keeps U+FEFF', () => {
     expect(normalize('line one\u0085\nline two\u3000\n\n')).toBe('line one\nline two\n');
     expect(normalize('a\ufeff\n')).toBe('a\ufeff\n');
     expect(normalize('x\u001c\n\u001f\n')).toBe('x\n');
     expect(normalize('keep\u200b\n')).toBe('keep\u200b\n');
   });
 
-  it('front matter fences and values are stripped as Python strips them', () => {
+  it('front matter fences and values are stripped of whitespace', () => {
     expect(Object.fromEntries(parseFrontMatter('---\ndeprecated: true\u0085\n---\nbody').meta)).toEqual({ deprecated: 'true' });
     expect(parseFrontMatter('---\u001c\ntitle: T\n---\nbody')).toMatchObject({ body: 'body' });
     expect(Object.fromEntries(parseFrontMatter('---\u001c\ntitle: T\n---\nbody').meta)).toEqual({ title: 'T' });
@@ -165,12 +163,12 @@ describe('Python whitespace (item 11)', () => {
     expect(flag('---\ndeprecated: true\ufeff\n---\n')).toBe(false);
   });
 
-  it('identifiers are stripped as Python strips them', () => {
+  it('identifiers are stripped of whitespace', () => {
     expect(parseIdentifiers('route:/a\u0085, service-repo:\u2003x')).toEqual([{ kind: 'route', value: '/a' }, { kind: 'service-repo', value: 'x' }]);
     expect(parseIdentifiers('\u001croute:/b')).toEqual([{ kind: 'route', value: '/b' }]);
   });
 
-  it('the heading title splits lines as Python splitlines and strips as Python strip', () => {
+  it('the heading title splits lines at every line break and strips whitespace', () => {
     expect(titleFor(new Map(), '# Heading\u2028more', 'd/f.md')).toBe('Heading');
     expect(titleFor(new Map(), 'intro\u0085# Second\n', 'd/f.md')).toBe('Second');
     expect(titleFor(new Map(), '#\u00a0No\n# Yes \u0085\n', 'd/f.md')).toBe('Yes');

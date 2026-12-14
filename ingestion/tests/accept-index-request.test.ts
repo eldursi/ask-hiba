@@ -318,8 +318,7 @@ describe('TestHandler', () => {
     expect(table.get('lock#gitlab')?.lockOwner).toBe('import#run-1');
   });
 
-  // A throttled Bedrock or Step Functions inspection is a failed inspection: the schedule skips (D-265), the
-  // same decision as Python. It is not a failure of the run, so there is nothing to retry.
+  // A throttled Bedrock or Step Functions inspection is a failed inspection: the schedule skips (D-265). It is not a failure of the run, so there is nothing to retry.
   it('a throttled inspection skips the schedule', async () => {
     const table = new FakeControlTable();
     await imported(table);

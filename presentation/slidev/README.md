@@ -63,7 +63,6 @@ review findings behind the deck are in `.claude/reports/architecture-review-2026
 The running example is the question "What payment types do we offer on the website?", in the first sections. It is
 never shown as a system output: the sample pages hold no payment documentation.
 
-PDF copies of earlier deck versions are in `backup/`, `backup-0112/`, `backup-13.10/` and `backup-14.25/`. They are snapshots only; `backup/slides-2026-12-01.md` names components that no longer exist and does not build.
 
 ## The live demo
 

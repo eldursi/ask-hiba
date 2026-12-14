@@ -1,5 +1,5 @@
 // AWS SDK v3 errors as the control path sees them (R1, R6). Step Functions retries a Lambda failure by the
-// error NAME. Python retried `ClientError` (every botocore service error). SDK v3 errors carry their own names
+// error NAME. SDK v3 errors carry their own names
 // (`ThrottlingException`, `ProvisionedThroughputExceededException`), so the handlers wrap a transient error
 // as 1 named error, `TransientAwsError`, and `CONTROL_RETRY` (infra/constructs/sync-timing.ts) lists that name.
 

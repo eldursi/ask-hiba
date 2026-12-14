@@ -113,7 +113,7 @@ export class LockRecordInvalid extends Error {
   }
 }
 
-/** The event is not one the Lambda accepts (the TypeScript twin of the Python `ValueError`s). */
+/** The Lambda refuses the event: a field is missing or invalid, or the import may not be recorded as a last complete sync. */
 export class InvalidEvent extends Error {
   constructor(message: string) {
     super(message);

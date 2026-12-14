@@ -1,6 +1,5 @@
 // A fake GitLab REST v4 behind `fetch`. The TypeScript twin of `GitLabApi` in sources.py.
 import { contentSha } from '../../core/formats.js';
-import type { GitLabHttpSource } from '../../sources/gitlab-client.js';
 import { fakeFetch, jsonResponse, type FakeFetch } from './fake-http.js';
 
 /** A file as the fake serves it: text or bytes, a blob id with its bytes, or any other value, sent as-is. */
@@ -34,7 +33,7 @@ export class GitLabApi {
   readonly commits = new Map<string, string | number>();
   /** Every commit sha read, in order. */
   readonly commitReads: string[] = [];
-  /** Mutable, so a test can move HEAD or change the compare answer between runs (as the Python fake did). */
+  /** Mutable, so a test can move HEAD or change the compare answer between runs. */
   readonly options: { -readonly [K in keyof GitLabApiOptions]: GitLabApiOptions[K] };
 
   constructor(readonly projects: Record<string, Record<string, FileContent>>, options: GitLabApiOptions = {}) {
@@ -119,4 +118,3 @@ export class GitLabApi {
   }
 }
 
-export type SourceOf = (api: GitLabApi) => GitLabHttpSource;

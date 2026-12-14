@@ -158,7 +158,7 @@ describe('which pages are refs (spec 2.5)', () => {
   });
 });
 
-describe('labels: every label named deprecated counts (Python confluence_client.py:130-141, D3)', () => {
+describe('labels: every label named deprecated counts (D3)', () => {
   it('a my: label and the global label both flag their pages: the union of their pages', async () => {
     const pages = { '101': page('Alpha', 1, { labels: ['my:deprecated'] }), '102': page('Beta', 1, { labels: ['deprecated'] }), '103': page('Gamma') };
     const { api, adapter } = make(eng(pages));
@@ -334,7 +334,7 @@ describe('read (spec 2.3, DR-13)', () => {
 });
 
 describe('the real scope run with the Confluence adapter (fakes only)', () => {
-  it('a page read that has no title takes the title of the listing, also after a pause between listing and read (Python confluence_client.py:173, D7)', async () => {
+  it('a page read that has no title takes the title of the listing, also after a pause between listing and read (D7)', async () => {
     const noTitle: Intercept = (url) => (url.pathname.endsWith('/pages/101') ? jsonResponse({
       id: '101', parentId: '', version: { number: 1, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: '<p>x</p>' } }, labels: { results: [] }, _links: { base: 'https://acme.atlassian.net/wiki', webui: '/x' },

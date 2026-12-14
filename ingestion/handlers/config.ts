@@ -2,10 +2,12 @@
 // variable or allowlist file fails at cold start, not mid-run. `AWS_REGION` is read by `run-import.ts`.
 import { loadAllowlist } from '../aws/allowlist.js';
 import { required, type Env } from '../core/config.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../../contracts/runtime-constants.js';
 
-// Written at synth time into the deployment package (infra/constructs/source-import-construct.ts).
-export const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
-export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
+export { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE };
+
+// The allowlist files are written at synth time into the deployment package (infra/constructs/source-import-construct.ts).
 
 export interface GitLabConfig {
   readonly gitlabBaseUrl: string;
@@ -21,8 +23,8 @@ export function gitlabConfig(env: Env, bundleDir: string): GitLabConfig {
   // A missing, empty or malformed list file throws here (`loadAllowlist`), never a wide crawl.
   const allowedProjects = loadAllowlist(ALLOWED_PROJECTS_FILE, bundleDir);
   return {
-    gitlabBaseUrl: env.GITLAB_BASE_URL || 'https://gitlab.com',
-    gitlabTokenSecretArn: required('GITLAB_TOKEN_SECRET_ARN', env),
+    gitlabBaseUrl: env[INGESTION_ENV.GITLAB_BASE_URL] || 'https://gitlab.com',
+    gitlabTokenSecretArn: required(INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN, env),
     allowedProjects,
   };
 }
@@ -40,8 +42,8 @@ export interface ConfluenceConfig {
 
 export function confluenceConfig(env: Env, bundleDir: string): ConfluenceConfig {
   return {
-    confluenceBaseUrl: required('CONFLUENCE_BASE_URL', env),
-    confluenceSecretArn: required('CONFLUENCE_SECRET_ARN', env),
+    confluenceBaseUrl: required(INGESTION_ENV.CONFLUENCE_BASE_URL, env),
+    confluenceSecretArn: required(INGESTION_ENV.CONFLUENCE_SECRET_ARN, env),
     spaces: loadAllowlist(ALLOWED_SPACES_FILE, bundleDir),
   };
 }

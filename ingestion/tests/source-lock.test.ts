@@ -55,7 +55,7 @@ describe('TestRelease', () => {
 });
 
 describe('TestHolder', () => {
-  // Added: holder and lastSnapshot read strongly consistent (the Python had no direct test).
+  // Added: holder and lastSnapshot read strongly consistent.
   it('holder and last snapshot read the current items', async () => {
     const table = new FakeControlTable();
     const lock = lockOf(table);

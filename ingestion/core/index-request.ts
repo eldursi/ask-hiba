@@ -42,7 +42,7 @@ export function parseIndexRequest(request: unknown): IndexRequest {
   if (!nonEmptyString(record.source) || !nonEmptyString(record.importId)) {
     throw new RequestRejected('source and importId must be non-empty strings');
   }
-  // Characters, not UTF-16 units: the same rule as Python's len() (an execution name is ASCII in practice).
+  // Characters, not UTF-16 units: count code points (an execution name is ASCII in practice).
   if ([...(record.importId as string)].length > NAME_LIMIT) {
     throw new RequestRejected(`importId is longer than ${NAME_LIMIT} characters`);
   }

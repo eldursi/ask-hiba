@@ -96,14 +96,14 @@ export function requiredText(obj: Record<string, unknown>, key: string, what: st
 const UNRESERVED = /[!'()*]/g;
 const percent = (c: string): string => `%${c.charCodeAt(0).toString(16).toUpperCase()}`;
 
-/** Percent-encoding as Python `urllib.parse.quote`; `safe` characters stay. */
+/** Percent-encoding like `urllib.parse.quote`; `safe` characters stay. */
 export function quote(text: string, safe = ''): string {
   let out = encodeURIComponent(text).replace(UNRESERVED, percent);
   for (const c of safe) out = out.split(encodeURIComponent(c)).join(c);
   return out;
 }
 
-/** A query string as Python `urlencode`: values in key order, a space as `+`. */
+/** A query string: values in key order, a space as `+`. */
 export function urlencode(params: Readonly<Record<string, string | number>>): string {
   return Object.entries(params)
     .map(([k, v]) => `${quote(k).replace(/%20/g, '+')}=${quote(String(v)).replace(/%20/g, '+')}`)

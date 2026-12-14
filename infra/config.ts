@@ -1,5 +1,6 @@
 // Shared context parsers and constants, so both stacks and the production config validate a value
 // the same way. Must not import aws-cdk-lib: the Budget watcher Lambda bundles this file.
+import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
 import unitPricesFile from '../deployment/unit-prices.json' with { type: 'json' };
 
 export const ENV = { region: 'eu-west-1' } as const; // AGENTS.md rule 1: eu-west-1 only
@@ -65,8 +66,8 @@ export const COST_TAG_KEY = 'project';
 export const COST_TAG_VALUE = 'rag-system';
 // AWS Budgets tag-filter grammar: `user:<TagKey>$<TagValue>`.
 export const COST_TAG_FILTER = `user:${COST_TAG_KEY}$${COST_TAG_VALUE}`;
-export const CORPUS_PREFIX = 'gitlab/';
-export const CONFLUENCE_PREFIX = 'confluence/';
+export const CORPUS_PREFIX = GITLAB_PREFIX;
+export { CONFLUENCE_PREFIX };
 // Everything the KB data sources index. ingestion-state/ (sync state) stays outside this list.
 export const INDEXED_PREFIXES = [CORPUS_PREFIX, CONFLUENCE_PREFIX] as const;
 

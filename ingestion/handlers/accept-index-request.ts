@@ -13,6 +13,7 @@ import { DynamoSourceLock } from '../aws/source-lock.js';
 import { retryableAsTransient } from '../aws/transient.js';
 import { RequestRejected, parseIndexRequest } from '../core/index-request.js';
 import { InvalidEvent, LockLost, SourceLocked, parseExecution } from '../core/source-record.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { requiredEnv, requiredInt } from './required-env.js';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -63,17 +64,17 @@ export async function acquire(
 
 /** The handler body over given clients, for tests; `handler` passes the real ones. */
 export async function handleAcceptance(event: Record<string, unknown>, env: Env, clients: AcceptClients): Promise<unknown> {
-  const dataSources = JSON.parse(requiredEnv(env, 'DATA_SOURCES')) as Record<string, string>;
-  const lock = new DynamoSourceLock(clients.dynamo, requiredEnv(env, 'SYSTEM_STATE_TABLE_NAME'), {
-    importSeconds: requiredInt(env, 'IMPORT_OWNERSHIP_SECONDS'),
-    indexSeconds: requiredInt(env, 'INDEX_OWNERSHIP_SECONDS'),
-    drainSeconds: requiredInt(env, 'DRAIN_SECONDS'),
+  const dataSources = JSON.parse(requiredEnv(env, INGESTION_ENV.DATA_SOURCES)) as Record<string, string>;
+  const lock = new DynamoSourceLock(clients.dynamo, requiredEnv(env, INGESTION_ENV.SYSTEM_STATE_TABLE_NAME), {
+    importSeconds: requiredInt(env, INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS),
+    indexSeconds: requiredInt(env, INGESTION_ENV.INDEX_OWNERSHIP_SECONDS),
+    drainSeconds: requiredInt(env, INGESTION_ENV.DRAIN_SECONDS),
   });
   if (event.action === 'acceptIndexRequest') {
     return retryableAsTransient(() => accept({ request: event.request, execution: event.execution }, dataSources, lock));
   }
   if (event.action === 'acquireImport') {
-    const knowledgeBaseId = requiredEnv(env, 'KNOWLEDGE_BASE_ID');
+    const knowledgeBaseId = requiredEnv(env, INGESTION_ENV.KNOWLEDGE_BASE_ID);
     return retryableAsTransient(() => acquire(
       { source: event.source, execution: event.execution }, dataSources, lock,
       (arn) => executionStatus(clients.sfn, arn),

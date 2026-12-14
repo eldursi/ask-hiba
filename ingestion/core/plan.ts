@@ -37,7 +37,7 @@ export type Change =
       readonly body: ObjectWrite | null; readonly meta: ObjectWrite | null }
   /**
    * Rule 7: a held-back new version of a stored document. The stored pair stays; its metadata file gets `deprecated: true`.
-   * Also a stored document held back after 3 failed reads (FR-ING-12; Python withdrew the stored version of any held-back one).
+   * Also a stored document held back after 3 failed reads (FR-ING-12).
    */
   | { readonly kind: 'withdraw'; readonly key: string; readonly v: string; readonly reason: HeldBackReason }
   /** Rule 6: a held-back document with nothing stored. Nothing is written. */

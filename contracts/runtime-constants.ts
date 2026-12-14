@@ -19,3 +19,15 @@ export const CONTENT_PAUSE_KEY = 'content-pause';
 export const EMBEDDING_DIMENSIONS = 1024;
 // The KB's chunk-text metadata key, made full-text searchable for hybrid search.
 export const TEXT_KEY = 'AMAZON_BEDROCK_TEXT';
+
+// The corpus bucket layout. Ingestion writes the keys (ingestion/core/state.ts), infra scopes the IAM
+// policies and the KB data sources to them (infra/config.ts and the source constructs).
+export const GITLAB_PREFIX = 'gitlab/';
+export const CONFLUENCE_PREFIX = 'confluence/';
+// The sync state files: <STATE_ROOT><source>/<scope>.json. Outside every indexed prefix.
+export const STATE_ROOT = 'ingestion-state/';
+
+// The allowlist files written into each import and cleanup bundle at synth time (infra) and read at cold
+// start (ingestion/handlers/config.ts).
+export const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
+export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';

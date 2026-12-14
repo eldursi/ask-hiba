@@ -1,6 +1,6 @@
 // The importer body shared by both sources: 1 call of 1 project or space (spec 2.3). Each source's handler
 // file only says how to build its adapter. The event is `{source, projectOrSpace, owner}` from 1 ImportSource
-// child. Each worker paces its requests at REQUESTS_PER_MINUTE / CONCURRENCY (spec 3.4): no shared limiter.
+// child. Each worker paces its requests at requests per minute / concurrency (spec 3.4): no shared limiter.
 // This file reads no `process.env`: the handler file passes the environment in.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -13,6 +13,7 @@ import type { S3Sender } from '../aws/s3-conditional.js';
 import type { SecretsSender } from '../aws/secrets.js';
 import { StateStore } from '../aws/state-store.js';
 import { required, type Env } from '../core/config.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { RetryPolicy, type RetryOptions } from '../core/retry.js';
 import type { ScopeAdapter } from '../core/scope-adapter.js';
 import type { Logger } from '../core/scope-run.js';
@@ -60,7 +61,7 @@ function createClients(region: string): Clients {
  * becomes `WaitRequired`.
  */
 export function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>, options: RunImportDeps['retryOptions'] = {}): RetryPolicy {
-  const rate = Number(required('REQUESTS_PER_MINUTE', env)) / Number(env.CONCURRENCY || '1');
+  const rate = Number(required(INGESTION_ENV.REQUESTS_PER_MINUTE, env)) / Number(env[INGESTION_ENV.CONCURRENCY] || '1');
   return new RetryPolicy({
     ...options,
     callsPerMinute: rate,
@@ -71,9 +72,9 @@ export function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTim
 export async function runImport(
   event: ImportEvent, context: LambdaCall, env: Env, build: BuildWiring, deps: RunImportDeps = {},
 ): Promise<WorkerResult> {
-  const source = required('SOURCE_NAME', env);
-  const bucket = required('S3_BUCKET', env);
-  const table = required('SYSTEM_STATE_TABLE_NAME', env);
+  const source = required(INGESTION_ENV.SOURCE_NAME, env);
+  const bucket = required(INGESTION_ENV.S3_BUCKET, env);
+  const table = required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env);
   const retry = workerRetry(env, context, deps.retryOptions);
   const clients = (deps.createClients ?? createClients)(env.AWS_REGION || DEFAULT_REGION);
   const wiring = await build({ env, secrets: clients.secrets, retry, fetch: deps.fetch });

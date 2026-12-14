@@ -26,6 +26,7 @@ import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './constructs/sync-timing.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
 import { CONFLUENCE_PREFIX, CORPUS_PREFIX, ENV, INDEXED_PREFIXES, parseBoolean, parseCsv } from './config.js';
+import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { assertEuWest1 } from './region.js';
 
 const SAMPLE_CORPUS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'sample-corpus');
@@ -170,8 +171,8 @@ export class IngestionStack extends Stack {
       source: 'gitlab',
       settings: settings.gitlab,
       environment: {
-        GITLAB_BASE_URL: mock?.gitlabBaseUrl ?? this.node.tryGetContext('gitlabBaseUrl') ?? 'https://gitlab.com',
-        GITLAB_TOKEN_SECRET_ARN: (mock?.gitlabSecret ?? gitlabToken).secretArn,
+        [INGESTION_ENV.GITLAB_BASE_URL]: mock?.gitlabBaseUrl ?? this.node.tryGetContext('gitlabBaseUrl') ?? 'https://gitlab.com',
+        [INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN]: (mock?.gitlabSecret ?? gitlabToken).secretArn,
       },
       allowlist: allowedProjects,
     });
@@ -186,8 +187,8 @@ export class IngestionStack extends Stack {
       source: 'confluence',
       settings: settings.confluence,
       environment: {
-        CONFLUENCE_BASE_URL: mock?.confluenceBaseUrl ?? this.node.tryGetContext('confluenceBaseUrl') ?? 'https://example.atlassian.net',
-        CONFLUENCE_SECRET_ARN: (mock?.confluenceSecret ?? confluenceSecret).secretArn,
+        [INGESTION_ENV.CONFLUENCE_BASE_URL]: mock?.confluenceBaseUrl ?? this.node.tryGetContext('confluenceBaseUrl') ?? 'https://example.atlassian.net',
+        [INGESTION_ENV.CONFLUENCE_SECRET_ARN]: (mock?.confluenceSecret ?? confluenceSecret).secretArn,
       },
       allowlist: allowedSpaces,
     });

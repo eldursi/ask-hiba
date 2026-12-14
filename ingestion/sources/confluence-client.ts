@@ -1,5 +1,4 @@
-// Confluence Cloud REST v2 client on the built-in `fetch` (R7). Read-only. The twin of
-// confluence_import/confluence_client.py; the method names are the Python ones in camelCase.
+// Confluence Cloud REST v2 client on the built-in `fetch` (R7). Read-only.
 //
 // - `spaceId`: `GET /wiki/api/v2/spaces?keys=<key>` (once per space; the adapter keeps the id).
 // - `listSpace`: `GET /wiki/api/v2/spaces/<id>/pages?status=current&limit=250`, no bodies, following the
@@ -139,7 +138,7 @@ export class ConfluenceHttpSource implements PagedConfluenceSource {
     try {
       const first = `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/content/labels?${urlencode({ limit: PAGE_LIMIT })}`;
       const { body, headers } = await this.getJson(cursor ?? first);
-      // Every label named `deprecated` counts, whatever its prefix (`global`, `my`, `team`), as Python did (D3).
+      // Every label named `deprecated` counts, whatever its prefix (`global`, `my`, `team`) (D3).
       const labelIds = requireResults(body, `labels of space ${space}`).map((l) => asObject(l, 'label'))
         .filter((l) => String(l.name ?? '').toLowerCase() === 'deprecated').map((l) => requiredText(l, 'id', 'label'));
       return { labelIds, next: this.next(headers.get('Link')) };

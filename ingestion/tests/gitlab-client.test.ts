@@ -1,5 +1,4 @@
-// Twin of test_gitlab_client.py, plus the cases of the HTTP layer the Python tests reach through urllib
-// mocks: `GitLabHttpSource` (ingestion/sources/gitlab-client.ts) against a fake GitLab REST API and the
+// The GitLab client and the cases of its HTTP layer: `GitLabHttpSource` (ingestion/sources/gitlab-client.ts) against a fake GitLab REST API and the
 // error shapes the real `fetch` raises.
 import { describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable, PermanentDocumentError } from '../core/errors.js';

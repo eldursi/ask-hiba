@@ -63,7 +63,7 @@ describe('sync timing', () => {
   });
 
   // R1 (ADR-0025): the acceptance and finalisation Lambdas throw `TransientAwsError` for a throttled or failed AWS
-  // call; SDK v3 has no `ClientError` (that was the Python botocore class), so the old name would retry nothing.
+  // call; SDK v3 has no `ClientError`, so that name would retry nothing.
   it('CONTROL_RETRY retries the named transient error of the TypeScript handlers, not the retired ClientError', () => {
     expect(TRANSIENT_ERROR_NAME).toBe('TransientAwsError');
     expect(CONTROL_RETRY.errors).toContain(TRANSIENT_ERROR_NAME);

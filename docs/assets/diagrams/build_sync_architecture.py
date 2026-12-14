@@ -4,10 +4,6 @@ Official AWS Architecture Icons (aws-icons@3.2.0, in aws-icons/) are inlined, so
 Every state name in a label must match the synthesized ImportSource and IndexSource definitions.
 Run:
   python3 docs/assets/diagrams/build_sync_architecture.py
-  <playwright chrome-headless-shell> --screenshot=docs/assets/diagrams/sync-architecture.png \
-    --window-size=1900,1130 --force-device-scale-factor=2 --hide-scrollbars \
-    file://$PWD/docs/assets/diagrams/sync-architecture.svg
-The binary is in ~/Library/Caches/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-*/.
 """
 from __future__ import annotations
 

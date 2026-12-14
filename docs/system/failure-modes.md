@@ -570,7 +570,7 @@ Where it lives:
 |---|---|
 | D3.1 | `ingestion/sources/http.ts`; `GitLabHttpSource.head` in `gitlab-client.ts`; `confluence-client.ts`; `ALL_UNREADABLE` in `import-source-construct.ts` |
 | D3.2 | `ingestion/core/scope-run.ts`; `addLogEventAlarms` in `import-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
-| D3.3 | `s3KeyFor` in `ingestion/core/gitlab-content.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
+| D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
 | D3.5 | `BATCH_SIZE` in `scope-run.ts`; `TIME_MARGIN_MS` in `scope-worker.ts`; `ingestion/core/retry.ts`; D-267, ticket 22; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
 | D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |

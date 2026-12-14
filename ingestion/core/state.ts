@@ -1,5 +1,6 @@
 // The scope state file (spec 2.2): types, empty state, strict parser, serialiser and the key rules.
 // Pure: no I/O.
+import { STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { StateCorruptError } from './errors.js';
 import { stableJson } from './formats.js';
 
@@ -39,7 +40,7 @@ export interface ConfluenceLabelPagesListing {
 }
 export type ListingStage = GitlabTreeListing | ConfluencePagesListing | ConfluenceLabelListing | ConfluenceLabelPagesListing;
 export interface GitlabRef { readonly key: string; readonly path: string; readonly v: string | null }
-/** `title` is the listed title: the fallback when a page read has none (D7, as Python). */
+/** `title` is the listed title: the fallback when a page read has none (D7). */
 export interface ConfluenceRef { readonly key: string; readonly pageId: string; readonly title: string; readonly v: string | null }
 export interface FetchingStage {
   readonly stage: 'fetching'; readonly kind: ListingKind; readonly target: Cursor
@@ -65,7 +66,6 @@ export const STATE_FIELDS = [
   'source', 'scope', 'lease', 'cursor', 'docs', 'heldBack', 'failures', 'unreadable', 'refetch', 'inFlight', 'listing',
 ] as const;
 
-const STATE_ROOT = 'ingestion-state/';
 const UTC_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 // ---- keys: the 1 home for the key rules ----

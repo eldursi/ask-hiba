@@ -45,8 +45,8 @@ export interface ConfluenceSource {
 
   /**
    * Phase 1 of the label read: 1 request for 1 page of the space's labels from the cursor URL (null: the first
-   * page). `labelIds` are the ids of every label on this page named `deprecated`, whatever its prefix (Python counted
-   * them all); `next` is the cursor URL of the next label page, null on the last. May throw `WaitRequired`.
+   * page). `labelIds` are the ids of every label on this page named `deprecated`, whatever its prefix (all of them
+   * count); `next` is the cursor URL of the next label page, null on the last. May throw `WaitRequired`.
    */
   findDeprecatedLabel?(space: string, spaceId: string, cursor: string | null): Promise<DeprecatedLabelPage>;
 

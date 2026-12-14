@@ -12,7 +12,7 @@ const REQUEST = SYNC_PROTOCOL.indexRequest.example;
 
 const message = (request: unknown): SqsEvent => ({ Records: [{ messageId: 'm1', body: JSON.stringify(request) }] });
 
-/** The Python test's `FakeSfn`: the stored input of an existing run is the contract example. */
+/** A fake Step Functions client: the stored input of an existing run is the contract example. */
 const sfnWith = (startError?: Error, existing: unknown = { request: REQUEST }): FakeSfn =>
   new FakeSfn(() => 'RUNNING', startError, JSON.stringify(existing));
 

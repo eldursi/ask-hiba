@@ -216,7 +216,7 @@ describe('write order inside 1 document (RQ-54, spec 2.7) and the gate (RQ-18)',
     expect(Object.keys(stored(s3).docs)).toEqual(['a.md']);
   });
 
-  it('.md, .MD and .Md keys are 3 documents with the Markdown content type; 1 removal leaves the others (Python test_sync.py:32-43, G1)', async () => {
+  it('.md, .MD and .Md keys are 3 documents with the Markdown content type; 1 removal leaves the others (G1)', async () => {
     const s3 = new FakeS3();
     seed(s3, base());
     const keys = ['guide.md', 'guide.MD', 'mixed.Md'];

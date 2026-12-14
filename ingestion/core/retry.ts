@@ -25,7 +25,7 @@ export const MAX_RETRY_AFTER_SECONDS = 60;
 export const RUN_BUDGET_SECONDS = 180;
 
 /** The `cause.code` values of a `fetch` failure that a retry can cure: a reset or broken connection, and every
- * timeout (R7; Python retries every socket timeout). */
+ * timeout (R7). */
 export const TRANSIENT_CAUSE_CODES: ReadonlySet<string> = new Set([
   'ECONNRESET', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT',
 ]);
@@ -47,8 +47,8 @@ export class WaitRequired extends Error {
 }
 
 /**
- * `Retry-After` as seconds: a whole number of seconds, or a date with a zone relative to `now`, read as Python read it
- * (`http-date.ts`: IMF-fixdate, RFC 850 and other RFC 2822 forms; ticket 22, item 12). Null when it does not parse.
+ * `Retry-After` as seconds: a whole number of seconds, or a date with a zone relative to `now`
+ * (`http-date.ts`: IMF-fixdate, RFC 850 and other RFC 2822 forms). Null when it does not parse.
  */
 export function retryAfterSeconds(value: string, now: Date): number | null {
   const text = pyStrip(value);
@@ -60,7 +60,7 @@ export function retryAfterSeconds(value: string, now: Date): number | null {
 const causeOf = (e: unknown): { code?: unknown; name?: unknown } => (e as { cause?: { code?: unknown; name?: unknown } }).cause ?? {};
 
 /**
- * A reply that is not valid HTTP (D4, as Python's `http.client.HTTPException`): undici's `HTTPParserError`, whose
+ * A reply that is not valid HTTP (D4): undici's `HTTPParserError`, whose
  * `code` is undefined in Node.js 24 and an `HPE_*` code in other undici versions.
  */
 const isBrokenResponse = (cause: { code?: unknown; name?: unknown }): boolean =>

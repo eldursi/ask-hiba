@@ -15,7 +15,7 @@ describe('apiProtection context on the retrieval stack', () => {
   });
 
   it('fails synth on an unknown mode and names the allowed modes', () => {
-    expect(() => synth({ apiProtection: 'iam' })).toThrow(/allowed: none, secret-header/);
+    expect(() => synth({ apiProtection: 'iam' })).toThrow(/apiProtection.*"iam".*allowed: none, secret-header/);
   });
 
   it.each([{}, { apiProtection: 'none' }])('creates no shared secret and sets no protection env with %j', (context) => {

@@ -9,7 +9,7 @@
 // the first of a call, so every call moves forward, and a long `Retry-After` returns the wait with the saved phase.
 //
 // Every label named `deprecated` counts, whatever its prefix (`global`, `my`), and the pages of all of them flag
-// (D3, as Python `confluence_client.py`). The saved listing holds the label ids still to list.
+// (D3). The saved listing holds the label ids still to list.
 //
 // The change token (DR-4, RD-15) is the version identity `v`: `pageToken`. A page is a ref when it has no entry,
 // its token differs from `docs[key].v`, its key is in `refetch`, or its record is held back as `unread-3-runs`

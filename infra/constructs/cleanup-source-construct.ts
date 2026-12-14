@@ -5,6 +5,8 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, STATE_ROOT } from '../../contracts/runtime-constants.js';
+import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { allowlistJson, ingestionFunction } from './import-lambda.js';
 import { opsLogGroup } from './log-retention.js';
 import type { SyncSource } from './sync-timing.js';
@@ -21,7 +23,7 @@ export class CleanupSource extends Construct {
 
   constructor(scope: Construct, id: string, props: CleanupSourceProps) {
     super(scope, id);
-    const allowlistName = props.source === 'gitlab' ? 'allowed-projects.json' : 'allowed-spaces.json';
+    const allowlistName = props.source === 'gitlab' ? ALLOWED_PROJECTS_FILE : ALLOWED_SPACES_FILE;
     this.fn = ingestionFunction(this, 'Fn', {
       entryFile: 'cleanup-removed-content.ts',
       bundledFiles: { [allowlistName]: allowlistJson(props.allowlist) },
@@ -29,14 +31,14 @@ export class CleanupSource extends Construct {
       memorySize: 512,
       logGroup: opsLogGroup(this, 'Logs'),
       environment: {
-        SOURCE_NAME: props.source,
-        S3_BUCKET: props.corpusBucket.bucketName,
-        SYSTEM_STATE_TABLE_NAME: props.controlTable.tableName,
+        [INGESTION_ENV.SOURCE_NAME]: props.source,
+        [INGESTION_ENV.S3_BUCKET]: props.corpusBucket.bucketName,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.controlTable.tableName,
       },
     });
     // Cleanup lists both prefixes; it reads, leases (PutObject, If-None-Match / If-Match) and deletes state files
     // on its source's state prefix, and only deletes on its corpus prefix. DeleteObjects needs s3:DeleteObject.
-    const statePrefix = `ingestion-state/${props.source}/`;
+    const statePrefix = `${STATE_ROOT}${props.source}/`;
     const prefixes = [statePrefix, `${props.source}/`];
     this.fn.addToRolePolicy(new PolicyStatement({
       actions: ['s3:ListBucket'], resources: [props.corpusBucket.bucketArn],

@@ -50,9 +50,9 @@ export function typedAttributes(attributes: Attributes): Record<string, TypedAtt
 }
 
 /**
- * A date or date-time string as epoch seconds (UTC), or null when it does not parse: Python's `parse_epoch`
- * (`common/metadata.py:46`). The text is stripped as Python strips it, every `Z` becomes `+00:00`, and the rest
- * is read as `datetime.fromisoformat` reads it (`iso-date.ts`). A value without an offset is UTC. The same input
+ * A date or date-time string as epoch seconds (UTC), or null when it does not parse: the text is
+ * stripped of whitespace (`pyStrip`), every `Z` becomes `+00:00`, and the rest
+ * is read as an ISO date-time (`iso-date.ts`). A value without an offset is UTC. The same input
  * always gives the same number, so it never changes the metadata SHA by itself.
  */
 export function parseEpoch(raw: string): number | null {

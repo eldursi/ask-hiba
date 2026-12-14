@@ -12,13 +12,13 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
   - `state.ts` - the state file: types, strict parser, stable serialiser, key rules.
   - `scope-adapter.ts` - the port between a source and the scope run: `list` and `read`, 1 result shape.
   - `gitlab-scope-adapter.ts`, `confluence-scope-adapter.ts` - 1 implementation per source (D-50, D-77).
-  - `gitlab-content.ts`, `confluence-content.ts` - object keys, rendered body and metadata file of that source.
+  - `gitlab-content.ts`, `confluence-content.ts` - the rendered body and metadata file of that source; `state.ts` `documentKey` builds the object keys.
   - `gitlab-source.ts`, `confluence-source.ts` - the interfaces of the HTTP clients, so fakes replace the network.
   - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes and 30 keys), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
   - `errors.ts` - every error class, each with an explicit `name` (it reaches Step Functions and the ops email).
-  - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and Python's whitespace rules `pyStrip`, `pySplitLines`),
-    `iso-date.ts` and `http-date.ts` (Python's date readers, for `modified_at` and `Retry-After`), `config.ts`, `index-request.ts` (the 5-key request),
+  - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `pyStrip`, `pySplitLines`),
+    `iso-date.ts` and `http-date.ts` (the date readers for `modified_at` and `Retry-After`), `config.ts`, `index-request.ts` (the 5-key request),
     `source-record.ts` and `source-lock-port.ts` (the source lock, D-265).
 - `sources/` - the HTTP clients on the built-in `fetch`: `gitlab-client.ts`, `confluence-client.ts`, `http.ts`.
 - `aws/` - the AWS side: `corpus-store.ts` (conditional corpus writes), `state-store.ts` (the state file with its ETag),

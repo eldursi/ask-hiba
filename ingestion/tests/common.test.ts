@@ -54,11 +54,9 @@ describe('TestMetadataBytes', () => {
     expect(parseEpoch('June 1 2024')).toBeNull();
   });
 
-  // Ticket 22, item 10: Python's parse_epoch (common/metadata.py:46) uses datetime.fromisoformat, which takes
-  // compact, week, hour-only and basic forms. Expected values: Python 3.14.7 on each input; a scratch comparison
-  // of 104,400 generated inputs against Python found no difference (ticket 22 comments).
-  it('parse epoch accepts exactly what Python parse_epoch accepted, with the same number', () => {
-    const python: [string, number | null][] = [
+  // parseEpoch reads compact, week, hour-only and basic forms. Each input lists its exact expected number.
+  it('parse epoch accepts compact, week, hour-only and basic forms, with the exact number', () => {
+    const cases: [string, number | null][] = [
       ["20260601", 1780272000],
       ["2026-06-01", 1780272000],
       ["2026-W22", 1779667200],
@@ -112,7 +110,7 @@ describe('TestMetadataBytes', () => {
       ["2026-06-01\u00e910:15", 1780308900], // any 1 character separates date and time, a 2-byte one too
       ["2026-06-01\ud83d\ude0010:15", 1780308900],
       ["20260601T1015305", null],
-      // Far from 1970 the microseconds pass 2^53; Python divides exactly and rounds once to a float (Codex review).
+      // Far from 1970 the microseconds pass 2^53; the division is exact and rounds once to a float.
       ["1600-01-01T00:00:00.000001", -11676095999],
       ["1600-01-01T00:00:00.999999", -11676095999],
       ["0001-01-01T00:00:00.000001", -62135596800],
@@ -120,7 +118,7 @@ describe('TestMetadataBytes', () => {
       ["9999-12-31T23:59:59.999999", 253402300800],
       ["1500-06-01T12:00:00.5", -14818679999],
     ];
-    for (const [input, epoch] of python) expect([input, parseEpoch(input)]).toEqual([input, epoch]);
+    for (const [input, epoch] of cases) expect([input, parseEpoch(input)]).toEqual([input, epoch]);
   });
 });
 

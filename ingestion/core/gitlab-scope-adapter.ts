@@ -103,7 +103,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
 
   /**
    * Refs: new, changed or refetch entries, and held-back entries whose blob differs from the held-back one (a file
-   * reverted to its stored blob must be read again, so its `deprecated` flag clears; Python `adapter.py` `_walk`).
+   * reverted to its stored blob must be read again, so its `deprecated` flag clears).
    * Removals: stored keys the finished tree does not hold.
    */
   private inventory(state: ScopeState, target: GitlabCursor, files: readonly FoundFile[]): Listing {

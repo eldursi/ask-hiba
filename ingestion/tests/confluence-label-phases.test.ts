@@ -27,14 +27,14 @@ describe('findDeprecatedLabel', () => {
     expect(fake.urls).toEqual([`${API}/spaces/99/content/labels?limit=250`]);
   });
 
-  it('every label named deprecated counts, whatever its prefix (Python confluence_client.py:130-141, D3)', async () => {
+  it('every label named deprecated counts, whatever its prefix (D3)', async () => {
     const my = { id: '5', name: 'deprecated', prefix: 'my' };
     const global = { id: '7', name: 'deprecated', prefix: 'global' };
     const fake = api(() => jsonResponse({ results: [my, { id: '8', name: 'howto' }, global] }));
     expect(await sourceFor(fake).findDeprecatedLabel('ENG', '99', null)).toEqual({ labelIds: ['5', '7'], next: null });
   });
 
-  it('surfaces the Link cursor also when the page has the label, so every label page is read (Python reads them all)', async () => {
+  it('surfaces the Link cursor also when the page has the label, so every label page is read', async () => {
     const next = '/wiki/api/v2/spaces/99/content/labels?cursor=c2&limit=250';
     const fake = api((url) => (url.searchParams.has('cursor')
       ? jsonResponse({ results: [{ id: '9', name: 'deprecated', prefix: 'team' }] })
@@ -97,7 +97,7 @@ describe('deprecatedIds stays', () => {
     expect([...(await sourceFor(fake).deprecatedIds('ENG', '99'))]).toEqual(['41']);
   });
 
-  it('is the union of the pages of every label named deprecated (Python confluence_client.py:130-141, D3)', async () => {
+  it('is the union of the pages of every label named deprecated (D3)', async () => {
     const fake = api((url) => {
       if (url.pathname.endsWith('/content/labels')) return jsonResponse({ results: [{ id: '5', name: 'deprecated', prefix: 'my' }, { id: '7', name: 'deprecated' }] });
       return jsonResponse({ results: url.pathname.includes('/labels/5/') ? [{ id: '41' }, { id: '42' }] : [{ id: '42' }, { id: '43' }] });
