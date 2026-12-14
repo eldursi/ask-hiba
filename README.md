@@ -16,6 +16,8 @@ Internal, org-wide question answering over the GitLab Markdown and Confluence pa
 > **Dev-only MCP route.** The company MCP gateway does not exist yet. A dev test gateway lets Claude Code, Cursor or Kiro ask the docs.
 > It has no sign-in. See [`docs/connect-ai-coding-tool.md`](docs/connect-ai-coding-tool.md).
 
+New to the system? Open [`docs/system/repo-explorer.html`](docs/system/repo-explorer.html) in a browser. It plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. Then read the [system map](docs/system/system-map.md).
+
 Status lives in the ticket `Status:` lines under `.scratch/` and in [`docs/decision-log.md`](docs/decision-log.md).
 
 ## Repository layout

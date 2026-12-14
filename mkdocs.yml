@@ -109,6 +109,13 @@ nav:
           - 0020 API protection modes: adr/0020-api-protection-modes-none-and-secret-header.md
           - 0021 Semantic chunking: adr/0021-semantic-chunking-on-both-kb-data-sources.md
           - 0022 Queue-driven ingestion: adr/0022-queue-driven-ingestion-after-each-source-export.md
+          - 0023 Exact index rows (superseded by 0024): adr/0023-exact-index-per-document.md
+          - 0024 Three DynamoDB tables: adr/0024-three-dynamodb-tables.md
+          - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
+          - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
+  - Reviews:
+      - Redundancy and deletions: reviews/redundancy-and-deletions.md
+      - Best practices: reviews/best-practices.md
   - Plans:
       - Open scalability suggestions: research/scalability-review-2026-11-25.md
       - Architecture review 2026-11, open rows: plans/architecture-review-2026-11-plan.md

@@ -288,6 +288,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 
 | I want to… | Start here |
 |---|---|
+| See the flows step by step and what every file does, in 1 interactive page | [repo-explorer.html](repo-explorer.html) (open it in a browser) |
 | Follow 1 question through the code | [code-tour.md](code-tour.md) |
 | Find the file for a change, or understand the sync | [architecture.md](architecture.md) |
 | See every diagram | [diagrams.md](diagrams.md) |

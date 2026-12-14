@@ -25,7 +25,7 @@ Append notes under `## Comments`. Delete a ticket once it is `done` or `wontfix`
 
 ### Understand the system and its decisions
 
-- **System map (start here)** → `docs/system/system-map.md`. **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **System map (start here)** → `docs/system/system-map.md`. **Interactive explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html`. **Finding code** → `docs/system/architecture.md` (cites files by symbol).
 - **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/04_domain_model.md`).
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →

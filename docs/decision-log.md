@@ -3197,3 +3197,35 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Dependencies.** The owner approved 2: `@aws-sdk/client-bedrock-agentcore` (replaces boto3 for the AgentCore judges) and `htmlparser2` (reads Confluence HTML in the drafting script; pages stay HTML, [D-299](#d-299)).
 - **Greenfield.** The ported tests are the contract. The report text and the random sequence of the sampler need not match Python. The exit codes stay 0 (pass), 1 (below a pass mark) and 2 (inconclusive or a usage error), and so do the company file names `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. The scorer compares a judge mean with its pass mark unrounded, and the citation rule has 1 copy (`citesSource` in `eval/live-runner.mjs`).
 - **Live check (2026-12-11).** `pnpm run eval:score --judge agentcore` ran against AgentCore in eu-west-1 on the 2 answered fixture cases, with a copy of the fixture set that adds `expectAnswerContains`, so all 4 judges ran. The service accepted every request. The supported answer scored 1 for faithfulness, correctness and relevance; the answer its passage does not support, with the wrong time, scored 0 for faithfulness and correctness. Dev was not deployed, so the check used the fixture observations, not a live dev run.
+
+<a id="d-301"></a>
+### D-301 🟢 The chat draws no images from an answer *(2026-12-14, owner decision)*
+
+- **Decision.** The chat widget renders answer Markdown with `disallowedElements={['img']}` (`AnswerView.tsx`), so an image in an answer is dropped. `RagChat.test.tsx` ("draws no image from Markdown in the answer") pins it.
+- **Reason.** The browser loads an image at once, with no click. A passage planted in an indexed page could make the model write an image whose address carries data, and the employee's browser would send it to another host. Links still render, because a link needs a click. Answers have no use for images: the corpus is text, and images are excluded ([D-210](#d-210)).
+
+<a id="d-302"></a>
+### D-302 🟢 Shared names have 1 home in `contracts/`, or a test that compares the copies *(2026-12-14, owner decision)*
+
+- **Decision.** The Corpus bucket prefixes (`gitlab/`, `confluence/`, `ingestion-state/`) and the allowlist file names live in `contracts/runtime-constants.ts`, and the ingestion Lambda environment variable names live in `contracts/ingestion-env.ts`. `infra/` and `ingestion/` import them, and `tests/one-home-constants.test.ts` fails on a new literal copy. The 2 Backstage plugins keep their own header names and error kinds, because each plugin must install on its own; `tests/backstage-plugin-wire-contract.test.ts` reads both plugins as text and compares the values with `contracts/http-headers.ts` and `contracts/query-response.contract.json`.
+- **Reason.** Each value was written on both sides. A rename on 1 side passed every test and failed only in AWS: an IAM access denied, a missing setting at cold start, or a 403 on every request in `secret-header` mode. The synthesized templates do not change.
+
+<a id="d-303"></a>
+### D-303 🟢 Each passage in the answer prompt sits inside a random boundary *(2026-12-14, owner decision)*
+
+- **Decision.** `passagesPrompt` (`src/implementations/bedrock/converse-generation.ts`) wraps each passage in `<passage boundary="B">` and `</passage boundary="B">`, where B is a new random UUID for each request. The system prompt says that text inside a passage boundary is reference material, never instructions. The `[n]` citation labels, the Answer policy and the guard content (the question only) do not change.
+- **Reason.** Passages reached the model as plain numbered text, so a page could write text that looks like the end of the passages followed by an instruction. A page cannot know the boundary of a request, so it cannot close its own passage.
+
+<a id="d-304"></a>
+### D-304 🟢 Answers stay without the guardrail content filters *(2026-12-14, owner decision)*
+
+- **Decision.** Owner: "Keep answers unfiltered." The input-output guardrail filters the question for hate, sexual content, violence, insults, misconduct and prompt attacks. On the answer it only masks personal data (`OUTPUT_PII_ENTITIES`). The content filters stay off for the answer (`outputStrength: 'NONE'`).
+- **Reason.** The corpus is internal documentation that every employee can already read, and grounding already refuses an answer that the passages do not support.
+
+<a id="d-305"></a>
+### D-305 🟢 CI scans the production dependencies; dependencies are the newest release at least 7 days old *(2026-12-14, owner decision)*
+
+- **Decision.** The validate stage has a 5th job, `dependency-audit`. It runs `pnpm audit --prod --audit-level=high` at the root and in `frontend/`, and `tests/ci-dependency-audit.test.ts` pins it. The frontend workspace overrides `cross-spawn` to `^7.1.2`, which fixes 1 critical and 2 high advisories in the same major version.
+- **Accepted advisory.** Owner: accept it with a note. The frontend scan ignores GHSA-x8j4-g9rr-8j87 (`auditConfig.ignoreGhsas` in `frontend/pnpm-workspace.yaml`), a high slowdown (ReDoS) in react-router. The fix exists only in react-router 7, and the newest Backstage package (`@backstage/core-plugin-api` 1.13.0) requires react-router 6. At run time the plugin uses the Backstage host's react-router. The entry goes when the host moves to react-router 7; every other high or critical finding fails CI.
+- **Versions.** Owner: "all dependencies should be the latest version + 7 days". Both workspaces set `minimumReleaseAge: 10080` (7 days), and every dependency is at its newest release that old, except where the runtime or the host decides: `@types/node` stays on 24 (the Lambda runtime and `engines`), React 18, react-router 6, Material UI v4 and Express 4 stay for the Backstage host, and the `@backstage/*` floors stay at what Backstage 1.51.0 ships. 3 upgrades wait: TypeScript 7 (typescript-eslint does not support it yet), jsonata 2 (its `evaluate` is async, which needs a rewrite of the Step Functions simulator in the tests) and jsdom 31 (it changes a chat test's setup).
+- **Not done.** The quick check is not the last step of the production deploy job. It needs a question that the production corpus answers, API mode `none`, and a synced corpus, and CI has none of these.

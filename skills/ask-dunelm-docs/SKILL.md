@@ -8,8 +8,8 @@ description: Asks Dunelm's internal engineering docs (indexed GitLab and Conflue
 Ask Dunelm Docs answers questions from indexed internal documentation. Each answer is **cited**: it comes with the
 pages it was built from. The citations are the evidence; the answer is only as good as they are.
 
-Base URL: `${ASK_THE_DOCS_URL:-https://782bgq1zob.execute-api.eu-west-1.amazonaws.com/prod/}` (development
-environment). Every question spends 1 of a shared daily allowance, so ask each question once.
+Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending in `/prod/`
+(`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`). The deployer gives you the value; it is not in the repo. Every question spends 1 of a shared daily allowance, so ask each question once.
 This skill works only when the API runs with `apiProtection` `none` (no credentials); in `secret-header` mode it gets 403.
 
 ## Steps
@@ -17,7 +17,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
 1. **Ask.** Send the user's question as written, in 4,000 characters or fewer:
 
    ```bash
-   BASE="${ASK_THE_DOCS_URL:-https://782bgq1zob.execute-api.eu-west-1.amazonaws.com/prod/}"
+   BASE="${ASK_THE_DOCS_URL:?Set ASK_THE_DOCS_URL to the API base URL}"
    BODY=$(python3 -c 'import json,sys; print(json.dumps({"text": sys.argv[1]}))' "$QUESTION")
    curl -sS -w '\nHTTP %{http_code}\n' -X POST "${BASE}query" \
      -H 'Content-Type: application/json' \
