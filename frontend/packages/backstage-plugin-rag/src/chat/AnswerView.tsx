@@ -139,7 +139,12 @@ export function AnswerView({ answer, client }: AnswerViewProps): React.JSX.Eleme
   return (
     <div className="rag-chat__bot rag-chat__answer">
       <div className="rag-chat__answer-body">
-        <ReactMarkdown components={MARKDOWN_COMPONENTS} remarkPlugins={[citationLinker(view.citations)]}>
+        {/* No images: an image loads with no click, so a planted passage could send data to another host. */}
+        <ReactMarkdown
+          components={MARKDOWN_COMPONENTS}
+          remarkPlugins={[citationLinker(view.citations)]}
+          disallowedElements={['img']}
+        >
           {view.body}
         </ReactMarkdown>
       </div>
