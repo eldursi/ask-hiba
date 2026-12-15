@@ -241,10 +241,10 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Concern | Current design | Why |
 |---|---|---|
 | CDK shape | 2 stacks (ADR-0016). | Ingestion and Answering fail and deploy apart. |
-| Chunking, embedding, vector store | Bedrock KB on S3 Vectors (ADR-0017), `SEMANTIC` chunking (ADR-0021). | No vector cluster to operate; OpenSearch is excluded on cost. |
-| Hybrid search and reranking | Hybrid search on S3 Vectors through `QueryVectors`. Rerank is optional, in eu-central-1. | A KB on S3 Vectors has no hybrid search type, so the Lambda calls the index itself. eu-west-1 has no Bedrock reranker. |
+| Chunking, embedding, Index | Bedrock Knowledge Base on S3 Vectors (ADR-0017), `SEMANTIC` chunking (ADR-0021). | No vector cluster to operate; OpenSearch is excluded on cost. |
+| Hybrid search and reranking | Hybrid search on S3 Vectors through `QueryVectors`. Rerank is optional, in eu-central-1. | A Knowledge Base on S3 Vectors has no hybrid search type, so the Lambda calls the index itself. eu-west-1 has no Bedrock reranker. |
 | Answer generation | Behind `AnswerGeneration`. `ConverseGeneration` is the 1 production implementation. | A boundary interface, not a real choice of 2 (ADR-0012, D-203). |
-| Sources | Custom import to S3 through 1 TypeScript scope run, 1 adapter per source. Confluence as rendered page HTML. No Jira, no attachments. | Bedrock KB has no GitLab connector; the Corpus bucket can be re-indexed. |
+| Sources | Custom import to S3 through 1 TypeScript scope run, 1 adapter per source. Confluence as rendered page HTML. No Jira, no attachments. | Bedrock Knowledge Base has no GitLab connector; the Corpus bucket can be re-indexed. |
 | Sync | 1 import per source, then 1 index request on SQS, then 1 index run (ADR-0022, D-265). | A source failure does not stop the other source. |
 | Exact identifiers | No exact lookup. Hybrid search finds identifiers in the page text (ADR-0024). | The exact index added only optional links and much consistency work. |
 | Operational storage | 3 DynamoDB tables: SystemStateTable, `ConversationTable`, `FeedbackTable` (ADR-0024). | The operational records use independent keys; the 2 data tables keep their own lifetimes. |
@@ -252,11 +252,11 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0018). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive and takes up to 24 h. |
 | Grounding | 1 `AnswerPolicy` on every answer. The in-call guardrail does no grounding. | 1 refusal gate (AGENTS.md rule 5). |
 | Access control | API mode `none` by default; no document-level ACL (ADR-0010, ADR-0019). | Corpus is employee-readable only. |
-| KB resources | Every Bedrock KB is a native CloudFormation resource. | No custom resource for a KB (AGENTS.md rule 12). |
+| Knowledge Base resources | Every Bedrock Knowledge Base is a native CloudFormation resource. | No custom resource for a Knowledge Base (AGENTS.md rule 12). |
 
-**AWS facts the design relies on.** A Bedrock KB on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector,
+**AWS facts the design relies on.** A Bedrock Knowledge Base on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector,
 not the raw S3 Vectors 2 KB and 50 keys. It has no `startsWith` or `stringContains` filter. Amazon Rerank and Cohere
-Rerank do not list eu-west-1. Titan Text Embeddings V2 is supported for KB embeddings in eu-west-1. The `eu.` inference
+Rerank do not list eu-west-1. Titan Text Embeddings V2 is supported for Knowledge Base embeddings in eu-west-1. The `eu.` inference
 profiles route only across EU Regions. `ApplyGuardrail` contextual grounding needs the source, the query and the
 content to check. Model calls are metered by token; the budget still needs a real bill to confirm the estimate.
 
@@ -270,10 +270,10 @@ content to check. Model calls are metered by token; the budget still needs a rea
 - **Accuracy on the real corpus is unproven.** The Evaluation set has 28 starter cases over the sample corpus. The
   Deployer builds the real-corpus Evaluation set after the first sync, and the owner then sets the pass marks. The
   reranker runs only when `rerankerModelArn` is set. Then it takes 100 candidates (`rerankCandidates`) and sends the top 20 to the model (`passagesToModel`). The production settings file sets no `rerankerModelArn`.
-- **Cost.** Model token rates are estimates until the first real bill.
+- **Cost.** Model token rates are estimates until the first real bill. The `project` cost tag is active in dev; whether it is active in the company account is still open.
 - **Production.** The destination account needs model access, configured sources, a protected GitLab CI run,
-  Backstage-host proof and the operational drills. We must prove the live KB lifecycle again there.
-- **Company scale is unproven.** Confluence spaces, permissions and delete behaviour, and a first GitLab import of about 960 projects through ImportSource and IndexSource, run only on the source mock so far.
+  Backstage-host proof and the operational drills. We must prove the live Knowledge Base lifecycle again there.
+- **Company scale is unproven.** Confluence spaces, permissions and delete behaviour, and a first GitLab import of about 960 projects through ImportSource and IndexSource, run only on the source mock so far. The owner has still to give the number of GitLab projects, Confluence spaces and documents.
 - **Lock-in and black-box tuning.** The managed service owns chunking, embedding and indexing. The Corpus bucket and
   the generation interface reduce the lock-in, and the guardrails and the steps in the audit record give control
   around the box.
@@ -282,9 +282,9 @@ content to check. Model calls are metered by token; the budget still needs a rea
 |---|---|
 | Data governance decisions | [D-236](../decision-log.md#d-236), [D-269](../decision-log.md#d-269) |
 | Real-corpus Evaluation set | `DEPLOYER.md` section 5, check 8; [D-226](../decision-log.md#d-226) |
-| Reranker decision; its settings `rerankerModelArn`, `rerankCandidates` and `passagesToModel` | [D-289](../decision-log.md#d-289), `contracts/query-settings.ts` |
+| Reranker decision; its settings `rerankerModelArn`, `rerankCandidates` and `passagesToModel` | [D-289](../decision-log.md#d-289), `contracts/query-settings.ts`. The production settings file sets no reranker |
 | Token rate estimates | Open: Cost Explorer evidence of tagged model spend |
-| Live KB lifecycle in production | Open: a verified dev deploy in a new account |
+| Live Knowledge Base lifecycle in production | Open: a verified dev deploy in a new account |
 
 
 ## Where to read next
@@ -305,7 +305,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/` |
 | Call the API by hand | `bruno/README.md` |
 | Reach the docs assistant from an AI coding tool (dev only) | [connect-ai-coding-tool.md](../connect-ai-coding-tool.md) |
-| Pick the next ticket | The owner gives it; [the plan](../plans/architecture-review-2026-11-plan.md) lists the open rows |
+| Pick the next ticket | The owner gives it; [Risks and open items](#risks-and-open-items) lists what is still open |
 | Find any document | The [home page](../index.md) |
 
 ## References

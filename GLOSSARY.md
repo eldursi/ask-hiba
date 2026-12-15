@@ -292,7 +292,7 @@ Questions from the real Corpus with known good Answers.
 _Avoid_: golden set, test cases
 
 **Evaluation**:
-A run of the Evaluation set against the system, with each Answer scored. It measures quality; it does not block a release.
+A run of the Evaluation set against the system, with each Answer scored. It measures quality. CI runs no live Evaluation. The `eval-gate` CI job always checks that the scorer fails on a below-pass-mark fixture. When `EVAL_OBSERVATIONS` supplies real scores, a score below a pass mark fails the job, and that blocks the deployment review.
 _Avoid_: eval harness, eval (bare), launch gate, Gate 2, general-use gate
 
 **Pass mark**:

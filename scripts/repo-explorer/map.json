@@ -992,7 +992,7 @@
   {
     "path": ".python-version",
     "type": "file",
-    "summary": "Pins the Python version (3.14) used to build the documentation site.",
+    "summary": "Pins the Python version (3.14) that pyenv and the CI image use to build the documentation site; the docs builder needs 3.11 or newer.",
     "details": "Python is needed only for the docs tool (zensical) and a few helper scripts. The toolchain check reads this file.",
     "key": []
   },
@@ -1741,8 +1741,8 @@
   {
     "path": "scripts/repo-explorer/build.mjs",
     "type": "file",
-    "summary": "Builds the explorer page from the template, the file map and the review.",
-    "details": "Puts map.json and review.json into the 2 placeholders of template.html and writes docs/system/repo-explorer.html. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs.",
+    "summary": "Builds the explorer page from the template and the file map.",
+    "details": "Puts map.json into the placeholder of template.html and writes docs/system/repo-explorer.html. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs.",
     "key": [
       "buildExplorer"
     ]
@@ -1755,17 +1755,10 @@
     "key": []
   },
   {
-    "path": "scripts/repo-explorer/review.json",
-    "type": "file",
-    "summary": "The redundancy and best-practices review shown on the Review tab.",
-    "details": "Each finding says what was found, where and what was done about it.",
-    "key": []
-  },
-  {
     "path": "scripts/repo-explorer/template.html",
     "type": "file",
     "summary": "The explorer page without its data: layout, styles, the flows and the script.",
-    "details": "Holds the step-by-step flows and the code that draws the map and the review. The build fills in __MAP_DATA__ and __REVIEW_DATA__.",
+    "details": "Holds the step-by-step flows and the code that draws the map. The build fills in __MAP_DATA__.",
     "key": []
   },
   {
@@ -5408,16 +5401,6 @@
     ]
   },
   {
-    "path": "docs/plans/architecture-review-2026-11-plan.md",
-    "type": "file",
-    "summary": "Plan page for the November 2026 architecture review, keeping only the rows that stay open.",
-    "details": "Lists owner decisions, open rows with reasons and open owner questions. The owner reads it.",
-    "key": [
-      "Open rows",
-      "Open questions (owner)"
-    ]
-  },
-  {
     "path": "docs/release-checks.md",
     "type": "file",
     "summary": "Checks to run on each deploy after the deployer checks, first in dev and then in production.",
@@ -6876,13 +6859,6 @@
     "key": []
   },
   {
-    "path": "docs/plans/",
-    "type": "folder",
-    "summary": "Plan pages for review rounds.",
-    "details": "Holds the architecture review plan.",
-    "key": []
-  },
-  {
     "path": "docs/stylesheets/",
     "type": "folder",
     "summary": "CSS and font declarations for the docs site.",
@@ -7072,27 +7048,6 @@
     "key": [
       "INGESTION_ENV"
     ]
-  },
-  {
-    "path": "docs/reviews/",
-    "type": "folder",
-    "summary": "The redundancy review and the best-practice review, each with what we did about it.",
-    "details": "",
-    "key": []
-  },
-  {
-    "path": "docs/reviews/best-practices.md",
-    "type": "file",
-    "summary": "Compares the system with AWS Well-Architected, its serverless and generative AI lenses, and the OWASP Top 10 for LLM applications.",
-    "details": "It checked 55 practices: 38 pass, 15 partial and 2 are gaps. The top says which actions we took, which are owner decisions and which stay open. Owner and reviewers read it.",
-    "key": []
-  },
-  {
-    "path": "docs/reviews/redundancy-and-deletions.md",
-    "type": "file",
-    "summary": "Lists code, tests, docs and assets that repeat each other, and files that could be deleted.",
-    "details": "20 redundancy findings ranked by harm and 29 deletion candidates with evidence. The top says which ones we fixed or deleted. Developers read it before a cleanup.",
-    "key": []
   },
   {
     "path": "tests/backstage-plugin-wire-contract.test.ts",

@@ -6,15 +6,13 @@ renumber the rows after it.
 
 ## Find your work
 
-- **Decisions:** choose the source, access, privacy, cost and operating owners in sections 1 to 6.
+- **Decisions:** choose the source, access, privacy, cost and operating owners in sections 2 to 6.
 - **Operating actions:** activate the cost tag, arrange service accounts and resolve the dev token in sections 2, 4 and 5.
 - **Evidence checks:** record the live results in [section 7](#7-live-checks-still-open).
 
 ## 1. Governance of the corpus
 
-| # | Decision or action | Why it matters | Decided on | Decision |
-|---|---|---|---|---|
-| 1.1 | Who decides which employee-readable projects and spaces are configured for import | The configuration is the only record (project paths, Confluence spaces) | 2026-12-03 | No separate approval. The Owner names them; the Deployer configures them (D-269) |
+No open rows.
 
 ## 2. Access and security
 
@@ -24,7 +22,7 @@ renumber the rows after it.
 | 2.2 | Token custody: who rotates the GitLab and Confluence tokens and where expiry dates are tracked | gitlab.com tokens expire after at most 365 days; the sync then fails with 401 until rotated | | |
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text; logging them is a privacy decision, not a default | | |
 | 2.4 | Who receives the Backstage shared secret (`rag.sharedSecret`) | Needed only in `secret-header` mode; the plugin README says how it reaches Backstage | | |
-| 2.5 | Turn on account-level detection in the company account: a CloudTrail trail (a record of every AWS API call), GuardDuty (threat detection), Security Hub (a security score) and IAM Access Analyzer (finds resources shared outside the account) | The dev account has none of the 4 (best-practices check, SEC04). They cover the whole account, so the company's cloud team may already run them | | |
+| 2.5 | Turn on account-level detection in the company account: a CloudTrail trail (a record of every AWS API call), GuardDuty (threat detection), Security Hub (a security score) and IAM Access Analyzer (finds resources shared outside the account) | The dev account has none of the 4. They cover the whole account, so the company's cloud team may already run them | | |
 | 2.6 | Service accounts for GitLab and Confluence, and a company AWS account for the system, in place of the owner's personal tokens and dev account | The owner leaves at the end of 2026; tokens made on a personal account stop working when it is closed; the platform team can create the service accounts | | |
 
 ## 3. Privacy and data

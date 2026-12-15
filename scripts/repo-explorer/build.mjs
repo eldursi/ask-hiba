@@ -1,5 +1,5 @@
-// Builds docs/system/repo-explorer.html: template.html with the file map (map.json) and the
-// review (review.json) put in its 2 placeholders. tests/repo-explorer.test.ts checks that the map
+// Builds docs/system/repo-explorer.html: template.html with the file map (map.json) put in its
+// placeholder. tests/repo-explorer.test.ts checks that the map
 // covers every tracked file and that the committed page equals this build.
 // Run: node scripts/repo-explorer/build.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -15,11 +15,8 @@ const inline = (value) => JSON.stringify(value).replace(/<\/script/gi, '<\\/scri
 
 /** The page text. */
 export function buildExplorer() {
-  // 1 pass, so a placeholder name inside the inserted data is never replaced.
-  const data = { __MAP_DATA__: 'map.json', __REVIEW_DATA__: 'review.json' };
-  return readFileSync(join(HERE, 'template.html'), 'utf8').replace(/__MAP_DATA__|__REVIEW_DATA__/g, (name) =>
-    inline(readJson(data[name]))
-  );
+  // A replacer function, so a "$" inside the inserted data is not read as a replacement pattern.
+  return readFileSync(join(HERE, 'template.html'), 'utf8').replace('__MAP_DATA__', () => inline(readJson('map.json')));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

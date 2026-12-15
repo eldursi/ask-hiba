@@ -10,7 +10,7 @@ Before we change a package, we check the lock files. For a new dependency, we fo
 | Language | Where | Runtime |
 |---|---|---|
 | TypeScript | The query Lambda (`src/`), the ingestion Lambdas that import GitLab and Confluence pages into S3 and run the index steps (`ingestion/`, ADR-0025), the CDK stacks (`infra/`), the scripts (`scripts/`), the 2 Backstage plugins with the chat widget (`frontend/`) | Node.js 24 (`engines` in `package.json`; `Runtime.NODEJS_24_X` in `infra/constructs/query-api-construct.ts` and `infra/constructs/import-lambda.ts`) |
-| Python | The docs builder (`requirements-docs.txt`), on Python 3.14. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13` in the synthesized template) | Python 3.14 (`.python-version`) for the docs builder |
+| Python | The docs builder (`requirements-docs.txt`), on Python 3.14. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13` in the synthesized template) | Python 3.14 (`.python-version`, used by pyenv and the CI image); the docs builder needs 3.11 or newer, and the toolchain check accepts any of those |
 
 ### Why these 2 languages
 
@@ -198,7 +198,7 @@ These notes are the reviewer's judgement (INFERRED). High means a change can los
 
 ### 1. S3 Vectors is L1-only (High)
 
-S3 Vectors is the production vector store. CDK has no L2 construct for it, so we use the raw L1 resources for the vector bucket and the index, and CDK makes no checks on them.
+S3 Vectors holds the production Index. CDK has no L2 construct for it, so we use the raw L1 resources for the vector bucket and the index, and CDK makes no checks on them.
 Chunking cannot change after the data source exists, and a change to the non-filterable metadata keys replaces the index.
 This is the highest-impact dependency in the repo.
 

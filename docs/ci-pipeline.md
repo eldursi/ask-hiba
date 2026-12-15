@@ -33,7 +33,7 @@ The file also holds 2 shared snippets. Jobs reuse them with `!reference`:
   checks, without network access, that the `bedrock` and `s3vectors` commands exist.
 
 The image tags follow the version pins.
-Node is pinned by `.nvmrc` (24) and Python by `.python-version` (3.14).
+Node is pinned by `.nvmrc` (24) and Python by `.python-version` (3.14, the CI image). The docs builder itself needs Python 3.11 or newer, and the toolchain check accepts any of those.
 
 Where it lives: `tests/toolchain-pnpm.test.ts` and `tests/toolchain-version.test.ts` enforce the pins.
 `tests/doc-drift.test.ts` requires `docs/RUNBOOK.md` to name every `validate` job, and `tests/ci-dependency-audit.test.ts` pins the `dependency-audit` job.
@@ -64,7 +64,7 @@ The deployer sets the items in the table.
 | Item | Where | Notes |
 |------|-------|-------|
 | `DEPLOYMENT_ENABLED=true` | Settings > CI/CD > Variables, **protected** | Without it, no production job exists. |
-| AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: `DEPLOYER.md`, section 2, item 7. |
+| AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: `DEPLOYER.md`, section 2, check 7. |
 | `EVAL_OBSERVATIONS` | Variable (optional) | Path of an observations file from a live run. Unset: `eval-gate` checks only that the check can fail. |
 | `deployment/production.json` | In the repo | Must hold reviewed, non-placeholder facts. `DEPLOYER.md`, section 3, says how to fill it. |
 | Runner | GitLab project | Docker executor with network access to `docker.io`, `registry.npmjs.org`, `awscli.amazonaws.com`, `deb.debian.org` (the deploy jobs run `apt-get`), and `pypi.org` with `files.pythonhosted.org` (the `documentation` job runs `pip install`). |

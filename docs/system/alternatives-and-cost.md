@@ -6,7 +6,7 @@ This page is for the owner who judges the engine choice and the cost. It answers
 2. What does a question cost, and what limits stop the spend?
 3. What keeps the documents fresh when a sync step fails?
 
-Prices come from the AWS Price List API (eu-west-1) and the AWS pricing pages. Code facts match the code in this repository.
+Prices come from the AWS Price List API (eu-west-1) and the AWS pricing pages. The retrieval date of the Price List API values is not recorded. Code facts match the code in this repository.
 
 Each claim carries a label:
 
@@ -52,7 +52,7 @@ AWS's decision guide says to try Amazon Q Business first, then Bedrock Knowledge
 | **Ours: KB on S3 Vectors** (`RagIngestionStack` + `RagRetrievalStack`) | n/a | Lowest running cost; plain CloudFormation; full control of the answer check, cost cap and audit. Retrieval is hybrid (keyword plus vector), with no reranker by default. REPO | [ADR-0017](../adr/0017-owner-selects-s3-vectors-two-stack-target.md); owner decision |
 | **Bedrock Managed KB** | Hybrid search always on; a managed reranker (with the managed embedding model only); native connectors including Confluence; sync scheduling; your own KMS key. VERIFIED | It cannot use our S3 Vectors bucket (owner rule). AWS does not say where its managed models run, so the EU rule is unconfirmed. Price: about 4 USD per 1,000 agentic calls plus 5 USD per GB-month. VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
 | **KB on OpenSearch Serverless** | AWS documents KB hybrid search on RDS, OpenSearch Serverless and MongoDB, not on S3 Vectors. Our code calls the S3 Vectors hybrid query itself instead. The Confluence connector on a customer-managed KB works only with OpenSearch Serverless. VERIFIED | OpenSearch Serverless with a minimum capacity above 0 OCUs has a standing cost, with or without questions. That did not fit about 100 users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0 (AWS docs: Managing capacity limits for Amazon OpenSearch Serverless, https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html). An OCU above the minimum costs 0.251 USD an hour in eu-west-1 (Price List API: SKU `2YZ5SY9HGB8A5FTN` search, `DBZRWXD8CUQAHNXK` indexing). Whether a Bedrock KB works on a 0-OCU collection group is `[VERIFY: needs a test KB]`. The Confluence connector is closed to new customer-managed KBs. | ADR-0017 (lowest running cost) |
-| **Amazon Q Business** | Per-user permissions (Identity Center); connectors for Confluence, Jira, GitHub. VERIFIED | No GitLab connector; you cannot choose or pin the model; about 400 USD per month fixed at 100 users. AWS calls Quick Suite its "next evolution". VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
+| **Amazon Q Business** | Per-user permissions (Identity Center); connectors for Confluence, Jira, GitHub. VERIFIED | No GitLab connector; you cannot choose or pin the model; 402 USD per month fixed at 100 users. AWS calls Quick Suite its "next evolution". VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
 | **AWS sample: `aws-samples/bedrock-chat`** (and the Generative AI Application Builder solution) | Cognito sign-in with WAF; hybrid search through OpenSearch Serverless; multi-tenant KBs; WebSocket streaming. VERIFIED from each README | No cite-or-refuse check, no Content pause and no hard Daily question cap.<br>By default, anyone with the URL can sign up.<br>It defaults Bedrock to us-east-1.<br>AWS support for the Application Builder ends on 2027-02-28; AWS points to native Bedrock KB.<br>`aws-genai-llm-chatbot` is archived.<br>VERIFIED | `AGENTS.md` rule 11: a library earns its place by removing more code than it adds. |
 
 Also checked: Amazon Kendra is closed to new customers. VERIFIED
@@ -77,7 +77,7 @@ Most of the answer path is already native AWS. Bedrock does the retrieval, the g
 
 - Anthropic measured 49 % fewer failed retrievals with contextual embeddings plus keyword search. With reranking added, it was 67 %. VERIFIED Their datasets, 2024, not ours.
 - We have no exact-ID lookup. Their example failure ("Error code TS-999") now depends on the keyword (BM25) part of hybrid search, which matches the identifier in the page text. REPO
-- We compared semantic with hybrid search on our index, in dev, over 25 Evaluation set cases. Recall@12 is equal in every category. Exact-identifier recall@1 goes from 4 to 5, and recall@5 from 7 to 8. No A/B script is kept. REPO
+- We compared semantic with hybrid search on our index, in dev, on a 25-case version of the Evaluation set. Recall@12 is equal in every category. Exact-identifier recall@1 goes from 4 to 5, and recall@5 from 7 to 8. No A/B script is kept. REPO
 - We have no measured comparison of 2 engines. The ADR for the engine choice lists this as an accepted risk. The real-corpus Evaluation set is the only planned evidence. The set is a Deployer step. REPO
 
 Where it lives:
@@ -114,9 +114,9 @@ The input-output guardrail checks the question with content filters and the prom
 
 ### Token and text sizes: an upper bound
 
-The recorded dev answers hold latency and answer length only, so each size below is the largest size for the default settings (`numberOfResults` 12, `generationMaxTokens` 800, `conversationWindowTurns` 6, no reranker). The settings accept more (`generationMaxTokens` up to 4,096). INFERRED CloudWatch does hold measured token counts per Haiku call. In a 14-day dev window, across 4 dev model ids (641 calls with token data), the largest call had 5,231 input tokens and the largest answer 412 output tokens. Both are under the bounds below.
+The recorded dev answers hold latency and answer length only, so each size below is the largest size for the default settings (`numberOfResults` 12, the retriever's default when the setting is absent, `generationMaxTokens` 800, `conversationWindowTurns` 6, no reranker). The settings accept more (`generationMaxTokens` up to 4,096). INFERRED CloudWatch does hold measured token counts per Haiku call. In a 14-day dev window, across 4 dev model ids (641 calls with token data), the largest call had 5,231 input tokens and the largest answer 412 output tokens. Both are under the bounds below.
 
-Where it lives: `.claude/reports/dev-answers-2026-11-30/` (recorded answers), metrics `InputTokenCount` and `OutputTokenCount` in `AWS/Bedrock` (live dev, `GetMetricData`, statistic `Maximum`).
+Where it lives: metrics `InputTokenCount` and `OutputTokenCount` in `AWS/Bedrock` (live dev, `GetMetricData`, statistic `Maximum`).
 
 | Input | Upper bound | Derivation |
 |---|---:|---|
@@ -178,10 +178,10 @@ USD, from the sizes and prices above. INFERRED
 | Lambda | 0.5 GB (`QUERY_MEMORY_MB`) × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
 | API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
-| Audit record | 1,764 bytes (`audit-lisbon.json`, a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
+| Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
 | **Total** | | **0.0296** | **0.1015** |
 
-The Haiku calls make 76 % (first question) to 93 % (follow-up) of the total, and the guardrail checks make most of the rest. The measured Lambda time is lower than the 25 s timeout in the table. The longest recorded answer took 3.2 s, which costs 0.000027 USD. The record is `q-escalation-21.json`, with `latencyMs` 3,196.
+The Haiku calls make 76 % (first question) to 93 % (follow-up) of the total, and the guardrail checks make most of the rest. The measured Lambda time is lower than the 25 s timeout in the table. The longest recorded answer took 3.2 s, which costs 0.000027 USD. The recorded `latencyMs` is 3,196.
 
 Some items are not in the total:
 
@@ -219,7 +219,7 @@ which nobody has measured:
 - DynamoDB storage: free for the first 25 GB-months.
 - CloudWatch Logs storage: 0.03 USD a GB-month, 30-day retention.
 
-For scale: dev tagged spend for 1 to 30 November was 1.17 USD (`cost-explorer-nov.json`). Dev has 21 sample pages and few questions.
+For scale: dev tagged spend for 1 to 30 November was 1.17 USD. Dev has 21 sample pages and few questions.
 
 ### Closed options, for comparison
 
@@ -259,7 +259,7 @@ What is still missing:
 |---|---|---|
 | **Anonymous Users can spend the cap** | In mode `none` ([access](system-map.md#read-this-first-access-and-status)), any caller can use the org-wide cap. Mode `secret-header` is the control (ADR-0020). | Caller fairness is open work |
 | **Rejected requests still cost a little** | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Caller fairness is open work |
-| **Tagged spend shown in dev, not yet in production** | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. In dev the tag is `Active`, and Cost Explorer shows `project$rag-system` 1.22 USD for 1 calendar month and 0.13 USD for the next 2 days (live dev: `ListCostAllocationTags`, `GetCostAndUsage`). | Verify tagged model spend; check the company account after its first month `[VERIFY: needs the company account]` |
+| **Tagged spend shown in dev, not yet in production** | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. In dev the tag is `Active`, and Cost Explorer shows `project$rag-system` 1.17 USD for 1 to 30 November and 0.13 USD for the next 2 days (live dev: `ListCostAllocationTags`, `GetCostAndUsage`). | Verify tagged model spend; check the company account after its first month `[VERIFY: needs the company account]` |
 | **Budget data lags** | Billing data arrives hours late, so a budget alert fires after the money is spent. The Daily question cap is the real-time limit. | INFERRED |
 | **The sync is not capped** | The budget and the Spend stop close `/query` only. They do not stop import or indexing, so a large first sync still runs. | none |
 

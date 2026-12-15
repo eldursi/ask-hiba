@@ -64,7 +64,7 @@ It must measure the right things, split so that each regression has a cause:
 The managed
 [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/)
 LLM-judge is an alternative to a hand-rolled Eval judge.
-Today the CI job `eval-gate` checks that the scorer fails on a below-pass-mark fixture, and it scores observations only when a live run supplies them. A score below the pass marks fails the job and blocks the later stages. A live Evaluation run in CI is proposed, not built (D-213).
+Today the CI job `eval-gate` always checks that the scorer fails on a below-pass-mark fixture. When `EVAL_OBSERVATIONS` supplies real scores, a score below a pass mark fails the job, and that blocks the deployment review. A live Evaluation run in CI is proposed, not built (D-213).
 We also propose a human-reviewed subset, because LLM-judge faithfulness is imperfect.
 
 ### R6. Graded post-generation self-check  ·  effort M

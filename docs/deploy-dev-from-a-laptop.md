@@ -111,7 +111,7 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
    **Worked when:** you read the diff and it has no surprise. Stop if it destroys or replaces a resource you did not
    expect. A missing source setting shows as the sync machines being destroyed.
 
-6. Deploy. CDK asks before IAM or security changes; read the change and answer `y`. It takes 5 to 30 minutes.
+6. Deploy. CDK asks before IAM or security changes; read the change and answer `y`. It takes 15 to 30 minutes.
 
    ```bash
    ./scripts/deploy-dev.sh --deploy $CTX

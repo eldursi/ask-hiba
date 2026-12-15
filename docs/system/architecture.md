@@ -444,7 +444,7 @@ Where it lives: `infra/constructs/s3-vectors-kb-construct.ts`, ADR-0021.
 The embedding model is configuration. The default is Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a
 foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full re-ingest.
 
-Bedrock calls the model under the KB service role, and that role has `bedrock:InvokeModel` on that model ARN only. The query
+Bedrock calls the model under the Knowledge Base service role, and that role has `bedrock:InvokeModel` on that model ARN only. The query
 Lambda embeds only the question, with the same model.
 
 Where it lives:
@@ -457,37 +457,37 @@ Where it lives:
 | No in-place change | [D-22](../decision-log.md#d-22) |
 | Query-time embedding | `EMBEDDING_MODEL_ARN`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
 
-### Stage 4 — Vector store
+### Stage 4 — Index
 
-The vector store is Amazon S3 Vectors, declared natively. A vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic
+The index lives in Amazon S3 Vectors, declared natively. A vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic
 `VECTOR` Knowledge Base.
 
-**The metadata budget.** A Bedrock KB on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many
+**The metadata budget.** A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many
 keys fails that document, and a file over 1 KB is skipped with no failure count. So the engine checks first. It holds back a document whose
 metadata file is over 921 bytes or 30 keys, or is not valid JSON. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) does not bind here.
 
-**Non-filterable keys.** The KB writes `AMAZON_BEDROCK_TEXT` (the chunk body) and `AMAZON_BEDROCK_METADATA` into every vector. The index declares
-both, plus `url`, `title` and `commit`, as `nonFilterableMetadataKeys`. Without them the KB rejects the chunks: 8 of 10 seed documents failed on
+**Non-filterable keys.** The Knowledge Base writes `AMAZON_BEDROCK_TEXT` (the chunk body) and `AMAZON_BEDROCK_METADATA` into every vector. The index declares
+both, plus `url`, `title` and `commit`, as `nonFilterableMetadataKeys`. Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on
 the first ingestion. This list is fixed when the index is created, and a change replaces the index.
 
 **Full-text search on the chunk text.** The index makes `AMAZON_BEDROCK_TEXT` full-text (BM25) searchable with the default analyzer. This adds no
 index and no re-embedding. 1 `AwsCustomResource` sets it, because the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs
 an `ENHANCED` index. `pnpm run deploy:review` refuses any other mode.
 
-**1 data source per prefix.** A classic S3 data source accepts 1 inclusion prefix only. The KB sends its per-document ingestion results to
+**1 data source per prefix.** A classic S3 data source accepts 1 inclusion prefix only. The Knowledge Base sends its per-document ingestion results to
 CloudWatch Logs, and a metric filter on `number_of_resources_failed` raises an alarm. It catches a job that ends `COMPLETE` while some documents
 failed to embed.
 
-A future Managed KB uses the native `Type: MANAGED`, never a custom resource.
+A future Managed Knowledge Base uses the native `Type: MANAGED`, never a custom resource.
 
 Where it lives:
 
 | What | Exact name |
 |---|---|
-| Vector store | `CfnVectorBucket`, `CfnIndex`, `storageConfiguration.type = 'S3_VECTORS'` in `infra/constructs/s3-vectors-kb-construct.ts` |
+| Index | `CfnVectorBucket`, `CfnIndex`, `storageConfiguration.type = 'S3_VECTORS'` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | Metadata budget | [D-25](../decision-log.md#d-25) as amended; `checkBudget` (`ingestion/core/metadata.ts`); `METADATA_MAX_BYTES`, `METADATA_MAX_KEYS` |
 | Text search | `AwsCustomResource` `TextSearchConfig` calls `UpdateMetadataConfiguration`; `pnpm run deploy:review` refuses via `indexModeVerdict` in `scripts/deploy-production.ts` |
-| Managed KB | ADR-0011, AGENTS.md rule 12 |
+| Managed Knowledge Base | ADR-0011, AGENTS.md rule 12 |
 
 ### Stage 5 — Retrieval
 
@@ -586,7 +586,7 @@ fails at cold start. The profile routes across EU Regions, so the role has a fou
 `bedrock:GetInferenceProfile`, and whether Converse needs it is `[VERIFY]`. The AWS example policy grants inference with `bedrock:InvokeModel*`
 on the profile and the foundation models, and lists `GetInferenceProfile` with the profile-management actions ("Prerequisites for inference
 profiles", https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). Proof needs a dev deploy without the grant.
-The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. The main and Non-answer check models come from context, and the one model ID in code is the default embedding model in the KB construct.
+The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. The main and Non-answer check models come from context, and the one model ID in code is the default embedding model in the Knowledge Base construct.
 
 **The input-output guardrail.** A guardrail is a Bedrock filter that checks text. The answer path sends a second guardrail inside the Converse
 call, and only the question is guard content, not the passages. The guardrail does 2 things:
@@ -626,7 +626,7 @@ The Answer policy is the 1 check that every answer passes, and the only groundin
 2. **Early refusal.** An empty answer, 0 passages or 0 resolvable citations refuse before the grounding call.
 3. **Grounding.** The check calls Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, because the live API rejects a call
    without the `query` part. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so
-   a longer answer returns `grounded: false`. The guardrail has 1 `GROUNDING` filter at threshold 0.6 in dev and production (the code default
+   a longer answer returns `grounded: false`. The guardrail has 1 `GROUNDING` filter at threshold 0.6 in production, and in a dev deploy that passes `--context groundingThreshold=0.6` (the code default
    is 0.7), with `action: 'BLOCK'`. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
 4. **Non-answer check.** An optional yes/no model check. It catches a faithful non-answer, which is a grounded "I couldn't find
    this in the docs" that grounding passes. When the check fails, the answer continues unchecked with the step
@@ -1054,11 +1054,11 @@ parser and default. The construct writes them to the Lambda environment. There a
 | Context values | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `NUMBER_OF_RESULTS`, `RERANK_CANDIDATES`, `PASSAGES_TO_MODEL`, `SUPPRESS_DEPRECATED`, `MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `NON_ANSWER_CHECK`, `GENERATION_TEMPERATURE`, `GENERATION_MAX_TOKENS`, `RERANKER_MODEL_ARN`, `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION` and its secret ARN (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`, or the default Titan model) | A deploy with a context value |
 | Fixed by the stack | `SYSTEM_STATE_TABLE_NAME`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `GUARDRAIL_ID`, `IO_GUARDRAIL_ID`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `VECTOR_INDEX_ARN` | A code change in `infra/` |
 
-The context `embeddingModelArn` sets the KB embedding model, and the stack passes the ARN to the query Lambda as `EMBEDDING_MODEL_ARN`. Changing it replaces the resource, because the embedding model cannot change in place. An architecture test
+The context `embeddingModelArn` sets the Knowledge Base embedding model, and the stack passes the ARN to the query Lambda as `EMBEDDING_MODEL_ARN`. Changing it replaces the resource, because the embedding model cannot change in place. An architecture test
 checks that the Lambda reads no variable that infrastructure cannot set.
 
 **CDK.** `IndexSource` takes 1 branch per source, with its name and data source id. `ImportSource` takes 1 entry per source. A source's
-fixed facts are 1 entry in a registry, and a list of indexed prefixes drives data-source creation, KB role grants and the seed path. A third
+fixed facts are 1 entry in a registry, and a list of indexed prefixes drives data-source creation, Knowledge Base role grants and the seed path. A third
 source needs more than 1 array entry, and the checklist is in `ingestion/AGENTS.md`, "Adding a source". A static-site construct serves
 the docs site.
 

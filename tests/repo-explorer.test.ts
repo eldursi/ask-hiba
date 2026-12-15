@@ -30,11 +30,11 @@ describe('repo explorer', () => {
     expect([...mapped].filter((path) => !trackedSet.has(path) && !trackedFolders.has(path))).toEqual([]);
   });
 
-  it('the page holds the map and the review as data', () => {
+  it('the page holds the map as data, and no review view', () => {
     const page = readFileSync(PAGE, 'utf8');
     const data = (name: string) => JSON.parse(page.match(new RegExp(`const ${name} = (.*);\\n`))![1]!.replace(/<\\\/script/gi, '</script'));
     expect(data('MAP')).toEqual(map);
-    expect(data('REVIEW')).toEqual(JSON.parse(readFileSync(join(ROOT, 'scripts/repo-explorer/review.json'), 'utf8')));
+    expect(page).not.toMatch(/const REVIEW =|Review findings/);
   });
 
   it('the committed page equals the build (run node scripts/repo-explorer/build.mjs)', () => {

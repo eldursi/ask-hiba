@@ -68,8 +68,8 @@ A third source needs all of these, in 1 change:
    and a source-isolation case in `tests/source-isolation.test.ts`.
 
 ## Tests
-- Run: `pnpm exec vitest run ingestion` (also part of `pnpm run check`). Coverage: `pnpm run test:coverage:ingestion` (each of
-  `core`, `sources`, `aws`, `handlers` stays at 90 % lines and branches).
+- Run: `pnpm exec vitest run ingestion` (also part of `pnpm run check`). Coverage: `pnpm run test:coverage:ingestion` (it reports coverage for
+  `core`, `sources`, `aws` and `handlers`; the target is 90 % lines and branches, and no threshold enforces it).
 - Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `fake-control.ts`
   (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `adapter-run.ts`, `calls.ts`, `docs.ts`.
   A test module never imports another test module.

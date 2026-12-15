@@ -43,6 +43,7 @@ System status lives in the [system map](docs/system/system-map.md).
 | `ingestion/` | TypeScript importers (GitLab, Confluence) on 1 shared scope run |
 | `eval/` | Answer and refusal regression harness through `/query` |
 | `frontend/` | The 2 Backstage plugins: the chat widget (frontend) and the backend plugin that forwards to the API |
+| `skills/` | The agent skill `ask-dunelm-docs`: it sends 1 question to `POST /query` and returns the cited answer (`skills/ask-dunelm-docs/SKILL.md`) |
 | `bruno/` | Bruno collection to call the deployed API by hand (`bruno/README.md`) |
 | `contracts/` | The wire contract, the source-record contract and the query settings module, shared by code and tests |
 | `deployment/` | The reviewed production configuration (`production.json`, no secrets) |
@@ -85,16 +86,8 @@ Stacks deploy to eu-west-1 only. The model is configuration: `RagRetrievalStack`
 To read the docs site locally:
 
 ```bash
-python3 -m pip install -r requirements-docs.txt   # once; Python version in .python-version
+python3 -m pip install -r requirements-docs.txt   # once; Python 3.11 or newer
 zensical serve                                    # then open http://127.0.0.1:8000
 ```
 
-Start pages:
-
-- [`docs/index.md`](docs/index.md): the docs home and reading map.
-- [`docs/system/system-map.md`](docs/system/system-map.md): where each part lives.
-- [`docs/system/architecture.md`](docs/system/architecture.md): the code-grounded reference.
-- [`docs/system/functional-requirements.md`](docs/system/functional-requirements.md) and [`docs/system/non-functional-requirements.md`](docs/system/non-functional-requirements.md): the requirements, each with its evidence.
-- [`docs/system/data-flow-inventory.md`](docs/system/data-flow-inventory.md): where personal data lives and for how long.
-- [`docs/adr/`](docs/adr/) and [`docs/decision-log.md`](docs/decision-log.md): the decisions. An ADR overrides prose.
-- [`AGENTS.md`](AGENTS.md): rules and navigation for agents; `CLAUDE.md` imports it.
+Start at [`docs/index.md`](docs/index.md), the docs home and reading map, and at the "Start here" list above.

@@ -97,6 +97,7 @@ and the chat shows the title "Paused: spending limit". Two budgets watch the spe
 
 - The monthly budget (ACTUAL 100 % of `monthlyBudgetUsd`: default 84 USD, production 263 USD)
   engages the switch by itself, through the Budget watcher Lambda.
+- The monthly budget also sends alerts to OpsAlerts at ACTUAL 50 %, ACTUAL 80 % and FORECASTED 100 %. These do not engage the switch.
 - The daily budget (`dailyBudgetUsd`, default 20 USD) and the Cost Anomaly subscription only send an
   alert to OpsAlerts, the shared notification topic for the Owner.
 - You must reset the switch by hand to resume.
@@ -123,7 +124,7 @@ flowchart TD
 The cost guard checks the switch on each question, so the switch stops answering only. The sync workflow keeps running on its schedule,
 and it keeps paying for embeddings and ingestion jobs. (An embedding is a list of numbers that stands for the meaning of a text.
 An ingestion job reads the documents into the Knowledge Base.) The Content pause does not stop the sync either: it blocks every answer path,
-and the word "pause" appears nowhere in the sync code. As a result, in a runaway-cost incident the Spend stop alone leaves the larger spend running until the next
+and no sync code reads the `content-pause` item. As a result, in a runaway-cost incident the Spend stop alone leaves the larger spend running until the next
 scheduled sync finishes.
 
 **To stop ingestion.** There is no single switch, so we do these steps:
@@ -266,7 +267,7 @@ JSON file next to each document that holds its metadata.
 
 | Case | Removed by the next sync? | Signal | Action |
 |---|---|---|---|
-| **Deleted at the source:** a GitLab file deleted or renamed, or a Confluence page gone from every configured space | Yes: marked removed, even when that run is otherwise incomplete. Its vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | none | None. Use the procedure if it cannot wait. |
+| **Deleted at the source:** a GitLab file deleted or renamed, or a Confluence page gone from every configured space | Yes: marked removed, even when that run is otherwise incomplete. Its vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The email "RAG sync: index failed", when the Knowledge Base ingestion job fails | None. If the removal cannot wait, confirm that the ingestion job ended `COMPLETE`, or use the procedure below. |
 | **Marked deprecated:** front matter `deprecated: true`, or the Confluence `deprecated` label, even when only the label changed | Yes: the sync rewrites the metadata file, and retrieval drops the document. The space listing reads the labelled pages, so a label-only change is fetched. | none | None |
 | **A newer version is held back:** not UTF-8 text, a metadata file that is malformed or over the size cap, or a read that failed in 3 runs | Not cited: the old object stays, but its metadata file turns `deprecated: true`. | `GitLabImportHeldBackAlarm` (`HeldBackDocuments-<source>`) | Fix the document at the source. |
 | **A project or space cannot be listed:** private, archived or unreadable to the token | **No:** it is marked unreadable and keeps its text, and answers look normal. | `GitLabImportStaleProjectAlarm` (`StaleProjects-<source>`), `index.partial` | The procedure below |
@@ -299,7 +300,14 @@ flowchart TD
 2. Remove the project from `gitlabProjects` (or the space from `confluenceSpaces`) and deploy.
    In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`.
    Each deploy replaces the whole configuration: the script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
-   In production, use `deployment/production.json` and the reviewed GitLab CI path.
+   In production, use the reviewed GitLab CI path:
+
+   1. Remove the project or space in `deployment/production.json` on a new branch and push it.
+   2. Open a merge request. The Owner reviews it and merges it to the protected branch.
+   3. On the protected-branch pipeline, run `deployment:review`, read the diff, and get the Owner's written yes.
+   4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change, and removing the last configured source deletes the sync machines and the freshness alarm. Anything else: stop.
+   5. Run `deployment:production`.
+
    For 1 file, delete the file at the source instead of this step.
 3. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like
    `gitlab/<group>/<project>/<path>`. Confluence keys look like `confluence/<SPACE>/...`. Each document body
@@ -312,7 +320,7 @@ flowchart TD
    aws s3 rm "s3://$CORPUS_BUCKET/gitlab/<group>/<project>/" --recursive
    ```
 
-4. Start ImportSource for that source (see "Re-ingest / refresh the corpus" below); the schedules can be off. Check these things:
+4. Start ImportSource for that source (see "Start a sync by hand" below); the schedules can be off. Check these things:
     - The importer marked removed the keys. The system never writes a marked removed key again.
     - The Knowledge Base ingestion job of that run ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3
       object keeps its vectors (the stored lists of numbers that the search uses) until an ingestion job
@@ -466,9 +474,9 @@ aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string fi
 ## Alarms & audit
 - Operations alarms go to the shared **`OpsAlerts`** SNS topic, which lives in `RagIngestionStack`. SNS is the
   AWS Simple Notification Service, which sends the alert emails. The alarms cover API 5xx errors (server-side failures),
-  Lambda errors and throttles, and sync runs that timed out or were stopped. They also cover Lambda p95 latency (the time that
+  Lambda errors and throttles, and Runs that timed out or were stopped. They also cover Lambda p95 latency (the time that
   95 % of requests stay under) and messages visible in a dead-letter queue (a queue that holds messages
-  that could not be processed). A failed sync run sends its own email instead of an alarm.
+  that could not be processed). A failed Run sends its own email instead of an alarm.
   Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email
   subscription. `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is
   `PendingConfirmation`.
@@ -492,12 +500,12 @@ aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string fi
   | `QueryApiQueryFnThrottlesAlarm` | All 20 reserved query Lambda instances were busy. API Gateway returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too (note 4). | Check `/rag/audit-retrieval` for the senders (`sourceIp`). Real demand: report it, because more concurrency is a code change. |
   | `QueryApiQueryFnDurationAlarm` | The slowest 5 % of questions took 20 s or more over 5 minutes (80 % of the 25 s timeout). Timeouts come next. | Check `ObservabilityBedrockThrottlesAlarm`. Open an X-Ray trace of a slow request to see which call was slow. |
   | `CostControlSpendStopSetAlarm` | The Budget watcher set the Spend stop at 100 % of the monthly budget. Every question gets 429 `cost/spend-stop`. | Confirm the spend in the Billing console. Reset only after a cost review: see "Spend stop" above. |
-  | `CostControlBudgetWatcherErrorsAlarm` | The Budget watcher Lambda failed. A budget breach may then not engage the Spend stop. | Read the Budget watcher's log. During a breach, engage the Spend stop by hand. Report the error to the builder. |
-  | `CostControlBudgetWatcherUnrecognisedAlarm` | The Budget watcher could not identify a message as a Budgets notification (`RAG_BUDGET_WATCHER_UNRECOGNISED`). The Spend stop did **not** engage. | Read the log line. If it was a real breach, engage the Spend stop by hand. Report the new message shape to the builder. |
+  | `CostControlBudgetWatcherErrorsAlarm` | The Budget watcher Lambda failed. A budget breach may then not engage the Spend stop. | Read the Budget watcher's log. During a breach, engage the Spend stop by hand. Report the error to the Developer. |
+  | `CostControlBudgetWatcherUnrecognisedAlarm` | The Budget watcher could not identify a message as a Budgets notification (`RAG_BUDGET_WATCHER_UNRECOGNISED`). The Spend stop did **not** engage. | Read the log line. If it was a real breach, engage the Spend stop by hand. Report the new message shape to the Developer. |
   | `FeedbackNotifyDlqAlarm` | A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected. The report stays in `FeedbackTable`. | Read the message in `FeedbackNotifyDlq` and the Pipe error log (note 5). See "Feedback emails" below. |
   | `GitLabImportErrorsAlarm` | The GitLab importer Lambda failed: `LockLost`, `StateCorruptError`, `ScopeOwned`, `CorpusWriteRefused`, a start-up error, or a timeout. The import fails (note 6). | Read the importer log and the "import failed" email. Follow the `error` row in [Sync failure emails](#sync-failure-emails). |
   | `ConfluenceImportErrorsAlarm` | The Confluence importer Lambda failed. Causes as for GitLab (note 6). | As for `GitLabImportErrorsAlarm`. |
-  | `GitLabImportDurationAlarm` | A GitLab importer call ran 840 s or more of its 900 s timeout: it ran past its stop point (note 7). | Act only if `GitLabImportErrorsAlarm` fires with it (a timeout). Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the builder. |
+  | `GitLabImportDurationAlarm` | A GitLab importer call ran 840 s or more of its 900 s timeout: it ran past its stop point (note 7). | Act only if `GitLabImportErrorsAlarm` fires with it (a timeout). Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer. |
   | `ConfluenceImportDurationAlarm` | A Confluence importer call ran 840 s or more of its 900 s timeout: it ran past its stop point (note 7). | As for `GitLabImportDurationAlarm`. |
   | `GitLabImportStaleProjectAlarm` | A GitLab project could not be listed; it keeps its documents. When every project failed, often a rejected token (HTTP 401), the import failed too (note 8). | Read `RAG_INGEST_PROJECT_STALE` in the importer log: it names the project and the reason. For 401, replace the token: `DEPLOYER.md` section 4, step 9. |
   | `ConfluenceImportStaleProjectAlarm` | A Confluence space could not be listed; it keeps its documents. When every space failed, often a rejected token (HTTP 401), the import failed too (note 8). | As for `GitLabImportStaleProjectAlarm`. |
@@ -819,7 +827,7 @@ we disable the schedules and confirm that no `lock#<source>` item exists.
 
 ## Sync failure emails
 
-A failed sync run sends 1 email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause.
+A failed Run sends 1 email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause.
 The other source is never affected. Unless a row says otherwise, the next scheduled run retries by itself.
 
 - An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
@@ -846,9 +854,9 @@ exists. The SNS and SQS steps have no `TimeoutSeconds` of their own.
 | `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or an answer that was lost). The child returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
 | `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). The child returns `unsafe`. | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
 | `ImportRequestInvalid` | An importer call got a bad event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. The child returns `unsafe`. | Released after the drain | Read the importer log. A list change needs a redeploy (D-121); a call from outside ImportSource is not expected. |
-| `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the builder with the cleanup Lambda log. The cleanup Lambda has no alarm. |
+| `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content may still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
-| `InvalidImportResult` | A child or the cleanup returned a result of an unknown shape. | Released (after the drain when a child returned it) | Report it to the builder with the execution history. |
+| `InvalidImportResult` | A child or the cleanup returned a result of an unknown shape. | Released (after the drain when a child returned it) | Report it to the Developer with the execution history. |
 | A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. `GitLabImportErrorsAlarm` fires for an importer error. | Released after the drain | Read the importer log; see alarm note 7. The next run resumes from the state files. |
 | An error from `AcquireImport` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
@@ -914,7 +922,7 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
   because the request may be older than the S3 content. The check is `takeOver` in `source-lock.ts`.
 - **Do not replay a failed IndexSource run.** Its acceptance moved the lock to `index#<old run>`, or the run freed it,
   so a replay always ends with `LockLost`. To retry a failed index run, start ImportSource for that source again
-  ("Re-ingest / refresh the corpus"), which rewrites only changed content and sends a fresh request.
+  ("Start a sync by hand"), which rewrites only changed content and sends a fresh request.
 - After a DLQ replay, delete the message from `IndexSourceDlq`.
 
 To start ImportSource by hand, we use a unique run name, and the input is the source name:
@@ -929,9 +937,9 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
 - The run continues from the saved state files.
 - It answers `Skipped` while another run, or a timed-out or stopped run, still holds the source lock. "Recovery is automatic" above says when a new run can take the lock over.
 
-## Re-ingest / refresh the corpus
+## Start a sync by hand
 
-To import again **and** re-index, start ImportSource for each source. This is the normal "refresh from source" action.
+To import again **and** re-index, start ImportSource for each source. This is the normal way to bring the Corpus up to date.
 ImportSource owns the source and imports; a usable import sends an index request, which starts
 IndexSource for that source; IndexSource records the last complete sync:
 

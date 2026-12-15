@@ -70,6 +70,12 @@ describe('scripts/toolchain-check.sh', () => {
     expect(r.status).toBe(1);
   });
 
+  it('asks for the docs builder minimum, Python 3.11, not the exact .python-version pin', () => {
+    const { code, out } = toolchainCheck(pathWithout('python3'));
+    expect(out).toMatch(/^FAIL python 3\.11 or newer not found/m);
+    expect(code).toBe(1);
+  });
+
   it('prints a fix line when the AWS CLI is missing, and exits 1', () => {
     const { code, out } = toolchainCheck(pathWithout('aws'));
     expect(out).toMatch(/^FAIL aws\b/m);

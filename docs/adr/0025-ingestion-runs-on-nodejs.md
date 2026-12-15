@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** The 6 ingestion Lambdas run on Node.js 24 and are written in TypeScript.
+- **Decision:** The 6 kinds of ingestion Lambda (7 functions with 2 sources) run on Node.js 24 and are written in TypeScript.
 - **Decided by:** owner
 
 ## Context

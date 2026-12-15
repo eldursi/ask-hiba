@@ -29,11 +29,13 @@ if have pnpm; then
   else fail "pnpm ${got_pnpm:-unknown} is not $want_pnpm (packageManager)" "$install_pnpm"; fi
 else fail "pnpm not found" "$install_pnpm"; fi
 
-# python: .python-version holds major.minor; the installed interpreter must be at least that.
+# python: only the docs builder needs it, and zensical needs Python 3.11 or newer (its Requires-Python).
+# .python-version is the exact version pyenv and the CI image use; any 3.11 or newer passes here.
+min_py=3.11
 want_py=$(tr -d ' \n' < .python-version)
-if have python3 && python3 -c "import sys; sys.exit(0 if sys.version_info[:2] >= tuple(map(int, '$want_py'.split('.')[:2])) else 1)" 2>/dev/null; then
-  pass "python $(python3 -c 'import platform; print(platform.python_version())') (.python-version pins $want_py)"
-else fail "python $want_py or newer not found" "pyenv install $want_py && pyenv local $want_py"; fi
+if have python3 && python3 -c "import sys; sys.exit(0 if sys.version_info[:2] >= tuple(map(int, '$min_py'.split('.'))) else 1)" 2>/dev/null; then
+  pass "python $(python3 -c 'import platform; print(platform.python_version())') (the docs builder needs $min_py or newer; .python-version pins $want_py)"
+else fail "python $min_py or newer not found" "pyenv install $want_py && pyenv local $want_py"; fi
 
 # docs packages: every name==version line in requirements-docs.txt must be installed at that version.
 missing=""

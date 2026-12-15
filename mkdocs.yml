@@ -112,11 +112,7 @@ nav:
           - 0024 Three DynamoDB tables: adr/0024-three-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
-  - Reviews:
-      - Redundancy and deletions: reviews/redundancy-and-deletions.md
-      - Best practices: reviews/best-practices.md
   - Plans:
-      - Architecture review 2026-11, open rows: plans/architecture-review-2026-11-plan.md
       - RAG quality roadmap: 14_rag_quality_roadmap.md
 
 validation:

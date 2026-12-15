@@ -1,5 +1,5 @@
 {
-  "note": "Placeholder per-category pass marks. Calibrate them against the real evaluation set. A score below its pass mark is reported as a regression; it blocks no release. A category with no pass mark is reported only.",
+  "note": "Placeholder per-category pass marks. Calibrate them against the real evaluation set. A score below its pass mark is reported as a regression. CI runs no live Evaluation; when EVAL_OBSERVATIONS supplies real scores, a score below a pass mark fails the eval-gate job, and that blocks the deployment review. A category with no pass mark is reported only.",
   "factual": 0.8,
   "exact-identifier": 0.9,
   "multi-hop": 0.6,

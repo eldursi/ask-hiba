@@ -34,7 +34,7 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 
 **Run:** `curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"`
 
-**Expected:** `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`: the human asks the same question in Backstage.
+**Expected:** `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`: the Deployer asks the same question in Backstage.
 
 **If it fails:** `AccessDenied` in the query Lambda log means the role misses a model ARN. Stop and report with the log line. `"refused":true` with no citations: ask a question copied from an indexed page.
 
@@ -108,7 +108,7 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 
 **Expected:** 1 `email` subscription with an ARN (not `PendingConfirmation`).
 
-**If it fails:** `PendingConfirmation`: the human confirms the email (`DEPLOYER.md` section 4, step 9). No email arrives until then.
+**If it fails:** `PendingConfirmation`: the Deployer confirms the email (`DEPLOYER.md` section 4, step 9). No email arrives until then.
 
 ### FB-3
 
@@ -192,7 +192,7 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 
 ### REG-1
 
-**Run:** `DEPLOYER.md` section 5, checks 1 to 9.
+**Run:** `DEPLOYER.md` section 5, checks 1 to 10. Checks 8 and 10 run in mode `none` only; in mode `secret-header` the runner gets 403, so report that those runs remain open.
 
 **Expected:** Each check shows its "Worked when" result.
 

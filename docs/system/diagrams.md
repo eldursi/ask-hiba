@@ -103,14 +103,14 @@ flowchart TD
         OPS["SNS OpsAlerts<br/>email from context opsAlertEmail"]
         STATE[("DynamoDB SystemStateTable<br/>spend-stop, count counters")]
     end
-    ONCALL["Owner email"]
+    OWNERMAIL["Owner email"]
 
     FB --> FN --> OPS
     BUD -->|"100 percent of the<br/>monthly budget"| BT --> CB -->|"spend-stop"| STATE
     BUD -.->|"other notices"| OPS
     AN -.-> OPS
     CWA --> OPS
-    OPS --> ONCALL
+    OPS --> OWNERMAIL
 ```
 
 ---
@@ -306,17 +306,17 @@ The query Lambda's settings come from 1 file. It reads the context and writes th
 
 ### Sync resources
 
-**Part 1 of 11 - the sync machines and the importers.** The 2 sources run as 2 independent ImportSource executions of 1 reusable machine definition, and IndexSource is 1 reusable definition. The consumer Lambda starts its runs from the queue. Each of the 2 lanes has its own schedule, execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist. The sync workflow, with its schedules, exists only when a GitLab project or a Confluence space is configured. The schedules stay `DISABLED` until context `syncSchedulesEnabled=true`. A schedule that cannot start ImportSource puts the event on `ScheduleDlq` (part 3). Each importer has its own reserved concurrency, set per source.
+**Part 1 of 11 - the sync machines and the importers.** The 2 sources run as 2 independent ImportSource executions of 1 reusable machine definition, and IndexSource is 1 reusable definition. The consumer Lambda starts its runs from the queue. Each of the 2 sources has its own schedule, execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist. The sync (ImportSource and IndexSource), with its schedules, exists only when a GitLab project or a Confluence space is configured. The schedules stay `DISABLED` until context `syncSchedulesEnabled=true`. A schedule that cannot start ImportSource puts the event on `ScheduleDlq` (part 3). Each importer has its own reserved concurrency, set per source.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph TD
-    subgraph lg["Lane gitlab"]
+    subgraph lg["Source gitlab"]
         SCHG["EventBridge Scheduler - Schedule-gitlab, 03:00 and 12:00 UTC"]
         SFG["Step Functions ImportSource - execution for gitlab, 1 child per project, 12 h timeout"]
         LGL["Lambdas - GitLab importer and GitLab cleanup, 15 min each"]
     end
-    subgraph lc["Lane confluence"]
+    subgraph lc["Source confluence"]
         SCHC["EventBridge Scheduler - Schedule-confluence, 03:00 and 12:00 UTC"]
         SFC["Step Functions ImportSource - execution for confluence, 1 child per space, 12 h timeout"]
         LCF["Lambdas - Confluence importer and Confluence cleanup, 15 min each"]
@@ -438,7 +438,7 @@ graph TD
 graph LR
     subgraph ing["RagIngestionStack - owns the Corpus"]
         VB["S3 vector index - hybrid search"]
-        EMB["Bedrock embedding model - the KB's own, EMBEDDING_MODEL_ARN"]
+        EMB["Bedrock embedding model - the Knowledge Base's own, EMBEDDING_MODEL_ARN"]
     end
 
     subgraph ret["RagRetrievalStack - owns the judgment"]
@@ -613,7 +613,7 @@ sequenceDiagram
         Note over EA: the projects or spaces follow in part 2
     else the acceptance Lambda fails after 3 retries
         EA->>DDB: Release - only if this run is the owner
-        EA->>SNS: NotifyFailure - email RAG sync - import failed, then ImportFailed
+        EA->>SNS: NotifyFailure - email RAG sync: import failed, then ImportFailed
     end
 ```
 
@@ -723,7 +723,7 @@ flowchart TD
     IR -->|"every project or space unreadable,<br/>or an invalid result"| RL["Release<br/>delete lock#n if owner"]
     SR --> RS(["RequestSent<br/>the lock stays for IndexSource"])
     MD --> DR["DrainBeforeRelease<br/>wait 960 s"] --> RL
-    RL --> NF["NotifyFailure<br/>email RAG sync - import failed"] --> IF(["ImportFailed"])
+    RL --> NF["NotifyFailure<br/>email RAG sync: import failed"] --> IF(["ImportFailed"])
     MAP -.->|"Map Run failed"| MD
     CL -.->|"error"| MD
     SR -.->|"send failed after 3 retries"| RL
@@ -789,12 +789,12 @@ sequenceDiagram
         FR->>DDB: release - last complete sync not moved, no email
     else FAILED, STOPPED, failed documents, or a definitive start rejection with no active job on this source's data source
         FR->>DDB: release - last complete sync not moved
-        IS->>SNS: Notify - email RAG sync - index failed
+        IS->>SNS: Notify - email RAG sync: index failed
     else uncertain start, unreadable status, active job on this data source, or failed inspection
         FR->>DDB: keep the source lock - the next schedule inspects Bedrock
-        IS->>SNS: Notify - email RAG sync - index failed
+        IS->>SNS: Notify - email RAG sync: index failed
     else the FinaliseResult Lambda fails after 3 retries
-        IS->>SNS: Notify - email RAG sync - index failed, the lock is kept
+        IS->>SNS: Notify - email RAG sync: index failed, the lock is kept
     end
 ```
 
@@ -925,7 +925,7 @@ sequenceDiagram
         R->>CT: GetItem - the last 6 turns, an expired ttl or a fault starts a new session
         R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
     end
-    R->>B: InvokeModel - embed the question with the KB's embedding model
+    R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model
     R->>SV: QueryVectors - vector plus keyword on AMAZON_BEDROCK_TEXT, top k 12, deprecated filtered
     SV-->>R: passages fused with RRF - vector-only with hybridFallback while the text field builds
     opt rerankerModelArn set
@@ -944,7 +944,7 @@ sequenceDiagram
     participant L as QueryFn - lambda-handler and handleQuery
     participant R as Router.run - with AnswerPolicy and Conversation
     participant G as Bedrock grounding Guardrail
-    participant B as Bedrock eu-west-1 - KB and model
+    participant B as Bedrock eu-west-1 - Knowledge Base and model
     participant CT as DynamoDB ConversationTable
     participant A as CloudWatch audit log
 
@@ -1072,7 +1072,7 @@ flowchart TD
   IR -->|every project or space unreadable,<br/>or invalid result| RL["Release"]
   SR --> RS(["RequestSent<br/>lock kept for IndexSource"])
   MD --> DR["DrainBeforeRelease<br/>960 s"] --> RL
-  RL --> NF["NotifyFailure<br/>RAG sync - import failed"] --> IF(["ImportFailed"])
+  RL --> NF["NotifyFailure<br/>RAG sync: import failed"] --> IF(["ImportFailed"])
   AI -.error.-> RL
   MAP -.Map Run failed.-> MD
   CL -.error.-> MD
@@ -1116,7 +1116,7 @@ flowchart TD
   GJ -.other error.-> FR
   FR --> FN
   FN -->|indexed, superseded,<br/>import incomplete| DN(["Done"])
-  FN -->|any other outcome| NT["Notify<br/>RAG sync - index failed"]
+  FN -->|any other outcome| NT["Notify<br/>RAG sync: index failed"]
   AR -.error - LockLost, RequestRejected.-> NT
   RJ -.error, lock kept.-> NT
   FR -.Lambda error.-> NT
@@ -1242,7 +1242,7 @@ flowchart TD
     ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
     SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: RagIngestionStack,<br/>RagRetrievalStack<br/>+ RagDocsStack only with<br/>docsStack=true, dev only]
     SYN -->|unknown apiProtection<br/>or guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
-    STACKS --> NATIVE[S3 Vectors KB, Lambda, API GW, DynamoDB,<br/>Step Functions, Guardrail - native CDK]
+    STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, Guardrail - native CDK]
     PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
     RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
     RES -->|any other Region| REF[refuse]
@@ -1253,7 +1253,7 @@ flowchart TD
 
 **Behaviour of the checks.**
 
-- CloudFormation supports a Managed Knowledge Base natively. Managed-KB work uses the native type, not a custom resource.
+- CloudFormation supports a Managed Knowledge Base natively. Managed Knowledge Base work uses the native type, not a custom resource.
 - An application inference profile has a random ID, so the `eu.` prefix rule cannot see where it routes. The
   deploy tools resolve the profile and refuse a destination outside the EU set.
 - The query Lambda's environment comes only from the env contract file. Synth fails on a variable that the

@@ -188,9 +188,9 @@ To import a repository, we put its full path in the GitLab list and deploy. Prod
 ```
 
 - `gitlabProjects` is a comma-separated list of full project paths (`group/subgroup/repo`). Empty means
-  GitLab ingestion is off. Setting it also turns the sample-corpus seed off.
+  GitLab import is off. Setting it also turns the sample-corpus seed off.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
-- **Only Markdown (`.md`) files are ingested.** This is an owner constraint: do not broaden it. Each `.md` file becomes
+- **Only Markdown (`.md`) files are imported.** This is an owner constraint: do not broaden it. Each `.md` file becomes
   1 citable document.
 - Front matter `title`, `date`, `status: deprecated` and `identifiers` feed the metadata file.
 
@@ -229,7 +229,7 @@ Where it lives: `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts`; 
 ```
 
 - `confluenceSpaces` is a comma-separated list of space keys (the short key in a space URL, for example `ENG`).
-  Empty means Confluence ingestion is off. It does not change the sample-corpus seed.
+  Empty means Confluence import is off. It does not change the sample-corpus seed.
 - To remove a space, take it out of the list and redeploy. The next sync deletes its pages from S3.
 - `confluenceBaseUrl` depends on the token type. The wrong form gives HTTP 401 on every sync:
   - Scoped API token (the default): `https://api.atlassian.com/ex/confluence/<cloudId>`. Read the cloud id

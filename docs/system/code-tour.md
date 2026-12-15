@@ -50,7 +50,7 @@ It checks the shared secret first when the mode is `secret-header`, then the bro
 
 **Code:** `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeApiGatewayHandler`; `src/modules/serving/handler.ts` `MAX_QUERY_CHARS` (4,000)
 
-**If it stops:** Wrong secret or origin: 403. Bad body: 400. Not JSON: 415.
+**If it stops:** Wrong secret or origin: 403. Wrong content type: 415. Bad body: 400.
 
 ### 5. Serving
 
@@ -195,7 +195,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
    **Names:** `parseCitationMarkers` in `src/implementations/bedrock/converse-generation.ts`; `resolveCitations` in `src/modules/answering/answer-policy.ts`.
 
-6. **Grounding check.** Grounding is the check that the cited passages support the answer. The answer policy sends the passages, the question and the answer to the grounding guardrail, and any intervention refuses the answer. The guardrail blocks an answer that scores below the grounding threshold. The code default is 0.7, and dev and production set 0.6.
+6. **Grounding check.** Grounding is the check that the cited passages support the answer. The answer policy sends the passages, the question and the answer to the grounding guardrail, and any intervention refuses the answer. The guardrail blocks an answer that scores below the grounding threshold. The code default is 0.7. Production sets 0.6, and a dev deploy gets 0.6 only when it passes `--context groundingThreshold=0.6`.
 
    **Names:** `GuardrailsGrounding` in `src/implementations/bedrock/guardrails-grounding.ts`; context `groundingThreshold` in `contracts/query-settings.ts`.
 

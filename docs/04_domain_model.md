@@ -19,7 +19,7 @@ freshness check → cost guard → generate (AnswerGeneration) → Answer policy
 |---|---|
 | Ingestion stack | `RagIngestionStack` |
 | Retrieval stack | `RagRetrievalStack` |
-| Stack split, vector store | ADR-0016, ADR-0017 |
+| Stack split, index | ADR-0016, ADR-0017 |
 | Pipeline | `src/modules/router/router.ts` |
 
 ## The answer interface: `AnswerGeneration`
@@ -199,7 +199,7 @@ The table rows above stay short. Each term below has its full facts in a list.
 
 - The sample set holds 28 starter cases over the sample corpus (`eval/evaluation_set.json`, `eval/pass_marks.json`).
 - The Deployer saves the company set in `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. That folder exists only in the company copy of this repository. The runner and the scorer (`eval/score.ts`) use the files when they exist (D-226).
-- D-213 says scores block nothing, but the current CI `eval-gate` can fail on supplied observations and block review. See `docs/ci-pipeline.md`.
+- CI runs no live Evaluation. The `eval-gate` CI job always checks that the scorer fails on a below-pass-mark fixture. When `EVAL_OBSERVATIONS` supplies real scores, a score below a pass mark fails the job, and that blocks the deployment review. See `docs/ci-pipeline.md`.
 
 ## What stays ours, and why
 

@@ -16,7 +16,7 @@ global services that the regional stacks use.
 
 | Stack (CFN name) | Built by | Role |
 |---|---|---|
-| `RagIngestionStack` | `infra/ingestion-stack.ts` | Ingestion - corpus, importers, **S3 Vectors KB**, the 2 sync machine definitions (ImportSource, IndexSource), their schedules and the index request queue, shared ops SNS |
+| `RagIngestionStack` | `infra/ingestion-stack.ts` | Ingestion - corpus, importers, **S3 Vectors Knowledge Base**, the 2 sync machine definitions (ImportSource, IndexSource), their schedules and the index request queue, shared ops SNS |
 | `RagRetrievalStack` | `infra/retrieval-stack.ts` | Answering - `/query` + `/feedback`, cost guard, guardrails, audit, the conversation table, the feedback email |
 | `RagDocsStack` | `infra/web-stack.ts` | Published Zensical site (added only by `--context docsStack=true`; needs `site/`) |
 
@@ -31,23 +31,23 @@ The services below are numbered so that other pages can point at them. We group 
 - **Operate and protect:** CloudWatch, SNS, SQS, Secrets Manager, Budgets and IAM.
 - **Deploy and host:** CloudFormation, STS, CloudFront and the docs stack.
 
-### 1. Amazon Bedrock — Knowledge Bases (the vector store)
+### 1. Amazon Bedrock — Knowledge Bases (the Index)
 
 The system has a classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vectors. We declare every part of it as a native CloudFormation resource, in `infra/constructs/s3-vectors-kb-construct.ts`.
 
 | Logical ID | Resource | Detail |
 |---|---|---|
-| `VectorBucket` | `AWS::S3Vectors::VectorBucket` (`CfnVectorBucket`) | The vector store. Deletes only when empty |
+| `VectorBucket` | `AWS::S3Vectors::VectorBucket` (`CfnVectorBucket`) | The S3 Vectors bucket that holds the Index. Deletes only when empty |
 | `VectorIndex` | `AWS::S3Vectors::Index` (`CfnIndex`) | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`. Full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
 | `TextSearchConfig` | `AwsCustomResource` (CDK-provided Lambda, `installLatestAwsSdk: true`, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role may call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
-| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | name **`rag-s3v-kb`**, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn`, default Titan Text Embeddings V2 (it cannot change in place: a change replaces the KB) |
+| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | name **`rag-s3v-kb`**, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn`, default Titan Text Embeddings V2 (it cannot change in place: a change replaces the Knowledge Base) |
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` (scoped by `aws:SourceAccount` and `ArnLike aws:SourceArn` on `knowledge-base/*`) | `s3vectors:` Get/List/Put/Query/DeleteVectors + GetVectorBucket/GetIndex on this bucket+index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
 
 We use 1 data source per prefix, because the classic S3 data source accepts at most 1 inclusion prefix. Both data sources are configured with `dataDeletionPolicy: DELETE` and use `SEMANTIC` chunking (`maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95`). Chunking cannot change in place after we create a data source. A chunking change must also change the `-sem` name suffix. [ADR-0021](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) holds the reasons.
 
-The system has **no OpenSearch Serverless collection, no Aurora/pgvector and no Pinecone**. S3 Vectors is the vector store, and a deploy needs no OpenSearch and no reranker credential. Hybrid search (keyword plus vector) runs on the S3 Vectors index itself, through `QueryVectors`. The optional Rerank step is a Bedrock API call under the query role, not a separate store or credential. `docs/13_connecting_data_sources.md` states the same.
+The system has **no OpenSearch Serverless collection, no Aurora/pgvector and no Pinecone**. S3 Vectors holds the Index, and a deploy needs no OpenSearch and no reranker credential. Hybrid search (keyword plus vector) runs on the S3 Vectors index itself, through `QueryVectors`. The optional Rerank step is a Bedrock API call under the query role, not a separate store or credential. `docs/13_connecting_data_sources.md` states the same.
 
 ### 2. Amazon Bedrock — Guardrails
 
@@ -349,6 +349,18 @@ The stacks use roles and inline policies throughout. The code documents the nota
 
 An evaluator can score a run offline on a laptop with `pnpm run eval:score --judge agentcore`. The script calls `Evaluate` with 4 built-in Eval judges for each answered case, and it reads the run's observations document. The built-in judges are in `eval/agentcore-judges.ts`. No stack deploys anything for it, and it is not a runtime dependency.
 
+### 22. Amazon Bedrock AgentCore Gateway (dev only, opt-in)
+
+In dev, a test MCP gateway lets an AI coding tool ask questions. It sits in front of the question endpoint, offers 1 tool, and lets every caller in without sign-in. Only dev builds it on request; a production build with it fails, and the company's own gateway replaces it.
+
+| What | Exact name |
+|---|---|
+| Construct | `McpGatewayConstruct` in `infra/constructs/mcp-gateway-construct.ts` |
+| Turn it on | `--context mcpGateway=true` |
+| Tool | `ask_the_docs`, an API Gateway target for `POST /query` |
+| Stack output | `GatewayUrl`, the MCP endpoint |
+| Decision | [D-207](../decision-log.md#d-207) |
+
 ---
 
 ## Models
@@ -357,7 +369,7 @@ The system uses 3 model roles: an embedding model, an optional reranker and a ge
 
 | Identifier (exact string as found) | Role | Where |
 |---|---|---|
-| `amazon.titan-embed-text-v2:0` | **Embedding** for the S3 Vectors KB, the default. Context `embeddingModelArn` replaces it (`parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN) and replaces the Knowledge Base. Dimension 1024. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
+| `amazon.titan-embed-text-v2:0` | **Embedding** for the S3 Vectors Knowledge Base, the default. Context `embeddingModelArn` replaces it (`parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN) and replaces the Knowledge Base. Dimension 1024. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
 | *(context `rerankerModelArn`, no default)* | **Reranker**, only when set. A foundation-model ARN in eu-central-1 | `src/implementations/bedrock/converse-generation.ts`, `infra/model-region-check.ts` |
 | `eu.anthropic.claude-haiku-4-5-20251001-v1:0` | **Generation.** The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it (AGENTS.md rule 2). The deploy helper passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system` ([D-107](../decision-log.md#d-107)). It runs `Converse`, the Non-answer check and the rewrite | `scripts/deploy-dev.sh` |
 
@@ -375,7 +387,7 @@ The system talks to 2 source systems, to Backstage as the host of the chat, and 
 
 | Integration | Purpose | Credentials |
 |---|---|---|
-| **GitLab** (gitlab.com or self-managed via `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`, SHA-gated idempotent writes, removal markers on removal. Client on the built-in `fetch` (`ingestion/sources/gitlab-client.ts`) | Group or project access token (bot user), scope `read_api` (`read_repository` cannot call `/projects` or `/repository/tree`), in the Secrets Manager secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN` |
+| **GitLab** (gitlab.com or self-managed via `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`, SHA-gated idempotent writes. When a document leaves the source, the importer deletes its object and its metadata file. Client on the built-in `fetch` (`ingestion/sources/gitlab-client.ts`) | Group or project access token (bot user), scope `read_api` (`read_repository` cannot call `/projects` or `/repository/tree`), in the Secrets Manager secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN` |
 | **Atlassian Confluence Cloud** | Twice-daily import of allowlisted spaces: pages as rendered HTML → `confluence/` (indexed) | Basic auth JSON `{"email","token"}` in the Secrets Manager secret `ConfluenceToken`; the Lambda reads `CONFLUENCE_SECRET_ARN` |
 | **Backstage** | Hosts 2 plugins. `@internal/plugin-rag` (frontend): the "Ask the docs" widget. `@internal/plugin-rag-backend` (backend): needs a Backstage sign-in, then forwards to the RAG API with a hashed `x-rag-user` and, for a follow-up, `x-rag-session-id`. The API does not enforce this route | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000), `rag.sharedSecret` (optional, a Backstage secret; sent as `x-rag-shared-secret` for the API's secret-header mode). See the plugin README |
 | **Google Fonts** (build time only) | `scripts/vendor-fonts.mjs` fetches the css2 stylesheet and the woff2 files once and vendors them into `docs/stylesheets/fonts/`. The published site makes **no** runtime request to Google | none |
@@ -495,7 +507,7 @@ Separate AWS accounts are the only real fix for these. We scope the tag filter d
 
 This list records what the system does not use, so nobody adds it by assumption.
 The system has **no OpenSearch Serverless**, **no Aurora/pgvector**, **no
-Pinecone/Neptune/RDS vector store** and **no reranking model by default** (the answer
+Pinecone/Neptune/RDS vector database** and **no reranking model by default** (the answer
 path calls Bedrock Rerank only when `rerankerModelArn` is set). It has **no Cognito or SSO on `/query`** and no IP
 allowlist (ADR-0019). It has **no WAF** and **no KMS CMK by default**
 (S3-managed encryption; a CMK for the audit log is planned). The opt-in invocation logging

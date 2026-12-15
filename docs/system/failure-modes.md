@@ -1,7 +1,7 @@
 # Failure Modes
 
 This page lists where the system can fail, what the system does then, what users see, and how we probe each failure
-on the dev deployment (eu-west-1, Haiku 4.5). It is for the Owner on call and for a builder who changes a path. The
+on the dev deployment (eu-west-1, Haiku 4.5). It is for the Owner and for a Developer who changes a path. The
 first action for each alarm and each sync email is in the [runbook](../RUNBOOK.md), and this page links there. The
 page names no AWS account id and no live API URL: the probes read them from the stacks.
 
@@ -777,7 +777,8 @@ Where it lives:
 
 ## Question path
 
-A question passes 10 stages, from the browser client to the response. Each stage below tells how it can fail, the
+A question passes 9 stages, from the browser client to the response. They are numbered Q1 to Q5 and Q7 to Q10: the number
+Q6 is not used. Item numbers inside a stage are fixed ids, so they are not always consecutive (Q7.14 follows Q7.18). Each stage below tells how it can fail, the
 status and `kind` that the reader gets, and how to probe it. The summary of statuses and titles is in
 [What each failure returns](#what-each-failure-returns).
 
@@ -1533,7 +1534,7 @@ Probe: R13 after R2 shows the alarms stay OK. Gap (alarm missing, Medium): an al
 the audit record. The code marks the thresholds `[VERIFY]`.
 
 **O5. The Spend stop and the Content pause are cleared by hand.** The runbook gives the steps for the Spend stop. The
-Content pause resume script needs 3 verification flags. Answering stays off until an Owner acts.
+Content pause resume script needs 2 verification flags (`--s3-verified` and `--semantic-verified`) and a `--verification-reference`. Answering stays off until an Owner acts.
 `CostControlSpendStopSetAlarm` fires only for a Budget watcher trip.
 
 Probe: R3, R8. Gap (Low).

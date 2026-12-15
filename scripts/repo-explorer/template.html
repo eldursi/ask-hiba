@@ -179,11 +179,6 @@ svg .edge.dim{opacity:.3}
 .jsteps li .sys{display:none;margin-top:6px;font-size:14px;color:var(--ink2)}
 .jsteps li.on .sys{display:block}
 .who{font-weight:800}
-.sev-high{color:var(--red)} .sev-medium{color:var(--orange)} .sev-low{color:var(--teal)}
-.finding{border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-bottom:9px;background:var(--panel)}
-.finding h4{margin:0 0 4px;font-size:15px}
-.finding .where{font-family:var(--mono);font-size:12px;color:var(--ink2);margin-top:5px;word-break:break-all}
-.verdict-pass{color:var(--green);font-weight:800}.verdict-partial{color:var(--amber);font-weight:800}.verdict-gap{color:var(--red);font-weight:800}
 details summary{cursor:pointer;font-weight:700}
 .kbd{font-family:var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:12px}
 </style>
@@ -200,7 +195,7 @@ details summary{cursor:pointer;font-weight:700}
 <section class="view" id="v-start">
   <h1>Ask the docs, in one page</h1>
   <p class="lead">Ask the docs answers employees' questions from the GitLab Markdown files and Confluence pages that we configure for import. Every answer cites its sources, or the system gives an honest refusal. It runs serverless on AWS in <code>eu-west-1</code> (Ireland), and the chat lives inside Backstage, the company developer portal.</p>
-  <p class="muted">This page has 3 kinds of view. The flow views (<b>Ask a question</b>, <b>Sync</b>, <b>Ops and alarms</b>) play 1 request through the system, 1 step at a time. <b>People and journeys</b> follows the 4 roles. <b>Repo map</b> explains every folder and every file in the repository. <b>Review findings</b> holds the redundancy review and the best-practice review.</p>
+  <p class="muted">This page has 3 kinds of view. The flow views (<b>Ask a question</b>, <b>Sync</b>, <b>Ops and alarms</b>) play 1 request through the system, 1 step at a time. <b>People and journeys</b> follows the 4 roles. <b>Repo map</b> explains every folder and every file in the repository.</p>
 
   <h2>How it works in 4 sentences</h2>
   <div class="grid g4">
@@ -303,21 +298,14 @@ details summary{cursor:pointer;font-weight:700}
   </div>
 </section>
 
-<!-- REVIEWS -->
-<section class="view" id="v-review">
-  <h1>Review findings</h1>
-  <div id="reviewBody"></div>
-</section>
-
 </main>
 
 <script>
 const MAP = __MAP_DATA__;
-const REVIEW = __REVIEW_DATA__;
 </script>
 <script>
 /* ---------- tabs and theme ---------- */
-const VIEWS=[["start","Start here"],["question","Ask a question"],["sync","Sync"],["ops","Ops and alarms"],["people","People and journeys"],["repo","Repo map"],["review","Review findings"]];
+const VIEWS=[["start","Start here"],["question","Ask a question"],["sync","Sync"],["ops","Ops and alarms"],["people","People and journeys"],["repo","Repo map"]];
 const tabs=document.getElementById('tabs');
 function show(id){
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+id));
@@ -738,14 +726,6 @@ sIn.addEventListener('input',()=>{const q=sIn.value.trim().toLowerCase();if(!q){
 document.getElementById('expandAll').onclick=()=>{MAP.forEach(e=>{if(e.type==='folder')open.add(e.path)});renderTree()};
 document.getElementById('collapseAll').onclick=()=>{open.clear();renderTree()};
 rootDetail();
-
-/* ================= REVIEWS ================= */
-function renderReview(){const el=document.getElementById('reviewBody');
-  if(!REVIEW||!REVIEW.sections){el.innerHTML='<p class="lead">The reviews are not in this copy yet.</p>';return}
-  el.innerHTML=(REVIEW.intro?`<p class="lead">${md(REVIEW.intro)}</p>`:'')+REVIEW.sections.map(s=>`<h2>${esc(s.title)}</h2>${s.intro?`<p>${md(s.intro)}</p>`:''}`+
-   (s.table?`<table><thead><tr>${s.table.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${s.table.rows.map(r=>`<tr>${r.map(c=>`<td>${md(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'')+
-   (s.items||[]).map(f=>`<div class="finding"><h4>${f.sev?`<span class="sev-${esc(f.sev)}">[${esc(f.sev)}]</span> `:''}${f.verdict?`<span class="verdict-${esc(f.verdict)}">${esc(f.verdictLabel||f.verdict)}</span> · `:''}${esc(f.title)}</h4><div>${md(f.body)}</div>${f.fix?`<div style="margin-top:4px"><b>What to do:</b> ${md(f.fix)}</div>`:''}${f.where?`<div class="where">${esc(f.where)}</div>`:''}</div>`).join('')).join('');}
-renderReview();
 
 /* ---------- start ---------- */
 (function(){const h=decodeURIComponent(location.hash.slice(1));const [v,...rest]=h.split('/');if(VIEWS.some(x=>x[0]===v)){show(v);if(v==='repo'&&rest.length)selectPath(rest.join('/'))}else show('start')})();
