@@ -1028,7 +1028,7 @@
     "path": "README.md",
     "type": "file",
     "summary": "Project overview: what the system does, the repository layout and how to get started.",
-    "details": "Explains that employees ask questions in Backstage and get a cited answer or a refusal. It has a table of the top-level folders and links to the system map and the guides.",
+    "details": "Explains that employees ask questions in Backstage and get a cited answer or a refusal. Its Start here list gives the reading path (repo explorer, system map, code tour, domain model, glossary), then a branch per role. It has a table of the top-level folders and a Developer setup section with the toolchain check, the install and the checks.",
     "key": []
   },
   {
@@ -5364,7 +5364,7 @@
     "path": "docs/index.md",
     "type": "file",
     "summary": "Home page of the documentation site, with a table that sends each reader to the right page.",
-    "details": "Says what the system is and lists live dev endpoints and status. Every role (employee, owner, deployer, developer) starts here.",
+    "details": "Says what the system is and gives each role its reading path. A new reader follows the repo explorer, the system map, the code tour, the domain model and the glossary. The system map holds the status.",
     "key": [
       "Who are you?",
       "What the system does",
@@ -5523,7 +5523,7 @@
     "path": "docs/system/code-tour.md",
     "type": "file",
     "summary": "Follows 1 question from the browser to the audit record, naming the file and symbol at each step.",
-    "details": "A developer reads it first to find code. It also lists the 3 extension points and where to change what.",
+    "details": "A worked example follows the sample checkout-api page through the sync and the question about /api/payments through the answer path, with an illustrative answer and Refusal. It also lists the 3 extension points and where to change what.",
     "key": [
       "The path, layer by layer",
       "3 extension points",
@@ -5651,7 +5651,7 @@
   {
     "path": "docs/system/system-map.md",
     "type": "file",
-    "summary": "Short orientation for newcomers: what the system is, its parts, stacks, the 3 paths and design choices.",
+    "summary": "Short orientation for newcomers: the access warning, the 2 parts and the 3 paths first, then status, stacks, design choices and risks.",
     "details": "Each part links to the page that explains it in full. Developers, the deployer and reviewers start here.",
     "key": [
       "Read this first: access and status",

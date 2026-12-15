@@ -56,7 +56,7 @@ Each definition is short, and `GLOSSARY.md` holds the words to avoid.
 
 | Concept | Definition | Built by |
 |---|---|---|
-| **Question** | What a User asks: text and optional filters. There is no per-user identity in the MVP (ADR-0019, accepted risk). | ours |
+| **Question** | What a User asks: text and optional filters. The Backstage backend also sends a hash of the signed-in user. In the shared-secret mode the API trusts that hash and binds a conversation to it. In the default mode the API is public, so it has no trusted user identity. Names: header `x-rag-user`; modes `secret-header` and `none`; the accepted risk is ADR-0019. | ours |
 | **Identifier** | An exact string that names a thing. Hybrid search finds it in the page text; there is no separate lookup (ADR-0024). GitLab front matter can declare identifiers as metadata, for evaluation drafting. | ours |
 | **Passage** | One retrieved piece of text, with its source URI, title, date, S3 key and, where the API gives one, a score. | S3 Vectors result, wrapped by us |
 | **Evidence** | The passages that support an answer, and the Citations that point into them. It holds no generated text. | S3 Vectors result, wrapped by us |
@@ -67,7 +67,7 @@ Each definition is short, and `GLOSSARY.md` holds the words to avoid.
 | **Citation** | A small internal pointer from the answer to a Passage in the Evidence. | S3 Vectors shape, exposed by us |
 | **ResponseCitation** | The citation the User sees: a title and a URL (the wire also carries a snippet and a date; the chat shows only the link). The User can check C1 with it. | ours (Answer policy) |
 | **Daily question cap** | The org-wide count of Questions per UTC day. Each guarded generation attempt counts once, retries included (ADR-0005/0007). | ours (cost guard) |
-| **Removal marker** | A marker for a document the source does not list. It keeps the document out of the index. | ours (ingestion engine) |
+| **Removal marker** | The scope run deletes the S3 object and the metadata file of a document the source no longer lists. No marker object exists. Old indexed passages can still appear in answers until a Knowledge Base ingestion job of that source ends `COMPLETE`. | ours (ingestion engine) |
 | **Last complete sync** | The record that 1 source was captured and indexed fully. Every answer reports the oldest one as `index.updatedAt`. | ours (ingestion engine) |
 
 ## Invariants (the rules tests check)

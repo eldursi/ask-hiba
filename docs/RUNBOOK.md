@@ -6,7 +6,7 @@
 >
 > 1. Find the alarm name in the table under [Alarms & audit](#alarms-audit). Do the first action in its row.
 > 2. Spend is out of control? Use the [Spend stop](#spend-stop-blocks-all-query-spend).
-> 3. A source page must disappear now? Use the [Content pause](#content-pause-blocks-every-answer).
+> 3. A source page must disappear now? Use the [Content pause](#content-pause-blocks-every-answer), then the urgent removal procedure under [Withdrawn content](#withdrawn-content).
 > 4. A source token was rejected (HTTP 401)? Replace it: `DEPLOYER.md` section 4, step 9 (repo root). The `GitLabImportStaleProjectAlarm` row in the alarm table names it.
 > 5. A sync email arrived ("RAG sync: import failed" or "index failed")? Find its `error` in [Sync failure emails](#sync-failure-emails).
 > 6. A user reports an error title or status? Find it in the [error overview](system/failure-modes.md#error-overview).
@@ -260,8 +260,8 @@ The recovery line is `RAG_INGEST_RECOVERED`, and it names the scope and the keys
 
 Some withdrawn content leaves the index by itself and some needs the procedure below, and the table sorts the cases. Three terms help.
 Cleanup by prefix removes a scope that left the
-configured list: it deletes the documents under the scope's prefix and then its state file, under an owner mark. A removal marker marks a document
-as removed, and its vectors can remain until a successful Knowledge Base ingestion job. A metadata file is a small
+configured list: it deletes the documents under the scope's prefix and then its state file, under an owner mark. A removal marker deletes a document
+from S3, and its vectors can remain until a successful Knowledge Base ingestion job. A metadata file is a small
 JSON file next to each document that holds its metadata.
 
 | Case | Removed by the next sync? | Signal | Action |
@@ -291,7 +291,7 @@ flowchart TD
   S --> J["Knowledge Base ingestion job ended COMPLETE?"]
   J -- "no: FAILED or STOPPED" --> W["IndexSource Notify: index failed. The next ImportSource run starts a new job"]
   W --> J
-  J -- yes --> V["5. Check S3, an identifier query and a question about the withdrawn text"]
+  J -- yes --> V["5. Check S3 and a question about the withdrawn text"]
   V --> R["6. Resume with the 2 verified flags and a reference"]
 ```
 

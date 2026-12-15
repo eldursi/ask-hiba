@@ -18,17 +18,19 @@ Internal, org-wide question answering over the GitLab Markdown and Confluence pa
 
 ## Start here
 
-New to the repository? Do these steps in order. None of them needs AWS access.
+New to the repository? Read these in order. None of them needs AWS access.
 
-1. Run `./scripts/toolchain-check.sh`. It prints 1 PASS or FAIL line per tool, with the fix under each FAIL. On a fresh clone the `cdk` line fails until step 2.
-2. Run `pnpm install --frozen-lockfile`, then `pnpm run check`. Read the vitest test count: "no tests" means a broken install, not a pass.
-3. Run `open docs/system/repo-explorer.html` (on Linux, `xdg-open`). The page plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. On GitHub the link shows the page source, so open the file from your clone.
-4. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
-5. Keep the [glossary](GLOSSARY.md) open for the terms, such as Spend stop and Content pause.
+1. Open the repo explorer with `open docs/system/repo-explorer.html` (on Linux, `xdg-open`). The page plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. On GitHub the link shows the page source, so open the file from your clone.
+2. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
+3. Follow 1 question through the code in the [code tour](docs/system/code-tour.md). It also holds a worked example that follows a sample document and a sample question end to end.
+4. Read the [domain model](docs/04_domain_model.md).
+5. Keep the [glossary](GLOSSARY.md) open as the reference for names, such as Spend stop and Content pause.
 6. Then follow your role:
-   - Developer: [`AGENTS.md`](AGENTS.md), the `AGENTS.md` of the folder you change, then the [code tour](docs/system/code-tour.md).
+   - Developer: [`AGENTS.md`](AGENTS.md), then the `AGENTS.md` of the folder you change.
    - Deployer: [`DEPLOYER.md`](DEPLOYER.md).
    - Owner, when an alarm fires: the [runbook](docs/RUNBOOK.md), starting at its quick check.
+
+To run anything, start with `./scripts/toolchain-check.sh` and see [Developer setup](#developer-setup).
 
 System status lives in the [system map](docs/system/system-map.md).
 
@@ -50,10 +52,12 @@ System status lives in the [system map](docs/system/system-map.md).
 | `scripts/` | Toolchain check, dev deploy and pre-deploy checks, production deploy, quick check, Content pause, dev wizard, generators (`infra/AGENTS.md` lists each) |
 | `tests/` | Tests that span folders: CDK synth tests, architecture tests (architecture rules), script and doc tests (`tests/AGENTS.md`) |
 
-## Quick start
+## Developer setup
+
+1. Run `./scripts/toolchain-check.sh`. It prints 1 PASS or FAIL line per tool, with the fix under each FAIL. On a fresh clone the `cdk` line fails until step 2.
+2. Run the install and the checks:
 
 ```bash
-./scripts/toolchain-check.sh                                            # toolchain check, 1 PASS or FAIL per tool
 pnpm install --frozen-lockfile
 pnpm run check    # typecheck -> eslint -> mermaid lint -> vitest (unit + architecture) -> cdk synth
 zensical build --strict                                         # the only check on documentation links

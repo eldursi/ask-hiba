@@ -3139,3 +3139,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 
 - **Decision.** `docs/system/repo-explorer.html` is built by `scripts/repo-explorer/build.mjs` from a template, a file map and the review, all in the same folder. `tests/repo-explorer.test.ts` fails when the map misses a tracked file or names one that is gone, or when the page differs from the build.
 - **Reason.** Without the builder in the repo, every change to the page means editing 450 KB of HTML by hand, and nothing notices when the map falls behind the code.
+
+<a id="d-309"></a>
+### D-309 🟢 Newcomers read before they install; the code tour holds a worked example *(2026-12-15, owner decision)*
+
+- **Decision.** The README "Start here" list and the docs home give 1 reading path: the repo explorer, the system map, the code tour, the domain model, then the glossary as the reference for names. The toolchain check, the install and `pnpm run check` move to the README "Developer setup" section. The system map puts the access warning first, then the 2 parts and the 3 paths, then the status and the reference detail. The code tour follows the sample `checkout-api` page through the sync and the question "what service serves /api/payments?" through the answer path, with output labelled illustrative.
+- **Corrections.** The Backstage backend plugin adds the shared secret header, and the Lambda checks it; API Gateway adds nothing. The plugin sends a hash of the user, which mode `secret-header` binds a conversation to; mode `none` has no trusted user identity. A removal marker is the deletion of a document's S3 object and metadata file, and old indexed passages can still appear in answers until an ingestion job of that source ends `COMPLETE`.
+- **Reason.** A developer new to the repo needs to understand the system before running it, and a concrete document and question show the steps that the layer-by-layer tour names.

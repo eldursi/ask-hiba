@@ -111,7 +111,7 @@ Notes on the table:
 4. **Citation snippets.** The audit record stores source URIs, because a snippet would copy document text into a second store.
    Where it lives: `src/modules/interfaces/audit-log.ts`.
 5. **Confluence pages.** We store them as rendered HTML, so a user mention appears as the person's display name.
-6. **S3 retention.** The current object stays until the SHA-checked sync deletes it and leaves a removal marker. An overwritten or deleted object then stays as an old (noncurrent) version for 30 days. Therefore a withdrawn document is fully gone from S3 only 30 days after its removal marker.
+6. **S3 retention.** The current object stays until the SHA-checked sync deletes it (a removal marker). An overwritten or deleted object then stays as an old (noncurrent) version for 30 days. Therefore a withdrawn document is fully gone from S3 only 30 days after that deletion.
    The removal policy is `RETAIN` in production, and `DESTROY` with `autoDeleteObjects` in dev.
    Where it lives: `noncurrentVersionExpiration`.
 7. **Audit fields.** The record holds a timestamp, the source IP, the Question text, the outcome, the status, the Trace id, the cited URIs, the retrieved keys and the steps. A conversation turn adds 3 fields: a hash of the session id, a flag for a restarted session and a flag for an owner mismatch. The hash is a SHA-256 of the session id, and we never store the raw id. Two more fields hold no text: whether the hybrid search fell back, and whether the session save failed.

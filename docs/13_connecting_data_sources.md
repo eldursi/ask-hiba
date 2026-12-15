@@ -36,7 +36,7 @@ Each source has its own importer, and a second machine then indexes what the imp
 - The content is GitLab Markdown or Confluence rendered HTML. Each file has a metadata file.
 - 2 Standard Step Functions machines run the sync. ImportSource (1 execution per source) drives the importers, then IndexSource indexes.
 - A SHA check compares content hashes and skips unchanged documents, so they are never re-embedded.
-- Removed documents get a removal marker. Their old vectors can remain until a successful indexing job. For urgent removal, use the
+- The sync deletes a removed document and its metadata file from S3 (a removal marker). Its old vectors can remain until a successful indexing job. For urgent removal, use the
   [Content pause procedure](RUNBOOK.md#content-pause-blocks-every-answer).
 - Each run reads changes only. GitLab compares commit SHAs and Confluence compares page versions.
 
@@ -141,7 +141,7 @@ Where it lives: the state file is `ingestion-state/<source>/<URL-encoded project
   The production deploy passes each list as 1 `--context` value, with no shell. CDK writes it
   into the importer package as a file, and the importer reads the file when it starts.
 - **A change needs a redeploy.** The list is part of the deployed code. The next sync uses the new list
-  and puts a removal marker on the documents of a removed project or space.
+  and deletes the documents of a removed project or space from S3.
 - **A bad list stops the sync, not the index.** A missing, empty or malformed file makes the importer fail
   when it starts, and an importer errors alarm fires. The importer never falls back to "index everything".
 
@@ -230,7 +230,7 @@ Where it lives: `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts`; 
 
 - `confluenceSpaces` is a comma-separated list of space keys (the short key in a space URL, for example `ENG`).
   Empty means Confluence ingestion is off. It does not change the sample-corpus seed.
-- To remove a space, take it out of the list and redeploy. The next sync puts a removal marker on its pages.
+- To remove a space, take it out of the list and redeploy. The next sync deletes its pages from S3.
 - `confluenceBaseUrl` depends on the token type. The wrong form gives HTTP 401 on every sync:
   - Scoped API token (the default): `https://api.atlassian.com/ex/confluence/<cloudId>`. Read the cloud id
     with `curl -s https://<site>.atlassian.net/_edge/tenant_info`, which prints `{"cloudId":"<uuid>"}`.

@@ -28,49 +28,7 @@ page explains both modes, and the deployer guide describes the setup.
 | Both modes explained | [architecture.md, API protection modes](architecture.md#api-protection-modes) |
 | Setup | `DEPLOYER.md` |
 
-**Status.** The 2 stacks run in the dev account (see below). Production is not deployed, and the GitLab CI pipeline
-has not run. The production settings file still holds placeholder values.
-
-## Where it runs
-
-This is the only dev status block. Other pages link here and do not repeat it.
-
-In dev we deployed both stacks. The feedback email pipe is
-deployed, and only the 3 DynamoDB tables exist. Dev imports from the source mock, not from a real GitLab or Confluence,
-and both schedules are `DISABLED`. A person starts each sync by hand.
-
-Answers take 1 path in dev, the Bedrock Converse call. Retrieval is hybrid, with no reranker. We proved in dev that a
-question, a guardrail block and an unknown session answer as designed, and that a follow-up answers in context with a
-citation. We also proved the daily counter, a stored follow-up, a new session after expiry, the daily cap, the Spend stop,
-the Content pause and a stale source record. One item is open: 1 follow-up that needs the earlier turn was refused by
-grounding, and the cause is not known.
-
-Dev also runs the REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe. In a dev test,
-6 thumbs-down reports gave 6 emails and an empty DLQ.
-
-The sync design runs on the source mock. Its 7 ingestion Lambdas (2 importers, 2 cleanup functions, acceptance, finalisation and the index consumer) are the TypeScript ingestion on Node.js 24, with 1 state
-file per project or space. Every scenario of the dev check passed on dev, except a live DynamoDB throttle in acceptance, which
-could not be forced. 1 run read a real public gitlab.com project (`pages/plain-html`, no token), and no sync has read a
-real Confluence.
-
-The alarm email is proven in dev, with the ops topic policy that lets CloudWatch alarms publish. Tagged spend in Cost
-Explorer is not yet proven in dev, although the `project` cost tag is active. The dev daily cap is 40 questions, the code
-default, and a plain redeploy keeps 40. The production cap is 125.
-
-| What | Exact name |
-|---|---|
-| Feedback email pipe, its dev test | `FeedbackNotify` ([D-270](../decision-log.md#d-270)) |
-| The 3 DynamoDB tables, the proven checks | [D-268](../decision-log.md#d-268) |
-| Source mock settings | context `sourceMock=true`, `gitlabProjects=meridian/handbook`, `confluenceSpaces=ENG` |
-| Converse as the only answer path | [D-203](../decision-log.md#d-203) |
-| Hybrid retrieval | [D-235](../decision-log.md#d-235) |
-| Follow-up in context with a citation | [D-205](../decision-log.md#d-205) |
-| ImportSource and IndexSource design | [D-265](../decision-log.md#d-265) |
-| State file per project or space | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
-| Dev check result, alarm email, ops topic policy | [D-285](../decision-log.md#d-285) |
-| Daily cap default | `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` |
-| Production cap | `deployment/production.json` |
-
+**Status.** The current status is in [Status](#status), after the 3 paths.
 
 ## The 2 parts
 
@@ -108,21 +66,6 @@ flowchart TD
 | Answering | Answer path | Gives 1 outcome per question: an answer or a Refusal. | `src/modules/router/router.ts` |
 | Answering | API and chat UI | The `/query` API writes the audit record and the response. The chat widget in Backstage draws the answer. | `src/modules/serving/handler.ts`, `frontend/` |
 | Both | Controls | Alarms, budgets, Spend stop, Evaluation, audit, source configuration. | `infra/constructs/` |
-
-## Stacks
-
-The CDK app builds every stack, and every stack deploys to eu-west-1.
-
-| Stack | Owns | Entry point |
-|---|---|---|
-| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas | `infra/ingestion-stack.ts` |
-| `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
-| `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/web-stack.ts` |
-
-The answering stack depends on the ingestion stack in 1 direction only. There is no chat UI stack. The chat
-runs only inside Backstage. Section 3.3 and section 5 of [architecture.md](architecture.md) list every resource.
-
-The CDK entry point is `infra/app.ts` `buildApp`.
 
 ## The 3 paths
 
@@ -233,6 +176,66 @@ The ops path tells the Owner when something breaks, and it stops spend at the mo
 For more, read [RUNBOOK.md](../RUNBOOK.md), [failure-modes.md](failure-modes.md),
 [architecture.md, CloudWatch alarms](architecture.md#cloudwatch-alarms) and section 7 of [diagrams.md](diagrams.md).
 
+## Status
+
+The 2 stacks run in the dev account (see [Where it runs](#where-it-runs)). Production is not deployed, and the GitLab CI pipeline has not run. The production settings file still holds placeholder values.
+
+## Where it runs
+
+This is the only dev status block. Other pages link here and do not repeat it.
+
+In dev we deployed both stacks. The feedback email pipe is
+deployed, and only the 3 DynamoDB tables exist. Dev imports from the source mock, not from a real GitLab or Confluence,
+and both schedules are `DISABLED`. A person starts each sync by hand.
+
+Answers take 1 path in dev, the Bedrock Converse call. Retrieval is hybrid, with no reranker. We proved in dev that a
+question, a guardrail block and an unknown session answer as designed, and that a follow-up answers in context with a
+citation. We also proved the daily counter, a stored follow-up, a new session after expiry, the daily cap, the Spend stop,
+the Content pause and a stale source record. One item is open: 1 follow-up that needs the earlier turn was refused by
+grounding, and the cause is not known.
+
+Dev also runs the REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe. In a dev test,
+6 thumbs-down reports gave 6 emails and an empty DLQ.
+
+The sync design runs on the source mock. Its 7 ingestion Lambdas (2 importers, 2 cleanup functions, acceptance, finalisation and the index consumer) are the TypeScript ingestion on Node.js 24, with 1 state
+file per project or space. Every scenario of the dev check passed on dev, except a live DynamoDB throttle in acceptance, which
+could not be forced. 1 run read a real public gitlab.com project (`pages/plain-html`, no token), and no sync has read a
+real Confluence.
+
+The alarm email is proven in dev, with the ops topic policy that lets CloudWatch alarms publish. Tagged spend in Cost
+Explorer is not yet proven in dev, although the `project` cost tag is active. The dev daily cap is 40 questions, the code
+default, and a plain redeploy keeps 40. The production cap is 125.
+
+| What | Exact name |
+|---|---|
+| Feedback email pipe, its dev test | `FeedbackNotify` ([D-270](../decision-log.md#d-270)) |
+| The 3 DynamoDB tables, the proven checks | [D-268](../decision-log.md#d-268) |
+| Source mock settings | context `sourceMock=true`, `gitlabProjects=meridian/handbook`, `confluenceSpaces=ENG` |
+| Converse as the only answer path | [D-203](../decision-log.md#d-203) |
+| Hybrid retrieval | [D-235](../decision-log.md#d-235) |
+| Follow-up in context with a citation | [D-205](../decision-log.md#d-205) |
+| ImportSource and IndexSource design | [D-265](../decision-log.md#d-265) |
+| State file per project or space | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
+| Dev check result, alarm email, ops topic policy | [D-285](../decision-log.md#d-285) |
+| Daily cap default | `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` |
+| Production cap | `deployment/production.json` |
+
+
+## Stacks
+
+The CDK app builds every stack, and every stack deploys to eu-west-1.
+
+| Stack | Owns | Entry point |
+|---|---|---|
+| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas | `infra/ingestion-stack.ts` |
+| `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
+| `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/web-stack.ts` |
+
+The answering stack depends on the ingestion stack in 1 direction only. There is no chat UI stack. The chat
+runs only inside Backstage. Section 3.3 and section 5 of [architecture.md](architecture.md) list every resource.
+
+The CDK entry point is `infra/app.ts` `buildApp`.
+
 ## Design choices
 
 | Concern | Current design | Why |
@@ -290,6 +293,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 |---|---|
 | See the flows step by step and what every file does, in 1 interactive page | [repo-explorer.html](repo-explorer.html) (open it in a browser) |
 | Follow 1 question through the code | [code-tour.md](code-tour.md) |
+| See 1 sample page and 1 sample question go end to end | [Code tour, worked example](code-tour.md#worked-example-from-a-sample-document-to-a-cited-answer) |
 | Find the file for a change, or understand the sync | [architecture.md](architecture.md) |
 | See every diagram | [diagrams.md](diagrams.md) |
 | Name things correctly | [Glossary](../glossary.md) |

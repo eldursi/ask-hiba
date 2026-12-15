@@ -114,7 +114,7 @@ The value that names 1 real version of 1 document, also called the change token:
 _Avoid_: etag (the ETag is the S3 object's own value), revision number
 
 **Removal marker**:
-A marker for a document that the Source no longer lists. Old vectors can remain until a successful indexing job.
+The name for the deletion of a document's S3 object and metadata file by the scope run, when the Source no longer lists the document. No marker object exists. Old indexed passages can still appear in answers until a Knowledge Base ingestion job of that source ends `COMPLETE`.
 For urgent removal, use the Content pause procedure in `docs/RUNBOOK.md`.
 _Avoid_: tombstone, soft delete, deletion flag
 
