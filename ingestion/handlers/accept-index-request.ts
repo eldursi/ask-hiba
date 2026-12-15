@@ -5,7 +5,7 @@
 // indexing request and moves the import's ownership record to the IndexSource execution. `execution` is the
 // Step Functions context object `$$.Execution` (`Id`, `Name`, `StartTime`).
 //
-// A transient AWS error leaves the handler as `TransientAwsError`, which CONTROL_RETRY retries (R1).
+// A transient AWS error leaves the handler as `TransientAwsError`, which CONTROL_RETRY retries.
 import { bedrockAgentClient, dynamoDocumentClient, stepFunctionsClient } from '../aws/clients.js';
 import { bedrockHasActiveJob, executionStatus } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';

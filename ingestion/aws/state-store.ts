@@ -1,6 +1,6 @@
 // The scope state file in the corpus bucket: `ingestion-state/<source>/<encodeURIComponent(scope)>.json`, outside
-// every indexed prefix (spec 2.2). Every write is `If-Match` on the ETag of the previous write, or
-// `If-None-Match: *` for the first, so 2 writers cannot both win (spec 2.8). The loser gets `StateConflict`.
+// every indexed prefix. Every write is `If-Match` on the ETag of the previous write, or
+// `If-None-Match: *` for the first, so 2 writers cannot both win. The loser gets `StateConflict`.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { STATE_ROOT } from '../../contracts/runtime-constants.js';
 import type { StateStorePort, StoredState } from '../core/scope-run.js';
@@ -65,7 +65,7 @@ export class StateStore implements StateStorePort {
   }
 
   /**
-   * Delete the state file if it still has this ETag (the cleanup's last step, DR-12). `false` when S3 refused
+   * Delete the state file if it still has this ETag (the cleanup's last step). `false` when S3 refused
    * the condition (412, 409, or the file is gone); any other error is thrown.
    */
   async deleteIfMatch(source: string, scope: string, etag: string): Promise<boolean> {

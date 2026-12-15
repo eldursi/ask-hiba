@@ -498,6 +498,6 @@ The system has **no OpenSearch Serverless**, **no Aurora/pgvector**, **no
 Pinecone/Neptune/RDS vector store** and **no reranking model by default** (the answer
 path calls Bedrock Rerank only when `rerankerModelArn` is set). It has **no Cognito or SSO on `/query`** and no IP
 allowlist (ADR-0019). It has **no WAF** and **no KMS CMK by default**
-(S3-managed encryption; a CMK for the audit log is ticket 66). The opt-in invocation logging
+(S3-managed encryption; a CMK for the audit log is planned). The opt-in invocation logging
 (context `invocationLogging=on`) creates 1 KMS key for its log group. **No
 VPC/PrivateLink**.

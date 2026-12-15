@@ -61,7 +61,7 @@ A third source needs all of these, in 1 change:
    in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`).
    2 places outside `SYNC_SOURCES` still name the sources: the allowlist file name in
    `../infra/constructs/cleanup-source-construct.ts`, and the source folders that `../infra/constructs/index-source-construct.ts`
-   leaves out of the index Lambda assets. The cleanup knows no cursor shape (RQ-109).
+   leaves out of the index Lambda assets. The cleanup knows no cursor shape.
 6. Extended tests: `../tests/architecture/sync-alarms`, `sync-cadence`, `sync-machines` and `alarm-names`
    (+5 alarms per source: `<Source>ImportErrorsAlarm`, `DurationAlarm`, `HeldBackAlarm`, `StaleProjectAlarm` and
    `IndexSourceSourceFreshnessAlarm<source>`), `../tests/index-source-construct.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
@@ -90,8 +90,6 @@ A third source needs all of these, in 1 change:
   `live-test/<uuid>/` (a prefix no KB data source indexes); `lock.live.test.ts` needs `RAG_LIVE_TABLE`. Each file header gives its command.
 
 ## Gotchas
-- Labels in comments: I1 = write only on real change; F3 = an incomplete run withholds the last complete sync;
-  F4 = lock before the first write.
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format
   version number: a strict parser fails closed on any other shape. To reset 1 scope, follow the "Reset 1 scope" section of `../docs/RUNBOOK.md`.
 - The project and space lists are bundled JSON files, not env vars: Lambda env vars hold 4 KB in total (D-121).

@@ -1,7 +1,7 @@
 // Twin of test_finalise_index.py. D-265 finalisation: every final indexing outcome goes through `finalise`
 // (plan section 2), the commit stays atomic and idempotent, and a metric failure never invalidates a committed
 // result (section 4). Ownership records are written by the real writers: `acquireImport` then `takeOver`.
-// Added: the handler body (R1) and the start-error list.
+// Added: the handler body and the start-error list.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
@@ -234,7 +234,7 @@ describe('TestCommit', () => {
   });
 });
 
-// Added (R1): the handler body over fakes. The environment names are the ones the construct sets.
+// Added: the handler body over fakes. The environment names are the ones the construct sets.
 const ENV = {
   DATA_SOURCES: JSON.stringify({ gitlab: 'DSGITLAB01' }), SYSTEM_STATE_TABLE_NAME: 'control', KNOWLEDGE_BASE_ID: 'KB1',
   METRIC_NAMESPACE: METRIC.namespace, METRIC_NAME: METRIC.name,

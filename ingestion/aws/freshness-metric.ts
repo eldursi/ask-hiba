@@ -11,7 +11,7 @@ export async function publishFreshness(cloudwatch: SendClient, namespace: string
       MetricData: [{ MetricName: name, Dimensions: [{ Name: 'Source', Value: source }], Value: 1, Unit: 'Count' }],
     }));
   } catch (error) {
-    // The literal term RAG_SYNC_METRIC_FAILED stays in the line for the log metric filter (R10).
+    // The literal term RAG_SYNC_METRIC_FAILED stays in the line for the log metric filter.
     console.error(`RAG_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`, error);
     return false;
   }

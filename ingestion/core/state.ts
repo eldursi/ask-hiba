@@ -1,4 +1,4 @@
-// The scope state file (spec 2.2): types, empty state, strict parser, serialiser and the key rules.
+// The scope state file: types, empty state, strict parser, serialiser and the key rules.
 // Pure: no I/O.
 import { STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { StateCorruptError } from './errors.js';
@@ -27,7 +27,7 @@ export interface ConfluencePagesListing {
   readonly stage: 'listing'; readonly kind: ListingKind; readonly target: ConfluenceCursor
   readonly phase: 'pages'; readonly next: string | null; readonly found: readonly FoundPage[]
 }
-/** The label phase: `labelIds` are the ids of the `deprecated` labels found so far (every prefix counts, D3). */
+/** The label phase: `labelIds` are the ids of the `deprecated` labels found so far (every prefix counts). */
 export interface ConfluenceLabelListing {
   readonly stage: 'listing'; readonly kind: ListingKind; readonly target: ConfluenceCursor
   readonly phase: 'label'; readonly next: string | null; readonly found: readonly FoundPage[]; readonly labelIds: readonly string[]
@@ -40,7 +40,7 @@ export interface ConfluenceLabelPagesListing {
 }
 export type ListingStage = GitlabTreeListing | ConfluencePagesListing | ConfluenceLabelListing | ConfluenceLabelPagesListing;
 export interface GitlabRef { readonly key: string; readonly path: string; readonly v: string | null }
-/** `title` is the listed title: the fallback when a page read has none (D7). */
+/** `title` is the listed title: the fallback when a page read has none. */
 export interface ConfluenceRef { readonly key: string; readonly pageId: string; readonly title: string; readonly v: string | null }
 export interface FetchingStage {
   readonly stage: 'fetching'; readonly kind: ListingKind; readonly target: Cursor
@@ -132,7 +132,7 @@ function text(v: unknown, at: string): string {
   return v as string;
 }
 
-/** A version identity (DR-13): a blob id, a Confluence token or `commit:<sha>`. Never empty. */
+/** A version identity: a blob id, a Confluence token or `commit:<sha>`. Never empty. */
 function version(v: unknown, at: string): void {
   if (text(v, at) === 'commit:') bad(at, 'is a commit: value with no sha');
 }
@@ -258,7 +258,7 @@ function listingStage(source: SourceName, v: Obj, at: string): void {
   }
 }
 
-/** A planned listing: the refs still to fetch. Only a pending ref may have an unknown `v` (DR-13). */
+/** A planned listing: the refs still to fetch. Only a pending ref may have an unknown `v`. */
 function fetchingStage(source: SourceName, v: unknown, at: string): void {
   const o = exact(v, at, ['stage', 'kind', 'target', 'pending']);
   listingKind(o.kind, `${at}.kind`);
@@ -284,7 +284,7 @@ function savedListing(source: SourceName, v: unknown, at: string): void {
 }
 
 /**
- * Parse the state file of 1 scope. Strict (DR-7, no format version): any other shape, an unknown or missing
+ * Parse the state file of 1 scope. Strict (no format version): any other shape, an unknown or missing
  * field, a wrong type, a `source` or `scope` that differs from the arguments, an empty version identity or a
  * key outside the scope prefix throws `StateCorruptError`. The run never treats such a file as empty, because
  * it would forget what to remove. The message names the field, never document text.

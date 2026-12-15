@@ -1,4 +1,4 @@
-// ASL simulator (design 69 v5.3, slice 69a): a small interpreter for a synthesized Step
+// ASL simulator: a small interpreter for a synthesized Step
 // Functions definition. It follows Next, Choice, Retry and Catch, runs inline Map items and Parallel
 // branches in order, and calls a test handler for every Task, so a test asserts the path an
 // execution takes and the payloads it sends, not only which states exist.

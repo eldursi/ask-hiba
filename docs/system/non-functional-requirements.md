@@ -110,7 +110,7 @@ Where it lives:
 |---|---|---|
 | NFR-FRESH-01 | `indexWarnAfterHours`; `infra/constructs/sync-timing.ts`, `import-source-construct.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
 | NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/tests/source-lock.test.ts`, `ingestion/tests/scheduled-ownership.test.ts`, `ingestion/tests/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
-| NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); RD-5, D-276 | `tests/architecture/source-record.architecture.test.ts` |
+| NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
 | NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
 | NFR-FRESH-03 | Not built | [Domain model](../04_domain_model.md) (I1 commentary) |
 | NFR-FRESH-06 | `ingestion/core/metadata.ts`, `answer-policy.ts`, `src/chat/types.ts` in the plugin | The `modifiedAt` field in the wire type |
@@ -231,7 +231,7 @@ Where it lives:
 | NFR-COST-05 | `dynamo-cost-guard.ts` | ADR-0005, ADR-0007, `AGENTS.md` rule 6 |
 | NFR-COST-06 | `ingestion/core/plan.ts` | `ingestion/tests/plan.test.ts` |
 | NFR-COST-09 | Not measured | None |
-| NFR-COST-10 | Ticket 63 (the cost tag in the company account), ticket 02 (verify tagged model spend) | ADR-0011 |
+| NFR-COST-10 | Activate the cost tag in the company account; verify tagged model spend | ADR-0011 |
 | NFR-COST-11 | `CfnAnomalySubscription` and `dailyBudgetUsd` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.ts` | `tests/architecture/cost-controls.architecture.test.ts`, `tests/budget-watcher.test.ts`; ADR-0007 (Budgets update times), ADR-0018 (tag delay) |
 
 ---
@@ -312,7 +312,7 @@ Where it lives:
 | NFR-SEC-06 | Not built | `GLOSSARY.md`, ADR-0005, ADR-0010 |
 | NFR-SEC-07 | `GitlabToken` and `ConfluenceToken` in `infra/ingestion-stack.ts`; `src/implementations/secrets/extension-secret.ts` for the shared secret; `docs/13_connecting_data_sources.md` | `tests/no-committed-credentials.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
 | NFR-SEC-08 | `infra/ingestion-stack.ts`, `infra/constructs/static-site-construct.ts` | `tests/architecture/wiring.architecture.test.ts` ("creates a private, encrypted corpus bucket") |
-| NFR-SEC-09 | Not built | Ticket 66 (a KMS key for `/rag/audit-retrieval`) |
+| NFR-SEC-09 | Not built | A KMS key for `/rag/audit-retrieval` (planned) |
 | NFR-SEC-10 | Not built | ADR-0019; no ticket |
 | NFR-SEC-11 | `infra/constructs/query-api-construct.ts`; Pipe role `FeedbackNotify/PipeRole`; deploy role `cdk-hnb659fds-cfn-exec-role-<account>-eu-west-1` | `tests/architecture/query-api-iam.architecture.test.ts`; `ListAttachedRolePolicies` read live in dev |
 | NFR-SEC-12 | `src/implementations/serving/lambda-handler.ts` | `lambda-handler.test.ts` |
@@ -418,7 +418,7 @@ Where it lives:
 | NFR-OPS-02 | `buildApp` in `infra/app.ts` | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` |
 | NFR-OPS-03 | `infra/retrieval-stack.ts` | `README.md` (Deploy), [dev deploy guide](../deploy-dev-from-a-laptop.md) |
 | NFR-OPS-04 | `src/compose.ts`, `query-api-construct.ts`; `AGENTS.md` rule 2 | `src/compose.test.ts` |
-| NFR-OPS-05 | [D-45](../decision-log.md#d-45), [D-52](../decision-log.md#d-52); `MODEL_PROFILE_ID` in `scripts/deploy-dev.sh` | Open, owner: choose the production model (ticket 14) |
+| NFR-OPS-05 | [D-45](../decision-log.md#d-45), [D-52](../decision-log.md#d-52); `MODEL_PROFILE_ID` in `scripts/deploy-dev.sh` | Open, owner: choose the production model |
 | NFR-OPS-06 | `deployment:review`, `deployment:production` in `.gitlab-ci.yml`; `AGENTS.md` ("Deploying") | `tests/production-deploy-guard.test.ts`, `tests/block-non-dev-deploy-hook.test.ts` |
 | NFR-OPS-07 | `docs/RUNBOOK.md` "Spend stop" | None |
 | NFR-OPS-09 | `docs/RUNBOOK.md` "Known operational caveats"; [D-22](../decision-log.md#d-22) | D-22 |

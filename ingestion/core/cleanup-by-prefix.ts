@@ -1,12 +1,12 @@
-// Cleanup by prefix (spec 2.9; RD-7; DR-9, DR-12): remove the scopes that left the allowlist. Core code: no
-// AWS SDK, no env, no source module, no cursor shape (RQ-109). S3 is reached only through the 2 ports.
+// Cleanup by prefix: remove the scopes that left the allowlist. Core code: no
+// AWS SDK, no env, no source module, no cursor shape. S3 is reached only through the 2 ports.
 //
 // Per call:
-// 1. An empty allowlist stops the call before any list (RQ-2).
+// 1. An empty allowlist stops the call before any list.
 // 2. The removed scopes are the state files of this source whose scope is not in the allowlist. A state key
 //    that no scope writes is logged and left alone.
 // 3. A removed scope that overlaps a configured one (either is a `/`-prefix of the other) refuses the whole
-//    call with `CleanupUnsafe` before anything is written (DR-9).
+//    call with `CleanupUnsafe` before anything is written.
 // 4. Per removed scope: open its state file as invocation `cleanup:<import owner>` (`openScope`). A live lease
 //    of anyone else defers the scope. Else take or renew the lease (`takeLease`, a conditional state write),
 //    so the next cleanup call of the same import resumes it and a late importer fails with `ScopeOwned`.
@@ -72,7 +72,7 @@ export interface CleanupResult {
 const within = (a: string, b: string): boolean => a === b || b.startsWith(`${a}/`);
 
 export async function cleanupByPrefix(deps: CleanupDeps): Promise<CleanupResult> {
-  if (deps.allowlist.length === 0) throw new ConfigError(`${deps.source} cleanup has an empty allowlist: no list, no cleanup (RQ-2)`);
+  if (deps.allowlist.length === 0) throw new ConfigError(`${deps.source} cleanup has an empty allowlist: no list, no cleanup`);
   const allowed = new Set(deps.allowlist);
   const removed: string[] = [];
   for await (const file of deps.states.listStateFiles(deps.source)) {

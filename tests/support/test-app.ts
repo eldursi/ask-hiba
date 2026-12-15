@@ -1,5 +1,5 @@
 // The 1 way a test makes a CDK `App`. An `App` without an `outdir` synthesizes into a new
-// `os.tmpdir()/cdk.outXXXXXX` folder (about 44 MB) that nothing removes (ticket 82). Each call
+// `os.tmpdir()/cdk.outXXXXXX` folder (about 44 MB) that nothing removes. Each call
 // here gets its own folder, so parallel vitest workers never share one, and the folders go when the
 // test file ends. `tests/test-app-outdir.test.ts` fails on an App without an outdir anywhere in tests/.
 import { mkdtempSync, rmSync } from 'node:fs';

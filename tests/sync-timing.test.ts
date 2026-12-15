@@ -62,7 +62,7 @@ describe('sync timing', () => {
     expect(CONTROL_RETRY.errors).not.toContain('States.ALL');
   });
 
-  // R1 (ADR-0025): the acceptance and finalisation Lambdas throw `TransientAwsError` for a throttled or failed AWS
+  // ADR-0025: the acceptance and finalisation Lambdas throw `TransientAwsError` for a throttled or failed AWS
   // call; SDK v3 has no `ClientError`, so that name would retry nothing.
   it('CONTROL_RETRY retries the named transient error of the TypeScript handlers, not the retired ClientError', () => {
     expect(TRANSIENT_ERROR_NAME).toBe('TransientAwsError');
@@ -87,7 +87,7 @@ describe('sync timing', () => {
     expect(HEALTHY_RUN_HOURS).toBe(4);
   });
 
-  it('ImportSource settings: defaults per source, context overrides, concurrency at most 40 (spec 3.4, 5)', () => {
+  it('ImportSource settings: defaults per source, context overrides, concurrency at most 40', () => {
     expect(sourceImportSettings(undefined, 'gitlab')).toEqual(SOURCE_IMPORT_DEFAULTS.gitlab);
     expect(sourceImportSettings({ confluence: { concurrency: 5 } }, 'confluence').concurrency).toBe(5);
     expect(() => sourceImportSettings({ gitlab: { concurrency: 41 } }, 'gitlab')).toThrow(/application cap 40/);

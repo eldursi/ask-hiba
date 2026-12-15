@@ -13,20 +13,20 @@ To build a row, follow `AGENTS.md`, "Workflow for a ticket".
 | OD3 | A stale sync answers and warns; it never refuses every question. | [D-75](../decision-log.md#d-75). |
 | OD4 | Models are configuration. | [D-45](../decision-log.md#d-45). |
 | OD5 | Cost is very important. | Cost-reducing options win ties. |
-| OD6 | Prefer AWS managed services where OD1 allows. | Shapes R14. |
-| OD7 | Stay on Knowledge Base + S3 Vectors because it is cheaper. | R14 measures retrieval levers instead of a new engine. |
+| OD6 | Prefer AWS managed services where OD1 allows. | Shaped the retrieval accuracy work. |
+| OD7 | Stay on Knowledge Base + S3 Vectors because it is cheaper. | Retrieval levers are measured instead of a new engine. |
 | OD8 | Batch updates are enough (twice a day, D-137); no webhooks. GitLab is gitlab.com. | Change-only polling. |
-| OD9 | Simplicity: remove anything without a user or without measured value. | R26. |
+| OD9 | Simplicity: remove anything without a user or without measured value. | Shaped the simplification of 2026-11-18. |
 
 ## Open rows
 
-Order: R27 (ticket 00f) last.
+Order: R27 last.
 
-| ID | Change | Done when | Ticket |
-|---|---|---|---|
-| R1 (proof) | Model spend carries the `project=rag-system` tag. The tagged profile is built ([D-107](../decision-log.md#d-107)); only the bill evidence is open. | Cost Explorer shows Bedrock spend under `project=rag-system` after a dev query. | 02 |
-| R27 (00f) | A verified dev deploy in a new account from a fresh clone. | Fresh clone, toolchain check PASS, pre-deploy checks PASS, dev deploy, documented quick check result. | 00f |
+| ID | Change | Done when |
+|---|---|---|
+| R1 (proof) | Model spend carries the `project=rag-system` tag. The tagged profile is built ([D-107](../decision-log.md#d-107)); only the bill evidence is open. | Cost Explorer shows Bedrock spend under `project=rag-system` after a dev query. |
+| R27 | A verified dev deploy in a new account from a fresh clone. | Fresh clone, toolchain check PASS, pre-deploy checks PASS, dev deploy, documented quick check result. |
 
 ## Open questions (owner)
 - How many GitLab projects, Confluence spaces and documents? (gitlab.com allows 2,000 requests a minute per user.)
-- Is the `project` cost tag active in the company account? It is active in dev. (ticket 63)
+- Is the `project` cost tag active in the company account? It is active in dev.

@@ -1,5 +1,5 @@
 // Twin of test_content.py. GitLab content: normalization, front matter, identifiers, keys and the
-// metadata file (I1). Also `titleFor` and `inScope`, from gitlab_client.py.
+// metadata file. Also `titleFor` and `inScope`, from gitlab_client.py.
 import { describe, expect, it } from 'vitest';
 import { contentSha, pyStrip, pyStripEnd } from '../core/formats.js';
 import { metadataKey } from '../core/state.js';
@@ -175,10 +175,10 @@ describe('whitespace rules', () => {
   });
 });
 
-// Ticket 23, item 1: the trailing strip runs in linear time. An end-anchored regex such as `[ws]+$` tries every start in a
+// The trailing strip runs in linear time. An end-anchored regex such as `[ws]+$` tries every start in a
 // long run inside a line, so 1 line `'a' + 80,000 spaces + 'b'` took seconds. The leading `a` keeps the leading strip from
 // removing the run first.
-describe('Linear-time trailing strip (ticket 23, item 1)', () => {
+describe('Linear-time trailing strip', () => {
   const inputs = { spaces: `a${' '.repeat(1_000_000)}b`, newlines: `a${'\n'.repeat(1_000_000)}b` };
   const elapsedMs = (run: () => unknown): number => {
     const start = performance.now();

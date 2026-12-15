@@ -1,4 +1,4 @@
-// GitLabHttpSource over the GitLab REST API (v4, `read_api`) on the built-in `fetch` (ADR-0014, R5, R7).
+// GitLabHttpSource over the GitLab REST API (v4, `read_api`) on the built-in `fetch` (ADR-0014).
 //
 // The importer reads only allowlisted projects and their Markdown files. Requests: `head` reads the project
 // (its `default_branch`) and that branch (its HEAD commit), 2 calls, all an unchanged project costs.
@@ -126,7 +126,7 @@ export class GitLabHttpSource implements PagedGitLabSource {
 
   /**
    * 1 page of the tree at the fixed commit `head.sha`, and the next page ("" when done). The tree of a commit
-   * never changes, so a page number saved in a listing continuation resumes it exactly (spec 3.1).
+   * never changes, so a page number saved in a listing continuation resumes it exactly.
    */
   async listTreePage(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]> {
     try {
@@ -187,7 +187,7 @@ export class GitLabHttpSource implements PagedGitLabSource {
       return null;
     }
     const blobId = String(payload.blob_id || file.blobId);
-    // A body of any size is read (RD-8); a body that is not UTF-8 is held back.
+    // A body of any size is read; a body that is not UTF-8 is held back.
     let raw: string;
     try {
       raw = UTF8.decode(data);

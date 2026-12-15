@@ -86,7 +86,7 @@ Where it lives:
 - D-235: no A/B script is kept.
 - ADR-0017: the accepted risk.
 - `DEPLOYER.md` section 5, check 8: the Deployer step.
-- [D-288](../decision-log.md#d-288) and [D-289](../decision-log.md#d-289): tickets 14 and 21 closed without a model or reranker measurement, so the comparison stays unmeasured.
+- [D-288](../decision-log.md#d-288) and [D-289](../decision-log.md#d-289): the model-choice and reranker-measurement tasks closed without a measurement, so the comparison stays unmeasured.
 
 ## The cost model
 
@@ -257,9 +257,9 @@ What is still missing:
 
 | Gap | Detail | Next step |
 |---|---|---|
-| **Anonymous Users can spend the cap** | In mode `none` ([access](system-map.md#read-this-first-access-and-status)), any caller can use the org-wide cap. Mode `secret-header` is the control (ADR-0020). | Ticket 55 (caller fairness) |
-| **Rejected requests still cost a little** | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Ticket 55 (caller fairness) |
-| **Tagged spend shown in dev, not yet in production** | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. In dev the tag is `Active`, and Cost Explorer shows `project$rag-system` 1.22 USD for 1 calendar month and 0.13 USD for the next 2 days (live dev: `ListCostAllocationTags`, `GetCostAndUsage`). | Ticket 02; check the company account after its first month `[VERIFY: needs the company account]` |
+| **Anonymous Users can spend the cap** | In mode `none` ([access](system-map.md#read-this-first-access-and-status)), any caller can use the org-wide cap. Mode `secret-header` is the control (ADR-0020). | Caller fairness is open work |
+| **Rejected requests still cost a little** | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Caller fairness is open work |
+| **Tagged spend shown in dev, not yet in production** | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. In dev the tag is `Active`, and Cost Explorer shows `project$rag-system` 1.22 USD for 1 calendar month and 0.13 USD for the next 2 days (live dev: `ListCostAllocationTags`, `GetCostAndUsage`). | Verify tagged model spend; check the company account after its first month `[VERIFY: needs the company account]` |
 | **Budget data lags** | Billing data arrives hours late, so a budget alert fires after the money is spent. The Daily question cap is the real-time limit. | INFERRED |
 | **The sync is not capped** | The budget and the Spend stop close `/query` only. They do not stop import or indexing, so a large first sync still runs. | none |
 

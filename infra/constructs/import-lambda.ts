@@ -36,7 +36,7 @@ export interface IngestionFunctionProps
 
 // 1 Node.js 24 function: esbuild bundles the entry with the AWS SDK (`externalModules: []`, so the code runs
 // with the SDK version this repository tests), and `keepNames` keeps class names such as `LockLost` and
-// `TransientAwsError` in the bundle (R6: Step Functions retries and the ops email read the error name).
+// `TransientAwsError` in the bundle (Step Functions retries and the ops email read the error name).
 // The files go to a temp folder first and `afterBundling` copies them, so a long list never sits in a
 // shell command. CDK bundles inside the constructor below, so the folder is dead right after it.
 export function ingestionFunction(scope: Construct, id: string, props: IngestionFunctionProps): NodejsFunction {
@@ -66,7 +66,7 @@ export function ingestionFunction(scope: Construct, id: string, props: Ingestion
 }
 
 export interface ImportLambdaProps {
-  // Reserved concurrency: the source's `concurrency` setting, a cost cap only (spec 3.5). Default 1.
+  // Reserved concurrency: the source's `concurrency` setting, a cost cap only. Default 1.
   readonly reservedConcurrency?: number;
   // The construct ID of the function; it fixes the logical IDs of the function and its log group.
   readonly fnId: string;

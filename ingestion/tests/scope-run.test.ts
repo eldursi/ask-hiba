@@ -1,7 +1,6 @@
-// Ticket 07: scope run A, ownership and state writes (spec 2.3 steps 1 to 6, 2.8; DR-2, DR-8, DR-11).
-// RQ-56 (1 writer per scope), RQ-57 (lease and in-flight keys in the state file), RQ-70 importer side and
-// RQ-75 (the owner check before every write). The state port is the real `StateStore` over the fake S3 of
-// ticket 04, so every state write carries the real `If-Match` or `If-None-Match` condition.
+// Scope run A, ownership and state writes.
+// Covers: 1 writer per scope, lease and in-flight keys in the state file, and the owner check before every write. The state port is the real `StateStore` over the fake S3,
+// so every state write carries the real `If-Match` or `If-None-Match` condition.
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
 import { StateStore } from '../aws/state-store.js';
@@ -47,7 +46,7 @@ class Recorded implements StateStorePort {
   }
 }
 
-/** A source adapter that answers `list` with a script; `read` belongs to ticket 08. */
+/** A source adapter that answers `list` with a script; `read` is not used here. */
 class FakeAdapter implements ScopeAdapter {
   readonly lists: { state: ScopeState; resume: ListingStage | null }[] = [];
   constructor(private readonly answer: (state: ScopeState, resume: ListingStage | null) => ListOutcome | Promise<ListOutcome>) {}
@@ -55,7 +54,7 @@ class FakeAdapter implements ScopeAdapter {
     this.lists.push({ state, resume });
     return this.answer(state, resume);
   }
-  async read(): Promise<never> { throw new Error('read belongs to ticket 08'); }
+  async read(): Promise<never> { throw new Error('read is not used here'); }
   retryRef(key: string): Ref { return ref(key); }
 }
 
@@ -94,7 +93,7 @@ const resultOf = (started: Started) => {
 };
 const lease = (invocation: string, expiresAt: string) => ({ invocation, expiresAt });
 
-describe('the fast path: an unchanged scope costs 1 state read and 0 writes (DR-2, RQ-13)', () => {
+describe('the fast path: an unchanged scope costs 1 state read and 0 writes', () => {
   it('GitLab form: the head equals the cursor, nothing pending: complete, 0 writes', async () => {
     const s3 = new FakeS3();
     seed(s3, state());
@@ -147,7 +146,7 @@ describe('openScope: read the state with its ETag', () => {
   });
 });
 
-describe('the lease (RQ-56, RQ-57, DR-2)', () => {
+describe('the lease', () => {
   it('a live lease of another invocation is ScopeOwned: no listing, no write', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ lease: lease('call-other', '2026-12-03T03:00:01Z') }));
@@ -223,7 +222,7 @@ describe('the lease (RQ-56, RQ-57, DR-2)', () => {
   });
 });
 
-describe('the ETag chain fences a scope (spec 2.8)', () => {
+describe('the ETag chain fences a scope', () => {
   it('an old invocation that writes after a takeover fails with ScopeOwned and writes nothing else', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ inFlight: ['a.md'] }));
@@ -311,7 +310,7 @@ describe('the ETag chain fences a scope (spec 2.8)', () => {
     expect(stored(s3)).toMatchObject({ lease: null, inFlight: ['a.md'] });
   });
 
-  it('saveState before takeLease is refused: the lease comes before the first state write (DR-2)', async () => {
+  it('saveState before takeLease is refused: the lease comes before the first state write', async () => {
     const s3 = new FakeS3();
     const c = call(s3, () => moved);
     const file = await openScope(c.deps, SCOPE);
@@ -320,7 +319,7 @@ describe('the ETag chain fences a scope (spec 2.8)', () => {
   });
 });
 
-describe('the source lock is checked before every state write (RQ-70 importer side, RQ-75)', () => {
+describe('the source lock is checked before every state write (importer side)', () => {
   it('assertOwner throwing LockLost at the start stops the call before it reads or writes', async () => {
     const s3 = new FakeS3();
     seed(s3, state());
@@ -349,7 +348,7 @@ describe('the source lock is checked before every state write (RQ-70 importer si
   });
 });
 
-describe('listing outcomes (spec 2.3 step 6)', () => {
+describe('listing outcomes', () => {
   it('a pause saves the listing and clears the lease (more); the next call resumes it', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ docs: { 'a.md': doc('blob-a'), 'b.md': doc('blob-b') } }));
@@ -415,7 +414,7 @@ describe('listing outcomes (spec 2.3 step 6)', () => {
   });
 });
 
-describe('recovery in the lease write (DR-11, spec 2.7)', () => {
+describe('recovery in the lease write', () => {
   it('the lease write moves inFlight to refetch, logs RAG_INGEST_RECOVERED, and comes before the listing', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ refetch: ['z.md'], inFlight: ['a.md', 'b.md', 'z.md'] }));
@@ -435,7 +434,7 @@ describe('recovery in the lease write (DR-11, spec 2.7)', () => {
   });
 });
 
-describe('work for ticket 08: the lease is held and the listing is reused', () => {
+describe('the lease is held and the listing is reused', () => {
   it('Confluence form: the listing comes first, then the lease; the same listing is planned (no second listing)', async () => {
     const s3 = new FakeS3();
     const heldBack = { 'r.md': { v: 'commit:c', reason: 'unread-3-runs' as const, at: '2026-12-01T03:00:00Z', run: 'import#old' } };
@@ -460,7 +459,7 @@ describe('work for ticket 08: the lease is held and the listing is reused', () =
     const started = await run(call(s3, () => unchanged));
     if (!('work' in started)) throw new Error('expected work');
     expect(started.work).toEqual({ kind: 'delta', target: CURSOR, removals: [], pending: [ref('r.md')] });
-    expect(started.planned.unreadable).toBeNull(); // a finished listing clears unreadable (RQ-37)
+    expect(started.planned.unreadable).toBeNull(); // a finished listing clears unreadable
   });
 
   it('a call with in-flight keys and work takes the lease once, before the listing', async () => {

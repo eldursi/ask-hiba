@@ -20,7 +20,7 @@ import { useSpawnTimeout } from './support/spawn-timeout.js';
 useSpawnTimeout();
 
 const SCRIPT = fileURLToPath(new URL('../eval/run_live_eval.mjs', import.meta.url));
-// The set the CLI runs: the company set when it exists (ticket 88), so the stub answers its cases.
+// The set the CLI runs: the company set when it exists, so the stub answers its cases.
 const EVALUATION_SET = JSON.parse(
   readFileSync(evalSetFiles(fileURLToPath(new URL('../eval/', import.meta.url)), existsSync).evaluationSet, 'utf8'),
 ) as {
@@ -322,7 +322,7 @@ describe('shared helpers', () => {
   });
 });
 
-describe('live eval: the company set (ticket 88)', () => {
+describe('live eval: the company set', () => {
   it('runs the company set and pass marks when they exist, else the sample files', () => {
     const dir = mkdtempSync(join(tmpdir(), 'eval-'));
     try {

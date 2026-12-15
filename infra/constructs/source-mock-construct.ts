@@ -21,7 +21,7 @@ export class SourceMock extends Construct {
   readonly gitlabSecret: ISecret;
   readonly confluenceSecret: ISecret;
 
-  /** Spec 6 switches (dev only): `latencyMs` per answer (at most 20 s), `retryAfterSeconds` 429 windows. */
+  /** Scenario switches (dev only): `latencyMs` per answer (at most 20 s), `retryAfterSeconds` 429 windows. */
   constructor(scope: Construct, id: string, slowGitlab = false, switches: { latencyMs?: number; retryAfterSeconds?: number } = {}) {
     super(scope, id);
     const fn = new NodejsFunction(this, 'Fn', {

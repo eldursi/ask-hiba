@@ -258,7 +258,7 @@ describe('TestGitLabClientEdges', () => {
     expect(web).toMatchObject({ content: '', url: 'https://gitlab.example.com/team/repo/-/blob/main/a.md', title: 'a.md' });
   });
 
-  it('a body of any size is read (RD-8); only a body that is not UTF-8 is permanent', async () => {
+  it('a body of any size is read; only a body that is not UTF-8 is permanent', async () => {
     const big = Buffer.alloc(2 * 1024 * 1024, 0x61);
     const doc = await route({ '/files/': { content: big.toString('base64') } }).readFile(file);
     expect(doc!.content).toHaveLength(2 * 1024 * 1024);

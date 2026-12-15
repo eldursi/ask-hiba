@@ -1,4 +1,4 @@
-# RAG System
+# Ask the docs
 
 This site documents an internal question-answering system over the GitLab Markdown and Confluence pages configured for import. It runs on Amazon Bedrock in AWS `eu-west-1`.
 

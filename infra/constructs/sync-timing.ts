@@ -3,7 +3,7 @@
 // Tests: tests/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-// The error name the acceptance and finalisation Lambdas throw for a transient AWS failure (R1). 1 home: the
+// The error name the acceptance and finalisation Lambdas throw for a transient AWS failure. 1 home: the
 // handlers wrap with it and this list retries it. The file imports nothing, so synth loads no AWS SDK.
 import { TRANSIENT_ERROR_NAME } from '../../ingestion/aws/transient.js';
 
@@ -39,7 +39,7 @@ export const INDEX_LOCK = SYNC_TIMING.indexTimeout;
 /** A steady-state run is under 1 h. The freshness alarm window derives from this (section 6.3). */
 export const HEALTHY_RUN_HOURS = 4;
 
-// When each ImportSource schedule runs, UTC (design 69 D9). 2 runs a day: 1 missed run never ages the index past
+// When each ImportSource schedule runs, UTC. 2 runs a day: 1 missed run never ages the index past
 // 24 h. A run that finds its source owned skips that source. 12:00, not 15:00.
 export const SYNC_SCHEDULE_HOURS_UTC = [3, 12] as const;
 /** The EventBridge Scheduler expression of `SYNC_SCHEDULE_HOURS_UTC`. */
@@ -66,7 +66,7 @@ export const FRESHNESS_ALARM_EVALUATION_PERIODS = Math.ceil(
 export const FRESHNESS_ALARM_WINDOW_HOURS = FRESHNESS_ALARM_EVALUATION_PERIODS * FRESHNESS_ALARM_PERIOD.toHours();
 
 /**
- * The importer `Duration` alarm (D-266), the only early warning before a timeout (D5). A busy call stops at a
+ * The importer `Duration` alarm (D-266), the only early warning before a timeout. A busy call stops at a
  * checkpoint once `TIME_MARGIN_MS` (120 s, ingestion/core/scope-worker.ts) is left, so every busy call runs
  * to about 900 - 120 = 780 s. The alarm must sit above that point (or every busy call trips it) and below the
  * timeout: 840 s, 60 s before the timeout. tests/architecture/sync-alarms imports the TypeScript constant.
@@ -89,7 +89,7 @@ export const IMPORT_THROTTLE_RETRY: RetryProps = {
   errors: ['Lambda.TooManyRequestsException'], maxAttempts: 6,
   interval: Duration.seconds(30), backoffRate: 2, maxDelay: Duration.seconds(300), jitterStrategy: JitterType.NONE,
 };
-/** The acceptance and finalisation Lambdas: each call is idempotent (the same item, the same commit). `TransientAwsError` is the name the handlers give a transient SDK failure (R1). */
+/** The acceptance and finalisation Lambdas: each call is idempotent (the same item, the same commit). `TransientAwsError` is the name the handlers give a transient SDK failure. */
 export const CONTROL_RETRY: RetryProps = {
   errors: ['Lambda.ServiceException', 'Lambda.AWSLambdaException', 'Lambda.SdkClientException',
     'Lambda.TooManyRequestsException', 'States.Timeout', 'Sandbox.Timedout', TRANSIENT_ERROR_NAME],
@@ -128,7 +128,7 @@ export const SOURCE_IMPORT_DEFAULTS: Readonly<Record<SyncSource, SourceImportSet
 };
 /**
  * Source requests per document in a healthy step, at worst. GitLab: `readFile` plus `commitDate` (the commit read
- * for `modified_at`, D-282; ticket 22, D2). The commit cache is per Lambda call (`GitLabScopeAdapter`), so files of
+ * for `modified_at`, D-282). The commit cache is per Lambda call (`GitLabScopeAdapter`), so files of
  * 1 commit share 1 read only inside 1 call. Confluence: `readPage` (confluence-client.ts).
  */
 export const IMPORT_REQUESTS_PER_DOCUMENT: Readonly<Record<SyncSource, number>> = { gitlab: 2, confluence: 1 };

@@ -5,11 +5,11 @@
 // tests/architecture/sync-cadence.architecture.test.ts (schedules), tests/architecture/sync-alarms.architecture.test.ts.
 //
 // Path rules:
-// - SelectSource reads the source's configuration from the definition (D2); an unknown source fails there,
+// - SelectSource reads the source's configuration from the definition; an unknown source fails there,
 //   before any call.
 // - AcquireImport is the scheduled ownership check: the acceptance Lambda acquires ownership for this
 //   execution (expiry fixed at the execution start + 12 h + 30 min) or answers false, and the run skips.
-// - Cleanup runs only after a clean Map: ImportSafe? sends any `unsafe` child to the failure path first (DR-12).
+// - Cleanup runs only after a clean Map: ImportSafe? sends any `unsafe` child to the failure path first.
 //   A cleanup that ends `done` with deferred scopes (`deferred > 0`) also fails, as CleanupDeferred, so no
 //   indexing request goes while a removed scope is still in the corpus.
 // - Release happens at once only where no importer call can still run. After an unsafe item, deferred
@@ -193,7 +193,7 @@ export class ImportSource extends Construct {
     }).itemProcessor(buildImportProcessor(this));
     importItems.addCatch(markDraining, { outputs: keepInput, assign: assignError });
     // Cleanup runs only after a clean Map: any `unsafe` child (a write that may still run, or a scope or lock error)
-    // goes to the failure path and cleanup does not run (DR-12). Any other result shape is validated after cleanup.
+    // goes to the failure path and cleanup does not run. Any other result shape is validated after cleanup.
     const mapClean = Choice.jsonata(this, 'ImportSafe?')
       .when(Condition.jsonata(`{% $type(${RESULTS}) = 'array' and $count(${RESULTS}[status = 'unsafe']) > 0 %}`), markDraining, {
         assign: { error: `{% ${RESULTS}[status = 'unsafe'][0].error %}` },
@@ -214,7 +214,7 @@ export class ImportSource extends Construct {
     acquire.addCatch(release, { outputs: keepInput, assign: assignError });
     acquire.next(Choice.jsonata(this, 'Acquired?').when(Condition.jsonata('{% $states.input.acquired = true %}'), importItems).otherwise(skipped));
 
-    // SelectSource: the configuration of each source is fixed at synth (D2). An unknown source has no entry,
+    // SelectSource: the configuration of each source is fixed at synth. An unknown source has no entry,
     // so the lookup is undefined and the state fails with States.QueryEvaluationError before any call.
     const config: Record<string, unknown> = {};
     for (const { source: name, importFn, cleanupFn, projectsOrSpaces, settings } of sources) {
@@ -255,7 +255,7 @@ export class ImportSource extends Construct {
     }));
     executionAlarms(this, this.stateMachine, topic, 'ImportSource');
 
-    // D9: 1 EventBridge Scheduler schedule per source, UTC, flexible window off, 2 retries inside 1 h,
+    // 1 EventBridge Scheduler schedule per source, UTC, flexible window off, 2 retries inside 1 h,
     // then the DLQ. Scheduler sends to the DLQ with the schedule's execution role. If Scheduler cannot
     // start the machine, no execution exists to fail: the DLQ alarm is the only signal.
     const dlq = new Queue(this, 'ScheduleDlq', { retentionPeriod: Duration.days(14) });

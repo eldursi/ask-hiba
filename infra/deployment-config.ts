@@ -56,7 +56,7 @@ export interface DeploymentConfig {
     readonly opsAlertEmail: string;
     // Turns the 2 ImportSource schedules on. Off by default: set it only with real source credentials.
     readonly syncSchedulesEnabled?: boolean;
-    // Per-source import rate and concurrency (spec 3.4); unset keys keep the defaults.
+    // Per-source import rate and concurrency; unset keys keep the defaults.
     readonly sourceImport?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   };
 }

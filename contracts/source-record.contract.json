@@ -1,6 +1,6 @@
 {
   "_comment": [
-    "The source record: the control-table items for one ingestion source (ticket 49).",
+    "The source record: the control-table items for one ingestion source.",
     "",
     "Writers: ingestion/aws/source-lock.ts acquires the ownership record for ImportSource (`acquire_import`, through",
     "the acceptance Lambda), moves it to IndexSource (`take_over`), and COMMITs (one TransactWriteItems: Put the",
@@ -16,7 +16,7 @@
     "src/implementations/dynamo/source-record.contract.test.ts reads `lastCompleteSync.example.item` and must admit it.",
     "",
     "`partial` is the indexing request's `partial`: true when the import excluded documents or could not list",
-    "a project or space (ticket 07). The next commit without either clears it."
+    "a project or space. The next commit without either clears it."
   ],
   "partitionKey": "pk",
   "lock": {

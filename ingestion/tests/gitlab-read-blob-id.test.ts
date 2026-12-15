@@ -1,4 +1,4 @@
-// Ticket 03 (ingestion redesign): the read result carries the blob id the adapter stores as the change token.
+// The read result carries the blob id the adapter stores as the change token.
 import { describe, expect, it } from 'vitest';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import type { GitLabFile } from '../core/gitlab-source.js';

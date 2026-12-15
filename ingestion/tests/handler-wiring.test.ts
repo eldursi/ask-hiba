@@ -1,6 +1,6 @@
 // The importer handlers: the config is read, the secret is read, and the handler builds the real adapter over
 // the HTTP client (ingestion/handlers/http-sources.ts) with the allowlist, the base URL and the credentials.
-// The builders return the allowlist and 1 scope adapter per scope (ticket 12).
+// The builders return the allowlist and 1 scope adapter per scope.
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

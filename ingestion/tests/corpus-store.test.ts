@@ -1,4 +1,4 @@
-// The corpus store: conditional puts and deletes, the refusal shapes, listing and batch delete (spec 2.7, 2.8, DR-3).
+// The corpus store: conditional puts and deletes, the refusal shapes, listing and batch delete .
 // The fake S3 throws the SDK's errors, so the store is checked against the shapes the SDK really raises.
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';

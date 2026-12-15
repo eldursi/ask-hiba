@@ -158,7 +158,7 @@ Let's put them all together.
 - The screenshot shows trace 65e49e7f, 2026-12-02 23:07 UTC, log group /rag/audit-retrieval: steps [{step 0, no-evidence}], 12 retrieved, 0 cited; the sourceIp and sessionHash fields are left out of the picture (not marked). Same question and outcome as recorded trace 9c68d541 of 2026-11-30. The capture found records only from 2026-12-02 10:06 onward, so 9c68d541 was not in the log group.
 - Audit record fields: src/modules/interfaces/audit-log.ts; toAuditRecord in src/modules/serving/handler.ts:233-275. Audit log group /rag/audit-retrieval, retention ONE_MONTH (infra/retrieval-stack.ts:85-89).
 - Dashboard widgets: infra/constructs/observability-construct.ts:122-155.
-- Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: spec "Demo security".
+- Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: the "Before the talk" note of the live demo.
 - Conversation expiry: src/implementations/dynamo/dynamo-conversation-store.ts:4-12.
 - Refusal record: .claude/reports/dev-answers-2026-11-30/audit-lisbon.json.
 -->

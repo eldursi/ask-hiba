@@ -1,4 +1,4 @@
-// Opt-in live suite for the source lock against the dev SystemStateTable (R3, spec section 7). It runs only
+// Opt-in live suite for the source lock against the dev SystemStateTable. It runs only
 // with RAG_LIVE_TABLE=<dev SystemStateTable name> (and AWS credentials for eu-west-1); it is skipped otherwise.
 // The unit tests use fakes that throw the real SDK error classes; this suite checks that the REAL service
 // answers with the shapes `commit` reads: `CancellationReasons[0]` of a cancelled transaction, and the

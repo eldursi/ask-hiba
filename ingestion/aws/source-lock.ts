@@ -1,4 +1,4 @@
-// Exclusive source ownership for the ingestion sync (F4, ADR-0022, D-265).
+// Exclusive source ownership for the ingestion sync (ADR-0022, D-265).
 //
 // Two overlapping executions must never both write, or an older snapshot can overwrite newer documents in the
 // Corpus bucket. There is 1 ownership record per source (`lock#<source>`):
@@ -226,7 +226,7 @@ export class DynamoSourceLock {
     } catch (error) {
       const reasons = ownershipCancellation(error);
       if (reasons === undefined) throw error;
-      // Reason 0 is the Put of the Last complete sync: a newer import is already recorded (R3).
+      // Reason 0 is the Put of the Last complete sync: a newer import is already recorded.
       if (reasons[0]?.Code === 'ConditionalCheckFailed') {
         throw new CommitSuperseded(`a newer ${source} import is already the last complete sync`, { cause: error });
       }

@@ -1,6 +1,6 @@
 // The fake S3 is only worth having if it fails the way S3 fails. These tests pin its error shapes to the SDK's
 // `S3ServiceException` (name and HTTP status, as the SDK deserializer builds them) and its ETag to the MD5 of the
-// bytes (a single PUT into an SSE-S3 bucket, spec 2.8).
+// bytes (a single PUT into an SSE-S3 bucket).
 import {
   DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, NoSuchKey, NotFound,
   PutObjectCommand, S3ServiceException,

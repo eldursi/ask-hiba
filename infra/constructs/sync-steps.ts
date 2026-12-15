@@ -1,7 +1,7 @@
 // The shared parts of ImportSource and IndexSource: the indexing request contract,
 // the freshness metric, the 1 email both machines send, and the JSONata expressions both use.
 // Both machines are JSONata state machines. Rules: every email holds only the source, the error name
-// and the execution ARN (D26); the `error` variable is assigned on every path into the email.
+// and the execution ARN; the `error` variable is assigned on every path into the email.
 import { CustomState, QueryLanguage, TaskInput } from 'aws-cdk-lib/aws-stepfunctions';
 import { SnsPublish } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';

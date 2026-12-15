@@ -1,4 +1,4 @@
-// Confluence Cloud REST v2 client on the built-in `fetch` (R7). Read-only.
+// Confluence Cloud REST v2 client on the built-in `fetch`. Read-only.
 //
 // - `spaceId`: `GET /wiki/api/v2/spaces?keys=<key>` (once per space; the adapter keeps the id).
 // - `listSpace`: `GET /wiki/api/v2/spaces/<id>/pages?status=current&limit=250`, no bodies, following the
@@ -112,7 +112,7 @@ export class ConfluenceHttpSource implements PagedConfluenceSource {
 
   /**
    * 1 page of the space's current pages (no labels) and the cursor URL of the next page (`null` when done).
-   * `url` null starts the listing; a saved cursor URL resumes it (spec 3.1).
+   * `url` null starts the listing; a saved cursor URL resumes it.
    */
   async listSpacePage(space: string, spaceId: string, url: string | null): Promise<readonly [readonly PageSummary[], string | null]> {
     const query = urlencode({ status: 'current', limit: PAGE_LIMIT });
@@ -138,7 +138,7 @@ export class ConfluenceHttpSource implements PagedConfluenceSource {
     try {
       const first = `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/content/labels?${urlencode({ limit: PAGE_LIMIT })}`;
       const { body, headers } = await this.getJson(cursor ?? first);
-      // Every label named `deprecated` counts, whatever its prefix (`global`, `my`, `team`) (D3).
+      // Every label named `deprecated` counts, whatever its prefix (`global`, `my`, `team`).
       const labelIds = requireResults(body, `labels of space ${space}`).map((l) => asObject(l, 'label'))
         .filter((l) => String(l.name ?? '').toLowerCase() === 'deprecated').map((l) => requiredText(l, 'id', 'label'));
       return { labelIds, next: this.next(headers.get('Link')) };
@@ -160,8 +160,8 @@ export class ConfluenceHttpSource implements PagedConfluenceSource {
   }
 
   /**
-   * The ids of the space's pages labelled `deprecated` (D-101): the union of the pages of every label with that name
-   * (D3), or throw `ListingUnavailable`. Built on the 2 phases.
+   * The ids of the space's pages labelled `deprecated` (D-101): the union of the pages of every label with that name,
+   * or throw `ListingUnavailable`. Built on the 2 phases.
    */
   async deprecatedIds(space: string, spaceId: string): Promise<ReadonlySet<string>> {
     const pages = new Set<string>();

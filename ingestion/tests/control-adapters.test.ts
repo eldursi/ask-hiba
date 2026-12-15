@@ -1,4 +1,4 @@
-// Added (R1, R6): the SDK error mapping, the freshness metric, the clients and the environment readers of the
+// Added: the SDK error mapping, the freshness metric, the clients and the environment readers of the
 // control path. The errors are the real SDK v3 classes, built with their constructors.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException as BedrockThrottling } from '@aws-sdk/client-bedrock-agent';

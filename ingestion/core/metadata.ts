@@ -61,7 +61,7 @@ export function parseEpoch(raw: string): number | null {
 
 /**
  * The metadata file text: typed `metadataAttributes`, keys sorted, compact (`stableJson`). Identical
- * metadata always gives identical text (I1: the metadata SHA must be stable).
+ * metadata always gives identical text (the metadata SHA must be stable).
  */
 export function serializeMetadata(attributes: Attributes): string {
   return stableJson({ metadataAttributes: typedAttributes(attributes) });

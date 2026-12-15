@@ -27,7 +27,7 @@ if (error) {
 }
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-// The company set in eval/company/ when it exists (ticket 88), else the sample set.
+// The company set in eval/company/ when it exists, else the sample set.
 const files = evalSetFiles(HERE, existsSync);
 const evaluationSet = JSON.parse(readFileSync(files.evaluationSet, 'utf8'));
 const passMarks = JSON.parse(readFileSync(files.passMarks, 'utf8'));

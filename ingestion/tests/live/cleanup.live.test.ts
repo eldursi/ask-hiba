@@ -1,4 +1,4 @@
-// Opt-in live suite (ticket 13): the cleanup by prefix against real S3. It runs only with
+// Opt-in live suite: the cleanup by prefix against real S3. It runs only with
 //   RAG_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/cleanup
 // and is skipped otherwise. The S3 client below puts every key under `live-test/<uuid>/`, a prefix no KB data
 // source indexes, so the real cleanup code runs with its real keys (`gitlab/<scope>/`, `ingestion-state/...`)

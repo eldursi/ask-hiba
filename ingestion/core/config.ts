@@ -40,11 +40,11 @@ export function parseAllowlist(filename: string, text: string | null): readonly 
   }
   if (entries.length === 0) throw new ConfigError(`${filename} is empty: list the sources to import (ADR-0010)`);
   const paths = (entries as string[]).map((entry) => entry.trim());
-  // DR-9: a path that is a `/`-prefix of another shares its corpus prefix, so the cleanup of one could
+  // A path that is a `/`-prefix of another shares its corpus prefix, so the cleanup of one could
   // delete the other's objects. `a/b` and `a/bc` share only a name start: no overlap.
   for (const path of paths) {
     const inner = paths.find((other) => other.startsWith(`${path}/`));
-    if (inner !== undefined) throw new ConfigError(`${filename}: ${JSON.stringify(path)} is a /-prefix of ${JSON.stringify(inner)} (DR-9)`);
+    if (inner !== undefined) throw new ConfigError(`${filename}: ${JSON.stringify(path)} is a /-prefix of ${JSON.stringify(inner)}`);
   }
   return paths;
 }

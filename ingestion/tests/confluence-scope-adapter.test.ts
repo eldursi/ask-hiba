@@ -1,9 +1,9 @@
-// Ticket 11: the Confluence adapter of the scope run (spec 2.5; DR-4, DR-13; RD-14, RD-15). A fake Confluence REST v2
+// The Confluence adapter of the scope run. A fake Confluence REST v2
 // behind `fetch` (support/confluence-api.ts), fake S3 stores and the real scope run (support/adapter-run.ts).
-// RQ-6 (only current pages), RQ-16 (a version, title or label change is read), RQ-17 (a moved page), RQ-20 and
-// RQ-31 (a label flip with the same body writes only the metadata file; the label phases continue between requests),
-// RQ-25 (a failed listing keeps everything), RQ-36 (an inventory drops records of missing keys), RQ-51 (export_view),
-// RQ-60 (a paused listing resumes), RD-15 (the parent id is not in the token).
+// Covers: only current pages, a version, title or label change is read, a moved page, a label flip with the same
+// body writes only the metadata file (the label phases continue between requests), a failed listing keeps
+// everything, an inventory drops records of missing keys, export_view, a paused listing resumes, and the parent
+// id is not in the token.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ConfluenceScopeAdapter, pageToken } from '../core/confluence-scope-adapter.js';
@@ -48,7 +48,7 @@ const key = (id: string): string => `${id}.html`;
 /** A `shouldStop` that answers `true` at the n-th check (1-based) and `false` otherwise. */
 const stopAt = (...checks: number[]): (() => boolean) => { let n = 0; return () => checks.includes(++n); };
 
-describe('the change token (DR-4, RD-15)', () => {
+describe('the change token', () => {
   it('is <version>:<0|1>:<8 hex of the SHA-256 of the title>', () => {
     expect(pageToken(3, true, 'Hello')).toBe(`3:1:${sha8('Hello')}`);
     expect(pageToken(12, false, 'Grüße – ok')).toBe(`12:0:${sha8('Grüße – ok')}`);
@@ -62,7 +62,7 @@ describe('the change token (DR-4, RD-15)', () => {
   });
 });
 
-describe('which pages are refs (spec 2.5)', () => {
+describe('which pages are refs', () => {
   const refsFor = async (stored: Record<string, FakePage>, now: Record<string, FakePage>) => {
     const docs = Object.fromEntries(Object.entries(stored).map(([id, p]) => [key(id), record(pageToken(p.version, (p.labels ?? []).includes('deprecated'), p.title))]));
     const { adapter } = make(eng(now));
@@ -92,7 +92,7 @@ describe('which pages are refs (spec 2.5)', () => {
     expect(off.refs).toEqual([{ key: '101.html', pageId: '101', title: 'Alpha', v: pageToken(1, false, 'Alpha') }]);
   });
 
-  it('a parent change alone leads to no read (RD-15)', async () => {
+  it('a parent change alone leads to no read', async () => {
     const out = await refsFor(base, { '101': page('Alpha', 1, { parentId: '555' }), '102': page('Beta', 1, { parentId: '777' }) });
     expect(out.refs).toEqual([]);
   });
@@ -113,7 +113,7 @@ describe('which pages are refs (spec 2.5)', () => {
     expect(out.refs.map((r) => r.key)).toEqual(['101.html']);
   });
 
-  // Ticket 23, item 3 (the Confluence twin of GitLab G2, D-284). Stored with the label (Y); the label is removed, and the
+  // The Confluence twin of the GitLab revert case (D-284). Stored with the label (Y); the label is removed, and the
   // page is held back over budget at X; the label comes back, so the listing gives Y again. Y equals `docs.v`.
   describe('a held-back page whose token differs from the held-back one is read again', () => {
     const stored = pageToken(7, true, 'Alpha');
@@ -134,7 +134,7 @@ describe('which pages are refs (spec 2.5)', () => {
     });
   });
 
-  it('a trashed page is not listed, so it is a removal (RQ-6)', async () => {
+  it('a trashed page is not listed, so it is a removal', async () => {
     const docs = { '101.html': record(pageToken(1, false, 'Alpha')), '102.html': record(pageToken(1, false, 'Beta')) };
     const { api, adapter } = make(eng({ '101': page('Alpha'), '102': page('Beta', 1, { status: 'trashed' }) }));
     const out = listingOf(await adapter().list(stateWith({ docs }), SPACE, null, never));
@@ -158,7 +158,7 @@ describe('which pages are refs (spec 2.5)', () => {
   });
 });
 
-describe('labels: every label named deprecated counts (D3)', () => {
+describe('labels: every label named deprecated counts', () => {
   it('a my: label and the global label both flag their pages: the union of their pages', async () => {
     const pages = { '101': page('Alpha', 1, { labels: ['my:deprecated'] }), '102': page('Beta', 1, { labels: ['deprecated'] }), '103': page('Gamma') };
     const { api, adapter } = make(eng(pages));
@@ -185,7 +185,7 @@ describe('labels: every label named deprecated counts (D3)', () => {
   });
 });
 
-describe('the label phases continue between requests (RQ-31, spec 2.2)', () => {
+describe('the label phases continue between requests', () => {
   const pages = { '101': page('Alpha', 1, { labels: ['deprecated'] }), '102': page('Beta', 1, { labels: ['deprecated'] }) };
   const fresh = (intercept?: Intercept, retry?: RetryPolicy) => make(eng(pages), { pageSize: 1, intercept, retry });
   const stageOf = (outcome: Awaited<ReturnType<ConfluenceScopeAdapter['list']>>): ListingStage => {
@@ -218,7 +218,7 @@ describe('the label phases continue between requests (RQ-31, spec 2.2)', () => {
     expect(listingOf(await whole.adapter().list(state, SPACE, null, never))).toEqual(done);
   });
 
-  it('a paused pages listing resumes at the saved URL, with no request before it (RQ-60)', async () => {
+  it('a paused pages listing resumes at the saved URL, with no request before it', async () => {
     const { api, adapter } = make(eng({ '101': page('A'), '102': page('B'), '103': page('C') }), { pageSize: 1 });
     const saved = stageOf(await adapter().list(stateWith(), SPACE, null, stopAt(1)));
     expect(saved).toMatchObject({ phase: 'pages', found: [['101', 1, 'A']] });
@@ -268,7 +268,7 @@ describe('the label phases continue between requests (RQ-31, spec 2.2)', () => {
   });
 });
 
-describe('a failed listing is ListingUnavailable, never a partial set (RQ-25)', () => {
+describe('a failed listing is ListingUnavailable, never a partial set', () => {
   const failing = (pattern: RegExp): Intercept => (url) => (pattern.test(url.pathname) ? errorResponse(503) : undefined);
   const spaces = eng({ '101': page('A', 1, { labels: ['deprecated'] }), '102': page('B') });
 
@@ -297,8 +297,8 @@ describe('a failed listing is ListingUnavailable, never a partial set (RQ-25)', 
   });
 });
 
-describe('read (spec 2.3, DR-13)', () => {
-  it('returns the document with the token of the listing as v; export_view only (RQ-51)', async () => {
+describe('read', () => {
+  it('returns the document with the token of the listing as v; export_view only', async () => {
     const { api, adapter } = make(eng({ '101': page('Alpha', 4, { html: '<p>body</p>' }) }));
     const token = pageToken(4, false, 'Alpha');
     const result = await adapter().read({ key: '101.html', pageId: '101', title: 'Alpha', v: token }, target);
@@ -334,7 +334,7 @@ describe('read (spec 2.3, DR-13)', () => {
 });
 
 describe('the real scope run with the Confluence adapter (fakes only)', () => {
-  it('a page read that has no title takes the title of the listing, also after a pause between listing and read (D7)', async () => {
+  it('a page read that has no title takes the title of the listing, also after a pause between listing and read', async () => {
     const noTitle: Intercept = (url) => (url.pathname.endsWith('/pages/101') ? jsonResponse({
       id: '101', parentId: '', version: { number: 1, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: '<p>x</p>' } }, labels: { results: [] }, _links: { base: 'https://acme.atlassian.net/wiki', webui: '/x' },
@@ -370,7 +370,7 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     expect(api.kinds(calls)).toEqual(['pages', 'labels', 'pages', 'labels']);
   });
 
-  it('a label flip with the same body writes only the metadata file (RQ-20)', async () => {
+  it('a label flip with the same body writes only the metadata file', async () => {
     const bucket = new Bucket('confluence');
     const { api, adapter } = make(eng({ '101': page('Alpha', 1, { html: '<p>same</p>' }) }));
     await bucket.run(adapter(), SPACE, 1);
@@ -406,7 +406,7 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     expect(Object.keys(bucket.state(SPACE).docs)).toEqual(['103.html']);
   });
 
-  it('a moved page ends under its new key only (RQ-17)', async () => {
+  it('a moved page ends under its new key only', async () => {
     const bucket = new Bucket('confluence');
     const spaces = twoSpaces();
     const { api, adapter } = make(spaces);
@@ -460,7 +460,7 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
       expect(bucket.state(SPACE).heldBack).toEqual({});
     });
 
-    it('an inventory that omits the failing page drops its record; a failed listing keeps it (RQ-36, RQ-25)', async () => {
+    it('an inventory that omits the failing page drops its record; a failed listing keeps it', async () => {
       const { api, adapter, bucket } = await failing();
       for (const run of [1, 2, 3]) await bucket.run(adapter(), SPACE, run);
       const failedListing = make(eng({ '101': page('Alpha'), '102': page('Beta') }), { intercept: (url) => (/\/pages$/.test(url.pathname) ? errorResponse(503) : undefined) });
@@ -475,7 +475,7 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     });
   });
 
-  it('a paused listing resumes through the scope run and writes the same documents (RQ-60)', async () => {
+  it('a paused listing resumes through the scope run and writes the same documents', async () => {
     const bucket = new Bucket('confluence');
     const { adapter } = make(eng({ '101': page('Alpha', 1, { labels: ['deprecated'] }), '102': page('Beta') }), { pageSize: 1 });
     let calls = 0;

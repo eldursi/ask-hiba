@@ -1,6 +1,6 @@
 // The corpus bucket as the scope run sees it: conditional writes and deletes, so a late or concurrent writer
-// cannot replace newer bytes (spec 2.7, 2.8). A refused condition raises `PreconditionRefused`. The adopt rule
-// of DR-3 (an object that already holds the bytes we meant to write) is not here: the scope run applies it,
+// cannot replace newer bytes. A refused condition raises `PreconditionRefused`. The adopt rule
+// (an object that already holds the bytes we meant to write) is not here: the scope run applies it,
 // with `head` and the MD5 of its own bytes. An ETag is passed on exactly as S3 returns it, in double quotes.
 import {
   DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand,

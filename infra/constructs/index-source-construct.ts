@@ -46,7 +46,7 @@ export interface IndexSourceProps {
   readonly opsTopic: ITopic;
 }
 
-// The 3 control Lambdas. Dev, 2026-12-04 (ticket 19): the Node.js bundles used 103 to 111 MB of 128 MB.
+// The 3 control Lambdas. Dev, 2026-12-04: the Node.js bundles used 103 to 111 MB of 128 MB.
 const CONTROL_MEMORY_MB = 256;
 
 export class IndexSource extends Construct {
@@ -109,7 +109,7 @@ export class IndexSource extends Construct {
       conditions: { StringEquals: { 'cloudwatch:namespace': SYNC_METRIC_NAMESPACE } },
     }));
 
-    // The 1 failure end: 1 email with the source, the error name and the execution (D26).
+    // The 1 failure end: 1 email with the source, the error name and the execution.
     const failed = Fail.jsonata(this, 'Failed', { error: 'IndexFailed', cause: 'See the email from Notify' });
     const notifyFailure = notify(this, 'Notify', {
       topic, subject: 'RAG sync: index failed',
@@ -204,7 +204,7 @@ export class IndexSource extends Construct {
       stateMachineType: StateMachineType.STANDARD,
       queryLanguage: QueryLanguage.JSONATA,
       definitionBody: DefinitionBody.fromChainable(accept),
-      timeout: SYNC_TIMING.indexTimeout, // a backstop only (D19)
+      timeout: SYNC_TIMING.indexTimeout, // a backstop only
       logs: { destination: opsLogGroup(this, 'Logs'), level: LogLevel.ERROR },
     });
     executionAlarms(this, this.stateMachine, topic, 'IndexSource');

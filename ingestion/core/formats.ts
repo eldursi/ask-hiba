@@ -1,5 +1,5 @@
 // The byte and time formats the sync writes and compares: `stableJson` (the same data always gives the
-// same text, so the SHA write gate (I1) sees only real changes), `contentSha` and `utcIso`.
+// same text, so the SHA write gate sees only real changes), `contentSha` and `utcIso`.
 import { createHash } from 'node:crypto';
 
 /**
@@ -36,8 +36,8 @@ export function utcIso(moment: Date): string {
 }
 
 /**
- * The ETag S3 gives a single-PUT object in an SSE-S3 bucket: the MD5 of the bytes, in double quotes (spec 2.8).
- * The adopt rule of DR-3 compares a `HEAD` ETag with it. A multipart upload would break this.
+ * The ETag S3 gives a single-PUT object in an SSE-S3 bucket: the MD5 of the bytes, in double quotes.
+ * The adopt rule compares a `HEAD` ETag with it. A multipart upload would break this.
  */
 export function singlePutEtag(bytes: Uint8Array): string {
   return `"${createHash('md5').update(bytes).digest('hex')}"`;

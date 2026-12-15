@@ -1265,7 +1265,7 @@ Let me show you that in action.
 **Reference (not spoken):**
 - The skill is named `ask-dunelm-docs` in this repo, the same name as on the previous slide (owner, 2026-12-03).
 - The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 17. The base URL in line 11 is the development API.
-- [VERIFY] "A company MCP gateway isn't approved yet": owner statement in spec row 33; no decision-log entry found for the skill.
+- [VERIFY] "A company MCP gateway isn't approved yet": an owner statement; no decision-log entry found for the skill.
 - Sources: skills/ask-dunelm-docs/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); pages/12-mcp-skills.md; D-152; D-162.
 
 ## 27. Staleness and cost management
@@ -1448,7 +1448,7 @@ Next, they need to get into the prompt.
 
 **Reference (not spoken):**
 - The merge is reciprocal rank fusion: each list gives a chunk 1 / (k + rank), and the scores add up. The ranks on screen follow k = 60, a sketch value; S3 Vectors does the merge. The keyword ranking is BM25.
-- Spec rows 26 and 27 are merged here: RankMerge steps 0 to 2 show why identifiers need keywords.
+- This slide merges 2 planned slides: RankMerge steps 0 to 2 show why identifiers need keywords.
 - Sources: components/anim/RankMerge.vue; src/implementations/s3vectors/hybrid-retrieval.ts:1-8, 31, 53-71; contracts/query-settings.ts:192 (`numberOfResults`); deployment/production.json (`numberOfResults: 12`); .claude/reports/retrieval-ab-2026-11-26.md:5-13; eval/evaluation_set.json (case ce2); D-180, D-235.
 
 ## 30. Finding the chunks for the prompt
@@ -1874,7 +1874,7 @@ Let's put them all together.
 - The screenshot shows trace 65e49e7f, 2026-12-02 23:07 UTC, log group /rag/audit-retrieval: steps [{step 0, no-evidence}], 12 retrieved, 0 cited; the sourceIp and sessionHash fields are left out of the picture (not marked). Same question and outcome as recorded trace 9c68d541 of 2026-11-30. The capture found records only from 2026-12-02 10:06 onward, so 9c68d541 was not in the log group.
 - Audit record fields: src/modules/interfaces/audit-log.ts; toAuditRecord in src/modules/serving/handler.ts:233-275. Audit log group /rag/audit-retrieval, retention ONE_MONTH (infra/retrieval-stack.ts:85-89).
 - Dashboard widgets: infra/constructs/observability-construct.ts:122-155.
-- Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: spec "Demo security".
+- Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: the "Before the talk" note of the live demo.
 - Conversation expiry: src/implementations/dynamo/dynamo-conversation-store.ts:4-12.
 - Refusal record: .claude/reports/dev-answers-2026-11-30/audit-lisbon.json.
 
@@ -1928,7 +1928,7 @@ And that's part of what comes next.
 Placeholder only. This page is hidden and does not show in the talk.
 
 **Reference (not spoken):**
-- Spec row 40: optional, owner decides.
+- Optional; the owner decides.
 
 ## 42. What's next: MCP through AgentCore Gateway
 
@@ -2093,8 +2093,8 @@ How do we know it actually helped?
 - Bedrock connectors: https://docs.aws.amazon.com/bedrock/latest/userguide/data-source-connectors.html ("Starting September 30, 2026, the creation of new connectors for Confluence, Microsoft SharePoint, Salesforce, and Web Crawler will no longer be supported on customer-managed knowledge bases"; multimodal files only from Amazon S3 and custom data sources; read 2026-12-03).
 - Parsing: https://docs.aws.amazon.com/bedrock/latest/userguide/kb-advanced-parsing.html (default parser reads text in .txt, .md, .html, .doc/.docx, .xls/.xlsx and .pdf at no charge; a foundation-model parser or Bedrock Data Automation reads figures, charts, tables and .jpeg and .png images, charged per token or page). Parser models: https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html (Claude, Nova and Llama 4 vision models; Bedrock Data Automation parser only in US West (Oregon), preview). EU availability of a vision parser model in eu-west-1 [VERIFY].
 - Rebuild: `ParsingConfiguration` on `AWS::Bedrock::DataSource` is "Update requires: Replacement" (https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-bedrock-datasource-vectoringestionconfiguration.md), so a vision parser means a new data source and a new name suffix, as for chunking (D-22).
-- Multimodal and attachments: D-210 (images and video out for now; text attachments and draw.io files are future work, ticket 81, `needs-info`; the engine needs a binary path, `readable_text` takes UTF-8 up to 1 MB). Lucid diagrams: owner example; how they would be exported is not researched [VERIFY].
-- More sources: D-50 (1 shared engine; a source is an adapter). GitLab attachments: which file types join `.md` is an open question in ticket 81 [VERIFY].
+- Multimodal and attachments: D-210 (images and video out for now; text attachments and draw.io files are future work, waiting on an owner decision; the engine needs a binary path, `readable_text` takes UTF-8 up to 1 MB). Lucid diagrams: owner example; how they would be exported is not researched [VERIFY].
+- More sources: D-50 (1 shared engine; a source is an adapter). GitLab attachments: which file types join `.md` is an open question [VERIFY].
 - Diagram: components/anim/NextKnowledgeIn.vue (steps 0 to 5), same resources as the core map (import-source-construct.ts, index-source-construct.ts).
 
 ## 44. Evaluation

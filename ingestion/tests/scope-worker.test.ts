@@ -1,4 +1,4 @@
-// Ticket 12: the scope worker (spec 2.3 steps 1 and 2, 2.11; RQ-37, RQ-38, RQ-39, RQ-102, RQ-113). 1 call: the
+// The scope worker . 1 call: the
 // event is checked, the source lock is checked before any S3 request, `runScope` runs, and its answer is the
 // worker's answer. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so a refused write is
 // the SDK's own error.
@@ -62,7 +62,7 @@ const nothingTouched = (s3: FakeS3): void => {
   expect(writes(s3)).toBe(0);
 };
 
-describe('the time constants have 1 home (RQ-59, R11)', () => {
+describe('the time constants have 1 home', () => {
   it('the worker holds them, and they agree with the scope run', () => {
     expect(TIME_MARGIN_MS).toBe(120_000);
     expect(CHECKPOINT_EVERY).toBe(25);
@@ -71,7 +71,7 @@ describe('the time constants have 1 home (RQ-59, R11)', () => {
   });
 });
 
-describe('the event check (RQ-1, spec 2.3 step 1)', () => {
+describe('the event check', () => {
   const refused = async (event: ImportEvent, patch: Partial<ScopeCallDeps> = {}): Promise<void> => {
     const { s3, deps } = setUp(patch);
     await expect(scopeCall(event, fixedContext(900_000), deps)).rejects.toBeInstanceOf(ImportRequestInvalid);
@@ -100,7 +100,7 @@ describe('the event check (RQ-1, spec 2.3 step 1)', () => {
     await refused({ source: 'gitlab', projectOrSpace: SCOPE });
   });
 
-  // Ticket 23, item 6: the importer and the cleanup share 1 owner check, so both refuse an owner with no run name.
+  // The importer and the cleanup share 1 owner check, so both refuse an owner with no run name.
   it('an import owner with nothing after import# is refused, as the cleanup refuses it', async () => {
     await refused({ ...EVENT, owner: 'import#' }, { lock: new Lock('import#') });
   });
@@ -111,7 +111,7 @@ describe('the event check (RQ-1, spec 2.3 step 1)', () => {
   });
 });
 
-describe('the source lock is checked before any write (RQ-75, spec 2.3 step 2)', () => {
+describe('the source lock is checked before any write', () => {
   const lost = async (lock: ScopeLockPort, now = START): Promise<void> => {
     const { s3, deps } = setUp({ lock, clock: () => now });
     await expect(scopeCall(EVENT, fixedContext(900_000), deps)).rejects.toMatchObject({ name: 'LockLost' });
@@ -131,7 +131,7 @@ describe('the source lock is checked before any write (RQ-75, spec 2.3 step 2)',
     await lost({ holder: async () => ({ lockOwner: OWNER, lockExpiresAt: '2026-12-03T03:00:00Z' }), lastSnapshot: async () => '' });
   });
 
-  // Ticket 23, item 6: the expiry must be whole-second UTC, as the cleanup requires. A string compare alone let these through.
+  // The expiry must be whole-second UTC, as the cleanup requires. A string compare alone let these through.
   it('a malformed expiry stops the call before any S3 request, as the cleanup does', async () => {
     for (const lockExpiresAt of ['not-a-timestamp', '2999-01-01', '2999-01-01T00:00:00.000Z', '2999-02-30T00:00:00Z', 123]) {
       await lost({ holder: async () => ({ lockOwner: OWNER, lockExpiresAt }), lastSnapshot: async () => '' });
@@ -157,7 +157,7 @@ describe('the source lock is checked before any write (RQ-75, spec 2.3 step 2)',
   });
 });
 
-describe('the result of the call (spec 2.3, contracts/sync-protocol.contract.json)', () => {
+describe('the result of the call (contracts/sync-protocol.contract.json)', () => {
   it('complete: an unchanged scope answers complete with partial false', async () => {
     const { deps } = setUp();
     expect(await scopeCall(EVENT, fixedContext(900_000), deps)).toEqual({ status: 'complete', partial: false });
@@ -185,7 +185,7 @@ describe('the result of the call (spec 2.3, contracts/sync-protocol.contract.jso
     expect(await scopeCall(EVENT, fixedContext(900_000), deps)).toEqual({ status: 'retry', retryAfterSeconds: 90 });
   });
 
-  it('failed ListingUnavailable (RQ-37): the scope keeps its state and records unreadable; other scopes still run (RQ-39)', async () => {
+  it('failed ListingUnavailable: the scope keeps its state and records unreadable; other scopes still run', async () => {
     const s3 = new FakeS3();
     const bad = setUp({ adapterFor: () => new FakeAdapter(() => { throw new ListingUnavailable('HTTP 503 after retries'); }) }, s3);
     expect(await scopeCall(EVENT, fixedContext(900_000), bad.deps)).toEqual({ status: 'failed', error: 'ListingUnavailable' });
@@ -216,7 +216,7 @@ describe('the result of the call (spec 2.3, contracts/sync-protocol.contract.jso
   });
 });
 
-describe('errors that cross to Step Functions keep their name (spec 2.11)', () => {
+describe('errors that cross to Step Functions keep their name', () => {
   it('CorpusWriteRefused: the object changed under the call; the child ends unsafe on any error', async () => {
     const s3 = new FakeS3();
     const other = new TextEncoder().encode('# someone else');
@@ -236,7 +236,7 @@ describe('errors that cross to Step Functions keep their name (spec 2.11)', () =
   });
 });
 
-describe('the lease follows the Lambda request id and the call start (spec 2.8)', () => {
+describe('the lease follows the Lambda request id and the call start', () => {
   it('the lease invocation is awsRequestId and expiresAt is now + remaining + 60 s', async () => {
     const s3 = new FakeS3();
     const states: ScopeState[] = [];
@@ -251,7 +251,7 @@ describe('the lease follows the Lambda request id and the call start (spec 2.8)'
   });
 });
 
-describe('the last good sync is read only for a failed listing (ticket 07 point)', () => {
+describe('the last good sync is read only for a failed listing', () => {
   const failing = (): FakeAdapter => new FakeAdapter(() => { throw new ListingUnavailable('HTTP 500'); });
   const unreadable = (s3: FakeS3) => parseState('gitlab', SCOPE, new TextDecoder().decode(s3.objects.get(stateKey('gitlab', SCOPE))!.body)).unreadable;
 
@@ -276,7 +276,7 @@ describe('the last good sync is read only for a failed listing (ticket 07 point)
   });
 });
 
-describe('RAG_INGEST_SCOPE_DONE (RQ-102, LD-1)', () => {
+describe('RAG_INGEST_SCOPE_DONE', () => {
   const payload = (lines: string[]) => lines.filter((l) => l.startsWith(`${IMPORT_BATCH_LOG_EVENT} `)).map((l) => JSON.parse(l.slice(IMPORT_BATCH_LOG_EVENT.length + 1)) as Record<string, unknown>);
 
   it('1 line per call with the request counters and the state size', async () => {

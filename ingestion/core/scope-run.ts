@@ -1,12 +1,12 @@
-// The scope run, part A (spec 2.3 steps 2 to 7, 2.8; DR-2, DR-8, DR-11): who may write a scope, and how its
-// state file is read and written. Part B (ticket 08) does the batches, the corpus writes and the end of a
+// The scope run, part A: who may write a scope, and how its
+// state file is read and written. Part B does the batches, the corpus writes and the end of a
 // listing with work. Core code: no AWS SDK, no env. S3 is reached only through `StateStorePort`.
 //
-// - The call checks the source lock (`assertOwner`) at its start and before every state write (RQ-75).
+// - The call checks the source lock (`assertOwner`) at its start and before every state write.
 // - The state file's ETag chain fences the scope: every write is `If-Match` on the ETag of the previous
 //   write, `If-None-Match: *` for the first. A write that fails in any way (refused, or its answer lost)
 //   ends the call with `ScopeOwned`: this call no longer knows the ETag, so it may write nothing more.
-// - The lease is taken lazily, in the first state write (DR-2). An unchanged scope costs 1 state read and
+// - The lease is taken lazily, in the first state write. An unchanged scope costs 1 state read and
 //   0 writes. Every normal exit clears the lease in its last state write.
 import { CorpusWriteRefused, ListingUnavailable, PreconditionRefused, ScopeOwned } from './errors.js';
 import { contentSha, singlePutEtag, stableJson, utcIso } from './formats.js';
@@ -23,15 +23,15 @@ import {
   type StoredObject,
 } from './state.js';
 
-// The log terms (spec 2.11). The first 3 are matched by the importer's metric filters, so each line starts
+// The log terms. The first 3 are matched by the importer's metric filters, so each line starts
 // with its literal term.
 export const EXCLUDED_DOCUMENT_LOG_EVENT = 'RAG_INGEST_HELD_BACK';
 export const LISTING_FAILED_LOG_EVENT = 'RAG_INGEST_PROJECT_STALE';
-export const IMPORT_BATCH_LOG_EVENT = 'RAG_INGEST_SCOPE_DONE'; // 1 line per call (the scope worker, ticket 12)
-/** A call that moved in-flight keys to `refetch` (DR-11). No alarm. */
+export const IMPORT_BATCH_LOG_EVENT = 'RAG_INGEST_SCOPE_DONE'; // 1 line per call (the scope worker)
+/** A call that moved in-flight keys to `refetch`. No alarm. */
 export const RECOVERED_LOG_EVENT = 'RAG_INGEST_RECOVERED';
 
-/** A lease ends this long after the Lambda's own deadline, so no call outlives its lease (spec 2.8). */
+/** A lease ends this long after the Lambda's own deadline, so no call outlives its lease. */
 export const LEASE_MARGIN_MS = 60_000;
 
 export interface Logger {
@@ -71,7 +71,7 @@ export interface ScopeRunDeps {
   /** `snapshotCapturedAt` of the source's last complete sync, `null` before the first. Read only on a failed listing. */
   readonly lastGoodSync: () => Promise<string | null>;
   readonly log: Logger;
-  /** The source client's request counters, read once when the `RAG_INGEST_SCOPE_DONE` line is written (RQ-102). */
+  /** The source client's request counters, read once when the `RAG_INGEST_SCOPE_DONE` line is written. */
   readonly stats?: () => CallStats;
 }
 
@@ -82,7 +82,7 @@ export interface CallStats {
   readonly rateRemaining: string | null;
 }
 
-/** What `openScope` and `takeLease` need: the cleanup reuses them with `invocation` `cleanup:<import owner>` (DR-12). */
+/** What `openScope` and `takeLease` need: the cleanup reuses them with `invocation` `cleanup:<import owner>`. */
 export type LeaseDeps = Pick<ScopeRunDeps, 'source' | 'invocation' | 'states' | 'assertOwner' | 'clock' | 'remainingMs' | 'log'>;
 
 /** The open state file of 1 scope: the state as last read or written, and its ETag (`null`: no file yet). */
@@ -90,11 +90,11 @@ export interface ScopeFile {
   readonly scope: string;
   state: ScopeState;
   etag: string | null;
-  /** The size of the file as last read or written: `stateBytes` of the log line (LD-1). */
+  /** The size of the file as last read or written: `stateBytes` of the log line. */
   bytes: number;
   /** This call holds the lease: it wrote it. */
   leased: boolean;
-  /** What this call did, for the `written`, `removed`, `unread` and `heldBack` of the log line (spec 2.11). */
+  /** What this call did, for the `written`, `removed`, `unread` and `heldBack` of the log line. */
   readonly counts: DocCounts;
 }
 
@@ -118,7 +118,7 @@ export interface Work {
 }
 
 /**
- * What `startScope` returns: the call's result, or work for part B (ticket 08) under the lease this call
+ * What `startScope` returns: the call's result, or work for part B under the lease this call
  * holds. `planned` is the state with the plan applied (removed keys gone, `unreadable` cleared). It is not
  * written yet: `file.state` is what the state file holds. Write `planned` only with or after the in-flight
  * write of the removals, or a crash forgets what to remove.
@@ -127,7 +127,7 @@ export type Started =
   | { readonly result: ScopeRunResult; readonly stateBytes: number }
   | { readonly work: Work; readonly planned: ScopeState; readonly file: ScopeFile; readonly run: Run };
 
-/** The call event: the scope and the import owner string (`import#<run id>`, the run id of DR-8). */
+/** The call event: the scope and the import owner string (`import#<run id>`, the run id). */
 export interface ScopeRequest {
   readonly scope: string;
   readonly owner: string;
@@ -176,8 +176,8 @@ async function write(deps: LeaseDeps, file: ScopeFile, next: ScopeState): Promis
 }
 
 /**
- * Take the lease (DR-2): the first state write of the call. It also moves the in-flight keys of a stopped
- * call into `refetch` and logs `RAG_INGEST_RECOVERED` (DR-11). Returns `stateBytes`.
+ * Take the lease: the first state write of the call. It also moves the in-flight keys of a stopped
+ * call into `refetch` and logs `RAG_INGEST_RECOVERED`. Returns `stateBytes`.
  */
 export async function takeLease(deps: LeaseDeps, file: ScopeFile): Promise<number> {
   const { inFlight, refetch } = file.state;
@@ -219,7 +219,7 @@ async function exit(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState, resu
   return { result, stateBytes: await releaseLease(deps, file, state) };
 }
 
-/** The listing failed after retries (RQ-37): keep everything, record `unreadable`, alarm ops. */
+/** The listing failed after retries: keep everything, record `unreadable`, alarm ops. */
 async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUnavailable): Promise<Started> {
   const now = utcIso(deps.clock());
   const old = file.state.unreadable;
@@ -274,7 +274,7 @@ export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Pro
   return exit(deps, file, finished.state, { status: 'complete', partial: finished.partial });
 }
 
-// ---- part B (ticket 08): batches, write order, recovery (spec 2.3 steps 7 to 10, 2.7; DR-3, DR-5, DR-10) ----
+// ---- part B: batches, write order, recovery ----
 
 /** The corpus bucket as the scope run sees it (`ingestion/aws/corpus-store.ts`). A refused condition throws `PreconditionRefused`. */
 export interface CorpusPort {
@@ -291,7 +291,7 @@ export interface RunScopeDeps extends ScopeRunDeps {
   readonly corpus: CorpusPort;
 }
 
-/** The most documents in 1 batch (spec 2.7). */
+/** The most documents in 1 batch. */
 export const BATCH_SIZE = 25;
 
 const encoder = new TextEncoder();
@@ -305,7 +305,7 @@ function objectKey(deps: RunScopeDeps, scope: string, key: string, object: Objec
 }
 
 /**
- * DR-3 put. `expected`: the ETag the object should have now, `null` for none. `recheck` (a `refetch` key): the
+ * Conditional put. `expected`: the ETag the object should have now, `null` for none. `recheck` (a `refetch` key): the
  * stored bytes are unknown, so `HEAD` gives the condition, and an object that already holds the bytes is adopted.
  * A refusal is adopted when a `HEAD` shows the bytes; otherwise it is `CorpusWriteRefused`.
  */
@@ -327,7 +327,7 @@ async function putObject(corpus: CorpusPort, key: string, text: string, expected
   }
 }
 
-/** DR-3 delete: `If-Match` on the expected ETag, or on a `HEAD` when it is unknown. An object already gone is adopted. */
+/** Conditional delete: `If-Match` on the expected ETag, or on a `HEAD` when it is unknown. An object already gone is adopted. */
 async function deleteObject(corpus: CorpusPort, key: string, expected: string | null, recheck: boolean): Promise<void> {
   const current = recheck || expected === null ? await corpus.head(key) : expected;
   if (current === null) return;
@@ -350,7 +350,7 @@ async function deprecate(corpus: CorpusPort, key: string, stored: StoredObject |
   return putObject(corpus, key, marked, recheck || !stored ? singlePutEtag(bytes) : stored.etag, false);
 }
 
-/** Do the operations of 1 document in order (spec 2.7). `record` is its entry in the state file as written. */
+/** Do the operations of 1 document in order. `record` is its entry in the state file as written. */
 async function apply(deps: RunScopeDeps, scope: string, key: string, ops: readonly Operation[], record: DocRecord | undefined, recheck: boolean): Promise<Written> {
   const written: Written = {};
   for (const op of ops) {
@@ -390,7 +390,7 @@ async function removeBatch(deps: RunScopeDeps, file: ScopeFile, keys: readonly s
 }
 
 /**
- * Settle 1 batch of read results (spec 2.7 steps 2 to 6): classify, the in-flight write (when any object
+ * Settle 1 batch of read results: classify, the in-flight write (when any object
  * changes), the operations in write order, then the state with the results and the refs popped.
  */
 async function writeBatch(
@@ -412,12 +412,12 @@ async function writeBatch(
       continue;
     }
     const change = classify(ref.key, result, next);
-    // Ticket 06 reading 14: a refetch key now held back with nothing stored may hold what a crash left. Remove it.
+    // A refetch key now held back with nothing stored may hold what a crash left. Remove it.
     const leftovers = change.kind === 'hold' && next.refetch.includes(ref.key);
     changes.push({ change, ops: operationsFor(leftovers ? { kind: 'remove', key: ref.key } : change), leftovers });
   }
   const inFlight = changes.filter((c) => c.ops.length > 0).map((c) => c.change.key);
-  if (inFlight.length > 0) await saveState(deps, file, { ...state, inFlight }); // DR-10, after assertOwner
+  if (inFlight.length > 0) await saveState(deps, file, { ...state, inFlight }); // after assertOwner
   for (const { change, ops, leftovers } of changes) {
     const { key } = change;
     const written = await apply(deps, file.scope, key, ops, state.docs[key], state.refetch.includes(key));
@@ -432,15 +432,15 @@ async function writeBatch(
   return next;
 }
 
-/** Log the 1 `RAG_INGEST_SCOPE_DONE` line of the call (LD-1: with `stateBytes`) and return the result. */
+/** Log the 1 `RAG_INGEST_SCOPE_DONE` line of the call (with `stateBytes`) and return the result. */
 function done(deps: RunScopeDeps, scope: string, result: ScopeRunResult, stateBytes: number, counts: DocCounts = noCounts()): ScopeRunResult {
   deps.log.info(`${IMPORT_BATCH_LOG_EVENT} ${JSON.stringify({ source: deps.source, projectOrSpace: scope, ...result, ...counts, ...deps.stats?.(), stateBytes })}`);
   return result;
 }
 
 /**
- * 1 whole call (spec 2.3): part A, then the removals in batches of 25 (step 8), then the refs in batches of 25
- * (step 9), then the end (step 10). The time is checked before each read (DR-5) and between removal batches;
+ * 1 whole call: part A, then the removals in batches of 25, then the refs in batches of 25,
+ * then the end. The time is checked before each read and between removal batches;
  * a batch that has read its documents always finishes its writes. Throws `CorpusWriteRefused`, `ScopeOwned`
  * and `LockLost` with the lease and the in-flight keys left in the state file.
  */

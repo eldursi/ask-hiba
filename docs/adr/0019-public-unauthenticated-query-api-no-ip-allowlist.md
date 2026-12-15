@@ -63,7 +63,7 @@ We revisit this decision if the owner stops accepting that anyone with the URL c
 | Second mode `secret-header` | [ADR-0020](0020-api-protection-modes-none-and-secret-header.md) |
 | Stage throttle (3 requests per second, burst 10) | `infra/constructs/query-api-construct.ts` |
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/handler.ts` |
-| SSO ticket | ticket 77, `needs-info` |
+| SSO | future work, waiting on an owner decision |
 | Test that pins no resource policy, exactly the modes `none` and `secret-header`, and no `GET` method | `tests/architecture/query-api.architecture.test.ts` |
 | Test that pins no `allowedCidrs` or `aws:SourceIp` text in `infra/`, `src/`, `scripts/` or `deployment/` | `tests/removed-features.test.ts` |
 | Test that pins the stage numbers | `tests/silent-limits.test.ts` |

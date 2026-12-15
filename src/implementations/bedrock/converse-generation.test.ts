@@ -238,7 +238,7 @@ describe('ConverseGeneration: the Citation contract', () => {
   });
 });
 
-// Retrieval recall@k (spec "Evaluation"): the retrieved-sources list carries EVERY Retrieve result with its score, in
+// Retrieval recall@k: the retrieved-sources list carries EVERY Retrieve result with its score, in
 // Retrieve order, with `cited` set - not only the cited subset that the Evidence carries.
 describe('ConverseGeneration: the retrieved-sources list for recall@k', () => {
   it('lists every retrieved key with its score and cited flag', async () => {

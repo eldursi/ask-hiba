@@ -1,5 +1,5 @@
-// The port between a source adapter (GitLab, Confluence; tickets 10 and 11) and the scope run (spec 2.3).
-// Types only: the rules that use them are in `plan.ts`. Imports no source file (RQ-108).
+// The port between a source adapter (GitLab, Confluence) and the scope run.
+// Types only: the rules that use them are in `plan.ts`. Imports no source file.
 import type { Cursor, FetchingStage, ListingKind, ListingStage, ScopeState } from './state.js';
 
 /**
@@ -15,7 +15,7 @@ export type Ref = FetchingStage['pending'][number];
  *   every listed key with no `docs` entry, a `v` other than `docs[key].v`, or in `refetch`; `removals`
  *   holds every `docs` key the listing did not report.
  * - `delta` (a GitLab compare) names only changed paths: `refs` are new or changed paths (`v: null`),
- *   `removals` are deleted paths and the old paths of renames (DR-14).
+ *   `removals` are deleted paths and the old paths of renames.
  * `target` is the cursor the scope reaches when every ref is read.
  */
 export interface Listing {
@@ -42,7 +42,7 @@ export interface RenderedDoc {
 }
 
 /**
- * The 1 result of `read`. `v` is always the real version identity of what was tried (DR-13): the blob id,
+ * The 1 result of `read`. `v` is always the real version identity of what was tried: the blob id,
  * `commit:<head sha>` when a compare path fails before its blob id is known, or the Confluence token.
  * - `read`: the document and the identity of the bytes read.
  * - `unread`: the read failed after retries; the scope run counts it (`countFailure`).

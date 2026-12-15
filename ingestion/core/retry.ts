@@ -13,7 +13,7 @@
 // `RAG_INGEST_SCOPE_DONE` line.
 //
 // In a worker call (`sleepBudget` set), a `Retry-After` longer than the call can still sleep throws
-// `WaitRequired`: the call saves its progress and Step Functions waits (spec 3.4).
+// `WaitRequired`: the call saves its progress and Step Functions waits.
 
 import { pyStrip } from './formats.js';
 import { httpDateMillis } from './http-date.js';
@@ -25,7 +25,7 @@ export const MAX_RETRY_AFTER_SECONDS = 60;
 export const RUN_BUDGET_SECONDS = 180;
 
 /** The `cause.code` values of a `fetch` failure that a retry can cure: a reset or broken connection, and every
- * timeout (R7). */
+ * timeout. */
 export const TRANSIENT_CAUSE_CODES: ReadonlySet<string> = new Set([
   'ECONNRESET', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT',
 ]);
@@ -60,13 +60,13 @@ export function retryAfterSeconds(value: string, now: Date): number | null {
 const causeOf = (e: unknown): { code?: unknown; name?: unknown } => (e as { cause?: { code?: unknown; name?: unknown } }).cause ?? {};
 
 /**
- * A reply that is not valid HTTP (D4): undici's `HTTPParserError`, whose
+ * A reply that is not valid HTTP: undici's `HTTPParserError`, whose
  * `code` is undefined in Node.js 24 and an `HPE_*` code in other undici versions.
  */
 const isBrokenResponse = (cause: { code?: unknown; name?: unknown }): boolean =>
   cause.name === 'HTTPParserError' || String(cause.code).startsWith('HPE_');
 
-/** The 1 transient rule (R7): 429, 5xx, a timeout, a reset or broken connection, or a broken response. */
+/** The 1 transient rule: 429, 5xx, a timeout, a reset or broken connection, or a broken response. */
 export function isTransient(e: unknown): boolean {
   if (e instanceof HttpError) return e.status === 429 || e.status >= 500;
   if (e instanceof Error && e.name === 'TimeoutError') return true; // AbortSignal.timeout

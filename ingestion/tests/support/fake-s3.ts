@@ -40,7 +40,7 @@ export class FakeS3 {
   readonly deleteBatches: string[][] = [];
   /** The next PutObject throws this. */
   failNextWrite: Error | null = null;
-  /** The next PutObject is stored, then throws this: the answer was lost on the way back (spec 2.7). */
+  /** The next PutObject is stored, then throws this: the answer was lost on the way back. */
   loseNextWriteResponse: Error | null = null;
   /** The next DeleteObject throws this. */
   failNextDelete: Error | null = null;

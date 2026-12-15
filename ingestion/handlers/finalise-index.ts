@@ -6,7 +6,7 @@
 // the next scheduled inspection. A clean job after a complete import commits the Last complete sync and
 // releases in 1 transaction; the freshness metric follows, best effort.
 //
-// A transient AWS error of the lock leaves the handler as `TransientAwsError` (R1). A throttled Bedrock
+// A transient AWS error of the lock leaves the handler as `TransientAwsError`. A throttled Bedrock
 // inspection is not one: it keeps ownership (`retained`, `inspectionFailed`) for the next schedule.
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';

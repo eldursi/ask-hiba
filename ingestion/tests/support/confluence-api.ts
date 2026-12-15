@@ -1,4 +1,4 @@
-// A fake Confluence Cloud REST v2 behind `fetch`, for the Confluence adapter tests (ticket 11): spaces with pages
+// A fake Confluence Cloud REST v2 behind `fetch`, for the Confluence adapter tests: spaces with pages
 // and labels, the `Link` cursor of every list, and `status=current` listing. It records every request.
 import { fakeFetch, jsonResponse, type FakeFetch } from './fake-http.js';
 

@@ -1,4 +1,4 @@
-// SourceMock scenarios (ticket 15): the dev test changes the mock's content between runs through the
+// SourceMock scenarios: the dev test changes the mock's content between runs through the
 // `MOCK_SCENARIO` environment variable. Each switch is checked on the raw answer and through the real clients
 // of ingestion/sources over a fake `fetch` that calls the handler.
 import { afterEach, describe, expect, it, vi } from 'vitest';

@@ -58,8 +58,7 @@ export class IngestionStack extends Stack {
     // an SNS subscription; delivery still requires AWS's email confirmation.
     const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });
     // The topic has its own policy (the cost controls add the budgets and costalerts statements), which replaces
-    // the SNS default policy. CloudWatch alarms then publish only when this statement names them (ticket 19:
-    // on dev every alarm action failed with "CloudWatch Alarms is not authorized to perform: SNS:Publish").
+    // the SNS default policy. CloudWatch alarms then publish only when this statement names them. On dev every alarm action failed with "CloudWatch Alarms is not authorized to perform: SNS:Publish".
     opsTopic.addToResourcePolicy(new PolicyStatement({
       effect: Effect.ALLOW,
       principals: [new ServicePrincipal('cloudwatch.amazonaws.com')],
@@ -213,7 +212,7 @@ export class IngestionStack extends Stack {
         opsTopic: this.opsTopic,
       });
       // The schedules stay off until the deployer turns them on with real credentials, and always with
-      // the source mock (spec 2.1).
+      // the source mock.
       const schedulesEnabled = parseBoolean(this.node.tryGetContext('syncSchedulesEnabled'), false, 'syncSchedulesEnabled');
       if (schedulesEnabled && mock) throw new Error('context syncSchedulesEnabled=true cannot be used with sourceMock=true');
       const importSource = new ImportSource(this, 'ImportSource', {
@@ -242,7 +241,7 @@ export class IngestionStack extends Stack {
 // RedriveExecution is authorized on the execution ARN.
 function denyRedrive(stack: Stack, machines: readonly StateMachine[]): void {
   new ManagedPolicy(stack, 'SyncNoRedrive', {
-    description: 'Attach to every Owner and Deployer role - redrive of the RAG sync machines is not allowed (design 69 D25)',
+    description: 'Attach to every Owner and Deployer role - redrive of the RAG sync machines is not allowed',
     statements: [new PolicyStatement({
       effect: Effect.DENY,
       actions: ['states:RedriveExecution'],

@@ -1,12 +1,12 @@
-// Opt-in live suite (ticket 09): the scope run against real S3. It runs only with
+// Opt-in live suite: the scope run against real S3. It runs only with
 //   RAG_LIVE_BUCKET=<dev corpus bucket> AWS_PROFILE=<dev profile> pnpm exec vitest run ingestion/tests/live/scope-run
 // and is skipped otherwise. Every object sits under `live-test/<uuid>/`, a prefix no KB data source indexes, and the
 // suite deletes every version and delete marker under it at the end, then fails if anything is left.
 // It needs s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket, s3:ListBucketVersions, s3:DeleteObjectVersion.
 // It uses the real `CorpusStore`, `StateStore` and `runScope` with a scripted adapter (no GitLab, no Confluence).
-// Why live: the fake S3 of ticket 04 encodes our reading of S3 (ETag = MD5, the 412, 404 and 409 answers, a lost
-// response). Only S3 shows that it is right, and that a 10,000-document state file fits a small Lambda (K3).
-// Each test prints a line `LIVE-FACT: ...`. Copy them into the ticket.
+// Why live: the fake S3 encodes our reading of S3 (ETag = MD5, the 412, 404 and 409 answers, a lost
+// response). Only S3 shows that it is right, and that a 10,000-document state file fits a small Lambda.
+// Each test prints a line `LIVE-FACT: ...`. Copy them into the notes of the run.
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -115,7 +115,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
   const deletesOf = (c: Call): number => c.sender.requests.filter((r) => r.command === 'DeleteObjectCommand' || r.command === 'DeleteObjectsCommand').length;
   const corpusPutsOf = (c: Call) => c.sender.requests.filter((r) => r.command === 'PutObjectCommand' && !r.key!.startsWith('ingestion-state/'));
 
-  it('a single-PUT ETag equals singlePutEtag of the same bytes (ticket 08 adopt rule), also for multibyte text', async () => {
+  it('a single-PUT ETag equals singlePutEtag of the same bytes (adopt rule), also for multibyte text', async () => {
     const store = new CorpusStore(liveSender(s3, PREFIX), BUCKET!);
     const samples = ['# plain\n', '# Grüße 日本語 \u{1F600}\n', ''];
     for (const [i, sample] of samples.entries()) {
@@ -299,7 +299,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     fact(`fake vs real S3, ${realOutcomes.length} requests: ${realOutcomes.join(' | ')}`);
   }, 120_000);
 
-  it('K3: a 10,000-document state file is written and read, and a call runs at --max-old-space-size=300', async () => {
+  it('a 10,000-document state file is written and read, and a call runs at --max-old-space-size=300', async () => {
     const scope = 'live/big';
     const docs: ScopeState['docs'] = Object.fromEntries(Array.from({ length: 10_000 }, (_, i) => {
       const id = String(i).padStart(5, '0');
@@ -335,7 +335,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     expect(report.calls[1]!.stateBytes).toBeGreaterThan(bytes);
     const after = await stateOf(scope);
     expect(Object.keys(after.docs)).toHaveLength(10_030);
-    fact(`K3 state file: 10,000 documents = ${bytes} bytes (${Math.round(bytes / 10_000)} bytes per document); write ${writeMs} ms, read and parse ${readMs} ms (vitest process)`);
-    fact(`K3 call at --max-old-space-size=300: ${report.calls.map((c) => `${c.name}: ${c.ms} ms, ${c.stateWrites} state write(s), stateBytes ${c.stateBytes}`).join('; ')}; peak heap ${report.peakHeapUsedMb} MB, max RSS ${report.maxRssMb} MB`);
+    fact(`state file: 10,000 documents = ${bytes} bytes (${Math.round(bytes / 10_000)} bytes per document); write ${writeMs} ms, read and parse ${readMs} ms (vitest process)`);
+    fact(`call at --max-old-space-size=300: ${report.calls.map((c) => `${c.name}: ${c.ms} ms, ${c.stateWrites} state write(s), stateBytes ${c.stateBytes}`).join('; ')}; peak heap ${report.peakHeapUsedMb} MB, max RSS ${report.maxRssMb} MB`);
   }, 300_000);
 });

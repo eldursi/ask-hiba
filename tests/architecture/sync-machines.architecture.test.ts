@@ -130,7 +130,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     }
   });
 
-  it('the importer, cleanup and list come from the definition, never from the input (D2)', () => {
+  it('the importer, cleanup and list come from the definition, never from the input', () => {
     const r = run('gitlab', undefined, { functionArn: 'arn:evil', cleanupArn: 'arn:evil', projectsOrSpaces: ['evil'] });
     expect(r.calls.every((c) => !JSON.stringify(c.input).includes('evil'))).toBe(true);
   });
@@ -186,7 +186,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
       const r = run('gitlab', failItem('group/b', error));
       expect(calls(r, 'ImportBatch')).toHaveLength(3);
       expect(states(r).slice(-3)).toEqual(['MarkDraining', 'Release', 'NotifyFailure']);
-      expect(states(r)).not.toContain('CleanupRemovedContent'); // cleanup runs only after a clean Map (DR-12)
+      expect(states(r)).not.toContain('CleanupRemovedContent'); // cleanup runs only after a clean Map
       expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
       expect(email(r)!.error).toBe(error);
       expect(request(r)).toBeUndefined();
@@ -498,7 +498,7 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
     wired.resourceCountIs('AWS::Events::Rule', 0);
   });
 
-  it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines (D25)', () => {
+  it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines (D-287)', () => {
     const [policy] = Object.entries(wired.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => id.startsWith('SyncNoRedrive'));
     expect(policy, 'the SyncNoRedrive managed policy').toBeDefined();
     const statements = policy![1].Properties.PolicyDocument.Statement as { Effect: string; Action: string; Resource: unknown[] }[];

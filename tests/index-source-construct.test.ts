@@ -48,8 +48,8 @@ const input = (r: { calls: TaskCall[] }, state: string) => r.calls.find((c) => c
 const finalisePayload = (r: { calls: TaskCall[] }) => (input(r, 'FinaliseResult') as { Payload: Record<string, unknown> }).Payload;
 const failWith = (state: string, error: string): Answer => (c) => { if (c.state === state) throw new TaskFailure(error); return undefined; };
 
-describe('IndexSource control Lambdas (ticket 19)', () => {
-  // Dev, 2026-12-04: the Node.js bundles used 103 to 111 MB of 128 MB (over the 80 % limit of ticket 19).
+describe('IndexSource control Lambdas', () => {
+  // Dev, 2026-12-04: the Node.js bundles used 103 to 111 MB of 128 MB (over the 80 % limit).
   it('runs the 3 control Lambdas at 256 MB', () => {
     const fns = template.findResources('AWS::Lambda::Function', { Properties: { Runtime: 'nodejs24.x' } });
     expect(Object.keys(fns)).toHaveLength(3);
@@ -96,7 +96,7 @@ describe('IndexSource (D-265)', () => {
     expect(sourceRecord.lock.attributes).toContain('indexJobId');
   });
 
-  // R1 (ADR-0025): the TypeScript handlers name a transient AWS failure `TransientAwsError`; CONTROL_RETRY retries it.
+  // ADR-0025: the TypeScript handlers name a transient AWS failure `TransientAwsError`; CONTROL_RETRY retries it.
   it.each(['AcceptIndexRequest', 'FinaliseResult'])('%s retries a TransientAwsError and then succeeds', (state) => {
     let thrown = 0;
     const r = run(aws((c) => { if (c.state === state && thrown++ < 2) throw new TaskFailure(TRANSIENT_ERROR_NAME); return undefined; }));

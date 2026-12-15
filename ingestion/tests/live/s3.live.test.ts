@@ -3,8 +3,8 @@
 // and is skipped otherwise. Every object sits under `live-test/<uuid>/`, a prefix no KB data source indexes, and the
 // suite deletes every version and delete marker under it at the end. It needs s3:GetObject, s3:PutObject,
 // s3:DeleteObject, s3:ListBucket and, for the clean-up of versions, s3:ListBucketVersions and s3:DeleteObjectVersion.
-// Why live: the fake encodes our reading of S3's answers (ticket 04, K4, K5). Only S3 shows that it is right.
-// Each test prints a line `LIVE-FACT <n>: ...` with the real error name and status. Copy them into the ticket.
+// Why live: the fake encodes our reading of S3's answers. Only S3 shows that it is right.
+// Each test prints a line `LIVE-FACT <n>: ...` with the real error name and status. Copy them into the notes of the run.
 import { createHash, randomUUID } from 'node:crypto';
 import {
   DeleteObjectCommand, DeleteObjectsCommand, ListObjectVersionsCommand, PutObjectCommand, S3Client,

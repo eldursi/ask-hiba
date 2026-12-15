@@ -13,5 +13,5 @@ hide: true
 Placeholder only. This page is hidden and does not show in the talk.
 
 **Reference (not spoken):**
-- Spec row 40: optional, owner decides.
+- Optional; the owner decides.
 -->

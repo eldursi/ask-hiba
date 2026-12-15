@@ -20,7 +20,7 @@ describe('removed-scope cleanup functions', () => {
       const policy = JSON.stringify(Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Policy'
         && JSON.stringify(r.Properties.Roles).includes(role)));
       expect(policy).toContain(`/${source}/*`);
-      // Ticket 14: lists both prefixes; reads, leases (PutObject) and deletes state files; only deletes corpus objects; nothing of the old checkpoint or listing objects.
+      // Lists both prefixes; reads, leases (PutObject) and deletes state files; only deletes corpus objects; nothing of the old checkpoint or listing objects.
       expect(policy).toContain(`ingestion-state/${source}/*`);
       expect(policy).not.toContain('/scopes/');
       expect(policy).not.toContain('/listings/');

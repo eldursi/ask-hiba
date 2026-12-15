@@ -49,7 +49,7 @@ Dev also runs the REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and 
 6 thumbs-down reports gave 6 emails and an empty DLQ.
 
 The sync design runs on the source mock. Its 7 ingestion Lambdas (2 importers, 2 cleanup functions, acceptance, finalisation and the index consumer) are the TypeScript ingestion on Node.js 24, with 1 state
-file per project or space. Every ticket 19 scenario passed on dev, except a live DynamoDB throttle in acceptance, which
+file per project or space. Every scenario of the dev check passed on dev, except a live DynamoDB throttle in acceptance, which
 could not be forced. 1 run read a real public gitlab.com project (`pages/plain-html`, no token), and no sync has read a
 real Confluence.
 
@@ -67,7 +67,7 @@ default, and a plain redeploy keeps 40. The production cap is 125.
 | Follow-up in context with a citation | [D-205](../decision-log.md#d-205) |
 | ImportSource and IndexSource design | [D-265](../decision-log.md#d-265) |
 | State file per project or space | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
-| Ticket 19 result, alarm email, ops topic policy | [D-285](../decision-log.md#d-285) |
+| Dev check result, alarm email, ops topic policy | [D-285](../decision-log.md#d-285) |
 | Daily cap default | `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` |
 | Production cap | `deployment/production.json` |
 
@@ -280,8 +280,8 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Data governance decisions | [D-236](../decision-log.md#d-236), [D-269](../decision-log.md#d-269) |
 | Real-corpus Evaluation set | `DEPLOYER.md` section 5, check 8; [D-226](../decision-log.md#d-226) |
 | Reranker decision; its settings `rerankerModelArn`, `rerankCandidates` and `passagesToModel` | [D-289](../decision-log.md#d-289), `contracts/query-settings.ts` |
-| Token rate estimates | ticket 02 |
-| Live KB lifecycle in production | ticket 00f |
+| Token rate estimates | Open: Cost Explorer evidence of tagged model spend |
+| Live KB lifecycle in production | Open: a verified dev deploy in a new account |
 
 
 ## Where to read next

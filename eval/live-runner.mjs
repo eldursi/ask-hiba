@@ -29,7 +29,7 @@ export function parseBaseUrl(raw) {
   }
 }
 
-// The files a run uses (ticket 88): the deployer's company file in `<evalDir>/company/` when it exists,
+// The files a run uses: the deployer's company file in `<evalDir>/company/` when it exists,
 // else the sample file in `evalDir`. `exists` is the caller's file check: this module reads no files.
 export function evalSetFiles(evalDir, exists) {
   const pick = (name) => (exists(join(evalDir, 'company', name)) ? join(evalDir, 'company', name) : join(evalDir, name));

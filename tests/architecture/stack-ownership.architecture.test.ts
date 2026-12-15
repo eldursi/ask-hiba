@@ -160,7 +160,7 @@ describe('architecture: stack ownership', () => {
   // The control table also holds the Content pause. Each importer's engine writes only its
   // own source record (`lock#<source>`, `source#<source>`): a blanket grant would let an
   // importer bug clear an Owner's pause or write the other source's last complete sync.
-  // Ticket 01, the importers write no source record. ImportSource only marks draining and releases the
+  // The importers write no source record. ImportSource only marks draining and releases the
   // ownership items; the acceptance Lambda writes only them; only FinaliseResult (FinaliseFn) writes a last complete sync.
   it('importers write no source record; ImportSource and the acceptance Lambda write only the ownership items; only FinaliseFn writes the last complete sync', () => {
     const policies = Object.entries(configuredTemplate().findResources('AWS::IAM::Policy'));

@@ -41,7 +41,7 @@ const PAGES = [
   { id: '1002', title: 'On-call rota', html: '<h1>On-call rota</h1><p>Each team is on call for 1 week at a time.</p>' },
 ];
 
-/** The scenario switches (ticket 15). Every key is optional; an empty scenario is the static data above. */
+/** The scenario switches. Every key is optional; an empty scenario is the static data above. */
 interface Scenario {
   gitlab?: {
     sha?: string; // a new HEAD commit; only this ref reads
@@ -154,7 +154,7 @@ function confluence(rest: string, q: Record<string, string>, origin: string, sc:
 }
 
 /**
- * Spec 6 switches. `MOCK_LATENCY_MS` delays every answer. `MOCK_RETRY_AFTER_SECONDS` = n closes the API in
+ * Scenario switches. `MOCK_LATENCY_MS` delays every answer. `MOCK_RETRY_AFTER_SECONDS` = n closes the API in
  * alternating n-second windows: a request in a closed window gets 429 with `Retry-After` = the seconds left in
  * that window. Stateless, so it holds across Lambda containers and across a Step Functions wait.
  */

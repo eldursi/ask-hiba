@@ -63,7 +63,7 @@ describe('architecture: the sync cadence survives one missed run', () => {
   });
 
   // 1 EventBridge Scheduler schedule per source starts ImportSource with that source, and nothing else
-  // starts a sync. The schedules stay off unless context syncSchedulesEnabled is true (spec 2.1).
+  // starts a sync. The schedules stay off unless context syncSchedulesEnabled is true.
   it('deploys exactly 1 declared schedule per source, on ImportSource only, off by default', () => {
     const t = configured();
     const schedules = Object.values(t.findResources('AWS::Scheduler::Schedule')).map((r) => r.Properties);

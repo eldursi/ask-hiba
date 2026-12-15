@@ -187,7 +187,7 @@ function hit(o: { text?: string; location?: string; metadata?: Record<string, un
 }
 
 describe('toPassage: one direct mapping from a vector', () => {
-  // Live defect D2 (2026-11-26): the link is the page URL from the metadata `url`, not the S3 location,
+  // Live defect (2026-11-26): the link is the page URL from the metadata `url`, not the S3 location,
   // or the chat shows a citation with no link and repeats the cited page under "Related pages".
   it('maps text, the page URL as sourceUri, title and the object key from the location', () => {
     expect(

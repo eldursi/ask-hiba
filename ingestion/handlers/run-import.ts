@@ -1,6 +1,6 @@
-// The importer body shared by both sources: 1 call of 1 project or space (spec 2.3). Each source's handler
+// The importer body shared by both sources: 1 call of 1 project or space. Each source's handler
 // file only says how to build its adapter. The event is `{source, projectOrSpace, owner}` from 1 ImportSource
-// child. Each worker paces its requests at requests per minute / concurrency (spec 3.4): no shared limiter.
+// child. Each worker paces its requests at requests per minute / concurrency: no shared limiter.
 // This file reads no `process.env`: the handler file passes the environment in.
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';

@@ -6,7 +6,7 @@
 // No retries: a retried run spends the cap again and a partial run is already reported as
 // INCONCLUSIVE by the runner. The Lambda timeout (15 minutes, the Lambda maximum) bounds the evaluation
 // set at roughly 25 cases at the runner's 35-second per-request ceiling; a larger set needs a
-// different runner (ticket 13 decides the set's size).
+// different runner.
 import { Duration } from 'aws-cdk-lib';
 import { Rule, Schedule } from 'aws-cdk-lib/aws-events';
 import { LambdaFunction } from 'aws-cdk-lib/aws-events-targets';

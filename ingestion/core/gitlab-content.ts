@@ -1,5 +1,5 @@
 // GitLab content: Markdown normalization, front matter, identifiers, object keys and the metadata file.
-// Everything here is deterministic: identical input gives identical text, so the SHA write gate (I1)
+// Everything here is deterministic: identical input gives identical text, so the SHA write gate
 // sees only real content changes.
 import { pySplitLines, pyStrip, pyStripEnd } from './formats.js';
 import { fit, parseEpoch } from './metadata.js';
@@ -23,7 +23,7 @@ export const identifierKey = (i: Identifier): string => `${i.kind}#${i.value}`;
 export interface SourceDoc {
   readonly path: string; // repo-relative POSIX path, for example "runbooks/deploy.md"
   readonly repo: string; // project path with namespace, for example "platform/runbooks"
-  readonly commitSha: string; // the commit the content was read at (provenance, not the I1 gate)
+  readonly commitSha: string; // the commit the content was read at (provenance, not the SHA write gate)
   readonly content: string; // raw Markdown, front matter included
   readonly url: string; // GitLab blob URL: the citation source URI
   readonly title: string;
@@ -35,7 +35,7 @@ const unifyLineEnds = (text: string): string => text.replace(/\r\n?/g, '\n');
 
 /**
  * Canonical text, so that CRLF, trailing spaces and trailing blank lines never look like a content
- * change and cause a re-embed (I1).
+ * change and cause a re-embed.
  */
 export function normalize(text: string): string {
   // After the per-line strip, only newlines can trail; the outer pyStripEnd drops them in linear time.

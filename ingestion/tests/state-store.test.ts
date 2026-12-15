@@ -1,4 +1,4 @@
-// The state store: 1 JSON state file per scope, written under an ETag chain (spec 2.2, 2.8). A write with a stale
+// The state store: 1 JSON state file per scope, written under an ETag chain. A write with a stale
 // ETag is a `StateConflict`, which the scope run turns into `ScopeOwned`.
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
@@ -120,7 +120,7 @@ describe('StateStore.delete', () => {
   });
 });
 
-// Ticket 13: the cleanup's 2 calls. A bad key is reported, not thrown; a refused delete is `false`.
+// The cleanup's 2 calls. A bad key is reported, not thrown; a refused delete is `false`.
 describe('StateStore for the cleanup: listStateFiles and deleteIfMatch', () => {
   it('listStateFiles names each key that no scope writes and goes on', async () => {
     const { s3, store } = fresh();

@@ -56,9 +56,9 @@ describe('Budget', () => {
   });
 });
 
-// R9: the budget measures the UTF-8 bytes of the exact string written. Bedrock skips a metadata file
+// The budget measures the UTF-8 bytes of the exact string written. Bedrock skips a metadata file
 // over 1 KB with no alarm, so 1 byte matters.
-describe('Budget boundary (R9)', () => {
+describe('Budget boundary', () => {
   /** A metadata file of exactly `size` bytes, its title padded with `filler`. */
   function fileOf(size: number, filler: string): string {
     let title = '';

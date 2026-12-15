@@ -1,5 +1,5 @@
-// Ticket 03 (ingestion redesign): the Confluence label read in phases, 1 request and 1 cursor each, and the
-// check that the parent id changes no stored byte (RD-15).
+// The Confluence label read in phases, 1 request and 1 cursor each, and the
+// check that the parent id changes no stored byte.
 import { describe, expect, it } from 'vitest';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { buildPageMetadata, pageText } from '../core/confluence-content.js';
@@ -27,7 +27,7 @@ describe('findDeprecatedLabel', () => {
     expect(fake.urls).toEqual([`${API}/spaces/99/content/labels?limit=250`]);
   });
 
-  it('every label named deprecated counts, whatever its prefix (D3)', async () => {
+  it('every label named deprecated counts, whatever its prefix', async () => {
     const my = { id: '5', name: 'deprecated', prefix: 'my' };
     const global = { id: '7', name: 'deprecated', prefix: 'global' };
     const fake = api(() => jsonResponse({ results: [my, { id: '8', name: 'howto' }, global] }));
@@ -97,7 +97,7 @@ describe('deprecatedIds stays', () => {
     expect([...(await sourceFor(fake).deprecatedIds('ENG', '99'))]).toEqual(['41']);
   });
 
-  it('is the union of the pages of every label named deprecated (D3)', async () => {
+  it('is the union of the pages of every label named deprecated', async () => {
     const fake = api((url) => {
       if (url.pathname.endsWith('/content/labels')) return jsonResponse({ results: [{ id: '5', name: 'deprecated', prefix: 'my' }, { id: '7', name: 'deprecated' }] });
       return jsonResponse({ results: url.pathname.includes('/labels/5/') ? [{ id: '41' }, { id: '42' }] : [{ id: '42' }, { id: '43' }] });
@@ -106,7 +106,7 @@ describe('deprecatedIds stays', () => {
   });
 });
 
-describe('RD-15: the parent id changes no stored byte', () => {
+describe('the parent id changes no stored byte', () => {
   it('2 pages that differ only in parentId render the same body and metadata', () => {
     const a = confluencePage(7, { parent: 'p1', version: 3, updatedAt: '2026-11-01T00:00:00.000Z' });
     const b = confluencePage(7, { parent: 'p2', version: 3, updatedAt: '2026-11-01T00:00:00.000Z' });

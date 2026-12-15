@@ -80,9 +80,9 @@ describe('shared ingestion engine: one deployment per source', () => {
     });
   }
 
-  // Spec 2.8: the importer compares the S3 ETag with the MD5 of the body. That holds only for SSE-S3 (AES256) and
+  // The importer compares the S3 ETag with the MD5 of the body. That holds only for SSE-S3 (AES256) and
   // single-part uploads; SSE-KMS or a multipart upload gives an ETag that is not an MD5. Versioning keeps the state objects.
-  it('the corpus bucket is SSE-S3 and versioned (ETag = MD5, spec 2.8)', () => {
+  it('the corpus bucket is SSE-S3 and versioned (ETag = MD5)', () => {
     const buckets = Object.values(resources).filter((r) => r.Type === 'AWS::S3::Bucket'
       && JSON.stringify(r.Properties).includes('AES256') && (r.Properties.VersioningConfiguration as { Status?: string } | undefined)?.Status === 'Enabled');
     expect(buckets).toHaveLength(1);

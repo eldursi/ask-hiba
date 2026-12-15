@@ -1,4 +1,4 @@
-# RAG System
+# Ask the docs
 
 Internal, org-wide question answering over the GitLab Markdown and Confluence pages configured for import, on AWS
 **eu-west-1**.

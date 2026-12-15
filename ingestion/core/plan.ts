@@ -1,17 +1,38 @@
-// The planner rules of the scope run (spec 2.6, rule numbers as there) and the write order of 1 document
-// (spec 2.7). Pure: plain data in, plain data out, no I/O. Imports no source file (RQ-108). There is no
-// size cap on a body (RD-8). The scope run (tickets 07 and 08) calls these functions in this order:
+// The planner rules of the scope run (numbered 1 to 11) and the write order of 1 document.
+// Pure: plain data in, plain data out, no I/O. Imports no source file. There is no
+// size cap on a body. The scope run calls these functions in this order:
 // `plan` on the listing, then per ref `read`, then `classify` + `operationsFor` + `recordChange`, or
 // `countFailure` for an unread result, and at the end `finish`.
+//
+// The planner rules:
+// 1. A key is removed only when a finished listing proves it is gone; a paused or failed listing removes nothing.
+// 2. A removed key leaves `docs`, `heldBack`, `failures` and `refetch`, and is never both a removal and a ref.
+// 3. A ref is skipped when it is a tree or space entry, a deterministic `heldBack` record exists, and its `v`
+//    equals the listed version identity; a compare ref is never skipped.
+// 4. A `heldBack` or `failures` record is dropped when an inventory does not report its key, or after a delta on
+//    an explicit removal or a successful read; records stay when the scope is unreadable. A `failures` record is
+//    also dropped when an inventory reports its key but not as a ref: the source shows the stored version, so the
+//    failed change is gone (a revert).
+// 5. Write gate: a body is written when it has no entry, its SHA differs, or its key is in `refetch`; the
+//    metadata file is gated the same way, separately.
+// 6. Held back, with no write: body not UTF-8; metadata file malformed; metadata file over 921 bytes or 30 keys.
+// 7. Withdrawal: a stored document whose new version is held back keeps its object, and its stored metadata
+//    file gets `deprecated: true`; the flag turns off when a readable version comes.
+// 8. Unread document: the read failed after retries; a failure in a new run adds 1 to `count`, and at 3 the
+//    document moves to `heldBack` with reason `unread-3-runs`.
+// 9. Held-back retry: every `unread-3-runs` record from an earlier run becomes a ref once per import.
+// 10. Cursor: the cursor moves to `target` only when no ref of the scope is left unread. A document held back as
+//    `unread-3-runs` does not block it.
+// 11. `partial` is true when `heldBack` is not empty.
 import { contentSha } from './formats.js';
 import { METADATA_OVER_CAP, checkBudget } from './metadata.js';
 import type { ListOutcome, ReadResult, Ref } from './scope-adapter.js';
 import type { Cursor, HeldBackReason, HeldBackRecord, ScopeState, StoredObject } from './state.js';
 
-/** The import run: `id` is the import owner string (`import#<run id>`, DR-8); `at` is now (`utcIso`). */
+/** The import run: `id` is the import owner string (`import#<run id>`); `at` is now (`utcIso`). */
 export interface Run { readonly id: string; readonly at: string }
 
-/** Failed reads in this many runs in a row hold a document back (RD-5). */
+/** Failed reads in this many runs in a row hold a document back. */
 export const FAILED_RUNS_TO_HOLD = 3;
 
 export interface Plan {
@@ -61,7 +82,7 @@ export type Operation =
 /** A state after 1 document's result. `heldBack`: it became held back now, so log `RAG_INGEST_HELD_BACK`. */
 export interface Settled { readonly state: ScopeState; readonly heldBack: boolean }
 
-/** DR-13: every record holds a real version identity. A result with none is a bug in the adapter. */
+/** Every record holds a real version identity. A result with none is a bug in the adapter. */
 function checkVersion(v: string): void {
   if (v === '' || v === 'commit:') throw new RangeError(`not a version identity: ${JSON.stringify(v)}`);
 }
@@ -91,11 +112,11 @@ export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
   // An inventory reports a key as a ref, or as a docs entry it did not name as removed (scope-adapter.ts).
   const unreported = (key: string): boolean =>
     kind === 'inventory' && !listedKeys.has(key) && (!(key in state.docs) || namedRemovals.has(key));
-  // Rule 2: a key the listing names as a ref is never removed. A refetch key an inventory lost is a removal (2.7).
+  // Rule 2: a key the listing names as a ref is never removed. A refetch key an inventory lost is a removal.
   const removals = [...new Set([...named, ...state.refetch.filter(unreported)])].filter((key) => !listedKeys.has(key));
   const removed = new Set(removals);
   const drop = (key: string): boolean => removed.has(key) || unreported(key); // rule 4
-  // Item 13: an inventory that reports a failed key but not as a ref lists it at its stored version, so the
+  // An inventory that reports a failed key but not as a ref lists it at its stored version, so the
   // failed change is gone (a revert) and the record clears. Else a stale record blocks every later import.
   const dropFailure = (key: string): boolean => drop(key) || (kind === 'inventory' && !listedKeys.has(key));
   const refs = listed.filter((r) => {
@@ -176,7 +197,7 @@ export function classify(key: string, result: ReadOutcome, state: ScopeState): D
   return { kind: 'write', key, v: result.v, deprecated: isDeprecated(metadata), body: gate(body, record?.body), meta: gate(metadata, record?.meta) };
 }
 
-/** Spec 2.7: removal body first; a deprecated new version metadata file first; otherwise body first. */
+/** Removal body first; a deprecated new version metadata file first; otherwise body first. */
 export function operationsFor(change: Change): Operation[] {
   switch (change.kind) {
     case 'remove': return [{ action: 'delete', object: 'body' }, { action: 'delete', object: 'meta' }];

@@ -1,6 +1,6 @@
-// Wire 1 source's cleanup by prefix (spec 2.9) to its state files, corpus and source lock. The Lambda event
+// Wire 1 source's cleanup by prefix to its state files, corpus and source lock. The Lambda event
 // is `{source, owner}`; the source name and the bucket come from the environment. The answer is
-// `{status: "done" | "more", deferred}` (ticket 14 reads it in ImportSource).
+// `{status: "done" | "more", deferred}` (ImportSource reads it).
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
 import type { SendClient } from '../aws/send-client.js';
 import { bundleDir, loadAllowlist } from '../aws/allowlist.js';

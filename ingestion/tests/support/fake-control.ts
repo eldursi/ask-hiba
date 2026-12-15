@@ -1,6 +1,6 @@
 // Test doubles for the control path (TypeScript twins of tables.py and the inspection fakes of
 // test_accept_index_request.py). No AWS: each fake answers `send(command)` for the real SDK v3 command
-// classes and throws the real SDK v3 error classes, built with their constructors (spec section 7).
+// classes and throws the real SDK v3 error classes, built with their constructors.
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import {

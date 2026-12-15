@@ -1,4 +1,4 @@
-// Architecture test (RQ-113, ADR-0025, spec 2.1): only the importer handlers read `process.env`. Core, the AWS
+// Architecture test (ADR-0025): only the importer handlers read `process.env`. Core, the AWS
 // adapters and the source clients get every setting as an argument, so a test can pass an environment in and no
 // hidden global can change a rule. This reads source text: a read of the global has no runtime link a test could
 // observe.

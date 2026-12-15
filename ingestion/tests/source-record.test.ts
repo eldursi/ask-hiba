@@ -1,7 +1,7 @@
 // Twin of test_source_record.py. The source lock module is the only writer of the Last complete sync.
 // IndexSource's finalisation COMMITs (1 transaction: put the Last complete sync, delete the lock on the
 // condition that this run still owns it) or RELEASEs. The item shape is pinned by
-// contracts/source-record.contract.json. Each commit branch has a test (R3): landed, retry of a landed
+// contracts/source-record.contract.json. Each commit branch has a test: landed, retry of a landed
 // commit, superseded (`CancellationReasons[0]`), lock lost, lock taken by a new run.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-dynamodb';
@@ -18,7 +18,7 @@ const LATER = new Date('2026-11-18T03:40:00Z');
 /**
  * The indexing request ImportSource sends after an import (runs.py `index_request`): partial while
  * documents were held back or a project or space was unreadable; not complete while a document was
- * unread. The engine run that produces these flags is ticket 04 (`importBatch`).
+ * unread. The engine run that produces these flags is `importBatch`.
  */
 function exported({ heldBack = false, unread = false } = {}): IndexRequest {
   return { source: 'gitlab', importId: 'run-1', snapshotCapturedAt: '2026-11-18T03:00:00Z', importComplete: !unread, partial: heldBack };
@@ -161,7 +161,7 @@ describe('TestCommitRefusesAnotherOwner', () => {
     await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toMatchObject({ name: 'TransactionCanceledException' });
   });
 
-  // Added (R3): only reason 0, the Put of the Last complete sync, means superseded.
+  // Added: only reason 0, the Put of the Last complete sync, means superseded.
   it('a failed lock delete alone is a lost lock not a superseded commit', async () => {
     const table = new FakeControlTable();
     const lock = await locked(table);

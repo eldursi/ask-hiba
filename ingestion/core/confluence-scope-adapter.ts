@@ -1,4 +1,4 @@
-// Confluence as a scope adapter (ticket 11; spec 2.5; DR-4, DR-13; RD-14, RD-15): list 1 space, read 1 page.
+// Confluence as a scope adapter: list 1 space, read 1 page.
 // It implements the `ScopeAdapter` port; the scope run does the planning, the writes and the state file.
 // One adapter serves 1 space: `read` gets no scope argument, and a call (also a resumed one) works on 1 scope.
 //
@@ -8,10 +8,10 @@
 // after retries throws `ListingUnavailable`: never a partial set. The time is checked before each request after
 // the first of a call, so every call moves forward, and a long `Retry-After` returns the wait with the saved phase.
 //
-// Every label named `deprecated` counts, whatever its prefix (`global`, `my`), and the pages of all of them flag
-// (D3). The saved listing holds the label ids still to list.
+// Every label named `deprecated` counts, whatever its prefix (`global`, `my`), and the pages of all of them flag.
+// The saved listing holds the label ids still to list.
 //
-// The change token (DR-4, RD-15) is the version identity `v`: `pageToken`. A page is a ref when it has no entry,
+// The change token is the version identity `v`: `pageToken`. A page is a ref when it has no entry,
 // its token differs from `docs[key].v`, its key is in `refetch`, or its record is held back as `unread-3-runs`
 // (the listing names such a page, so it is read once per call). A stored key the listing did not report is a removal.
 // The result of `read` carries the token of the listing, so a held-back record names the version that failed.
@@ -28,10 +28,10 @@ import type {
 /** The saved listing of a Confluence space, in the phase it is in. */
 type Stage = ConfluencePagesListing | ConfluenceLabelListing | ConfluenceLabelPagesListing;
 
-/** The Confluence client the adapter needs: the paged source with the 2 label phases (ticket 03). */
+/** The Confluence client the adapter needs: the paged source with the 2 label phases. */
 export type ConfluenceScopeSource = PagedConfluenceSource & Required<Pick<ConfluenceSource, 'findDeprecatedLabel' | 'labelPagesPage'>>;
 
-/** DR-4: `<version>:<0|1 for the deprecated label>:<first 8 hex of the SHA-256 of the title>`. No parent id (RD-15). */
+/** `<version>:<0|1 for the deprecated label>:<first 8 hex of the SHA-256 of the title>`. No parent id. */
 export const pageToken = (version: number, deprecated: boolean, title: string): string =>
   `${version}:${deprecated ? 1 : 0}:${contentSha(title).slice(0, 8)}`;
 
@@ -107,7 +107,7 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
       const key = keyOf(pageId);
       const v = pageToken(version, labelled.has(pageId), title);
       const held = state.heldBack[key];
-      // A held-back page listed at another token than the held-back one is read again, even at its stored token (G2, D-284).
+      // A held-back page listed at another token than the held-back one is read again, even at its stored token (D-286).
       if (state.docs[key]?.v !== v || refetch.has(key) || held?.reason === 'unread-3-runs' || (held !== undefined && held.v !== v)) {
         refs.set(key, { key, pageId, title, v });
       }
@@ -120,7 +120,7 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     const v = ref.v;
     if (v === null) throw new RangeError(`${ref.key}: a Confluence ref carries the token of its listing`);
     const { pageId, title } = ref as ConfluenceRef;
-    // The client takes the version and title of the listing only as fallbacks for a missing field of the answer (D7).
+    // The client takes the version and title of the listing only as fallbacks for a missing field of the answer.
     const summary: PageSummary = { space: this.space, pageId, version: Number.parseInt(v, 10), parentId: '', title, deprecated: false };
     const page = await this.source.readPage(summary);
     if (page === null) return { kind: 'unread', v, reason: 'page read failed after retries' };

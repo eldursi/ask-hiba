@@ -1,4 +1,4 @@
-// The source record on the control table (F4, ADR-0022, D-265, contracts/source-record.contract.json): the
+// The source record on the control table (ADR-0022, D-265, contracts/source-record.contract.json): the
 // names, the conditions, the errors and the Last complete sync item. Pure: the DynamoDB calls live in
 // ingestion/aws/source-lock.ts. Attribute names are deliberately NOT DynamoDB reserved words (`owner` is
 // reserved; `lockOwner` is not).
@@ -123,7 +123,7 @@ export class InvalidEvent extends Error {
 
 /**
  * The Last complete sync for one verified run (contracts/source-record.contract.json). Only a complete import
- * may be recorded (F3). `partial` is the request's: true while documents could not be updated (excluded, or in
+ * may be recorded. `partial` is the request's: true while documents could not be updated (excluded, or in
  * an unreadable project or space, D-74); the next commit without them clears it, because the Put replaces
  * the item.
  */

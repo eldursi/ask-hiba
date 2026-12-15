@@ -1,4 +1,4 @@
-// The 1 owner check of the importer and the cleanup (ticket 23, item 6; RQ-75). The Codex review of ticket 23 found
+// The 1 owner check of the importer and the cleanup. A review found
 // that the shared check took the time before the lock read; the 2 old copies took it after.
 import { describe, expect, it } from 'vitest';
 import { assertOwner } from '../core/source-lock-port.js';

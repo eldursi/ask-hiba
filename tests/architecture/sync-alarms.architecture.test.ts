@@ -72,7 +72,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   // 3a. D-265 (plan section 4): the last complete sync metric is published inside FinaliseResult (FinaliseFn),
   // after the commit only, best effort (the order is tested in ingestion/tests/finalise-index.test.ts).
   // No machine publishes it.
-  it('publishes the freshness metric from the finalisation Lambda only, in its own namespace (spec 2.3)', () => {
+  it('publishes the freshness metric from the finalisation Lambda only, in its own namespace', () => {
     expect(JSON.stringify(machine('ImportSource'))).not.toContain('putMetricData');
     expect(JSON.stringify(machine('IndexSource'))).not.toContain('putMetricData');
     const grants = Object.entries(t.findResources('AWS::IAM::Policy'))
@@ -124,7 +124,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     expectLogEventAlarms(EXCLUDED_DOCUMENT_LOG_EVENT);
   });
 
-  // R10 (ADR-0025): the filters match the literal terms the Node.js code logs. A renamed constant must not silence them.
+  // ADR-0025: the filters match the literal terms the Node.js code logs. A renamed constant must not silence them.
   it('the metric filter terms are the literal lines the ingestion code logs', () => {
     expect([EXCLUDED_DOCUMENT_LOG_EVENT, LISTING_FAILED_LOG_EVENT, IMPORT_BATCH_LOG_EVENT])
       .toEqual(['RAG_INGEST_HELD_BACK', 'RAG_INGEST_PROJECT_STALE', 'RAG_INGEST_SCOPE_DONE']);
@@ -141,8 +141,8 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     expectLogEventAlarms(LISTING_FAILED_LOG_EVENT);
   });
 
-  // 7. D23: no in-Lambda time budget, so the Duration Maximum at 840 s, 60 s before the importer timeout, is the
-  // only early warning. The budget-stop filters and alarms are gone with the budget (D5).
+  // 7. No in-Lambda time budget, so the Duration Maximum at 840 s, 60 s before the importer timeout, is the
+  // only early warning. The budget-stop filters and alarms are gone with the budget.
   it('alarms each importer Duration at 840 s, 60 s before its timeout; no budget-stop alarm remains', () => {
     const duration = alarms().filter((a) => a.Namespace === 'AWS/Lambda' && a.MetricName === 'Duration');
     expect(duration).toHaveLength(2);

@@ -151,7 +151,7 @@
         {
           "sev": "low",
           "title": "Python-parity date parsers repeat helpers",
-          "body": "iso-date.ts (237 lines, CPython port) and http-date.ts (112 lines) each define isLeap and a month table. Parity was ticket 22; the owner later said ingestion is a redesign with Python only as the requirements reference.",
+          "body": "iso-date.ts (237 lines, CPython port) and http-date.ts (112 lines) each define isLeap and a month table. Parity was the earlier goal; the owner later said ingestion is a redesign with Python only as the requirements reference.",
           "fix": "Ask the owner whether CPython-exact parsing is still required; if not, Date.parse plus a small ISO check replaces 349 lines.",
           "where": "ingestion/core/iso-date.ts:37; ingestion/core/http-date.ts:94"
         },
@@ -475,8 +475,8 @@
           "verdict": "partial",
           "verdictLabel": "partial",
           "title": "Encrypt data at rest; customer-managed keys where policy needs them",
-          "body": "**Evidence:** Corpus bucket `S3_MANAGED` (`ingestion-stack.ts:83`); DynamoDB and SQS use AWS default encryption (no key set); the opt-in Bedrock invocation log uses a KMS key with rotation (`invocation-logging-construct.ts:50`). The audit log group `/rag/audit-retrieval` and the `OpsAlerts` topic (`ingestion-stack.ts:58`) have no customer-managed key. NFR-SEC-09 lists KMS keys as planned (ticket 66). **Risk:** Low for an internal tool: AWS-owned keys encrypt everything, but key access cannot be audited or revoked separately. The audit log holds raw question text and source IP.",
-          "fix": "Record a decision: AWS-managed encryption is enough for this corpus; ticket 66 (KMS on the audit log) stays optional.",
+          "body": "**Evidence:** Corpus bucket `S3_MANAGED` (`ingestion-stack.ts:83`); DynamoDB and SQS use AWS default encryption (no key set); the opt-in Bedrock invocation log uses a KMS key with rotation (`invocation-logging-construct.ts:50`). The audit log group `/rag/audit-retrieval` and the `OpsAlerts` topic (`ingestion-stack.ts:58`) have no customer-managed key. NFR-SEC-09 lists KMS keys as planned. **Risk:** Low for an internal tool: AWS-owned keys encrypt everything, but key access cannot be audited or revoked separately. The audit log holds raw question text and source IP.",
+          "fix": "Record a decision: AWS-managed encryption is enough for this corpus; a KMS key on the audit log stays optional.",
           "where": "https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html"
         },
         {

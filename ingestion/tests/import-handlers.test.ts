@@ -1,9 +1,9 @@
-// Ticket 12: the importer handlers, switched to the scope run. Both entry points (`gitlab-import.ts`,
+// The importer handlers, switched to the scope run. Both entry points (`gitlab-import.ts`,
 // `confluence-import.ts`) run through their `run` function with the AWS clients replaced by the fake S3 and
 // the fake control table, and the source over a fake `fetch`. Every environment holds exactly the variables
 // the construct sets, so a body that read another variable would fail here.
-// RQ-1, RQ-2, RQ-3 (allowlist), RQ-10, RQ-11, RQ-12 (secrets, https, read scopes), RQ-37 to RQ-39 (scopes),
-// RQ-66, RQ-67 (pacing), RQ-102 (the log line), RQ-105 (no document text in a log), RQ-113 (layering).
+// Covers: the allowlist, secrets, https, read scopes, a scope that cannot be listed, pacing, the log line,
+// no document text in a log, and layering.
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -97,7 +97,7 @@ describe('the Lambda handlers pass process.env to the shared body', () => {
   });
 });
 
-describe('RQ-1, RQ-2, RQ-3: the allowlist is read at the start and decides the scope', () => {
+describe('the allowlist is read at the start and decides the scope', () => {
   const api = () => new GitLabApi({ 'team/a': { 'a.md': md('A') } });
 
   it.each([
@@ -106,7 +106,7 @@ describe('RQ-1, RQ-2, RQ-3: the allowlist is read at the start and decides the s
     ['malformed', '{"not":"a list"}', /must be a JSON array/],
     ['not JSON', 'team/a', /is not valid JSON/],
     ['a blank entry', '["team/a", " "]', /non-empty strings/],
-    ['an overlapping pair (DR-9)', '["team/a", "team/a/sub"]', /\/-prefix/],
+    ['an overlapping pair', '["team/a", "team/a/sub"]', /\/-prefix/],
   ])('a %s list fails the call before it reads the secret or any S3 object', async (_name, text, message) => {
     rmSync(join(dir, 'allowed-projects.json'));
     if (text !== undefined) writeFileSync(join(dir, 'allowed-projects.json'), text);
@@ -144,7 +144,7 @@ describe('RQ-1, RQ-2, RQ-3: the allowlist is read at the start and decides the s
   });
 });
 
-describe('RQ-113: the environment reaches the handler as an argument', () => {
+describe('the environment reaches the handler as an argument', () => {
   it.each(['S3_BUCKET', 'SOURCE_NAME', 'SYSTEM_STATE_TABLE_NAME', 'REQUESTS_PER_MINUTE', 'GITLAB_TOKEN_SECRET_ARN'])(
     'a missing %s fails the call with its name, before the secret is read', async (name) => {
       const w = gitlabWorld();
@@ -160,7 +160,7 @@ describe('RQ-113: the environment reaches the handler as an argument', () => {
   });
 });
 
-describe('RQ-10, RQ-11, RQ-12: credentials, https and read scopes', () => {
+describe('credentials, https and read scopes', () => {
   it('the GitLab secret is read once per call (a raw token or {"token"}) and sent as PRIVATE-TOKEN', async () => {
     for (const secret of [GITLAB_TOKEN, JSON.stringify({ token: GITLAB_TOKEN })]) {
       const w = world({ 'arn:secret:gitlab': secret });
@@ -218,7 +218,7 @@ describe('RQ-10, RQ-11, RQ-12: credentials, https and read scopes', () => {
   });
 });
 
-describe('RQ-66, RQ-67: each worker paces itself at rate / concurrency', () => {
+describe('each worker paces itself at rate / concurrency', () => {
   it('workerRetry needs REQUESTS_PER_MINUTE and defaults the concurrency to 1', () => {
     const ctx = { getRemainingTimeInMillis: () => 600_000 };
     expect(() => workerRetry({}, ctx)).toThrow('missing required env var: REQUESTS_PER_MINUTE');
@@ -241,7 +241,7 @@ describe('RQ-66, RQ-67: each worker paces itself at rate / concurrency', () => {
   });
 });
 
-describe('RQ-37, RQ-38, RQ-39: a scope that cannot be listed', () => {
+describe('a scope that cannot be listed', () => {
   it('answers failed ListingUnavailable, records it, and logs 1 RAG_INGEST_PROJECT_STALE line; the next scope still runs', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(console, 'info').mockImplementation(() => {});
@@ -254,7 +254,7 @@ describe('RQ-37, RQ-38, RQ-39: a scope that cannot be listed', () => {
   });
 });
 
-describe('RQ-102: RAG_INGEST_SCOPE_DONE', () => {
+describe('RAG_INGEST_SCOPE_DONE', () => {
   it('1 line per call with the request counters (calls, http429, rateRemaining) and stateBytes', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = gitlabWorld();
@@ -350,7 +350,7 @@ describe('3 projects, 2 runs through the handler entry point', () => {
   });
 });
 
-describe('the lock decides before any write (RQ-75)', () => {
+describe('the lock decides before any write', () => {
   it('a draining lock stops the call before it writes, even though the source answers', async () => {
     const w = gitlabWorld();
     w.lock(OWNER, { draining: true, drainUntil: '2999-01-01T00:00:00Z' });
@@ -362,7 +362,7 @@ describe('the lock decides before any write (RQ-75)', () => {
   });
 });
 
-describe('RQ-105: no document text and no secret in any operational log or error', () => {
+describe('no document text and no secret in any operational log or error', () => {
   /** Every console line, and every error the call raised (message, name, stack and the cause chain). */
   function capture() {
     const lines: string[] = [];

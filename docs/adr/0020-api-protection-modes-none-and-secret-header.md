@@ -62,7 +62,7 @@ We revisit this decision if the owner changes the default away from `none`, or i
 | Header check at the edge | `src/implementations/serving/lambda-handler.ts`, digests compared with `timingSafeEqual` |
 | Backend plugin | `@internal/plugin-rag-backend`; key `rag.sharedSecret`, marked `visibility: secret` in `config.d.ts` |
 | Session binding | `src/modules/serving/session-binding.ts` |
-| Third mode | ticket 77 |
+| Third mode | future work |
 | Risk with `none` | `docs/system/failure-modes.md` |
 | Callers that get 403 | `eval/run_live_eval.mjs`, `evalSchedule` |
 | Test of the 2 modes | `tests/architecture/query-api.architecture.test.ts` |

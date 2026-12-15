@@ -22,7 +22,7 @@ describe('import step time', () => {
     expect(IMPORT_STEP_HEADROOM_SECONDS).toBe(60);
   });
 
-  // Ticket 22, D2: a GitLab document is a file read plus a commit read for its date (D-282), so 2 at worst.
+  // A GitLab document is a file read plus a commit read for its date (D-282), so 2 at worst.
   it('a GitLab document costs 2 source requests (file and commit), a Confluence page 1', () => {
     expect(IMPORT_REQUESTS_PER_DOCUMENT).toEqual({ gitlab: 2, confluence: 1 });
   });

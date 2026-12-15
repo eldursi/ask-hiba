@@ -1,6 +1,5 @@
-// Ticket 13: cleanup by prefix (spec 2.9; RD-7; DR-9, DR-12). RQ-2 (no allowlist, no cleanup), RQ-40 (a
-// removed scope loses its content), RQ-41 (the overlap guard and the lease rule), RQ-109 (cleanup knows no
-// cursor shape). The ports are the real `StateStore` and `CorpusStore` over the fake S3 of ticket 04, so
+// Cleanup by prefix: no allowlist means no cleanup, a removed scope loses its content, the overlap guard and
+// the lease rule hold, and the cleanup knows no cursor shape. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so
 // every state write and delete carries its real `If-Match` condition.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -107,7 +106,7 @@ const importer = (s3: FakeS3, now: Date): LeaseDeps => ({
   clock: () => now, remainingMs: () => REMAINING_MS, log: { info: () => {}, error: () => {} },
 });
 
-describe('cleanup by prefix: removed scopes (RQ-40)', () => {
+describe('cleanup by prefix: removed scopes', () => {
   it('a removed scope loses its objects and then its state file; a configured scope is never touched', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 3);
@@ -148,8 +147,8 @@ describe('cleanup by prefix: removed scopes (RQ-40)', () => {
   });
 });
 
-describe('cleanup by prefix: leases (DR-12, RQ-41)', () => {
-  it('K15: an allowlist removal while an import call is live is deferred, then cleaned after the lease ends; the late importer fails with ScopeOwned', async () => {
+describe('cleanup by prefix: leases', () => {
+  it('an allowlist removal while an import call is live is deferred, then cleaned after the lease ends; the late importer fails with ScopeOwned', async () => {
     const s3 = new FakeS3();
     const importerLease: Lease = { invocation: 'req-1', expiresAt: '2026-12-03T03:10:00Z' };
     seed(s3, 'gitlab', 'g/removed', 1500, importerLease);
@@ -266,7 +265,7 @@ describe('cleanup by prefix: leases (DR-12, RQ-41)', () => {
   });
 });
 
-describe('cleanup by prefix: guards (RQ-2, DR-9, RQ-109)', () => {
+describe('cleanup by prefix: guards', () => {
   it.each([
     ['a removed scope inside a configured one', ['g'], 'g/x'],
     ['a configured scope inside a removed one', ['g/a/b'], 'g/a'],
@@ -314,7 +313,7 @@ describe('cleanup by prefix: guards (RQ-2, DR-9, RQ-109)', () => {
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toEqual([]);
   });
 
-  it('a corrupt state file of a removed scope stops the call (StateCorruptError, spec 2.11) and deletes nothing', async () => {
+  it('a corrupt state file of a removed scope stops the call (StateCorruptError) and deletes nothing', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 2);
     putObject(s3, stateKey('gitlab', 'g/removed'), '{"source":"gitlab"}');
@@ -339,7 +338,7 @@ describe('cleanup by prefix: guards (RQ-2, DR-9, RQ-109)', () => {
     expect([...s3.objects.keys()].filter((k) => k.startsWith('ingestion-state/'))).toEqual([stateKey('confluence', 'ENG')]);
   });
 
-  it('the cleanup knows no cursor shape and names no source module (RQ-109)', () => {
+  it('the cleanup knows no cursor shape and names no source module', () => {
     for (const file of ['core/cleanup-by-prefix.ts', 'handlers/cleanup-removed-content.ts']) {
       const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
       expect(text, file).not.toMatch(/cursorFields/);

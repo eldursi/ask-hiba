@@ -226,7 +226,7 @@ Now let's look at the second way in, the agent skill.
   2. Ask the follow-up, "Who owns the communications?". The plugin sends the sessionId from the first answer, so the server rewrites the question into a standalone question before it searches. The page says "comms", the question says "communications". Expect 1 citation, the Incident Response Runbook: the incident commander owns communications, the engineers own the fix.
   3. Click thumbs-down on one of the answers. That is the feedback path from section 8.
 - Fallback, outside the slides: the screen recording and 6 screenshots of the same steps, captured at rehearsal.
-- Before the talk (spec "Demo security" and "Preflight"): pass the security gates; raise dailyCap to 300; confirm no spend stop item; enable invocation logging in dev only; rehearse twice. After: restore dailyCap 40; disable invocation logging (the log group is deleted); confirm no spend stop item; compare settings with the recorded values.
+- Before the talk: pass the security gates; raise dailyCap to 300; confirm no spend stop item; enable invocation logging in dev only; rehearse twice. After: restore dailyCap 40; disable invocation logging (the log group is deleted); confirm no spend stop item; compare settings with the recorded values.
 - Sources: .claude/reports/dev-answers-2026-11-30/README.md, q-escalation-21.json, q-comms-21.json, q-lisbon.json, audit-lisbon.json; presentation/slidev/README.md, "The live demo".
 -->
 
@@ -282,7 +282,7 @@ Let me show you that in action.
 **Reference (not spoken):**
 - The skill is named `ask-dunelm-docs` in this repo, the same name as on the previous slide (owner, 2026-12-03).
 - The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 17. The base URL in line 11 is the development API.
-- [VERIFY] "A company MCP gateway isn't approved yet": owner statement in spec row 33; no decision-log entry found for the skill.
+- [VERIFY] "A company MCP gateway isn't approved yet": an owner statement; no decision-log entry found for the skill.
 - Sources: skills/ask-dunelm-docs/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); pages/12-mcp-skills.md; D-152; D-162.
 -->
 
@@ -561,7 +561,7 @@ Next, they need to get into the prompt.
 
 **Reference (not spoken):**
 - The merge is reciprocal rank fusion: each list gives a chunk 1 / (k + rank), and the scores add up. The ranks on screen follow k = 60, a sketch value; S3 Vectors does the merge. The keyword ranking is BM25.
-- Spec rows 26 and 27 are merged here: RankMerge steps 0 to 2 show why identifiers need keywords.
+- This slide merges 2 planned slides: RankMerge steps 0 to 2 show why identifiers need keywords.
 - Sources: components/anim/RankMerge.vue; src/implementations/s3vectors/hybrid-retrieval.ts:1-8, 31, 53-71; contracts/query-settings.ts:192 (`numberOfResults`); deployment/production.json (`numberOfResults: 12`); .claude/reports/retrieval-ab-2026-11-26.md:5-13; eval/evaluation_set.json (case ce2); D-180, D-235.
 -->
 

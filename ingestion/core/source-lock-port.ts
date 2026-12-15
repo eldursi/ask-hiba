@@ -1,7 +1,7 @@
-// The part of the source lock that the import path reads. DynamoSourceLock (ticket 03,
-// ingestion/aws/source-lock.ts) satisfies it. The lock record is written by the acceptance and finalisation
-// Lambdas; an importer call only reads it, before each write (spec 9.1, 9.2). `assertOwner` is the 1 owner check of
-// the importer and the cleanup (ticket 23, item 6).
+// The part of the source lock that the import path reads. DynamoSourceLock
+// (ingestion/aws/source-lock.ts) satisfies it. The lock record is written by the acceptance and finalisation
+// Lambdas; an importer call only reads it, before each write. `assertOwner` is the 1 owner check of
+// the importer and the cleanup.
 import { utcIso } from './formats.js';
 import { DRAINING_ATTR, EXPIRES_ATTR, IMPORT_PREFIX, LockLost, OWNER_ATTR } from './source-record.js';
 
@@ -27,7 +27,7 @@ export const isImportOwner = (owner: unknown): owner is string =>
 
 /**
  * Throws `LockLost` unless `owner` holds the record of `source`, its expiry is whole-second UTC and later than
- * the clock read after the lock read (as the 2 old copies did; Codex review of ticket 23), and it is not draining (spec 9.2).
+ * the clock read after the lock read (as the 2 old copies did), and it is not draining.
  */
 export async function assertOwner(lock: LockHolderPort, source: string, owner: string, clock: () => Date): Promise<void> {
   const held = await lock.holder(source);

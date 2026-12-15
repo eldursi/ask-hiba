@@ -1,5 +1,5 @@
 {
-  "_comment": "Unit prices for the dashboard cost widgets (ticket 75). Configuration, not code: change a price here, never in TypeScript. Key = the part of the model ARN after the last '/', so an eu. profile has its own key (the EU geo price is about 10 % above the global one). A model without a key here gets no cost widget and a synth warning. Source: AWS Price List API, eu-west-1, service code AmazonBedrockFoundationModels, read 2026-11-25.",
+  "_comment": "Unit prices for the dashboard cost widgets. Configuration, not code: change a price here, never in TypeScript. Key = the part of the model ARN after the last '/', so an eu. profile has its own key (the EU geo price is about 10 % above the global one). A model without a key here gets no cost widget and a synth warning. Source: AWS Price List API, eu-west-1, service code AmazonBedrockFoundationModels, read 2026-11-25.",
   "models": {
     "eu.anthropic.claude-haiku-4-5-20251001-v1:0": {
       "inputUsdPerMillion": 1.1,

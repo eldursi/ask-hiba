@@ -1,4 +1,4 @@
-// A real scope run (ticket 08) over fake stores, for the adapter tests of tickets 10 and 11: the real
+// A real scope run over fake stores, for the GitLab and Confluence adapter tests: the real
 // `StateStore` and `CorpusStore` over the fake S3, the real `runScope`, and a source adapter under test.
 import { CorpusStore } from '../../aws/corpus-store.js';
 import { StateStore } from '../../aws/state-store.js';
@@ -8,7 +8,7 @@ import { parseState, stateKey, type ScopeState, type SourceName } from '../../co
 import { FakeS3 } from './fake-s3.js';
 
 export const START = new Date('2026-12-03T03:00:00Z');
-/** The import owner string of run `n` (`import#<run id>`, DR-8). */
+/** The import owner string of run `n` (`import#<run id>`). */
 export const owner = (n: number): string => `import#2026-12-03T0${n}:00:00Z-aaa${n}`;
 
 export interface RunOptions {

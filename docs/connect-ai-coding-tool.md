@@ -80,7 +80,6 @@ Where it lives:
 |---|---|
 | API mode `none` | [ADR-0019](adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md) |
 | Daily cap (dev value) and the dev source mock | [where it runs](system/system-map.md#where-it-runs) |
-| Hand-over ticket | `03-hand-over-to-company-gateway` |
 
 ## Deploy and remove (developer)
 

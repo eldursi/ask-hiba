@@ -122,7 +122,7 @@ Terms used below:
 
 **R13. The Python-parity date parsers repeat helpers.**
 - Where: `ingestion/core/iso-date.ts` (237 lines, a port of CPython `_datetimemodule.c`) and `ingestion/core/http-date.ts` (112 lines). Each has its own `isLeap` (`iso-date.ts:37`, `http-date.ts:94`) and month-length table.
-- The parity was a deliberate ticket (22, item 10 and 12). The owner's later rule says ingestion is a redesign and Python is only the requirements reference.
+- The parity was deliberate: under D-284 the importer reads dates and `Retry-After` dates as Python read them. The owner's later rule says ingestion is a redesign and Python is only the requirements reference.
 - Ask the owner whether CPython-exact date parsing is still a requirement. If not, `Date.parse` plus a small ISO check replaces 349 lines.
 
 **R14. `isObject` and `isRecord` exist 3 times.**

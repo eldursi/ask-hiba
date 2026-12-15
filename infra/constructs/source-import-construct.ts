@@ -59,7 +59,7 @@ export interface SourceImportConstructProps {
   // Holds the ownership record. ImportSource acquires it before the first importer call; the importer only
   // reads it, before its first write and at every checkpoint (`LockLost`).
   readonly controlTable: ITable;
-  // Rate and concurrency settings (spec 3.4).
+  // Rate and concurrency settings.
   readonly settings: SourceImportSettings;
 }
 

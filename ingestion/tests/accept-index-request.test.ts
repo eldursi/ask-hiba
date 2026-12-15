@@ -1,6 +1,6 @@
 // Twin of test_accept_index_request.py. The acceptance Lambda: the indexing request's validation and ownership
 // boundary, and ImportSource's scheduled acquisition (D-265 reuses this Lambda for both). Added: the handler
-// body over fakes (env, wiring, R1: a throttled AWS call is a named error) and the SDK error mapping.
+// body over fakes (env, wiring, a throttled AWS call is a named error) and the SDK error mapping.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
 import { ProvisionedThroughputExceededException } from '@aws-sdk/client-dynamodb';
@@ -247,7 +247,7 @@ describe('TestInspections', () => {
   });
 });
 
-// Added (R1): the handler body. A transient AWS error is 1 named error, TransientAwsError, which
+// Added: the handler body. A transient AWS error is 1 named error, TransientAwsError, which
 // CONTROL_RETRY retries; Step Functions matches the error NAME.
 const ENV = {
   DATA_SOURCES: JSON.stringify(DATA_SOURCES), SYSTEM_STATE_TABLE_NAME: 'control', KNOWLEDGE_BASE_ID: 'KB1',

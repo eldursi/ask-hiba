@@ -106,7 +106,7 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
     expect(bundleFile(gitlab, 'index.js')).toContain('is missing from the deployment package');
   });
 
-  it('bundles with the AWS SDK and keeps names, so an ops email shows `LockLost` and not a minified name (R6)', () => {
+  it('bundles with the AWS SDK and keeps names, so an ops email shows `LockLost` and not a minified name', () => {
     const code = bundleFile(gitlab, 'index.js')!;
     expect(code).toContain('@aws-sdk/client-s3'); // a bundled SDK keeps its package banner comments
     expect(code).toContain('__name('); // esbuild --keep-names
@@ -209,11 +209,11 @@ describe('the temp folder of the bundled files does not outlive the synth (M2, D
 // next project whenever 1 of the 5 child executions ends. No batching and no custom scheduling in the definition.
 describe('ImportSource with 960 projects at concurrency 5 (Distributed Map)', () => {
   const { template } = synth({
-    gitlabProjects: projects.join(','), confluenceSpaces: spaces.join(','), sourceImport: JSON.stringify({ gitlab: { concurrency: 5, requestsPerMinute: 250 } }), // D2: 2 requests per document
+    gitlabProjects: projects.join(','), confluenceSpaces: spaces.join(','), sourceImport: JSON.stringify({ gitlab: { concurrency: 5, requestsPerMinute: 250 } }), // 2 requests per document
   });
   const def = Object.entries(definitions(Template.fromJSON(template))).find(([id]) => id.startsWith('ImportSource'))![1];
 
-  // SelectSource holds each source's configuration in its Output expression (D2); evaluate it per source.
+  // SelectSource holds each source's configuration in its Output expression; evaluate it per source.
   const select = (source: string) => {
     const output = String(def.States.SelectSource!.Output);
     return jsonata(output.slice(2, -2)).evaluate({}, { states: { input: { source } } }) as Record<string, unknown>;

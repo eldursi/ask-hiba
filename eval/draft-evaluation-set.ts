@@ -1,4 +1,4 @@
-// Draft evaluation set candidates for the owner to review (ticket 79). Offline: not on the answer path.
+// Draft evaluation set candidates for the owner to review. Offline: not on the answer path.
 //
 //   DRAFT_MODEL_ARN=<eu. inference profile ARN> pnpm run eval:draft [--corpus sample-corpus]
 //       [--out evaluation-set-candidates.md] [--pages N] [--pairs 5]

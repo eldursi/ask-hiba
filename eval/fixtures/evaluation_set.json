@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "FIXTURE for the offline gate's own tests and the CI eval-gate job. Not the evaluation set (that is evaluation_set.json, an owner input, ticket 88).",
+  "note": "FIXTURE for the offline gate's own tests and the CI eval-gate job. Not the evaluation set (that is evaluation_set.json, an owner input).",
   "cases": [
     { "id": "fx-f1", "category": "factual", "query": "how long are application logs retained?", "expectSource": "security/data-classification.md" },
     { "id": "fx-f2", "category": "factual", "query": "what is the rollback time expectation?", "expectSource": "runbooks/deployment-and-rollback.md" },

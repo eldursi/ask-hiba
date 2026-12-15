@@ -60,7 +60,7 @@ describe('production deployment configuration', () => {
   });
 
   // The stale-index threshold is optional reviewed context; unset -> the stack default (48).
-  it('validates and emits sourceImport as JSON when present (spec 3.4)', () => {
+  it('validates and emits sourceImport as JSON when present', () => {
     const withExport = (v: unknown) => ({ ...valid, context: { ...valid.context, sourceImport: v } });
     expect(contextArguments(parseDeploymentConfig(withExport({ gitlab: { concurrency: 3 } })))).toContain('sourceImport={"gitlab":{"concurrency":3}}');
     expect(contextArguments(parseDeploymentConfig(valid)).join(' ')).not.toContain('sourceImport');

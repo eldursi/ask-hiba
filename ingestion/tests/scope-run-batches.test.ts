@@ -1,7 +1,6 @@
-// Ticket 08: scope run B, batches, write order and recovery (spec 2.3 steps 7 to 10, 2.7; DR-3, DR-5, DR-10).
-// RQ-18 (the gate, conditional writes), RQ-54 (write order), RQ-55 (recovery by refetch), RQ-58 to RQ-61 (bounded,
-// resumable calls), RQ-64 (a long Retry-After), RQ-105 (no document text in logs, engine level), RQ-108 (a third
-// source). The ports are the real `StateStore` and `CorpusStore` over the fake S3 of ticket 04, so every write
+// Scope run B, batches, write order and recovery.
+// Covers: the gate, conditional writes, write order, recovery by refetch, bounded and resumable calls, a long
+// Retry-After, no document text in logs (engine level), and a third source. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so every write
 // carries its real `If-Match` or `If-None-Match` condition, and every refusal is the SDK's own error.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -149,14 +148,14 @@ const doneLine = (c: Call): Record<string, unknown> => {
 };
 const heldBackLines = (c: Call): string[] => c.errors.filter((l) => l.startsWith(`${EXCLUDED_DOCUMENT_LOG_EVENT} `));
 
-describe('write order inside 1 document (RQ-54, spec 2.7) and the gate (RQ-18)', () => {
+describe('write order inside 1 document and the gate', () => {
   it('a new document: the in-flight state write, then the body, then the metadata file, both If-None-Match', async () => {
     const s3 = new FakeS3();
     const written = recordStates(s3);
     const c = call(s3, new FakeAdapter(() => delta([ref('a.md')]), () => ok('# A', meta('A'), 'blob-a')));
     expect(await go(c)).toEqual({ status: 'complete', partial: false });
     expect(putOrder(s3)).toEqual(['STATE', 'STATE', bodyKey('a.md'), metaKey('a.md'), 'STATE', 'STATE']);
-    expect(written[1]!.inFlight).toEqual(['a.md']); // DR-10: the keys are in flight before the first corpus write
+    expect(written[1]!.inFlight).toEqual(['a.md']); // the keys are in flight before the first corpus write
     expect(corpusPuts(s3).map((p) => [p.IfNoneMatch, p.IfMatch])).toEqual([['*', undefined], ['*', undefined]]);
     expect(stored(s3)).toMatchObject({
       cursor: TARGET, lease: null, inFlight: [], listing: null,
@@ -216,7 +215,7 @@ describe('write order inside 1 document (RQ-54, spec 2.7) and the gate (RQ-18)',
     expect(Object.keys(stored(s3).docs)).toEqual(['a.md']);
   });
 
-  it('.md, .MD and .Md keys are 3 documents with the Markdown content type; 1 removal leaves the others (G1)', async () => {
+  it('.md, .MD and .Md keys are 3 documents with the Markdown content type; 1 removal leaves the others', async () => {
     const s3 = new FakeS3();
     seed(s3, base());
     const keys = ['guide.md', 'guide.MD', 'mixed.Md'];
@@ -246,7 +245,7 @@ describe('write order inside 1 document (RQ-54, spec 2.7) and the gate (RQ-18)',
   });
 });
 
-describe('conditional corpus writes and the adopt rule (DR-3, RQ-18)', () => {
+describe('conditional corpus writes and the adopt rule', () => {
   it('an object changed since the state was written: CorpusWriteRefused, nothing more is written, inFlight stays', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'a.md', 'blob-1', '# old', meta('A'));
@@ -293,7 +292,7 @@ describe('conditional corpus writes and the adopt rule (DR-3, RQ-18)', () => {
   });
 });
 
-describe('recovery after a crash (RQ-55, spec 2.7)', () => {
+describe('recovery after a crash', () => {
   it('a crash between body and metadata file: the next call refetches, adopts the body, writes the metadata file, deletes nothing', async () => {
     const s3 = new FakeS3();
     const adapter = (): FakeAdapter => new FakeAdapter(() => delta([ref('a.md')]), () => ok('# A', meta('A'), 'blob-a'));
@@ -349,7 +348,7 @@ describe('recovery after a crash (RQ-55, spec 2.7)', () => {
     expect(stored(s3)).toMatchObject({ docs: {}, refetch: [], inFlight: [], cursor: TARGET });
   });
 
-  it('reading 14 of ticket 06: a refetch key that is now held back with nothing stored loses what the crash left', async () => {
+  it('a refetch key that is now held back with nothing stored loses what the crash left', async () => {
     const s3 = new FakeS3();
     const answers: ReadResult[] = [ok('# A', meta('A'), 'blob-1'), { kind: 'permanent', v: 'blob-2', reason: 'not-utf8' }];
     const adapter = (): FakeAdapter => new FakeAdapter(() => delta([ref('a.md')]), () => answers.shift()!);
@@ -395,7 +394,7 @@ describe('a held-back new version of a stored document (rule 7)', () => {
   });
 });
 
-describe('the read result carries the version identity (DR-13)', () => {
+describe('the read result carries the version identity', () => {
   it('an unread result stores its v in failures; a permanent one in heldBack', async () => {
     const s3 = new FakeS3();
     seed(s3, base());
@@ -410,7 +409,7 @@ describe('the read result carries the version identity (DR-13)', () => {
   });
 });
 
-describe('unread documents and the cursor (spec 2.3 step 10, 2.6 rules 8 to 10)', () => {
+describe('unread documents and the cursor', () => {
   it('resume after an earlier batch recorded an unread document: not counted again, the rest written, cursor kept, failed', async () => {
     const s3 = new FakeS3();
     seed(s3, base());
@@ -480,7 +479,7 @@ describe('unread documents and the cursor (spec 2.3 step 10, 2.6 rules 8 to 10)'
   });
 });
 
-describe('the source lock before each batch (RQ-75)', () => {
+describe('the source lock before each batch', () => {
   it('assertOwner throwing LockLost stops the call before the in-flight write of the batch: no corpus write', async () => {
     const s3 = new FakeS3();
     const written = recordStates(s3);
@@ -507,7 +506,7 @@ describe('the source lock before each batch (RQ-75)', () => {
   });
 });
 
-describe('time and waits (DR-5, RQ-59, RQ-60, RQ-61, RQ-64)', () => {
+describe('time and waits', () => {
   it('shouldStop true after 2 reads saves the listing and returns more; the next call writes the rest once', async () => {
     const s3 = new FakeS3();
     seed(s3, base());
@@ -567,7 +566,7 @@ describe('time and waits (DR-5, RQ-59, RQ-60, RQ-61, RQ-64)', () => {
   });
 });
 
-describe('batches of 25 (spec 2.7, RQ-59)', () => {
+describe('batches of 25', () => {
   it('26 refs make 2 batches, each with its own in-flight write before its corpus writes', async () => {
     const s3 = new FakeS3();
     const written = recordStates(s3);
@@ -587,7 +586,7 @@ describe('batches of 25 (spec 2.7, RQ-59)', () => {
   });
 });
 
-describe('the RAG_INGEST_SCOPE_DONE line with stateBytes (LD-1)', () => {
+describe('the RAG_INGEST_SCOPE_DONE line with stateBytes', () => {
   it('a state of 10,000 documents writes and reads, and its size is logged', async () => {
     const s3 = new FakeS3();
     const docs: Record<string, DocRecord> = {};
@@ -612,7 +611,7 @@ describe('the RAG_INGEST_SCOPE_DONE line with stateBytes (LD-1)', () => {
     expect(doneLine(c)).toEqual({ source: 'gitlab', projectOrSpace: SCOPE, status: 'complete', partial: false, written: 0, removed: 0, unread: 0, heldBack: 0, stateBytes: s3.objects.get(STATE_KEY)!.body.length });
   });
 
-  it('the line counts the written, removed, unread and held-back documents of the call (spec 2.11)', async () => {
+  it('the line counts the written, removed, unread and held-back documents of the call', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'gone.md', 'blob-g', '# gone', meta('G'));
     seed(s3, base({ docs: { 'gone.md': record } }));
@@ -626,7 +625,7 @@ describe('the RAG_INGEST_SCOPE_DONE line with stateBytes (LD-1)', () => {
   });
 });
 
-describe('no document text in any log line or error message (RQ-105, engine level)', () => {
+describe('no document text in any log line or error message (engine level)', () => {
   it('a run with an unread, a not-UTF-8, an over-budget and a refused document logs no document text', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'w.md', 'blob-w1', `# ${SENTINEL} old`, meta(`${SENTINEL} title`));
@@ -648,7 +647,7 @@ describe('no document text in any log line or error message (RQ-105, engine leve
   });
 });
 
-describe('a third source needs an adapter only (RQ-108)', () => {
+describe('a third source needs an adapter only', () => {
   it('an invented source runs a whole call through the unchanged engine', async () => {
     const s3 = new FakeS3();
     const source = 'notes' as SourceName;

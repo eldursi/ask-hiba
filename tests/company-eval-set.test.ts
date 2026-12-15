@@ -1,4 +1,4 @@
-// The deployer's company set (ticket 88) lives in eval/company/ in the company copy of this repo, never
+// The deployer's company set lives in eval/company/ in the company copy of this repo, never
 // here. Its cases cite the company corpus, so `evaluation-set-corpus.test.ts` cannot check them; this test
 // checks only their shape, and only when the file exists.
 import { describe, it, expect } from 'vitest';

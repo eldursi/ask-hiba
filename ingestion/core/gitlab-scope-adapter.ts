@@ -1,4 +1,4 @@
-// GitLab as a scope adapter (ticket 10; spec 2.4; DR-4, DR-13, DR-14; RD-14): list 1 project, read 1 file.
+// GitLab as a scope adapter: list 1 project, read 1 file.
 // It implements the `ScopeAdapter` port; the scope run does the planning, the writes and the state file.
 // One adapter serves 1 project: `read` gets no scope argument, and a call (also a resumed one) works on 1 scope.
 //
@@ -7,14 +7,14 @@
 // - the head moved on the same branch: a compare is a **delta** (changed paths, `v: null`, always read);
 // - otherwise a tree walk, a **complete inventory** of blob ids at the fixed head: no cursor, a changed branch,
 //   a compare that failed, answered 404 or has `compare_timeout`, a compare of more than `COMPARE_MAX_PATHS`
-//   paths (RQ-15), a key in `refetch` (its stored bytes are unknown; a delta cannot say whether the file
+//   paths, a key in `refetch` (its stored bytes are unknown; a delta cannot say whether the file
 //   is still there, a tree can), or a key in `failures` (a file that reverted to its stored blob is named by no
-//   compare; only a tree shows it at its stored version, which clears the record, item 13).
+//   compare; only a tree shows it at its stored version, which clears the record).
 // A listing is never partial: a failed request throws `ListingUnavailable`. The walk pauses between pages
 // (`shouldStop`) and on a long `Retry-After` (`wait`); every call makes at least 1 request, so it moves forward.
 //
-// `read` returns the 1 result of ticket 06. `v` is the blob id; `commit:<head sha>` for a compare path that fails
-// before its blob id is known (DR-13). The file's `modified_at` is the committed date of its last commit (D-282):
+// `read` returns the 1 result of the `ScopeAdapter` port. `v` is the blob id; `commit:<head sha>` for a compare path that fails
+// before its blob id is known. The file's `modified_at` is the committed date of its last commit (D-282):
 // 1 commit read per distinct commit and call.
 import { ListingUnavailable, PermanentDocumentError } from './errors.js';
 import { buildMetadata, cleanMarkdown, type SourceDoc } from './gitlab-content.js';
@@ -54,7 +54,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
       const head = (this.head = await this.source.head(this.project));
       const target: GitlabCursor = { branch: head.branch, sha: head.sha };
       const cursor = state.cursor as GitlabCursor | null;
-      // A refetch or failure record needs an inventory: only a tree can show the file at its stored version (item 13).
+      // A refetch or failure record needs an inventory: only a tree can show the file at its stored version (D-284).
       if (cursor !== null && cursor.branch === target.branch && state.refetch.length === 0 && Object.keys(state.failures).length === 0) {
         if (cursor.sha === target.sha) return { done: { kind: 'delta', target: cursor, refs: [], removals: [] } };
         const diffs = await this.source.compare(this.project, cursor.sha, target.sha);
@@ -68,7 +68,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
     }
   }
 
-  /** A compare: each side of a diff is judged on its own path (RQ-14). */
+  /** A compare: each side of a diff is judged on its own path. */
   private delta(target: GitlabCursor, diffs: readonly Diff[]): Listing {
     const removals = new Set<string>();
     const refs = new Map<string, Ref>();
@@ -122,7 +122,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
 
   async read(ref: Ref, target: Cursor): Promise<ReadResult> {
     const { branch, sha } = target as GitlabCursor;
-    const tried = ref.v ?? `commit:${sha}`; // DR-13: the blob id when the tree gave it, else the head that named the path
+    const tried = ref.v ?? `commit:${sha}`; // the blob id when the tree gave it, else the head that named the path
     const unread = (reason: string): ReadResult => ({ kind: 'unread', v: tried, reason });
     let head: ProjectHead;
     try {

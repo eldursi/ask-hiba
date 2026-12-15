@@ -1,4 +1,4 @@
-// Run by `scope-run.live.test.ts` as `node --max-old-space-size=300 --import tsx scope-memory-child.ts` (K3): the
+// Run by `scope-run.live.test.ts` as `node --max-old-space-size=300 --import tsx scope-memory-child.ts`: the
 // real scope run on a 10,000-document state file that the parent wrote, at the heap limit of a small Lambda.
 // Call A changes nothing (1 state read, 0 writes). Call B reads 30 new documents (2 batches: 5 state writes).
 // It prints 1 JSON line: per call the time and the `stateBytes` of its log line, then the peak memory.

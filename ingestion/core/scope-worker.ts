@@ -1,4 +1,4 @@
-// The importer worker (spec 2.3 steps 1 and 2, 2.11): 1 call of 1 ImportSource child. It checks the event,
+// The importer worker: 1 call of 1 ImportSource child. It checks the event,
 // builds the `runScope` dependencies and returns the scope run's answer. Core code: no AWS SDK, no env; the
 // handler (`ingestion/handlers/run-import.ts`) builds the stores, the lock and the adapter.
 //
@@ -19,7 +19,7 @@ import { assertOwner, isImportOwner, type SourceLockPort } from './source-lock-p
 import type { SourceName } from './state.js';
 
 // The worker stops once less than this is left of the Lambda call. The 2 constants below have 1 home here
-// (R11): `tests/import-step-time.test.ts` and `tests/architecture/sync-alarms.architecture.test.ts` read them.
+// `tests/import-step-time.test.ts` and `tests/architecture/sync-alarms.architecture.test.ts` read them.
 export const TIME_MARGIN_MS = 120_000;
 /** Documents per batch: small, so 1 batch fits inside the time margin at the source rate. */
 export const CHECKPOINT_EVERY = BATCH_SIZE;

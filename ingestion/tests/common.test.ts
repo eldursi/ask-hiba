@@ -1,4 +1,4 @@
-// Twin of test_common.py. The shared helpers: the I1 SHA gate (`contentSha`), the metadata file byte
+// Twin of test_common.py. The shared helpers: the SHA gate (`contentSha`), the metadata file byte
 // form (`serializeMetadata`, `stableJson`) and the UTC time form (`utcIso`).
 import jsonata from 'jsonata';
 import { describe, expect, it } from 'vitest';
@@ -152,7 +152,7 @@ describe('TestUtcIso', () => {
   });
 
   it('equals the Step Functions ISO_SECONDS picture and truncates', () => {
-    // R2: Step Functions writes drainUntil and snapshotCapturedAt with ISO_SECONDS; the code compares
+    // Step Functions writes drainUntil and snapshotCapturedAt with ISO_SECONDS; the code compares
     // those strings with its own.
     const millis = Date.UTC(2026, 11, 3, 10, 0, 0, 999);
     const stepFunctions = jsonata(`$fromMillis(${millis}, ${ISO_SECONDS})`).evaluate({}) as string;

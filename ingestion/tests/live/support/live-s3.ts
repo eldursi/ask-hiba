@@ -1,4 +1,4 @@
-// Shared by the scope-run live suite and its memory child (ticket 09): an S3 sender that moves every key under one
+// Shared by the scope-run live suite and its memory child: an S3 sender that moves every key under one
 // `live-test/<uuid>/` prefix, so the real stores and the real scope run write their real keys (`gitlab/<scope>/...`,
 // `ingestion-state/...`) into a prefix that no KB data source indexes. It copies each command, so a caller's
 // command is never changed, and it records every request with its outcome.

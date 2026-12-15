@@ -1,5 +1,4 @@
-// Ticket 06: the planner rules of spec 2.6 and the write order of spec 2.7. Pure functions, plain objects.
-// Rule numbers are those of spec 2.6. RQ ids name the `must` rows of requirements.md each test covers.
+// The planner rules and the write order of 1 document. Pure functions, plain objects.
 import { describe, expect, it } from 'vitest';
 import { contentSha } from '../core/formats.js';
 import { METADATA_MAX_BYTES, METADATA_MAX_KEYS, fit, serializeMetadata, type Attributes } from '../core/metadata.js';
@@ -34,7 +33,7 @@ const saved: ListingStage = { stage: 'listing', kind: 'inventory', target: TARGE
 const read = (v: string, body = 'body', metadata = meta()): ReadOutcome => ({ kind: 'read', doc: { body, metadata }, v });
 const refKeys = (outcome: ReturnType<typeof plan>): string[] => outcome.refs.map((r) => r.key);
 
-describe('rule 1: removal only on a finished listing (RQ-25, RQ-27)', () => {
+describe('rule 1: removal only on a finished listing', () => {
   const before = state({ docs: { 'a.md': stored('blob-a'), 'gone.md': stored('blob-g') } });
 
   it('removes a key that a finished inventory reports missing', () => {
@@ -64,7 +63,7 @@ describe('rule 1: removal only on a finished listing (RQ-25, RQ-27)', () => {
   });
 });
 
-describe('rule 2: a removal and a ref never share a key (RQ-26)', () => {
+describe('rule 2: a removal and a ref never share a key', () => {
   it('a removal clears docs, heldBack, failures and refetch', () => {
     const before = state({
       docs: { 'x.md': stored('blob-x') },
@@ -88,7 +87,7 @@ describe('rule 2: a removal and a ref never share a key (RQ-26)', () => {
     expect(p.state.docs['x.md']).toBeDefined();
   });
 
-  it('a refetch key with no docs entry that a finished inventory does not report is a removal (spec 2.7)', () => {
+  it('a refetch key with no docs entry that a finished inventory does not report is a removal', () => {
     const before = state({ refetch: ['crashed.md', 'listed.md'] });
     const p = plan(before, inventory([ref('listed.md', 'blob-l')]), RUN_A);
     expect(p.removals).toEqual(['crashed.md']);
@@ -96,7 +95,7 @@ describe('rule 2: a removal and a ref never share a key (RQ-26)', () => {
   });
 });
 
-describe('rule 3: a deterministic hold is not read again at the same version (RQ-35, DR-6)', () => {
+describe('rule 3: a deterministic hold is not read again at the same version', () => {
   for (const reason of ['not-utf8', 'metadata-malformed', 'metadata-over-budget'] as const) {
     it(`${reason}: the same blob id is not read; a different blob id is read`, () => {
       const before = state({ heldBack: { 'h.md': held('blob-1', reason) } });
@@ -124,7 +123,7 @@ describe('rule 3: a deterministic hold is not read again at the same version (RQ
   });
 });
 
-describe('DR-13: a compare ref is never skipped', () => {
+describe('a compare ref is never skipped', () => {
   it('failure in 3 runs, held back with commit:<sha>, then a new commit fixes the file: the compare ref is read and the record released', () => {
     let s = state({ docs: { 'f.md': stored('blob-old') } });
     for (const run of [RUN_A, RUN_B, RUN_C]) s = countFailure(s, 'f.md', COMMIT, run).state;
@@ -154,7 +153,7 @@ describe('DR-13: a compare ref is never skipped', () => {
   });
 });
 
-describe('rule 4: inventory drops records, a delta keeps them (RQ-36, DR-14)', () => {
+describe('rule 4: inventory drops records, a delta keeps them', () => {
   const records = {
     docs: { 'k.md': stored('blob-k') },
     heldBack: { 'k.md': held('blob-k2', 'metadata-over-budget'), 'h.md': held('blob-h', 'not-utf8') },
@@ -172,11 +171,11 @@ describe('rule 4: inventory drops records, a delta keeps them (RQ-36, DR-14)', (
     // k.md is reported unchanged (a docs entry that is not a removal); h.md and f.md are not reported.
     const p = plan(state(records), inventory([]), RUN_B);
     expect(Object.keys(p.state.heldBack)).toEqual(['k.md']);
-    expect(Object.keys(p.state.failures)).toEqual([]); // k.md: listed at its stored version (item 13)
+    expect(Object.keys(p.state.failures)).toEqual([]); // k.md: listed at its stored version
     expect(p.removals).toEqual([]);
   });
 
-  it('item 13: an inventory that lists a key at its stored version (not a ref) clears its failure record; a ref keeps it', () => {
+  it('an inventory that lists a key at its stored version (not a ref) clears its failure record; a ref keeps it', () => {
     const p = plan(state(records), inventory([]), RUN_B);
     expect(p.state.failures['k.md']).toBeUndefined();
     const again = plan(state(records), inventory([ref('k.md', 'blob-k3')]), RUN_B);
@@ -190,7 +189,7 @@ describe('rule 4: inventory drops records, a delta keeps them (RQ-36, DR-14)', (
   });
 });
 
-describe('rule 8: the failure count (RQ-28, RD-5)', () => {
+describe('rule 8: the failure count', () => {
   it('run A counts 1, run A again nothing, run B 2, run C holds back with unread-3-runs', () => {
     let s = state();
     let r = countFailure(s, 'x.md', 'blob-x', RUN_A);
@@ -228,7 +227,7 @@ describe('rule 8: the failure count (RQ-28, RD-5)', () => {
   });
 });
 
-describe('rule 9: the held-back retry (RD-14, RQ-35)', () => {
+describe('rule 9: the held-back retry', () => {
   const s = state({
     docs: { 'kept.md': stored('blob-k') },
     heldBack: {
@@ -296,7 +295,7 @@ describe('rule 9: the held-back retry (RD-14, RQ-35)', () => {
   });
 });
 
-describe('rule 9 and a call that lists again inside the same import (ticket 12, RD-14)', () => {
+describe('rule 9 and a call that lists again inside the same import', () => {
   const tried = state({ heldBack: { 'kept.md': held(COMMIT, 'unread-3-runs', RUN_B.id) } });
 
   it('an inventory ref of an unread-3-runs key already tried by this import is not read again', () => {
@@ -314,12 +313,12 @@ describe('rule 9 and a call that lists again inside the same import (ticket 12, 
     expect(refKeys(plan(tried, inventory([ref('kept.md', 'blob-k')]), RUN_C))).toEqual(['kept.md']);
   });
 
-  it('a path that a compare names is always read, even inside the same import (DR-13)', () => {
+  it('a path that a compare names is always read, even inside the same import', () => {
     expect(refKeys(plan(tried, delta([ref('kept.md')]), RUN_B))).toEqual(['kept.md']);
   });
 });
 
-describe('rules 10 and 11: the cursor and partial (RQ-24)', () => {
+describe('rules 10 and 11: the cursor and partial', () => {
   it('the cursor moves only when no ref is left unread', () => {
     const s = countFailure(state(), 'x.md', 'blob-x', RUN_A).state;
     const blocked = finish(s, TARGET, ['x.md']);
@@ -350,7 +349,7 @@ describe('rules 10 and 11: the cursor and partial (RQ-24)', () => {
   });
 });
 
-describe('rule 5: the write gate, per object (RQ-18, RQ-19, RQ-20)', () => {
+describe('rule 5: the write gate, per object', () => {
   it('a new version with the same body writes only the metadata file', () => {
     const s = state({ docs: { 'd.md': stored('blob-1', 'same', meta({ title: 'Old' })) } });
     const change = classify('d.md', read('blob-2', 'same', meta({ title: 'New' })), s);
@@ -379,13 +378,13 @@ describe('rule 5: the write gate, per object (RQ-18, RQ-19, RQ-20)', () => {
     expect(() => recordChange(state(), change, RUN_A, { body: stored('x').body })).toThrow(/no meta object/);
   });
 
-  it('a body of 2 MB is written: there is no size cap (RD-8)', () => {
+  it('a body of 2 MB is written: there is no size cap', () => {
     const big = 'x'.repeat(2 * 1024 * 1024);
     expect(classify('big.md', read('blob-1', big), state())).toMatchObject({ kind: 'write' });
   });
 });
 
-describe('rule 6: held back for the metadata budget (RQ-33)', () => {
+describe('rule 6: held back for the metadata budget', () => {
   const base = Buffer.byteLength(meta({ title: '' }), 'utf8');
   const sized = (bytes: number): string => meta({ title: 'x'.repeat(bytes - base) });
 
@@ -442,7 +441,7 @@ describe('rule 6: held back for the metadata budget (RQ-33)', () => {
   });
 });
 
-describe('rule 7: withdrawal (RQ-32)', () => {
+describe('rule 7: withdrawal', () => {
   const s = state({ docs: { 'w.md': stored('blob-1') } });
 
   it('a held-back new version of a stored document yields 1 metadata-only operation that marks it deprecated', () => {
@@ -474,7 +473,7 @@ describe('rule 7: withdrawal (RQ-32)', () => {
   });
 });
 
-describe('write order of 1 document (spec 2.7, RQ-54 basis)', () => {
+describe('write order of 1 document', () => {
   it('removal: body, then metadata file', () => {
     expect(operationsFor({ kind: 'remove', key: 'r.md' })).toEqual([
       { action: 'delete', object: 'body' }, { action: 'delete', object: 'meta' },

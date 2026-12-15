@@ -1,4 +1,4 @@
-// Ticket 05: the state file of spec 2.2 and the 1 home of its key rules. Pure functions, no fakes.
+// The state file and the 1 home of its key rules. Pure functions, no fakes.
 // The contract example (contracts/ingestion-state.contract.json) is the good input of every case below.
 import { describe, expect, it } from 'vitest';
 import contract from '../../contracts/ingestion-state.contract.json' with { type: 'json' };
@@ -197,7 +197,7 @@ describe('state file: the parser is strict', () => {
     corruptConfluence((s) => { s.docs['98001.html'].v = ''; });
   });
 
-  it('a null v is StateCorruptError everywhere except in a pending ref (DR-13)', () => {
+  it('a null v is StateCorruptError everywhere except in a pending ref', () => {
     corruptGitlab((s) => { s.docs['README.md'].v = null; });
     corruptGitlab((s) => { s.heldBack['notes/latin1.md'].v = null; });
     corruptGitlab((s) => { s.failures['docs/other.md'].v = null; });
@@ -240,7 +240,7 @@ describe('state file: the parser is strict', () => {
     corruptConfluence((s) => { labelPages(s).target = { branch: 'main', sha: 'abc' }; });
   });
 
-  it('a saved labelPages listing without label ids is StateCorruptError (the state saved after the labels were found, D3)', () => {
+  it('a saved labelPages listing without label ids is StateCorruptError (the state saved after the labels were found)', () => {
     corruptConfluence((s) => { delete labelPages(s).labelIds; });
     corruptConfluence((s) => { labelPages(s).labelIds = []; });
     corruptConfluence((s) => { labelPages(s).labelIds = ['']; });
@@ -250,7 +250,7 @@ describe('state file: the parser is strict', () => {
     corruptConfluence((s) => { labelPages(s).labelId = '55'; });
   });
 
-  it('a saved label phase holds the label ids found so far, possibly none (D3)', () => {
+  it('a saved label phase holds the label ids found so far, possibly none', () => {
     const label = (extra: Json) => (s: Json) => {
       s.listing = { stage: 'listing', kind: 'inventory', target: { spaceId: '1' }, phase: 'label', next: null, found: [], ...extra };
     };
@@ -305,7 +305,7 @@ describe('state file: the parser is strict', () => {
     corruptGitlab(listing({ labelIds: ['55'] }));
   });
 
-  it('a pending Confluence ref holds the listed title, so a read without a title falls back to it (D7)', () => {
+  it('a pending Confluence ref holds the listed title, so a read without a title falls back to it', () => {
     const fetching = (ref: Json) => (st: Json) => {
       st.listing = { stage: 'fetching', kind: 'inventory', target: { spaceId: '1' }, pending: [ref] };
     };

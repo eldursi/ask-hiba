@@ -11,7 +11,7 @@ import { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
 import { opsAlarm } from './ops-alarm.js';
 
-// The email body: data only (K2). A missing optional field (category, comment) becomes "".
+// The email body: data only. A missing optional field (category, comment) becomes "".
 // The Pipes docs page contradicts itself on escaping a `<$.path>` value inside JSON. Live check
 // 2026-12-03: a comment with quotes, a backslash and a newline arrived as valid, escaped JSON.
 export const FEEDBACK_EMAIL_TEMPLATE = '{"report": "thumbs-down", "traceId": <$.dynamodb.NewImage.pk.S>, '
@@ -63,7 +63,7 @@ export class FeedbackNotifyConstruct extends Construct {
           maximumRecordAgeInSeconds: 3600, // the defaults are infinite
           deadLetterConfig: { arn: dlq.queueArn },
         },
-        // 1 filter (K1): a repeated down on the same answer sends again.
+        // 1 filter: a repeated down on the same answer sends again.
         filterCriteria: { filters: [{ pattern: JSON.stringify({ dynamodb: { NewImage: { verdict: { S: ['down'] } } } }) }] },
       },
       targetParameters: { inputTemplate: FEEDBACK_EMAIL_TEMPLATE },

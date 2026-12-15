@@ -1,4 +1,4 @@
-// Ticket 82. Reads source text because no runtime link shows that a test file skipped
+// Reads source text because no runtime link shows that a test file skipped
 // the helper: a CDK `App` without an `outdir` leaves a `cdk.outXXXXXX` folder in `os.tmpdir()`.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';

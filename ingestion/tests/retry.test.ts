@@ -91,7 +91,7 @@ describe('TestRetryPolicy', () => {
     for (const [input, seconds] of cases) expect([input, retryAfterSeconds(input, now)]).toEqual([input, seconds]);
   });
 
-  // A broken or incomplete HTTP reply is transient, RQ-63 "broken response" (D4).
+  // A broken or incomplete HTTP reply is transient, a broken response.
   it('a reply that is not valid HTTP (an undici parser error) is transient, as a broken response', async () => {
     expect(isTransient(parserError())).toBe(true);
     expect(isTransient(parserError('HPE_INVALID_CONSTANT'))).toBe(true);
@@ -101,7 +101,7 @@ describe('TestRetryPolicy', () => {
     expect(sleep.waits).toHaveLength(2);
   });
 
-  // Added (R7): the 1 transient rule, case by case.
+  // Added: the 1 transient rule, case by case.
   it('only the listed fetch failures are transient', () => {
     expect(isTransient(fetchFailed(undefined))).toBe(false); // for example a refused redirect
     expect(isTransient(fetchFailed('ENOTFOUND'))).toBe(false);
@@ -111,14 +111,14 @@ describe('TestRetryPolicy', () => {
     expect(isTransient(httpError('u', 499))).toBe(false);
   });
 
-  // Added (R7 "timeout"): every socket timeout is transient, the connect and body timeouts too.
+  // Added: every socket timeout is transient, the connect and body timeouts too.
   it('connect body and socket timeouts are transient', () => {
     for (const code of ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ETIMEDOUT']) {
       expect(isTransient(fetchFailed(code))).toBe(true);
     }
   });
 
-  // Added (R7): the 180 s budget of 1 run. 3 waits of 60 s use it all; the next call fails at once.
+  // Added: the 180 s budget of 1 run. 3 waits of 60 s use it all; the next call fails at once.
   it('the waits of 1 run never add up to more than 180 s', async () => {
     const sleep = new SleepRecorder();
     const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 0 });
@@ -128,7 +128,7 @@ describe('TestRetryPolicy', () => {
     expect(sleep.waits).toEqual([60, 60, 60]);
   });
 
-  // Added: the call budget of a worker (F10). A Retry-After that fits is slept in full and not counted
+  // Added: the call budget of a worker. A Retry-After that fits is slept in full and not counted
   // in the 180 s budget; one longer than the call can sleep becomes WaitRequired.
   it('a worker sleeps a retry after that fits and hands a longer one to step functions', async () => {
     const sleep = new SleepRecorder();

@@ -54,7 +54,7 @@ describe('SourceMock Confluence', () => {
   });
 });
 
-describe('SourceMock 429 windows (spec 6)', () => {
+describe('SourceMock 429 windows', () => {
   it('answers 429 with Retry-After in a closed window and nothing in an open one', () => {
     expect(rateLimited(0, 0)).toBeUndefined();
     const closed = rateLimited(100_000, 900); // 100 s into the first 900 s window

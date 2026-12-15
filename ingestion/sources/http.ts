@@ -1,4 +1,4 @@
-// The one fetch-based JSON GET for every source client (ADR-0014, R7). A client validates its base URL once
+// The one fetch-based JSON GET for every source client (ADR-0014). A client validates its base URL once
 // with `validatedHttpsBase`, then calls `getJson`. After the retries, a client turns any failure except
 // `WaitRequired` into an unreadable project or space (a listing) or an unread document.
 import { HttpError, type RetryPolicy, WaitRequired } from '../core/retry.js';
@@ -28,7 +28,7 @@ export const isReadError = (e: unknown): boolean => !(e instanceof WaitRequired)
 /** Refuse anything but a plain https URL with a host and no credentials, query or fragment. */
 export function validatedHttpsBase(baseUrl: string, setting: string): URL {
   const bad = (): never => {
-    // The user and password of a mistaken URL must not reach a log (RQ-10): show the URL without them.
+    // The user and password of a mistaken URL must not reach a log: show the URL without them.
     throw new InvalidSettingError(`${setting} must be a plain https URL, got ${JSON.stringify(baseUrl.replace(/\/\/[^/@]*@/, '//'))}`);
   };
   let url: URL;
@@ -68,7 +68,7 @@ export async function getJson(
     return { body: JSON.parse(UTF8.decode(await res.arrayBuffer())) as unknown, headers: res.headers };
   };
   const reply = await retry.call(once);
-  // Spec 3.4: the remaining-request headers go to RAG_INGEST_SCOPE_DONE, for later rate tuning.
+  // The remaining-request headers go to RAG_INGEST_SCOPE_DONE, for later rate tuning.
   retry.rateRemaining = reply.headers.get('RateLimit-Remaining') || reply.headers.get('X-RateLimit-Remaining') || null;
   return reply;
 }

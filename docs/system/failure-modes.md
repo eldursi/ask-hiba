@@ -183,8 +183,7 @@ alarm is in the [runbook alarm table](../RUNBOOK.md#alarms-audit).
 - A **probe** is a command or fixture that shows the failure on the dev deployment. `R<n>` points to a
   [probe recipe](../RUNBOOK.md#appendix-probe-recipes). A probe that changes state ends with its restore step.
 - A **gap** is a risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`,
-  `doc` or `design`. It also names a severity and the ticket or decision that would close it. "New ticket" means
-  that no ticket owns it yet.
+  `doc` or `design`. It also names a severity and the decision that would close it.
 
 Alarm names are the pinned ids of the [runbook alarm table](../RUNBOOK.md#alarms-audit), so a search finds the row.
 **LIVE** marks a fact seen on the dev deploy. **(inferred)** marks a conclusion from code or AWS documentation that
@@ -496,7 +495,7 @@ path, API requests included, while no other group, user or project claims that p
 and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
 `GitLabImportStaleProjectAlarm` fires on a 404.
 
-Probe: rename a test project, run R5, read the importer log. Gap (test missing, Low): ticket 00f (live proof).
+Probe: rename a test project, run R5, read the importer log. Gap (test missing, Low): live proof.
 
 **D3.4. GitLab `compare` fails.** `compare` can fail or time out (`compare_timeout`), or the stored SHA was
 force-pushed away. The adapter then walks the whole tree, as an inventory, and fetches the files whose blob id
@@ -572,7 +571,7 @@ Where it lives:
 | D3.2 | `ingestion/core/scope-run.ts`; `addLogEventAlarms` in `import-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
 | D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
-| D3.5 | `BATCH_SIZE` in `scope-run.ts`; `TIME_MARGIN_MS` in `scope-worker.ts`; `ingestion/core/retry.ts`; D-267, ticket 22; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
+| D3.5 | `BATCH_SIZE` in `scope-run.ts`; `TIME_MARGIN_MS` in `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
 | D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |
 | D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`; [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
 | D3.8 | `parseState` and `StateCorruptError` in `ingestion/core/state.ts`; `scope-run.test.ts` ("a bad file is StateCorruptError, and nothing is written") |
@@ -613,17 +612,17 @@ identity. The scope run reads a document held back as `unread-3-runs` again on e
 its log line and the alarm fire once. An unfixed held-back document is silent after the first run.
 `GitLabImportHeldBackAlarm` fires once.
 
-Probe: R11, then R5 twice. The second run logs no held-back line. Gap (alarm missing, Low): new ticket (count
-the held-back documents per run).
+Probe: R11, then R5 twice. The second run logs no held-back line. Gap (alarm missing, Low): count
+the held-back documents per run.
 
 Where it lives:
 
 | Failure | Where |
 |---|---|
-| D4.1 | RD-8 (no size cap); `plan.test.ts` ("a body of 2 MB is written") |
+| D4.1 | No size cap; `plan.test.ts` ("a body of 2 MB is written") |
 | D4.2 | `gitlab-client.ts`; `ingestion/core/plan.ts`, rule 7; `plan.test.ts`, `scope-run-batches.test.ts` |
 | D4.3 | `GitLabHttpSource.readFile` in `gitlab-client.ts`; `scope-run.ts`; `plan.test.ts`, `scope-run-batches.test.ts` ("unread documents and the cursor") |
-| D4.4 | `heldBack` in `ingestion/core/state.ts`; RD-14 |
+| D4.4 | `heldBack` in `ingestion/core/state.ts`; `retryHeldBack` in `ingestion/core/plan.ts` (D-276) |
 
 ### D5. Write (S3 objects, metadata files)
 
@@ -713,7 +712,7 @@ in place. Deleting the Knowledge Base breaks ingestion only: the retriever calls
 directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502.
 `QueryApiApi5xxAlarm` fires, and the email "RAG sync: index failed" goes out.
 
-Probe: never on the shared dev account. Use a scratch stack only. Gap (test missing, Medium): new ticket. The index is
+Probe: never on the shared dev account. Use a scratch stack only. Gap (test missing, Medium). The index is
 `ENHANCED`.
 
 **D6.5. `ClientToken` limits on `StartIngestionJob` are unproven.** The token is the SHA-256 of the execution name, 64
@@ -828,7 +827,7 @@ The caller gets 429 with `Retry-After: 5` and the contract body
 instead. That route needs `allowedOrigins`, which is empty in dev and production. No audit record is written, and
 feedback shares the stage bucket. Only the API 4xx graph on the dashboard shows the throttle, and no alarm fires.
 
-Probe: R1 (100-question burst). Gap (alarm missing, Low): new ticket. The rate assumes about 6 s per answer.
+Probe: R1 (100-question burst). Gap (alarm missing, Low). The rate assumes about 6 s per answer.
 Live dev: `QueryFn` `Duration` p95 4.4 s, p99 5.3 s, over 81 invocations in 15 days (CloudWatch). That is
 test traffic. [VERIFY] the p95 after real use in production.
 
@@ -937,8 +936,8 @@ Probe: R8 (Content pause).
 **Q4.2. The pause item is not a boolean.** The pause item has a non-boolean `engaged`. The check blocks, because it
 cannot prove that the pause is off. Users see the same as in Q4.1. Nothing detects it.
 
-Probe: R8 with `"engaged":{"S":"yes"}`. Gap (alarm missing, Low): new ticket (an alarm while answering is paused, so
-a pause is not forgotten).
+Probe: R8 with `"engaged":{"S":"yes"}`. Gap (alarm missing, Low): an alarm while answering is paused, so
+a pause is not forgotten.
 
 **Q4.3. The pause state cannot be read.** The read fails after 3 SDK attempts, or it returns unprocessed keys. Users
 get 503 `freshness/backend-unavailable`. The title "Answering is paused" shows above the our-side text
@@ -985,7 +984,7 @@ question limit. It resets tomorrow." LIVE (dev, with `dailyCap` 10; the default 
 pages OpsAlerts on 1 audit record with `errorKind = cost/over-cap` in 5 min.
 
 Probe: R2 (DynamoDB conditional failure on a seeded counter), or R1. Gap (design): the cap value is an owner decision
-(ticket 34). Ticket 55.
+(production go-live).
 
 **Q5.2. The Spend stop is set.** The strongly consistent `GetItem` finds `engaged` present and not exactly `false`. An
 absent item or field, or exactly `false`, means off. The counter is not touched. Every user gets 429
@@ -1037,8 +1036,8 @@ Probe: a unit test covers the error map. Re-run `./scripts/deploy-dev.sh --check
 **Q7.2. Bedrock throttles `Converse`.** The call makes 1 attempt, with no retry. The quota is shared with the other
 project in the account. Users get 502 `retrieval/backend-unavailable`. `ObservabilityBedrockThrottlesAlarm` fires.
 
-Probe: R1 with `--context dailyCap=200` (costs model tokens). Gap (test missing, Medium): ticket 00f (live proof of
-the throttle metric).
+Probe: R1 with `--context dailyCap=200` (costs model tokens). Gap (test missing, Medium): live proof of
+the throttle metric.
 
 **Q7.3. Generation passes the request deadline.** The deadline is the remaining time minus 4 s. The Router returns a
 typed timeout, and users get 504 `retrieval/timeout`. The request is audited, and the allowance is spent.
@@ -1264,7 +1263,7 @@ is given, so an agent deployer hangs or stops. LIVE: attempt 1 stopped there. Th
 after a person reads the Step 10 diff. Nothing detects the wait.
 
 Probe: `./scripts/deploy-dev.sh --deploy` from a non-interactive shell. Gap (test missing): live proof in a new
-account, ticket 00f.
+account.
 
 **P2. A Legacy model passes the availability check.** LIVE: attempt 2. The pre-deploy checks send a 1-token probe
 and fail on a refusal, so the deploy stops before it starts.
@@ -1283,7 +1282,7 @@ account can hold less than the default: dev holds 400 (live dev, `GetAccountSett
 10" is not in the AWS docs read. [VERIFY: run R14 in the production account.] An account with too little unreserved
 concurrency fails to create the retrieval stack (inferred). The pre-deploy checks do not check it.
 
-Probe: R14 (account concurrency). Gap (pre-deploy check missing, Medium): ticket 00f.
+Probe: R14 (account concurrency). Gap (pre-deploy check missing, Medium).
 
 **P5. No source is configured.** This is the dev default. Answers come only from what a KB ingestion job loaded: the
 sample corpus after the guide's manual job. Every response says `updatedAt: null` and `stale: true`. The quick check
@@ -1296,7 +1295,7 @@ The importer needs scope `read_api`, which the secret description names. The pre
 So the deploy looks healthy, and the first scheduled run fails with 401 or 403 (D3.1). LIVE: 401. At that run,
 `GitLabImportStaleProjectAlarm` (or Confluence) fires, and "RAG sync: import failed" names `ListingUnavailable`.
 
-Probe: R4. Gap (pre-deploy check missing, Medium): new ticket (a token check in the pre-deploy checks).
+Probe: R4. Gap (pre-deploy check missing, Medium): a token check in the pre-deploy checks.
 
 **P7. A change to a setting that cannot change in place.** A change to chunking, index dimension, metric or
 `nonFilterableMetadataKeys` replaces the data source or index. The fixed KB name then fails with 409. The result is a
@@ -1308,7 +1307,7 @@ Probe: `./scripts/deploy-dev.sh` (preview) after the change. Gap: process.
 `DEPLOYMENT_ENABLED` (`deployment:review`, `deployment:production`). So the production path is unproven, and nothing
 detects it.
 
-Probe: none on dev. Gap (design, High): for go-live, ticket 34.
+Probe: none on dev. Gap (design, High): for go-live.
 
 **P9. The CI pnpm setup runs no downloaded script.** The `.pnpm-setup` job runs `corepack enable`. The `packageManager`
 field pins pnpm with its sha512 hash, so Corepack refuses a changed tarball. No downloaded script runs in a shell. A
@@ -1354,8 +1353,8 @@ never notify or trip. The money backstop is off, but the daily question cap stil
 WARN on a first deploy (no stack yet). They FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule
 and refuses to write the review.
 
-Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. Gap (design, Medium): ticket 02
-(`ready-for-human`).
+Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. Gap (design, Medium): verify tagged model spend
+(a task for a human).
 
 **C2. The monthly budget exceeds 100 % ACTUAL.** The Budget watcher sets the Spend stop. The item has no TTL. It
 stays across the month boundary until a person clears it. Every user gets 429 `cost/spend-stop`.
@@ -1378,7 +1377,7 @@ Probe: none. Gap (Low).
 
 **C5. Failed requests still spend allowance.** See Q5.5. Nothing detects it.
 
-Probe: R9. Gap: see Q5.5, ticket 55.
+Probe: R9. Gap: see Q5.5.
 
 **C6. Bedrock throughput and Lambda concurrency are shared with the other project.** Both are per account.
 `ObservabilityBedrockThrottlesAlarm` counts every model in the Region, so it can page for the other project's
@@ -1458,7 +1457,6 @@ Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap,
 (accepted risk). Nothing detects it.
 
 Probe: `curl` `/feedback` with a made-up `traceId`. Gap (design, Low): the Owner approves each Evaluation set case.
-Ticket 55 (M3).
 
 **S7. A principal calls an importer directly.** Any principal with `lambda:InvokeFunction` on an importer can send a
 `{source, projectOrSpace, owner}` event. The importer still checks the source lock before it writes. A write needs the
@@ -1519,7 +1517,7 @@ IndexSource's `Notify`. An incomplete import sends no email. So every other dete
 (owner).
 
 Probe: R12 (SNS subscription check). Gap (alarm missing, Low): a new account repeats the risk until its owner confirms.
-New ticket (the quick check fails while the subscription is pending).
+Gap (Low): make the quick check fail while the subscription is pending.
 
 **O2. A fresh stack holds `IndexSourceSourceFreshnessAlarm<source>` in ALARM.** The alarm treats missing data as
 breaching, so it stays in ALARM until the first good sync. This noise is expected after every new deploy.
@@ -1531,8 +1529,8 @@ in 5 min. `ObservabilityRefusalRateAlarm` needs 5 questions in an hour. At the d
 production cap, the 5-per-hour refusal minimum is reachable, so `ObservabilityRefusalRateAlarm` can fire. The 5xx
 thresholds still need 5 errors in 5 min (inferred). So Q7.4 and Q8.6 go unseen. Q7.1 and Q5.1 page on 1 record.
 
-Probe: R13 after R2 shows the alarms stay OK. Gap (alarm missing, Medium): new ticket (an alarm per `errorKind` from
-the audit record). The code marks the thresholds `[VERIFY]`.
+Probe: R13 after R2 shows the alarms stay OK. Gap (alarm missing, Medium): an alarm per `errorKind` from
+the audit record. The code marks the thresholds `[VERIFY]`.
 
 **O5. The Spend stop and the Content pause are cleared by hand.** The runbook gives the steps for the Spend stop. The
 Content pause resume script needs 3 verification flags. Answering stays off until an Owner acts.
@@ -1547,7 +1545,7 @@ That API can set `CLASSIC` only in a bucket created before `2026-09-30`. The dev
 see no effect in this account. Nothing detects it.
 
 Probe: `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body. Gap (Low): the
-new-account check is ticket 34.
+new-account check belongs to the production go-live.
 
 **O7. Mode `secret-header`: an Owner rotates `ProxySecret`.** The rotation uses `put-secret-value`. Each warm Lambda
 keeps the value it read at cold start. So warm environments accept only the old value, and new ones only the new value

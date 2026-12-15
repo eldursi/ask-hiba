@@ -53,14 +53,14 @@ export interface GitLabSource {
 
   /**
    * 1 page of the tree at the fixed HEAD commit: its files and the next page number ("" on the last page). A
-   * source that has it lets a long listing pause and resume (spec 3.1 `continuation`). May throw
+   * source that has it lets a long listing pause and resume. May throw
    * `WaitRequired` (a `Retry-After` longer than the call can sleep).
    */
   listTreePage?(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]>;
 
   /**
    * Read 1 file. Null when it could not be read after retries (unread: its stored object is kept and the
-   * import is incomplete, F3). Throws `PermanentDocumentError` when it is not UTF-8 or over 1 MB.
+   * import is incomplete). Throws `PermanentDocumentError` when it is not UTF-8 or over 1 MB.
    */
   readFile(file: GitLabFile): Promise<SourceDoc | null>;
 }

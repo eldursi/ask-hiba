@@ -1,7 +1,7 @@
 // The cleanup part of test_lambda_entry_points.py (the acceptance, finalisation and consumer parts are
-// ticket 03's): the Lambda body of the cleanup, with the AWS clients replaced. The environment holds exactly the
+// tested elsewhere): the Lambda body of the cleanup, with the AWS clients replaced. The environment holds exactly the
 // variables the construct sets (infra/constructs/cleanup-source-construct.ts), so a body that read any other
-// variable would fail here. The importer bodies moved to import-handlers.test.ts (ticket 12).
+// variable would fail here. The importer bodies moved to import-handlers.test.ts.
 import { describe, expect, it, vi } from 'vitest';
 import { loadAllowlist } from '../aws/allowlist.js';
 import { run as runCleanup, type CleanupDeps } from '../handlers/cleanup-removed-content.js';

@@ -20,7 +20,7 @@ function setUp(item: Record<string, unknown> = { lockOwner: 'import#run-1', lock
 }
 
 describe('CleanupHandlerTest', () => {
-  // Ticket 13: the request is the cleanup by prefix's (spec 2.9). The lease invocation is `cleanup:<owner>`,
+  // The request is the cleanup by prefix's. The lease invocation is `cleanup:<owner>`,
   // built in the core from `owner`; the lease end comes from `clock` and `remainingMs`.
   it('checks source owner timeout and passes only configured scopes', async () => {
     const { dynamo, cleanup, deps } = setUp();
@@ -71,7 +71,7 @@ describe('CleanupHandlerTest', () => {
     expect(dynamo.reads[0]).toEqual({ TableName: 'control', Key: { pk: 'lock#gitlab' }, ConsistentRead: true });
   });
 
-  // Ticket 13: the cleanup knows no state shape any more (RQ-109); a Confluence cleanup differs only in its source.
+  // The cleanup knows no state shape any more; a Confluence cleanup differs only in its source.
   it('a Confluence cleanup runs on the Confluence source', async () => {
     const { deps, cleanup } = setUp();
     const dynamo = new FakeDynamo();

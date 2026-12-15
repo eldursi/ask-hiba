@@ -1,4 +1,4 @@
-// The errors of the scope-state design (spec 2.11). Each class sets an explicit `name`: the name reaches
+// The errors of the scope-state design. Each class sets an explicit `name`: the name reaches
 // Step Functions, alarms and the ops email (`keepNames: true` keeps it in the bundle).
 
 /** A state file that does not parse, has an unknown shape, or names another scope. The call stops. */
@@ -22,7 +22,7 @@ export const NOT_UTF8 = 'not UTF-8';
 
 /**
  * A document that fails the same way until it changes (not UTF-8). `version` is the real version identity
- * of the bytes read (DR-13), so the held-back record can name it.
+ * of the bytes read, so the held-back record can name it.
  */
 export class PermanentDocumentError extends Error {
   constructor(
@@ -38,7 +38,7 @@ export class PermanentDocumentError extends Error {
 
 /**
  * A scope that this call may not write: a live lease of another call, or a state write that was refused or
- * whose answer was lost (spec 2.8). The call stops and writes nothing more; the child result is `unsafe`.
+ * whose answer was lost. The call stops and writes nothing more; the child result is `unsafe`.
  */
 export class ScopeOwned extends Error {
   constructor(readonly source: string, readonly scope: string, why: string, options?: { cause?: unknown }) {
@@ -47,7 +47,7 @@ export class ScopeOwned extends Error {
   }
 }
 
-/** S3 refused a conditional write or delete: the object is not in the state the caller expected (spec 2.8). */
+/** S3 refused a conditional write or delete: the object is not in the state the caller expected. */
 export class PreconditionRefused extends Error {
   constructor(readonly key: string, readonly status: number, options?: { cause?: unknown }) {
     super(`S3 refused the condition on ${key} (HTTP ${status})`, options);
@@ -57,7 +57,7 @@ export class PreconditionRefused extends Error {
 
 /**
  * A conditional corpus write or delete was refused and the object does not hold what this call meant to leave
- * there (DR-3): another writer changed it. The call stops; the state keeps its in-flight keys, and the child
+ * there: another writer changed it. The call stops; the state keeps its in-flight keys, and the child
  * result is `unsafe`. The message names the object key, never document text.
  */
 export class CorpusWriteRefused extends Error {
