@@ -51,7 +51,7 @@ A test, `tests/doc-drift.test.ts`, fails if a job is missing from this list.
 
 **How the quick check reports a failure.** We tested the script against a local server that returns a fixed status, and these are the results:
 
-- Status `403` gives exit code 1 and the message *"the API refused the request (access denied) - check what sits in front of it - not a
+- Status `403` gives exit code 1 and the message *"the API refused the request (access denied; API mode `secret-header` refuses a client without the header) - not a
   deploy failure"*.
 - Status `502` gives exit code 1 and the message *"a backend failure - check the query Lambda logs and the
   traceId"*.
@@ -65,7 +65,7 @@ We repeat this test the same way if `quick-check.mjs` changes.
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
 | Spend stop (SystemStateTable, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop`, title "Paused: spending limit" |
-| Content pause (SystemStateTable, `pk=content-pause`) | Every answer path | Ingestion; answers already delivered | `content-pause pause` ([next section](#content-pause-blocks-every-answer)) | `content-pause resume` with 3 verified flags | 503 `content/paused`, title "Paused for a content fix" |
+| Content pause (SystemStateTable, `pk=content-pause`) | Every answer path | Ingestion; answers already delivered | `content-pause pause` ([next section](#content-pause-blocks-every-answer)) | `content-pause resume` with the 2 verified flags and a reference | 503 `content/paused`, title "Paused for a content fix" |
 | Disable the sync schedules | New ImportSource runs (1 per source) at 03:00 and 12:00 UTC | A run already in progress; answering | `update-schedule --state DISABLED` below | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` after 48 h |
 | Stop a run | 1 running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` below | Start a new run | As for the schedule |
 
@@ -176,7 +176,7 @@ Stop if reading a schedule fails. Keep each temporary file until you re-enable t
   - A stopped IndexSource run: the next schedule recovers the source once its ingestion job is not active.
 - The run advances no last complete sync. A last complete sync records when a source was last captured and fully indexed.
   The index turns stale after 48 hours, and every answer carries `index.stale: true`. Answering keeps working.
-- A stopped IndexSource run leaves its Knowledge Base ingestion job running (step 4).
+- A stopped IndexSource run leaves its Knowledge Base ingestion job running (step 5).
 - If we do not re-enable the schedule, every user gets an ageing index. We then trade a cost incident for a freshness incident.
 
 > **Engage the switch by hand. Do not wait for the automatic path.**
@@ -292,12 +292,13 @@ flowchart TD
   J -- "no: FAILED or STOPPED" --> W["IndexSource Notify: index failed. The next ImportSource run starts a new job"]
   W --> J
   J -- yes --> V["5. Check S3, an identifier query and a question about the withdrawn text"]
-  V --> R["6. Resume with the 3 verified flags and a reference"]
+  V --> R["6. Resume with the 2 verified flags and a reference"]
 ```
 
 1. Set the pause with the command below. Latch it first, before you investigate or remove documents.
 2. Remove the project from `gitlabProjects` (or the space from `confluenceSpaces`) and deploy.
-   In development, use `./scripts/deploy-dev.sh --deploy --context gitlabProjects=<remaining list>`.
+   In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`.
+   Each deploy replaces the whole configuration: the script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
    In production, use `deployment/production.json` and the reviewed GitLab CI path.
    For 1 file, delete the file at the source instead of this step.
 3. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like
@@ -321,7 +322,7 @@ flowchart TD
       the source has not changed. That job removes the vectors.
 5. Check S3 and ask a question about the withdrawn text (this tests the hybrid search). Record the proof.
    There is no exact index any more (ADR-0024), so there is nothing else to check.
-6. Clear the pause with the `resume` command below: the 3 verified flags and a verification reference.
+6. Clear the pause with the `resume` command below: the 2 verified flags (`--s3-verified`, `--semantic-verified`) and a verification reference.
 
 ```bash
 SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
@@ -1262,7 +1263,7 @@ pnpm run content-pause pause --table "$STATE" --by probe --reason "failure-mode 
 q '{"text":"How do I request annual leave?"}'      # 503, kind content/paused
 ```
 
-Restore: `pnpm run content-pause resume` with the 3 verification flags and a reference
+Restore: `pnpm run content-pause resume` with the 2 verified flags and a reference
 (`scripts/content-pause.ts` usage text).
 
 **R9. API entry probes.**

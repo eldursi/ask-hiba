@@ -4,7 +4,7 @@
 // "Hide a tool" builds a PATH where every executable stays visible except the named one.
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, symlinkSync, existsSync } from 'node:fs';
+import { mkdtempSync, readdirSync, symlinkSync, existsSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { repoPath } from './support/repo.js';
@@ -55,6 +55,19 @@ describe('scripts/toolchain-check.sh', () => {
     expect(out).toMatch(/^FAIL pnpm\b/m);
     expect(out).toContain('curl -fsSL https://get.pnpm.io/install.sh');
     expect(code).toBe(1);
+  });
+
+  it('fails the cdk line on a fresh clone without node_modules, and installs nothing', () => {
+    const clone = mkdtempSync(join(tmpdir(), 'toolchain-check-clone-'));
+    mkdirSync(join(clone, 'scripts'));
+    for (const file of ['scripts/toolchain-check.sh', 'package.json', '.nvmrc', '.python-version', 'requirements-docs.txt']) {
+      copyFileSync(repoPath(file), join(clone, file));
+    }
+    const r = spawnSync('bash', [join(clone, 'scripts/toolchain-check.sh')], { cwd: clone, env: process.env, encoding: 'utf8' });
+    expect(r.stdout).toMatch(/^FAIL cdk\b/m);
+    expect(r.stdout).toMatch(/^\s+fix: pnpm install --frozen-lockfile/m);
+    expect(existsSync(join(clone, 'node_modules')), 'the check installed packages').toBe(false);
+    expect(r.status).toBe(1);
   });
 
   it('prints a fix line when the AWS CLI is missing, and exits 1', () => {

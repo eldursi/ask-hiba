@@ -11,21 +11,14 @@ TypeScript ingestion `ingestion/` (Node.js, ADR-0025), React `frontend/` (own pn
   `eval/company/evaluation_set.json` and `eval/company/pass_marks.json` (D-226). The folder `eval/company/` does not exist in this repository: the deployer creates it in the company copy. Stop and report when code would need to change.
 
 ## Picking work
-Tickets live in `.scratch/architecture-review-2026-11/issues/`, numbered in build order (read `spec.md` there first).
-1. Take the lowest-numbered ticket with `Status: ready-for-agent` whose `Blocked by` tickets are done.
-   A ticket that no longer exists is done.
-2. Its **Done when** list is the completion check. Rationale per ticket: `docs/plans/architecture-review-2026-11-plan.md` (rows R1-R27).
-3. If no ticket qualifies, build nothing. Report which `needs-info` tickets block the queue.
-
-Status values: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`, `done`.
-Append notes under `## Comments`. Delete a ticket once it is `done` or `wontfix`; the commit and
-`docs/decision-log.md` are the record. A new feature gets `.scratch/<feature>/spec.md` plus `issues/NN-<slug>.md`.
+The owner gives each ticket. Its **Done when** list is the completion check. Without a ticket, build nothing.
+Record finished work in the commit and `docs/decision-log.md`.
 
 ## Where to look
 
 ### Understand the system and its decisions
 
-- **System map (start here)** → `docs/system/system-map.md`. **Interactive explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Interactive explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
 - **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/04_domain_model.md`).
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →
@@ -104,7 +97,7 @@ Append notes under `## Comments`. Delete a ticket once it is `done` or `wontfix`
 2. Implement the smallest change inside the ticket. Done: the new test passes.
 3. Run the green checkpoint below. Done: both exit 0, with the test count recorded. A frontend change
    also runs the frontend line.
-4. Record it: a `docs/decision-log.md` entry, the ticket's `Status:` line, and the ADR
+4. Record it: a `docs/decision-log.md` entry and the ADR
    amendment the plan row names. Done: `zensical build --strict` exits 0.
 
 ## Commands

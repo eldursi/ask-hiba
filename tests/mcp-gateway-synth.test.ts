@@ -1,4 +1,4 @@
-// The opt-in test MCP gateway (.scratch/mcp-gateway ticket 01) and the request model on POST /query.
+// The opt-in test MCP gateway and the request model on POST /query.
 import { describe, expect, it } from 'vitest';
 import { PRODUCTION_CONTEXT, synthRetrieval } from './support/synth.js';
 

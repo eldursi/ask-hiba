@@ -112,7 +112,6 @@ We revisit this decision if the state file size grows large enough to matter, or
 
 | What | Where |
 | --- | --- |
-| Spec and tickets | `.scratch/ingestion-redesign/` |
 | State file key | `ingestion-state/<source>/<URL-encoded scope>.json` in the corpus bucket |
 | State size log field | `stateBytes` |
 | Conditional state write | `If-Match` on the previous ETag; `If-None-Match: *` for the first write |

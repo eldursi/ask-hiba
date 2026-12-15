@@ -23,3 +23,8 @@ __pycache__/
 .env.*
 gl.json
 cf.json
+
+# Local work notes (specs and tickets), not part of the repository
+.scratch/
+# Output of pnpm run eval:draft, for the owner to review
+evaluation-set-candidates.md

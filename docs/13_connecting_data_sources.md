@@ -178,12 +178,12 @@ To import a repository, we put its full path in the GitLab list and deploy. Prod
 
 - **Production:** set `gitlabProjects` (a JSON list) and `gitlabBaseUrl` in `deployment/production.json`,
   then deploy through GitLab CI (`DEPLOYER.md`, sections 3 and 4).
-- **Dev account only**, from a laptop ([deploy from a laptop](deploy-dev-from-a-laptop.md)). This
-  previews; add `--deploy` to deploy:
+- **Dev account only**, from a laptop ([deploy from a laptop](deploy-dev-from-a-laptop.md)). Add these 2 lines to the
+  `$CTX` array from that guide, then run `./scripts/deploy-dev.sh $CTX` to preview and `./scripts/deploy-dev.sh --deploy $CTX` to deploy.
+  Each deploy replaces the whole configuration: the script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
 
 ```bash
-./scripts/deploy-dev.sh \
-  --context gitlabProjects=platform/handbook,team-x/runbooks \
+  --context gitlabProjects=platform/handbook,team-x/runbooks
   --context gitlabBaseUrl=https://gitlab.your-company.com   # omit for gitlab.com
 ```
 
@@ -219,11 +219,12 @@ Where it lives: `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts`; 
 
 - **Production:** set `confluenceSpaces` (a JSON list) and `confluenceBaseUrl` in `deployment/production.json`,
   then deploy through GitLab CI (`DEPLOYER.md`, sections 3 and 4).
-- **Dev account only**, from a laptop. This previews; add `--deploy` to deploy:
+- **Dev account only**, from a laptop. Add these 2 lines to the `$CTX` array from the
+  [laptop guide](deploy-dev-from-a-laptop.md), then run `./scripts/deploy-dev.sh $CTX` to preview and `./scripts/deploy-dev.sh --deploy $CTX` to deploy.
+  Each deploy replaces the whole configuration: the script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
 
 ```bash
-./scripts/deploy-dev.sh \
-  --context confluenceBaseUrl=https://api.atlassian.com/ex/confluence/<cloudId> \
+  --context confluenceBaseUrl=https://api.atlassian.com/ex/confluence/<cloudId>
   --context confluenceSpaces=ENG,OPS,SEC        # space KEYS, not names
 ```
 

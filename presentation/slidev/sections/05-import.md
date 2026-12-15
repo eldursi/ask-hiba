@@ -308,7 +308,7 @@ So that's import.
 The pages are in the bucket, but nothing can search them yet.
 
 **Not spoken:**
-- Status, confirmed 2026-12-03: `.scratch/resumable-per-scope-export/live-acceptance.md` (deleted; in git history before commit HEAD) said dev runs commit `ca8b0d8` (deployed 2026-12-02) on the source mock, schedules disabled. The dev account agrees: both stacks `UPDATE_COMPLETE` (2026-12-02 and 2026-12-03), the ImportSource and IndexSource state machines exist, the source mock Lambda exists, and both ImportSource schedules are `DISABLED`. The decision-log heading for this work in `docs/decision-log.md` still says "not deployed"; that entry is out of date, not the sentence.
+- Status, confirmed 2026-12-03: the live acceptance record of the resumable export (deleted; in git history) said dev runs commit `ca8b0d8` (deployed 2026-12-02) on the source mock, schedules disabled. The dev account agrees: both stacks `UPDATE_COMPLETE` (2026-12-02 and 2026-12-03), the ImportSource and IndexSource state machines exist, the source mock Lambda exists, and both ImportSource schedules are `DISABLED`. The decision-log heading for this work in `docs/decision-log.md` still says "not deployed"; that entry is out of date, not the sentence.
 - The Confluence failure on the slide is illustrative.
 - Lock recovery: if a run dies holding a lock, the next schedule takes it over only once the holder has ended and nothing can still write (`acquireImport` and `takeOver` in `ingestion/aws/source-lock.ts`).
 

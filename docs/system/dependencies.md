@@ -10,7 +10,7 @@ Before we change a package, we check the lock files. For a new dependency, we fo
 | Language | Where | Runtime |
 |---|---|---|
 | TypeScript | The query Lambda (`src/`), the ingestion Lambdas that import GitLab and Confluence pages into S3 and run the index steps (`ingestion/`, ADR-0025), the CDK stacks (`infra/`), the scripts (`scripts/`), the 2 Backstage plugins with the chat widget (`frontend/`) | Node.js 24 (`engines` in `package.json`; `Runtime.NODEJS_24_X` in `infra/constructs/query-api-construct.ts` and `infra/constructs/import-lambda.ts`) |
-| Python | The docs builder (`requirements-docs.txt`). No Lambda runs Python | Python 3.14 (`.python-version`) |
+| Python | The docs builder (`requirements-docs.txt`), on Python 3.14. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13` in the synthesized template) | Python 3.14 (`.python-version`) for the docs builder |
 
 ### Why these 2 languages
 

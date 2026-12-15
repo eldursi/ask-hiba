@@ -68,7 +68,7 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
   (default 5) random page pairs give 1 comparison or multi-part case each. `--pages N` caps the pages for a real
   corpus. `--seed` makes the sample repeatable.
 - Output: a draft file (`--out`) marked `Status: draft, not approved`, with the critique's 1-line reason for each
-  candidate. The script refuses to write `golden-set-draft.md` or `evaluation_set.json`. It prints the unparseable replies
+  candidate. The script refuses to write `evaluation_set.json`. It prints the unparseable replies
   (skipped, no retry) and the token counts.
 - Approval: drafts are seeds. The owner reads each one and approves, edits or removes it. A person adds an approved case
   to `evaluation_set.json` (or `company/evaluation_set.json`) by hand. Synthetic cases never replace harvested real questions.

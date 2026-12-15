@@ -6,13 +6,13 @@ An employee asks a question in Backstage. The system answers with citations back
 
 ## Who are you?
 
-Choose the row that matches your work. Read the pages of that row in order.
+If you have cloned the repository, first run `./scripts/toolchain-check.sh`, then `pnpm install --frozen-lockfile` and `pnpm run check`: the README "Start here" list gives the order. Then choose the row that matches your work and read its pages in order.
 
 | You are | Your reading path |
 |---|---|
 | **Owner** (decides scope, cost and risk) | 1. [System map](system/system-map.md)<br>2. [Requirements](system/functional-requirements.md) ([non&#8209;functional](system/non-functional-requirements.md))<br>3. [User journeys](system/journeys.md)<br>4. [Owner checklist](owner-checklist.md)<br>Then: [Alternatives and cost](system/alternatives-and-cost.md), [Decision log](decision-log.md) |
 | **New team member** | 1. [Repo explorer](system/repo-explorer.html): the flows step by step and every file, in 1 interactive page<br>2. [System map](system/system-map.md)<br>3. [User journeys](system/journeys.md)<br>4. [The system on AWS](system/diagrams.md#the-system-on-aws)<br>Then: [System diagrams](system/diagrams.md), [Glossary](glossary.md) |
-| **Developer** (changes the code) | 1. [System map](system/system-map.md)<br>2. [Code tour](system/code-tour.md)<br>3. [Architecture reference](system/architecture.md)<br>Then: [Builder rules (`AGENTS.md`)](agent-rules.md), [Repo explorer](system/repo-explorer.html), [Writing style](writing-style.md) |
+| **Developer** (changes the code) | First read the New team member row. Then:<br>1. [System map](system/system-map.md)<br>2. [Code tour](system/code-tour.md)<br>3. [Architecture reference](system/architecture.md)<br>Then: [Builder rules (`AGENTS.md`)](agent-rules.md), [Repo explorer](system/repo-explorer.html), [Writing style](writing-style.md) |
 | **Deployer** (configures and deploys) | 1. [Deployer guide (`DEPLOYER.md`)](deployer-guide.md)<br>2. [Sources and tokens](13_connecting_data_sources.md)<br>Then: [CI pipeline](ci-pipeline.md) |
 | **On-call owner** | 1. [Runbook](RUNBOOK.md)<br>2. [Failure modes](system/failure-modes.md)<br>3. [System map](system/system-map.md) |
 | **Content owner** (writes the source pages) | 1. [Content owner journey](system/journey-content-owner.md)<br>2. [Connect data sources](13_connecting_data_sources.md) |

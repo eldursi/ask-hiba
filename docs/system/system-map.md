@@ -292,16 +292,16 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Follow 1 question through the code | [code-tour.md](code-tour.md) |
 | Find the file for a change, or understand the sync | [architecture.md](architecture.md) |
 | See every diagram | [diagrams.md](diagrams.md) |
-| Name things correctly | `GLOSSARY.md` |
+| Name things correctly | [Glossary](../glossary.md) |
 | Know why a choice was made | [decision-log.md](../decision-log.md), `docs/adr/` (ADRs override prose) |
-| Deploy or change settings | `DEPLOYER.md`, `infra/AGENTS.md`, [ci-pipeline.md](../ci-pipeline.md) |
+| Deploy or change settings | [Deployer guide](../deployer-guide.md), `infra/AGENTS.md`, [ci-pipeline.md](../ci-pipeline.md) |
 | Act on an alarm | [RUNBOOK.md](../RUNBOOK.md) |
 | Check personal data and retention | [data-flow-inventory.md](data-flow-inventory.md) |
 | Run or change the Evaluation | `eval/AGENTS.md` |
 | Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/` |
 | Call the API by hand | `bruno/README.md` |
 | Reach the docs assistant from an AI coding tool (dev only) | [connect-ai-coding-tool.md](../connect-ai-coding-tool.md) |
-| Pick the next ticket | The ticket files (in the repository, not on this site), [the plan](../plans/architecture-review-2026-11-plan.md) |
+| Pick the next ticket | The owner gives it; [the plan](../plans/architecture-review-2026-11-plan.md) lists the open rows |
 | Find any document | The [home page](../index.md) |
 
 ## References

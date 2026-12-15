@@ -14,7 +14,7 @@
           "verdict": "pass",
           "verdictLabel": "done",
           "title": "Deletions",
-          "body": "The 11 \"delete\" candidates, the deck backups, the finished `.scratch` specs and records, the research notes, the archive, ADR-0023 and the superseded decision-log entries are deleted. Git holds the history."
+          "body": "The 11 \"delete\" candidates, the deck backups, the finished specs and records, the research notes, the archive, ADR-0023 and the superseded decision-log entries are deleted. Git holds the history."
         },
         {
           "verdict": "pass",
@@ -289,13 +289,6 @@
             "Nothing"
           ],
           [
-            "**delete**",
-            "`.scratch/ingestion-redesign/records/{16,17,18,19,22,23}-*.md`",
-            "Status: done",
-            "AGENTS.md: delete a done ticket; no reference outside .scratch",
-            "Nothing"
-          ],
-          [
             "**ask the owner**",
             "`presentation/slidev/backup/, backup-0112/, backup-13.10/, backup-14.25/, latest/ (9.0 MB tracked)`",
             "Old deck PDFs, md and css",
@@ -315,34 +308,6 @@
             "Writes europe-map.json for EuDataMap.vue; neither exists",
             "ls components/anim; git log shows no deletion",
             "Nothing; sections/appendix.md:91 already uses the missing component"
-          ],
-          [
-            "**ask the owner**",
-            "`.scratch/ingestion-redesign/records/{24-dev-proof,audit-python-vs-ts-2026-12-04,codex-parity-2026-12-04}.md`",
-            "Dated records of finished work",
-            "No reference outside .scratch",
-            "Nothing"
-          ],
-          [
-            "**ask the owner**",
-            "`.scratch/ingestion-redesign/{spec,requirements,research-change-state,research-gitlab-file-date,state-design-options}.md`",
-            "Redesign is built",
-            "No path reference, but code comments cite ids (spec 2.2, RQ-113, DR-4)",
-            "Comment cross-references"
-          ],
-          [
-            "**ask the owner**",
-            "`.scratch/{ingestion-typescript,eval-typescript,conversation-window}/spec.md`",
-            "Features exist",
-            "Only docs/decision-log.md names them",
-            "Plain-text mentions in the decision log"
-          ],
-          [
-            "**ask the owner**",
-            "`.scratch/architecture-review-2026-11/spike-82/`",
-            "Finished spike",
-            "Only docs/decision-log.md names it",
-            "Plain-text mention"
           ],
           [
             "**ask the owner**",

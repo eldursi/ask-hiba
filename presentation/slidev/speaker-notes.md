@@ -804,7 +804,7 @@ So that's import.
 The pages are in the bucket, but nothing can search them yet.
 
 **Not spoken:**
-- Status, confirmed 2026-12-03: `.scratch/resumable-per-scope-export/live-acceptance.md` (deleted; in git history before commit HEAD) said dev runs commit `ca8b0d8` (deployed 2026-12-02) on the source mock, schedules disabled. The dev account agrees: both stacks `UPDATE_COMPLETE` (2026-12-02 and 2026-12-03), the ImportSource and IndexSource state machines exist, the source mock Lambda exists, and both ImportSource schedules are `DISABLED`. The decision-log heading for this work in `docs/decision-log.md` still says "not deployed"; that entry is out of date, not the sentence.
+- Status, confirmed 2026-12-03: the live acceptance record of the resumable export (deleted; in git history) said dev runs commit `ca8b0d8` (deployed 2026-12-02) on the source mock, schedules disabled. The dev account agrees: both stacks `UPDATE_COMPLETE` (2026-12-02 and 2026-12-03), the ImportSource and IndexSource state machines exist, the source mock Lambda exists, and both ImportSource schedules are `DISABLED`. The decision-log heading for this work in `docs/decision-log.md` still says "not deployed"; that entry is out of date, not the sentence.
 - The Confluence failure on the slide is illustrative.
 - Lock recovery: if a run dies holding a lock, the next schedule takes it over only once the holder has ended and nothing can still write (`acquireImport` and `takeOver` in `ingestion/aws/source-lock.ts`).
 
@@ -888,7 +888,7 @@ The step where Bedrock splits the documents into chunks.
 - Clean means COMPLETE, 0 failed documents, and a complete import (`finalise` in `ingestion/handlers/finalise-index.ts`).
 - No email for a clean job after an incomplete import, or when a newer import is already recorded: the run ends Done, and the last complete sync stays as it was (`SUCCESSFUL` in `index-source-construct.ts`: indexed, superseded, or released with importIncomplete).
 - Removed pages: the data sources use `dataDeletionPolicy: DELETE`, so their vectors should leave at the next complete job. Not shown live (DATA-02). Do not claim it.
-- AWS allows 1 active ingestion job per Knowledge Base (only if asked): the default quota for a customer-managed KB is 1 concurrent ingestion job (AWS ML blog on Managed KB quotas), and dev check L8 got `ConflictException` while a manual job ran (`live-acceptance.md`).
+- AWS allows 1 active ingestion job per Knowledge Base (only if asked): the default quota for a customer-managed KB is 1 concurrent ingestion job (AWS ML blog on Managed KB quotas), and dev check L8 got `ConflictException` while a manual job ran (live acceptance record, deleted; in git history).
 
 **Reference (not spoken):**
 - Checked against `pnpm exec cdk synth -c gitlabProjects=… -c confluenceSpaces=…` on 2026-12-03 (`IndexSourceMachine`): 10 states, StartAt AcceptIndexRequest, TimeoutSeconds 86400. AcceptIndexRequest (Lambda) → StartIngestionJob (`bedrockagent:startIngestionJob`, retry Conflict, ServiceQuotaExceeded, Throttling 3 × 300 s; catch → FinaliseResult) → RecordIndexJob (`dynamodb:updateItem`; catch → Notify) → WaitJob (60 s) → GetJob (`bedrockagent:getIngestionJob`) → Finished? (Choice: finalised and indexed, superseded or importIncomplete → Done; finalised otherwise → Notify; job COMPLETE, FAILED or STOPPED → FinaliseResult; default → WaitJob). FinaliseResult (Lambda) → Finished?. Notify (`sns:publish` to OpsAlerts) → Failed. Accept and FinaliseResult Lambda errors → Notify.

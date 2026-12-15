@@ -255,7 +255,7 @@ export RAG_QUICK_CHECK_OUT_OF_CORPUS_Q="<a question it certainly does not>"
 ```
 
 Left unset against a real corpus, 2 checks fail (not refused, citations), because the document was never indexed.
-The script then prints a line that starts with "the deploy works" and says the corpus cannot answer this question.
+The `grounded answer is NOT refused` line then says "the endpoint ANSWERED and chose to refuse, so the deploy works" and says the corpus most likely cannot answer this question.
 For the mock, use `How long is each team on call?` and `What is the capital of France?`. The mock content is:
 
 - GitLab `README.md`: "The team ships every Tuesday". GitLab `docs/onboarding.md`: laptop on day 1, buddy for 2 weeks.

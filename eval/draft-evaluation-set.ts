@@ -1,7 +1,7 @@
 // Draft evaluation set candidates for the owner to review (ticket 79). Offline: not on the answer path.
 //
 //   DRAFT_MODEL_ARN=<eu. inference profile ARN> pnpm run eval:draft [--corpus sample-corpus]
-//       [--out .scratch/architecture-review-2026-11/evaluation-set-candidates.md] [--pages N] [--pairs 5]
+//       [--out evaluation-set-candidates.md] [--pages N] [--pairs 5]
 //       [--seed 0] [--region eu-west-1]
 //
 // 1. Read the `*.md` pages and the `*.html` pages (Confluence, stored as rendered HTML) of a local corpus folder, such
@@ -29,9 +29,9 @@ import { Parser } from 'htmlparser2';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_CORPUS = join(ROOT, 'sample-corpus');
-export const DEFAULT_OUT = join(ROOT, '.scratch', 'architecture-review-2026-11', 'evaluation-set-candidates.md');
-// The reviewed draft and the evaluation set are owner-approved files: a model never writes them.
-const PROTECTED_NAMES = ['golden-set-draft.md', 'evaluation_set.json'];
+export const DEFAULT_OUT = join(ROOT, 'evaluation-set-candidates.md');
+// The evaluation set is an owner-approved file: a model never writes it.
+const PROTECTED_NAMES = ['evaluation_set.json'];
 export const MODEL_ENV = 'DRAFT_MODEL_ARN';
 // The same <geo>.<provider>.<model> shape as `assertEuModelArn` (infra/config.ts), but stricter: only `eu.`.
 const EU_PROFILE = /^(?:arn:aws:bedrock:[a-z0-9-]+:\d{12}:inference-profile\/)?eu\.[a-z0-9-]+\.[^/\s]+$/;
@@ -384,7 +384,7 @@ export function render(candidates: readonly Candidate[], o: { corpus: string; mo
     // The profile id only: the ARN would put the account id in the file.
     `Made by \`eval/draft-evaluation-set.ts\` on ${o.today} from \`${o.corpus}\`: ${o.pages} pages, ${o.pairs} page pairs, seed ${o.seed}, model profile \`${o.model.split('/').pop()}\`.`,
     'Drafts are seeds, not cases. The owner approves, edits or removes each one before it enters `eval/evaluation_set.json`. Synthetic cases never replace harvested real questions (`eval/AGENTS.md`).',
-    'Pair cases list both pages in `expectSource`; `evaluation_set.json` has 1 `expectSource` per case today (`golden-set-draft.md`, open question 2). `verdict` and `critique` come from a second model call.',
+    'Pair cases list both pages in `expectSource`; `evaluation_set.json` has 1 `expectSource` per case today. `verdict` and `critique` come from a second model call.',
     '',
     '| id | category | query | expectSource | expectAnswerContains | rationale | verdict | critique |',
     '|---|---|---|---|---|---|---|---|',

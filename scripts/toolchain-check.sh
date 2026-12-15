@@ -53,7 +53,8 @@ if have aws && aws s3vectors help </dev/null >/dev/null 2>&1 && aws bedrock help
 else fail "aws CLI v2 with s3vectors and bedrock commands not found" "brew install awscli || brew upgrade awscli"; fi
 
 # cdk: the CLI comes from devDependencies, so it needs pnpm and an install.
-if have pnpm && cdk_version=$(pnpm exec cdk --version 2>/dev/null) && [ -n "$cdk_version" ]; then pass "cdk $cdk_version"
+# Run the installed binary, not `pnpm exec`: pnpm exec can install packages, and this check changes nothing.
+if [ -x node_modules/.bin/cdk ] && cdk_version=$(node_modules/.bin/cdk --version 2>/dev/null) && [ -n "$cdk_version" ]; then pass "cdk $cdk_version"
 else fail "cdk CLI not runnable (needs pnpm and installed dependencies)" "pnpm install --frozen-lockfile"; fi
 
 # source control

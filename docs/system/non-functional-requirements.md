@@ -58,7 +58,7 @@ Where it lives:
 | NFR-QUAL-07 | Not built | [Roadmap](../14_rag_quality_roadmap.md) R5 |
 | NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../14_rag_quality_roadmap.md) R1 |
 | NFR-QUAL-09 | `DEPLOYER.md` section 5, check 8 | [D-213](../decision-log.md#d-213), [D-226](../decision-log.md#d-226) |
-| Accepted limits | `rerankerModelArn` | ADR-0015 (archived), ADR-0017 |
+| Accepted limits | `rerankerModelArn` | [D-289](../decision-log.md#d-289), ADR-0017 |
 
 ---
 
@@ -370,7 +370,7 @@ The architecture rules run as tests, and the whole application can run on fakes 
 | NFR-MAINT-06 | `Implemented` | Ingestion tests must run with no AWS calls and no extra test packages. | The tests use vitest and in-memory fakes. The live suites are opt-in and skip without their variable. |
 | NFR-MAINT-07 | `Implemented` | A dependency must be added only when it removes more code than it adds or does platform work. No framework is banned by name. | The library strategy of ADR-0014. The dependencies are CDK, vitest, tsx, the AWS SDK clients and a few build and lint tools (`esbuild`, `eslint`, `typescript`, `jsonata`). |
 | NFR-MAINT-08 | `Partial` | Continuous integration must run the green checkpoint on every change. | The CI configuration runs the checks in 5 `validate` jobs. The pipeline has not run in GitLab, and GitHub does not run it. |
-| NFR-MAINT-09 | `Implemented` | Decisions must be recorded as ADRs or numbered `D-#` log entries, in step with the prose docs and the glossary. | 18 ADRs and a numbered decision log. An ADR wins over prose. |
+| NFR-MAINT-09 | `Implemented` | Decisions must be recorded as ADRs or numbered `D-#` log entries, in step with the prose docs and the glossary. | 17 ADRs and a numbered decision log. An ADR wins over prose. |
 | NFR-MAINT-10 | `Implemented` | The API response and the source record must each have 1 contract file that both sides test against. | The files are `contracts/query-response.contract.json` and `contracts/source-record.contract.json`. |
 | NFR-MAINT-11 | `Partial` | The docs must build with no broken links and state the numbers the code uses. Current guides hold no live account id or URL, give no reader a dangerous command, and use plain words. | The rules are `AGENTS.md` rule 10 and the owner rule of plain language. No automatic check covers plain language. |
 
@@ -434,7 +434,7 @@ Six gaps remain. Each item names the rows it affects, what closes it, and who cl
 
 1. **No latency target.** No p50 or p95 budget exists. No uptime SLO and no RPO or RTO is an owner decision, not a gap. Rows: `NFR-LAT-05`. Closes with: a stated latency budget. Owner: Owner.
 2. **The cost ceiling is not checked against a bill.** The production budget comes from an estimate of 0.07 USD a question. Rows: `NFR-COST-04`, `NFR-COST-10`. Closes with: the first real bill. Owner: Owner.
-3. **Every quality pass mark is provisional.** The pass marks, the 0.7 grounding threshold and the live Evaluation floor are placeholders or missing. Rows: `NFR-QUAL-01`, `NFR-QUAL-02`, `NFR-QUAL-03`. Closes with: the real-corpus Evaluation set (`DEPLOYER.md` section 5, check 8) and measured baselines. Owner: Owner.
-4. **The personal-data rule is only partly enforced.** This repo defines no Owner role for the audit logs, sets no Content owner recertification period, and sends the full Question text unchanged to `/rag/audit-retrieval`. Rows: `NFR-SEC-15`. Closes with: an Owner role for the audit logs and a recertification period ([data-flow inventory](data-flow-inventory.md)). Owner: Owner.
+3. **Every quality pass mark is provisional.** The pass marks, the 0.6 grounding threshold and the live Evaluation floor are placeholders or missing. Rows: `NFR-QUAL-01`, `NFR-QUAL-02`, `NFR-QUAL-03`. Closes with: the real-corpus Evaluation set (`DEPLOYER.md` section 5, check 8) and measured baselines. Owner: Owner.
+4. **The personal-data rule is only partly enforced.** This repo defines no Owner role for the audit logs, and sends the full Question text unchanged to `/rag/audit-retrieval`. Rows: `NFR-SEC-15`. Closes with: an Owner role for the audit logs; the owner decided there is no recertification period ([data-flow inventory](data-flow-inventory.md)). Owner: Owner.
 5. **Alarms reach a person only when 1 value is set.** `opsAlertEmail` is a placeholder in the checked-in file, so nobody hears about a failure until a real address confirms the AWS email. Rows: `NFR-OBS-05`. Closes with: a real `opsAlertEmail` and a confirmed subscription. Owner: Deployer.
 6. **No CI has run.** The pipeline in `.gitlab-ci.yml` has not run in GitLab, and `eval:live` is not a blocking job. Rows: `NFR-MAINT-08`, `FR-EVAL-07`. Closes with: a first GitLab pipeline run. Owner: Owner.

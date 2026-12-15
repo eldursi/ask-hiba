@@ -121,12 +121,11 @@ describe('model ARN guard', () => {
 });
 
 describe('output path guard', () => {
-  it('refuses the reviewed draft and the evaluation set', () => {
+  it('refuses the evaluation set', () => {
     for (const bad of [
       join(REPO, 'eval', 'evaluation_set.json'),
-      join(REPO, '.scratch', 'architecture-review-2026-11', 'golden-set-draft.md'),
+      join(REPO, 'eval', 'company', 'evaluation_set.json'),
       'elsewhere/evaluation_set.json',
-      'golden-set-draft.md',
     ]) {
       expect(() => checkOutPath(bad), bad).toThrow();
     }

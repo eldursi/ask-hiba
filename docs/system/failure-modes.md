@@ -113,7 +113,7 @@ flowchart TD
 | API Gateway ([Q2.1](#q2-api-gateway)) | Stage throttle (3 per second, burst 10) | 429 | `request/rate-limited` | Ask the docs is busy | Ask the docs is busy. Try again in a few seconds. |
 | API Gateway ([Q2.2](#q2-api-gateway)) | Lambda throttled (20 slots), called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) | Something went wrong | Request failed with status 500 |
 | API Gateway ([Q3.7](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | A setting is wrong at cold start | 502 `{"message"}` | `request/rate-limited` (client) | Ask the docs is busy ([known issue 1](#known-issues-in-the-error-copy)) | Ask the docs is busy. Try again in a few seconds. |
-| API entry ([Q3.0](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` | Access refused | `forbidden` |
+| API entry ([Q3.0](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` | Access refused | Ask the docs refused this request. If you use Backstage, sign in again. |
 | API entry ([Q3.1](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` | Couldn't answer that | `browser origin is not allowed` |
 | API entry ([Q3.2](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Content type is not JSON | 415 | `request/unsupported-media-type` | Couldn't answer that | `content-type must be application/json` |
 | API entry ([Q3.3 to Q3.4](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Bad JSON, empty or over-long text | 400 | `request/malformed` | Couldn't answer that | The API entry's sentence, for example "text exceeds 4000 characters" |
@@ -557,7 +557,7 @@ Low): use the space listing's ids for the flag, or page through the labels.
 **D3.10. A first GitLab import at company size is long.** About 960 projects run as 1 child execution each,
 `concurrency` at a time (default 1, maximum 40). Each importer call paces at `requestsPerMinute / concurrency`, so a
 higher `concurrency` does not raise the source's request rate. Synth also refuses a `concurrency` above
-`requestsPerMinute` / 25. Nobody has measured the time. Until the first import ends, GitLab has no last complete sync,
+`requestsPerMinute` / 50 for GitLab (25 documents x 2 requests) and `requestsPerMinute` / 25 for Confluence. Nobody has measured the time. Until the first import ends, GitLab has no last complete sync,
 so every answer is `stale`. `GitLabImportDurationAlarm` and `ImportSourceTimedOutExecutionsAlarm` (12 h timeout)
 report a long import.
 
@@ -981,7 +981,7 @@ flowchart TD
 **Q5.1. The daily counter reaches the cap.** The condition of the counter `UpdateItem` fails. The cap is the `dailyCap`
 setting. The dev cap is in [Where it runs](system-map.md#where-it-runs). The day is the UTC day. Every user gets 429
 `cost/over-cap` until 00:00 UTC. The title is "Daily limit reached". The text is "Ask the docs has reached its daily
-question limit. It resets tomorrow." LIVE (dev at the default cap of 10): 429 at 10. `ObservabilityCapReachedAlarm`
+question limit. It resets tomorrow." LIVE (dev, with `dailyCap` 10; the default is 40): 429 at 10. `ObservabilityCapReachedAlarm`
 pages OpsAlerts on 1 audit record with `errorKind = cost/over-cap` in 5 min.
 
 Probe: R2 (DynamoDB conditional failure on a seeded counter), or R1. Gap (design): the cap value is an owner decision
@@ -1242,7 +1242,7 @@ Tests cover it.
 
 Probe: R7.
 
-API entry rejections pass raw strings to the UI. The strings are "forbidden", "browser origin is not allowed" and
+API entry rejections pass raw strings to the UI, except `forbidden`, which the chat UI replaces with its own sentence. The 2 raw strings are "browser origin is not allowed" and
 "content-type must be application/json". They appear under "Access refused" or "Couldn't answer that". `messageForError`
 covers only `AppError` kinds, not the API entry.
 

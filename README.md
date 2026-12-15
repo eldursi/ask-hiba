@@ -16,9 +16,21 @@ Internal, org-wide question answering over the GitLab Markdown and Confluence pa
 > **Dev-only MCP route.** The company MCP gateway does not exist yet. A dev test gateway lets Claude Code, Cursor or Kiro ask the docs.
 > It has no sign-in. See [`docs/connect-ai-coding-tool.md`](docs/connect-ai-coding-tool.md).
 
-New to the system? Open [`docs/system/repo-explorer.html`](docs/system/repo-explorer.html) in a browser. It plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. Then read the [system map](docs/system/system-map.md).
+## Start here
 
-Status lives in the ticket `Status:` lines under `.scratch/` and in [`docs/decision-log.md`](docs/decision-log.md).
+New to the repository? Do these steps in order. None of them needs AWS access.
+
+1. Run `./scripts/toolchain-check.sh`. It prints 1 PASS or FAIL line per tool, with the fix under each FAIL. On a fresh clone the `cdk` line fails until step 2.
+2. Run `pnpm install --frozen-lockfile`, then `pnpm run check`. Read the vitest test count: "no tests" means a broken install, not a pass.
+3. Run `open docs/system/repo-explorer.html` (on Linux, `xdg-open`). The page plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. On GitHub the link shows the page source, so open the file from your clone.
+4. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
+5. Keep the [glossary](GLOSSARY.md) open for the terms, such as Spend stop and Content pause.
+6. Then follow your role:
+   - Developer: [`AGENTS.md`](AGENTS.md), the `AGENTS.md` of the folder you change, then the [code tour](docs/system/code-tour.md).
+   - Deployer: [`DEPLOYER.md`](DEPLOYER.md).
+   - Owner, when an alarm fires: the [runbook](docs/RUNBOOK.md), starting at its quick check.
+
+System status lives in the [system map](docs/system/system-map.md).
 
 ## Repository layout
 
@@ -37,7 +49,6 @@ Status lives in the ticket `Status:` lines under `.scratch/` and in [`docs/decis
 | `docs/` | Documentation (start at [`docs/index.md`](docs/index.md)) |
 | `scripts/` | Toolchain check, dev deploy and pre-deploy checks, production deploy, quick check, Content pause, dev wizard, generators (`infra/AGENTS.md` lists each) |
 | `tests/` | Tests that span folders: CDK synth tests, architecture tests (architecture rules), script and doc tests (`tests/AGENTS.md`) |
-| `.scratch/` | The issue tracker: specs and tickets as Markdown |
 
 ## Quick start
 

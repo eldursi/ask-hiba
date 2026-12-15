@@ -44,7 +44,6 @@ const SKIP = ['GLOSSARY.md', 'docs/glossary.md'];
 
 /** `file:word` → why the old word stays there. Keep this short: each entry quotes history. */
 const ALLOWED: Record<string, string> = {
-  'eval/AGENTS.md:golden set': 'names the reviewed draft `golden-set-draft.md`, a record that keeps its name',
 };
 
 describe('live docs use the glossary words', () => {

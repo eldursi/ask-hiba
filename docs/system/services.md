@@ -238,7 +238,7 @@ The Pipe reads the `FeedbackTable` stream from `LATEST`, in batches of 1, with 2
 
 ### 14. AWS Step Functions
 
-Two reusable **Standard** state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute cap of Express is too short for ingestion-job polling. Both write `ERROR`-level execution logs. The CDK construct ids and the AWS state machine names are `ImportSource` and `IndexSource`, and we create them only when at least 1 importer is configured. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the design.
+Two reusable **Standard** state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute cap of Express is too short for ingestion-job polling. Both write `ERROR`-level execution logs. The CDK construct ids and the AWS state machine names are `ImportSource` and `IndexSource`, and we create them only when at least 1 GitLab project or Confluence space is configured. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the design.
 
 ImportSource runs each source as its own execution, with no barrier between sources. The machine acquires ownership of the source (`AcquireImport`), imports every project or space as its own Standard child in a Distributed Map, removes content of projects and spaces that are not configured, and then sends 1 index request to SQS. Its timeout is 12 h, which is a safety limit.
 
@@ -424,7 +424,7 @@ version parameter, which is infrastructure, not app config.
 `monthlyBudgetUsd`, `dailyBudgetUsd`, `organizationManagementAccount`, `anomalyMonitorArn`,
 `evalSchedule`, `invocationLogging` (`on` or `off`), `docsStack`, `sourceImport`, `syncSchedulesEnabled`,
 `mcpGateway` (dev only), and the dev mock keys `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`,
-`sourceMockSlowGitlab`. The list is `grep tryGetContext infra`.
+`sourceMockSlowGitlab`, and the query keys `conversationWindowTurns`, `rerankCandidates` and `passagesToModel`. The query keys are the `context` fields in `contracts/query-settings.ts`; the others are `grep -rn tryGetContext infra`.
 
 **Query Lambda environment**: the full list, with defaults, readers and context keys, is
 `contracts/query-settings.ts` ([D-104](../decision-log.md#d-104)). `infra/retrieval-stack.ts` parses the context with it,

@@ -76,7 +76,7 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 
 **Expected:** Same API id, so the URL is unchanged. The URL holds only the API id, the Region and the stage (AWS docs: Invoke REST APIs in API Gateway, https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-call-api.html).
 
-**If it fails:** A different URL: set the new one in Backstage (`DEPLOYER.md` section 4, step 9) and report both values.
+**If it fails:** A different URL: set the new one as `rag.apiBaseUrl` in the Backstage `app-config.yaml` (see the Backstage plugin README, `frontend/packages/backstage-plugin-rag/README.md`) and report both values.
 
 ### API-4
 

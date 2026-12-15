@@ -29,8 +29,8 @@ from the stack output `QueryApiEndpoint...` (section 5).
 
 The answer path is Converse with hybrid search, which searches the vector index with keywords and
 vectors together. The index must be in mode `ENHANCED`; a vector bucket created on or after
-30 September 2026 starts in that mode. 1 custom resource, `TextSearchConfig`, turns on the keyword search on the index.
-CloudFormation cannot set it yet, so the diff shows that resource and its Lambda function as additions.
+30 September 2026 starts in that mode. 2 custom resources appear in the diff, each with its Lambda function, as additions: `TextSearchConfig` turns on the keyword search on the index,
+and `GroundingGuardrail` creates the grounding guardrail on the Standard tier. CloudFormation cannot set the keyword search or the grounding tier yet.
 
 ### Where the AWS commands run
 
@@ -763,7 +763,7 @@ before it and a random suffix after it.
 | `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report (section 8). The owner changes the index mode; the S3 Vectors `UpdateIndexMode` API changes it in place. No re-ingest is needed. Then run section 4, step 4 again. |
 | `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the Pipe error log and the row in [docs/RUNBOOK.md][runbook]. A permission error means a role or topic policy fault: stop and report, because code would need to change. |
 | `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
-| No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | Check the subscription of `OpsAlerts` is confirmed (section 4, step 9). Check the Pipe `FeedbackNotify` is `RUNNING` (`aws pipes describe-pipe`). Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`. If both are clear and the subscription is confirmed, stop and report. |
+| No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | Check the subscription of `OpsAlerts` is confirmed (section 4, step 9). Check the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first: `PIPE=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack --query "StackResourceSummaries[?ResourceType=='AWS::Pipes::Pipe'].PhysicalResourceId" --output text)`, then `aws pipes describe-pipe --region eu-west-1 --name "$PIPE" --query CurrentState`. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`. If both are clear and the subscription is confirmed, stop and report. |
 
 ---
 

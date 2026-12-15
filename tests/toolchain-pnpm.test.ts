@@ -76,7 +76,6 @@ describe('pnpm replaces npm', () => {
       'docs/adr',
       'docs/decision-log.md',
       'docs/plans',
-      '.scratch',
       '.claude',
       'tests/toolchain-pnpm.test.ts',
     ];

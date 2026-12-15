@@ -29,7 +29,7 @@ corpus cannot support an answer, the user gets an honest refusal instead. The de
 3 checks reduce the risk of a guess: the early citation check, contextual grounding and the Non-answer check.
 None of them guarantees it, and 2 limits matter:
 
-- The grounding threshold is provisional and not calibrated. The code default is 0.7, and production and dev use 0.6.
+- The grounding threshold is provisional and not calibrated. The code default is 0.7. Production sets 0.6, and the dev deploy procedure passes 0.6; a dev deploy without it gets 0.7.
 - When the Non-answer check fails, the request continues unchecked. So an outage of that check lets a faithful
   non-answer through.
 
@@ -257,13 +257,14 @@ Where it lives:
 The infrastructure code builds up to 3 stacks, and each stack owns one part of the system:
 
 1. `RagIngestionStack` owns the corpus side: the Corpus bucket, SystemStateTable, the S3 Vectors Knowledge Base, 1 importer and
-   1 cleanup Lambda per source, the 2 sync machines (ImportSource, IndexSource) with 1 schedule per source, the SQS index
-   request queue and its consumer, the `SyncNoRedrive` managed policy and the shared `OpsAlerts` SNS topic. The sync parts exist
+   1 cleanup Lambda per supported source, the 2 sync machines (ImportSource, IndexSource) with 1 schedule per source, the SQS index
+   request queue and its consumer, the `SyncNoRedrive` managed policy and the shared `OpsAlerts` SNS topic. The importers and
+   cleanup Lambdas always exist. The sync machines, the index queue and its Lambdas, the schedules and `SyncNoRedrive` exist
    only when `gitlabProjects` or `confluenceSpaces` is set.
 2. `RagRetrievalStack` owns the answer side: `ConversationTable` and `FeedbackTable`, the audit log group, `QueryApiConstruct`,
    `ObservabilityConstruct` (dashboard and query alarms), cost control and `FeedbackNotifyConstruct` (the feedback email Pipe).
-   2 constructs are opt-in: `InvocationLoggingConstruct` (context `invocationLogging`) and `EvaluationScheduleConstruct`
-   (context `evalSchedule`).
+   3 constructs are opt-in: `InvocationLoggingConstruct` (context `invocationLogging`), `EvaluationScheduleConstruct`
+   (context `evalSchedule`) and `McpGatewayConstruct` (context `mcpGateway`, dev only).
 3. `RagDocsStack` serves this docs site on CloudFront and private S3. Only `--context docsStack=true` adds it, so a build
    folder never changes `cdk synth`.
 
