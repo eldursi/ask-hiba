@@ -3161,8 +3161,8 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Reason.** Production validation rejects an empty source list with a real base URL and any configuration with no sources. A removed source has no workflow branch to start. A paused question cannot prove that indexed passages are gone. Existing section links must continue to resolve.
 - **Acceptance still open.** Human newcomer task testing has no recorded participant results and remains pending. Automated checks do not replace it.
 
-<a id="d-311"></a>
-### D-311 🟢 Account-level security services are not part of Ask the docs *(2026-12-15, owner decision)*
+<a id="d-312"></a>
+### D-312 🟢 Account-level security services are not part of Ask the docs *(2026-12-15, owner decision)*
 
 - **Decision.** Ask the docs asks for no CloudTrail trail, GuardDuty, Security Hub or IAM Access Analyzer. They protect a whole AWS account, so whoever runs the account decides on them. The owner checklist drops the row that asked for them.
 - **Reason.** No code, alarm, procedure or requirement of Ask the docs depends on them. Its own controls are the daily question cap, the Spend stop, the budgets, the audit log, EU-only models and read-only source tokens, and CloudTrail keeps 90 days of API calls in every account without a trail. GuardDuty and Security Hub add a cost for each account and Region.
