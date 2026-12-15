@@ -57,7 +57,7 @@ describe('Answer path (at handleQuery, on fakes)', () => {
   });
 
   // The dependency-OUTAGE paths. Every "the dependency SAID NO" path (over-cap, Spend stop,
-  // paused, ungrounded) has a purpose-built test; "the dependency BROKE" paths need their
+  // ungrounded) has a purpose-built test; "the dependency BROKE" paths need their
   // own, because an outage is precisely when these run. Each must surface a typed error, never an
   // answer and never a throw.
   // No continuing without it any more: the answer always comes from generation, so a retrieval failure on an
@@ -72,20 +72,20 @@ describe('Answer path (at handleQuery, on fakes)', () => {
     }
   });
 
-  // A DynamoDB outage returns `freshness/backend-unavailable`, and the safe reading of "I cannot
-  // tell you whether the corpus is current" is the same as "it is not" - an unreadable
-  // pause record or a failed control read still blocks (503), because neither proves the pause is off.
-  it('refuses when the freshness check itself fails, and starts no paid work', async () => {
+  it('answers with unknown index age and audits a failed status read', async () => {
     let authorizations = 0;
     const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok({ decision: 'allowed' }); } };
     const router = new Router(deps({ freshnessCheck: new FakeFreshnessCheck('unavailable'), costGuard }));
-
-    const plain = await ask(router, 'How does checkout work?');
-    const identifier = await ask(router, 'Explain /checkout');
-
-    expect(kindOf(plain)).toBe('freshness/backend-unavailable');
-    expect(kindOf(identifier)).toBe('freshness/backend-unavailable');
-    expect(authorizations).toBe(0);
+    const audit = new FakeAuditLog();
+    for (const text of ['How does checkout work?', 'Explain /checkout']) {
+      const res = await handleQuery(router, audit, { text });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ index: { updatedAt: null, stale: true, partial: false } });
+      expect(res.body).not.toHaveProperty('indexReadError');
+    }
+    expect(authorizations).toBe(2);
+    expect(audit.events).toHaveLength(2);
+    for (const event of audit.events) expect(event).toMatchObject({ indexReadError: 'freshness item unavailable' });
   });
 
   // A stale index no longer blocks. It answers through the whole pipeline, cost guard included.
@@ -310,9 +310,9 @@ describe('Answer path - conversations', () => {
   it('an error before generation opens no conversation and returns no sessionId, so the caller keeps its own', async () => {
     const { generation, histories } = recordingEngine();
     const { conversation, store } = withConversation();
-    const res = await askIn(new Router(deps({ generation, conversation, freshnessCheck: new FakeFreshnessCheck('paused') })), new FakeAuditLog(), 'q', 'sess-1');
+    const res = await askIn(new Router(deps({ generation, conversation, costGuard: new FakeCostGuard(0) })), new FakeAuditLog(), 'q', 'sess-1');
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(429);
     expect(res.body).not.toHaveProperty('sessionId');
     expect(histories).toHaveLength(0);
     expect(store.reads).toEqual([]);

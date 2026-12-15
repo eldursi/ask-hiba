@@ -62,7 +62,7 @@
     "path": "contracts/runtime-constants.ts",
     "type": "file",
     "summary": "Holds constants that the Lambda code, the ingestion and the infrastructure all need.",
-    "details": "It defines the Rerank Region (eu-central-1), the keys of the Spend stop and Content pause items, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/) and the allowlist file names. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
+    "details": "It defines the Rerank Region (eu-central-1), the key of the Spend stop item, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/) and the allowlist file names. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
     "key": [
       "RERANK_REGION",
       "SPEND_STOP_KEY",
@@ -172,7 +172,7 @@
     "path": "src/core/errors/errors.ts",
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
-    "details": "Each interface has its own error union, such as RetrievalError, CostGuardError and FreshnessError. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
+    "details": "Each interface has its own error union, such as RetrievalError and CostGuardError. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
     "key": [
       "AppError",
       "APP_ERROR_KINDS",
@@ -447,14 +447,14 @@
     "path": "src/implementations/dynamo/dynamo-freshness-check.test.ts",
     "type": "file",
     "summary": "Tests the freshness check against a mock client.",
-    "details": "The tests check one consistent read of the pause and every source, the oldest source as the index age, stale, never-synced and unreadable cases, the partial flag, and blocking only on the Content pause.",
+    "details": "The tests check one consistent read of every source, the oldest source as the index age, stale, never-synced and unreadable cases, the partial flag, and unknown age with a diagnostic after a failed read.",
     "key": []
   },
   {
     "path": "src/implementations/dynamo/dynamo-freshness-check.ts",
     "type": "file",
-    "summary": "Checks the Content pause and reports the age of the index before each answer.",
-    "details": "It reads the Content pause item and the Last complete sync item of each configured source in one call. Only the pause blocks a request. A stale, missing or unreadable sync still answers, and the response says so in its index status. The age counts from the time the import captured its snapshot.",
+    "summary": "Reports the age of the index before each answer.",
+    "details": "It reads the Last complete sync item of each configured source in one call. A stale, missing or unreadable sync still answers, and the response says so in its index status. A failed read reports unknown age and a diagnostic for the audit record. The age counts from the time the import captured its snapshot.",
     "key": [
       "DynamoFreshnessCheck",
       "DynamoFreshnessCheckConfig"
@@ -533,7 +533,7 @@
     "path": "src/implementations/fake/fake-freshness-check.ts",
     "type": "file",
     "summary": "Fake freshness check that returns a chosen index state.",
-    "details": "The states are available, paused, stale, never synced, partial and unavailable. Tests use it to show that only the Content pause blocks a request.",
+    "details": "The states are available, stale, never synced, partial and unavailable. An unavailable read returns unknown index age with a diagnostic.",
     "key": [
       "FakeFreshnessCheck",
       "FakeFreshnessState"
@@ -842,8 +842,8 @@
   {
     "path": "src/modules/interfaces/freshness-check.ts",
     "type": "file",
-    "summary": "Interface for the Content pause and the index age.",
-    "details": "authorizeAnswering returns available or blocked, with an IndexStatus that has updatedAt, stale and partial. Only the pause blocks. DynamoFreshnessCheck implements it.",
+    "summary": "Interface for the index age and status-read diagnostic.",
+    "details": "readIndex returns an IndexRead with an IndexStatus that has updatedAt, stale and partial, and an optional readError for the audit record. It never blocks answering. DynamoFreshnessCheck implements it.",
     "key": [
       "FreshnessCheck",
       "IndexStatus",
@@ -881,7 +881,7 @@
     "path": "src/modules/router/router.test.ts",
     "type": "file",
     "summary": "Tests the Router pipeline on fakes.",
-    "details": "The tests check the order of the steps, the Content pause, the Spend stop and cap blocks before any model call, conversation open and record, the deadline, unexpected failures and the fields of the outcome.",
+    "details": "The tests check the order of the steps, failed status reads, the Spend stop and cap blocks before any model call, conversation open and record, the deadline, unexpected failures and the fields of the outcome.",
     "key": []
   },
   {
@@ -923,7 +923,7 @@
     "path": "src/modules/serving/handler.test.ts",
     "type": "file",
     "summary": "Tests the /query handler on fakes.",
-    "details": "The tests cover answers and diagnostics, Refusals, the daily cap and Content pause statuses, stale and partial indexes, audit failures, no leak of internal detail, unexpected failures, the audit record fields, one outcome in two projections, conversations with session binding and question validation.",
+    "details": "The tests cover answers and diagnostics, Refusals, the daily cap and Spend stop statuses, stale and partial indexes, audit failures, no leak of internal detail, unexpected failures, the audit record fields, one outcome in two projections, conversations with session binding and question validation.",
     "key": []
   },
   {
@@ -1021,7 +1021,7 @@
     "path": "GLOSSARY.md",
     "type": "file",
     "summary": "The shared dictionary of system terms, with the words to avoid.",
-    "details": "Defines terms such as Question, Answer, Corpus and Content pause so code, docs and tickets use the same names. Each term lists words not to use.",
+    "details": "Defines terms such as Question, Answer, Corpus and Spend stop so code, docs and tickets use the same names. Each term lists words not to use.",
     "key": []
   },
   {
@@ -1056,13 +1056,12 @@
     "path": "package.json",
     "type": "file",
     "summary": "Root npm package file: dependencies and the named commands for the CDK, Lambda and ingestion code.",
-    "details": "Defines commands such as check (type check, lint, Mermaid lint, tests, synth), synth, quick-check, eval:score and the three production commands that run scripts/deploy-production.ts. It also holds the content-pause command.",
+    "details": "Defines commands such as check (type check, lint, Mermaid lint, tests, synth), synth, quick-check, eval:score and the three production commands that run scripts/deploy-production.ts.",
     "key": [
       "check",
       "synth",
       "quick-check",
-      "eval:score",
-      "content-pause"
+      "eval:score"
     ]
   },
   {
@@ -1655,14 +1654,14 @@
     "path": "scripts/",
     "type": "folder",
     "summary": "Helper scripts for deploys, checks, docs and manual tests.",
-    "details": "Includes the dev deploy and production deploy tools, the toolchain and quick checks, the Content pause control and docs helpers. Each runs from the repo root.",
+    "details": "Includes the dev deploy and production deploy tools, the toolchain and quick checks, docs helpers. Each runs from the repo root.",
     "key": []
   },
   {
     "path": "scripts/README-try-it.md",
     "type": "file",
     "summary": "Plain-words guide to the try-it.sh wizard.",
-    "details": "Lists what to set before starting (AWS sign-in, EXPECTED_ACCOUNT_ID, needed tools), how to run the 9 stages and what each stage shows.",
+    "details": "Lists what to set before starting (AWS sign-in, EXPECTED_ACCOUNT_ID, needed tools), how to run the 8 stages and what each stage shows.",
     "key": []
   },
   {
@@ -1671,16 +1670,6 @@
     "summary": "Claude Code hook that blocks deploy commands other than the dev deploy script.",
     "details": "Runs before each shell command (wired in .claude/settings.json), reads the command from JSON on stdin and exits 2 to block it. It also blocks commands that set up a production run. Real production protection stays in CI and IAM.",
     "key": []
-  },
-  {
-    "path": "scripts/content-pause.ts",
-    "type": "file",
-    "summary": "Owner tool to pause or resume answers while a page is removed.",
-    "details": "Writes the Content pause item in the system state DynamoDB table with who, why and, on resume, the verification checks. It is a command line tool, not an HTTP endpoint. Run it with pnpm run content-pause.",
-    "key": [
-      "parseContentPause",
-      "controlCommand"
-    ]
   },
   {
     "path": "scripts/deploy-dev.sh",
@@ -1771,8 +1760,8 @@
   {
     "path": "scripts/try-it.sh",
     "type": "file",
-    "summary": "9-stage wizard that walks a person through testing the dev deployment.",
-    "details": "Each stage says what it will do, runs it and prints PASS or FAIL. It is read-only except the Content pause and sync-start stages, which ask first. It needs EXPECTED_ACCOUNT_ID and refuses another account.",
+    "summary": "8-stage wizard that walks a person through testing the dev deployment.",
+    "details": "Each stage says what it will do, runs it and prints PASS or FAIL. It writes feedback and, after asking first, starts a sync. It needs EXPECTED_ACCOUNT_ID and refuses another account.",
     "key": []
   },
   {
@@ -3999,17 +3988,6 @@
     ]
   },
   {
-    "path": "tests/content-pause.test.ts",
-    "type": "file",
-    "summary": "Tests the owner command line that pauses and resumes content freshness.",
-    "details": "Pausing records who and why. Resuming is refused until every evidence projection is verified and recorded, and a second removal does not carry old verification evidence. The usage text must name every required flag. It runs with pnpm run check and in CI.",
-    "key": [
-      "latches pause with a pausedBy and reason",
-      "refuses resume unless verified",
-      "shows no old evidence during a second removal"
-    ]
-  },
-  {
     "path": "tests/cost-widget.test.ts",
     "type": "file",
     "summary": "Checks the dashboard cost widgets for model cost per day and per answered question.",
@@ -4299,7 +4277,7 @@
     "path": "tests/live-eval-script.test.ts",
     "type": "file",
     "summary": "Runs the live evaluation runner against a stub /query API.",
-    "details": "A 403, 429 or 503 must read as an access, budget or pause result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It runs with pnpm run check and in CI.",
+    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It runs with pnpm run check and in CI.",
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a malformed URL by name",
@@ -4406,10 +4384,9 @@
     "path": "tests/one-home-constants.test.ts",
     "type": "file",
     "summary": "Fails when a constant that must have 1 definition is copied into another file.",
-    "details": "It reads the files that could repeat a value and checks that they import it. It covers the Content pause and Spend stop keys, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names. It runs with pnpm run check and in CI.",
+    "details": "It reads the files that could repeat a value and checks that they import it. It covers the Spend stop key, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names. It runs with pnpm run check and in CI.",
     "key": [
       "does not repeat a listed literal",
-      "names the Content pause key once",
       "builds 1 Bedrock runtime client",
       "Budget watcher imports the key"
     ]
@@ -4754,11 +4731,10 @@
     "path": "docs/RUNBOOK.md",
     "type": "file",
     "summary": "Operations runbook: each alarm, what it means, the first action to take, and how to tear down.",
-    "details": "Also covers the spend stop, the content pause and the cost cap. The owner on call reads it.",
+    "details": "Also covers the Spend stop and the cost cap. The owner on call reads it.",
     "key": [
       "Alarms & audit",
-      "Spend stop",
-      "Content pause"
+      "Spend stop"
     ]
   },
   {

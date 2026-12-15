@@ -17,8 +17,7 @@ export interface QueryAuditEvent {
   readonly errorKind?: AppError['kind'];
   // Free-text reason for a 'rejected' request (the edge validation kind isn't an AppError kind).
   readonly note?: string;
-  // The internal failure detail withheld from the caller: the raw AWS SDK message, or the
-  // Owner's free-text pause reason. The response body carries only caller-safe copy, so this
+  // The internal failure detail withheld from the caller: the raw AWS SDK message. The response body carries only caller-safe copy, so this
   // is the only place the actual cause survives.
   readonly errorDetail?: string;
   // Correlation id returned to the caller, so a reported answer can be found in the audit trail. Absent on edge-rejected requests logged before the id is minted.
@@ -52,6 +51,8 @@ export interface QueryAuditEvent {
   // True when the Converse path answered but could not save the turn, so the next follow-up
   // in this session lacks it. Absent otherwise.
   readonly sessionSaveFailed?: boolean;
+  // Raw status-read failure; the response reports unknown index age.
+  readonly indexReadError?: string;
 }
 
 export interface AuditLog {

@@ -21,8 +21,7 @@
     "check": "pnpm run typecheck && pnpm run lint && pnpm run lint:mermaid && pnpm run test && pnpm run synth",
     "deploy:validate": "tsx scripts/deploy-production.ts validate",
     "deploy:review": "tsx scripts/deploy-production.ts review",
-    "deploy:production": "tsx scripts/deploy-production.ts deploy",
-    "content-pause": "tsx scripts/content-pause.ts"
+    "deploy:production": "tsx scripts/deploy-production.ts deploy"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

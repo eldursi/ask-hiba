@@ -55,19 +55,19 @@ A sync can fail for one page, for one project or space, or for the whole indexin
 - **The indexing job fails:** the last complete sync does not advance. The Owner receives a failure alert.
 - **Another run owns the source:** that source is skipped and waits for a later sync. The other source is not affected.
 
-Staleness has 2 signals. After about 22 hours without a new complete sync, a freshness alarm alerts the Owner. After 48 hours, the default setting warns readers that the docs can be out of date. An old or partial index does not stop answers. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#content-pause-blocks-every-answer).
+Staleness has 2 signals. After about 22 hours without a new complete sync, a freshness alarm alerts the Owner. After 48 hours, the default setting warns readers that the docs can be out of date. An old or partial index does not stop answers. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#index-age-and-sync-results).
 
 ## Content that must disappear now
 
 Deleting a source page alone does not remove its indexed vectors at once, so urgent removal needs the Owner and a deliberate procedure. Tell the Owner immediately.
 
-1. The Owner sets the Content pause. It blocks new answers while the removal is in progress.
-2. For 1 file, delete it at the source and keep its project or space configured. For a project or space, the Deployer removes it from the source list and deploys only when another project or space of the same source remains. If it is the final one, keep the pause set and report the unsupported removal to the Developer before changing configuration.
-3. Follow the [urgent removal procedure](../RUNBOOK.md#withdrawn-content) to remove stored objects when required and start a sync.
-4. The Owner confirms the Knowledge Base job completed and checks the stored objects. Retrieval verification while paused remains unresolved: `/query` returns 503 before retrieval, so a question cannot prove that withdrawn passages are absent. There is no separate identifier index to check.
-5. Keep the pause set and report the missing retrieval verification procedure to the Developer. The Owner resumes answering only after a supported procedure is documented and the required checks pass. Do not clear the pause to ask a verification question.
+1. Delete the page at the source. For a project or space, the Deployer removes it from the source list and deploys only when another project or space of the same source remains. If it is the final one, report the unsupported removal to the Developer before changing configuration.
+2. If the removal cannot wait, the Owner deletes the S3 objects and their metadata files.
+3. The Owner starts a sync by hand for that source.
+4. The Owner confirms that the Knowledge Base ingestion job ended `COMPLETE` and checks the stored objects.
+5. The Owner asks a question about the withdrawn text in a new conversation and confirms that the answer does not use it. Existing conversations can keep cited passages until they expire.
 
-The pause does not retract answers already delivered, and a request that is already running can still finish.
+The [urgent removal procedure](../RUNBOOK.md#withdrawn-content) gives the commands. If every answer must stop during the incident, the Owner sets the Spend stop and clears it before the verification question. It does not retract delivered answers or cancel a request already in progress.
 
 ## Where it lives
 

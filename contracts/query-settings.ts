@@ -171,7 +171,7 @@ export const QUERY_SETTINGS = {
     readBy: 'DynamoFreshnessCheck (empty = no source: the index age reads unknown)',
   }),
   // An index older than this many hours is reported `stale` on every /query response. It never
-  // blocks answering; only the Content pause does.
+  // blocks answering; unreadable status reports an unknown age.
   indexWarnAfterHours: row(int(1), { env: 'INDEX_WARN_AFTER_HOURS', context: 'indexWarnAfterHours', presence: 'required', default: 48, readBy: 'DynamoFreshnessCheck' }),
   feedbackTableName: row(text, { env: 'FEEDBACK_TABLE_NAME', presence: 'required', readBy: 'DynamoFeedback' }),
   conversationTableName: row(text, { env: 'CONVERSATION_TABLE_NAME', presence: 'required', readBy: 'DynamoConversationStore (follow-ups)' }),

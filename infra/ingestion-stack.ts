@@ -91,10 +91,10 @@ export class IngestionStack extends Stack {
       autoDeleteObjects: removalPolicy === RemovalPolicy.DESTROY, // dev only; never empties a RETAIN bucket
     });
 
-    // Source freshness and the latched all-query Content pause are Corpus controls, so they
+    // Source freshness records are Corpus state, so they
     // live with the corpus. RetrievalStack imports this narrow surface; the workflow writes only
     // verified completion records and QueryApi reads them before every answer path.
-    // Point-in-time recovery in production only (RETAIN): the pause and the last complete syncs cannot be
+    // Point-in-time recovery in production only (RETAIN): the Spend stop and the last complete syncs cannot be
     // rebuilt from the sources. Dev tables are disposable.
     this.systemStateTable = new Table(this, 'FreshnessTable', {
       partitionKey: { name: 'pk', type: AttributeType.STRING },

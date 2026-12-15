@@ -15,7 +15,7 @@ docs {
   4. Each answered query spends 1 question of the org-wide daily cap (see DEPLOYER.md for its value).
   5. Status codes: 200 answer or refusal, 400 request/malformed, 403 disallowed browser origin or
      (mode secret-header) a missing or wrong secret (request/forbidden),
-     415 wrong content type, 429 cost/over-cap or cost/spend-stop, 503 content/paused,
+     415 wrong content type, 429 cost/over-cap or cost/spend-stop,
      504 retrieval/timeout, 502 other backend failure.
   6. A refusal is a 200 with refused true. Every answer carries traceId and index.
      There is no related field; trace never appears in the body (it is audit-only).

@@ -60,7 +60,7 @@ flowchart TD
     end
     subgraph ing["RagIngestionStack"]
         VI["S3 Vectors index<br/>vector plus full-text search"]
-        STATE[("DynamoDB SystemStateTable<br/>source records, Content pause,<br/>Spend stop, question counters")]
+        STATE[("DynamoDB SystemStateTable<br/>source records,<br/>Spend stop, question counters")]
     end
     RRK["Bedrock Rerank, eu-central-1<br/>optional, rerankerModelArn"]
 
@@ -70,7 +70,7 @@ flowchart TD
     QFN -->|"embed, Converse,<br/>ApplyGuardrail"| BR
     QFN -.->|"optional"| RRK
     QFN -->|"GetItem, PutItem"| CONV
-    QFN -->|"read pause, source records<br/>and Spend stop, update count"| STATE
+    QFN -->|"read source records<br/>and Spend stop, update count"| STATE
     QFN -->|"verdicts"| FB
     QFN -->|"1 audit record"| AUD
 ```
@@ -298,7 +298,7 @@ graph LR
 
 ## 2. Deployment
 
-This section shows the AWS resources and the one-way dependency between the 2 stacks. `RagRetrievalStack` imports 5 values from `RagIngestionStack`: the system state table, which holds the source lock and source records, the Content pause, the Spend stop and the counters; the configured source list; the shared OpsAlerts topic; and, for hybrid search, the vector index ARN and the Knowledge Base's embedding model ARN.
+This section shows the AWS resources and the one-way dependency between the 2 stacks. `RagRetrievalStack` imports 5 values from `RagIngestionStack`: the system state table, which holds the source lock and source records, the Spend stop and the counters; the configured source list; the shared OpsAlerts topic; and, for hybrid search, the vector index ARN and the Knowledge Base's embedding model ARN.
 
 A plain `cdk synth` builds 2 stacks, and a context flag adds the docs stack. The system has no chat-app stack and no console, and every compute unit is Lambda or Step Functions.
 
@@ -350,7 +350,7 @@ graph LR
     subgraph ing["RagIngestionStack - owns the Corpus"]
         direction LR
         BUCK["S3 corpus bucket - gitlab/, confluence/ indexed, ingestion-state/ 1 state file per project or space, not indexed - versioned, old versions expire after 30 days"]
-        FRESH["DynamoDB SystemStateTable - Source lock and source records, Content pause, Spend stop, counters"]
+        FRESH["DynamoDB SystemStateTable - Source lock and source records, Spend stop, counters"]
         VB["S3 vector bucket and index - float32, 1024 dims, cosine, full-text search on AMAZON_BEDROCK_TEXT"]
         TSC["AwsCustomResource TextSearchConfig - UpdateMetadataConfiguration"]
         KB["Bedrock Knowledge Base - VECTOR on S3_VECTORS, one data source per prefix, embedding model from embeddingModelArn"]
@@ -462,7 +462,7 @@ graph LR
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph LR
     subgraph ing["RagIngestionStack - owns the Corpus"]
-        FRESH["DynamoDB SystemStateTable - source records, Content pause, Spend stop, count counters"]
+        FRESH["DynamoDB SystemStateTable - source records, Spend stop, count counters"]
     end
 
     subgraph ret["RagRetrievalStack - owns the judgment"]
@@ -472,7 +472,7 @@ graph LR
         AUD["CloudWatch Logs /rag/audit-retrieval"]
     end
 
-    QFN -->|"read Content pause, last complete syncs<br/>and Spend stop, update count"| FRESH
+    QFN -->|"read last complete syncs<br/>and Spend stop, update count"| FRESH
     QFN -->|"PutItem verdicts"| FB
     QFN -->|"GetItem and PutItem<br/>- follow-up turns"| CONV
     QFN -->|"audit record"| AUD
@@ -813,7 +813,7 @@ query Lambda run calls.
 
 [View the steps](../assets/slides/no-agent-loop.gif)
 
-Every Question takes the same answer path: Content pause check, cost guard, generate, Answer policy, and one `QueryOutcome`. The serving module then projects that outcome twice. First it writes the audit record, and if that write fails, the request is refused. Then it builds the response. A stale index still answers and says so in the `index` field. Only the Content pause blocks.
+Every Question takes the same answer path: index age read, cost guard, generate, Answer policy, and one `QueryOutcome`. The serving module then projects that outcome twice. First it writes the audit record, and if that write fails, the request is refused. Then it builds the response. A stale index still answers and says so in the `index` field. A failed status read also answers with an unknown index age and records the raw failure in the audit record.
 
 Key behaviours:
 
@@ -880,33 +880,33 @@ sequenceDiagram
     end
 ```
 
-**Part 2 of 4 - the Content pause check and the cost guard.**
+**Part 2 of 4 - the index age read and the cost guard.**
 
 ```mermaid
 %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
 sequenceDiagram
     participant L as QueryFn - lambda-handler and handleQuery
     participant R as Router.run
-    participant DF as DynamoDB SystemStateTable - pause and source records
+    participant DF as DynamoDB SystemStateTable - source records
     participant DC as DynamoDB SystemStateTable - spend-stop and count
 
     opt secret-header mode and a session token sent -
         L->>L: openSession - a session id signed for another User starts a new Conversation
     end
     L->>R: run with the request deadline
-    R->>DF: Content pause check - strongly consistent read of the pause and last complete syncs
-    alt Content pause set or pause record invalid
-        DF-->>R: blocked
-        Note over R: outcome is content/paused with index
-    else not paused
-        DF-->>R: available with index updatedAt, stale, partial
-        R->>DC: cost guard - strong read of the Spend stop, then 1 conditional counter update
-        alt over cap or Spend stop
-            DC-->>R: blocked
-            Note over R: outcome is cost/over-cap or cost/spend-stop with index
-        else allowed - one unit used
-            Note over R,DC: generation follows in part 3
-        end
+    R->>DF: Index age - strongly consistent read of the last complete syncs
+    alt status read fails or has unprocessed keys
+        DF-->>R: unknown index age and readError
+        Note over R: audit record carries indexReadError, answering continues
+    else status read succeeds
+        DF-->>R: index updatedAt, stale, partial
+    end
+    R->>DC: cost guard - strong read of the Spend stop, then 1 conditional counter update
+    alt over cap or Spend stop
+        DC-->>R: blocked
+        Note over R: outcome is cost/over-cap or cost/spend-stop with index
+    else allowed - one unit used
+        Note over R,DC: generation follows in part 3
     end
 ```
 

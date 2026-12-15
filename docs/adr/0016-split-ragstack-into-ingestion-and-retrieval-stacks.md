@@ -20,7 +20,7 @@ We build 2 stacks with a 1-way dependency from retrieval to ingestion. The optio
 The ingestion stack builds the index. It holds:
 
 - the corpus bucket and the topic that carries operational alerts;
-- the system state table, which stores ownership, freshness, the 2 latches and the counters;
+- the system state table, which stores ownership, freshness, the Spend stop and the counters;
 - the S3 vector bucket and index, and 1 classic Knowledge Base with 1 data source per indexed prefix, `gitlab/` and `confluence/`;
 - the GitLab and Confluence importers and their token secrets;
 - 2 Standard Step Functions state machines, created only when at least 1 source is configured.

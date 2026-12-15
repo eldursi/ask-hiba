@@ -48,7 +48,6 @@ Scroll horizontally or open the image to read the diagram.
 | "Ask the docs is busy" | A request limit or service capacity stopped the question. | Wait a few seconds and try again. |
 | "Daily limit reached" | The daily question cap is used up. | Try again after the cap resets at 00:00 UTC. |
 | "Paused: spending limit" | The Spend stop is on. | Wait for the Owner to clear it. |
-| "Paused for a content fix" | The Owner paused answers while content is removed. | Try again later. |
 | "Access refused" | The API or a proxy refused the request. | Sign in again if you use Backstage. Contact the service owner if it continues. |
 | "Request stopped" | You selected Stop, or no response arrived within 35 seconds. | Try again if needed. |
 | "Something went wrong" | The request failed, for example because of a network or backend fault. | Try again shortly. Contact the service owner if it continues. |
@@ -65,7 +64,7 @@ The warning clears after a later sync resolves the cause. A project or space tha
 
 ## How a question uses the daily cap
 
-The daily cap limits how many questions the system answers each day. A cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a content pause, a daily cap stop or a Spend stop does not use a unit.
+The daily cap limits how many questions the system answers each day. A cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
 
 ## Related pages
 

@@ -57,11 +57,11 @@ CloudFormation has no grounding tier property on its guardrail resource, `AWS::B
 
 **Version fingerprints.** A change to the threshold, a message or the profile cuts a new grounding `GuardrailVersion`. A change to the PII list, a filter strength or the tier cuts a new input-output `GuardrailVersion`. An architecture test pins both.
 
-**Freshness.** Only the operator pause and a failed freshness read stop answers, and both return 503. A failed read is a DynamoDB error or unprocessed keys on the control items. A stale, unknown or unreadable Source Watermark, which is the record of when a source last synced, does not refuse. Every answer and refusal carries an `index` field with 3 values:
+**Freshness (D-313).** The index status read never stops answering. A DynamoDB error or unprocessed source keys reports an unknown index age and keeps the raw failure in the audit record as `indexReadError`. A stale, unknown or unreadable Last complete sync, the record of when a source last synced, does not refuse. Every answer and refusal carries an `index` field with 3 values:
 
-- `updatedAt` is the oldest Source Watermark across the sources, or `null` if a source never synced.
+- `updatedAt` is the oldest Last complete sync capture time across the sources, or `null` when any source has no readable record or the status read fails.
 - `stale` is true when `updatedAt` is `null` or older than `indexWarnAfterHours` (default 48).
-- `partial` is true when a source recorded items it could not update.
+- `partial` is true when a source recorded items it could not update. A failed status read reports `partial: false`.
 
 We considered a minimum retrieval score as the answerability gate. We did not choose it because in-corpus and out-of-corpus top scores overlap on our corpus.
 

@@ -67,7 +67,7 @@ If the command prints nothing, no gateway exists in that account. Ask a develope
 
 - Dev only. A production build refuses the gateway.
 - There is no sign-in. Anyone with the URL can ask. This is the same accepted risk as API mode `none`.
-- Each question that reaches the model counts toward the daily cap and costs Bedrock money, also when the answer is a refusal. A Content pause or a Spend stop rejects a question before it is counted.
+- Each question that reaches the model counts toward the daily cap and costs Bedrock money, also when the answer is a refusal. A Spend stop rejects a question before it is counted.
 - An API 4xx error comes back as a generic `isError` result: "An internal error occurred".
 - Dev imports from a source mock, not from a real GitLab or Confluence.
   The sync schedules are off in dev, so answers can show `stale: true`.

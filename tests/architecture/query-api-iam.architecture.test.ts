@@ -1,6 +1,6 @@
-// Architecture test: the query role's security-critical grants, synth-level. It reads
-// the Spend stop (GetItem) and updates the counter (UpdateItem) with no transaction, and the
-// contextual grounding filter must BLOCK.
+// Architecture test (D-313): the query role reads source status with BatchGetItem and the
+// Spend stop with GetItem, and updates the counter with UpdateItem, without transactions.
+// The contextual grounding filter must BLOCK.
 import { describe, it, expect } from 'vitest';
 import { type Template } from 'aws-cdk-lib/assertions';
 import { EU_INFERENCE_REGIONS } from '../../infra/config.js';
@@ -37,8 +37,15 @@ describe('architecture: /query IAM + Guardrail', () => {
     expect(new Set(regions)).toEqual(new Set(EU_INFERENCE_REGIONS));
   });
 
+  it('grants no status read when no source is configured', () => {
+    const t = template();
+    const policies = Object.entries(t.findResources('AWS::IAM::Policy'))
+      .filter(([id]) => id.startsWith('QueryApiQueryFn'));
+    expect(JSON.stringify(policies)).not.toContain('dynamodb:BatchGetItem');
+  });
+
   // No exact table, so no Query and no Scan. On the shared system state table each action is
-  // limited to its key family: reads of the pause, source and Spend stop items; updates of count#* only.
+  // limited to its key family: reads of source and Spend stop items; updates of count#* only.
   it('limits every system state table action to its key family, with no Query and no Scan', () => {
     const t = template({ gitlabProjects: 'team/repo', confluenceSpaces: 'ENG' });
     const json = JSON.stringify(t.toJSON());
@@ -51,7 +58,7 @@ describe('architecture: /query IAM + Guardrail', () => {
     const keysOf = (action: string) => onStateTable
       .filter((s) => [s.Action].flat().includes(action))
       .map((s) => ({ keys: Object.values(s.Condition ?? {}).map((c: any) => c['dynamodb:LeadingKeys']).find(Array.isArray), nullCheck: s.Condition?.Null }));
-    expect(keysOf('dynamodb:BatchGetItem')).toEqual([{ keys: ['content-pause', 'source#gitlab', 'source#confluence'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
+    expect(keysOf('dynamodb:BatchGetItem')).toEqual([{ keys: ['source#gitlab', 'source#confluence'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
     expect(keysOf('dynamodb:GetItem')).toEqual([{ keys: ['spend-stop'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
     expect(keysOf('dynamodb:UpdateItem')).toEqual([{ keys: ['count#*'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
     const actions = new Set(onStateTable.flatMap((s) => [s.Action].flat()));

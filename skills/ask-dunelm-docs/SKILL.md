@@ -36,7 +36,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
    | 403 | The API needs a shared secret (`secret-header` mode) | Tell the user this skill cannot call it, and stop |
    | 429, `kind` `request/rate-limited` | The service is busy | Wait 5 seconds and ask once more |
    | 429, `kind` `cost/over-cap` or `cost/spend-stop` | Daily question limit reached, or spending stopped | Show the `error` text to the user and stop |
-   | 503 | Answers are paused while a page is removed, or the pause state cannot be read | Show the `error` text and stop |
+   | 503 | Service unavailable | Show the `error` text and stop |
    | 502, 504 | Service error or timeout | Ask once more; if it fails again, show the `error` and the `traceId` |
 
 3. **Report.** From a 200 body:

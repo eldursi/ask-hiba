@@ -42,7 +42,7 @@ Each check below has an id. The must-pass checks are IAM-1, API-2 to API-4, FB-3
 
 **Run:** `ROLE=$(aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY_FN" --query Role --output text)`, then `aws iam list-role-policies --role-name "${ROLE##*/}"` and `aws iam get-role-policy --role-name "${ROLE##*/}" --policy-name <NAME>` for each name
 
-**Expected:** The `bedrock:InvokeModel` statements name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1. No `*` Region. No `dynamodb:Scan` and no `dynamodb:Query` (ADR-0024). On SystemStateTable the role has `BatchGetItem` on `content-pause` and `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition.
+**Expected:** The `bedrock:InvokeModel` statements name `foundation-model` ARNs in exactly 6 Regions: eu-north-1, eu-west-3, eu-south-1, eu-south-2, eu-west-1, eu-central-1. No `*` Region. No `dynamodb:Scan` and no `dynamodb:Query` (ADR-0024). On SystemStateTable the role has `BatchGetItem` on `source#<source>`, `GetItem` on `spend-stop` and `UpdateItem` on `count#*`, each with a `dynamodb:LeadingKeys` condition.
 
 **If it fails:** A `*` Region, a `Scan` action, or any `Query` action means an old template is live. Stop and report: the deploy did not apply.
 

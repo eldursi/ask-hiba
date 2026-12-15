@@ -32,9 +32,9 @@ export interface QueryOutcome {
   // Retrieved keys, scores where the path has them, cited flags. Set whenever generation ran.
   // Audit record only.
   readonly retrievedSources?: readonly RetrievedSource[];
-  // The index age and completeness the freshness check read. Absent only when the gate read failed
-  // or the run timed out or threw.
+  // The index age and completeness. Absent when the run timed out or threw.
   readonly index?: IndexStatus;
+  readonly indexReadError?: string; // audit record only
   // The session this turn ended in, from the Conversation. The response returns its id; the audit
   // record keeps both fields.
   readonly session?: Session;
@@ -62,27 +62,21 @@ export class Router {
   }
 
   private async steps(question: Question, signal?: AbortSignal): Promise<QueryOutcome> {
-    // The pause check comes first, so a paused request starts no paid work. A stale
-    // index never blocks: it answers and reports itself in `index`.
-    const freshness = await this.deps.freshnessCheck.authorizeAnswering();
-    if (!freshness.ok) return { result: freshness };
-    const { index } = freshness.value;
-    if (freshness.value.decision === 'blocked') {
-      return { index, result: err({ kind: 'content/paused', reason: freshness.value.reason }) };
-    }
+    const { index, readError } = await this.deps.freshnessCheck.readIndex();
+    const indexRead = { index, ...(readError !== undefined ? { indexReadError: readError } : {}) };
     // The cost guard runs before any model call. Every run takes a new
     // allowance.
     const auth = await this.deps.costGuard.authorizeAnswer();
-    if (!auth.ok) return { index, result: auth };
+    if (!auth.ok) return { ...indexRead, result: auth };
     if (auth.value.decision === 'blocked') {
       const kind = auth.value.cause === 'spend-stop' ? 'cost/spend-stop' : 'cost/over-cap';
-      return { index, result: err({ kind, reason: auth.value.reason }) };
+      return { ...indexRead, result: err({ kind, reason: auth.value.reason }) };
     }
     // A session fault never errors: a failed read is a new session with a step, a failed save a flag.
     const conversation = this.deps.conversation;
     const opened = conversation ? await conversation.open(question.sessionId) : undefined;
     const generated = await this.deps.generation.generate(question, opened?.history ?? []);
-    if (!generated.ok) return { index, result: generated };
+    if (!generated.ok) return { ...indexRead, result: generated };
     const draft = withSessionSteps(generated.value, opened?.steps ?? []);
     const result = await this.deps.answerPolicy.finalise(question.text, draft.text, draft.evidence);
     // After the gate: a refused or failed turn is stored with an empty answer. A turn whose
@@ -91,7 +85,7 @@ export class Router {
       ? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed
       : false;
     return {
-      index,
+      ...indexRead,
       result,
       retrievedPassages: draft.evidence.passages.length,
       retrievedSources: draft.retrievedSources,

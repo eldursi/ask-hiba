@@ -78,7 +78,7 @@ describe('architecture: stack ownership', () => {
   });
 
   // Verifies the evidence spine is present: corpus bucket, the system state table (source records, locks,
-  // the Content pause, the Spend stop and counters), importer Lambda. The table remains evidence-owned
+  // the Spend stop and counters), importer Lambda. The table remains evidence-owned
   // so the sync workflow can write verified last complete syncs without reversing the stack dependency.
   it('IngestionStack owns the evidence spine', () => {
     template.resourceCountIs('AWS::DynamoDB::Table', 1);
@@ -157,9 +157,9 @@ describe('architecture: stack ownership', () => {
     expect(Object.keys(definitions(t)).map((id) => /^(ImportSource|IndexSource)/.exec(id)?.[1]).sort()).toEqual(['ImportSource', 'IndexSource']);
   });
 
-  // The control table also holds the Content pause. Each importer's engine writes only its
+  // Each importer's engine writes only its
   // own source record (`lock#<source>`, `source#<source>`): a blanket grant would let an
-  // importer bug clear an Owner's pause or write the other source's last complete sync.
+  // importer bug clear the Spend stop or write the other source's last complete sync.
   // The importers write no source record. ImportSource only marks draining and releases the
   // ownership items; the acceptance Lambda writes only them; only FinaliseResult (FinaliseFn) writes a last complete sync.
   it('importers write no source record; ImportSource and the acceptance Lambda write only the ownership items; only FinaliseFn writes the last complete sync', () => {
@@ -182,8 +182,6 @@ describe('architecture: stack ownership', () => {
       expect(text).not.toContain('source#*');
       // ForAllValues is true when the request carries no values at all; Null closes that on Allow.
       expect(text).toContain('Null');
-      // Never the Content pause item.
-      expect(text).not.toContain('"content-pause"');
     }
   });
 });

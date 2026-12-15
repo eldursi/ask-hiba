@@ -47,12 +47,8 @@ describe('source-record contract: the TypeScript reader', () => {
 
   // The reader dates the index from `snapshotCapturedAt` and reads `partial` as written.
   it('reads the last complete sync item the ingestion writer produces, partial included', async () => {
-    expect(await gateOver(example.item).authorizeAnswering()).toEqual({
-      ok: true,
-      value: {
-        decision: 'available',
-        index: { updatedAt: new Date(String(example.item.snapshotCapturedAt)).toISOString(), stale: false, partial: example.item.partial },
-      },
+    expect(await gateOver(example.item).readIndex()).toEqual({
+      index: { updatedAt: new Date(String(example.item.snapshotCapturedAt)).toISOString(), stale: false, partial: example.item.partial },
     });
   });
 
@@ -62,9 +58,8 @@ describe('source-record contract: the TypeScript reader', () => {
     it(`reports an unknown index age when the contract attribute ${attribute} is missing`, async () => {
       expect(CONTRACT.lastCompleteSync.attributes).toContain(attribute);
       const { [attribute]: _dropped, ...rest } = example.item;
-      expect(await gateOver(rest).authorizeAnswering()).toEqual({
-        ok: true,
-        value: { decision: 'available', index: { updatedAt: null, stale: true, partial: example.item.partial } },
+      expect(await gateOver(rest).readIndex()).toEqual({
+        index: { updatedAt: null, stale: true, partial: example.item.partial },
       });
     });
   }

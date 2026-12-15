@@ -9,7 +9,7 @@
 
 DynamoDB is the AWS key-value database. Our system keeps 3 kinds of data in it, and each kind has its own lifetime.
 
-- Operational records: ingestion locks, per-source freshness, the content pause, the spend stop and the daily question counters. These use independent keys and need no secondary indexes.
+- Operational records: ingestion locks, per-source freshness, the spend stop and the daily question counters. These use independent keys and need no secondary indexes.
 - Conversations: the latest turns of each chat session, which expire after 24 hours of inactivity.
 - Feedback: user feedback, which a stream turns into notifications and which expires after 30 days.
 
@@ -50,7 +50,7 @@ We revisit this decision if exact lookup or related links show product value, or
 | --- | --- |
 | SystemStateTable construct identity | `FreshnessTable` |
 | SystemStateTable key and TTL attribute | `pk`; `ttl` |
-| SystemStateTable key families | `lock#<source>`, `source#<source>`, `content-pause`, `spend-stop`, `count#<date>` |
+| SystemStateTable key families | `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` |
 | Conversation window setting | `conversationWindowTurns`, default 6 |
 | Passage caps | `src/modules/conversation/turn-caps.ts` |
 | Workflow responsibilities (15 / 5 / 10) | D-265 |

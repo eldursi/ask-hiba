@@ -154,7 +154,7 @@ export function addLogEventAlarms(scope: Construct, fn: LambdaFunction, opsTopic
 // grantSourceLock: each importer may only READ its OWN ownership record, `lock#<source>` (the owner check before
 // each write; the acceptance Lambda and ImportSource write it), and its own last complete sync, `source#<source>`.
 // It cannot write the last complete sync: only FinaliseResult commits. Never a `lock#*` wildcard, never the whole control
-// table: it also holds the Owner's removal `pause` item and the other source's record.
+// table: it also holds the Spend stop and the other source's record.
 export function grantSourceLock(
   fn: LambdaFunction,
   controlTable: ITable,

@@ -84,8 +84,8 @@ An invariant is a rule that tests check.
 - **R1 - Refusal:** when the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing. A non-answer shows the model's own reply, counted as refused.
   It writes the reason to the audit log as a Step.
 - **F1 - Freshness:** a removal marker takes effect after a successful indexing job. Until then, old vectors can still appear in answers.
-  When access must stop immediately, use the [urgent withdrawal procedure](RUNBOOK.md#content-pause-blocks-every-answer).
-  A stale index still answers, but the answer says `stale` or `partial`.
+  For urgent removal, use the [withdrawal procedure](RUNBOOK.md#withdrawn-content). Use the Spend stop when every answer must stop immediately.
+  A stale or unreadable index still answers. The response reports the index age and completeness, and the audit record keeps a failed status read.
 - **I1 - Incremental ingestion:** the importers write an S3 object only when its content really changed, which a SHA check decides.
   So we never start a re-embed of an unchanged document.
   How fast the Knowledge Base stops returning a deleted document is AWS behaviour, not ours to guarantee.
@@ -124,11 +124,11 @@ The glossary (`GLOSSARY.md`) says only what each word means. This table holds th
 | **Importer call** | ImportSource runs 1 Standard child execution per project or space (the Map state `ImportProjectsOrSpaces`). The details are below. | |
 | **Knowledge Base** | Amazon Bedrock Knowledge Base on S3 Vectors (ADR-0017), declared as native CloudFormation (AGENTS.md rule 12), with semantic chunking (ADR-0021). The details are below. | |
 | **Hybrid search** | 1 S3 Vectors `QueryVectors` call: BM25 keyword search on the field `AMAZON_BEDROCK_TEXT` plus vector search, merged with reciprocal rank fusion. While that field is still building, the search runs on vectors only and the audit record says `hybridFallback`. |
-| **SystemStateTable** | The shared DynamoDB table for operational records (CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`). Keys: `lock#<source>`, `source#<source>`, `content-pause`, `spend-stop`, `count#<date>` (ADR-0024). |
+| **SystemStateTable** | The shared DynamoDB table for operational records (CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`). Keys: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` (ADR-0024). |
 | **Conversation** | `ConversationTable` keeps the last 6 turns (setting `conversationWindowTurns`, D-273), a refused turn with an empty answer; only answered turns reach the model. A session expires 24 h after its last turn (retention: [data-flow inventory](system/data-flow-inventory.md)). A follow-up is rewritten into a standalone Question for retrieval. |
 | **Session id** | The API returns it as `sessionId`; the chat UI sends it back in the header `x-rag-session-id`. The details are below. | |
 | **Guardrail** | The input-output Bedrock guardrail, sent in the `Converse` call by `ConverseGeneration` (D-118, D-125). The details are below. | |
-| **Audit record** | 1 JSON line per request in the log group `/rag/audit-retrieval` (retention: [data-flow inventory](system/data-flow-inventory.md)). It holds the `steps` list (code type `Step`) and `retrievedSources`, the retrieved keys with scores and a `cited` flag (code type `RetrievedSource`). |
+| **Audit record** | 1 JSON line per request in the log group `/rag/audit-retrieval` (retention: [data-flow inventory](system/data-flow-inventory.md)). It holds the `steps` list (code type `Step`), `retrievedSources`, the retrieved keys with scores and a `cited` flag (code type `RetrievedSource`), and `indexReadError` when the status read fails. |
 | **Trace id** | `traceId` in the `/query` response and in `POST /feedback`. |
 | **Feedback** | `POST /feedback` (`src/modules/serving/feedback-handler.ts`). A thumbs-down sends 1 email through the EventBridge Pipe `FeedbackNotify` (D-270). |
 | **Backstage backend** | `frontend/packages/backstage-plugin-rag-backend`. In mode `secret-header` it sends the header `x-rag-shared-secret` (ADR-0020). |
@@ -136,7 +136,6 @@ The glossary (`GLOSSARY.md`) says only what each word means. This table holds th
 | **Test MCP gateway** | An Amazon Bedrock AgentCore Gateway in front of `POST /query` in dev. It offers the MCP tool `ask_the_docs`, has no sign-in, and stays until the company gateway exists (D-207). How to connect: `docs/connect-ai-coding-tool.md`. |
 | **Spend stop** | The item `pk=spend-stop` in SystemStateTable. While set, every Question gets HTTP 429 `cost/spend-stop` ("Paused: spending limit"). It stops answering, not the Sync. Set and clear by hand: `docs/RUNBOOK.md`. |
 | **Budget watcher** | The Lambda in `infra/lambdas/budget-watcher/` reads the AWS Budgets notification and sets the Spend stop at 100 % of the monthly budget. |
-| **Content pause** | The item `pk=content-pause` in SystemStateTable, set and cleared with `pnpm run content-pause pause` and `resume`. While set, every Question gets HTTP 503 `content/paused` ("Paused for a content fix"). |
 | **Daily question cap** | 1 atomic counter per UTC day, `pk=count#<date>` in SystemStateTable, in `src/implementations/dynamo/dynamo-cost-guard.ts` (ADR-0005, ADR-0007). See invariant B1. |
 | **Non-answer check** | `BedrockNonAnswerCheck` asks a model for 1 word, ANSWERED or not, after Grounding passes (ADR-0008). Env `NON_ANSWER_CHECK=off` turns it off; its model is context `nonAnswerCheckModelArn`, else `modelArn`. If the check itself fails, the answer goes through. |
 | **Evaluation** | `eval/`. 3 parts: an Evaluation set, scoring with an optional Eval judge, and a Pass mark per category. It calls only `/query`. The details are below. | |
@@ -147,7 +146,7 @@ The table rows above stay short. Each term below has its full facts in a list.
 
 **Index age, Stale, Partial**
 
-- `updatedAt` is the oldest Last complete sync, or `null` if a Source never synced.
+- `updatedAt` is the oldest Last complete sync capture time, or `null` if any Source has no readable record. A failed status read also reports `null`, with `stale: true` and `partial: false`.
 - `stale` is true when `updatedAt` is `null` or older than context `indexWarnAfterHours` (default 48) (D-75).
 - `partial` is true when a Source has a held-back document or a project or space it could not read (D-74).
 
@@ -162,7 +161,7 @@ The table rows above stay short. Each term below has its full facts in a list.
 
 - Answering reads it before every Question. Every Answer and Refusal reports the oldest one as `index.updatedAt`.
 - It never pauses answering. The response says `stale` when it is missing or older than `indexWarnAfterHours` (default 48), and `partial` when a Source could not update some content (D-75).
-- Of the freshness rules, only the Content pause stops answering. The Spend stop and the daily cap also stop it.
+- A failed status read also answers, with an unknown index age and a stale warning. The audit record keeps the raw read failure as `indexReadError`. The Spend stop and the daily cap still stop answering.
 
 **Source lock**
 

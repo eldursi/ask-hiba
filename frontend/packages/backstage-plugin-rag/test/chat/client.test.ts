@@ -435,7 +435,7 @@ describe('RagClient.query: index', () => {
   });
 
   it('parses index on an error body', async () => {
-    const result = await run({ error: 'Answering is paused.', kind: 'content/paused', index }, 503);
+    const result = await run({ error: 'Answering is paused.', kind: 'cost/spend-stop', index }, 429);
     expect(!result.ok && result.error.index).toEqual(index);
   });
 });

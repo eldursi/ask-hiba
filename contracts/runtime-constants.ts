@@ -10,8 +10,6 @@ export const RERANK_REGION = 'eu-central-1';
 // Control-table and cost-table keys.
 // The Spend stop item: the Budget watcher writes it, DynamoCostGuard reads it.
 export const SPEND_STOP_KEY = 'spend-stop';
-// The Content pause item: scripts/content-pause.ts writes it, DynamoFreshnessCheck reads it.
-export const CONTENT_PAUSE_KEY = 'content-pause';
 
 // The vector index. CANNOT CHANGE IN PLACE: the dimension is fixed at index creation.
 // The embedding dimension: Titan Text Embeddings V2's default output, used by the index and the

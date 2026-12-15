@@ -42,7 +42,7 @@ p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control",
 # The router steps.
 p.panel(510, 158, 720, 744, "QueryFn: the steps of 1 question", "Every question takes the same steps")
 A = [(245, 62, ["1  API entry checks", "secret-header mode: x-rag-shared-secret;", "origin, content type, body"]),
-     (321, 62, ["2  Freshness check", "SystemStateTable: Content pause and", "Last complete syncs; stale over 48 h"]),
+     (321, 62, ["2  Freshness check", "SystemStateTable: index age from", "Last complete syncs; stale over 48 h"]),
      (397, 62, ["3  Cost guard", "SystemStateTable: Spend stop (strong", "read), then 1 conditional day counter"]),
      (473, 47, ["4  Open the Conversation", "ConversationTable: the last 6 turns"])]
 B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrites the question",
@@ -63,7 +63,7 @@ for (y1, h1, _), (y2, _, _) in zip(B, B[1:]):
 p.arrow([(845, 496), (862, 496), (862, 280), (878, 280)], "control")
 p.chip(880, 596, 340, 62, ["Response", "answer, citations, index status", "(stale, partial), session id"], fill="#EEF7EC", stroke=GREEN)
 p.arrow([(1050, 582), (1050, 594)], "control")
-p.text(555, 640, ["A refusal (cap reached, Content pause, no grounded", "answer) ends the steps early with its own status."],
+p.text(555, 640, ["A refusal (cap reached, Spend stop, no grounded", "answer) ends the steps early with its own status."],
        size=11, color=MUTED, gap=13)
 # Feedback path.
 p.text(525, 712, "Feedback", size=15, weight="bold")
@@ -98,7 +98,7 @@ p.pill(1580, 540, 280, "1 answer gate: finalise")
 
 p.icon("AmazonDynamoDB", 1264, 622, 40)
 p.text(1314, 648, "Amazon DynamoDB tables", size=15, weight="bold")
-TABLES = ((1264, 676, ["SystemStateTable", "Spend stop, day counter, Content", "pause, last syncs, sync locks"]),
+TABLES = ((1264, 676, ["SystemStateTable", "Spend stop, day counter,", "last syncs, sync locks"]),
           (1567, 676, ["ConversationTable", "the last 6 turns of a session,", "TTL 24 h after the last turn"]),
           (1264, 750, ["FeedbackTable", "verdicts, TTL 30 days, stream"]))
 for x, y, lines in TABLES:

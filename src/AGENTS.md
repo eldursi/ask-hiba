@@ -36,7 +36,8 @@ Rules: see the root AGENTS.md.
 ## Entry points
 - Lambda: `implementations/serving/entry.ts` → `implementations/serving/lambda-handler.ts` → `modules/serving/handler.ts`.
 - API entry order (`apiEntryChecks` in `lambda-handler.ts`, both routes): in mode `secret-header`, the `x-rag-shared-secret` check (403 `request/forbidden`), then the origin check, then the content type, then the body parse.
-- Pipeline (`modules/router/router.ts`): freshness check → cost guard → open the conversation → generate → Answer policy → record the turn.
+- Pipeline (`modules/router/router.ts`): read index age → cost guard → open the conversation → generate → Answer policy → record the turn.
+  `FreshnessCheck.readIndex` never blocks answering: a failed status read returns an unknown index age and a stale warning; `indexReadError` keeps the raw failure in the audit record only.
 
 ## Replaceable parts
 - `AnswerGeneration` hides the answer engine: 1 production implementation, `ConverseGeneration`, and the fake `FakeAnswerGeneration`.

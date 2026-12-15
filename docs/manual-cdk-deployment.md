@@ -16,9 +16,8 @@ Before Users get access, we prove each of these points and keep the proof: the d
 - Backstage reaches the API. In mode `none`, which is the default, direct access also works. In mode `secret-header`, a direct call gets 403.
 - A grounded answer has usable citations. A question that the documents cannot support gets a
   refusal. Feedback is recorded.
-- A Content pause blocks every answer with a 503. A stale or missing last complete sync does not block:
-  answers still return, marked as stale.
-  A verified removal plus an explicit resume lifts the pause.
+- A stale, missing or unreadable last complete sync does not block:
+  answers still return, marked as stale. A failed status read reports an unknown index age.
 - A source sync handles a partial failure or an overlap safely.
 - You also have proof for alert delivery.
 - You also have proof for audit and log retention.
@@ -33,7 +32,7 @@ Where it lives:
 
 | What | Where |
 |---|---|
-| Pause response code and stale marker | `content/paused` (503), `index.stale: true` |
+| Stale marker | `index.stale: true` |
 | Modes `none` and `secret-header` | ADR-0019, ADR-0020; [what that means](system/system-map.md#read-this-first-access-and-status) |
 | Backstage plugin guide | `frontend/packages/backstage-plugin-rag/README.md` |
 | Readiness drill | [RUNBOOK.md](RUNBOOK.md) |
@@ -62,7 +61,7 @@ The production job deploys with `--context env=prod`. It turns on 2 protections:
 Stop and investigate if any of these differ from the reviewed values. Do not continue. The values are the account
 and Region, the list of stacks, the model ARN, the origin, the source scope and the diff.
 
-To contain answering, use the Spend stop or the Content pause. Pause ingestion when you doubt the
+To contain answering, use the Spend stop. Pause ingestion when you doubt the
 integrity of the corpus. Before you consider any destructive action, roll back to the compatible
 configuration or endpoint.
 

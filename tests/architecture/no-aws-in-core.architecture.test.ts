@@ -69,11 +69,8 @@ it('the forbidden patterns match every AWS import form', () => {
 // both sides share (a header name, a storage key, a runtime fact) lives in contracts/, so synth never
 // loads Lambda code. Path strings such as a construct's ENTRY are not imports and stay allowed.
 const IMPORT_CLAUSE = /(?:import|export)\s+([^;]*?)\s+from\s+['"]([^'"]+)['"]/g;
-// [file, imported src file]: the 1 named exception. The operator script sends its write with the
-// query Lambda's EU-pinned document client (rule 1), the AWS client factory, not a shared constant.
-const ALLOWED_VALUE_IMPORTS: ReadonlyArray<readonly [string, string]> = [
-  ['scripts/content-pause.ts', 'src/implementations/dynamo/client.ts'],
-];
+// No value-import exceptions remain: shared runtime values live in contracts/ (D-313).
+const ALLOWED_VALUE_IMPORTS: ReadonlyArray<readonly [string, string]> = [];
 
 const typeOnly = (clause: string): boolean => {
   if (/^type\s/.test(clause)) return true;

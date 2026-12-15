@@ -47,7 +47,7 @@ By default the collection sends `x-rag-shared-secret: {{sharedSecret}}` on every
 
 ## What each request proves
 
-Each request that reaches answer generation spends 1 question of the org-wide Daily question cap (values: `DEPLOYER.md`, "The file, filled"). A request rejected for a wrong secret, a Content pause or the Spend stop spends none.
+Each request that reaches answer generation spends 1 question of the org-wide Daily question cap (values: `DEPLOYER.md`, "The file, filled"). A request rejected for a wrong secret or the Spend stop spends none.
 
 | seq | Request | What it proves | Spends a question |
 | --- | --- | --- | --- |

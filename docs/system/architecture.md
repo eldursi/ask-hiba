@@ -81,15 +81,16 @@ codes and ends with an `assertNever` default arm. So a new error kind is a compi
 **d. 2 application stacks with a one-way dependency.** The ingestion stack owns the corpus, and the retrieval stack
 owns the answers. The retrieval stack imports 5 values only:
 
-1. SystemStateTable (the source records, the source locks, the Content pause, the Spend stop and the counters);
+1. SystemStateTable (the source records, the source locks, the Spend stop and the counters);
 2. the configured-source list;
 3. the shared ops topic;
 4. the vector index ARN, for hybrid search;
 5. the embedding model ARN, for hybrid search.
 
 It never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval. The query
-Lambda reads SystemStateTable to block on the Content pause and to report the index age. A missing, stale or partial
-last complete sync answers and warns through `index`. The index age never refuses a question.
+Lambda reads SystemStateTable to report the index age. A missing, stale or partial
+last complete sync answers and warns through `index`. A failed status read also answers, reports an unknown index age
+and records the raw failure in the audit record. The index age never refuses a question.
 
 A third stack, `RagDocsStack`, exists only with `--context docsStack=true`. It serves this site and needs the built
 `site/` folder. There is no chat UI stack.
@@ -1000,13 +1001,13 @@ All alarm construct files above are in `infra/constructs/`.
 
 This section keeps the decisions that no other page holds. The other decisions and their reasons are in the
 [system map, Design choices](system-map.md#design-choices), the rules in `AGENTS.md` and the ADRs in `docs/adr/`.
-The 2 pictures show 1 search and 1 answer with no agent loop, and the question path. The second picture highlights the query Lambda and `SystemStateTable`: before any model call, the Lambda checks the Content pause, the Spend stop and the daily cap.
+The 2 pictures show 1 search and 1 answer with no agent loop, and the question path. The second picture highlights the query Lambda and `SystemStateTable`: before any model call, the Lambda reads the index age and checks the Spend stop and the daily cap.
 
 [![A single search and answer compared with an agent loop](../assets/slides/no-agent-loop.png)](../assets/slides/no-agent-loop.png)
 
 [View the steps](../assets/slides/no-agent-loop.gif)
 
-[![The question path, with the query Lambda and its check of the Content pause, Spend stop and daily cap highlighted](../assets/slides/access-routes.png)](../assets/slides/access-routes.png)
+[![The question path, with the query Lambda and its index age read and check of the Spend stop and daily cap highlighted](../assets/slides/access-routes.png)](../assets/slides/access-routes.png)
 
 - **Index only employee-readable content.** Every importer is closed by default. With no configured projects or spaces, the Lambda
   refuses on each invocation, and the sync does not exist. The seed corpus loads only in dev, and only while `gitlabProjects` is empty.
@@ -1033,13 +1034,14 @@ A second engine is 1 new class and a switch in the wiring file, and `modules/` a
 also has 1 production implementation and 1 fake. A replacement is 1 new file plus 1 line in the wiring file. That file wires
 `CostGuard`, `FreshnessCheck`, `Grounding`, `NonAnswerCheck`, `AuditLog`, `Feedback` and `ConversationStore`.
 
-All interfaces live in `src/modules/interfaces/` and return `Result`:
+All interfaces live in `src/modules/interfaces/`. Operations that can refuse the request return `Result`.
+The index age read returns its status and an optional read failure instead:
 
 | Interface | Method | Production implementation |
 |---|---|---|
 | `AnswerGeneration` | `generate(question, history)` → `Draft` (text, Evidence, retrieved sources) | `ConverseGeneration` |
 | `CostGuard` | `authorizeAnswer()` → `Authorization`: checks the Spend stop and counts 1 question against the daily cap. Every fresh attempt uses 1 allowance | `DynamoCostGuard` |
-| `FreshnessCheck` | `authorizeAnswering()` → the Content pause and the index age | `DynamoFreshnessCheck` |
+| `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
 | `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
 | `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |
 | `AuditLog` | `recordQuery(event)`: source IP, time, Question text, outcome, status, error kind | `CloudWatchAuditLog` |

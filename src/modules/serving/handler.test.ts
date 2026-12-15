@@ -11,7 +11,7 @@ import { FakeCostGuard } from '../../implementations/fake/fake-cost-guard.js';
 import { FakeGrounding } from '../../implementations/fake/fake-grounding.js';
 import { FakeFreshnessCheck } from '../../implementations/fake/fake-freshness-check.js';
 import { FakeNonAnswerCheck } from '../../implementations/fake/fake-non-answer-check.js';
-import { ok } from '../../core/result/result.js';
+import { ok, err } from '../../core/result/result.js';
 import { AnswerPolicy, REFUSAL_TEXT, GUARDRAIL_BLOCK_TEXT } from '../answering/answer-policy.js';
 import { ConverseGeneration } from '../../implementations/bedrock/converse-generation.js';
 import type { Retriever } from '../../implementations/s3vectors/hybrid-retrieval.js';
@@ -35,7 +35,7 @@ describe('handleQuery (on fakes)', () => {
     const router = new Router({
       // An unresponsive first boundary is enough to prove the serving deadline, rather than
       // relying on a Bedrock mock whose transport behaviour may hide the failure mode.
-      freshnessCheck: { authorizeAnswering: () => new Promise(() => {}) },
+      freshnessCheck: { readIndex: () => new Promise(() => {}) },
       generation: new FakeAnswerGeneration(),
       
       costGuard: new FakeCostGuard(),
@@ -265,15 +265,6 @@ describe('handleQuery (on fakes)', () => {
     expect('kind' in res.body && res.body.kind).toBe('cost/over-cap');
   });
 
-  // Only the Content pause blocks. It is a fixed hard stop (owner decision) and stays a 503.
-  it('returns 503 while an urgent page removal is paused', async () => {
-    const res = await handleQuery(createFakeRouter({ freshnessState: 'paused' }), new FakeAuditLog(), {
-      text: 'status of PROJ-1234',
-    });
-    expect(res.status).toBe(503);
-    expect('kind' in res.body && res.body.kind).toBe('content/paused');
-  });
-
   // A stale, never-synced or partial index answers and says so in `index`; it never refuses.
   it('answers from a stale index and marks it stale', async () => {
     const res = await handleQuery(createFakeRouter({ freshnessState: 'stale' }), new FakeAuditLog(), {
@@ -357,54 +348,26 @@ describe('handleQuery (on fakes)', () => {
   });
 });
 
-// The response body is PUBLIC. Two internal strings used to travel in it: the Owner's
-// free-text pause reason, and the raw AWS SDK failure message. Both reached the browser because
-// `messageForError` returned `error.reason` / `error.message` untouched.
-//
-// These tests pin the sanitised boundary from both sides - the caller must not see the detail,
-// and the audit record must still have it. Asserting only the first would let someone "fix" a
-// future leak by dropping the detail entirely, trading a privacy bug for a blind Owner.
+// The response withholds internal failure details; the audit record keeps them.
 describe('handleQuery does not leak internal detail to the caller', () => {
   const REQ = { text: 'how do I roll back a deploy?' };
   const FACTS = { sourceIp: '10.0.0.1' };
 
 
-  // A router whose freshness check blocks with an Owner-authored reason, as the real
-  // DynamoFreshnessCheck does when someone engages the Content pause from the CLI.
-  function routerBlockedWith(error: { kind: string; reason?: string; message?: string }) {
-    return new Router({
-      freshnessCheck: { authorizeAnswering: async () => ({ ok: false as const, error: error as never }) },
+  it('withholds a status-read failure from an answer and keeps it in the audit', async () => {
+    const readError = 'AccessDeniedException: arn:aws:dynamodb:eu-west-1:123456789012:table/state';
+    const audit = new FakeAuditLog();
+    const router = new Router({
+      freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: true, partial: false }, readError }) },
       generation: new FakeAnswerGeneration(),
-      
       costGuard: new FakeCostGuard(),
       answerPolicy: new AnswerPolicy(new FakeGrounding()),
     });
-  }
-
-  it('withholds the Content pause reason but keeps it in the audit record', async () => {
-    const SECRET = 'remove confidential runbook before legal review';
-    const audit = new FakeAuditLog();
-    const res = await handleQuery(
-      routerBlockedWith({ kind: 'content/paused', reason: `answering is paused: ${SECRET}` }),
-      audit,
-      REQ,
-      FACTS,
-    );
-
-    expect(res.status).toBe(503);
-    const body = errorBody(res);
-    expect(body.error).not.toContain(SECRET);
-    expect(body.error).not.toContain('confidential');
-    expect(body.error).toBe(
-      'Ask the docs is paused while a page is removed. Please try again later.',
-    );
-    // The traceId is what a user reports, and what support uses to find the record below.
-    expect(body.traceId).toBeTruthy();
-    expect(audit.events[0]).toMatchObject({
-      errorKind: 'content/paused',
-      errorDetail: `answering is paused: ${SECRET}`,
-      traceId: body.traceId,
-    });
+    const res = await handleQuery(router, audit, REQ, FACTS);
+    expect(res.status).toBe(200);
+    expect(JSON.stringify(res.body)).not.toContain(readError);
+    expect(res.body).not.toHaveProperty('indexReadError');
+    expect(audit.events[0]).toMatchObject({ indexReadError: readError, outcome: 'answered' });
   });
 
   it('withholds a raw AWS failure message but keeps it in the audit record', async () => {
@@ -414,13 +377,18 @@ describe('handleQuery does not leak internal detail to the caller', () => {
       + 'inference-profile/eu.test';
     const audit = new FakeAuditLog();
     const res = await handleQuery(
-      routerBlockedWith({ kind: 'freshness/backend-unavailable', message: AWS }),
+      new Router({
+        freshnessCheck: new FakeFreshnessCheck(),
+        generation: { generate: async () => err({ kind: 'retrieval/backend-unavailable', message: AWS }) },
+        costGuard: new FakeCostGuard(),
+        answerPolicy: new AnswerPolicy(new FakeGrounding()),
+      }),
       audit,
       REQ,
       FACTS,
     );
 
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(502);
     for (const secret of ['arn:aws', '123456789012', 'assumed-role', 'KB123456', 'bedrock:']) {
       expect(errorBody(res).error, `must not leak ${secret}`).not.toContain(secret);
     }
@@ -452,7 +420,7 @@ describe('handleQuery survives an unexpected failure below it', () => {
   // not the deadline.
   function throwingRouter(message: string) {
     return new Router({
-      freshnessCheck: { authorizeAnswering: async () => { throw new TypeError(message); } },
+      freshnessCheck: { readIndex: async () => { throw new TypeError(message); } },
       generation: new FakeAnswerGeneration(),
       
       costGuard: new FakeCostGuard(),
@@ -497,7 +465,7 @@ describe('handleQuery survives an unexpected failure below it', () => {
   it('still reports a real deadline as a timeout, not as an unexpected failure', async () => {
     const audit = new FakeAuditLog();
     const never = new Router({
-      freshnessCheck: { authorizeAnswering: () => new Promise(() => {}) },
+      freshnessCheck: { readIndex: () => new Promise(() => {}) },
       generation: new FakeAnswerGeneration(),
       
       costGuard: new FakeCostGuard(),

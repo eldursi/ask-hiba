@@ -31,6 +31,7 @@ export interface RagAnswer {
   answer: string;
   citations: RagCitation[];
   /** `toAnswerView` turns it into the index line and warnings. */
+  /** Present after the index read, including unknown age on a failed read. */
   index?: RagIndexStatus;
   refused: boolean;
   traceId: string;
@@ -54,8 +55,6 @@ export const RAG_BACKEND_ERROR_KINDS = [
   'cost/over-cap',
   'cost/spend-stop',
   'cost/backend-unavailable',
-  'content/paused',
-  'freshness/backend-unavailable',
   'grounding/backend-unavailable',
   'audit/backend-unavailable',
   'serving/unexpected',
@@ -93,9 +92,6 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
     // Temporary and deliberate. The Spend stop is an Owner stop: it does not reset by itself,
     // so it is a pause, not a daily allowance.
     case 'cost/spend-stop':
-    // Temporary and deliberate: the evidence safety gate. Coming back is the useful fact.
-    case 'content/paused':
-    case 'freshness/backend-unavailable':
     // Busy: a rate limit or a full service, from the Backstage backend, the API Gateway stage
     // throttle, or a 429/502/503/504 without a contract body. It passes in seconds.
     case 'request/rate-limited':
@@ -146,8 +142,6 @@ export function errorTitle(kind: RagErrorKind): string {
   if (kind === 'request/rate-limited') return BUSY_TITLE;
   // The Spend stop stays on until an Owner resets it (it is not the daily cap).
   if (kind === 'cost/spend-stop') return 'Paused: spending limit';
-  // A person set the Content pause while a page is removed.
-  if (kind === 'content/paused') return 'Paused for a content fix';
   switch (errorTone(kind)) {
     case 'budget':
       return 'Daily limit reached';
@@ -169,7 +163,7 @@ export interface RagError {
   error: string;
   kind: RagErrorKind;
   traceId?: string;
-  /** Present when the backend's freshness check read the index, e.g. on `content/paused`. */
+  /** Present after the index read, including unknown age on a failed read. */
   index?: RagIndexStatus;
 }
 

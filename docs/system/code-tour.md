@@ -58,15 +58,15 @@ Serving runs the pipeline under a deadline, then builds 2 views of the 1 outcome
 
 **Code:** `src/modules/serving/handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `statusForError`; `src/modules/serving/session-binding.ts` `openSession`, `signSession`
 
-**If it stops:** `statusForError` turns each typed error into 429, 503, 504 or 502.
+**If it stops:** `statusForError` turns each typed error into 429, 504 or 502.
 
 ### 6. Answer path
 
 All questions take the same single answer path. It runs a freshness check, then the cost guard, then generation, and last the answer policy.
 
-**Code:** `src/modules/router/router.ts` `Router.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.authorizeAnswering`
+**Code:** `src/modules/router/router.ts` `Router.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex`
 
-**If it stops:** Content pause: 503. A stale index still answers and warns.
+**Index state:** A stale index still answers and warns. A failed status read answers with an unknown index age and records the raw failure in the audit record.
 
 ### 7. Cost guard
 
@@ -100,7 +100,7 @@ The answer policy resolves the citations, runs the 1 grounding check, and then r
 
 ### 10. Audit
 
-The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds 2 flags for a restarted session and for an owner mismatch. It can also add a flag for a hybrid fallback and a flag for a failed session save. An answered question must have its audit record, and without the record the answer is withheld.
+The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds 2 flags for a restarted session and for an owner mismatch. It can also add a flag for a hybrid fallback, a flag for a failed session save and the raw failure of an index age read. An answered question must have its audit record, and without the record the answer is withheld.
 
 **Code:** `src/modules/serving/handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery`
 
@@ -175,9 +175,9 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The Router runs the same steps for it as for every question, in this order.
 
-1. **Freshness check.** The Router reads the Content pause and the last complete sync of each source. A set Content pause stops the question with 503. A stale index still answers, and the response reports the index age.
+1. **Freshness check.** The Router reads the last complete sync of each source. A stale index still answers, and the response reports the index age. A failed status read answers with an unknown index age and records the raw failure in the audit record.
 
-   **Names:** `Router.run` in `src/modules/router/router.ts`; `DynamoFreshnessCheck.authorizeAnswering` in `src/implementations/dynamo/dynamo-freshness-check.ts`.
+   **Names:** `Router.run` in `src/modules/router/router.ts`; `DynamoFreshnessCheck.readIndex` in `src/implementations/dynamo/dynamo-freshness-check.ts`.
 
 2. **Cost guard.** The cost guard checks the Spend stop and counts the question against the daily question cap, before any model call. The question counts also when it ends in a Refusal.
 

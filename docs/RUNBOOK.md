@@ -6,7 +6,7 @@
 >
 > 1. Find the alarm name in the table under [Alarms & audit](#alarms-audit). Do the first action in its row.
 > 2. Spend is out of control? Use the [Spend stop](#spend-stop-blocks-all-query-spend).
-> 3. A source page must disappear now? Use the [Content pause](#content-pause-blocks-every-answer), then the urgent removal procedure under [Withdrawn content](#withdrawn-content).
+> 3. A page must disappear now? Follow the urgent removal procedure under [Withdrawn content](#withdrawn-content).
 > 4. A source token was rejected (HTTP 401)? Replace it: `DEPLOYER.md` section 4, step 9 (repo root). The `GitLabImportStaleProjectAlarm` row in the alarm table names it.
 > 5. A sync email arrived ("RAG sync: import failed" or "index failed")? Find its `error` in [Sync failure emails](#sync-failure-emails).
 > 6. A user reports an error title or status? Find it in the [error overview](system/failure-modes.md#error-overview).
@@ -60,12 +60,11 @@ A test, `tests/doc-drift.test.ts`, fails if a job is missing from this list.
 We repeat this test the same way if `quick-check.mjs` changes.
 
 ## Spend stop (blocks all `/query` spend)
-**Which control stops what.** 4 controls exist. None of them stops everything.
+**Which control stops what.** 3 controls exist. None of them stops everything.
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
 | Spend stop (SystemStateTable, `pk=spend-stop`) | Every `/query` before paid work | Ingestion (the sync, its embeddings and ingestion jobs) | `put-item` below, or the Budget watcher at 100 % of the monthly budget | `delete-item` below, by hand only | 429 `cost/spend-stop`, title "Paused: spending limit" |
-| Content pause (SystemStateTable, `pk=content-pause`) | Every answer path | Ingestion; answers already delivered | `content-pause pause` ([next section](#content-pause-blocks-every-answer)) | `content-pause resume` with the 2 verified flags and a reference | 503 `content/paused`, title "Paused for a content fix" |
 | Disable the sync schedules | New ImportSource runs (1 per source) at 03:00 and 12:00 UTC | A run already in progress; answering | `update-schedule --state DISABLED` below | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` after 48 h |
 | Stop a run | 1 running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` below | Start a new run | As for the schedule |
 
@@ -123,8 +122,7 @@ flowchart TD
 
 The cost guard checks the switch on each question, so the switch stops answering only. The sync workflow keeps running on its schedule,
 and it keeps paying for embeddings and ingestion jobs. (An embedding is a list of numbers that stands for the meaning of a text.
-An ingestion job reads the documents into the Knowledge Base.) The Content pause does not stop the sync either: it blocks every answer path,
-and no sync code reads the `content-pause` item. As a result, in a runaway-cost incident the Spend stop alone leaves the larger spend running until the next
+An ingestion job reads the documents into the Knowledge Base.) As a result, in a runaway-cost incident the Spend stop alone leaves the larger spend running until the next
 scheduled sync finishes.
 
 **To stop ingestion.** There is no single switch, so we do these steps:
@@ -197,15 +195,11 @@ Where it lives: the tag is `user:project$rag-system`. The reasoning is in
 [ADR-0018](adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md), and the activation step is
 Step 14 of `docs/deploy-dev-from-a-laptop.md`.
 
-## Content pause (blocks every answer)
+## Index age and sync results
 
-The Content pause is separate from the Spend stop, and we use it to block every answer while an urgent removal is pending.
-Within the freshness check, only the Content pause blocks answering. A missing, partial or old last complete sync does not block answering.
-Instead, the answer carries `index: { updatedAt, stale, partial }`, and the user interface warns the reader.
+A missing, partial, old or unreadable last complete sync does not block answering. Instead, the answer carries the index age and completeness, and the chat UI warns the reader. A failed status read reports an unknown age and writes its raw failure message to the audit record.
 
-- The pause does not retract answers that were already delivered.
-- It does not promise to cancel a request that is already running.
-- It is an Owner action, not an HTTP endpoint.
+Where it lives: `index: { updatedAt, stale, partial }` in the response, and `indexReadError` in the audit record.
 
 **"Verified" has a precise meaning.** How a source run ends decides its last complete sync:
 
@@ -257,6 +251,8 @@ Where it lives: the indexing job and lock release are in `infra/constructs/index
 `RAG_INGEST_SCOPE_DONE` has the fields `source`, `projectOrSpace`, the result (`status`, plus `partial`, `retryAfterSeconds` or `error`), `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.
 The recovery line is `RAG_INGEST_RECOVERED`, and it names the scope and the keys.
 
+<a id="content-pause-blocks-every-answer"></a>
+
 ### Withdrawn content
 
 Some withdrawn content leaves the index by itself and some needs the procedure below, and the table sorts the cases. Three terms help.
@@ -283,26 +279,11 @@ The cleanup Lambda writes 2 log lines and stops on 1 error, and each one has a f
 
 **Urgent removal of a project, space or file:**
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 26}}}%%
-flowchart TD
-  P["1. Set the pause"] --> C{"Removing the final project or space of this source?"}
-  C -- yes --> H["Keep the pause set and report the unsupported step"]
-  C -- no --> A["2. Remove the project or space from the allowlist and deploy. For 1 file, delete it at the source"]
-  A --> D["3. Delete its S3 objects and metadata files"]
-  D --> S["4. Start ImportSource for that source"]
-  S --> J["Knowledge Base ingestion job ended COMPLETE?"]
-  J -- "no: FAILED or STOPPED" --> W["IndexSource Notify: index failed. The next ImportSource run starts a new job"]
-  W --> J
-  J -- yes --> V["5. Check S3. Retrieval verification while paused has no documented procedure"]
-  V --> H
-```
+1. Delete the page at the source, or remove its project or space from the configured list when another of that source remains.
 
-1. Set the pause with the command below. Latch it first, before you investigate or remove documents.
-2. Check which removal applies before changing the configuration:
    - **1 file:** delete it at the source and keep its project or space configured. No configuration deploy is needed.
    - **A project or space, with another of the same source remaining:** remove it from `gitlabProjects` or `confluenceSpaces` and deploy.
-   - **The final project or space of a source:** stop and report to the Developer. Keep the Content pause set and do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it. Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
+   - **The final project or space of a source:** stop and report to the Developer. Do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it. Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
 
    For a supported project or space removal, deploy as follows.
    In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`.
@@ -314,7 +295,7 @@ flowchart TD
    3. On the protected-branch pipeline, run `deployment:review`, read the diff, and get the Owner's written yes.
    4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change. The source must retain its workflow branch. If the diff removes that branch or either sync machine, stop.
    5. Run `deployment:production`.
-3. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like
+2. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like
    `gitlab/<group>/<project>/<path>`. Confluence keys look like `confluence/<SPACE>/...`. Each document body
    has a `<key>.metadata.json` metadata file. Delete both.
 
@@ -325,74 +306,15 @@ flowchart TD
    aws s3 rm "s3://$CORPUS_BUCKET/gitlab/<group>/<project>/" --recursive
    ```
 
-4. Start ImportSource for that source (see "Start a sync by hand" below); the schedules can be off. Check these things:
-    - The importer marked removed the keys. The system never writes a marked removed key again.
-    - The Knowledge Base ingestion job of that run ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3
-      object keeps its vectors (the stored lists of numbers that the search uses) until an ingestion job
-      succeeds. A missing S3 object alone does not prove that the vectors are gone.
-    - A job that ends `FAILED` or `STOPPED` ends IndexSource in `Notify` (email "RAG sync: index failed").
-      The next ImportSource run (scheduled at 03:00 or 12:00 UTC, or started by hand) starts a new job even when
-      the source has not changed. That job removes the vectors.
-5. Check S3 and record the proof. Retrieval verification remains unresolved: this repository documents no procedure for checking the hybrid search while the Content pause is set. A request to `/query` returns 503 `content/paused` before retrieval. That response proves the pause works, not that withdrawn passages are absent. Keep the pause set and report the missing verification procedure to the Developer.
-6. Do not resume until a supported retrieval verification procedure is documented and the Owner has verified removal. The `resume` command below records the 2 verification flags (`--s3-verified`, `--semantic-verified`) and a reference; it does not perform either check. Do not clear the pause to make a verification question possible.
+3. Start a sync by hand for that source (see "Start a sync by hand" below); the schedules can be off.
+4. Confirm that the Knowledge Base ingestion job ended `COMPLETE`, not `FAILED` or `STOPPED`. A deleted S3 object keeps its vectors (the stored lists of numbers that the search uses) until an ingestion job succeeds. A missing S3 object alone does not prove that the vectors are gone. A failed or stopped job sends the email "RAG sync: index failed". Start another sync to retry the job even when the source has not changed.
+5. Ask a question about the withdrawn text in a new conversation and check that the answer does not use it. Check S3 too, and record the proof. Existing conversations can keep cited passages until they expire, so this check uses a new conversation.
 
-Where these limits live: `assertDeployableProductionConfig` in `infra/deployment-config.ts`, the configured branches in `infra/ingestion-stack.ts`, `SelectSource` in `infra/constructs/import-source-construct.ts`, and `Router.steps` in `src/modules/router/router.ts`.
+If every answer must stop during the incident, use the [Spend stop](#spend-stop-blocks-all-query-spend). Clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
 
-```bash
-SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
-  --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
+Where these limits live: `assertDeployableProductionConfig` in `infra/deployment-config.ts`, the configured branches in `infra/ingestion-stack.ts`, `SelectSource` in `infra/constructs/import-source-construct.ts`, and the stored passage limits in `src/modules/conversation/turn-caps.ts`.
 
-# Latch first, before investigating/removing sensitive documents.
-pnpm run content-pause pause --table "$SYSTEM_STATE_TABLE" --by <your-name> --reason "<removal or incident reason>"
-
-# Blocked until a supported retrieval verification procedure is documented and completed.
-# Only after S3 and the hybrid search have EACH been checked and the proof is recorded.
-# The reference identifies that verification.
-pnpm run content-pause resume --table "$SYSTEM_STATE_TABLE" --by <your-name> \
-  --s3-verified --semantic-verified \
-  --verification-reference "<incident/verification reference>"
-```
-
-We have tested the current code only on a development machine, and we have not run it in the destination
-account. Keep the pause set until a live drill in the destination account proves the removal for each source.
-
-**Read the latch directly.** A latch is a saved on/off flag that stays set until someone clears it.
-This check works from any machine, and we run it after any table replacement (see Rollback). Empty output
-means the system is NOT paused:
-
-```bash
-# Sets SYSTEM_STATE_TABLE if it is empty, so this block runs on its own.
-SYSTEM_STATE_TABLE="${SYSTEM_STATE_TABLE:-$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
-  --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)}"
-
-aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
-  --key '{"pk":{"S":"content-pause"}}' --consistent-read --query 'Item.engaged.BOOL'
-```
-
-**Confirm that the pause took effect.** While the pause is set, `/query` returns **HTTP 503
-`content/paused`** on every request. We check for that code. If we check for the wrong one during an
-incident, we wrongly decide that a working control has failed. The table shows the code, title and text of each state that a user can see.
-
-| What is on | HTTP | `kind` | UI title | Text the user reads |
-|---|---|---|---|---|
-| Content pause | 503 | `content/paused` | Paused for a content fix | Ask the docs is paused while a page is removed. Please try again later. |
-| Spend stop | 429 | `cost/spend-stop` | Paused: spending limit | Ask the docs has reached its spending limit and is not answering right now. |
-| Daily question cap reached | 429 | `cost/over-cap` | Daily limit reached | Ask the docs has reached its daily question limit. It resets tomorrow. |
-| Shared-secret refusal (mode `secret-header`) | 403 | `request/forbidden` | Access refused | Ask the docs refused this request. If you use Backstage, sign in again. |
-| Busy: a Backstage limit or the stage throttle (not an Owner control) | 429 (Backstage: 503 after a second gateway 500) | `request/rate-limited` | Ask the docs is busy | Ask the docs is busy. Try again in a few seconds. |
-| An ageing last complete sync (not a control) | 200 | none | The answer, with `index.stale: true` | The answer |
-
-The pause deliberately does not use the 429 code of the Daily question cap. A grounding Refusal reads "I couldn't find an answer to this in the docs." A judged non-answer shows the model's own reply, counted as refused.
-The [failure modes error overview](system/failure-modes.md#error-overview) lists every error and title.
-
-Where it lives: the titles are in `errorTitle` (`frontend/packages/backstage-plugin-rag/src/chat/types.ts`). The texts are in `messageForError` (`src/modules/serving/handler.ts`) and, for `request/forbidden`, in `ragErrorMessage` (`frontend/packages/backstage-plugin-rag/src/chat/errors.ts`).
-The refusal text is `REFUSAL_TEXT`, and the counting of a judged non-answer is decision D-294.
-
-> **A second removal does NOT inherit the verification of the first one.**
-> The `pause` command clears `resumedAt`, `resumedBy`, `resumeVerification`, `s3Verified`
-> and `semanticVerified` from the item. Every time, re-check S3 and
-> the hybrid search (the flag keeps its name, `--semantic-verified`), and supply a fresh `--verification-reference`.
-> Retrieval verification while paused remains unresolved as described above; keep the pause set until that check is supported and complete.
+The removal procedure still needs a live drill in the destination account for each source.
 
 ### Withdrawn content that a sync does not remove
 
@@ -402,7 +324,7 @@ The refusal text is `REFUSAL_TEXT`, and the counting of a judged non-answer is d
 - **A project or space becomes private, archived or unreadable to the token.** The importer marks it unreadable and keeps its
   documents, which every employee can read. An alarm names it, and a log line gives the reason.
   A reason with HTTP 401, 403 or 404 can be an access revocation. We ask the content owner the same day.
-  If the project or space is not readable by all employees, follow the urgent removal procedure above. Keep the pause set and report the unsupported case if it is the final project or space of that source.
+  If the project or space is not readable by all employees, follow the urgent removal procedure above. Report the unsupported case to the Developer if it is the final project or space of that source.
   For a supported removal, the next import's cleanup deletes its documents, metadata files and state file (cleanup by prefix), and the next ingestion job removes its vectors.
   When the text must go before that, we use the urgent page removal procedure first.
 - **A removal marker deletes the S3 object, but the vectors stay** until a Knowledge Base ingestion job ends `COMPLETE`.
@@ -631,7 +553,7 @@ aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string fi
 
   **Diagnosing a 👎 report.** A 👎 report is negative feedback from a user. The audit record carries
   `sourceIp`, `queryText`, `outcome`, `status`, `traceId` and `errorDetail`. (`errorDetail`
-  holds the AWS message or the pause reason, which the response deliberately withholds.) For an
+  holds the internal failure message, which the response deliberately withholds.) For an
   answer, the record also carries `citedUris` and `contextUsagePercent`. `citedUris` are page URLs
   (the S3 URI only when a page has no `url`); match a cited page to the retrieved sources by
   `retrievedSources[].key`, not by comparing strings with `citedUris`. These 2 fields let you
@@ -671,6 +593,8 @@ aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string fi
       The reader sees no message (failure mode Q7.14).
     - `sessionSaveFailed: true` means the answer was served, but the turn was not saved. The next follow-up
       lacks it (Converse path, failure mode Q7.17).
+
+  **The index status read.** `indexReadError` holds the raw failure message when the status table could not be read. The answer continues with an unknown index age.
 
   **The retriever.** `hybridFallback: true` on a Converse-path record means the full-text field was not ready, so the search ran vector-only (failure
   mode Q7.15). Many records with it after a deploy mean the field is still building.
@@ -714,13 +638,10 @@ any failed step for each item. The drill does not promise any response time or o
 3. Confirm that the `user:project$rag-system` filter appears on both deployed budgets (monthly and
    daily). Use Billing or Cost Explorer data to show that the spend of the target account is
    attributed to that tag.
-4. Set the Content pause. Then run the documented recovery exercise on a disposable test source that
+4. Set the Spend stop. Then run the documented recovery exercise on a disposable test source that
    is configured for import (a canary). First, save a snapshot of the sync state and the documents. Then test
-   the restore and the re-index. Then verify S3 and the hybrid search before you
-   resume. `RETAIN` is not a backup or a restore procedure.
-5. Test the Budget watcher and the Content pause separately. Record what each one cannot do.
-   Neither cancels work that the system has already accepted. Neither retracts an answer that was
-   already delivered. Neither stops ingestion.
+   the restore and the re-index. Then verify S3, clear the Spend stop and ask a verification question in a new conversation. `RETAIN` is not a backup or a restore procedure.
+5. Test the Budget watcher and the Spend stop. The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion.
 
 We keep access closed if we cannot show proof for any drill item. The production configuration
 deliberately rejects the checked-in recipient `replace-me@example.invalid` before review or deploy.
@@ -891,7 +812,7 @@ the Knowledge Base embeds its documents again, which costs embeddings. The state
 is `ingestion-state/<source>/<URL-encoded scope>.json` (`ingestion/aws/state-store.ts`), and the documents sit under
 `gitlab/<project>/` or `confluence/<space>/`.
 
-1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console). Do not use the Content pause: it blocks every answer.
+1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until the source is drained: no ImportSource or IndexSource run is open for it, and no `lock#<source>` item exists.
 3. Delete the scope's objects under its prefix, then its state file (the commands below).
 4. Resume the schedule. Start ImportSource for the source once and watch it to the end.
@@ -1007,8 +928,8 @@ roll back with a revert commit:
 
 - **API URL change.** No old endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.
 - **Corpus and ingestion state.** The next sync brings the S3 objects and the sync state
-  forward to the correct state. If we doubt the integrity of the corpus, we set the Content pause
-  first (it blocks every answer, see above). Then we investigate, and answering stays closed until we resume it
+  forward to the correct state. If we doubt the integrity of the corpus, we set the Spend stop
+  first (it blocks every answer, see above). Then we investigate, and answering stays closed until we clear the Spend stop
   on purpose. We test the snapshot and rebuild procedure that we really plan to rely on.
 - **How to recover each table.** Production uses point-in-time recovery (PITR: a
   continuous DynamoDB backup that restores a new table to an earlier moment) for `FeedbackTable`
@@ -1016,27 +937,17 @@ roll back with a revert commit:
 
   | Table | If you lost it |
   | --- | --- |
-  | SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Content pause, the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. **See the warning below.** |
+  | SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. **See the warning below.** |
   | `FeedbackTable` | PITR restores verdicts that still exist within its 35-day window. Raw verdicts carry a 30-day TTL by design, so nothing older exists to restore. |
   | `ConversationTable` | Open conversations restart. Each item expires 24 h after its last turn anyway. |
 
   For production, stop and report. Do not delete state files or stacks without an approved recovery plan.
 
-- **WARNING - replacing SystemStateTable silently DISENGAGES both latched controls.** Each of the
-  2 safety latches is a single row in that table. Both treat a missing row as "not engaged":
+- **WARNING - replacing SystemStateTable silently disengages the Spend stop.** The Spend stop is 1 row in that table. A missing row means that `/query` spend is allowed. A malformed row blocks answering.
 
-  | Latch | Row | Absent means |
-  | --- | --- | --- |
-  | Content pause | SystemStateTable, `pk='content-pause'` | answering allowed |
-  | Spend stop | SystemStateTable, `pk='spend-stop'` | `/query` spend allowed |
+  A fresh deploy has never written that row. A missing row after a rebuild is dangerous because nothing reports an error. The cause is usually a `cdk diff` that shows a replacement. `RETAIN` keeps the old table and gives us a new empty one. A new sync writes only last complete syncs and does not restore the Spend stop.
 
-  This default is correct. A fresh deploy has never written either row, and both latches
-  block on a malformed row. It is also why a missing row after a REBUILD is
-  dangerous, because nothing reports an error. The cause is usually a `cdk diff` that shows a
-  **replacement**, not a manual delete. `RETAIN` keeps the old table and gives us a new empty one.
-  A new sync writes only last complete syncs and restores neither latch.
-  **Before any deploy that replaces this table, check whether each latch is engaged.
-  After the deploy, engage it again and confirm that it reads back.**
+  **Before any deploy that replaces this table, check whether the Spend stop is engaged. After the deploy, engage it again and confirm that it reads back.** The row is SystemStateTable, `pk='spend-stop'`.
 
 ## Known operational caveats
 - **A metadata file that is too large is excluded before it reaches Bedrock.** The alarms
@@ -1064,7 +975,7 @@ roll back with a revert commit:
   The Owner must authorize deletion. Stop if the contents or recovery plan are unknown.
   **Production sequence:**
 
-    1. Pause answering (urgent page removal, above).
+    1. Set the Spend stop (above).
     2. Disable termination protection on the stack.
     3. Delete the vector index as above.
     4. Run `cdk destroy`.
@@ -1073,7 +984,7 @@ roll back with a revert commit:
        retained resource whose name the fresh deploy needs.
     6. Deploy.
     7. Run one full sync.
-    8. Verify, then resume.
+    8. Verify the stored objects, clear the Spend stop and ask a verification question.
 
   The system keeps retained data *on purpose*. Deleting it is a deliberate act that needs its own
   proof, so we do not rush it. This procedure is a maintenance window **and** a manual cleanup.
@@ -1272,16 +1183,6 @@ q '{"text":"How do I request annual leave?"}'      # 200, index.stale true
 ```
 
 Restore: put the item from `last-sync-backup.json` back, or let the next good sync overwrite it.
-
-**R8. A Content pause.**
-
-```bash
-pnpm run content-pause pause --table "$STATE" --by probe --reason "failure-mode probe"
-q '{"text":"How do I request annual leave?"}'      # 503, kind content/paused
-```
-
-Restore: `pnpm run content-pause resume` with the 2 verified flags and a reference
-(`scripts/content-pause.ts` usage text).
 
 **R9. API entry probes.**
 

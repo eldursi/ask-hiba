@@ -62,8 +62,8 @@ export interface AnswerBody extends ResponseDiagnostics {
 export interface ErrorBody extends ResponseDiagnostics {
   readonly error: string;
   readonly kind: AppError['kind'];
-  // Present whenever the freshness check read the index (the Content pause included); absent when
-  // that read failed, the run timed out, or the request was refused at the edge.
+  // Present after the index read, including unknown age on a failed read; absent when
+  // the run timed out, threw, or the request was refused at the edge.
   readonly index?: IndexStatus;
 }
 
@@ -89,9 +89,6 @@ function statusForError(error: AppError): number {
     case 'cost/over-cap':
     case 'cost/spend-stop':
       return 429;
-    case 'content/paused':
-    case 'freshness/backend-unavailable':
-      return 503; // Content pause (or its state cannot be read): retry after the Owner resumes
     case 'retrieval/timeout':
       return 504;
     case 'retrieval/invalid-query': // our query-shaping/backend-contract bug, NOT a caller error
@@ -108,7 +105,7 @@ function statusForError(error: AppError): number {
 }
 
 // The caller-facing sentence for a typed domain error. It never echoes `reason` or
-// `message`: those hold the Owner's free-text pause reason and raw AWS messages (account id,
+// `message`: those hold internal reasons and raw AWS messages (account id,
 // role ARN, KB id). The boundary that owes the caller a safe string is this one, not the frontend.
 // Exhaustive like `statusForError`; `auditDetailForError` keeps the detail for the audit record.
 function messageForError(error: AppError): string {
@@ -119,11 +116,6 @@ function messageForError(error: AppError): string {
     case 'cost/spend-stop':
       return 'Ask the docs has reached its spending limit and is not answering right now.';
 
-    // Deliberately NOT the Owner's reason. "Please try again later" is all a User can act
-    // on, and the reason itself is often the sensitive part (see the header comment).
-    case 'content/paused':
-      return 'Ask the docs is paused while a page is removed. Please try again later.';
-
     // Our problem, not theirs: say so, and say it is being seen.
     case 'retrieval/timeout':
       return 'The search took too long and was stopped. Please try again.';
@@ -132,7 +124,6 @@ function messageForError(error: AppError): string {
     case 'retrieval/permanent':
     case 'retrieval/backend-unavailable':
     case 'cost/backend-unavailable':
-    case 'freshness/backend-unavailable':
     case 'grounding/backend-unavailable':
     case 'audit/backend-unavailable':
     case 'serving/unexpected':
@@ -144,7 +135,7 @@ function messageForError(error: AppError): string {
   }
 }
 
-// Keep the pause reason or error message in the audit record. Do not include it in the response.
+// Keep the internal reason or error message in the audit record. Do not include it in the response.
 function auditDetailForError(error: AppError): string {
   if ('reason' in error) return error.reason;
   if ('message' in error) return error.message;
@@ -247,7 +238,7 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     status: result.ok ? 200 : statusForError(result.error),
     errorKind: result.ok ? undefined : result.error.kind,
     // The internal string the response does not carry. Kept here so an Owner keeps the AWS
-    // failure message / pause reason that `messageForError` deliberately withholds.
+    // failure message that `messageForError` deliberately withholds.
     errorDetail: result.ok ? undefined : auditDetailForError(result.error),
     traceId, // correlate the user-facing response with the audit record
     steps: answer?.steps, // the Draft's steps, then a refusal's reason or a judge outage that let the request continue unchecked
@@ -264,6 +255,7 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     sessionOwnerMismatch: served.sessionOwnerMismatch ? true : undefined,
     hybridFallback: outcome.retrieval?.vectorOnly,
     sessionSaveFailed: outcome.sessionSaveFailed,
+    indexReadError: outcome.indexReadError,
   };
 }
 

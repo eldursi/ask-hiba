@@ -37,7 +37,7 @@ Each source has its own importer, and a second machine then indexes what the imp
 - 2 Standard Step Functions machines run the sync. ImportSource (1 execution per source) drives the importers, then IndexSource indexes.
 - A SHA check compares content hashes and skips unchanged documents, so they are never re-embedded.
 - The sync deletes a removed document and its metadata file from S3 (a removal marker). Its old vectors can remain until a successful indexing job. For urgent removal, use the
-  [Content pause procedure](RUNBOOK.md#content-pause-blocks-every-answer).
+  [urgent removal procedure](RUNBOOK.md#withdrawn-content).
 - Each run reads changes only. GitLab compares commit SHAs and Confluence compares page versions.
 
 ```mermaid

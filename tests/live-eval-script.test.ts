@@ -1,5 +1,5 @@
 // The live eval runner against a stub /query API. A 403, 429 or 503 must read as an access,
-// budget or pause result, never as an answer-quality result, and a missing RAG_BASE_URL prints usage.
+// budget or service result, never as an answer-quality result, and a missing RAG_BASE_URL prints usage.
 import { describe, it, expect } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
@@ -138,12 +138,12 @@ describe('live eval: an outage is not an answer-quality result', () => {
     );
   });
 
-  it('names a 503 as the Content pause', async () => {
+  it('names a 503 as service unavailable', async () => {
     await withStub(
       () => ({ status: 503 }),
       async (baseUrl) => {
         const { out } = await runEval(baseUrl);
-        expect(out).toContain('PAUSED');
+        expect(out).toContain('service unavailable');
       },
     );
   });
@@ -299,7 +299,7 @@ describe('shared helpers', () => {
 
   it('diagnose treats every 5xx other than 503 as a backend failure, and says nothing for a 2xx or 400', () => {
     for (const status of [500, 502, 504]) expect(diagnose(status)).toContain('backend failure');
-    expect(diagnose(503)).toContain('PAUSED');
+    expect(diagnose(503)).toContain('service unavailable');
     expect(diagnose(200)).toBe('');
     expect(diagnose(400)).toBe('');
   });

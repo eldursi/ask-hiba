@@ -26,9 +26,6 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['infra/constructs/s3-vectors-kb-construct.ts', '= 1024;'],
   ['src/implementations/s3vectors/hybrid-retrieval.ts', "TEXT_KEY = 'AMAZON_BEDROCK_TEXT'"],
   ['src/implementations/s3vectors/hybrid-retrieval.ts', 'EMBEDDING_DIMENSIONS = 1024;'],
-  // The pause key: home CONTENT_PAUSE_KEY in contracts/runtime-constants.ts
-  ['scripts/content-pause.ts', "'content-pause' }"],
-  ['src/implementations/dynamo/dynamo-freshness-check.ts', "'content-pause'"],
   // The Rerank Region: home RERANK_REGION in contracts/runtime-constants.ts
   ['infra/deployment-config.ts', "'eu-central-1'"],
   ['src/implementations/bedrock/client.ts', "'eu-central-1'"],
@@ -75,10 +72,6 @@ describe('1 home per constant', () => {
     expect([GITLAB_PREFIX, CONFLUENCE_PREFIX, STATE_ROOT]).toEqual(['gitlab/', 'confluence/', 'ingestion-state/']);
     expect([ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE]).toEqual(['allowed-projects.json', 'allowed-spaces.json']);
     expect(Object.entries(INGESTION_ENV).filter(([key, value]) => key !== value)).toEqual([]);
-  });
-
-  it('contracts/runtime-constants.ts names the Content pause key once', () => {
-    expect(source('contracts/runtime-constants.ts').match(/'content-pause'/g)).toHaveLength(1);
   });
 
   it('compose.ts builds 1 Bedrock runtime client and reads the shared retrieval settings once', () => {

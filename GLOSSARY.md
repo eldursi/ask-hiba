@@ -115,7 +115,7 @@ _Avoid_: etag (the ETag is the S3 object's own value), revision number
 
 **Removal marker**:
 The name for the deletion of a document's S3 object and metadata file by the scope run, when the Source no longer lists the document. No marker object exists. Old indexed passages can still appear in answers until a Knowledge Base ingestion job of that source ends `COMPLETE`.
-For urgent removal, use the Content pause procedure in `docs/RUNBOOK.md`.
+For urgent removal, use the withdrawal procedure in `docs/RUNBOOK.md`.
 _Avoid_: tombstone, soft delete, deletion flag
 
 **Held-back document**:
@@ -268,10 +268,6 @@ _Avoid_: kill switch, emergency stop, circuit breaker
 **Budget watcher**:
 The automatic check that sets the Spend stop when the monthly budget is used up.
 _Avoid_: circuit breaker, breaker
-
-**Content pause**:
-A stop that a person sets so that the system answers no Question while a page must disappear at once.
-_Avoid_: urgent withdrawal pause, operator pause, freshness pause, freshness gate
 
 ### Cost and evaluation
 

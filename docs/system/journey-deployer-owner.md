@@ -14,7 +14,7 @@ This page explains who decides, who deploys, and what must happen next.
 
 The Owner chooses each GitLab project or Confluence space. Every employee must already be able to read it.
 
-After the Owner has chosen, the Deployer adds the source to the production settings file. To remove a project or space, the Deployer removes it from the same file and deploys the change. While the source keeps at least 1 other project or space, the next sync marks the removed one's documents for removal, and a successful Knowledge Base ingestion job removes their vectors. When the Deployer removes the last project or space of a source, the deployment has no sync steps for that source, so no sync marks its documents for removal. For urgent removal, follow the [Content pause procedure](../RUNBOOK.md#content-pause-blocks-every-answer).
+After the Owner has chosen, the Deployer adds the source to the production settings file. To remove a project or space, the Deployer removes it from the same file and deploys the change. While the source keeps at least 1 other project or space, the next sync marks the removed one's documents for removal, and a successful Knowledge Base ingestion job removes their vectors. When the Deployer removes the last project or space of a source, the deployment has no sync steps for that source, so no sync marks its documents for removal. For urgent removal, follow the [urgent removal procedure](../RUNBOOK.md#withdrawn-content).
 
 The Owner also sets the daily question cap, the monthly budget and the model, and the Deployer records these values in the same file.
 

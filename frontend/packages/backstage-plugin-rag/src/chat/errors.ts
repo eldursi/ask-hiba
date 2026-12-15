@@ -49,7 +49,7 @@ export const RAG_CANCEL_ABORT_REASON = 'rag:cancelled';
  *
  * Everything else is passed through untouched. That is safe only because `/query` sanitises its
  * own error strings: `messageForError` in `src/modules/serving/handler.ts` returns caller-facing
- * copy and keeps internal detail (pause reason, raw AWS SDK message) in the audit record. The
+ * copy and keeps internal detail (internal reason, raw AWS SDK message) in the audit record. The
  * invariant lives at the serving boundary and is pinned by `handler.test.ts` ("does not leak
  * internal detail to the caller").
  */

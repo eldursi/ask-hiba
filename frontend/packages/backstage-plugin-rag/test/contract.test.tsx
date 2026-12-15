@@ -48,7 +48,7 @@ describe('query response contract (plugin half)', () => {
   });
 
   it('the error kinds the widget words for cap and pause exist in the contract', () => {
-    expect(contract.errorKinds).toEqual(expect.arrayContaining(['cost/over-cap', 'content/paused']));
+    expect(contract.errorKinds).toEqual(expect.arrayContaining(['cost/over-cap', 'cost/spend-stop']));
   });
 
   it('draws the citation and the index line from a contract-shaped response', async () => {

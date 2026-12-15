@@ -10,7 +10,7 @@
     "`errorKinds` is everything /query can put in `body.kind`: the AppError kinds the Router produces, plus the request/* kinds the edge and API Gateway emit before a request reaches it. `request/rate-limited` means \"busy, try again in a few seconds\": the API Gateway stage throttle (`GATEWAY_ERROR_KINDS` in infra/constructs/query-api-construct.ts) and the Backstage backend plugin limits emit it, and the client maps a 429, 502, 503 or 504 without an `error` field to it.",
     "`feedbackCategories` is the wire keys of the optional `category` on POST /feedback. It is allowed only with verdict `down`; the API answers 400 for any other value, or for a category on verdict `up`. The UI maps each key to its label: \"Not factually correct\", \"Outdated\", \"Missing source\", \"Other\".",
     "`guardrailBlockText` is the exact `answer` text of a refusal that a guardrail block produced (`GUARDRAIL_BLOCK_TEXT` in src/modules/answering/answer-policy.ts). The response has no \"blocked\" field, so the client shows the title \"Outside what I can answer\" when the answer equals this text, and the normal refusal title otherwise. Both sides pin it: tests/architecture/query-response-contract.architecture.test.ts and frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts.",
-    "`indexFields` is the shape of `index`, carried on every answer and Refusal, and on an error body whenever the freshness check read the index: `updatedAt` is the oldest Last complete sync capture time (ISO 8601) or null when a source has never synced; `stale` is true when updatedAt is null or older than `indexWarnAfterHours` (default 48); `partial` is true when any source recorded content it could not update. A stale index answers; only the Content pause blocks (`content/paused`, 503)."
+    "`indexFields` is the shape of `index`, carried on every answer and Refusal, and on an error body whenever the freshness check read the index: `updatedAt` is the oldest Last complete sync capture time (ISO 8601) or null when a source has no readable last complete sync; `stale` is true when updatedAt is null or older than `indexWarnAfterHours` (default 48); `partial` is true when any source recorded content it could not update. A stale or unreadable index answers. A failed status read reports updatedAt null, stale true and partial false."
   ],
   "indexFields": [
     "updatedAt",
@@ -32,8 +32,6 @@
     "cost/over-cap",
     "cost/spend-stop",
     "cost/backend-unavailable",
-    "content/paused",
-    "freshness/backend-unavailable",
     "grounding/backend-unavailable",
     "audit/backend-unavailable",
     "serving/unexpected",

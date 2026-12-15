@@ -37,8 +37,7 @@ Rules: see the root AGENTS.md.
   - `deploy-production.ts` - `validate`, `review`, `deploy` (deploy runs in GitLab CI only).
   - `grounding-guardrail-check.ts` - the read-back of the published grounding guardrail that `deploy-production.ts` runs.
   - `quick-check.mjs` - 7-check quick check of a deployed API (`pnpm run quick-check`).
-  - `try-it.sh` - 9-stage manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`README-try-it.md`).
-  - `content-pause.ts` - Content pause and resume (`pnpm run content-pause`).
+  - `try-it.sh` - 8-stage manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`README-try-it.md`).
   - `lint-mermaid.mjs` - Mermaid lint in `pnpm run check`. `vendor-fonts.mjs` - downloads the docs fonts.
   - `block-non-dev-deploy.sh` - Claude Code hook that blocks deploy commands other than `deploy-dev.sh`.
 - `../deployment/production.json` - the reviewed production context. It holds no secrets.

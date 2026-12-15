@@ -157,10 +157,8 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 - Spend stop: tone `paused` (`cost/spend-stop`, HTTP 429). Title: "Paused: spending limit". It stays on until an Owner resets it.
 - Message: the API's sentence, shown as sent.
 
-### 3.8 Content pause
+### 3.8 Service busy
 
-- Driven by: `toErrorView(error)`, tone `paused` (`content/paused`, HTTP 503; also `freshness/backend-unavailable`).
-- Title: "Paused for a content fix" (`content/paused`) or "Answering is paused" (`freshness/backend-unavailable`). Message: the API's sentence.
 - Busy: kind `request/rate-limited` has tone `paused` too, but the title "Ask the docs is busy". It comes from
   a limit of the backend plugin (429 with `Retry-After: 5`), a second gateway 500 (503), the API
   Gateway stage throttle (429), or any 429, 502, 503 or 504 whose JSON body has no `error` field. Message: the

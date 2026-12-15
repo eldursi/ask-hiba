@@ -2,8 +2,8 @@
 # try-it.sh: try the deployed rag-system in the dev AWS account, step by step.
 # Dev account only: do not point it at production.
 # Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]
-#   --yes  do not wait for Enter, use the suggested questions, and skip the 2 optional steps.
-# Read-only, except stage 8 (Content pause) and stage 9 (start a sync), both behind a y/N question.
+#   --yes  do not wait for Enter, use the suggested questions, and skip the optional sync step.
+# Stage 8 starts a sync behind a y/N question. Stage 6 writes feedback.
 # Plain-words guide: scripts/README-try-it.md.
 
 set -euo pipefail
@@ -15,7 +15,7 @@ else
   BOLD=""; DIM=""; RESET=""; BLUE=""; GREEN=""; YELLOW=""
 fi
 
-TOTAL_STAGES=9
+TOTAL_STAGES=8
 _STAGE_INDEX=0
 
 # _clear wipes the terminal so only the current step is on screen. No-op when
@@ -56,8 +56,6 @@ YES=0
 QUESTIONS=0
 RESULTS=()
 API_URL=""
-PAUSE_TABLE=""
-PAUSE_SET=0
 
 # pause "msg" waits for Enter. confirm "question" is a y/N gate that succeeds on yes.
 # --yes: no waiting, and every y/N question answers No (the optional steps write to AWS).
@@ -75,17 +73,7 @@ pass() { printf '  %sPASS%s %s\n' "$GREEN$BOLD" "$RESET" "$2"; record "$1" PASS 
 fail() { printf '  %sFAIL%s %s\n' "$YELLOW$BOLD" "$RESET" "$2"; record "$1" FAIL "$2"; }
 skip() { printf '  %sSKIP%s %s\n' "$DIM$BOLD" "$RESET" "$2"; record "$1" SKIP "$2"; }
 
-# If the run stops while the test pause is set, lift it, so dev is never left paused by this script.
-cleanup() {
-  if (( PAUSE_SET )); then
-    warn "the script stopped while the test pause was set: lifting it now"
-    (cd "$REPO_ROOT" && pnpm run --silent content-pause resume --table "$PAUSE_TABLE" --by "${USER:-try-it}" \
-      --s3-verified --semantic-verified \
-      --verification-reference "$RUN_ID test pause, no removal") || warn "could not lift the pause: run the resume command in docs/RUNBOOK.md"
-  fi
-  rm -rf "$WORK_DIR"
-}
-trap cleanup EXIT
+trap 'rm -rf "$WORK_DIR"' EXIT
 
 # post_query TEXT NAME: POST /query, body to $WORK_DIR/NAME.json, status to HTTP. Counts 1 question.
 post_query() {
@@ -186,7 +174,7 @@ _clear
 printf '\n%s%s  Try the rag-system in dev%s\n' "$BOLD" "$BLUE" "$RESET"
 printf '%s  %s stages. Each stage says what it does, runs it and says PASS or FAIL.%s\n' "$DIM" "$TOTAL_STAGES" "$RESET"
 note "Stages 1-7 only read, except that each question uses 1 of the daily questions."
-note "Stages 8 and 9 change dev, so they ask first. Stop at any time with Ctrl-C."
+note "Stage 8 starts a sync in dev, so it asks first. Stop at any time with Ctrl-C."
 printf '\n'
 pause "Press Enter to start."
 
@@ -388,47 +376,6 @@ fi
 pause
 
 # ── 8 ───────────────────────────────────────────────────────────────────────
-stage "Optional: the Content pause"
-say "This step sets the Content pause, checks that a question gets 503, then lifts it."
-note "While the pause is set, nobody in dev gets answers. It lasts about 1 minute."
-note "Commands: 'pnpm run content-pause pause' and 'resume', from docs/RUNBOOK.md."
-PAUSE_TABLE="$(stack_resource "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable 2>/dev/null || true)"
-ENGAGED="$(aws dynamodb get-item --region "$REGION" --table-name "$PAUSE_TABLE" --key '{"pk":{"S":"content-pause"}}' \
-  --consistent-read --query 'Item.engaged.BOOL' --output text 2>/dev/null || true)"
-if ! confirm "Set the pause in dev now?"; then
-  skip "Content pause" "not chosen"
-elif [[ "$ENGAGED" == True ]]; then
-  skip "Content pause" "a pause is already set by someone else; left untouched"
-elif [[ ! -d "$REPO_ROOT/node_modules" ]] || ! command -v pnpm >/dev/null 2>&1; then
-  skip "Content pause" "run 'pnpm install --frozen-lockfile' first (the pause command needs it)"
-else
-  PAUSE_OK=1
-  say "setting the pause on $PAUSE_TABLE ..."
-  PAUSE_SET=1
-  (cd "$REPO_ROOT" && pnpm run --silent content-pause pause --table "$PAUSE_TABLE" --by "${USER:-try-it}" \
-    --reason "$RUN_ID test of the pause from scripts/try-it.sh") | sed 's/^/  /' || PAUSE_OK=0
-  post_query "$OUT_OF_CORPUS_QUESTION" q8a
-  KIND="$(field "$WORK_DIR/q8a.json" kind)"
-  say "while paused: HTTP $HTTP, kind $KIND"
-  [[ "$HTTP" == 503 && "$KIND" == content/paused ]] || PAUSE_OK=0
-  say "lifting the pause ..."
-  (cd "$REPO_ROOT" && pnpm run --silent content-pause resume --table "$PAUSE_TABLE" --by "${USER:-try-it}" \
-    --s3-verified --semantic-verified \
-    --verification-reference "$RUN_ID test pause, no removal") | sed 's/^/  /' && PAUSE_SET=0
-  post_query "$OUT_OF_CORPUS_QUESTION" q8b
-  say "after the pause: HTTP $HTTP"
-  [[ "$HTTP" == 200 ]] || PAUSE_OK=0
-  if (( PAUSE_SET )); then
-    fail "Content pause" "could not lift the pause: run the resume command in docs/RUNBOOK.md now"
-  elif (( PAUSE_OK )); then
-    pass "Content pause" "503 content/paused while paused, 200 after"
-  else
-    fail "Content pause" "expected 503 content/paused then 200 (see the lines above)"
-  fi
-fi
-pause
-
-# ── 9 ───────────────────────────────────────────────────────────────────────
 stage "Optional: run 1 sync"
 say "This step starts the sync (the job that copies the docs into the index) and follows it for 3 minutes."
 say "It starts ImportSource for GitLab. A finished import sends an index request to SQS, which starts IndexSource to index that source."

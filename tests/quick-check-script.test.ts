@@ -107,7 +107,7 @@ describe('quick check script: a failure says whose fault it is', () => {
   // these wrong costs an hour of looking at the wrong logs.
   const cases: ReadonlyArray<[number, RegExp]> = [
     [429, /DAILY CAP is exhausted/],
-    [503, /answering is PAUSED/i],
+    [503, /service unavailable/i],
     [403, /API refused the request/],
   ];
   for (const [status, expected] of cases) {

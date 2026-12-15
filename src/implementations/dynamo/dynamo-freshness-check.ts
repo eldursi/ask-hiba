@@ -1,13 +1,8 @@
-// DynamoFreshnessCheck: the Content pause (a hard stop: the request is refused when it cannot be proven off) and the index age. The
-// ingestion engine writes a last complete sync only after that source's data-source job completes.
-// Only the pause blocks; a stale, unknown or unreadable last complete sync answers and reports itself in
-// `index`.
+// DynamoFreshnessCheck reads the last complete sync of each source and reports index age.
 import { BatchGetCommand } from '@aws-sdk/lib-dynamodb';
-import { err, ok, type Result } from '../../core/result/result.js';
-import { errorMessage, type FreshnessError } from '../../core/errors/errors.js';
-import type { FreshnessAdmission, FreshnessCheck, IndexStatus } from '../../modules/interfaces/freshness-check.js';
+import { errorMessage } from '../../core/errors/errors.js';
+import type { IndexRead, FreshnessCheck, IndexStatus } from '../../modules/interfaces/freshness-check.js';
 import type { AwsSendClient } from '../aws-send-client.js';
-import { CONTENT_PAUSE_KEY } from '../../../contracts/runtime-constants.js';
 
 export interface DynamoFreshnessCheckConfig {
   readonly tableName: string;
@@ -38,18 +33,20 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
     this.sources = [...new Set(config.requiredSources)];
   }
 
-  async authorizeAnswering(): Promise<Result<FreshnessAdmission, FreshnessError>> {
-    const keys = [{ pk: CONTENT_PAUSE_KEY }, ...this.sources.map((source) => ({ pk: `source#${source}` }))];
+  async readIndex(): Promise<IndexRead> {
+    const unknown = { updatedAt: null, stale: true, partial: false };
+    if (this.sources.length === 0) return { index: unknown };
+    const keys = this.sources.map((source) => ({ pk: `source#${source}` }));
     try {
       const response = (await this.client.send(new BatchGetCommand({
-        // Strongly consistent: a committed pause must be visible to the very next request.
+        // Read the latest committed source records.
         RequestItems: { [this.config.tableName]: { Keys: keys, ConsistentRead: true } },
       }))) as {
         Responses?: Record<string, FreshnessItem[]>;
         UnprocessedKeys?: Record<string, { Keys?: unknown[] }>;
       };
       if (response.UnprocessedKeys?.[this.config.tableName]?.Keys?.length) {
-        return err({ kind: 'freshness/backend-unavailable', message: 'DynamoDB returned unprocessed freshness items' });
+        return { index: unknown, readError: 'DynamoDB returned unprocessed freshness items' };
       }
       const items = response.Responses?.[this.config.tableName] ?? [];
       const byKey = new Map<string, FreshnessItem>();
@@ -58,21 +55,9 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
         if (typeof key === 'string') byKey.set(key, item);
       }
 
-      const index = this.indexStatus(byKey);
-      // An invalid pause record cannot prove the pause is off, so it blocks too.
-      const pause = byKey.get(CONTENT_PAUSE_KEY);
-      if (pause && typeof pause.engaged !== 'boolean') {
-        return ok({ decision: 'blocked', index, reason: 'Content pause item has an invalid state' });
-      }
-      if (pause?.engaged === true) {
-        const reason = typeof pause.reason === 'string' && pause.reason.trim()
-          ? pause.reason
-          : 'a page is being removed';
-        return ok({ decision: 'blocked', index, reason: `answering is paused: ${reason}` });
-      }
-      return ok({ decision: 'available', index });
+      return { index: this.indexStatus(byKey) };
     } catch (cause) {
-      return err({ kind: 'freshness/backend-unavailable', message: errorMessage(cause) });
+      return { index: unknown, readError: errorMessage(cause) };
     }
   }
 

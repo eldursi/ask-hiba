@@ -114,7 +114,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 | Logical ID | Stack / file | Purpose |
 |---|---|---|
-| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `content-pause`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-three-dynamodb-tables.md)) |
+| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-three-dynamodb-tables.md)) |
 | `FeedbackTable` | `RagRetrievalStack` only | One item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. An item can hold an optional `category` on a thumbs-down. `ttl` expires it ([retention](data-flow-inventory.md), `src/implementations/dynamo/dynamo-feedback.ts`). A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify` |
 | `ConversationTable` | `RagRetrievalStack` only | Follow-ups: 1 item per session (`sessionId`), the last 6 turns (setting `conversationWindowTurns`), with a `ttl` ([retention](data-flow-inventory.md), `src/implementations/dynamo/dynamo-conversation-store.ts`). The query role has only `GetItem` and `PutItem` on it. No point-in-time recovery |
 
@@ -316,7 +316,7 @@ The stacks use roles and inline policies throughout. The code documents the nota
 - The Knowledge Base service role trust has a condition on the source account and a condition on the Knowledge Base ARN pattern, a guard against the confused deputy problem.
 - `iam:PassRole` has a condition that the role is passed only to `bedrock.amazonaws.com`.
 - S3 grants are per prefix. Each importer gets only its own state files.
-- The query role may read the content pause, the source records and the Spend stop, and may update only the question counters.
+- The query role may read the source records and the Spend stop, and may update only the question counters.
 - The Budget watcher may put only the Spend stop item.
 - The Pipe role has no grant on the system state table, so it cannot touch the Spend stop or the question counter.
 - The query role has `dynamodb:GetItem` and `dynamodb:PutItem` on `ConversationTable` only.
@@ -328,7 +328,7 @@ The stacks use roles and inline policies throughout. The code documents the nota
 | Knowledge Base trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `knowledge-base/*` |
 | Pass role | `iam:PassedToService = bedrock.amazonaws.com` |
 | S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/source-import-construct.ts`) |
-| Query role items | `content-pause`, `source#<source>`, `spend-stop`, `count#*` |
+| Query role items | `source#<source>`, `spend-stop`, `count#*` |
 | Budget watcher item | `spend-stop` |
 | Conversation table | `ConversationTable` |
 

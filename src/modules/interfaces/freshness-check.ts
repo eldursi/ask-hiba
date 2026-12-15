@@ -1,9 +1,4 @@
-// FreshnessCheck: the Content pause and the one reader of the index age. It runs before every
-// answer. Only the pause blocks: a stale, unknown or unreadable Last complete sync answers and reports
-// itself in `index`.
-import type { FreshnessError } from '../../core/errors/errors.js';
-import type { Result } from '../../core/result/result.js';
-
+// FreshnessCheck reads the index age before every answer. An unknown age never blocks.
 // The `index` object in each /query response from the answer path. A runtime field list, so
 // `contracts/query-response.contract.json` can pin it.
 export const INDEX_STATUS_FIELDS = ['updatedAt', 'stale', 'partial'] as const;
@@ -18,11 +13,11 @@ export interface IndexStatus {
   readonly partial: boolean;
 }
 
-export type FreshnessAdmission =
-  | { readonly decision: 'available'; readonly index: IndexStatus }
-  // The Content pause. `reason` is Owner text: the audit record keeps it, the response does not.
-  | { readonly decision: 'blocked'; readonly index: IndexStatus; readonly reason: string };
+export interface IndexRead {
+  readonly index: IndexStatus;
+  readonly readError?: string;
+}
 
 export interface FreshnessCheck {
-  authorizeAnswering(): Promise<Result<FreshnessAdmission, FreshnessError>>;
+  readIndex(): Promise<IndexRead>;
 }

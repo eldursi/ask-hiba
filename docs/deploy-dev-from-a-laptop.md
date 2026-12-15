@@ -139,17 +139,16 @@ Deploying the stacks in another order does not help, because `RagRetrievalStack`
 
 Dev only. In the company account, stop and report (`DEPLOYER.md`, section 6).
 
-1. Check the Spend stop and the Content pause. A replaced SystemStateTable starts without both latches:
+1. Check the Spend stop. A replaced SystemStateTable starts without it:
 
    ```bash
    SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
    aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
-   aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"content-pause"}}'
    ```
 
-   **Worked when:** both commands print nothing (no latch is set). If one prints an engaged item, set that latch again after
-   step 3 ([RUNBOOK.md](RUNBOOK.md), "Spend stop" and "Content pause").
+   **Worked when:** the get-item command prints nothing (no Spend stop is set). If it prints an engaged item, set the Spend stop again after
+   step 3 ([RUNBOOK.md](RUNBOOK.md), "Spend stop").
 
 2. Delete `RagRetrievalStack`. This removes the import. It also deletes the query API, the conversation and feedback
    tables, and the `/rag/audit-retrieval` log group. `RagIngestionStack` keeps the corpus and the Knowledge Base.

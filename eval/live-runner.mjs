@@ -55,7 +55,7 @@ export function diagnose(status, kind) {
     if (kind === 'request/rate-limited') return 'the API stage throttle limited the request (request/rate-limited) - slow down and retry';
     return 'the org-wide DAILY CAP is exhausted, the Spend stop is engaged, or the API stage throttle limited the request';
   }
-  if (status === 503) return 'answering is PAUSED: a Content pause is set, or its state could not be read (content/paused or freshness/backend-unavailable; a stale index still answers)';
+  if (status === 503) return 'service unavailable: try again shortly';
   if (status >= 500) return 'a backend failure - check the query Lambda logs and the traceId';
   return '';
 }
@@ -189,7 +189,7 @@ export async function runLiveEval({
   const document = { version: 1, cases: observations };
   if (inconclusive > 0) {
     log(`\nINCONCLUSIVE: ${inconclusive}/${cases.length} case(s) never produced an answer.`);
-    log('A 403/429/503/timeout is an access, budget, pause or transport result - not answer quality.');
+    log('A 403/429/503/timeout is an access, budget, service or transport result - not answer quality.');
     log(`Scored ${cases.length - inconclusive}/${cases.length}; no overall rate is published for a partial run.`);
     return { exitCode: 2, observations: document };
   }

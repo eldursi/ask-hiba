@@ -26,7 +26,7 @@ We chose the shared secret header because it is the smallest fix that stops anon
 
 In this mode the query Lambda gets a variable that names the mode, a variable that holds the ARN of the secret, a read grant on that secret only, and the AWS Parameters and Secrets Lambda Extension. It reads the value once per cold start.
 
-At the edge of the Lambda, the header check comes first. It runs before the browser origin, the content type, the body parse, the freshness gate and the cost guard. The check compares SHA-256 digests with a constant-time comparison, so timing does not leak the secret.
+At the edge of the Lambda, the header check comes first. It runs before the browser origin, the content type, the body parse, the freshness check and the cost guard. The check compares SHA-256 digests with a constant-time comparison, so timing does not leak the secret.
 
 A request with a missing or wrong header gets 403 `request/forbidden`. On `/query` we audit the rejected request on a best-effort basis, and `/feedback` gets the same check. If the Lambda cannot read the secret, every request fails closed, which means it is refused, and the next request tries the read again.
 

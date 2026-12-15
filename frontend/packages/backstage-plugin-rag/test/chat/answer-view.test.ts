@@ -191,10 +191,6 @@ describe('toErrorView', () => {
     });
   });
 
-  it('a Content pause reads as paused, not as a failure', () => {
-    expect(toErrorView(err('content/paused'))).toMatchObject({ tone: 'paused', title: 'Paused for a content fix' });
-  });
-
   it('client abort kinds get purpose-written copy', () => {
     expect(toErrorView(err('cancelled'))).toEqual({
       tone: 'stopped',
@@ -283,7 +279,7 @@ describe('index view', () => {
   it('carries the index on a refusal and on an error', () => {
     const refusal = toAnswerView(answer({ refused: true, index: index() }), NOW);
     expect(refusal.index?.age).toBe('Docs last refreshed 3 hours ago');
-    const err: RagError = { error: 'Answering is paused.', kind: 'content/paused', index: index({ stale: true }) };
+    const err: RagError = { error: 'Answering is paused.', kind: 'cost/spend-stop', index: index({ stale: true }) };
     expect(toErrorView(err, NOW).index?.warnings).toHaveLength(1);
   });
 

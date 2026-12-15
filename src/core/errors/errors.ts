@@ -17,12 +17,6 @@ export type CostGuardError =
   | { kind: 'cost/spend-stop'; reason: string } // the Spend stop item is engaged
   | { kind: 'cost/backend-unavailable'; message: string };
 
-// The Content pause is the only freshness block; a stale index answers and says so. A failed
-// control read refuses the request, because it cannot prove the pause is off.
-export type FreshnessError =
-  | { kind: 'content/paused'; reason: string }
-  | { kind: 'freshness/backend-unavailable'; message: string };
-
 // A guardrail block is not an error: the grounding interface returns it as `grounded: false`.
 export type GroundingError = { kind: 'grounding/backend-unavailable'; message: string };
 
@@ -55,7 +49,6 @@ export const errorName = (e: unknown): string => (e as { name?: string } | null)
 export type AppError =
   | RetrievalError
   | CostGuardError
-  | FreshnessError
   | GroundingError
   | AuditLogError
   | ServingError;
@@ -70,8 +63,6 @@ export const APP_ERROR_KINDS = [
   'cost/over-cap',
   'cost/spend-stop',
   'cost/backend-unavailable',
-  'content/paused',
-  'freshness/backend-unavailable',
   'grounding/backend-unavailable',
   'audit/backend-unavailable',
   'serving/unexpected',

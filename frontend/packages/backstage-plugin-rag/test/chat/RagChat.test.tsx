@@ -869,7 +869,7 @@ describe('<RagChat> index age', () => {
   });
 
   it('shows the age under a paused error', async () => {
-    await askWith({ error: 'Answering is paused.', kind: 'content/paused', index: index() }, 503);
+    await askWith({ error: 'Answering is paused.', kind: 'cost/spend-stop', index: index() }, 429);
     expect(await screen.findByText('Answering is paused.')).toBeTruthy();
     expect(screen.getByText('Docs last refreshed 3 hours ago')).toBeTruthy();
   });

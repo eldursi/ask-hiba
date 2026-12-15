@@ -91,7 +91,7 @@ flowchart TD
   QL -->|"embedding, Converse,<br/>ApplyGuardrail"| BR["Amazon Bedrock<br/>Rerank only if configured,<br/>in eu-central-1"]
   QL -->|"QueryVectors, hybrid"| VI["S3 Vectors index"]
   QL -->|"reads and writes<br/>the last 6 turns"| CT["Conversation table"]
-  QL -->|"reads pause, source records, Spend stop<br/>updates the daily counter"| RD["SystemStateTable"]
+  QL -->|"reads source records, Spend stop<br/>updates the daily counter"| RD["SystemStateTable"]
   QL -->|"writes"| WR["Audit log group"]
   QL -->|"POST /feedback"| FT["Feedback table"]
   subgraph OP["Ops path"]
@@ -190,8 +190,8 @@ and both schedules are `DISABLED`. A person starts each sync by hand.
 
 Answers take 1 path in dev, the Bedrock Converse call. Retrieval is hybrid, with no reranker. We proved in dev that a
 question, a guardrail block and an unknown session answer as designed, and that a follow-up answers in context with a
-citation. We also proved the daily counter, a stored follow-up, a new session after expiry, the daily cap, the Spend stop,
-the Content pause and a stale source record. One item is open: 1 follow-up that needs the earlier turn was refused by
+citation. We also proved the daily counter, a stored follow-up, a new session after expiry, the daily cap, the Spend stop
+and a stale source record. One item is open: 1 follow-up that needs the earlier turn was refused by
 grounding, and the cause is not known.
 
 Dev also runs the REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe. In a dev test,

@@ -10,7 +10,7 @@ page names no AWS account id and no live API URL: the probes read them from the 
 | Symptom | First action |
 |---|---|
 | An alarm fires | Find its name and first action in the [Runbook alarm table](../RUNBOOK.md#alarms-audit). |
-| An answer must stop while content is withdrawn | Set the [Content pause](../RUNBOOK.md#content-pause-blocks-every-answer), then follow the removal procedure. |
+| Content must be withdrawn urgently | Follow the [removal procedure](../RUNBOOK.md#withdrawn-content). To stop every answer during an incident, set the Spend stop. |
 | Query spending must stop | Set the [Spend stop](../RUNBOOK.md#spend-stop-blocks-all-query-spend). Ingestion needs a separate stop. |
 | A user sees an error or refusal | Find the response in [What each failure returns](#what-each-failure-returns), then follow its failure row. |
 | A source does not sync | Check the [document path](#document-path) and the source alarms. |
@@ -58,9 +58,8 @@ flowchart TD
   E["API entry: secret, origin, content type and body valid?"]
   E -- no --> E1["403 Access refused, or 403, 415, 400 Couldn't answer that"]
   E -- yes --> F
-  F["Freshness check: Content pause on, or unreadable?"]
-  F -- yes --> F1["503 Paused for a content fix, or Answering is paused"]
-  F -- no --> K
+  F["Read index age, unknown age on a failed read"]
+  F --> K
   K["Cost guard: Spend stop set?"]
   K -- yes --> K1["429 Paused: spending limit"]
   K -- no --> C
@@ -80,14 +79,14 @@ flowchart TD
   A -- no --> A1["502 Something went wrong"]
   A -- yes --> OK
   OK(["200 answer with citations"])
-  E1 ~~~ F1 ~~~ K1 ~~~ C1 ~~~ GN1 ~~~ GB1 ~~~ P1 ~~~ A1
+  E1 ~~~ K1 ~~~ C1 ~~~ GN1 ~~~ GB1 ~~~ P1 ~~~ A1
   classDef rejected stroke:#dd6b20,stroke-width:3px
   classDef paused stroke:#2b6cb0,stroke-width:3px
   classDef refused stroke:#6b46c1,stroke-width:3px
   classDef broken stroke:#c53030,stroke-width:3px
   classDef ok stroke:#2f855a,stroke-width:3px
   class E1 rejected
-  class F1,K1,C1 paused
+  class K1,C1 paused
   class GB1,P1 refused
   class GN1,A1 broken
   class OK ok
@@ -117,8 +116,6 @@ flowchart TD
 | API entry ([Q3.1](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` | Couldn't answer that | `browser origin is not allowed` |
 | API entry ([Q3.2](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Content type is not JSON | 415 | `request/unsupported-media-type` | Couldn't answer that | `content-type must be application/json` |
 | API entry ([Q3.3 to Q3.4](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Bad JSON, empty or over-long text | 400 | `request/malformed` | Couldn't answer that | The API entry's sentence, for example "text exceeds 4000 characters" |
-| Freshness check ([Q4.1](#q4-freshness-check-srcimplementationsdynamodynamo-freshness-checkts)) | Content pause on | 503 | `content/paused` | Paused for a content fix | Ask the docs is paused while a page is removed. Please try again later. |
-| Freshness check ([Q4.3](#q4-freshness-check-srcimplementationsdynamodynamo-freshness-checkts)) | The pause state cannot be read | 503 | `freshness/backend-unavailable` | Answering is paused ([known issue 2](#known-issues-in-the-error-copy)) | Our-side text (below) |
 | Cost guard ([Q5.2](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Spend stop set | 429 | `cost/spend-stop` | Paused: spending limit | Ask the docs has reached its spending limit and is not answering right now. |
 | Cost guard ([Q5.1](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Daily cap reached | 429 | `cost/over-cap` | Daily limit reached | Ask the docs has reached its daily question limit. It resets tomorrow. |
 | Cost guard ([Q5.3](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | The SystemStateTable call fails | 502 | `cost/backend-unavailable` | Something went wrong | Our-side text |
@@ -151,7 +148,7 @@ Where it lives:
 
 ### Known issues in the error copy
 
-Both issues are the behaviour of the code, and this page documents them as they are. No code change and no ticket
+This issue is the behaviour of the code, and this page documents it as it is. No code change and no ticket
 exists.
 
 1. **A configuration error reads as "busy".** A failure at cold start gives an API Gateway 502 whose body has no
@@ -160,9 +157,6 @@ exists.
    text, because the Backstage backend passes a JSON body and its status through unchanged. The gateway's
    `{"message": ...}` 502 therefore reaches the client, which maps it to "busy". Only a non-JSON body becomes
    `serving/unexpected`.
-2. **A backend fault reads as a pause.** `freshness/backend-unavailable` has the tone `paused`, so the title is
-   "Answering is paused". The text under it is the our-side text. The reader sees a deliberate pause above a
-   fault message (Q4.3).
 
 Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `types.ts`, and
 `messageForError` in `handler.ts`.
@@ -928,31 +922,15 @@ Where it lives:
 
 ### Q4. Freshness check (`src/implementations/dynamo/dynamo-freshness-check.ts`)
 
-**Q4.1. The Content pause is on.** The request stops before any paid work. Every user gets 503 `content/paused` with
-the title "Paused for a content fix". The text is "Ask the docs is paused while a page is removed. Please try again
-later." LIVE: 503. No alarm fires, because a pause is intended.
+**Q4.3. The index status cannot be read.** The read fails after 3 SDK attempts, or it returns unprocessed keys. Answering continues through the cost guard and generation. The response reports an unknown index age, with `updatedAt: null`, `stale: true` and `partial: false`. The audit record keeps the raw read failure message in `indexReadError`. This failure does not produce a 5xx response or an alarm.
 
-Probe: R8 (Content pause).
-
-**Q4.2. The pause item is not a boolean.** The pause item has a non-boolean `engaged`. The check blocks, because it
-cannot prove that the pause is off. Users see the same as in Q4.1. Nothing detects it.
-
-Probe: R8 with `"engaged":{"S":"yes"}`. Gap (alarm missing, Low): an alarm while answering is paused, so
-a pause is not forgotten.
-
-**Q4.3. The pause state cannot be read.** The read fails after 3 SDK attempts, or it returns unprocessed keys. Users
-get 503 `freshness/backend-unavailable`. The title "Answering is paused" shows above the our-side text
-([known issue 2](#known-issues-in-the-error-copy)). No allowance is spent. `QueryApiApi5xxAlarm` fires at 5 per 5 min.
-
-Probe: no safe trigger.
+Probe: no safe live trigger. The mock-client tests cover SDK failures and unprocessed keys.
 
 Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q4.1 | `Router.steps` in `src/modules/router/router.ts`; `DynamoFreshnessCheck.authorizeAnswering` |
-| Q4.2 | `authorizeAnswering` in `dynamo-freshness-check.ts` |
-| Q4.3 | `makeDynamoReadClient` (D-138); `authorizeAnswering` in `dynamo-freshness-check.ts` |
+| Q4.3 | `makeDynamoReadClient` (D-138); `readIndex` in `dynamo-freshness-check.ts`; `Router.steps` in `src/modules/router/router.ts`; `toAuditRecord` in `handler.ts` |
 
 ### Q5. Cost guard (`src/implementations/dynamo/dynamo-cost-guard.ts`)
 
@@ -961,7 +939,7 @@ The diagram shows the order of the cost guard's calls.
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 180, "nodeSpacing": 30, "rankSpacing": 26}}}%%
 flowchart TD
-  S(["Question passed the freshness check"]) --> R["Spend stop GetItem: strongly consistent, up to 3 attempts. Read OK?"]
+  S(["Index age read"]) --> R["Spend stop GetItem: strongly consistent, up to 3 attempts. Read OK?"]
   R -- no --> X1["502 cost/backend-unavailable"]
   R -- yes --> K["Is engaged absent, or exactly false?"]
   K -- no --> X2["429 cost/spend-stop: Paused: spending limit"]
@@ -1533,11 +1511,10 @@ thresholds still need 5 errors in 5 min (inferred). So Q7.4 and Q8.6 go unseen. 
 Probe: R13 after R2 shows the alarms stay OK. Gap (alarm missing, Medium): an alarm per `errorKind` from
 the audit record. The code marks the thresholds `[VERIFY]`.
 
-**O5. The Spend stop and the Content pause are cleared by hand.** The runbook gives the steps for the Spend stop. The
-Content pause resume script needs 2 verification flags (`--s3-verified` and `--semantic-verified`) and a `--verification-reference`. Answering stays off until an Owner acts.
+**O5. The Spend stop is cleared by hand.** The runbook gives the steps. Answering stays off until the Owner clears it.
 `CostControlSpendStopSetAlarm` fires only for a Budget watcher trip.
 
-Probe: R3, R8. Gap (Low).
+Probe: R3. Gap (Low).
 
 **O6. The index mode.** AWS CLI 2.36.43 hides the `indexMode` field. The raw `GetIndex` and `GetVectorBucket` bodies
 show that this account's index is `indexMode: ENHANCED`. Its bucket's `defaultIndexMode` is `ENHANCED`. CloudFormation
@@ -1575,7 +1552,7 @@ Where it lives:
 | O1 | `opsAlertEmail` in `infra/ingestion-stack.ts` |
 | O2 | `TreatMissingData.BREACHING` and `SourceFreshnessAlarm-<source>` in `index-source-construct.ts` |
 | O3 | `ERROR_ALARM_THRESHOLD` in `query-api-construct.ts`; `REFUSAL_RATE_MIN_QUERIES` in `observability-construct.ts` |
-| O5 | `docs/RUNBOOK.md`, the Spend stop section; `scripts/content-pause.ts` |
+| O5 | `docs/RUNBOOK.md`, the Spend stop section |
 | O7 | AWS docs, [Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) |
 | O8 | `infra/constructs/feedback-notify-construct.ts`; D-270 (the design and the live result) |
 

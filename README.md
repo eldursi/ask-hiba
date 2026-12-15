@@ -24,7 +24,7 @@ New to the repository? Read these in order. None of them needs AWS access.
 2. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
 3. Follow 1 question through the code in the [code tour](docs/system/code-tour.md). It also holds a worked example that follows a sample document and a sample question end to end.
 4. Read the [domain model](docs/04_domain_model.md).
-5. Keep the [glossary](GLOSSARY.md) open as the reference for names, such as Spend stop and Content pause.
+5. Keep the [glossary](GLOSSARY.md) open as the reference for names, such as Spend stop and Last complete sync.
 6. Then follow your role:
    - Developer: [`AGENTS.md`](AGENTS.md), then the `AGENTS.md` of the folder you change.
    - Deployer: [`DEPLOYER.md`](DEPLOYER.md).
@@ -50,7 +50,7 @@ System status lives in the [system map](docs/system/system-map.md).
 | `presentation/` | The conference talk (Slidev deck, presented from its HTML) and the Q&A preparation |
 | `sample-corpus/`, `sample-confluence/` | Seed documents for dev deploys and the eval cases |
 | `docs/` | Documentation (start at [`docs/index.md`](docs/index.md)) |
-| `scripts/` | Toolchain check, dev deploy and pre-deploy checks, production deploy, quick check, Content pause, dev wizard, generators (`infra/AGENTS.md` lists each) |
+| `scripts/` | Toolchain check, dev deploy and pre-deploy checks, production deploy, quick check, dev wizard, generators (`infra/AGENTS.md` lists each) |
 | `tests/` | Tests that span folders: CDK synth tests, architecture tests (architecture rules), script and doc tests (`tests/AGENTS.md`) |
 
 ## Developer setup

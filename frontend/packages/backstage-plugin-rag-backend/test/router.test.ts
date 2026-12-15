@@ -311,9 +311,9 @@ describe('API errors pass through unchanged', () => {
       body: '{"error":"The daily question limit is reached. Try again tomorrow.",  "kind":"cost/over-cap"}',
     },
     {
-      name: '503 content/paused with index',
-      status: 503,
-      body: '{"error":"Answering is paused while the index is repaired.","kind":"content/paused","index":{"updatedAt":"2026-11-17T08:00:00Z","stale":false,"partial":true}}',
+      name: '429 cost/spend-stop with index',
+      status: 429,
+      body: '{"error":"The spending limit has been reached.","kind":"cost/spend-stop","index":{"updatedAt":"2026-11-17T08:00:00Z","stale":false,"partial":true}}',
     },
   ];
   for (const c of cases) {
