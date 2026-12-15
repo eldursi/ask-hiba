@@ -286,18 +286,25 @@ The cleanup Lambda writes 2 log lines and stops on 1 error, and each one has a f
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 26}}}%%
 flowchart TD
-  P["1. Set the pause"] --> A["2. Remove the project or space from the allowlist and deploy. For 1 file, delete it at the source"]
+  P["1. Set the pause"] --> C{"Removing the final project or space of this source?"}
+  C -- yes --> H["Keep the pause set and report the unsupported step"]
+  C -- no --> A["2. Remove the project or space from the allowlist and deploy. For 1 file, delete it at the source"]
   A --> D["3. Delete its S3 objects and metadata files"]
   D --> S["4. Start ImportSource for that source"]
   S --> J["Knowledge Base ingestion job ended COMPLETE?"]
   J -- "no: FAILED or STOPPED" --> W["IndexSource Notify: index failed. The next ImportSource run starts a new job"]
   W --> J
-  J -- yes --> V["5. Check S3 and a question about the withdrawn text"]
-  V --> R["6. Resume with the 2 verified flags and a reference"]
+  J -- yes --> V["5. Check S3. Retrieval verification while paused has no documented procedure"]
+  V --> H
 ```
 
 1. Set the pause with the command below. Latch it first, before you investigate or remove documents.
-2. Remove the project from `gitlabProjects` (or the space from `confluenceSpaces`) and deploy.
+2. Check which removal applies before changing the configuration:
+   - **1 file:** delete it at the source and keep its project or space configured. No configuration deploy is needed.
+   - **A project or space, with another of the same source remaining:** remove it from `gitlabProjects` or `confluenceSpaces` and deploy.
+   - **The final project or space of a source:** stop and report to the Developer. Keep the Content pause set and do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it. Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
+
+   For a supported project or space removal, deploy as follows.
    In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`.
    Each deploy replaces the whole configuration: the script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
    In production, use the reviewed GitLab CI path:
@@ -305,10 +312,8 @@ flowchart TD
    1. Remove the project or space in `deployment/production.json` on a new branch and push it.
    2. Open a merge request. The Owner reviews it and merges it to the protected branch.
    3. On the protected-branch pipeline, run `deployment:review`, read the diff, and get the Owner's written yes.
-   4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change, and removing the last configured source deletes the sync machines and the freshness alarm. Anything else: stop.
+   4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change. The source must retain its workflow branch. If the diff removes that branch or either sync machine, stop.
    5. Run `deployment:production`.
-
-   For 1 file, delete the file at the source instead of this step.
 3. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like
    `gitlab/<group>/<project>/<path>`. Confluence keys look like `confluence/<SPACE>/...`. Each document body
    has a `<key>.metadata.json` metadata file. Delete both.
@@ -328,9 +333,10 @@ flowchart TD
     - A job that ends `FAILED` or `STOPPED` ends IndexSource in `Notify` (email "RAG sync: index failed").
       The next ImportSource run (scheduled at 03:00 or 12:00 UTC, or started by hand) starts a new job even when
       the source has not changed. That job removes the vectors.
-5. Check S3 and ask a question about the withdrawn text (this tests the hybrid search). Record the proof.
-   There is no exact index any more (ADR-0024), so there is nothing else to check.
-6. Clear the pause with the `resume` command below: the 2 verified flags (`--s3-verified`, `--semantic-verified`) and a verification reference.
+5. Check S3 and record the proof. Retrieval verification remains unresolved: this repository documents no procedure for checking the hybrid search while the Content pause is set. A request to `/query` returns 503 `content/paused` before retrieval. That response proves the pause works, not that withdrawn passages are absent. Keep the pause set and report the missing verification procedure to the Developer.
+6. Do not resume until a supported retrieval verification procedure is documented and the Owner has verified removal. The `resume` command below records the 2 verification flags (`--s3-verified`, `--semantic-verified`) and a reference; it does not perform either check. Do not clear the pause to make a verification question possible.
+
+Where these limits live: `assertDeployableProductionConfig` in `infra/deployment-config.ts`, the configured branches in `infra/ingestion-stack.ts`, `SelectSource` in `infra/constructs/import-source-construct.ts`, and `Router.steps` in `src/modules/router/router.ts`.
 
 ```bash
 SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
@@ -339,6 +345,7 @@ SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name Ra
 # Latch first, before investigating/removing sensitive documents.
 pnpm run content-pause pause --table "$SYSTEM_STATE_TABLE" --by <your-name> --reason "<removal or incident reason>"
 
+# Blocked until a supported retrieval verification procedure is documented and completed.
 # Only after S3 and the hybrid search have EACH been checked and the proof is recorded.
 # The reference identifies that verification.
 pnpm run content-pause resume --table "$SYSTEM_STATE_TABLE" --by <your-name> \
@@ -385,6 +392,7 @@ The refusal text is `REFUSAL_TEXT`, and the counting of a judged non-answer is d
 > The `pause` command clears `resumedAt`, `resumedBy`, `resumeVerification`, `s3Verified`
 > and `semanticVerified` from the item. Every time, re-check S3 and
 > the hybrid search (the flag keeps its name, `--semantic-verified`), and supply a fresh `--verification-reference`.
+> Retrieval verification while paused remains unresolved as described above; keep the pause set until that check is supported and complete.
 
 ### Withdrawn content that a sync does not remove
 
@@ -394,8 +402,8 @@ The refusal text is `REFUSAL_TEXT`, and the counting of a judged non-answer is d
 - **A project or space becomes private, archived or unreadable to the token.** The importer marks it unreadable and keeps its
   documents, which every employee can read. An alarm names it, and a log line gives the reason.
   A reason with HTTP 401, 403 or 404 can be an access revocation. We ask the content owner the same day.
-  If the project or space is not readable by all employees, we remove it from the configured list and deploy.
-  The next import's cleanup then deletes its documents, metadata files and state file (cleanup by prefix), and the next ingestion job removes its vectors.
+  If the project or space is not readable by all employees, follow the urgent removal procedure above. Keep the pause set and report the unsupported case if it is the final project or space of that source.
+  For a supported removal, the next import's cleanup deletes its documents, metadata files and state file (cleanup by prefix), and the next ingestion job removes its vectors.
   When the text must go before that, we use the urgent page removal procedure first.
 - **A removal marker deletes the S3 object, but the vectors stay** until a Knowledge Base ingestion job ends `COMPLETE`.
 
@@ -937,6 +945,7 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
 - The run continues from the saved state files.
 - It answers `Skipped` while another run, or a timed-out or stopped run, still holds the source lock. "Recovery is automatic" above says when a new run can take the lock over.
 
+<a id="re-ingest-refresh-the-corpus"></a>
 ## Start a sync by hand
 
 To import again **and** re-index, start ImportSource for each source. This is the normal way to bring the Corpus up to date.

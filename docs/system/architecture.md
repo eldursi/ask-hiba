@@ -457,6 +457,7 @@ Where it lives:
 | No in-place change | [D-22](../decision-log.md#d-22) |
 | Query-time embedding | `EMBEDDING_MODEL_ARN`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
 
+<a id="stage-4-vector-store"></a>
 ### Stage 4 — Index
 
 The index lives in Amazon S3 Vectors, declared natively. A vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic

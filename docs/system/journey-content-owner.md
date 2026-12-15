@@ -62,10 +62,10 @@ Staleness has 2 signals. After about 22 hours without a new complete sync, a fre
 Deleting a source page alone does not remove its indexed vectors at once, so urgent removal needs the Owner and a deliberate procedure. Tell the Owner immediately.
 
 1. The Owner sets the Content pause. It blocks new answers while the removal is in progress.
-2. For a project or space, the Deployer removes it from the source list and deploys. For 1 file, delete it at the source.
+2. For 1 file, delete it at the source and keep its project or space configured. For a project or space, the Deployer removes it from the source list and deploys only when another project or space of the same source remains. If it is the final one, keep the pause set and report the unsupported removal to the Developer before changing configuration.
 3. Follow the [urgent removal procedure](../RUNBOOK.md#withdrawn-content) to remove stored objects when required and start a sync.
-4. The Owner confirms the Knowledge Base job completed. The Owner checks the stored objects, an identifier query, and a question about the withdrawn text.
-5. The Owner resumes answering only after the required checks pass. If a check fails, keep the pause on.
+4. The Owner confirms the Knowledge Base job completed and checks the stored objects. Retrieval verification while paused remains unresolved: `/query` returns 503 before retrieval, so a question cannot prove that withdrawn passages are absent. There is no separate identifier index to check.
+5. Keep the pause set and report the missing retrieval verification procedure to the Developer. The Owner resumes answering only after a supported procedure is documented and the required checks pass. Do not clear the pause to ask a verification question.
 
 The pause does not retract answers already delivered, and a request that is already running can still finish.
 

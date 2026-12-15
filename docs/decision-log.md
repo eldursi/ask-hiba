@@ -69,6 +69,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Toolchain and CI | pnpm, pinned; CI installs it with Corepack and a pinned hash. Production deploys only from GitLab CI. CI has 5 validate jobs; `dependency-audit` fails on a high or critical advisory in production dependencies, except 1 accepted react-router advisory. Every dependency is its newest release that is at least 7 days old. | [D-46](#d-46), [D-168](#d-168), [D-103](#d-103), [D-305](#d-305) |
 | Tests | Shared helpers in `tests/support/`. 1 test home per fact; no doc-wording tests; `removed-features.test.ts` guards deleted features. | [D-201](#d-201), [D-195](#d-195) |
 | Docs homes | Architecture in 3 pages (map, code reference, diagrams); 1 page per deploy topic. 5 repeated facts have 1 home each; other pages link. | [D-202](#d-202), [D-237](#d-237) |
+| Withdrawal procedure | The Content pause stays set when removal of a source's final project or space is unsupported, or retrieval verification is unresolved. A paused `/query` proves no removal. Renamed runbook and architecture sections retain their previous anchors. | [D-311](#d-311) |
 | Docs | 1 reading path, no grey diagram backgrounds. No research notes and no archive: the docs describe the system as it is, and git holds the history. This log opens with this table. | [D-161](#d-161), [D-306](#d-306), [D-200](#d-200) |
 | ADR writing | ADRs use `adr/template.md`: a 1-sentence Decision field on top, then Context, Decision and Consequences. Present tense, active voice, no idioms or hedges, few cross-references. | [D-295](#d-295) |
 | Query API transport | The query API is always created `REGIONAL` with the enhanced TLS 1.2 or 1.3 policy. No context switches it, and no pre-deploy check reads a live API. | [D-296](#d-296) |
@@ -3152,3 +3153,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 
 - **Decision.** The best-practice review, the redundancy review, the architecture review plan and the explorer's "Review findings" view are deleted. The plan's open rows and owner questions live in the system map's "Risks and open items". The toolchain check passes any Python 3.11 or newer, the docs builder's own minimum; `.python-version` stays the exact version for pyenv and the CI image.
 - **Reason.** A finished review states gaps that are since fixed, and git keeps the history. A developer with Python 3.12 or 3.13 can build the docs, so the check must not fail them.
+
+<a id="d-311"></a>
+### D-311 🟢 Unsupported withdrawal steps keep the Content pause set; renamed sections retain their anchors
+
+- **Decision.** The runbook and content-owner journey distinguish file removal, project or space removal with another of the same source remaining, and unsupported removal of a source's final project or space. The last case stops before configuration changes. Retrieval verification while paused remains unresolved: `/query` returns 503 before retrieval, and the resume flags record assertions without performing checks. The Owner keeps the pause set until a supported verification procedure is documented and removal is verified. The renamed runbook and architecture sections retain their previous anchors.
+- **Reason.** Production validation rejects an empty source list with a real base URL and any configuration with no sources. A removed source has no workflow branch to start. A paused question cannot prove that indexed passages are gone. Existing section links must continue to resolve.
+- **Acceptance still open.** Human newcomer task testing has no recorded participant results and remains pending. Automated checks do not replace it.
