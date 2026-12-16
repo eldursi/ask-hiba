@@ -132,13 +132,13 @@ export async function scoreRun(
   const inconclusive: string[] = [];
   for (const testCase of evaluationSet.cases) {
     const o = byId.get(testCase.id);
-    if (o === undefined || o.httpStatus !== 200) {
+    if (o === undefined || o.httpStatus !== 200 || typeof o.refused !== 'boolean') {
       inconclusive.push(testCase.id);
       continue;
     }
     const obs: Observation = {
       citedUris: (o.citations ?? []).flatMap((c) => (c.sourceUri ? [c.sourceUri] : [])),
-      refused: o.refused ?? null,
+      refused: o.refused,
     };
     let verdict: JudgeScore | null = null;
     if (judge !== null && !testCase.shouldRefuse && obs.refused === false) {

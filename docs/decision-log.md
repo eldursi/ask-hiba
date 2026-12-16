@@ -3275,3 +3275,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** HIBA returns each answer whole, in 1 response, after the Answer policy has checked it. The chat does not stream answers.
 - **Reason.** The Answer policy is the only grounding check, and it compares the complete answer with the source passages and the question. A streamed answer would reach the employee before that check runs, and a failed check would then have to replace text the employee had already read with a refusal. An employee sees only answers that passed the check. API Gateway REST APIs can stream responses, so the API is not the reason.
 - **Consequences.** FR-ANS-10 stays not built, with this reason. Streaming becomes possible only if the grounding check can run on part of an answer.
+
+<a id="d-326"></a>
+### D-326 The scheduled evaluation scores the company question set
+
+- **Decision.** The scheduled evaluation Lambda ships the question set and pass marks that `evalSetFiles` picks: the files in `eval/company/` when that folder holds them, otherwise the sample set. The manual evaluation run already used this rule. A reply with HTTP 200 whose `refused` field is not true or false counts as inconclusive, as it does in the live runner.
+- **Reason.** The code audit found that the scheduled run always shipped the sample files, so in the company copy it scored the sample questions instead of the company set. The scorer counted a malformed 200 reply as a failed case, while the live runner called it inconclusive.
+- **Consequences.** The company copy's nightly results now measure the company questions. `scripts/try-it.sh` stage 4 passes only when each call moves the question counter.

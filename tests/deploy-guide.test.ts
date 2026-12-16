@@ -105,7 +105,7 @@ describe('deploy guide: the expected quick check result is the real one', () => 
 
     // Each check's result and name; the run-dependent numbers after ' - ' are not compared.
     const significant = (text: string) => text.split('\n')
-      .filter((l) => /^(PASS|FAIL|SKIP|Guarded|Checks skipped|QUICK_CHECK)/.test(l))
+      .filter((l) => /^(PASS|FAIL|SKIP|Guarded|Checks skipped|QUICK CHECK)/.test(l))
       .map((l) => (/^(PASS|FAIL|SKIP)/.test(l) ? l.split(' - ')[0] : l)).join('\n');
     const marker = GUIDE.indexOf('EXPECTED-QUICK-CHECK-RESULT');
     expect(marker, 'the guide needs an EXPECTED-QUICK-CHECK-RESULT marker before the output block').toBeGreaterThan(-1);

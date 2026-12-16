@@ -1,9 +1,13 @@
 // The scheduled evaluation run: EventBridge → runner Lambda → /query, opt-in per deploy with
 // `--context evalSchedule=<rate or cron expression>`. Off by default, because every run spends
 // daily-cap units and production must not pay for it unasked.
-import { describe, it, expect } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, it, expect, afterEach } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { synthRetrieval } from './support/synth.js';
+import { evalFilesCopyCommand } from '../infra/constructs/evaluation-schedule-construct.js';
 
 const retrievalTemplate = (context: Record<string, unknown> = {}): Template => synthRetrieval(context);
 
@@ -48,5 +52,36 @@ describe('scheduled evaluation run', () => {
 
   it('rejects a schedule that is not a rate or cron expression at synth time', () => {
     expect(() => retrievalTemplate({ evalSchedule: 'weekly' })).toThrow(/evalSchedule/);
+  });
+});
+
+describe('evaluation files shipped in the runner bundle', () => {
+  const dirs: string[] = [];
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+  const evalDir = (companyFiles: boolean): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'rag-eval-'));
+    dirs.push(dir);
+    for (const name of ['evaluation_set.json', 'pass_marks.json']) writeFileSync(join(dir, name), '{}');
+    if (companyFiles) {
+      mkdirSync(join(dir, 'company'));
+      for (const name of ['evaluation_set.json', 'pass_marks.json']) writeFileSync(join(dir, 'company', name), '{}');
+    }
+    return dir;
+  };
+
+  it('copies the company files when the company folder holds them', () => {
+    const dir = evalDir(true);
+    const command = evalFilesCopyCommand(dir, '/out', existsSync);
+    expect(command).toContain(join(dir, 'company', 'evaluation_set.json'));
+    expect(command).toContain(join(dir, 'company', 'pass_marks.json'));
+  });
+
+  it('copies the sample files when there is no company folder', () => {
+    const dir = evalDir(false);
+    const command = evalFilesCopyCommand(dir, '/out', existsSync);
+    expect(command).toContain(join(dir, 'evaluation_set.json'));
+    expect(command).not.toContain('company');
   });
 });

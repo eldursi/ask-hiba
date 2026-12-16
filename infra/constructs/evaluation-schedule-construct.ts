@@ -16,12 +16,21 @@ import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
 import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
+import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { evalSetFiles } from '../../eval/live-runner.mjs';
 import { opsLogGroup } from './log-retention.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ENTRY = join(HERE, '..', 'lambdas', 'eval-runner', 'index.ts');
 const EVAL_DIR = join(HERE, '..', '..', 'eval');
+
+// The copy command for the bundle: the files `evalSetFiles` picks (company folder, else sample), placed
+// next to the handler under their own names, which is where the runner reads them.
+export function evalFilesCopyCommand(evalDir: string, outputDir: string, exists: (path: string) => boolean): string {
+  const { evaluationSet, passMarks } = evalSetFiles(evalDir, exists);
+  return `cp "${evaluationSet}" "${passMarks}" "${outputDir}/"`;
+}
 
 export interface EvaluationScheduleConstructProps {
   // A `rate(...)` or `cron(...)` EventBridge schedule expression.
@@ -49,9 +58,7 @@ export class EvaluationScheduleConstruct extends Construct {
           beforeBundling: () => [],
           beforeInstall: () => [],
           // The evaluation set and pass marks are owner inputs: shipped as data, read at run time.
-          afterBundling: (_inputDir: string, outputDir: string) => [
-            `cp "${join(EVAL_DIR, 'evaluation_set.json')}" "${join(EVAL_DIR, 'pass_marks.json')}" "${outputDir}/"`,
-          ],
+          afterBundling: (_inputDir: string, outputDir: string) => [evalFilesCopyCommand(EVAL_DIR, outputDir, existsSync)],
         },
       },
       environment: {

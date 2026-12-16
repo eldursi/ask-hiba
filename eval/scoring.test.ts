@@ -161,6 +161,11 @@ describe('scoreRun', () => {
     const rep = await scoreRun(run({ id: 'f1', httpStatus: 429 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1 });
     expect(rep.inconclusive).toEqual(['f1']);
   });
+  it('an HTTP 200 reply with an unreadable body is inconclusive, as in the live runner', async () => {
+    const rep = await scoreRun(run({ id: 'f1', httpStatus: 200 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1 });
+    expect(rep.inconclusive).toEqual(['f1']);
+    expect(rep.results.map((r) => r.caseId)).toEqual(['r1']);
+  });
   it('an evaluation case missing from the observations is inconclusive', async () => {
     const rep = await scoreRun(run({ id: 'r1', ...REFUSED }), EVALUATION_SET, {});
     expect(rep.inconclusive).toEqual(['f1']);
