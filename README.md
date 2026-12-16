@@ -17,7 +17,9 @@ Internal, org-wide question answering over the GitLab Markdown and Confluence pa
 New to the repository? Read these 4 in order. None of them needs AWS access.
 
 1. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
-2. Open the repo explorer. It plays a question, a sync and an alarm step by step, and explains every folder and file in plain words. Run `zensical serve` (see [Documentation](#documentation)) and choose "Repo explorer" in the site menu; every link on the page then works. You can also open `docs/system/repo-explorer.html` directly from your clone, in which case its links to the written pages open the Markdown source. Its "Code path map" tab ([direct link](docs/system/repo-explorer.html#code-path-map)) shows a rotatable picture of the same paths with code excerpts.
+2. **[Repo explorer](docs/system/repo-explorer.html).** Then open the repo explorer, which plays a question, a sync and an alarm step by step and explains every file in the repository. Its Code path map tab shows the same paths as a picture that you can rotate, with the code behind each part.
+
+    Open the explorer through the docs site, so that every link on it works: run `zensical serve` and choose "Repo explorer" in the site menu. When you open the file straight from your clone instead, its links open the Markdown source of the written pages.
 3. Follow 1 question through the code in the [code tour](docs/system/code-tour.md). It also holds a worked example that follows a sample document and a sample question end to end.
 4. Keep the [glossary](GLOSSARY.md) open as the reference for names, such as Spend stop and Last complete sync.
 

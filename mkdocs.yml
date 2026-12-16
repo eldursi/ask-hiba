@@ -56,7 +56,7 @@ extra_javascript:
   - javascripts/mermaid-init.js
 
 nav:
-  - Home: index.md
+  - Start here: index.md
   - Start:
       - System map, what runs now: system/system-map.md
       - Repo explorer, interactive flows, code path map and files: system/repo-explorer.html

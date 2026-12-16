@@ -1,14 +1,21 @@
 # HIBA
 
-HIBA is short for Home of Intelligent Business Answers.
+HIBA is short for Home of Intelligent Business Answers. It answers employees' questions from the GitLab Markdown and Confluence pages that we import, and it runs on Amazon Bedrock in AWS `eu-west-1`.
 
-This site documents an internal question-answering system over the GitLab Markdown and Confluence pages configured for import. It runs on Amazon Bedrock in AWS `eu-west-1`.
+An employee asks a question in Backstage, and HIBA answers with citations back to the source pages. When the imported pages cannot support an answer, HIBA refuses instead of guessing. We import the pages that changed twice a day, and an organisation-wide daily cap and a monthly budget limit the cost.
 
-An employee asks a question in Backstage. The system answers with citations back to the source pages, or refuses when the indexed pages cannot support an answer. A twice-daily sync imports the pages that changed, and 1 org-wide daily cap and a monthly budget limit the cost.
+## Start here
+
+This section gives every new reader the same 4 pages to read first. Read them in this order; none of them needs AWS access.
+
+1. **[System map](system/system-map.md).** Start with the system map, because it shows the parts of HIBA, where each part runs, what works today and what is still to prove.
+2. **[Repo explorer](system/repo-explorer.html).** Then open the repo explorer, which plays a question, a sync and an alarm step by step and explains every file in the repository. Its Code path map tab shows the same paths as a picture that you can rotate, with the code behind each part.
+3. **[Code tour](system/code-tour.md).** After that, follow 1 question through the code, from the chat to the answer.
+4. **[Glossary](glossary.md).** Keep the glossary open while you read, because every page uses its names, such as Spend stop and Last complete sync.
 
 ## Reading paths by role
 
-Find your role and read its pages in order. Every new reader starts with the same 4 pages, which the README "Start here" list also gives: the [system map](system/system-map.md), the [repo explorer](system/repo-explorer.html), the [code tour](system/code-tour.md) and the [glossary](glossary.md). The system map and the repo explorer are 2 views of the same system: the map is written text with the status, and the explorer plays each flow step by step and explains every file. The explorer's [Code path map tab](system/repo-explorer.html#code-path-map) is a rotatable picture of the same paths with code excerpts.
+After the 4 pages above, find your role in the table and read its pages in order.
 
 | You are | Your reading path |
 |---|---|
