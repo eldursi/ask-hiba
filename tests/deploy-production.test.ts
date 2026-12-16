@@ -1,9 +1,8 @@
-// The production deploy gate (scripts/deploy-production.ts): every test here is a refusal. Checks that
-// need AWS cannot run through main(), and main() takes no injected checks, so their call order in the
-// review and deploy branches is pinned by reading the script source.
-import { describe, it, expect } from 'vitest';
+// The production deploy gate (scripts/deploy-production.ts): its refusals, and one review of a valid config
+// that runs up to CDK against stub `aws` and `pnpm` programs. The deploy branch's call order is pinned by reading the script source.
+import { afterEach, describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -164,14 +163,6 @@ describe('deploy gate: review refuses while the project cost tag is inactive', (
     expect(costTagVerdict(undefined, false).level).toBe('warn');
   });
 
-  // The check needs AWS and main() takes no injected checks, so the call site is pinned in the source.
-  it('is called in the review branch, before cdk diff', () => {
-    const source = readFileSync('scripts/deploy-production.ts', 'utf8');
-    const review = source.slice(source.indexOf("if (command === 'review')"));
-    const check = review.indexOf('assertCostTag(config)');
-    expect(check).toBeGreaterThan(-1);
-    expect(check).toBeLessThan(review.indexOf("runCdk('diff', config)"));
-  });
 });
 
 // Hybrid search needs an ENHANCED index; a CLASSIC index rejects every full-text query.
@@ -197,13 +188,6 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
     expect(verdict.message).toMatch(/first deploy/);
   });
 
-  it('is called in the review branch, before cdk diff', () => {
-    const source = readFileSync('scripts/deploy-production.ts', 'utf8');
-    const review = source.slice(source.indexOf("if (command === 'review')"));
-    const check = review.indexOf('await assertIndexMode(config)');
-    expect(check).toBeGreaterThan(-1);
-    expect(check).toBeLessThan(review.indexOf("runCdk('diff', config)"));
-  });
 });
 
 // M8(c): the review artifact binds the synthesized CloudFormation templates, so the deploy job
@@ -298,5 +282,52 @@ describe('deploy gate: a rolled-back first create is not a deployed stack', () =
     const body = source.slice(source.indexOf('function stackExists('), source.indexOf('function assertCostTag('));
     expect(body).toMatch(/'--query', 'Stacks\[0\]\.StackStatus'/);
     expect(body).toMatch(/return isDeployedStatus\(status\)/);
+  });
+});
+
+// A review of a filled, valid config against stub `aws` and `pnpm` programs on PATH. The `aws` stub answers what
+// the gates read (the account, the cost tag, the inference profile) and finds no stack, so the review is a
+// first deploy. The `pnpm` stub refuses `cdk diff`: the review reaches CDK and stops there, and nothing is deployed.
+describe('deploy gate: a filled, valid config passes every gate up to CDK', () => {
+  const originalPath = process.env.PATH;
+  const originalCi = process.env.GITLAB_CI;
+  afterEach(() => {
+    process.env.PATH = originalPath;
+    if (originalCi === undefined) delete process.env.GITLAB_CI; else process.env.GITLAB_CI = originalCi;
+  });
+
+  function stubPrograms(): { calls: () => string[] } {
+    const dir = mkdtempSync(join(tmpdir(), 'rag-stub-bin-'));
+    const log = join(dir, 'calls.log');
+    const program = (name: string, body: string): void => {
+      const path = join(dir, name);
+      writeFileSync(path, `#!/bin/sh\necho "${name} $*" >> '${log}'\n${body}\n`);
+      chmodSync(path, 0o755);
+    };
+    program('aws', `case "$1 $2" in
+  "sts get-caller-identity") echo '{"Account":"${config.expectedAccountId}"}' ;;
+  "ce list-cost-allocation-tags") echo '{"CostAllocationTags":[{"TagKey":"project","Status":"Active"}]}' ;;
+  "bedrock get-inference-profile") echo '{"models":[{"modelArn":"arn:aws:bedrock:eu-west-1::foundation-model/example"},{"modelArn":"arn:aws:bedrock:eu-central-1::foundation-model/example"}]}' ;;
+  *) echo "no such resource" >&2; exit 255 ;;
+esac`);
+    program('pnpm', 'exit 1');
+    process.env.PATH = `${dir}:${originalPath}`;
+    return { calls: () => (readFileSync(log, 'utf8').trim().split('\n')) };
+  }
+
+  it('checks the account, the cost tag, the models and the stacks, then calls cdk diff for the configured stacks', async () => {
+    const stubs = stubPrograms();
+    process.env.GITLAB_CI = 'true';
+    const out = join(mkdtempSync(join(tmpdir(), 'deploy-gate-')), 'review.json');
+    await expect(main(['review', '--config', writeConfig(FILLED_CONFIG), '--review-output', out])).rejects.toThrow(/Command failed: pnpm exec cdk diff/);
+    const calls = stubs.calls();
+    const first = (prefix: string): number => calls.findIndex((c) => c.startsWith(prefix));
+    expect(first('aws sts get-caller-identity')).toBe(0);
+    expect(first('aws ce list-cost-allocation-tags --tag-keys project')).toBeGreaterThan(0);
+    expect(first('aws cloudformation describe-stacks --stack-name RagIngestionStack')).toBeGreaterThan(0);
+    expect(first('aws cloudformation list-stack-resources --stack-name RagIngestionStack')).toBeGreaterThan(first('aws ce list-cost-allocation-tags'));
+    expect(first('aws bedrock get-inference-profile')).toBeGreaterThan(first('aws cloudformation describe-stacks'));
+    expect(calls.at(-1)).toMatch(/^pnpm exec cdk diff RagIngestionStack RagRetrievalStack /);
+    expect(calls.at(-1)).toContain(`modelArn=${config.context.modelArn}`);
   });
 });

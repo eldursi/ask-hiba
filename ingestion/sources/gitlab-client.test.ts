@@ -226,7 +226,7 @@ describe('GitLab client HTTP', () => {
 
   it('the remaining request header of the last answer is kept', async () => {
     const retry = noWaitRetry();
-    const fetchFn = (async () => jsonResponse({ default_branch: 'main', commit: { id: 's' } }, { 'ratelimit-remaining': '41' })) as typeof fetch;
+    const fetchFn = (async () => jsonResponse({ default_branch: 'main', web_url: 'https://gitlab.example.com/g/p', commit: { id: 's' } }, { 'ratelimit-remaining': '41' })) as typeof fetch;
     vi.stubGlobal('fetch', fetchFn);
     const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry });
     await source.head(PROJECT);
@@ -255,14 +255,26 @@ describe('GitLab client edges', () => {
   };
   const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'listed', ref: 'main', webUrl: '', commit: '' };
 
-  it('a project without a default branch name falls back to main and a missing web url is empty', async () => {
-    const source = route({ '/branches/main': { commit: { id: 's' } }, '/projects/': {} });
-    expect(await source.head(PROJECT)).toEqual({ branch: 'main', sha: 's', webUrl: '' });
+  it('an empty repository (no default branch) lists no files: it is unavailable, without a branch request', async () => {
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', (async (input: string | URL | Request) => {
+      requested.push(String(input));
+      return jsonResponse({ default_branch: null, web_url: 'https://gitlab.example.com/g/p', empty_repo: true });
+    }) as typeof fetch);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com/', token: 't', retry: noWaitRetry() });
+    await expect(source.head(PROJECT)).rejects.toMatchObject({ name: 'ListingUnavailable', reason: expect.stringContaining('empty repository') });
+    expect(requested).toHaveLength(1);
+  });
+
+  it('a project answer without a default branch name or web url is unavailable', async () => {
+    await expect(route({ '/projects/': { web_url: 'https://gitlab.example.com/g/p' } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
+    await expect(route({ '/projects/': { default_branch: 'main' } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
   });
 
   it('a default branch that is not text is unavailable', async () => {
-    await expect(route({ '/projects/': { default_branch: 5 } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
-    await expect(route({ '/branches/': { commit: 'x' }, '/projects/': { default_branch: 'm' } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
+    const webUrl = 'https://gitlab.example.com/g/p';
+    await expect(route({ '/projects/': { default_branch: 5, web_url: webUrl } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
+    await expect(route({ '/branches/': { commit: 'x' }, '/projects/': { default_branch: 'm', web_url: webUrl } }).head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
   });
 
   it('a tree page that is not a list is unavailable and an item without a path is dropped', async () => {

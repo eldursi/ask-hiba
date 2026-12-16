@@ -1,12 +1,22 @@
 // The offline scorer the CI `eval-gate` job runs: exit 0 at the pass marks, 1 below a pass mark, 2 inconclusive.
 // `main` takes its judge factory, environment and output as parameters.
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Judge, JudgeScore } from './agentcore-judges.js';
 import { main } from './score.js';
+
+const tempDirs: string[] = [];
+const tempDir = (prefix: string): string => {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+};
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const fixture = (name: string): string => join(FIXTURES, name);
@@ -38,7 +48,7 @@ describe('offline scorer', () => {
   it('a run with an unanswered case is inconclusive, not below a pass mark', async () => {
     const observations = JSON.parse(readFileSync(fixture('observations-at-pass-mark.json'), 'utf8'));
     observations.cases[0] = { id: observations.cases[0].id, httpStatus: 429 };
-    const path = join(mkdtempSync(join(tmpdir(), 'score-')), 'obs.json');
+    const path = join(tempDir('score-'), 'obs.json');
     writeFileSync(path, JSON.stringify(observations));
     const r = await run([...BASE, '--observations', path]);
     expect(r.code, r.out + r.err).toBe(2);
@@ -88,7 +98,7 @@ describe('offline scorer', () => {
   });
 
   it('an unreadable or invalid JSON file exits 2 and names the file', async () => {
-    const bad = join(mkdtempSync(join(tmpdir(), 'score-')), 'bad.json');
+    const bad = join(tempDir('score-'), 'bad.json');
     writeFileSync(bad, '{not json');
     for (const path of [bad, join(tmpdir(), 'does-not-exist-score.json')]) {
       const r = await run([...BASE, '--observations', path]);
@@ -135,7 +145,7 @@ describe('company set', () => {
   const runIn = async (evalDir: string) => (await run(['--observations', fixture('observations-at-pass-mark.json')], { evalDir })).code;
 
   it('the scorer uses the company set and pass marks when they exist', async () => {
-    const evalDir = mkdtempSync(join(tmpdir(), 'score-eval-'));
+    const evalDir = tempDir('score-eval-');
     // The sample pass marks ask for every factual case: the fixture run is below them.
     writeFileSync(join(evalDir, 'evaluation_set.json'), readFileSync(fixture('evaluation_set.json')));
     writeFileSync(join(evalDir, 'pass_marks.json'), JSON.stringify({ factual: 1, refusal: 1 }));

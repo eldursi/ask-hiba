@@ -12,6 +12,11 @@ import { FakeGrounding } from '../fake/fake-grounding.js';
 import { Router } from '../../modules/router/router.js';
 import { Conversation } from '../../modules/conversation/conversation.js';
 import { AnswerPolicy } from '../../modules/answering/answer-policy.js';
+import { ConverseGeneration } from '../bedrock/converse-generation.js';
+import { hybridRetriever } from '../s3vectors/hybrid-retrieval.js';
+import { deadlineAwareClient } from '../request-deadline.js';
+import { ConverseCommand, InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
+import { EMBEDDING_DIMENSIONS } from '../../../contracts/runtime-constants.js';
 
 const NO_ORIGINS = { trustedOrigins: [] };
 const LAMBDA_CONTEXT = { getRemainingTimeInMillis: () => 25_000 };
@@ -62,6 +67,55 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_005 });
     expect(res.statusCode).toBe(504);
     expect(JSON.parse(res.body).kind).toBe('answering/timeout');
+    expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }));
+  });
+
+  // The deadline reaches the SDK: the call the answer path is waiting on gets the abort signal, the
+  // reply is the typed 504, and the audit record is still written.
+  it.each(['embedding', 'converse'] as const)('aborts the in-flight SDK %s call at the deadline, answers 504 and audits it', async (hangsOn) => {
+    let aborted = false;
+    const hang = (signal?: AbortSignal) => new Promise<never>((_, reject) => {
+      signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); }, { once: true });
+    });
+    const bedrock = deadlineAwareClient({
+      async send(command, options) {
+        if (command instanceof InvokeModelCommand) {
+          if (hangsOn === 'embedding') return hang(options?.abortSignal);
+          return { body: new TextEncoder().encode(JSON.stringify({ embedding: Array(EMBEDDING_DIMENSIONS).fill(0.1) })) };
+        }
+        if (command instanceof ConverseCommand) return hang(options?.abortSignal);
+        throw new Error('unexpected command');
+      },
+    });
+    const vectors = deadlineAwareClient({
+      async send() {
+        return { vectors: [{ key: 'k', scores: { fused: 1 }, metadata: { AMAZON_BEDROCK_TEXT: 'text', source: 'gitlab' } }] };
+      },
+    });
+    const retriever = hybridRetriever(bedrock, vectors, {
+      indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/vb/index/ix',
+      embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
+      numberOfResults: 5,
+      suppressDeprecated: false,
+    });
+    const audit = new FakeAuditLog();
+    const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
+      freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: false, partial: false } }) },
+      generation: new ConverseGeneration(bedrock, {
+        inputOutputGuardrail: { guardrailId: 'g', guardrailVersion: '1' },
+        modelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test-model',
+        retriever,
+        passagesToModel: 5,
+      }),
+      costGuard: new FakeCostGuard(),
+      answerPolicy: new AnswerPolicy(new FakeGrounding()),
+    });
+    const handler = makeApiGatewayHandler(router, audit, NO_ORIGINS);
+    const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_050 });
+    expect(res.statusCode).toBe(504);
+    expect(JSON.parse(res.body).kind).toBe('answering/timeout');
+    await vi.waitFor(() => expect(aborted).toBe(true));
     expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }));
   });
 

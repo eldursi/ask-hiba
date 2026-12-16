@@ -2157,7 +2157,7 @@
     "path": "ingestion/core/scope-run.test.ts",
     "type": "file",
     "summary": "Tests scope run ownership and state writes: lease, ETag chain and lock checks.",
-    "details": "Cases cover the fast path (1 read, 0 writes for an unchanged scope), openScope, the lease, the ETag chain that fences a scope, and the lock check before every state write.",
+    "details": "Every case runs the whole call through runScope. Cases cover the fast path (1 read, 0 writes for an unchanged scope), reading the state file, the lease, the ETag chain that fences a scope, the lock check before every state write, and the work a call does under the lease.",
     "key": []
   },
   {
@@ -2699,9 +2699,8 @@
     "details": "It checks the source lock, takes a lease in the state file, lists, plans, removes, fetches and writes documents in batches of 25, then moves the cursor and clears the lease. An unchanged scope costs 1 state read and 0 writes. It reaches S3 through the state and corpus ports.",
     "key": [
       "runScope",
-      "startScope",
       "openScope",
-      "saveState",
+      "takeLease",
       "StateStorePort"
     ]
   },
@@ -4149,8 +4148,8 @@
   {
     "path": "tests/deploy-production.test.ts",
     "type": "file",
-    "summary": "Tests every refusal of the production deploy script.",
-    "details": "The script refuses outside CI and refuses a review artifact from another revision, configuration or account. The AWS-dependent checks cannot run here, so their order is pinned by reading the script source. It runs with pnpm run check and in CI.",
+    "summary": "Tests the refusals of the production deploy script and a review that reaches CDK.",
+    "details": "The script refuses outside CI and refuses a review artifact from another revision, configuration or account. One review of a filled, valid configuration runs against stub aws and pnpm programs on PATH and stops at cdk diff, so the account, cost tag, stack and model checks run in order; the deploy order is pinned by reading the script source. It runs with pnpm run check and in CI.",
     "key": [
       "refuses before touching config or AWS",
       "accepts an artifact for this revision",

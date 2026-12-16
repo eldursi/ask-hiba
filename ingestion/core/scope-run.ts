@@ -201,13 +201,13 @@ function checkLeased(deps: ScopeRunDeps, file: ScopeFile): void {
 }
 
 /** Write the state under the lease this call holds. Returns `stateBytes`. */
-export async function saveState(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState): Promise<number> {
+async function saveState(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState): Promise<number> {
   checkLeased(deps, file);
   return write(deps, file, { ...state, lease: file.state.lease });
 }
 
 /** The last state write of a normal exit: the state with the lease cleared. Returns `stateBytes`. */
-export async function releaseLease(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState = file.state): Promise<number> {
+async function releaseLease(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState = file.state): Promise<number> {
   checkLeased(deps, file);
   const bytes = await write(deps, file, { ...state, lease: null });
   file.leased = false;
@@ -236,7 +236,7 @@ async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUna
  * A call with in-flight keys takes the lease first, so the listing sees them in `refetch`; every other call
  * lists first and takes the lease only when it must write (for both sources).
  */
-export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Promise<Started> {
+async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Promise<Started> {
   await deps.assertOwner();
   const file = await openScope(deps, request.scope);
   const run: Run = { id: request.owner, at: utcIso(deps.clock()) };

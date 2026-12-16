@@ -137,21 +137,10 @@ Do each check below. Write down every value: section 3 uses them.
 
 5. **The sources and their tokens.** Production needs at least 1 text source: a GitLab
    scope, a Confluence scope or both. If the Owner names none (owner answers 2 and 3), stop and report (section 8).
-   Both token secrets exist after the deploy. The secret of an unused source can stay a placeholder.
-   - **GitLab token.** Scope **`read_api`** only (`read_repository` is not enough). Role Reporter.
-     1 token must read every listed project. For 1 project, use a project access token. For
-     several projects, use a group access token on a group that holds all of them.
-   - **Confluence token.** A scoped API token of an Atlassian service account, with the scopes
-     `read:space:confluence` and `read:page:confluence`. A scoped token needs the site's cloud id
-     (the id of the Atlassian site). Read it live. This is not an AWS call, so you can run it yourself:
-     1. Run `curl -s https://<site>.atlassian.net/_edge/tenant_info`.
-     2. It prints `{"cloudId":"<uuid>"}`.
-     3. Set `confluenceBaseUrl` to `https://api.atlassian.com/ex/confluence/<uuid>`.
-     4. If the call prints no JSON, stop and report (section 8). Do not guess an id.
-     With a classic token, skip this read: use `https://<site>.atlassian.net`.
-   - Check: the person with AWS admin rights confirms that the token of each configured source exists.
-   - **Employee-readable only.** List only GitLab projects and Confluence spaces that every employee can already
-     read. Everyone with access to Backstage can read what is indexed.
+   - Do steps 1 to 4 of [Connect GitLab and Confluence](#connect-gitlab-and-confluence) in section 3: the lists, the
+     base URLs, the rate and the tokens.
+   - Check: the person who creates the tokens confirms that the token of each configured source exists and has the
+     scopes that step 4 names.
    - Do not read, print or store a token yourself. The tokens go into AWS only after the deploy (section 4, step 9).
 
 6. **Management account and Cost Anomaly monitor.** An account can hold only 1 "AWS services" Cost
@@ -234,6 +223,7 @@ Do each check below. Write down every value: section 3 uses them.
 Edit only `deployment/production.json`. Fill it as below. Never put a token in it. After the first sync you
 also make the 2 company evaluation files, `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`
 (section 5, check 8). The folder `eval/company/` does not exist in this repository: you create it in the company copy. Change nothing else in the repository.
+Every key the file accepts, with its meaning, range and default, is listed in `deployment/README.md` (in the repository, not on this site). This section says which value to use.
 
 ### The file, filled
 
@@ -272,29 +262,16 @@ Replace each `<…>` by the rule below the block.
 - `dailyCap`: owner answer 5. `deployment/production.json` holds 125, which is about 25 daily users x 5,
   with `monthlyBudgetUsd` 263. The code default without a value is 40. If the user count changes, use daily users x 5.
 - `allowedOrigins`: always `[]`.
-- `gitlabProjects`: owner answer 2. Full project paths only.
-- `gitlabBaseUrl`: the root address of the GitLab that holds those projects. Take it from a
-  project's web address and cut everything after the host. Do not add `/api/v4`: the code adds it.
-  It is `https://gitlab.com` for projects on gitlab.com.
-- `confluenceSpaces`: owner answer 3.
-- To remove a project or space, delete it from its list and deploy. While the source keeps at least 1 other project or
-  space, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes
-  their vectors. Removing the last project or space of a source is unsupported: that deployment has no sync steps for the
-  source, so no sync marks its documents. For an urgent removal, follow
-  [Withdrawn content][runbook-withdrawn] in the runbook.
-- `confluenceBaseUrl`: the gateway form with the cloud id from section 2, check 5. Use the site form
-  `https://<site>.atlassian.net` only for a classic API token. The wrong form for the token type
-  gives HTTP 401 in every Confluence sync.
+- `gitlabProjects`, `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `sourceImport`: follow
+  [Connect GitLab and Confluence](#connect-gitlab-and-confluence) below.
 - `opsAlertEmail`: owner answer 6.
 - `apiProtection`: owner answer 1.
 - `monthlyBudgetUsd`: owner answer 5. `dailyBudgetUsd`: from the rule below. A monthly budget under
   the rule turns on the Spend stop before the cap is reached.
-- The source pairs and the budgets follow this table:
+- The budgets follow this table:
 
-  | Key | Rule | Keep the empty or default value when |
+  | Key | Rule | Keep the default value when |
   |---|---|---|
-  | `gitlabProjects` + `gitlabBaseUrl` | Fill both, or keep both at their empty values: an empty list and the placeholder URL `https://gitlab.example.invalid/replace-me`. Always keep both keys in the file. A list with a placeholder URL, or a real URL with an empty list, fails the review. | GitLab is not a source (the keys stay in the file) |
-  | `confluenceSpaces` + `confluenceBaseUrl` | The same rule as the GitLab pair. The placeholder URL is `https://example.atlassian.net`. | Confluence is not a source (the keys stay in the file) |
   | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less (the default is 84) |
   | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less (the default is 20) |
 - `organizationManagementAccount`, `anomalyMonitorArn`: add them only as section 2, check 6 says.
@@ -305,9 +282,6 @@ Replace each `<…>` by the rule below the block.
   ends. The Owner accepted this risk. Do not change the rule.
 - `syncSchedulesEnabled`: leave it out for the first deploy. Add `true` only after a manual sync with the real
   tokens completes (section 5, check 2). Until then the sync schedules of the configured sources stay off.
-- `sourceImport`: leave it out unless an Owner gives other numbers. Example: `"sourceImport": {"gitlab": {"concurrency": 3}}`.
-  The keys, the defaults and the rate rule are in `deployment/README.md` (in the repository, not on this site). Nobody has measured these defaults on a real-size run.
-  Synth refuses a value outside its limits, with an error that names the setting. A higher `concurrency` raises the account minimum in section 2, check 8.
 - The grounding guardrail always uses the Standard tier. `guardrailTier` controls only the input-output
   guardrail. After the deploy, the job reads the published grounding version and fails if it is not Standard,
   READY and numbered, or if its filter or threshold differs from `groundingThreshold`.
@@ -331,8 +305,73 @@ the key to fix.
 No check proves that a host, path, space key or token is real. Only the first sync proves it
 (section 5, check 2).
 
-Long `gitlabProjects` or `confluenceSpaces` lists (hundreds of entries) need no other step. Their
-size limits are in [Sources and tokens][sources], "Long project and space lists".
+### Connect GitLab and Confluence
+
+Do these steps for each source the Owner named. Steps 1 to 4 come before the deploy, steps 5 to 7 after it.
+A source you do not use keeps its empty list and its placeholder URL, and its secret keeps its placeholder value.
+
+1. **Set the lists.** List only projects and spaces that every employee can already read: everyone with access
+   to Backstage can read what is indexed.
+   - `gitlabProjects`: a JSON list of full project paths from owner answer 2, as they appear in the project's web
+     address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
+   - `confluenceSpaces`: a JSON list of space keys from owner answer 3, for example `["ENG", "OPS"]`. A space key is
+     the short key in a space's web address (`/wiki/spaces/ENG/...`), not the space name.
+   - Lists of hundreds of entries need no other step. Their size limits are in [Sources and tokens][sources],
+     "Long project and space lists".
+2. **Set the base URLs.** A list and its URL go together: a list with the placeholder URL, or a real URL with an
+   empty list, fails the review.
+   - `gitlabBaseUrl`: the root address of the GitLab that holds the projects. Take a project's web address and cut
+     everything after the host. Do not add `/api/v4`: the code adds it. On gitlab.com it is `https://gitlab.com`.
+   - `confluenceBaseUrl`: depends on the token type (owner answer 4). The wrong form gives HTTP 401 in every sync.
+     - Scoped API token (the default): run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints
+       `{"cloudId":"<uuid>"}`. Set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and
+       report (section 8). Do not guess an id.
+     - Classic API token: set `https://<site>.atlassian.net`.
+3. **Leave the rate as it is.** Leave `sourceImport` out: GitLab then runs at 200 requests a minute and Confluence at
+   300, each with concurrency 1. Set it only when the Owner gives other numbers, for example
+   `"sourceImport": {"gitlab": {"concurrency": 3}}`. The limits are in `deployment/README.md` (in the repository, not
+   on this site). A higher `concurrency` raises the account minimum in section 2, check 8.
+4. **Create the tokens.** The person named in owner answer 4 creates them. They stay with that person until step 5.
+   - GitLab: a project access token (1 project) or a group access token on a group that holds every listed project,
+     role Reporter, scope `read_api` only. `read_repository` is not enough. A gitlab.com token expires after at most
+     365 days; the sync then fails with HTTP 401 until someone replaces it.
+   - Confluence: an API token of an Atlassian service account that can read exactly the listed spaces. A scoped token
+     needs the scopes `read:space:confluence` and `read:page:confluence`. Also note the service account's email.
+5. **Put the tokens into their secrets, after the deploy.** The deploy creates 2 secrets in `RagIngestionStack` with
+   a random placeholder value. CloudFormation generates their names, so you find each by its logical id:
+
+   | Source | Logical id | Value (JSON) |
+   |---|---|---|
+   | GitLab | `GitlabToken` | `{"token":"<token>"}` |
+   | Confluence | `ConfluenceToken` | `{"email":"<service account email>","token":"<token>"}` |
+
+   The person with AWS admin rights puts each value in with [Put a token into its secret][token-procedure]
+   (section 4, step 9). Worked when: each `put-secret-value` prints a `VersionId`.
+6. **Run the first sync and confirm it.** Start ImportSource once per source, as section 5, check 2 says.
+   - Worked when: the IndexSource run of the source prints `SUCCEEDED` with `"finalised":{"status":"indexed"`.
+   - The importer log holds 1 `RAG_INGEST_SCOPE_DONE` line per importer call. The last line of each project or
+     space must show `"status":"complete"` and `"partial":false`. Read the lines for GitLab (for Confluence, use
+     `ConfluenceImportFnLogs`):
+
+     ```bash
+     LOG_GROUP=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+       --query "StackResources[?ResourceType=='AWS::Logs::LogGroup' && contains(LogicalResourceId,'GitLabImportFnLogs')].PhysicalResourceId" --output text)
+     aws logs filter-log-events --region eu-west-1 --log-group-name "$LOG_GROUP" \
+       --filter-pattern RAG_INGEST_SCOPE_DONE --query "events[].message" --output text
+     ```
+
+   - A `RAG_INGEST_PROJECT_STALE` line, the email "RAG sync: import failed", or the alarm `GitLabImportStaleProjectAlarm`
+     (`ConfluenceImportStaleProjectAlarm`) means a path, a key, a URL or a token is wrong, or a GitLab project has an empty repository: section 6 names the fix.
+   - Within 4 hours of the run, the freshness alarm of the source (`IndexSourceSourceFreshnessAlarmgitlab` or
+     `IndexSourceSourceFreshnessAlarmconfluence`) leaves `ALARM`.
+7. **Turn on the schedules.** When every configured source has synced, set `"syncSchedulesEnabled": true` and deploy
+   again (section 4, steps 2 to 7). The schedules then run each source at 03:00 and 12:00 UTC.
+
+To remove a project or space later, delete it from its list and deploy. While the source keeps at least 1 other
+project or space, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion
+job removes their vectors. Removing the last project or space of a source is unsupported: that deployment has no sync
+steps for the source, so no sync marks its documents. For an urgent removal, follow
+[Withdrawn content][runbook-withdrawn] in the runbook. To rotate a token, run step 5 again; no deploy is needed.
 
 ---
 
@@ -376,6 +415,7 @@ flowchart TD
 5. **Read the diff.** Read the whole diff in the job log.
    - Worked when: it names only `RagIngestionStack` and `RagRetrievalStack`, and every resource is
      an addition. In a new account nothing is replaced or destroyed. If anything is, stop.
+   - When the stacks exist already, follow [Deploy a new version to stacks that exist](#deploy-a-new-version-to-stacks-that-exist) instead.
 
 6. **Get the approval.** Send the diff to the Owner (owner answer 8). Wait for a written "yes".
    - The review artifact expires 1 day after the review job ran. Get the "yes" and run step 7
@@ -491,6 +531,49 @@ flowchart TD
 
     3. Attach the managed policy `SyncNoRedrive` to the role (section 5, check 5).
     - Worked when: the Owner confirms that they can assume the role and run a query on `/rag/audit-retrieval`.
+
+### Deploy a new version to stacks that exist
+
+Use this list when both stacks exist and you deploy a newer revision of the repository, or a changed
+`deployment/production.json`. Steps 9 to 11 above and the one-time checks of section 5 are not repeated.
+
+1. **Preconditions.**
+   - Both stacks show `CREATE_COMPLETE` or `UPDATE_COMPLETE` (the commands in step 7 above).
+   - `deployment/production.json` holds `embeddingModelArn` with the value of the last deploy. The key is required,
+     and the code has no default: without it `deploy:validate` and `deployment:review` fail and name the key. A
+     different value replaces the Knowledge Base, and every document must be indexed again.
+   - `pnpm run deploy:validate --config deployment/production.json` prints `Deployment configuration is structurally valid`.
+2. **Merge and run the review.** Merge the change to the protected branch (steps 2 and 3 above), then run
+   `deployment:review` (step 4).
+3. **Read the diff.** It may update resources in place. When the stacks come from a revision with the earlier names,
+   the diff also shows these changes, and they are expected:
+   - `RagRetrievalStack`: the input-output guardrail is renamed `rag-input-output-guardrail` and the REST API is
+     renamed `rag-query-api`. Both are updates in place: the guardrail id, its published version, the API id and the
+     API URL stay. A new `AWS::ApiGateway::Deployment` replaces the old one, as on every API change.
+   - `RagRetrievalStack`: the log group `CostControlCircuitBreakerLogs...` is destroyed with its logs, and
+     `CostControlBudgetWatcherLogs...` is added. The alarm `ObservabilityPermanentRetrievalErrorsAlarm...` and its
+     metric filter are destroyed, and `ObservabilityPermanentFailuresAlarm...` with its metric filter is added.
+   - `RagRetrievalStack`: the API access log group `QueryApiApiAccessLogs...` is destroyed with its logs.
+     `QueryApiAccount...` (`AWS::ApiGateway::Account`) and `QueryApiCloudWatchRole...` leave the stack, but their
+     deletion policy is `Retain`: the role and the account's API Gateway logging setting stay as they are.
+   - `RagRetrievalStack`: the query role loses `bedrock:InvokeModelWithResponseStream`.
+   - `RagIngestionStack`: a queue policy `ImportSourceScheduleDlqPolicy...` is added.
+   - Stop and report (section 8) when the diff replaces or destroys anything else, above all the Knowledge Base, a data
+     source, the vector index, a table or a bucket.
+4. **Approve and deploy.** Get the Owner's written yes (step 6), then run `deployment:production` (step 7).
+   - Worked when: the job is green and both stacks show `UPDATE_COMPLETE`. The job reads the grounding guardrail back
+     and fails if it is wrong.
+5. **Check the API URL.** Read it as at the start of section 5 (`RAG_BASE_URL`). It must equal the value of
+   `rag.apiBaseUrl` in the Backstage `app-config.yaml`, without the last `/`. If it differs, the Backstage owner updates
+   `rag.apiBaseUrl` as `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site) says.
+6. **Run the quick check.** Section 5, check 3, with a question that worked before. Worked when: it exits 0.
+7. **Check the alarms and the email.** Run the command of section 5, check 4.
+   - Worked when: `ObservabilityPermanentFailuresAlarm` is in the list, in `OK` or `INSUFFICIENT_DATA`, and no other
+     alarm is in `ALARM` that was not in `ALARM` before the deploy.
+   - The alarms send to the topic `OpsAlerts`, which the deploy does not replace, so the email subscription stays.
+     Confirm it with the `aws sns list-subscriptions` command of step 9 above: it prints an ARN, not `PendingConfirmation`.
+8. **Check Backstage.** Ask 1 question on the Backstage page from section 5, check 9. Worked when: Backstage shows an
+   answer with at least 1 citation.
 
 ---
 

@@ -20,11 +20,10 @@ export interface RagCitation {
  * - `stale`: true when `updatedAt` is null or older than the backend's threshold (default 48 hours).
  * - `partial`: true when a source recorded content it could not update.
  */
-export interface RagIndexStatus {
-  updatedAt: string | null;
-  stale: boolean;
-  partial: boolean;
-}
+export const RAG_INDEX_FIELDS = ['updatedAt', 'stale', 'partial'] as const;
+export type RagIndexStatus = {
+  [Field in (typeof RAG_INDEX_FIELDS)[number]]: Field extends 'updatedAt' ? string | null : boolean;
+};
 
 /** A successful `/query` response. */
 export interface RagAnswer {

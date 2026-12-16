@@ -9,7 +9,8 @@ import {
 } from './cleanup-by-prefix.js';
 import { ConfigError } from './config.js';
 import { ScopeOwned, StateCorruptError } from './errors.js';
-import { openScope, takeLease, type LeaseDeps, type StoredState } from './scope-run.js';
+import type { ListOutcome, ScopeAdapter } from './scope-adapter.js';
+import { runScope, type ScopeRunResult, type StoredState } from './scope-run.js';
 import { LockLost } from './source-record.js';
 import { emptyState, parseState, serializeState, stateKey, type Lease } from './state.js';
 import { FakeS3, md5Etag, preconditionFailed } from '../tests/support/fake-s3.js';
@@ -100,11 +101,31 @@ const run = (c: Call): Promise<CleanupResult> => cleanupByPrefix(c.deps);
 /** Stops the call once `n` batch deletes went out (the time check between batches). */
 const stopAfter = (s3: FakeS3, n: number) => () => s3.deleteBatches.length >= n;
 
-/** An importer call of the scope run: its own lease helpers, invocation `req-1`. */
-const importer = (s3: FakeS3, now: Date): LeaseDeps => ({
-  source: 'gitlab', invocation: 'req-1', states: new StateStore(s3, 'corpus'), assertOwner: async () => {},
-  clock: () => now, remainingMs: () => REMAINING_MS, log: { info: () => {}, error: () => {} },
-});
+/**
+ * An importer call of the scope run (invocation `req-1`) on the scope `g/removed`. It reads the state file, then waits in its
+ * listing until `proceed()`; its next state write then carries the ETag it read. `result` settles after `proceed()`.
+ */
+function lateImporter(s3: FakeS3, now: Date): { reading: Promise<void>; proceed: () => void; result: Promise<ScopeRunResult | unknown> } {
+  let entered!: () => void;
+  const reading = new Promise<void>((resolve) => { entered = resolve; });
+  let proceed!: () => void;
+  const gate = new Promise<void>((resolve) => { proceed = resolve; });
+  const adapter: ScopeAdapter = {
+    async list(): Promise<ListOutcome> {
+      entered();
+      await gate;
+      return { done: { kind: 'delta', target: { branch: 'main', sha: 'b'.repeat(40) }, refs: [], removals: [] } };
+    },
+    async read() { throw new Error('the importer reads no document here'); },
+    retryRef: (key) => ({ key, path: key, v: null }),
+  };
+  const result = runScope({
+    source: 'gitlab', invocation: 'req-1', states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'), adapter,
+    assertOwner: async () => {}, clock: () => now, remainingMs: () => REMAINING_MS, shouldStop: () => false,
+    lastGoodSync: async () => null, log: { info: () => {}, error: () => {} },
+  }, { scope: 'g/removed', owner: 'import#late' }).catch((error: unknown) => error);
+  return { reading, proceed, result };
+}
 
 describe('cleanup by prefix: removed scopes', () => {
   it('a removed scope loses its objects and then its state file; a configured scope is never touched', async () => {
@@ -161,14 +182,18 @@ describe('cleanup by prefix: leases', () => {
 
     // After the importer's lease ended: the importer read its file, then cleanup takes the lease.
     const later = AFTER(importerLease.expiresAt);
-    const late = await openScope(importer(s3, later), 'g/removed');
+    const late = lateImporter(s3, later);
+    await late.reading;
     expect(await run(call(s3, { now: later, shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
     expect(stateOf(s3, 'gitlab', 'g/removed')!.lease!.invocation).toBe(`cleanup:${OWNER}`);
     const leased = s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag;
 
-    // The late importer call: its write with the old ETag is refused, and a fresh open meets the live lease.
-    await expect(takeLease(importer(s3, later), late)).rejects.toBeInstanceOf(ScopeOwned);
-    await expect(openScope(importer(s3, later), 'g/removed')).rejects.toBeInstanceOf(ScopeOwned);
+    // The late importer call: its write with the old ETag is refused, and a fresh call meets the live lease.
+    late.proceed();
+    expect(await late.result).toBeInstanceOf(ScopeOwned);
+    const fresh = lateImporter(s3, later);
+    fresh.proceed();
+    expect(await fresh.result).toBeInstanceOf(ScopeOwned);
     expect(s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag).toBe(leased);
 
     expect(await run(call(s3, { now: later }))).toEqual({ status: 'done', deferred: 0 });
@@ -179,13 +204,17 @@ describe('cleanup by prefix: leases', () => {
   it('cleanup takes the lease, then a late importer state write with the old ETag is refused (also after the file is gone)', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 1500);
-    const late = await openScope(importer(s3, START), 'g/removed');
+    const late = lateImporter(s3, START);
+    const lateAfterDelete = lateImporter(s3, START);
+    await Promise.all([late.reading, lateAfterDelete.reading]);
     expect(await run(call(s3, { shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
-    await expect(takeLease(importer(s3, START), late)).rejects.toBeInstanceOf(ScopeOwned);
+    late.proceed();
+    expect(await late.result).toBeInstanceOf(ScopeOwned);
     expect(stateOf(s3, 'gitlab', 'g/removed')!.lease!.invocation).toBe(`cleanup:${OWNER}`);
 
     expect(await run(call(s3))).toEqual({ status: 'done', deferred: 0 });
-    await expect(takeLease(importer(s3, START), late)).rejects.toBeInstanceOf(ScopeOwned);
+    lateAfterDelete.proceed();
+    expect(await lateAfterDelete.result).toBeInstanceOf(ScopeOwned);
     expect(s3.objects.size).toBe(0);
   });
 

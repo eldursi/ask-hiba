@@ -13,7 +13,7 @@
 // trailing `/wiki` is tolerated), or the API gateway, `https://api.atlassian.com/ex/confluence/<cloudId>`.
 //
 // [VERIFY at first live run]: Basic auth with a scoped service-account token on the gateway form; the `Link`
-// header path form on the gateway; `_links.base` on a page read; that `content/labels` returns global labels.
+// header path form on the gateway; that `content/labels` returns global labels.
 import { ListingUnavailable, errorMessage } from '../core/errors.js';
 import type { ConfluencePage } from '../core/confluence-content.js';
 import type { DeprecatedLabelPage, LabelPagesPage, ConfluenceSource, PageSummary } from '../core/confluence-source.js';
@@ -138,6 +138,8 @@ export class ConfluenceHttpSource implements ConfluenceSource {
       const item = asObject(body, `page ${page.pageId}`);
       const html = asObject(asObject(item.body, 'page body').export_view, 'export_view').value;
       if (typeof html !== 'string') throw new MalformedResponse(`page ${page.pageId} has no export_view body`);
+      // The Confluence v2 OpenAPI schema (`PageSingle`) has no `required` list, and `_links.base` ("Base url of the Confluence
+      // site") sits in the response's own extra object, so no field is promised: each falls back to the listed summary or the site URL.
       const version = (item.version ?? {}) as Record<string, unknown>;
       const links = (item._links ?? {}) as Record<string, unknown>;
       const site = String(links.base || `${this.base}/wiki`);

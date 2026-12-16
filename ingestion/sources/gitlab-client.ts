@@ -16,7 +16,6 @@ import type { RetryPolicy } from '../core/retry.js';
 import { asArray, asObject, getJson, isReadError, MalformedResponse, quote, requiredText, urlencode, validatedHttpsBase } from './http.js';
 
 const PER_PAGE = 100; // the GitLab REST maximum per page: fewest calls for a full tree walk
-const FALLBACK_DEFAULT_BRANCH = 'main'; // used only when a project answer omits it
 // Strict base64 (standard alphabet, padding, no whitespace): `Buffer.from` alone accepts garbage.
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -52,13 +51,17 @@ export class GitLabHttpSource implements GitLabSource {
     const pid = quote(project);
     try {
       const info = asObject((await this.getJson(`/projects/${pid}`)).body, 'project');
-      const configured = info.default_branch;
-      if (configured !== undefined && configured !== null && typeof configured !== 'string') throw new MalformedResponse('default_branch is not text');
-      const branch = configured || FALLBACK_DEFAULT_BRANCH;
+      // An empty repository has no default branch: `null` [VERIFY: the GitLab Projects API page lists default_branch as a
+      // string and does not say it is null for an empty repository; it only lists `empty_repo` as "Whether the repository is empty."].
+      // It has no commit to read, so no files are listed and nothing is removed: the project is reported unreadable and its state is kept.
+      if (info.default_branch === null) throw new MalformedResponse('the project has no default branch (an empty repository)');
+      if (typeof info.default_branch !== 'string' || !info.default_branch) throw new MalformedResponse('default_branch is not text');
+      const branch = info.default_branch;
+      if (typeof info.web_url !== 'string' || !info.web_url) throw new MalformedResponse('web_url is not text');
       const ref = asObject((await this.getJson(`/projects/${pid}/repository/branches/${quote(branch)}`)).body, 'branch');
       const sha = asObject(ref.commit, 'branch commit').id;
       if (typeof sha !== 'string' || !sha) throw new MalformedResponse(`branch ${branch} has no commit id`);
-      return { branch, sha, webUrl: typeof info.web_url === 'string' ? info.web_url : '' };
+      return { branch, sha, webUrl: info.web_url };
     } catch (e) {
       if (!isReadError(e)) throw e;
       console.error(`cannot read the head of ${project} after retries: ${errorMessage(e)}`);
