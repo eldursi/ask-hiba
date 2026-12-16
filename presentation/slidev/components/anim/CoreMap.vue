@@ -92,7 +92,7 @@ const edges: E[] = [
   { id: 'gr', g: 'q', kind: 'q', d: `M${C2 + 16},${R1 - 20} L${C2 + 16},18 L${C5},18 L${C5},${R1 - 22}`, label: 'ApplyGuardrail: grounding', lx: (C2 + C4) / 2 + 20, ly: 32 },
   { id: 'conv', g: 'q', kind: 'q', d: `M${C2},${R1 + 62} L${C2},${R2 - 22}` },
   { id: 'vec', g: 'q', kind: 'q', d: `M${rt(C2)},${R1 + 12} L${C2 + 62},${R1 + 12} L${C2 + 62},${L} L${C6},${L} L${C6},${R2 - 22}`, label: 'hybrid query', lx: C6 - 8, ly: L - 7, anchor: 'end' },
-  { id: 'state', g: 'q', kind: 'q', d: `M${C2 + 62},${L} L${C5},${L} L${C5},${R2 - 22}`, label: 'pause, spend stop, cap', lx: C3 - 8, ly: L - 7 },
+  { id: 'state', g: 'q', kind: 'q', d: `M${C2 + 62},${L} L${C5},${L} L${C5},${R2 - 22}`, label: 'age, spend stop, cap', lx: C3 - 8, ly: L - 7 },
   { id: 'fb', g: 'o', kind: 'q', d: `M${C2 - 26},${R1 + 62} L${C2 - 26},${L} L${C1 + 15},${L} L${C1 + 15},${R2 - 22}` },
   // Importing
   { id: 'gl', g: 'i', kind: 'p', d: `M98,${R3 - 8} L${lt(C3)},${R3 - 8}`, label: 'changed pages', lx: C2 + 32, ly: R3 - 16 },
@@ -159,7 +159,7 @@ const TRACE: Record<'query' | 'import' | 'index' | 'ops', Hop[]> = {
   // session read and Converse rewrite, the optional non-answer check, the session save.
   query: [
     { d: `M98,${R1 - 12} L${lt(C2)},${R1 - 12}`, token: 'question', bx: 120, by: R1 - 26 }, // via API Gateway POST /query
-    { d: `M${rt(C2)},${R1 + 16} L${C2 + 70},${R1 + 16} L${C2 + 70},${L + 6} L${C5 - 6},${L + 6} L${C5 - 6},${R2 - 22}`, token: 'pause, cap', bx: C2 + 90, by: L + 6 }, // SystemStateTable
+    { d: `M${rt(C2)},${R1 + 16} L${C2 + 70},${R1 + 16} L${C2 + 70},${L + 6} L${C5 - 6},${L + 6} L${C5 - 6},${R2 - 22}`, token: 'age, cap', bx: C2 + 90, by: L + 6 }, // SystemStateTable
     { d: `M${rt(C2)},${R1 - 6} L${lt(C4)},${R1 - 6}`, token: 'embed', bx: C2 + 50, by: R1 - 20 }, // InvokeModel Titan V2
     { d: `M${rt(C2)},${R1 + 16} L${C2 + 70},${R1 + 16} L${C2 + 70},${L + 6} L${C6 - 6},${L + 6} L${C6 - 6},${R2 - 22}`, token: 'hybrid query', bx: C6 - 60, by: L + 6 }, // QueryVectors
     { d: `M${C6 + 6},${R2 - 22} L${C6 + 6},${L - 8} L${C2 + 78},${L - 8} L${C2 + 78},${R1 + 6} L${rt(C2)},${R1 + 6}`, token: '12 chunks', kind: 'p', bx: C6 + 30, by: L - 8 }, // DEFAULT_NUMBER_OF_RESULTS
@@ -227,7 +227,7 @@ const zExtQ = [{ id: 'backstage', y: 176, name: 'Backstage', sub: 'plugin' }, { 
 // Sources as for TRACE.query. The audit record (to CloudWatch) and the session save are not drawn here.
 const ZHOPSQ: Hop[] = [
   { d: 'M128,172 L440,172', token: 'question', bx: 190, by: 172 }, // Backstage -> API Gateway POST /query -> Lambda
-  { d: 'M490,270 L490,316', token: 'pause, cap', bx: 522, by: 293 }, // SystemStateTable: pause, Spend stop, daily cap; badge beside the arrow
+  { d: 'M490,270 L490,316', token: 'age, cap', bx: 522, by: 293 }, // SystemStateTable: index age, Spend stop, daily cap; badge beside the arrow
   { d: 'M462,162 L462,60 L704,60', token: 'embed', bx: 540, by: 60 }, // InvokeModel Titan V2
   { d: 'M498,200 L560,200 L560,316 L720,316', token: 'hybrid query', bx: 560, by: 258 }, // QueryVectors
   { d: 'M720,332 L576,332 L576,212 L500,212', token: '12 chunks', kind: 'p', bx: 660, by: 332 }, // DEFAULT_NUMBER_OF_RESULTS
@@ -240,7 +240,7 @@ const zEdgesQ: { d: string, dashed?: boolean }[] = [
   ...ZHOPSQ.slice(1, 7).map(h => ({ d: h.d })), { d: 'M440,204 L130,204' },
 ]
 const zLabelsQ = [
-  { x: 476, y: 299, t: 'checks: pause, spend stop, cap', a: 'end' }, { x: 590, y: 42, t: 'embed', a: 'middle' },
+  { x: 476, y: 299, t: 'checks: index age, spend stop, cap', a: 'end' }, { x: 590, y: 42, t: 'embed', a: 'middle' },
   { x: 532, y: 116, t: 'Converse, guardrail attached', a: 'start' }, { x: 608, y: 163, t: 'ApplyGuardrail: grounding', a: 'middle' },
   { x: 632, y: 285, t: 'hybrid query', a: 'start' }, { x: 712, y: 366, t: 'up to 12 chunks', a: 'end' },
 ]
@@ -285,7 +285,7 @@ const LOW = new Set(['stream', 'notif', 'alarm', 'fail1', 'fail2'])
 // on its own, clear of the 'hybrid query' lane; only it, the Query Lambda and SystemStateTable stay at full strength.
 // The full map keeps the shared lane: SecretsManager sits on row 2 there.
 const STATE_C: E = { id: 'state', g: 'q', kind: 'q', d: `M${C2 + 34},${R1 + 62} L${C2 + 34},${R2} L${lt(C5)},${R2}`,
-  label: 'checks: pause, spend stop, cap', lx: (C3 + C4) / 2, ly: R2 - 9 }
+  label: 'checks: index age, spend stop, cap', lx: (C3 + C4) / 2, ly: R2 - 9 }
 const HOT = new Set(['query', 'state'])
 const shownEdges = computed(() => cropped.value
   ? edges.filter(e => e.g === 'q' && !LOW.has(e.id)).map(e => e.id === 'state' ? STATE_C : e)

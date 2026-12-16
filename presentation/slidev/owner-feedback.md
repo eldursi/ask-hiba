@@ -1,6 +1,6 @@
 # Owner feedback on the deck: the standing list
 
-Everything the owner has asked for on the Ask the Docs deck, in one place, so nothing needs to be said twice.
+Everything the owner has asked for on the HIBA deck, in one place, so nothing needs to be said twice.
 Read this file, `talk-script.md` (the owner's spoken outline) and `.claude/plans/deck-style-guide-2026-12-02.md`
 (the style guide) before you change any slide. Add new feedback here as it arrives; mark an item done only after a
 light and dark render shows it.
@@ -280,3 +280,7 @@ The reranker was never switched on in any environment, so it leaves the talk.
 - [x] R10-34 "Where to look when an answer goes wrong": the audit record picture no longer shows the "sourceIp, sessionHash (omitted)" line; fields left out are simply not shown.
 - [x] R10-35 Visual fixes after the rehearsal: import-choice spacing, import-failure labels inside the frame, sync slide spacing, indexing SNS label "OpsAlerts topic email", chunking spacing, chips stop before icons, phase-box labels inside their boxes, Bedrock label "Haiku 4.5 (dev)".
 - [ ] R10-36 Speaker notes not too much and chunked: spoken part about 180 words at most per slide, 1 short sentence per line (15 words or fewer); detail that is cut moves to "Not spoken", no fact is lost; joins and [click] alignment kept.
+
+## 2026-12-16 (alignment pass)
+
+- [x] A1 The deck follows the system and docs as they are now: the product is HIBA (cover, full architecture title, diagrams, notes); the agent skill is `ask-hiba` (install placeholder, SKILL.md screenshot regenerated); the Content pause is gone and a failed status read answers with an unknown index age (staleness card, map labels, notes); answers do not stream (end-to-end notes, Q&A); context usage and the Confluence deprecated flag are in the notes; the Q&A reference names slides by title. Rehearsed in light and dark.

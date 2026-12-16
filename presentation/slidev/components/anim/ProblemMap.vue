@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Walkthrough: the docs exist; finding them is the problem. Illustrative repositories and spaces;
-// the 7 payment methods are the owner-approved reference answer (pages/01-problem.md).
+// the 7 payment methods are the owner-approved reference answer (.claude/reports/dev-answers-2026-11-30/README.md).
 // Steps: 0 the question · 1 the places docs live (Backstage shows the GitLab docs) · 2 which repository? ·
 // 3 which space, which words? · 4 the answer sits in 3 places, combined by hand.
 // The searched place is highlighted while the others fade back; its candidate count counts up then.

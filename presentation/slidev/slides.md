@@ -1,6 +1,6 @@
 ---
 theme: seriph
-title: Ask the Docs
+title: HIBA
 info: |
   Technical design review: retrieval-augmented generation over internal engineering documentation
   (GitLab and Confluence), on AWS Bedrock with an S3 Vectors index in eu-west-1. It follows the system
@@ -21,16 +21,18 @@ layout: cover
 class: cover
 ---
 
-# Ask the Docs
+# HIBA
 
-<p class="cover-sub">An AWS architecture for retrieval-augmented access to internal engineering documentation</p>
+<p class="cover-sub">Home of Intelligent Business Answers</p>
+
+<p class="cover-sub">An AWS architecture for retrieval-augmented answers from internal engineering documentation</p>
 
 <p class="cover-by">Hiba Eldursi</p>
 
 <!--
 Hi everyone.
 
-This is Ask the Docs.
+This is HIBA, short for Home of Intelligent Business Answers.
 
 It answers questions from our GitLab and Confluence documentation, and it shows you the pages each answer came from.
 

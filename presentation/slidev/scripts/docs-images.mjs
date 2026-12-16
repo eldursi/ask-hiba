@@ -17,7 +17,7 @@ const slides = [
   // Not listed, because no slide in the linked deck shows the same thing: no-agent-loop.
   { name: 'phases', title: 'How RAG works, stage by stage', crop: '.anim-stage', lastClick: 6 },
   { name: 'access-routes', title: 'Staleness and cost management', crop: '.core-map', lastClick: 0 },
-  { name: 'architecture-full', title: 'Ask the Docs system: the full architecture', crop: '.core-map', lastClick: 0 },
+  { name: 'architecture-full', title: 'HIBA: the full architecture', crop: '.core-map', lastClick: 0 },
   { name: 'sync-path-2', title: 'We run the job; Bedrock does the indexing', crop: '.anim-stage', lastClick: 9 },
   { name: 'question-path', title: 'Asking a question, end to end', crop: '.slidev-layout', lastClick: 1 },
   { name: 'question-path-2', title: 'When a question is refused', crop: '.anim-stage', lastClick: 0, auto: { steps: 8, ms: 6000 } },

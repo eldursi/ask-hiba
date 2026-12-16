@@ -5,7 +5,7 @@
 // combined order below follows RRF with k = 60 (a sketch value, not read from S3 Vectors).
 // The 2 input lists share 1 style; the combined column (hybrid search, what we use) gets the strong highlight.
 // Steps: 0 the question · 1 list by meaning · 2 list by keywords · 3 rows slide into the combined
-// ranking · 4 PAY-418 lands 2nd · 5 the top 12 go forward: "what Ask the Docs uses".
+// ranking · 4 PAY-418 lands 2nd · 5 the top 12 go forward: "what HIBA uses".
 import { computed } from 'vue'
 import AnimStage from './AnimStage.vue'
 import ACount from './ACount.vue'
@@ -113,7 +113,7 @@ const captions = [
         style="font-size: 16px; fill: var(--blue)">top <ACount :value="12" :at="5" :ms="700" /> go to the prompt</text>
       <!-- the "what we use" marker under the combined column -->
       <rect :x="COL[2] + 20" y="352" :width="W - 40" height="34" rx="17" fill="var(--blue)" />
-      <text :x="COL[2] + W / 2" y="375" text-anchor="middle" font-weight="750" style="font-size: 17px; fill: var(--card)">✓ What Ask the Docs uses</text>
+      <text :x="COL[2] + W / 2" y="375" text-anchor="middle" font-weight="750" style="font-size: 17px; fill: var(--card)">✓ What HIBA uses</text>
     </g>
   </AnimStage>
 </template>

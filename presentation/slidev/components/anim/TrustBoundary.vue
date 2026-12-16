@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Walkthrough: only configured projects and spaces enter (allowlist: `loadAllowlist` in ingestion/aws/allowlist.ts,
-// allowed-projects.json, allowed-spaces.json). Steps: 0 the Sources · 1 the configuration gate ·
+// allowed-projects.json, allowed-spaces.json). Steps: 0 the Sources · 1 the configuration wall ·
 // 2 configured projects and spaces pass into the import · 3 the rest stays outside; the corpus is shared.
 // It plays on its own when the slide is shown (useAutoStep); print and export show step 3.
 // Project and space names are illustrative.
@@ -21,7 +21,7 @@ const items = [
   { y: 354, t: 'HR-CASES space', ok: false },
 ]
 const GATE = 390
-// The gate wall, with an opening at each configured item.
+// The configuration wall, with an opening at each configured item.
 const wall = computed(() => {
   const open = items.filter(i => i.ok).map(i => i.y).sort((a, b) => a - b)
   let y = 30, d = ''
@@ -49,7 +49,7 @@ const captions = [
     <text v-for="i in items.filter(x => !x.ok)" :key="'n' + i.t" class="anim-fade" :opacity="s >= 3 ? 1 : 0"
       x="262" :y="i.y + 5" font-weight="700" style="font-size: 15px; fill: var(--amber)">not imported</text>
 
-    <!-- the configuration gate -->
+    <!-- the configuration wall -->
     <g class="anim-fade" :opacity="s >= 1 ? 1 : 0">
       <path :d="wall" stroke="var(--slate)" stroke-width="7" stroke-linecap="round" fill="none" />
       <text :x="GATE" y="16" text-anchor="middle" font-weight="700" style="font-size: 16px">Configuration</text>

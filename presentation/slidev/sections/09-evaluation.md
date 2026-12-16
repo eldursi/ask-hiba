@@ -4,7 +4,7 @@ layout: default
 
 <div class="sec">9 · The full architecture</div>
 
-# Ask the Docs system: the full architecture
+# HIBA: the full architecture
 
 <div class="w-map"><CoreMap focus="whole" /></div>
 
@@ -45,7 +45,7 @@ And that's part of what comes next.
 
 **Not spoken:**
 - The 2 evaluation slides were removed (owner R7-1). This is the only place evaluation is explained; there is no visual for it.
-- 28 cases: `eval/evaluation_set.json`, `cases` has 28 entries (recounted 2026-12-03); recount if the file changes. Judges: AgentCore Evaluations built-in judges; refusals graded by the `refused` flag. The harness measures and gates nothing.
+- 28 cases: `eval/evaluation_set.json`, `cases` has 28 entries (recounted 2026-12-03); recount if the file changes. Judges: AgentCore Evaluations built-in judges; refusals graded by the `refused` flag. The Evaluation measures quality and blocks nothing.
 - "Because of permissions" is the owner's statement (talk-script.md) `[OWNER]`; no repo record says which permission blocks it.
 - The hybrid comparison (section 7, "Searching the vector store") used 25 of these cases through the live API in dev; mention only if asked "so what have you measured?"
 

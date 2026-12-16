@@ -383,7 +383,7 @@ So what does one of those vectors actually look like?
 **Not spoken:**
 - Managed Knowledge Base is closed. Its reranker works only with its own embedding model, and AWS doesn't say where its managed models run, so the EU rule would be unconfirmed.
 - S3 Vectors prices (eu-west-1, `docs/system/alternatives-and-cost.md`): 0.06 USD per GB-month; 0.0025 USD per 1,000 queries.
-- Load, if asked: `alternatives-and-cost.md` assumes "about 25 daily users" `[OWNER]` confirm its basis (the file cites only `deployment/production.json`, which holds the cap, not a user count); production cap is 125 questions a day. (The earlier draft said "around 100 people": that figure is the Q Business pricing basis in the same file, not our load.)
+- Load, if asked: the docs plan for about 25 daily users, and the production cap is 125 questions a day. The 100 users in `alternatives-and-cost.md` is only the Amazon Q Business price-list basis, not our load.
 - The same file says the S3 Vectors engine was "chosen to own the vector store, not for cost" (owner 2026-11-18). The slide (owner R3-11) gives cost and pricing model as the reason. Be ready to say both: control first, and the pricing model fits.
 - OpenSearch Serverless: AWS allows a minimum of 0 OCUs (scale to zero) only for a NextGen collection group; a Classic group's minimum is 1 (AWS developer guide, "Collection group capacity limits"). So do not claim a standing cost in general. The narration says only how it is priced.
 - Why Titan V2: in eu-west-1, the documented default for Knowledge Bases, 1,024 is its default size. Not benchmarked.
@@ -443,10 +443,11 @@ Every changed page is now chunks, numbers and metadata in S3 Vectors, ready to b
 
 **Not spoken:**
 - Image: `/screenshots/s3-vectors-vector.png`, a labelled rendering of 1 read-only GetVectors result (2026-12-03).
+- Deprecated flag, if asked: for Confluence it comes from the space's complete label listing, so a `deprecated` label is caught even on a page with more than 50 labels (the page body returns only the first 50).
 - Limits, only if asked (owner R3-14: not on the slide): 1 KB and 35 keys of custom metadata per vector; the importer holds a document back at 921 bytes or 30 keys, because a file over 1 KB is skipped with no alarm.
 
 **Reference (not spoken):**
 - Synthesized index (2026-12-03): NonFilterableMetadataKeys AMAZON_BEDROCK_TEXT, AMAZON_BEDROCK_METADATA, url, title, commit.
 - AWS docs checked 2026-12-02: Amazon S3 user guide, "Using S3 Vectors with Amazon Bedrock Knowledge Bases" (up to 1 KB of custom metadata and 35 metadata keys per vector); "Limitations and restrictions" (filterable metadata 2 KB per vector).
-- Sources: contracts/document-metadata.contract.json; infra/constructs/s3-vectors-kb-construct.ts (NON_FILTERABLE_METADATA_KEYS); src/implementations/s3vectors/hybrid-retrieval.ts (deprecated filter); ingestion/core/gitlab-content.ts (buildMetadata); ingestion/core/confluence-content.ts (buildPageMetadata); ingestion/core/metadata.ts (checkBudget, fit); D-25; D-44; D-163.
+- Sources: contracts/document-metadata.contract.json; infra/constructs/s3-vectors-kb-construct.ts (NON_FILTERABLE_METADATA_KEYS); src/implementations/s3vectors/hybrid-retrieval.ts (deprecated filter); ingestion/core/gitlab-content.ts (buildMetadata); ingestion/core/confluence-content.ts (buildPageMetadata); ingestion/core/metadata.ts (checkBudget, fit); D-25; D-44; D-163; D-316 (deprecated flag from the complete label listing).
 -->

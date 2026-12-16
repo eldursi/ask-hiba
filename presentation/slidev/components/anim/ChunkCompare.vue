@@ -4,7 +4,7 @@
 // Step 1: fixed size, 1 slow animation in 3 phases (about 7 s): the cuts, then a fact across a cut is
 // split in 2, then overlap repeats the edge so the fact is whole in 1 chunk. Step 2: semantic. Step 3:
 // hierarchical, which AWS does not recommend with an S3 vector bucket (kb-chunking.html, checked 2026-12-03).
-// Step 4: what Ask the Docs uses (infra/constructs/s3-vectors-kb-construct.ts: SEMANTIC, maxTokens 512,
+// Step 4: what HIBA uses (infra/constructs/s3-vectors-kb-construct.ts: SEMANTIC, maxTokens 512,
 // bufferSize 1, breakpoint 95).
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AnimStage from './AnimStage.vue'
@@ -98,7 +98,7 @@ const captions = computed(() => [
   fixedCaptions[Math.max(phase.value, 1) - 1],
   'Semantic cuts where the meaning changes, so a chunk tends to hold 1 topic',
   'Hierarchical searches small child chunks and returns their parent section',
-  'Ask the Docs uses semantic chunking, configured in the Knowledge Base',
+  'HIBA uses semantic chunking, configured in the Knowledge Base',
 ])
 </script>
 

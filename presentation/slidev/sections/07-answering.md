@@ -54,7 +54,7 @@ layout: default
 
 <div class="hq-try">
   <div class="hq-label">Try it now: add the skill to your coding agent <span class="badge r">placeholder</span></div>
-  <pre class="codebox hq-cmd">pnpm dlx dunelm/agent-skills add ask-dunelm-docs</pre>
+  <pre class="codebox hq-cmd">pnpm dlx dunelm/agent-skills add ask-hiba</pre>
 </div>
 
 <style>
@@ -84,9 +84,9 @@ I'll give you a minute.
 So let's start with Backstage.
 
 **Not spoken:**
-- PLACEHOLDER: the install command on the slide is a placeholder. The repo skill is `skills/ask-dunelm-docs/SKILL.md` (`name: ask-dunelm-docs`, owner 2026-12-03). The real install command and publishing location are still open `[OWNER]`.
+- PLACEHOLDER: the install command on the slide is a placeholder. The repo skill is `skills/ask-hiba/SKILL.md` (`name: ask-hiba`). The real install command and publishing location are still open `[OWNER]`.
 - Every question from the room spends the shared dev daily cap (40). Raise `dailyCap` before the talk, or the Backstage demo can get 429.
-- The skill points at the dev API, which has no authentication (`apiProtection` `none`. Sharing the skill shares the URL.
+- The skill reads the API base URL from `ASK_THE_DOCS_URL`; for the talk that is the dev API, which has no authentication (`apiProtection` `none`). Sharing that URL shares access.
 - The title says "Knowledge Base", but the question path reads S3 Vectors directly. Do not say "query the Knowledge Base" out loud.
 -->
 
@@ -145,12 +145,13 @@ So let me show you how that looks.
 - The table keeps the last 6 turns per session (setting `conversationWindowTurns`); the expiry is a `ttl` 24 hours after the last turn (`infra/retrieval-stack.ts:61`). An expired item is not read, so the next question starts a new session; DynamoDB deletes it later.
 - Why 24 hours: the value came from the Bedrock Knowledge Base session lifetime, about 24 hours (AWS re:Post `bedrock-reuse-knowledge-base-session`), and question text is personal data, kept 24 hours. Nothing else sets 24 hours on its own merits.
 - Follow-ups (from the removed slide "Managing conversations", owner 2026-12-03): Converse keeps no session, so we store the turns. 1 extra model call (temperature 0, no guardrail, SEC-03) rewrites the follow-up as a full question for the search; the answer call sees the original words plus the history. If the rewrite fails, the search uses the original question. The turn is saved before the answer returns. Every question, follow-ups included, costs 1 of the daily cap. If asked why not Bedrock sessions: RetrieveAndGenerate keeps its own sessions, but it can't run hybrid search on S3 Vectors, so we moved to Converse. Sources: src/implementations/bedrock/converse-generation.ts, src/modules/router/router.ts:87-92, src/implementations/dynamo/dynamo-conversation-store.ts.
-- Citation cards show only the link to the page. The chat shows no related-page links: the old notes still mention them.
+- Citation cards show only the link to the page. The chat shows no related-page links.
+- If asked "Does the answer stream?": no. The answer arrives whole, in 1 response, because the grounding check needs the complete answer before anyone reads it.
 - Both plugins are built and tested against Backstage 1.51.0; a company Backstage host hasn't installed them yet.
 - Sources: `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts`, `CitationCard.tsx`; `frontend/packages/backstage-plugin-rag-backend/src/router.ts`.
 
 **Reference (not spoken):**
-- Citations render as links (`CitationCard.tsx`, `href`); related pages are a separate list (`AnswerView.tsx`).
+- Citations render as links (`CitationCard.tsx`, `href`); there is no related-pages list (D-268). Answers do not stream (D-325).
 - Sources: frontend/packages/backstage-plugin-rag/src/chat/RagChat.tsx, CitationCard.tsx, AnswerView.tsx, conversation.ts:4-7 (server keeps 6 turns by default for 24 h; the client keeps only the session id and the shown thread, in memory); frontend/packages/backstage-plugin-rag-backend/src/router.ts; frontend/packages/backstage-plugin-rag/README.md (Backstage 1.51.0 versions; ADR-0019: Backstage is the intended route).
 -->
 
@@ -226,7 +227,7 @@ Now let's look at the second way in, the agent skill.
   2. Ask the follow-up, "Who owns the communications?". The plugin sends the sessionId from the first answer, so the server rewrites the question into a standalone question before it searches. The page says "comms", the question says "communications". Expect 1 citation, the Incident Response Runbook: the incident commander owns communications, the engineers own the fix.
   3. Click thumbs-down on one of the answers. That is the feedback path from section 8.
 - Fallback, outside the slides: the screen recording and 6 screenshots of the same steps, captured at rehearsal.
-- Before the talk: pass the security gates; raise dailyCap to 300; confirm no spend stop item; enable invocation logging in dev only; rehearse twice. After: restore dailyCap 40; disable invocation logging (the log group is deleted); confirm no spend stop item; compare settings with the recorded values.
+- Before the talk: pass the security checks; raise dailyCap to 300; confirm no spend stop item; enable invocation logging in dev only; rehearse twice. After: restore dailyCap 40; disable invocation logging (the log group is deleted); confirm no spend stop item; compare settings with the recorded values.
 - Sources: .claude/reports/dev-answers-2026-11-30/README.md, q-escalation-21.json, q-comms-21.json, q-lisbon.json, audit-lisbon.json; presentation/slidev/README.md, "The live demo".
 -->
 
@@ -238,7 +239,7 @@ layout: default
 
 # Querying the Knowledge Base using an agent skill
 
-<div><img class="skill-shot" src="/screenshots/skill-md.png" alt="The first 17 lines of skills/ask-dunelm-docs/SKILL.md in a dark editor: the front matter with name ask-dunelm-docs and its description, the introduction, the base URL, the line saying the skill works only when apiProtection is none, and step 1, Ask"></div>
+<div><img class="skill-shot" src="/screenshots/skill-md.png" alt="The first 16 lines of skills/ask-hiba/SKILL.md in a dark editor: the front matter with name ask-hiba and its description, the introduction, the base URL from ASK_THE_DOCS_URL, the line saying the skill works only when apiProtection is none, and step 1, Ask"></div>
 
 <style>
 .skill-shot { display: block; width: 840px; margin: 4px auto 0; border-radius: 8px; border: 2px solid var(--line); }
@@ -277,13 +278,13 @@ Let me show you that in action.
 - MCP: the Model Context Protocol, the standard way for agents to call tools. Define it only if someone asks.
 - "MCP isn't approved here yet" is the owner's statement (talk-script.md) `[OWNER]`; the rule allows only an MCP server we write ourselves. Confirm the wording with the policy owner.
 - A skill is instructions, not a security boundary: it adds no access control.
-- The image is the real file, lines 1 to 17; the base URL in line 11 is the development API.
+- The image is the real file, lines 1 to 16. The base URL is not in the file: the agent reads it from `ASK_THE_DOCS_URL`.
 
 **Reference (not spoken):**
-- The skill is named `ask-dunelm-docs` in this repo, the same name as on the previous slide (owner, 2026-12-03).
-- The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 17. The base URL in line 11 is the development API.
+- The skill is named `ask-hiba` in this repo, the same name as on the previous slide.
+- The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 16.
 - [VERIFY] "A company MCP gateway isn't approved yet": an owner statement; no decision-log entry found for the skill.
-- Sources: skills/ask-dunelm-docs/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); pages/12-mcp-skills.md; D-152; D-162.
+- Sources: skills/ask-hiba/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); docs/connect-ai-coding-tool.md; D-152; D-162; D-324 (skill renamed).
 -->
 
 ---
@@ -345,7 +346,7 @@ layout: default
 <div class="w-zoom"><CoreMap focus="query" zoom compact :step="0" /></div>
 
 <div class="cols c3 sc mt-s">
-  <div v-click class="panel a"><div class="k a">Staleness</div><h3>Index age</h3><p>Over 48 hours since the last complete sync: the answer still goes out, flagged as possibly out of date.</p></div>
+  <div v-click class="panel a"><div class="k a">Staleness</div><h3>Index age</h3><p>Over 48 hours since the last complete sync, or unreadable: the answer still goes out, flagged as possibly out of date.</p></div>
   <div v-click class="panel r"><div class="k r">Cost</div><h3>Spend stop</h3><p>Set when the month's AWS spend reaches the budget. Every question gets 429 until someone clears it.</p></div>
   <div v-click class="panel r"><div class="k r">Cost</div><h3>Daily question cap</h3><p>A number of questions per day, set in configuration. Over the cap, every question gets 429 until the next day.</p></div>
 </div>
@@ -375,9 +376,11 @@ And are we still allowed to spend?
 
 If it's more than 48 hours old, we still answer, but the answer is flagged as possibly out of date.
 
+And if that read fails, we still answer, with the index age shown as unknown.
+
 I'd rather warn people than refuse them.
 
-[click] The spend stop is the monthly backstop, and it's configured.
+[click] The spend stop is the monthly limit, and it's configured.
 
 The monthly budget is set in configuration: 84 dollars in dev, and 263 for production.
 
@@ -409,14 +412,15 @@ Now let's follow the rest of the path.
 
 **Not spoken:**
 - Reads and writes (`src/implementations/dynamo/dynamo-cost-guard.ts:1-6, 75, 84-105`): the Spend stop is read with a strongly consistent `GetItem` (`ConsistentRead: true`). The cap is 1 `UpdateItem` per question, `ADD 1` with `ConditionExpression: attribute_not_exists(#c) OR #c < :cap`. DynamoDB applies conditional writes on 1 item one at a time, so the cap is exact under concurrency without a lock or a read first. That is the AWS-documented pattern for a conditional atomic counter. No idempotency item: a retry counts again.
-- Spend stop: `CostControlConstruct` is always deployed (`infra/retrieval-stack.ts:128`): a MONTHLY AWS Budget, 100% ACTUAL, to an SNS topic, to the Budget watcher Lambda, which sets the item. Budgets data updates up to 3 times a day, so it is a backstop.
+- Spend stop: `CostControlConstruct` is always deployed (`infra/retrieval-stack.ts:128`): a MONTHLY AWS Budget, 100% ACTUAL, to an SNS topic, to the Budget watcher Lambda, which sets the item. Budgets data updates up to 3 times a day, so it acts late.
 - 48 h: `contracts/query-settings.ts` `indexWarnAfterHours`. 40: `DEFAULT_DAILY_CAP`. 125 and 263 USD: `deployment/production.json`. Dev budget 84 USD (`infra/config.ts`).
 - Order: freshness check, then cost guard, then generation (`src/modules/router/router.ts`). Spend stop: `infra/lambdas/budget-watcher/index.ts`.
-- If asked about the "pause": the Content pause is a rare manual switch that stops every answer with a 503, for an emergency page removal (RUNBOOK, "Content pause").
+- A failed status read answers with an unknown index age (`index.updatedAt` null, `stale` true); the read error goes only into the audit record, as `indexReadError`. The chat shows "Docs not refreshed yet" with the out-of-date warning.
+- There is no switch that stops answers for content reasons. In an emergency the Spend stop stops every answer.
 - Neither cost control stops import, indexing or storage.
 
 **Reference (not spoken):**
-- Content pause: src/core/errors/errors.ts:20-24 (`content/paused`, "the only freshness block"); src/implementations/dynamo/dynamo-freshness-check.ts:42, 63; contracts/runtime-constants.ts:13-14; docs/RUNBOOK.md "Content pause (blocks every answer)"; D-222, D-238.
+- Freshness read: src/implementations/dynamo/dynamo-freshness-check.ts; src/modules/router/router.ts (`readIndex`, `indexReadError`); frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts (`toIndexView`); ADR-0027; D-313.
 -->
 
 ---
@@ -455,6 +459,8 @@ At 7, a second guardrail checks grounding.
 
 And at 8, the answer goes back with its citations.
 
+It comes back whole, in one response, and it doesn't stream, because the grounding check needs the complete answer first.
+
 Grounding means the cited chunks support the answer, and I'll come back to guardrails in a few slides.
 
 There's a step that isn't drawn.
@@ -476,11 +482,11 @@ Let's look at how that actually works.
 - Trace: `components/anim/CoreMap.vue` (`ZHOPSQ`, 8 hops, about 2.3 s each). The audit hop is not drawn in the zoom.
 - Also not drawn: the non-answer check (1 more model call after grounding, on by default, `NON_ANSWER_CHECK`), and on a follow-up the session read, the rewrite and the session save. The rewrite is explained on "Querying the Knowledge Base through Backstage"; the non-answer check on "When a question is refused".
 - Removing the RetrieveAndGenerate path took out about 700 lines and a second store of conversation data.
-- Lambda timeout 25 s, 4 s held back for the audit write; a timeout returns 504. Exit codes: Content pause 503; Spend stop or cap 429; refusal 200 with `refused: true`; grounding or audit unavailable 502.
+- Lambda timeout 25 s, 4 s held back for the audit write; a timeout returns 504. Exit codes: Spend stop or cap 429; refusal 200 with `refused: true`; grounding or audit unavailable 502.
 
 **Reference (not spoken):**
 - The zoomed map leaves out the audit hop (it goes to CloudWatch, outside the crop).
-- Sources: components/anim/CoreMap.vue (TRACE.query, zoom); src/modules/router/router.ts:64-102; src/implementations/bedrock/converse-generation.ts:155-185; src/modules/answering/answer-policy.ts; src/modules/serving/handler.ts; infra/constructs/query-api-construct.ts (25 s timeout); D-180, D-203 (RetrieveAndGenerate path removed, about 700 lines), D-235, D-246.
+- Sources: components/anim/CoreMap.vue (TRACE.query, zoom); src/modules/router/router.ts:64-102; src/implementations/bedrock/converse-generation.ts:155-185; src/modules/answering/answer-policy.ts; src/modules/serving/handler.ts; infra/constructs/query-api-construct.ts (25 s timeout); D-180, D-203 (RetrieveAndGenerate path removed, about 700 lines), D-235, D-246, D-325 (answers do not stream).
 -->
 
 ---
@@ -535,7 +541,7 @@ We don't set any weights, which keeps it simple.
 
 But it does mean we can't tune the balance.
 
-[click] And the top 12 of that ranking are what Ask the Docs uses.
+[click] And the top 12 of that ranking are what HIBA uses.
 
 That's hybrid search: by meaning plus by keywords, merged into this one combined ranking.
 
@@ -763,7 +769,7 @@ So that's the model.
 Now let's look at what sits around it.
 
 **Not spoken:**
-- Production has no model yet: `deployment/production.json` `modelArn` is `replace-me`, and the model rule says production chooses by measurement. `[OWNER]` decide whether Haiku 4.5 is your production proposal before saying more than "in development".
+- Haiku 4.5 stays the answer model; no run compares other models. `deployment/production.json` still holds a placeholder `modelArn` (`replace-me`) until the company deploy, so say "in development".
 - Sonnet 4.5 is marked Legacy in the dev account and Bedrock refuses it if asked why not Sonnet.
 - 0.2 and 800: `contracts/query-settings.ts` defaults (`generationTemperature`, `generationMaxTokens`, allowed 64 to 4096), not tuned; sent as `inferenceConfig` on the Converse call. `assertEuModelArn` refuses any non-EU inference profile.
 - 800 tokens is a ceiling, not a target: in the citations spike on the 28 sample cases, answers averaged about 50 output tokens (largest 233). "Three-quarters of a word per token" is a common rule of thumb for English, not a measured Claude figure. `[VERIFY]`
@@ -773,7 +779,7 @@ Now let's look at what sits around it.
 **Reference (not spoken):**
 - The answer shown is illustrative. The build refuses any inference profile outside the EU (`assertEuModelArn`).
 - Settings: contracts/query-settings.ts (generationTemperature 0.2, generationMaxTokens 800); the Converse call: src/implementations/bedrock/converse-generation.ts (`inferenceConfig`).
-- Why Haiku: owner-feedback.md (cheaper; a reasoning model would bring more capability); AGENTS.md rule 6 (cost-reducing options win ties); D-45 and its amendment (Sonnet 4.5 Legacy in the dev account).
+- Why Haiku: owner-feedback.md (cheaper; a reasoning model would bring more capability); AGENTS.md rule 6 (cost-reducing options win ties); D-45 and its amendment (Sonnet 4.5 Legacy in the dev account); D-288 (Haiku stays, no model comparison).
 - Component: components/anim/PromptBuild.vue (part "model").
 -->
 

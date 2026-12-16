@@ -35,7 +35,7 @@ Let's start with where you ask from.
 
 *(the diagram builds on its own, 1 step about every 15 seconds, so it keeps pace with you; talk over it)*
 
-In the middle is the Ask the Docs API.
+In the middle is the HIBA API.
 
 That's API Gateway and the Query Lambda.
 
@@ -94,7 +94,7 @@ And the answers would leave AWS for Slack or Microsoft, so it needs a security r
 
 **Reference (not spoken):**
 - Slackbot MCP Client: https://docs.slack.dev/ai/slackbot-mcp-client/ . Copilot Studio MCP tools: https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/tools-add-mcp-server and https://learn.microsoft.com/microsoft-copilot-studio/mcp-add-existing-server-to-agent . Read 2026-12-03.
-- Agent skill: skills/ask-dunelm-docs/SKILL.md:11-13 (base URL is the development API, a shared daily allowance, works only with API protection `none`); contracts/query-settings.ts (`DEFAULT_DAILY_CAP = 40`, dev). The dev API has no authentication, so sharing the skill shares the URL.
+- Agent skill: skills/ask-hiba/SKILL.md:10-12 (base URL from `ASK_THE_DOCS_URL`, a shared daily allowance, works only with API protection `none`); contracts/query-settings.ts (`DEFAULT_DAILY_CAP = 40`, dev). The dev API has no authentication, so sharing the skill shares the URL.
 - The audience has access to the skill (owner, 2026-12-03). Confirm the dev corpus still holds only the 21 sample pages on the day.
 - "Same checks": every route calls `POST /query`, so each answer passes the grounding check (`AnswerPolicy.finalise`), the guardrail and the audit write.
 - Diagram: components/anim/NextAskFrom.vue (steps 0 to 4, plays on its own, 1 step every 15 s). No AgentCore icon is in the repo: the gateway uses the Amazon Bedrock icon with the full service name. The ways in use neutral line glyphs (components/anim/NGlyph.vue), never brand logos.
@@ -235,14 +235,14 @@ And each one needs a decision first.
 And that brings me to the end.
 
 **Not spoken:**
-- Test sets: made with `eval/draft-evaluation-set.ts`, each case approved. Today the scores measure and block nothing; keeping a change only when scores improve would be a team practice, not a gate, unless the owner says otherwise.
+- Test sets: made with `eval/draft-evaluation-set.ts`, each case approved. Today the scores measure and block nothing; keeping a change only when scores improve would be a team practice, not a required check, unless the owner says otherwise.
 - AgentCore Evaluations is adopted as the judge and runs offline: `pnpm run eval:score --judge agentcore`. Not deployed because of permissions (section 9 notes, `[OWNER]`). Calibration of the judges is open work for a person.
 - If asked where things stand: implemented and tested locally; ImportSource and IndexSource in dev on a source mock; 21 sample pages indexed by hand-started jobs; no real-source sync; production never deployed.
 
 **Reference (not spoken):**
 - AgentCore Evaluations: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations.html (automated assessment with LLM-as-a-judge, built-in and custom evaluators; works with agents hosted outside AgentCore, https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/how-it-works-evaluations.html). Ground truth: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/ground-truth-evaluations.html (`expected_response` scored by `Builtin.Correctness`). On-demand evaluation for CI quality gates, batch evaluation for before-and-after runs: https://aws.amazon.com/blogs/machine-learning/automated-agent-evaluation-with-amazon-bedrock-agentcore-and-github-actions/. eu-west-1 is a supported source Region (cross-Region inference within Europe): https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/cross-region-inference.html. All read 2026-12-03.
 - Open risk (D-149): `Evaluate` takes OpenTelemetry spans; our pipeline is not an agent, so `agentcoreSpans` (`eval/agentcore-judges.ts`) builds them from the question, the cited chunks and the answer.
-- Test sets: D-213 (measures, gates nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
+- Test sets: D-213 (measures, blocks nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
 - Register: SEC-01, SEC-02, SEC-04, EVAL-01, OPS-01, OPS-02, OPS-04, DX-01, SYNC-01, SYNC-04, DATA-02.
 - Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
 - Diagram: components/anim/NextProveChange.vue (steps 0 to 4). No official AgentCore icon is in the repo, so the node uses the Amazon Bedrock icon with the full service name.

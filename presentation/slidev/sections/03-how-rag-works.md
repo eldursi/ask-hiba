@@ -126,7 +126,7 @@ Let's take those one at a time.
 
 **Not spoken:**
 - "Vector store" is the deck's word (owner). Do not say "vector database".
-- In Ask the Docs, a Bedrock Knowledge Base does the chunking and embedding (Titan Text Embeddings V2, 1,024 dimensions). That comes in section 6; do not name AWS here.
+- In HIBA, a Bedrock Knowledge Base does the chunking and embedding (Titan Text Embeddings V2, 1,024 dimensions). That comes in section 6; do not name AWS here.
 - Component: `components/anim/RagFlow.vue` (steps 0 to 6).
 
 **Reference (not spoken):**

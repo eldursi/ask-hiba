@@ -2,12 +2,12 @@
 
 Generated from the slide comments in `slides.md` and `sections/`. Do not edit here; edit the slide, then run `python3 scripts/speaker-notes.py`.
 
-## 1. Ask the Docs
+## 1. HIBA
 
 
 Hi everyone.
 
-This is Ask the Docs.
+This is HIBA, short for Home of Intelligent Business Answers.
 
 It answers questions from our GitLab and Confluence documentation, and it shows you the pages each answer came from.
 
@@ -318,7 +318,7 @@ Let's take those one at a time.
 
 **Not spoken:**
 - "Vector store" is the deck's word (owner). Do not say "vector database".
-- In Ask the Docs, a Bedrock Knowledge Base does the chunking and embedding (Titan Text Embeddings V2, 1,024 dimensions). That comes in section 6; do not name AWS here.
+- In HIBA, a Bedrock Knowledge Base does the chunking and embedding (Titan Text Embeddings V2, 1,024 dimensions). That comes in section 6; do not name AWS here.
 - Component: `components/anim/RagFlow.vue` (steps 0 to 6).
 
 **Reference (not spoken):**
@@ -1089,7 +1089,7 @@ So what does one of those vectors actually look like?
 **Not spoken:**
 - Managed Knowledge Base is closed. Its reranker works only with its own embedding model, and AWS doesn't say where its managed models run, so the EU rule would be unconfirmed.
 - S3 Vectors prices (eu-west-1, `docs/system/alternatives-and-cost.md`): 0.06 USD per GB-month; 0.0025 USD per 1,000 queries.
-- Load, if asked: `alternatives-and-cost.md` assumes "about 25 daily users" `[OWNER]` confirm its basis (the file cites only `deployment/production.json`, which holds the cap, not a user count); production cap is 125 questions a day. (The earlier draft said "around 100 people": that figure is the Q Business pricing basis in the same file, not our load.)
+- Load, if asked: the docs plan for about 25 daily users, and the production cap is 125 questions a day. The 100 users in `alternatives-and-cost.md` is only the Amazon Q Business price-list basis, not our load.
 - The same file says the S3 Vectors engine was "chosen to own the vector store, not for cost" (owner 2026-11-18). The slide (owner R3-11) gives cost and pricing model as the reason. Be ready to say both: control first, and the pricing model fits.
 - OpenSearch Serverless: AWS allows a minimum of 0 OCUs (scale to zero) only for a NextGen collection group; a Classic group's minimum is 1 (AWS developer guide, "Collection group capacity limits"). So do not claim a standing cost in general. The narration says only how it is priced.
 - Why Titan V2: in eu-west-1, the documented default for Knowledge Bases, 1,024 is its default size. Not benchmarked.
@@ -1122,12 +1122,13 @@ Every changed page is now chunks, numbers and metadata in S3 Vectors, ready to b
 
 **Not spoken:**
 - Image: `/screenshots/s3-vectors-vector.png`, a labelled rendering of 1 read-only GetVectors result (2026-12-03).
+- Deprecated flag, if asked: for Confluence it comes from the space's complete label listing, so a `deprecated` label is caught even on a page with more than 50 labels (the page body returns only the first 50).
 - Limits, only if asked (owner R3-14: not on the slide): 1 KB and 35 keys of custom metadata per vector; the importer holds a document back at 921 bytes or 30 keys, because a file over 1 KB is skipped with no alarm.
 
 **Reference (not spoken):**
 - Synthesized index (2026-12-03): NonFilterableMetadataKeys AMAZON_BEDROCK_TEXT, AMAZON_BEDROCK_METADATA, url, title, commit.
 - AWS docs checked 2026-12-02: Amazon S3 user guide, "Using S3 Vectors with Amazon Bedrock Knowledge Bases" (up to 1 KB of custom metadata and 35 metadata keys per vector); "Limitations and restrictions" (filterable metadata 2 KB per vector).
-- Sources: contracts/document-metadata.contract.json; infra/constructs/s3-vectors-kb-construct.ts (NON_FILTERABLE_METADATA_KEYS); src/implementations/s3vectors/hybrid-retrieval.ts (deprecated filter); ingestion/core/gitlab-content.ts (buildMetadata); ingestion/core/confluence-content.ts (buildPageMetadata); ingestion/core/metadata.ts (checkBudget, fit); D-25; D-44; D-163.
+- Sources: contracts/document-metadata.contract.json; infra/constructs/s3-vectors-kb-construct.ts (NON_FILTERABLE_METADATA_KEYS); src/implementations/s3vectors/hybrid-retrieval.ts (deprecated filter); ingestion/core/gitlab-content.ts (buildMetadata); ingestion/core/confluence-content.ts (buildPageMetadata); ingestion/core/metadata.ts (checkBudget, fit); D-25; D-44; D-163; D-316 (deprecated flag from the complete label listing).
 
 ## 23. Phase 3: answering a question
 
@@ -1175,9 +1176,9 @@ I'll give you a minute.
 So let's start with Backstage.
 
 **Not spoken:**
-- PLACEHOLDER: the install command on the slide is a placeholder. The repo skill is `skills/ask-dunelm-docs/SKILL.md` (`name: ask-dunelm-docs`, owner 2026-12-03). The real install command and publishing location are still open `[OWNER]`.
+- PLACEHOLDER: the install command on the slide is a placeholder. The repo skill is `skills/ask-hiba/SKILL.md` (`name: ask-hiba`). The real install command and publishing location are still open `[OWNER]`.
 - Every question from the room spends the shared dev daily cap (40). Raise `dailyCap` before the talk, or the Backstage demo can get 429.
-- The skill points at the dev API, which has no authentication (`apiProtection` `none`. Sharing the skill shares the URL.
+- The skill reads the API base URL from `ASK_THE_DOCS_URL`; for the talk that is the dev API, which has no authentication (`apiProtection` `none`). Sharing that URL shares access.
 - The title says "Knowledge Base", but the question path reads S3 Vectors directly. Do not say "query the Knowledge Base" out loud.
 
 ## 25. Querying the Knowledge Base through Backstage
@@ -1216,12 +1217,13 @@ So let me show you how that looks.
 - The table keeps the last 6 turns per session (setting `conversationWindowTurns`); the expiry is a `ttl` 24 hours after the last turn (`infra/retrieval-stack.ts:61`). An expired item is not read, so the next question starts a new session; DynamoDB deletes it later.
 - Why 24 hours: the value came from the Bedrock Knowledge Base session lifetime, about 24 hours (AWS re:Post `bedrock-reuse-knowledge-base-session`), and question text is personal data, kept 24 hours. Nothing else sets 24 hours on its own merits.
 - Follow-ups (from the removed slide "Managing conversations", owner 2026-12-03): Converse keeps no session, so we store the turns. 1 extra model call (temperature 0, no guardrail, SEC-03) rewrites the follow-up as a full question for the search; the answer call sees the original words plus the history. If the rewrite fails, the search uses the original question. The turn is saved before the answer returns. Every question, follow-ups included, costs 1 of the daily cap. If asked why not Bedrock sessions: RetrieveAndGenerate keeps its own sessions, but it can't run hybrid search on S3 Vectors, so we moved to Converse. Sources: src/implementations/bedrock/converse-generation.ts, src/modules/router/router.ts:87-92, src/implementations/dynamo/dynamo-conversation-store.ts.
-- Citation cards show only the link to the page. The chat shows no related-page links: the old notes still mention them.
+- Citation cards show only the link to the page. The chat shows no related-page links.
+- If asked "Does the answer stream?": no. The answer arrives whole, in 1 response, because the grounding check needs the complete answer before anyone reads it.
 - Both plugins are built and tested against Backstage 1.51.0; a company Backstage host hasn't installed them yet.
 - Sources: `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts`, `CitationCard.tsx`; `frontend/packages/backstage-plugin-rag-backend/src/router.ts`.
 
 **Reference (not spoken):**
-- Citations render as links (`CitationCard.tsx`, `href`); related pages are a separate list (`AnswerView.tsx`).
+- Citations render as links (`CitationCard.tsx`, `href`); there is no related-pages list (D-268). Answers do not stream (D-325).
 - Sources: frontend/packages/backstage-plugin-rag/src/chat/RagChat.tsx, CitationCard.tsx, AnswerView.tsx, conversation.ts:4-7 (server keeps 6 turns by default for 24 h; the client keeps only the session id and the shown thread, in memory); frontend/packages/backstage-plugin-rag-backend/src/router.ts; frontend/packages/backstage-plugin-rag/README.md (Backstage 1.51.0 versions; ADR-0019: Backstage is the intended route).
 
 ## 26. Querying the Knowledge Base using an agent skill
@@ -1260,13 +1262,13 @@ Let me show you that in action.
 - MCP: the Model Context Protocol, the standard way for agents to call tools. Define it only if someone asks.
 - "MCP isn't approved here yet" is the owner's statement (talk-script.md) `[OWNER]`; the rule allows only an MCP server we write ourselves. Confirm the wording with the policy owner.
 - A skill is instructions, not a security boundary: it adds no access control.
-- The image is the real file, lines 1 to 17; the base URL in line 11 is the development API.
+- The image is the real file, lines 1 to 16. The base URL is not in the file: the agent reads it from `ASK_THE_DOCS_URL`.
 
 **Reference (not spoken):**
-- The skill is named `ask-dunelm-docs` in this repo, the same name as on the previous slide (owner, 2026-12-03).
-- The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 17. The base URL in line 11 is the development API.
+- The skill is named `ask-hiba` in this repo, the same name as on the previous slide.
+- The image is the real file, rendered in an editor style (scratch script, Playwright); text verbatim, lines 1 to 16.
 - [VERIFY] "A company MCP gateway isn't approved yet": an owner statement; no decision-log entry found for the skill.
-- Sources: skills/ask-dunelm-docs/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); pages/12-mcp-skills.md; D-152; D-162.
+- Sources: skills/ask-hiba/SKILL.md (steps, status table, follow-ups, feedback, "Not from the docs:"); docs/connect-ai-coding-tool.md; D-152; D-162; D-324 (skill renamed).
 
 ## 27. Staleness and cost management
 
@@ -1286,9 +1288,11 @@ And are we still allowed to spend?
 
 If it's more than 48 hours old, we still answer, but the answer is flagged as possibly out of date.
 
+And if that read fails, we still answer, with the index age shown as unknown.
+
 I'd rather warn people than refuse them.
 
-[click] The spend stop is the monthly backstop, and it's configured.
+[click] The spend stop is the monthly limit, and it's configured.
 
 The monthly budget is set in configuration: 84 dollars in dev, and 263 for production.
 
@@ -1320,14 +1324,15 @@ Now let's follow the rest of the path.
 
 **Not spoken:**
 - Reads and writes (`src/implementations/dynamo/dynamo-cost-guard.ts:1-6, 75, 84-105`): the Spend stop is read with a strongly consistent `GetItem` (`ConsistentRead: true`). The cap is 1 `UpdateItem` per question, `ADD 1` with `ConditionExpression: attribute_not_exists(#c) OR #c < :cap`. DynamoDB applies conditional writes on 1 item one at a time, so the cap is exact under concurrency without a lock or a read first. That is the AWS-documented pattern for a conditional atomic counter. No idempotency item: a retry counts again.
-- Spend stop: `CostControlConstruct` is always deployed (`infra/retrieval-stack.ts:128`): a MONTHLY AWS Budget, 100% ACTUAL, to an SNS topic, to the Budget watcher Lambda, which sets the item. Budgets data updates up to 3 times a day, so it is a backstop.
+- Spend stop: `CostControlConstruct` is always deployed (`infra/retrieval-stack.ts:128`): a MONTHLY AWS Budget, 100% ACTUAL, to an SNS topic, to the Budget watcher Lambda, which sets the item. Budgets data updates up to 3 times a day, so it acts late.
 - 48 h: `contracts/query-settings.ts` `indexWarnAfterHours`. 40: `DEFAULT_DAILY_CAP`. 125 and 263 USD: `deployment/production.json`. Dev budget 84 USD (`infra/config.ts`).
 - Order: freshness check, then cost guard, then generation (`src/modules/router/router.ts`). Spend stop: `infra/lambdas/budget-watcher/index.ts`.
-- If asked about the "pause": the Content pause is a rare manual switch that stops every answer with a 503, for an emergency page removal (RUNBOOK, "Content pause").
+- A failed status read answers with an unknown index age (`index.updatedAt` null, `stale` true); the read error goes only into the audit record, as `indexReadError`. The chat shows "Docs not refreshed yet" with the out-of-date warning.
+- There is no switch that stops answers for content reasons. In an emergency the Spend stop stops every answer.
 - Neither cost control stops import, indexing or storage.
 
 **Reference (not spoken):**
-- Content pause: src/core/errors/errors.ts:20-24 (`content/paused`, "the only freshness block"); src/implementations/dynamo/dynamo-freshness-check.ts:42, 63; contracts/runtime-constants.ts:13-14; docs/RUNBOOK.md "Content pause (blocks every answer)"; D-222, D-238.
+- Freshness read: src/implementations/dynamo/dynamo-freshness-check.ts; src/modules/router/router.ts (`readIndex`, `indexReadError`); frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts (`toIndexView`); ADR-0027; D-313.
 
 ## 28. Asking a question, end to end
 
@@ -1355,6 +1360,8 @@ At 7, a second guardrail checks grounding.
 
 And at 8, the answer goes back with its citations.
 
+It comes back whole, in one response, and it doesn't stream, because the grounding check needs the complete answer first.
+
 Grounding means the cited chunks support the answer, and I'll come back to guardrails in a few slides.
 
 There's a step that isn't drawn.
@@ -1376,11 +1383,11 @@ Let's look at how that actually works.
 - Trace: `components/anim/CoreMap.vue` (`ZHOPSQ`, 8 hops, about 2.3 s each). The audit hop is not drawn in the zoom.
 - Also not drawn: the non-answer check (1 more model call after grounding, on by default, `NON_ANSWER_CHECK`), and on a follow-up the session read, the rewrite and the session save. The rewrite is explained on "Querying the Knowledge Base through Backstage"; the non-answer check on "When a question is refused".
 - Removing the RetrieveAndGenerate path took out about 700 lines and a second store of conversation data.
-- Lambda timeout 25 s, 4 s held back for the audit write; a timeout returns 504. Exit codes: Content pause 503; Spend stop or cap 429; refusal 200 with `refused: true`; grounding or audit unavailable 502.
+- Lambda timeout 25 s, 4 s held back for the audit write; a timeout returns 504. Exit codes: Spend stop or cap 429; refusal 200 with `refused: true`; grounding or audit unavailable 502.
 
 **Reference (not spoken):**
 - The zoomed map leaves out the audit hop (it goes to CloudWatch, outside the crop).
-- Sources: components/anim/CoreMap.vue (TRACE.query, zoom); src/modules/router/router.ts:64-102; src/implementations/bedrock/converse-generation.ts:155-185; src/modules/answering/answer-policy.ts; src/modules/serving/handler.ts; infra/constructs/query-api-construct.ts (25 s timeout); D-180, D-203 (RetrieveAndGenerate path removed, about 700 lines), D-235, D-246.
+- Sources: components/anim/CoreMap.vue (TRACE.query, zoom); src/modules/router/router.ts:64-102; src/implementations/bedrock/converse-generation.ts:155-185; src/modules/answering/answer-policy.ts; src/modules/serving/handler.ts; infra/constructs/query-api-construct.ts (25 s timeout); D-180, D-203 (RetrieveAndGenerate path removed, about 700 lines), D-235, D-246, D-325 (answers do not stream).
 
 ## 29. Searching the vector store
 
@@ -1422,7 +1429,7 @@ We don't set any weights, which keeps it simple.
 
 But it does mean we can't tune the balance.
 
-[click] And the top 12 of that ranking are what Ask the Docs uses.
+[click] And the top 12 of that ranking are what HIBA uses.
 
 That's hybrid search: by meaning plus by keywords, merged into this one combined ranking.
 
@@ -1598,7 +1605,7 @@ So that's the model.
 Now let's look at what sits around it.
 
 **Not spoken:**
-- Production has no model yet: `deployment/production.json` `modelArn` is `replace-me`, and the model rule says production chooses by measurement. `[OWNER]` decide whether Haiku 4.5 is your production proposal before saying more than "in development".
+- Haiku 4.5 stays the answer model; no run compares other models. `deployment/production.json` still holds a placeholder `modelArn` (`replace-me`) until the company deploy, so say "in development".
 - Sonnet 4.5 is marked Legacy in the dev account and Bedrock refuses it if asked why not Sonnet.
 - 0.2 and 800: `contracts/query-settings.ts` defaults (`generationTemperature`, `generationMaxTokens`, allowed 64 to 4096), not tuned; sent as `inferenceConfig` on the Converse call. `assertEuModelArn` refuses any non-EU inference profile.
 - 800 tokens is a ceiling, not a target: in the citations spike on the 28 sample cases, answers averaged about 50 output tokens (largest 233). "Three-quarters of a word per token" is a common rule of thumb for English, not a measured Claude figure. `[VERIFY]`
@@ -1608,7 +1615,7 @@ Now let's look at what sits around it.
 **Reference (not spoken):**
 - The answer shown is illustrative. The build refuses any inference profile outside the EU (`assertEuModelArn`).
 - Settings: contracts/query-settings.ts (generationTemperature 0.2, generationMaxTokens 800); the Converse call: src/implementations/bedrock/converse-generation.ts (`inferenceConfig`).
-- Why Haiku: owner-feedback.md (cheaper; a reasoning model would bring more capability); AGENTS.md rule 6 (cost-reducing options win ties); D-45 and its amendment (Sonnet 4.5 Legacy in the dev account).
+- Why Haiku: owner-feedback.md (cheaper; a reasoning model would bring more capability); AGENTS.md rule 6 (cost-reducing options win ties); D-45 and its amendment (Sonnet 4.5 Legacy in the dev account); D-288 (Haiku stays, no model comparison).
 - Component: components/anim/PromptBuild.vue (part "model").
 
 ## 35. The guardrails we enabled
@@ -1867,18 +1874,20 @@ Let's put them all together.
 **Not spoken:**
 - Screenshot: trace 65e49e7f, 2026-12-02 23:07 UTC, log group `/rag/audit-retrieval`; same question and outcome as recorded trace 9c68d541.
 - The audit record holds the question, outcome, steps, and the pages retrieved and cited with scores, as links. Not the answer text or chunk text. Kept 1 month.
+- `contextUsagePercent` is the share of this turn's retrieved chunks that the answer cited: 1 cited of 12 is 8 %. A refusal reports 0, as here.
 - Bedrock invocation logging (full prompts and answers) is opt-in and off by default.
 - A CloudWatch dashboard shows trends from the same records: answered, refused, errors, latency p50 and p95, throttles.
 
 **Reference (not spoken):**
 - The screenshot shows trace 65e49e7f, 2026-12-02 23:07 UTC, log group /rag/audit-retrieval: steps [{step 0, no-evidence}], 12 retrieved, 0 cited; the sourceIp and sessionHash fields are left out of the picture (not marked). Same question and outcome as recorded trace 9c68d541 of 2026-11-30. The capture found records only from 2026-12-02 10:06 onward, so 9c68d541 was not in the log group.
 - Audit record fields: src/modules/interfaces/audit-log.ts; toAuditRecord in src/modules/serving/handler.ts:233-275. Audit log group /rag/audit-retrieval, retention ONE_MONTH (infra/retrieval-stack.ts:85-89).
+- Context usage: cited entries of `retrievedSources` over all entries, times 100, rounded (D-314).
 - Dashboard widgets: infra/constructs/observability-construct.ts:122-155.
 - Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: the "Before the talk" note of the live demo.
 - Conversation expiry: src/implementations/dynamo/dynamo-conversation-store.ts:4-12.
 - Refusal record: .claude/reports/dev-answers-2026-11-30/audit-lisbon.json.
 
-## 40. Ask the Docs system: the full architecture
+## 40. HIBA: the full architecture
 
 *9 · The full architecture*
 
@@ -1912,7 +1921,7 @@ And that's part of what comes next.
 
 **Not spoken:**
 - The 2 evaluation slides were removed (owner R7-1). This is the only place evaluation is explained; there is no visual for it.
-- 28 cases: `eval/evaluation_set.json`, `cases` has 28 entries (recounted 2026-12-03); recount if the file changes. Judges: AgentCore Evaluations built-in judges; refusals graded by the `refused` flag. The harness measures and gates nothing.
+- 28 cases: `eval/evaluation_set.json`, `cases` has 28 entries (recounted 2026-12-03); recount if the file changes. Judges: AgentCore Evaluations built-in judges; refusals graded by the `refused` flag. The Evaluation measures quality and blocks nothing.
 - "Because of permissions" is the owner's statement (talk-script.md) `[OWNER]`; no repo record says which permission blocks it.
 - The hybrid comparison (section 7, "Searching the vector store") used 25 of these cases through the live API in dev; mention only if asked "so what have you measured?"
 
@@ -1960,7 +1969,7 @@ Let's start with where you ask from.
 
 *(the diagram builds on its own, 1 step about every 15 seconds, so it keeps pace with you; talk over it)*
 
-In the middle is the Ask the Docs API.
+In the middle is the HIBA API.
 
 That's API Gateway and the Query Lambda.
 
@@ -2019,7 +2028,7 @@ And the answers would leave AWS for Slack or Microsoft, so it needs a security r
 
 **Reference (not spoken):**
 - Slackbot MCP Client: https://docs.slack.dev/ai/slackbot-mcp-client/ . Copilot Studio MCP tools: https://learn.microsoft.com/en-us/microsoft-copilot-studio/agents-experience/tools-add-mcp-server and https://learn.microsoft.com/microsoft-copilot-studio/mcp-add-existing-server-to-agent . Read 2026-12-03.
-- Agent skill: skills/ask-dunelm-docs/SKILL.md:11-13 (base URL is the development API, a shared daily allowance, works only with API protection `none`); contracts/query-settings.ts (`DEFAULT_DAILY_CAP = 40`, dev). The dev API has no authentication, so sharing the skill shares the URL.
+- Agent skill: skills/ask-hiba/SKILL.md:10-12 (base URL from `ASK_THE_DOCS_URL`, a shared daily allowance, works only with API protection `none`); contracts/query-settings.ts (`DEFAULT_DAILY_CAP = 40`, dev). The dev API has no authentication, so sharing the skill shares the URL.
 - The audience has access to the skill (owner, 2026-12-03). Confirm the dev corpus still holds only the 21 sample pages on the day.
 - "Same checks": every route calls `POST /query`, so each answer passes the grounding check (`AnswerPolicy.finalise`), the guardrail and the audit write.
 - Diagram: components/anim/NextAskFrom.vue (steps 0 to 4, plays on its own, 1 step every 15 s). No AgentCore icon is in the repo: the gateway uses the Amazon Bedrock icon with the full service name. The ways in use neutral line glyphs (components/anim/NGlyph.vue), never brand logos.
@@ -2144,14 +2153,14 @@ And each one needs a decision first.
 And that brings me to the end.
 
 **Not spoken:**
-- Test sets: made with `eval/draft-evaluation-set.ts`, each case approved. Today the scores measure and block nothing; keeping a change only when scores improve would be a team practice, not a gate, unless the owner says otherwise.
+- Test sets: made with `eval/draft-evaluation-set.ts`, each case approved. Today the scores measure and block nothing; keeping a change only when scores improve would be a team practice, not a required check, unless the owner says otherwise.
 - AgentCore Evaluations is adopted as the judge and runs offline: `pnpm run eval:score --judge agentcore`. Not deployed because of permissions (section 9 notes, `[OWNER]`). Calibration of the judges is open work for a person.
 - If asked where things stand: implemented and tested locally; ImportSource and IndexSource in dev on a source mock; 21 sample pages indexed by hand-started jobs; no real-source sync; production never deployed.
 
 **Reference (not spoken):**
 - AgentCore Evaluations: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations.html (automated assessment with LLM-as-a-judge, built-in and custom evaluators; works with agents hosted outside AgentCore, https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/how-it-works-evaluations.html). Ground truth: https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/ground-truth-evaluations.html (`expected_response` scored by `Builtin.Correctness`). On-demand evaluation for CI quality gates, batch evaluation for before-and-after runs: https://aws.amazon.com/blogs/machine-learning/automated-agent-evaluation-with-amazon-bedrock-agentcore-and-github-actions/. eu-west-1 is a supported source Region (cross-Region inference within Europe): https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/cross-region-inference.html. All read 2026-12-03.
 - Open risk (D-149): `Evaluate` takes OpenTelemetry spans; our pipeline is not an agent, so `agentcoreSpans` (`eval/agentcore-judges.ts`) builds them from the question, the cited chunks and the answer.
-- Test sets: D-213 (measures, gates nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
+- Test sets: D-213 (measures, blocks nothing), D-226 (company set drafted by `eval/draft-evaluation-set.ts`, each case approved).
 - Register: SEC-01, SEC-02, SEC-04, EVAL-01, OPS-01, OPS-02, OPS-04, DX-01, SYNC-01, SYNC-04, DATA-02.
 - Sources: docs/decision-log.md D-265 (deployed to dev 2026-12-02), D-206 (hand-started jobs BOTD9LSZ0L and GLYWCG5RXQ); .claude/reports/retrieval-ab-2026-11-26.md; docs/system/system-map.md; docs/system/failure-modes.md; .claude/reports/architecture-review-2026-12-01.md.
 - Diagram: components/anim/NextProveChange.vue (steps 0 to 4). No official AgentCore icon is in the repo, so the node uses the Amazon Bedrock icon with the full service name.

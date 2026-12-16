@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// What's next (1 of 3): enabling MCP through AgentCore Gateway. Every way in calls the same Ask the Docs API
+// What's next (1 of 3): enabling MCP through AgentCore Gateway. Every way in calls the same HIBA API
 // (API Gateway POST /query -> the Query Lambda), so each answer keeps the same checks.
 // Steps: 0 the API alone · 1 today's 2 routes (Backstage plugin, agent skill), straight to the API ·
 // 2 option: Amazon Bedrock AgentCore Gateway as our MCP server in front of POST /query, with coding agents ·
@@ -26,9 +26,9 @@ const GX = 560, GY = 290 // the gateway
 
 type C = { id: string, at: number, x1: number, x2: number, y: number, glyph: Glyph, name: string, sub: string[], today: boolean, d: string }
 const cards: C[] = [
-  { id: 'backstage', at: 1, x1: 14, x2: 256, y: 110, glyph: 'browser', name: 'Backstage', sub: ['the Ask the Docs', 'plugin'], today: true,
+  { id: 'backstage', at: 1, x1: 14, x2: 256, y: 110, glyph: 'browser', name: 'Backstage', sub: ['the HIBA', 'plugin'], today: true,
     d: `M258,110 C290,110 300,152 ${APIGW - 28},156` },
-  { id: 'skill', at: 1, x1: 14, x2: 256, y: 250, glyph: 'terminal', name: 'Agent skill', sub: ['ask-dunelm-docs,', 'in a coding agent'], today: true,
+  { id: 'skill', at: 1, x1: 14, x2: 256, y: 250, glyph: 'terminal', name: 'Agent skill', sub: ['ask-hiba,', 'in a coding agent'], today: true,
     d: `M258,250 C292,250 300,172 ${APIGW - 28},166` },
   { id: 'agents', at: 2, x1: 714, x2: 954, y: 110, glyph: 'mcp', name: 'Coding agents', sub: ['Cursor, Kiro or', 'any MCP agent'], today: false,
     d: `M712,110 C640,110 650,276 ${GX + 30},282` },
@@ -60,7 +60,7 @@ const captions = [
     <rect :x="AX1" :y="AY1" :width="AX2 - AX1" :height="AY2 - AY1" fill="none" stroke="var(--slate)" stroke-width="2" />
     <image href="/aws-icons/AWSCloudlogo.svg" :x="AX1" :y="AY1" width="30" height="30" />
     <text :x="AX1 + 38" :y="AY1 + 21" font-weight="700" style="font-size: 15px">AWS Cloud (eu-west-1)</text>
-    <text :x="(APIGW + LAMBDA) / 2" :y="AY1 + 56" text-anchor="middle" font-weight="800" style="font-size: 20px; fill: var(--blue)">Ask the Docs API</text>
+    <text :x="(APIGW + LAMBDA) / 2" :y="AY1 + 56" text-anchor="middle" font-weight="800" style="font-size: 20px; fill: var(--blue)">HIBA API</text>
 
     <!-- the API: API Gateway (labels above, so the gateway's arrow comes up clear) and the Query Lambda -->
     <image href="/aws-icons/AmazonAPIGateway.svg" :x="APIGW - 24" :y="IY - 24" width="48" height="48" />

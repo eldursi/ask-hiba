@@ -151,12 +151,14 @@ Let's put them all together.
 **Not spoken:**
 - Screenshot: trace 65e49e7f, 2026-12-02 23:07 UTC, log group `/rag/audit-retrieval`; same question and outcome as recorded trace 9c68d541.
 - The audit record holds the question, outcome, steps, and the pages retrieved and cited with scores, as links. Not the answer text or chunk text. Kept 1 month.
+- `contextUsagePercent` is the share of this turn's retrieved chunks that the answer cited: 1 cited of 12 is 8 %. A refusal reports 0, as here.
 - Bedrock invocation logging (full prompts and answers) is opt-in and off by default.
 - A CloudWatch dashboard shows trends from the same records: answered, refused, errors, latency p50 and p95, throttles.
 
 **Reference (not spoken):**
 - The screenshot shows trace 65e49e7f, 2026-12-02 23:07 UTC, log group /rag/audit-retrieval: steps [{step 0, no-evidence}], 12 retrieved, 0 cited; the sourceIp and sessionHash fields are left out of the picture (not marked). Same question and outcome as recorded trace 9c68d541 of 2026-11-30. The capture found records only from 2026-12-02 10:06 onward, so 9c68d541 was not in the log group.
 - Audit record fields: src/modules/interfaces/audit-log.ts; toAuditRecord in src/modules/serving/handler.ts:233-275. Audit log group /rag/audit-retrieval, retention ONE_MONTH (infra/retrieval-stack.ts:85-89).
+- Context usage: cited entries of `retrievedSources` over all entries, times 100, rounded (D-314).
 - Dashboard widgets: infra/constructs/observability-construct.ts:122-155.
 - Invocation logging: infra/constructs/invocation-logging-construct.ts (log group /rag/bedrock-invocations, KMS key, ONE_MONTH retention, data protection policy); opt-in at infra/retrieval-stack.ts:141-142; D-153. Demo conditions: the "Before the talk" note of the live demo.
 - Conversation expiry: src/implementations/dynamo/dynamo-conversation-store.ts:4-12.
