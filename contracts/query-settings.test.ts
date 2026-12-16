@@ -153,3 +153,8 @@ describe('query settings: 1 row per setting', () => {
       .toThrow(/SYSTEM_STATE_TABLE_NAME/);
   });
 });
+
+it.each([undefined, ''])('defaults an absent result count at cold start (%j)', (numberOfResults) => {
+  const env = envOf(parseQueryContext(contextOf({})));
+  expect(readQuerySettings({ ...env, NUMBER_OF_RESULTS: numberOfResults }).numberOfResults).toBe(12);
+});

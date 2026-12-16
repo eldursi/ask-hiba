@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { RerankCommand, type RerankResult } from '@aws-sdk/client-bedrock-agent-runtime';
 import { ConverseCommand, type ContentBlock, type ConverseCommandOutput, type Message } from '@aws-sdk/client-bedrock-runtime';
 import { ok, err, type Result } from '../../core/result/result.js';
+import { prependDraftSteps } from '../../core/prepend-draft-steps.js';
 import { passageHeader } from '../../core/passage-header.js';
 import type { Citation, Draft, Passage, Question, RetrievalInfo, Step } from '../../core/entities/entities.js';
 import type { RetrievalError } from '../../core/errors/errors.js';
@@ -44,7 +45,7 @@ export interface ConverseGenerationConfig {
   readonly retriever: Retriever;
   // The non-grounding input-output guardrail, applied in the Converse call to the question only
   // (guardContent) and to the answer. Grounding stays in the Answer policy.
-  readonly inputOutputGuardrail?: { readonly guardrailId: string; readonly guardrailVersion: string };
+  readonly inputOutputGuardrail: { readonly guardrailId: string; readonly guardrailVersion: string };
   // The model that rewrites a follow-up into a standalone question. Absent = `modelArn`.
   readonly rewriteModelArn?: string;
   // With a reranker: how many passages Rerank keeps for the model. Absent = all that were retrieved.
@@ -91,9 +92,9 @@ const REWRITE_SYSTEM_PROMPT =
   'Do not answer it. Reply with the question only.';
 const REWRITE_MAX_TOKENS = 200;
 
-// One parsed Citation-marker answer: the text without markers and one span per valid marker.
+// One parsed Citation-marker answer: the text without markers and one end position per valid marker.
 export type ParsedMarkers =
-  | { readonly kind: 'cited'; readonly text: string; readonly citations: readonly { startIndex: number; endIndex: number; marker: number }[] }
+  | { readonly kind: 'cited'; readonly text: string; readonly citations: readonly { endIndex: number; marker: number }[] }
   | { readonly kind: 'unknown-marker'; readonly markers: readonly number[] }
   | { readonly kind: 'no-marker' };
 
@@ -104,12 +105,11 @@ const MARKER = /(```[\s\S]*?```|`[^`\n]*`)|(\s*)\[(\d+)\]/g;
 const GLUED = /[\w)`]/;
 
 // The Citation contract. Markers are 1-based numbers of the k passages in the prompt. A marker's
-// span is the answer text since the previous marker (adjacent markers share a span).
+// end position is in the text without markers (adjacent markers share that position).
 export function parseCitationMarkers(raw: string, k: number): ParsedMarkers {
   let text = '';
   let last = 0;
-  let segmentStart = 0;
-  const citations: { startIndex: number; endIndex: number; marker: number }[] = [];
+  const citations: { endIndex: number; marker: number }[] = [];
   const unknown: number[] = [];
   for (const m of raw.matchAll(MARKER)) {
     if (m[1] !== undefined) continue;
@@ -118,13 +118,10 @@ export function parseCitationMarkers(raw: string, k: number): ParsedMarkers {
     // A glued number that names no passage is answer text (rows[0]), not an unknown marker.
     if (outOfRange && m[2] === '' && GLUED.test(raw[m.index - 1] ?? '')) continue;
     const before = raw.slice(last, m.index);
-    if (before.length > 0) {
-      segmentStart = text.length;
-      text += before;
-    }
+    text += before;
     last = m.index + m[0].length;
     if (outOfRange) unknown.push(marker);
-    else citations.push({ startIndex: segmentStart, endIndex: text.length, marker });
+    else citations.push({ endIndex: text.length, marker });
   }
   text += raw.slice(last);
   if (unknown.length > 0) return { kind: 'unknown-marker', markers: unknown };
@@ -144,7 +141,7 @@ export class ConverseGeneration implements AnswerGeneration {
     const events: Step[] = [];
     const searchText = await this.rewrite(question.text, history, events);
     const drafted = await this.answer(question, searchText, history);
-    return drafted.ok ? ok(withEvents(drafted.value, events)) : drafted;
+    return drafted.ok ? ok(prependDraftSteps(drafted.value, events)) : drafted;
   }
 
   // 1 Converse call, temperature 0, no guardrail: the rewrite only shapes the search. A failed or
@@ -196,11 +193,9 @@ export class ConverseGeneration implements AnswerGeneration {
         new ConverseCommand({
           modelId: this.config.modelArn,
           system: [{ text: SYSTEM_PROMPT }],
-          messages: [...historyMessages(history), { role: 'user', content: userContent(question, order.map((i) => all[i]!), guardrail !== undefined, (this.config.newBoundary ?? randomUUID)()) }],
+          messages: [...historyMessages(history), { role: 'user', content: userContent(question, order.map((i) => all[i]!), (this.config.newBoundary ?? randomUUID)()) }],
           ...this.inferenceConfig(),
-          ...(guardrail
-            ? { guardrailConfig: { guardrailIdentifier: guardrail.guardrailId, guardrailVersion: guardrail.guardrailVersion, trace: 'enabled' as const } }
-            : {}),
+          guardrailConfig: { guardrailIdentifier: guardrail.guardrailId, guardrailVersion: guardrail.guardrailVersion, trace: 'enabled' },
         }),
       )) as ConverseCommandOutput;
       return withRetrieval(this.toDraft(out, all, order, passages.length));
@@ -260,10 +255,10 @@ export class ConverseGeneration implements AnswerGeneration {
 
     // Evidence = the cited passages, in order of first citation; retrieved sources = the passages sent to the model.
     const cited: number[] = []; // Retrieve indexes
-    const citations: Citation[] = parsed.citations.map(({ startIndex, endIndex, marker }) => {
+    const citations: Citation[] = parsed.citations.map(({ endIndex, marker }) => {
       const retrieveIndex = order[marker - 1]!;
       if (!cited.includes(retrieveIndex)) cited.push(retrieveIndex);
-      return { startIndex, endIndex, passageRef: cited.indexOf(retrieveIndex) };
+      return { endIndex, passageRef: cited.indexOf(retrieveIndex) };
     });
     return ok({
       text: parsed.text,
@@ -321,13 +316,6 @@ function historyMessages(history: readonly Turn[]): Message[] {
   ]);
 }
 
-// Rewrite steps go first; every step is renumbered from 0.
-function withEvents(draft: Draft, events: readonly Step[]): Draft {
-  if (events.length === 0) return draft;
-  const steps = [...events, ...(draft.evidence.steps ?? [])].map((e, step) => ({ ...e, step }));
-  return { ...draft, evidence: { ...draft.evidence, steps } };
-}
-
 // Each passage sits between tags that carry a random per-request boundary. A page cannot know the
 // boundary, so it cannot close its own passage early. The [n] label the model cites stays inside.
 function passagesPrompt(numbered: readonly Passage[], boundary: string): string {
@@ -337,10 +325,9 @@ function passagesPrompt(numbered: readonly Passage[], boundary: string): string 
   return `Passages:\n\n${list}\n\nQuestion: `;
 }
 
-// With a guardrail, only the question is guard content: the passages are trusted corpus text, and an
+// Only the question is guard content: the passages are trusted corpus text, and an
 // input filter on them (PII in a runbook) would block a fair question.
-function userContent(question: Question, numbered: readonly Passage[], guarded: boolean, boundary: string): ContentBlock[] {
-  if (!guarded) return [{ text: `${passagesPrompt(numbered, boundary)}${question.text}` }];
+function userContent(question: Question, numbered: readonly Passage[], boundary: string): ContentBlock[] {
   return [{ text: passagesPrompt(numbered, boundary) }, { guardContent: { text: { text: question.text } } }];
 }
 

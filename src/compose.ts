@@ -1,13 +1,7 @@
-// The wiring file of the query Lambda (AGENTS.md rule 3). `createProductionApp` wires production from env;
-// `createFakeRouter` wires fakes, so the whole query path runs with zero AWS.
+// The wiring file of the query Lambda (AGENTS.md rule 3). `createProductionApp` wires production from env.
 import { Router } from './modules/router/router.js';
 import { AnswerPolicy } from './modules/answering/answer-policy.js';
 import { Conversation } from './modules/conversation/conversation.js';
-import { FakeAnswerGeneration } from './implementations/fake/fake-answer-generation.js';
-import { FakeCostGuard } from './implementations/fake/fake-cost-guard.js';
-import { FakeGrounding } from './implementations/fake/fake-grounding.js';
-import { FakeFreshnessCheck, type FakeFreshnessState } from './implementations/fake/fake-freshness-check.js';
-import type { Step } from './core/entities/entities.js';
 import type { AuditLog } from './modules/interfaces/audit-log.js';
 import { GuardrailsGrounding } from './implementations/bedrock/guardrails-grounding.js';
 import { BedrockNonAnswerCheck } from './implementations/bedrock/bedrock-non-answer-check.js';
@@ -26,22 +20,6 @@ import { makeCloudWatchLogsClient } from './implementations/cloudwatch/client.js
 import { deadlineAwareClient } from './implementations/request-deadline.js';
 import { extensionSecret } from './implementations/secrets/extension-secret.js';
 import { readQuerySettings } from '../contracts/query-settings.js';
-
-export interface FakeAppOptions {
-  readonly grounded?: boolean; // false -> exercise the graceful-refusal path
-  readonly groundingSteps?: readonly Step[]; // carried into refusal audit events
-  readonly dailyCap?: number; // 0 -> exercise the org-wide cost-cap block
-  readonly freshnessState?: FakeFreshnessState;
-}
-
-export function createFakeRouter(opts: FakeAppOptions = {}): Router {
-  return new Router({
-    generation: new FakeAnswerGeneration(),
-    costGuard: new FakeCostGuard(opts.dailyCap),
-    freshnessCheck: new FakeFreshnessCheck(opts.freshnessState),
-    answerPolicy: new AnswerPolicy(new FakeGrounding(opts.grounded ?? true, opts.groundingSteps)),
-  });
-}
 
 // The production app. Building the SDK clients makes no network call; calls happen only when a
 // request arrives.

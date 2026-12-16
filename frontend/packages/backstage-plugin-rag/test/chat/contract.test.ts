@@ -13,7 +13,7 @@ import {
   FEEDBACK_CATEGORIES,
   GUARDRAIL_BLOCK_TEXT,
   RAG_BACKEND_ERROR_KINDS,
-  RAG_INDEX_FIELDS,
+  type RagIndexStatus,
   errorTitle,
   errorTone,
   feedbackCategoryLabel,
@@ -61,8 +61,9 @@ describe('/query has no related links (client side)', () => {
 
 // Every answer and Refusal carries `index: { updatedAt, stale, partial }`.
 describe('/query index contract (client side)', () => {
-  it('RAG_INDEX_FIELDS is exactly the contract index fields', () => {
-    expect([...RAG_INDEX_FIELDS].sort()).toEqual([...contract.indexFields].sort());
+  it('the index type has exactly the contract index fields', () => {
+    const index = { updatedAt: null, stale: true, partial: false } satisfies Record<keyof RagIndexStatus, unknown>;
+    expect(Object.keys(index).sort()).toEqual([...contract.indexFields].sort());
   });
 });
 

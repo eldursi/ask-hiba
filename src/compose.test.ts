@@ -1,7 +1,10 @@
 // The production wiring fails fast on missing config and otherwise builds the app graph.
 // Constructing the AWS clients makes no network call.
 import { describe, it, expect } from 'vitest';
-import { createFakeRouter, createProductionApp } from './compose.js';
+import { createProductionApp } from './compose.js';
+import { createFakeRouter, type FakeAppOptions } from '../tests/support/fake-router.js';
+import { handleQuery } from './modules/serving/handler.js';
+import { FakeAuditLog } from './implementations/fake/fake-audit-log.js';
 import { QUERY_ENV_NAMES, readQuerySettings } from '../contracts/query-settings.js';
 import { ConverseGeneration, type ConverseGenerationConfig } from './implementations/bedrock/converse-generation.js';
 
@@ -26,8 +29,15 @@ const FULL_ENV = {
 } as NodeJS.ProcessEnv;
 
 describe('wiring file', () => {
-  it('builds the fake router graph with zero AWS', () => {
-    expect(createFakeRouter()).toBeDefined();
+  it.each<{ options: FakeAppOptions; status: number; body: Record<string, unknown> }>([
+    { options: {}, status: 200, body: { refused: false, contextUsagePercent: 100, sessionId: expect.any(String) } },
+    { options: { grounded: false }, status: 200, body: { refused: true, contextUsagePercent: 0 } },
+    { options: { dailyCap: 0 }, status: 429, body: { kind: 'cost/over-cap' } },
+    { options: { freshnessState: 'stale' }, status: 200, body: { index: { stale: true } } },
+  ])('builds and runs the fake router with $options, zero AWS', async ({ options, status, body }) => {
+    const res = await handleQuery(createFakeRouter(options), new FakeAuditLog(), { text: 'How long are logs retained?' });
+    expect(res.status).toBe(status);
+    expect(res.body).toMatchObject(body);
   });
 
   it('fails fast when a required env var is missing', () => {

@@ -1,8 +1,8 @@
 // Test double: the org-wide cap and Spend stop in memory. Each call counts, then the
 // cap or the Spend stop blocks, as in production.
-import { ok, type Result } from '../../core/result/result.js';
+import { ok, err, type Result } from '../../core/result/result.js';
 import type { CostGuardError } from '../../core/errors/errors.js';
-import type { Authorization, CostGuard } from '../../modules/interfaces/cost-guard.js';
+import type { CostGuard } from '../../modules/interfaces/cost-guard.js';
 
 export class FakeCostGuard implements CostGuard {
   private count = 0;
@@ -12,12 +12,12 @@ export class FakeCostGuard implements CostGuard {
     private readonly killed = false,
   ) {}
 
-  async authorizeAnswer(): Promise<Result<Authorization, CostGuardError>> {
-    if (this.killed) return ok({ decision: 'blocked', reason: 'Spend stop set', cause: 'spend-stop' });
+  async authorizeAnswer(): Promise<Result<void, CostGuardError>> {
+    if (this.killed) return err({ kind: 'cost/spend-stop', reason: 'Spend stop set' });
     if (this.count >= this.dailyCap) {
-      return ok({ decision: 'blocked', reason: 'org-wide daily cap reached', cause: 'cap' });
+      return err({ kind: 'cost/over-cap', reason: 'org-wide daily cap reached' });
     }
     this.count += 1;
-    return ok({ decision: 'allowed' });
+    return ok(undefined);
   }
 }

@@ -117,7 +117,12 @@ export class ConfluenceApi {
       id, title: page.title, parentId: page.parentId ?? '',
       version: { number: page.version, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: page.html ?? `<p>${page.title} v${page.version}</p>` } },
-      labels: { results: (page.labels ?? []).map((spec) => ({ name: labelOf(spec).name, prefix: labelOf(spec).prefix })) },
+      // Confluence include fields return at most 50 items; D-316 links the API explanation.
+      ...(url.searchParams.get('include-labels') === 'true' ? { labels: {
+        results: (page.labels ?? []).slice(0, 50).map((spec) => ({ name: labelOf(spec).name, prefix: labelOf(spec).prefix })),
+        meta: { hasMore: (page.labels?.length ?? 0) > 50 },
+        _links: { self: `${SITE}/wiki/api/v2/pages/${id}/labels` },
+      } } : {}),
       _links: { base: `${SITE}/wiki`, webui: `/spaces/X/pages/${id}` },
     });
   }

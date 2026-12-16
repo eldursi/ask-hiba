@@ -10,7 +10,7 @@ import { serializeMetadata } from '../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import { BATCH_SIZE, IMPORT_BATCH_LOG_EVENT, LEASE_MARGIN_MS } from '../core/scope-run.js';
 import {
-  CHECKPOINT_EVERY, TIME_MARGIN_MS, scopeCall, type ImportEvent, type ScopeCallDeps,
+  TIME_MARGIN_MS, scopeCall, type ImportEvent, type ScopeCallDeps,
 } from '../core/scope-worker.js';
 import type { SourceLockPort as ScopeLockPort } from '../core/source-lock-port.js';
 import { emptyState, parseState, serializeState, stateKey, type ListingStage, type ScopeState } from '../core/state.js';
@@ -63,10 +63,9 @@ const nothingTouched = (s3: FakeS3): void => {
 };
 
 describe('the time constants have 1 home', () => {
-  it('the worker holds them, and they agree with the scope run', () => {
+  it('the worker and scope run hold their time and batch constants', () => {
     expect(TIME_MARGIN_MS).toBe(120_000);
-    expect(CHECKPOINT_EVERY).toBe(25);
-    expect(CHECKPOINT_EVERY).toBe(BATCH_SIZE);
+    expect(BATCH_SIZE).toBe(25);
     expect(LEASE_MARGIN_MS).toBe(60_000);
   });
 });

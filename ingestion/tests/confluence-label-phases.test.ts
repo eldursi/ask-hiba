@@ -5,7 +5,6 @@ import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { buildPageMetadata, pageText } from '../core/confluence-content.js';
 import { ConfluenceHttpSource } from '../sources/confluence-client.js';
 import { SleepRecorder, errorResponse, fakeFetch, jsonResponse, noWaitRetry, type FakeFetch, type Route } from './support/fake-http.js';
-import { confluencePage } from './support/docs.js';
 
 const BASE = 'https://acme.atlassian.net';
 const API = `${BASE}/wiki/api/v2`;
@@ -89,27 +88,14 @@ describe('labelPagesPage', () => {
   });
 });
 
-describe('deprecatedIds stays', () => {
-  it('still returns the same set through the phases', async () => {
-    const fake = api((url) => (url.pathname.endsWith('/content/labels')
-      ? jsonResponse({ results: [{ id: '7', name: 'deprecated' }] })
-      : jsonResponse({ results: [{ id: '41' }] })));
-    expect([...(await sourceFor(fake).deprecatedIds('ENG', '99'))]).toEqual(['41']);
-  });
-
-  it('is the union of the pages of every label named deprecated', async () => {
-    const fake = api((url) => {
-      if (url.pathname.endsWith('/content/labels')) return jsonResponse({ results: [{ id: '5', name: 'deprecated', prefix: 'my' }, { id: '7', name: 'deprecated' }] });
-      return jsonResponse({ results: url.pathname.includes('/labels/5/') ? [{ id: '41' }, { id: '42' }] : [{ id: '42' }, { id: '43' }] });
-    });
-    expect([...(await sourceFor(fake).deprecatedIds('ENG', '99'))].sort()).toEqual(['41', '42', '43']);
-  });
-});
-
 describe('the parent id changes no stored byte', () => {
-  it('2 pages that differ only in parentId render the same body and metadata', () => {
-    const a = confluencePage(7, { parent: 'p1', version: 3, updatedAt: '2026-11-01T00:00:00.000Z' });
-    const b = confluencePage(7, { parent: 'p2', version: 3, updatedAt: '2026-11-01T00:00:00.000Z' });
+  it('2 page responses that differ only in parentId render the same body and metadata', async () => {
+    const read = (parentId: string) => sourceFor(api(() => jsonResponse({
+      title: 'Same page', parentId, version: { number: 3, createdAt: '2026-11-01T00:00:00.000Z' },
+      body: { export_view: { value: '<p>Same body</p>' } },
+    }))).readPage({ space: 'ENG', pageId: '7', version: 3, title: 'Same page', deprecated: false });
+    const a = (await read('p1'))!;
+    const b = (await read('p2'))!;
     expect(pageText(a)).toBe(pageText(b));
     expect(buildPageMetadata(a)).toBe(buildPageMetadata(b));
   });

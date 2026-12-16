@@ -6,13 +6,13 @@ import type { Env } from '../core/config.js';
 import { GitLabScopeAdapter } from '../core/gitlab-scope-adapter.js';
 import type { ImportEvent, LambdaCall } from '../core/scope-worker.js';
 import { gitlabConfig } from './config.js';
-import { createGitLabSource } from './http-sources.js';
+import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import { runImport, type BuildWiring, type RunImportDeps } from './run-import.js';
 
 export const buildGitLab: BuildWiring = async ({ env, secrets, retry, fetch }) => {
   const config = gitlabConfig(env, bundleDir(env));
   const token = await readGitLabToken(secrets, config.gitlabTokenSecretArn);
-  const source = createGitLabSource({ baseUrl: config.gitlabBaseUrl, token, allowedProjects: config.allowedProjects, retry, fetch });
+  const source = new GitLabHttpSource({ baseUrl: config.gitlabBaseUrl, token, retry, fetch });
   return { allowlist: config.allowedProjects, adapterFor: (project) => new GitLabScopeAdapter(source, project) };
 };
 

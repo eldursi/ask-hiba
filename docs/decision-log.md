@@ -73,6 +73,8 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Docs | 1 reading path, no grey diagram backgrounds. No research notes and no archive: the docs describe the system as it is, and git holds the history. This log opens with this table. | [D-161](#d-161), [D-306](#d-306), [D-200](#d-200) |
 | ADR writing | ADRs use `adr/template.md`: a 1-sentence Decision field on top, then Context, Decision and Consequences. Present tense, active voice, no idioms or hedges, few cross-references. | [D-295](#d-295) |
 | Query API transport | The query API is always created `REGIONAL` with the enhanced TLS 1.2 or 1.3 policy. No context switches it, and no pre-deploy check reads a live API. | [D-296](#d-296) |
+| Confluence deprecation | The complete label listing supplies the deprecated flag through the page token into metadata; embedded labels do not decide whether a page is citable. | [D-316](#d-316) |
+| Production declarations | Source clients expose paged methods, handlers construct them directly, and tests own field inventories and the history bound. GitLab metadata requires the commit timestamp; cleanup deletes and lists the first page again. | [D-317](#d-317) |
 
 ## ADRs
 
@@ -3176,3 +3178,36 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Replaces.** D-75's pause block and refusal on failed status reads; D-222's Content pause key, command and error names; D-311's requirement to keep the pause set and its unresolved retrieval verification. D-311's final-source restriction and preserved anchors remain. ADR-0008 records the non-blocking status read, and ADR-0024 lists the remaining operational keys. The IAM and wire-contract architecture tests change with this entry. The slide deck stays for a later pass with a rehearsal.
 
 - **Validation.** `pnpm run check`: 2,275 tests passed, 19 skipped, and CDK synth passed. Frontend lint, typecheck, 221 tests and `pack:check` passed. `zensical build --strict` passed. The rebuilt explorer matches its map. The old runbook anchor remains for existing links.
+
+
+<a id="d-314"></a>
+### D-314 🟢 Context usage counts this turn's cited passages
+
+- **Decision.** The response and audit record compute context usage from this turn's `retrievedSources`: entries marked `cited` divided by all entries, times 100 and rounded. A Refusal reports 0. Multiple chunks of 1 page count separately even when the response merges their citation cards. `QueryOutcome.retrievedPassages` is removed.
+- **Reason.** Evidence contains only cited passages, so it cannot supply the denominator. Citation cards merge chunks of the same page, so they cannot supply the numerator. The retrieved-source list already holds both counts.
+- **Replaces.** D-170's claim that the existing calculation measures the share of retrieved passages cited. The wire fields and the other audit fields stay the same.
+
+
+<a id="d-315"></a>
+### D-315 Query helpers share declarations and require production dependencies
+
+- **Decision.** `ERROR_PRESENTATION` declares the status and caller-safe message for every `AppError` kind. `prependDraftSteps` adds session and rewrite steps and renumbers them from 0. The cost guard returns `Result<void, CostGuardError>` directly. Citations keep only their end position and passage reference. The Router requires a Conversation, generation requires the input-output guardrail, and retrieval requires an explicit result count. The settings reader supplies 12 when that count is absent. Fake query wiring lives only in `tests/support/fake-router.ts`.
+- **Reason.** These declarations replace duplicated mappings and step helpers, a cost-result conversion, an unread citation field and absence branches that production does not use. Tests supply explicit fixtures and pin the HTTP statuses, response messages and audit details. The input-output guardrail still guards only the question, and a rewrite still has no guardrail. Each cost guard keeps its check order.
+- **Scope.** This replaces the duplicated helpers, the cost-result conversion and the test-only absence modes. No architecture test changes. D-314 separately records the context-usage correction; the other wire and audit fields stay the same.
+
+
+<a id="d-316"></a>
+### D-316 🟢 Confluence metadata keeps the complete listing's deprecated flag
+
+- **Decision.** The scope adapter reads the deprecated flag from the listing's page token and passes it through the page summary. The HTTP client keeps that flag when reading the body and does not request embedded labels. An unchanged next import skips the page with the correct metadata already stored.
+- **Reason.** Confluence's embedded include fields return at most 50 items. Reading only `labels.results` misses a deprecated label beyond those 50, while the token already records it and prevents an unchanged page from being read again. The complete space-label listing already supplies the flag. [Atlassian documents the 50-item limit](https://community.developer.atlassian.com/t/new-optional-include-field-parameters-in-the-confluence-cloud-v2-rest-apis/77350/6).
+- **Validation.** The regression runs the real HTTP client through the scope adapter and scope run with 51 labels, with deprecated last, then checks that the unchanged import performs no page read or corpus write.
+
+
+<a id="d-317"></a>
+### D-317 Ingestion keeps production interfaces and tests own their declarations
+
+- **Decision.** Source clients expose paged reads only. Test support owns whole-list helpers still needed by client and source-mock tests. Importer wiring constructs each client directly. The duplicate factory settings, project-encoding and scope pass-throughs, unread allowlist copies, the unused GitLab constructor allowlist and parent fields, front-matter date fallback, repeated environment and client types, and cleanup continuation token and result are removed. GitLab metadata requires the commit timestamp that the adapter already supplies. Cleanup deletes the first page and lists again, including scopes with more than 1,000 objects.
+- **Test declarations.** Production no longer exports the platform environment inventory, backend and frontend index-field lists, checkpoint alias or IndexSource history calculator. Tests keep the extension env names, check the index types against the wire contract, read the real batch size and compute the history bound from the synthesized machine. The redundant calculator's own tests are removed.
+- **Architecture tests (rule 9).** The environment-contract test owns the extension's expected env names; the query-response-contract test checks a typed index fixture against the contract; the cost-controls test imports the shared client type. These test changes accompany the removed declarations and do not change their architecture rules.
+- **Scope.** The SQS request path, Source lock, Owner marks, drain, 2 sync machines and functional requirements stay the same. D-316 separately records the Confluence correctness fix. Decision-log history stays as written.

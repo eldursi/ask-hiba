@@ -1,10 +1,11 @@
 // Unit test for the Budget watcher (infra/lambdas/budget-watcher). Exercises the
 // client-injected core (setSpendStop) with a fake doc client - zero live AWS.
+import type { SendClient } from '../ingestion/aws/send-client.js';
 import { describe, it, expect, vi } from 'vitest';
-import { setSpendStop, handleBudgetEvent, type DocClient } from '../infra/lambdas/budget-watcher/index.js';
+import { setSpendStop, handleBudgetEvent } from '../infra/lambdas/budget-watcher/index.js';
 import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT } from '../infra/config.js';
 
-function fakeDoc(): DocClient & { puts: Record<string, unknown>[] } {
+function fakeDoc(): SendClient & { puts: Record<string, unknown>[] } {
   const puts: Record<string, unknown>[] = [];
   return {
     puts,

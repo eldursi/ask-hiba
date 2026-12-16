@@ -5,7 +5,7 @@
 //   2. 1 `QueryVectors` call with the vector AND a full-text (BM25) query on `AMAZON_BEDROCK_TEXT`,
 //      the chunk text the KB writes. S3 Vectors fuses the 2 rankings with RRF;
 //   3. map each vector to a Passage with `toPassage`, the one mapping for citations and links.
-// It also owns the `Retriever` type and the default top-k, which the generation implementation uses.
+// It also owns the `Retriever` type. The wiring passes the configured result count.
 // While the full-text field is still BUILDING (after it is added or rebuilt), S3 Vectors rejects a
 // full-text query; the module then runs the same query vector-only and sets `vectorOnly`.
 // The audit record records this as `hybridFallback`.
@@ -27,14 +27,11 @@ export interface Retrieved {
 }
 export type Retriever = (question: Question) => Promise<Result<Retrieved, RetrievalError>>;
 
-// Default top-k.
-export const DEFAULT_NUMBER_OF_RESULTS = 12;
-
 export interface HybridSettings {
   readonly indexArn: string;
   // The KB's embedding model, passed from IngestionStack so the 2 cannot differ.
   readonly embeddingModelArn: string;
-  readonly numberOfResults?: number;
+  readonly numberOfResults: number;
   // Drop pages whose metadata file says deprecated. Default on.
   readonly suppressDeprecated?: boolean;
 }
@@ -54,7 +51,7 @@ export function hybridRetriever(embedder: AwsSendClient, vectors: AwsSendClient,
       const queryVector = await embed(embedder, settings.embeddingModelArn, question.text);
       const base: QueryVectorsCommandInput = {
         indexArn: settings.indexArn,
-        topK: settings.numberOfResults ?? DEFAULT_NUMBER_OF_RESULTS,
+        topK: settings.numberOfResults,
         queryVector: { float32: queryVector },
         ...(settings.suppressDeprecated === false ? {} : { filter: { deprecated: { $ne: true } } }),
         returnMetadata: true,

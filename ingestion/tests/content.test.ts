@@ -97,7 +97,7 @@ describe('TestKeysAndMetadata', () => {
 
   it('metadata file uses the typed attribute form', () => {
     // The typed metadataAttributes form the managed S3 connector requires (not a flat map).
-    expect(buildMetadata(sourceDoc('x'))).toContain('"source":{"value":{"stringValue":"gitlab","type":"STRING"}}');
+    expect(buildMetadata(sourceDoc('x'), 1793491200)).toContain('"source":{"value":{"stringValue":"gitlab","type":"STRING"}}');
   });
 });
 
@@ -115,26 +115,18 @@ describe('TestTitleAndScope', () => {
   });
 });
 
-// Freshness metadata: deprecated (always present) and modified_at (best effort).
+// Freshness metadata: deprecated (always present) and the commit date.
 describe('FreshnessMetadata', () => {
   it('metadata file always carries deprecated false', () => {
-    expect(buildMetadata(sourceDoc('no front matter'))).toContain('"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}}');
+    expect(buildMetadata(sourceDoc('no front matter'), 1793491200)).toContain('"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}}');
   });
 
   it('front matter deprecated true flows into metadata file', () => {
-    expect(buildMetadata(sourceDoc('---\ndeprecated: true\n---\nbody'))).toContain('"deprecated":{"value":{"booleanValue":true,"type":"BOOLEAN"}}');
+    expect(buildMetadata(sourceDoc('---\ndeprecated: true\n---\nbody'), 1793491200)).toContain('"deprecated":{"value":{"booleanValue":true,"type":"BOOLEAN"}}');
   });
 
   it('status deprecated also marks deprecated', () => {
-    expect(buildMetadata(sourceDoc('---\nstatus: deprecated\n---\nbody'))).toContain('"booleanValue":true');
-  });
-
-  it('front matter date becomes numeric modified at', () => {
-    expect(buildMetadata(sourceDoc('---\nupdated: 2024-06-01\n---\nbody'))).toContain('"modified_at":{"value":{"numberValue":1717200000,"type":"NUMBER"}}');
-  });
-
-  it('absent date omits modified at', () => {
-    expect(buildMetadata(sourceDoc('no date here'))).not.toContain('modified_at');
+    expect(buildMetadata(sourceDoc('---\nstatus: deprecated\n---\nbody'), 1793491200)).toContain('"booleanValue":true');
   });
 });
 
@@ -157,7 +149,7 @@ describe('whitespace rules', () => {
   });
 
   it('deprecated: true followed by U+0085 is deprecated; followed by U+FEFF it is not', () => {
-    const flag = (content: string): boolean => JSON.parse(buildMetadata(sourceDoc(content))).metadataAttributes.deprecated.value.booleanValue;
+    const flag = (content: string): boolean => JSON.parse(buildMetadata(sourceDoc(content), 1793491200)).metadataAttributes.deprecated.value.booleanValue;
     expect(flag('---\ndeprecated: true\u0085\n---\nbody')).toBe(true);
     expect(flag('---\nstatus:\u3000deprecated\n---\n')).toBe(true);
     expect(flag('---\ndeprecated: true\ufeff\n---\n')).toBe(false);

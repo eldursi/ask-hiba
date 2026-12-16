@@ -17,7 +17,7 @@ function gitlab(repo: string, path: string, title: string): string {
   return buildMetadata({
     path, repo, commitSha: sha, content: `---\ntitle: ${title}\ndate: 2026-09-24\n---\nbody`,
     url: `https://gitlab.example.com/${repo}/-/blob/${sha}/${path}`, title,
-  });
+  }, 1793491200);
 }
 
 function confluence(space: string, pageId: string, title: string): string {

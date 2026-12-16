@@ -200,8 +200,8 @@ export const QUERY_SETTINGS = {
     readBy: 'BedrockNonAnswerCheck and the ConverseGeneration follow-up rewrite',
   }),
   nonAnswerCheck: row(onOff, { env: 'NON_ANSWER_CHECK', context: 'nonAnswerCheck', presence: 'optional', coldStartDefault: true, readBy: 'BedrockNonAnswerCheck (`off` removes the judge)' }),
-  // 0 retrieves nothing, so every question would refuse. Absent = the retriever's default.
-  numberOfResults: row(int(1), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', readBy: 'hybridRetriever' }),
+  // 0 retrieves nothing, so every question would refuse. Absent at cold start = 12 passages.
+  numberOfResults: row(int(1), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', coldStartDefault: 12, readBy: 'hybridRetriever' }),
   suppressDeprecated: row(bool, { env: 'SUPPRESS_DEPRECATED', context: 'suppressDeprecated', presence: 'optional', coldStartDefault: true, readBy: 'hybridRetriever' }),
   // Both apply only with a reranker. Without one, numberOfResults is the whole retrieval.
   rerankCandidates: row(int(1, 100), { env: 'RERANK_CANDIDATES', context: 'rerankCandidates', presence: 'optional', default: DEFAULT_RERANK_CANDIDATES, coldStartDefault: DEFAULT_RERANK_CANDIDATES, readBy: 'compose (the retriever size with a reranker)' }),
@@ -276,22 +276,8 @@ export function parseQueryContext(get: (contextKey: string) => unknown): QueryCo
   return settings as QueryContext;
 }
 
-// The env names, the variables CDK's `paramsAndSecrets` option and the Lambda runtime write
-// (this project writes none of them; extensionSecret reads 2 at request time, compose none).
+// The application environment variables, declared by the settings rows.
 export const QUERY_ENV_NAMES: readonly string[] = ROWS.flatMap(([, r]) => (r.env ? [r.env] : []));
-export const PLATFORM_ENV = [
-  { name: 'PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'PARAMETERS_SECRETS_EXTENSION_CACHE_SIZE', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'PARAMETERS_SECRETS_EXTENSION_HTTP_PORT', writer: 'paramsAndSecrets', readBy: 'the extension layer, extensionSecret' },
-  { name: 'PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'PARAMETERS_SECRETS_EXTENSION_MAX_CONNECTIONS', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'SECRETS_MANAGER_TIMEOUT_MILLIS', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'SECRETS_MANAGER_TTL', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'SSM_PARAMETER_STORE_TIMEOUT_MILLIS', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'SSM_PARAMETER_STORE_TTL', writer: 'paramsAndSecrets', readBy: 'the extension layer' },
-  { name: 'AWS_SESSION_TOKEN', writer: 'lambda-runtime', readBy: 'extensionSecret' },
-] as const;
-
 // Checks a raw env map: a variable no row lists, or a missing `required` one, fails synth.
 // Undefined values are left out, so an optional variable is absent rather than empty.
 export function queryLambdaEnvironment(values: Readonly<Record<string, string | undefined>>): Record<string, string> {

@@ -5,7 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { APP_ERROR_KINDS } from '../../src/core/errors/errors.js';
 import { REQUEST_ERROR_KINDS } from '../../src/implementations/serving/lambda-handler.js';
-import { INDEX_STATUS_FIELDS } from '../../src/modules/interfaces/freshness-check.js';
+import type { IndexStatus } from '../../src/modules/interfaces/freshness-check.js';
 import { GATEWAY_ERROR_KINDS } from '../../infra/constructs/query-api-construct.js';
 import { FEEDBACK_CATEGORIES } from '../../src/modules/interfaces/feedback.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/modules/answering/answer-policy.js';
@@ -29,7 +29,8 @@ describe('architecture: /query response contract (backend side)', () => {
 
   // Every answer and Refusal carries `index: { updatedAt, stale, partial }`.
   it('the index status carries exactly the contract fields', () => {
-    expect([...INDEX_STATUS_FIELDS].sort()).toEqual([...contract.indexFields].sort());
+    const index = { updatedAt: null, stale: true, partial: false } satisfies Record<keyof IndexStatus, unknown>;
+    expect(Object.keys(index).sort()).toEqual([...contract.indexFields].sort());
   });
 
   it('FEEDBACK_CATEGORIES is exactly the contract category set', () => {

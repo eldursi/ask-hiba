@@ -24,9 +24,9 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
 - `aws/` - the AWS side: `corpus-store.ts` (conditional corpus writes), `state-store.ts` (the state file with its ETag),
   `s3-conditional.ts`, `source-lock.ts` (`lock#<source>`), `inspection.ts`, `allowlist.ts`, `secrets.ts`, `clients.ts`,
   `freshness-metric.ts`, `transient.ts`, `send-client.ts`.
-- `handlers/` - the Lambda entry points. Each file wires dependencies and nothing else:
+- `handlers/` - the Lambda entry points. Each file wires dependencies and nothing else; each importer constructs its HTTP client directly:
   `gitlab-import.ts`, `confluence-import.ts` (both run `run-import.ts`), `cleanup-removed-content.ts`,
-  `accept-index-request.ts`, `finalise-index.ts`, `index-consumer.ts`, plus `config.ts`, `http-sources.ts`, `required-env.ts`.
+  `accept-index-request.ts`, `finalise-index.ts`, `index-consumer.ts`, plus `config.ts`, `required-env.ts`.
   The infra entry file names are pinned by `../tests/ingestion-engine-synth.test.ts` and `../tests/lambda-handler-targets.test.ts`.
 
 ## How 1 call works
@@ -47,6 +47,8 @@ started by the index request on SQS (ADR-0022).
 4. **Reading and holding back.** A body has no size cap. A body that is not UTF-8, or a metadata file that is malformed or over the budget,
    is held back. A document that fails to read in 3 runs is held back as `unread-3-runs` and is read again on every import.
    A held-back new version, for any reason, marks the stored old version `deprecated: true` (FR-ING-12).
+   GitLab metadata requires the file's last commit date; an unavailable date leaves the file unread.
+   Confluence metadata keeps the complete listing's deprecated flag from the page token.
    `read` never invents a version identity: it uses the blob id, `commit:<head sha>` or the Confluence token.
 5. **Layering and no text in logs.** `core/` imports no AWS SDK and no source folder. No source imports another source.
    No log line and no error message carries document text: paths, ids and counts only.
@@ -71,7 +73,8 @@ A third source needs all of these, in 1 change:
 - Run: `pnpm exec vitest run ingestion` (also part of `pnpm run check`). Coverage: `pnpm run test:coverage:ingestion` (it reports coverage for
   `core`, `sources`, `aws` and `handlers`; the target is 90 % lines and branches, and no threshold enforces it).
 - Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `fake-control.ts`
-  (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `adapter-run.ts`, `calls.ts`, `docs.ts`.
+  (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `source-listings.ts` (whole listings for client tests only),
+  `adapter-run.ts`, `calls.ts`, `docs.ts`.
   A test module never imports another test module.
 - The state and the planner: `state.test.ts`, `plan.test.ts` (the rules by number), `state-store.test.ts`, `corpus-store.test.ts`.
 - The scope run: `scope-run.test.ts` (owner mark, ETag chain, recovery), `scope-run-batches.test.ts` (write order, crash cases),

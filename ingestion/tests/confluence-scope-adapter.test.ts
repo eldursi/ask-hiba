@@ -370,6 +370,19 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     expect(api.kinds(calls)).toEqual(['pages', 'labels', 'pages', 'labels']);
   });
 
+  it('keeps a page deprecated when its label is beyond the 50 embedded labels, then skips its unchanged version', async () => {
+    const bucket = new Bucket('confluence');
+    const labels = [...Array.from({ length: 50 }, (_, n) => `label-${n}`), 'deprecated'];
+    const { api, adapter } = make(eng({ '101': page('Alpha', 1, { labels }) }));
+    expect(await bucket.run(adapter(), SPACE, 1)).toEqual({ status: 'complete', partial: false });
+    expect(JSON.parse(bucket.text('confluence/ENG/101.html.metadata.json')!).metadataAttributes.deprecated.value.booleanValue).toBe(true);
+    expect(bucket.state(SPACE).docs['101.html']!.v).toBe(pageToken(1, true, 'Alpha'));
+    const puts = bucket.s3.puts.length;
+    expect(await bucket.run(adapter(), SPACE, 2)).toEqual({ status: 'complete', partial: false });
+    expect(api.reads).toEqual(['101']);
+    expect(bucket.corpusPuts(puts)).toEqual([]);
+  });
+
   it('a label flip with the same body writes only the metadata file', async () => {
     const bucket = new Bucket('confluence');
     const { api, adapter } = make(eng({ '101': page('Alpha', 1, { html: '<p>same</p>' }) }));

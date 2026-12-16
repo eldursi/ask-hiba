@@ -63,7 +63,7 @@ class Corpus implements CorpusPrefixPort {
   lists = 0;
   crashOnDelete = false;
   constructor(readonly store: CorpusStore) {}
-  listPrefix(prefix: string, token?: string | null) { this.lists += 1; return this.store.listPrefix(prefix, token); }
+  listPrefix(prefix: string) { this.lists += 1; return this.store.listPrefix(prefix); }
   deleteMany(keys: string[]): Promise<void> {
     if (this.crashOnDelete) throw new Error('crash: the Lambda stopped here');
     return this.store.deleteMany(keys);

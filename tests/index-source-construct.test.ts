@@ -9,7 +9,7 @@ import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { IndexSource } from '../infra/constructs/index-source-construct.js';
 import { TRANSIENT_ERROR_NAME } from '../ingestion/aws/transient.js';
-import { DYNAMO_LOCK_RETRY, INDEX_CAPACITY_RETRY, INDEX_HISTORY, indexHistoryBound, TRANSIENT_INDEX_READ_ERRORS, SYNC_TIMING } from '../infra/constructs/sync-timing.js';
+import { DYNAMO_LOCK_RETRY, INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_TIMING } from '../infra/constructs/sync-timing.js';
 import sourceRecord from '../contracts/source-record.contract.json' with { type: 'json' };
 import syncProtocol from '../contracts/sync-protocol.contract.json' with { type: 'json' };
 import { definitions, simulate, TaskFailure, type AslDefinition, type TaskCall } from './support/asl-simulator.js';
@@ -25,7 +25,7 @@ new IndexSource(stack, 'IndexSource', {
   sources: [{ name: 'gitlab', dataSourceId: 'DS-gitlab' }, { name: 'confluence', dataSourceId: 'DS-confluence' }],
 });
 const template = Template.fromStack(stack);
-const DEF = Object.values(definitions(template))[0]! as AslDefinition;
+const DEF = Object.values(definitions(template))[0]! as AslDefinition & { TimeoutSeconds: number };
 
 type Answer = (call: TaskCall) => unknown;
 const INDEXED = { status: 'indexed', freshnessUpdated: true, metricPublished: true };
@@ -244,18 +244,16 @@ describe('IndexSource (D-265)', () => {
     expect(resources.filter(([, r]) => r.includes('cloudwatch') || r.includes('listIngestionJobs'))).toEqual([]);
   });
 
-  it('the history bound stays under the 25,000-event quota', () => {
-    expect(indexHistoryBound()).toBe(13_038);
-    expect(indexHistoryBound()).toBeLessThan(25_000);
-  });
-
   // .claude/reports/d265-history-bounds.md: a Task with `a` attempts writes 2 + 3a events; ASL's default MaxAttempts is 3.
-  it('the bound\'s parts are recomputed from the synthesized retriers', () => {
+  it('the history bound from the synthesized retriers stays under the 25,000-event quota', () => {
     const task = (n: string) => 2 + 3 * (1 + (DEF.States[n]!.Retry ?? []).reduce((a, r) => a + (r.MaxAttempts ?? 3), 0));
     // ExecutionStarted, the 4 non-poll Tasks of the longest path, Finished?, Notify, Failed, ExecutionFailed.
     const fixed = 1 + task('AcceptIndexRequest') + task('StartIngestionJob') + task('RecordIndexJob') + task('FinaliseResult') + 2 + task('Notify') + 1 + 1;
     expect([fixed, 2 + task('GetJob') + 2]).toEqual([78, 9]);
-    expect(INDEX_HISTORY).toEqual({ fixedEvents: fixed, eventsPerPoll: 9 });
+    const eventsPerPoll = 2 + task('GetJob') + 2;
+    const polls = Math.floor(DEF.TimeoutSeconds / Number(DEF.States.WaitJob!.Seconds));
+    expect(polls * eventsPerPoll + fixed).toBe(13_038);
+    expect(polls * eventsPerPoll + fixed).toBeLessThan(25_000);
   });
 });
 

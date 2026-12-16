@@ -6,13 +6,14 @@ import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import type { GitLabFile } from '../core/gitlab-source.js';
 import { SleepRecorder, fetchFailed, jsonResponse, noWaitRetry, timeoutError } from './support/fake-http.js';
+import { gitlabFiles } from './support/source-listings.js';
 import { GitLabApi, type GitLabApiOptions, type FileContent } from './support/gitlab-api.js';
 
 const PROJECT = 'team/repo';
 
 function sourceFor(api: GitLabApi, retry: RetryPolicy = noWaitRetry()): GitLabHttpSource {
   return new GitLabHttpSource({
-    baseUrl: 'https://gitlab.example.com', token: 'tok', allowedProjects: Object.keys(api.projects), retry, fetch: api.fetch,
+    baseUrl: 'https://gitlab.example.com', token: 'tok', retry, fetch: api.fetch,
   });
 }
 
@@ -23,14 +24,14 @@ async function listing(
 ): Promise<{ listed: GitLabFile[]; docs: Array<Awaited<ReturnType<GitLabHttpSource['readFile']>>> }> {
   const api = new GitLabApi({ [PROJECT]: files }, options);
   const source = sourceFor(api);
-  const listed = [...(await source.listTree(PROJECT, await source.head(PROJECT)))];
+  const listed = [...(await gitlabFiles(source, PROJECT, await source.head(PROJECT)))];
   return { listed, docs: await Promise.all(listed.map((f) => source.readFile(f))) };
 }
 
 describe('TestGitLabHttpSource', () => {
   it('requires https base url', () => {
     for (const baseUrl of ['http://gitlab.example.com', 'https://user:pw@gitlab.example.com']) {
-      expect(() => new GitLabHttpSource({ baseUrl, token: 't', allowedProjects: ['a/b'] }), baseUrl).toThrow(/plain https URL/);
+      expect(() => new GitLabHttpSource({ baseUrl, token: 't' }), baseUrl).toThrow(/plain https URL/);
     }
   });
 
@@ -54,7 +55,6 @@ describe('TestGitLabHttpSource', () => {
     const source = sourceFor(tree);
     const head = await source.head(PROJECT);
     const down = new GitLabApi({ [PROJECT]: {} }, { failing: { [PROJECT]: 403 } });
-    await expect(sourceFor(down).listTree(PROJECT, head)).rejects.toBeInstanceOf(ListingUnavailable);
     await expect(sourceFor(down).listTreePage(PROJECT, head, '1')).rejects.toMatchObject({ name: 'ListingUnavailable' });
   });
 
@@ -106,7 +106,7 @@ describe('TestGitLabClientReads', () => {
     const api = new GitLabApi({ [PROJECT]: { 'docs/a b#.md': { blobId: 'b1', raw: markdown } } }, { branch: 'feat x' });
     const source = sourceFor(api);
     const head = await source.head(PROJECT);
-    const [file] = await source.listTree(PROJECT, head);
+    const [file] = await gitlabFiles(source, PROJECT, head);
     const doc = await source.readFile(file!);
     expect(doc).toMatchObject({
       path: 'docs/a b#.md', repo: PROJECT, commitSha: api.headSha(PROJECT), content: markdown, title: 'Heading', blobId: 'b1',
@@ -139,7 +139,7 @@ describe('TestGitLabClientReads', () => {
       return new Response('{"content": "QU', { status: 200 });
     }) as typeof fetch;
     const source = new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], retry: noWaitRetry(), fetch: fetchFn,
+      baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: fetchFn,
     });
     expect(await source.readFile({ repo: PROJECT, path: 'a.md', blobId: 'b', ref: 'main', webUrl: '', commit: 'c' })).toBeNull();
     expect(calls).toBe(1); // a JSON syntax error is not transient
@@ -169,7 +169,7 @@ describe('TestGitLabClientHttp', () => {
       calls += 1;
       throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') });
     }) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], fetch: fetchFn });
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', fetch: fetchFn });
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
     expect(calls).toBe(1);
   });
@@ -198,7 +198,7 @@ describe('TestGitLabClientHttp', () => {
       if (error) throw error;
       return inner.fetch(input, init);
     }) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], retry: noWaitRetry(), fetch: fetchFn });
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: fetchFn });
     expect(await source.readFile(file)).not.toBeNull();
     expect(errors).toEqual([]);
   });
@@ -213,18 +213,16 @@ describe('TestGitLabClientHttp', () => {
   it('the remaining request header of the last answer is kept', async () => {
     const retry = noWaitRetry();
     const fetchFn = (async () => jsonResponse({ default_branch: 'main', commit: { id: 's' } }, { 'ratelimit-remaining': '41' })) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], retry, fetch: fetchFn });
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry, fetch: fetchFn });
     await source.head(PROJECT);
     expect(retry.rateRemaining).toBe('41');
-    expect(source.projects).toEqual([PROJECT]);
-    expect(source.inScope('x.MD')).toBe(true);
   });
 });
 
 describe('TestGitLabClientEdges', () => {
   const route = (answers: Record<string, unknown>): GitLabHttpSource =>
     new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com/', token: 't', allowedProjects: [PROJECT], retry: noWaitRetry(),
+      baseUrl: 'https://gitlab.example.com/', token: 't', retry: noWaitRetry(),
       fetch: (async (input: string | URL | Request) => {
         const url = String(input);
         const key = Object.keys(answers).find((k) => url.includes(k))!;
@@ -278,7 +276,7 @@ describe('TestGitLabClientEdges', () => {
     expect(await noDate.commitDate(PROJECT, 'c3')).toBeNull();
     const retryAfter = (async () => new Response('x', { status: 429, headers: { 'retry-after': '9' } })) as typeof fetch;
     const waiting = new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], fetch: retryAfter,
+      baseUrl: 'https://gitlab.example.com', token: 't', fetch: retryAfter,
       retry: new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 }),
     });
     await expect(waiting.commitDate(PROJECT, 'c4')).rejects.toBeInstanceOf(WaitRequired);
@@ -288,7 +286,7 @@ describe('TestGitLabClientEdges', () => {
     const api = new GitLabApi({ [PROJECT]: {} }, { failing: { [PROJECT]: 429 } });
     const waiting = (): RetryPolicy => new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 });
     const retryAfter = (async () => new Response('x', { status: 429, headers: { 'retry-after': '9' } })) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], retry: waiting(), fetch: retryAfter });
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: waiting(), fetch: retryAfter });
     const head = { branch: 'main', sha: 's', webUrl: '' };
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBeInstanceOf(WaitRequired);

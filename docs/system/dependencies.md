@@ -18,7 +18,7 @@ The table gives each reason, and the Proof column names the code that shows it.
 
 | Language | Reason | Proof |
 |---|---|---|
-| TypeScript | **Typed contracts.** The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union (AGENTS.md rule 4), so the compiler finds every place that must handle a new error kind. | `src/core/errors/errors.ts`; `statusForError` ends with `assertNever` (`src/modules/serving/handler.ts`) |
+| TypeScript | **Typed contracts.** The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union (AGENTS.md rule 4), so the compiler finds every place that must handle a new error kind. | `src/core/errors/errors.ts`; `ERROR_PRESENTATION` exhaustively lists every error kind (`src/modules/serving/handler.ts`) |
 | TypeScript | **1 env contract.** The infrastructure and the Lambda share 1 language, so both read 1 file. CDK writes the variables and the Lambda reads them. | `contracts/query-settings.ts`; `toQueryLambdaEnv`; `readQuerySettings` |
 | TypeScript | **Layering is enforced.** A lint rule blocks AWS SDK imports in `src/core` and `src/modules`. An architecture test blocks the modules from importing implementations (AGENTS.md rule 3). Both checks need the code and the rule in 1 language. | `no-restricted-imports` in `eslint.config.mjs`; `tests/architecture/no-aws-in-core.architecture.test.ts` |
 | TypeScript | **CDK is TypeScript first.** Other languages reach CDK through a translation layer (jsii). The CDK tests synthesize the stacks in the same run as the Lambda tests. | `tests/architecture/` |

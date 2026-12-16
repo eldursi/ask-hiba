@@ -6,13 +6,13 @@ import type { Env } from '../core/config.js';
 import { ConfluenceScopeAdapter } from '../core/confluence-scope-adapter.js';
 import type { ImportEvent, LambdaCall } from '../core/scope-worker.js';
 import { confluenceConfig } from './config.js';
-import { createConfluenceSource } from './http-sources.js';
+import { ConfluenceHttpSource } from '../sources/confluence-client.js';
 import { runImport, type BuildWiring, type RunImportDeps } from './run-import.js';
 
 export const buildConfluence: BuildWiring = async ({ env, secrets, retry, fetch }) => {
   const config = confluenceConfig(env, bundleDir(env));
   const { email, token } = await readConfluenceCredentials(secrets, config.confluenceSecretArn);
-  const source = createConfluenceSource({ baseUrl: config.confluenceBaseUrl, email, apiToken: token, spaces: config.spaces, retry, fetch });
+  const source = new ConfluenceHttpSource({ baseUrl: config.confluenceBaseUrl, email, apiToken: token, spaces: config.spaces, retry, fetch });
   return { allowlist: config.spaces, adapterFor: (space) => new ConfluenceScopeAdapter(source, space) };
 };
 

@@ -1,6 +1,7 @@
 // DynamoCostGuard against mock clients: 1 strongly consistent GetItem on the Spend stop, then 1
 // conditional UpdateItem on the day counter, with no transaction.
 import { describe, it, expect } from 'vitest';
+import { FakeCostGuard } from '../fake/fake-cost-guard.js';
 import { DynamoCostGuard } from './dynamo-cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { namedError as awsError } from '../test-support/clients.js';
@@ -47,7 +48,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it('reads the Spend stop with a strongly consistent GetItem, then updates the counter', async () => {
     const client = mockClient();
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    expect(res.ok && res.value.decision).toBe('allowed');
+    expect(res).toEqual({ ok: true, value: undefined });
     expect(client.inputs).toHaveLength(2);
     expect(client.gets[0]).toEqual({ TableName: 'cost', Key: { pk: 'spend-stop' }, ConsistentRead: true });
     const update = client.updates[0]!;
@@ -71,10 +72,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it('blocks when the Spend stop is engaged and does not touch the counter', async () => {
     const client = mockClient(engaged(true));
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    if (res.ok && res.value.decision === 'blocked') {
-      expect(res.value.cause).toBe('spend-stop');
-      expect(res.value.reason).toMatch(/Spend stop/);
-    } else expect.fail('expected blocked');
+    expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
 
@@ -83,7 +81,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it('blocks on a Spend stop item stored under pk=spend-stop', async () => {
     const client = mockClient((input) => (input.Key.pk === 'spend-stop' ? { Item: { pk: 'spend-stop', engaged: true } } : {}));
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    expect(res.ok && res.value.decision === 'blocked' && res.value.cause).toBe('spend-stop');
+    expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
 
@@ -92,14 +90,14 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it('blocks on a non-boolean engaged value (the request is refused)', async () => {
     const client = mockClient(engaged('yes'));
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    expect(res.ok && res.value.decision === 'blocked' && res.value.cause).toBe('spend-stop');
+    expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
 
   it('allows when the Spend stop item exists with engaged=false', async () => {
     const client = mockClient(engaged(false));
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    expect(res.ok && res.value.decision).toBe('allowed');
+    expect(res).toEqual({ ok: true, value: undefined });
   });
 
   it('maps a failed Spend stop read to cost/backend-unavailable and does not touch the counter', async () => {
@@ -112,10 +110,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it('blocks when the org-wide daily cap is reached (ConditionalCheckFailedException)', async () => {
     const client = mockClient(undefined, () => { throw awsError('ConditionalCheckFailedException'); });
     const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
-    if (res.ok && res.value.decision === 'blocked') {
-      expect(res.value.cause).toBe('cap');
-      expect(res.value.reason).toMatch(/cap/);
-    } else expect.fail('expected blocked');
+    expect(res).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
     expect(client.updates).toHaveLength(1); // a failed condition is never retried
   });
 
@@ -143,14 +138,14 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     });
     const guard = new DynamoCostGuard(client, { ...CFG, dailyCap: 1 });
     const results = await Promise.all([guard.authorizeAnswer(), guard.authorizeAnswer()]);
-    expect(results.map((result) => result.ok && result.value.decision).sort()).toEqual(['allowed', 'blocked']);
+    expect(results).toEqual([{ ok: true, value: undefined }, { ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } }]);
   });
 
   // dailyCap <= 0 blocks BEFORE any call, closing the missing-counter off-by-one.
   it('blocks immediately for a non-positive cap without calling DynamoDB', async () => {
     const client = mockClient();
     const res = await new DynamoCostGuard(client, { ...CFG, dailyCap: 0 }).authorizeAnswer();
-    expect(res.ok && res.value.decision === 'blocked' && res.value.cause).toBe('cap');
+    expect(res).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
     expect(client.inputs).toHaveLength(0);
   });
 
@@ -172,7 +167,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
         sleep: async (ms: number) => { delays.push(ms); },
       });
       const res = await guard.authorizeAnswer();
-      expect(res.ok && res.value.decision).toBe('allowed');
+      expect(res).toEqual({ ok: true, value: undefined });
       expect(calls).toBe(3);
       expect(client.gets).toHaveLength(1); // the Spend stop is read once
       // Full jitter: random(0,1) x base x 2^retry, base 50 ms.
@@ -198,4 +193,17 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
       expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     },
   );
+});
+
+// The fake exposes the same result vocabulary and preserves its Spend stop before cap order.
+describe('FakeCostGuard results', () => {
+  it('allows 1 question and returns the cap error on the next', async () => {
+    const guard = new FakeCostGuard(1);
+    expect(await guard.authorizeAnswer()).toEqual({ ok: true, value: undefined });
+    expect(await guard.authorizeAnswer()).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
+  });
+
+  it('returns the Spend stop error before the cap error', async () => {
+    expect(await new FakeCostGuard(0, true).authorizeAnswer()).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
+  });
 });

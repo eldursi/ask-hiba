@@ -30,12 +30,13 @@ const FREEZE_PASSAGE: Passage = { text: 'Freeze policy text', sourceUri: SOURCE,
 const converse = (client: { send(c: unknown): Promise<unknown> }, retrieved: Passage[] = [FREEZE_PASSAGE]) =>
   new ConverseGeneration(client, {
     modelArn: MODEL,
+    inputOutputGuardrail: { guardrailId: 'io-guard', guardrailVersion: '1' },
     retriever: async () => ({ ok: true, value: { passages: retrieved } }),
   });
 
 const IMPLEMENTATIONS: ReadonlyArray<{
   name: string;
-  citedSpan: { startIndex: number; endIndex: number };
+  citedSpan: { endIndex: number };
   citedAnswer: () => AnswerGeneration;
   answerWithoutReferences: () => AnswerGeneration;
   malformedResponse?: () => AnswerGeneration;
@@ -43,7 +44,7 @@ const IMPLEMENTATIONS: ReadonlyArray<{
 }> = [
   {
     name: 'ConverseGeneration (retriever + Converse)',
-    citedSpan: { startIndex: 0, endIndex: ANSWER.length },
+    citedSpan: { endIndex: ANSWER.length },
     citedAnswer: () =>
       converse(converseFake({ output: { message: { role: 'assistant', content: [{ text: `${ANSWER} [1]` }] } } })),
     answerWithoutReferences: () => converse(converseFake({ output: { message: { content: [{ text: 'an unsupported claim' }] } } }), []),
@@ -52,13 +53,13 @@ const IMPLEMENTATIONS: ReadonlyArray<{
   },
   {
     name: 'FakeAnswerGeneration (the test double)',
-    citedSpan: { startIndex: 0, endIndex: ANSWER.length },
+    citedSpan: { endIndex: ANSWER.length },
     citedAnswer: () =>
       new FakeAnswerGeneration({
         text: ANSWER,
         evidence: {
           passages: [{ text: 'Freeze policy text', sourceUri: SOURCE, key: 'gitlab/policy.md', title: 'Policy' }],
-          citations: [{ startIndex: 0, endIndex: ANSWER.length, passageRef: 0 }],
+          citations: [{ endIndex: ANSWER.length, passageRef: 0 }],
         },
         retrievedSources: [{ key: 'gitlab/policy.md', cited: true }],
       }),

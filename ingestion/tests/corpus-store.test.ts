@@ -145,19 +145,20 @@ describe('CorpusStore.delete', () => {
 });
 
 describe('CorpusStore.listPrefix and deleteMany', () => {
-  it('lists keys under a prefix page by page until the token is null', async () => {
+  it('lists the first page again after its keys are deleted', async () => {
     const { s3, store } = fresh();
     s3.pageSize = 2;
     for (const k of ['gitlab/a/1.md', 'gitlab/a/2.md', 'gitlab/a/3.md', 'gitlab/b/1.md']) await store.put(k, bytes(k), { ifNoneMatch: true });
-    const first = await store.listPrefix('gitlab/a/', null);
-    expect(first).toEqual({ keys: ['gitlab/a/1.md', 'gitlab/a/2.md'], next: '2' });
-    expect(await store.listPrefix('gitlab/a/', first.next)).toEqual({ keys: ['gitlab/a/3.md'], next: null });
-    expect(await store.listPrefix('none/', undefined)).toEqual({ keys: [], next: null });
+    const first = await store.listPrefix('gitlab/a/');
+    expect(first).toEqual({ keys: ['gitlab/a/1.md', 'gitlab/a/2.md'] });
+    await store.deleteMany(first.keys);
+    expect(await store.listPrefix('gitlab/a/')).toEqual({ keys: ['gitlab/a/3.md'] });
+    expect(await store.listPrefix('none/')).toEqual({ keys: [] });
   });
 
   it('an empty listing, which real S3 answers with no Contents field, is no keys', async () => {
     const store = new CorpusStore({ send: async () => ({}) } as never, 'corpus');
-    expect(await store.listPrefix('p/')).toEqual({ keys: [], next: null });
+    expect(await store.listPrefix('p/')).toEqual({ keys: [] });
   });
 
   it('deletes up to 1,000 keys in 1 call', async () => {

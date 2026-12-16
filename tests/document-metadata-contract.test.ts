@@ -35,7 +35,7 @@ describe('metadata contract: the TypeScript readers', () => {
         return { vectors: [] };
       },
     };
-    await hybridRetriever(client, client, { indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/b/index/i', embeddingModelArn: 'm' })({ text: 'q' });
+    await hybridRetriever(client, client, { indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/b/index/i', embeddingModelArn: 'm', numberOfResults: 12 })({ text: 'q' });
     const query = sent.find((c): c is QueryVectorsCommand => c instanceof QueryVectorsCommand)!;
     expect(Object.keys(query.input.filter as object)).toEqual([CONTRACT.filterKey]);
   });

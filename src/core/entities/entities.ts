@@ -35,7 +35,6 @@ export interface Passage {
 // Internal pointer from an answer span into Evidence.passages. Resolved to a ResponseCitation
 // before it leaves the system.
 export interface Citation {
-  readonly startIndex: number;
   readonly endIndex: number;
   readonly passageRef: number; // index into Evidence.passages
 }

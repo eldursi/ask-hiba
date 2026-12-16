@@ -72,7 +72,7 @@ export const FRESHNESS_ALARM_WINDOW_HOURS = FRESHNESS_ALARM_EVALUATION_PERIODS *
  * timeout: 840 s, 60 s before the timeout. tests/architecture/sync-alarms imports the TypeScript constant.
  */
 export const IMPORT_DURATION_ALARM = Duration.seconds(SYNC_TIMING.importerLambdaTimeout.toSeconds() - 60);
-/** `TIME_MARGIN_MS` and `CHECKPOINT_EVERY` of ingestion/core/scope-worker.ts; tests/import-step-time.test.ts imports both. */
+/** Worker `TIME_MARGIN_MS` and scope-run `BATCH_SIZE`; tests/import-step-time.test.ts pins these copies. */
 export const IMPORT_TIME_MARGIN = Duration.seconds(120);
 export const IMPORT_STEP_DOCUMENTS = 25;
 /**
@@ -162,15 +162,4 @@ export const STATE_DATA_LIMIT_BYTES = 200_000;
 export function checkImportPayload(source: SyncSource, projectsOrSpaces: readonly string[]): void {
   const bytes = 4096 + 2 * Buffer.byteLength(JSON.stringify(projectsOrSpaces)) + projectsOrSpaces.length * 120;
   if (bytes > STATE_DATA_LIMIT_BYTES) throw new Error(`${source}: import state data needs about ${bytes} bytes, over ${STATE_DATA_LIMIT_BYTES}`);
-}
-
-/**
- * IndexSource's execution-history bound (.claude/reports/d265-history-bounds.md). Every poll holds a
- * 60 s wait, so the 24 h timeout allows at most 1,440 polls of 9 events (Wait 2, GetJob 5, Choice 2); a
- * transient read error is a 7-event poll. The rest of a run: at most 78 events (RecordIndexJob adds 17).
- */
-export const INDEX_HISTORY = { eventsPerPoll: 9, fixedEvents: 78 } as const;
-export function indexHistoryBound(): number {
-  const polls = Math.floor(SYNC_TIMING.indexTimeout.toSeconds() / SYNC_TIMING.pollInterval.toSeconds());
-  return polls * INDEX_HISTORY.eventsPerPoll + INDEX_HISTORY.fixedEvents;
 }

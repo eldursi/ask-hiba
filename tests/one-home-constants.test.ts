@@ -45,7 +45,7 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['ingestion/core/state.ts', "'ingestion-state/'"],
   ['ingestion/aws/state-store.ts', "'ingestion-state/'"],
   ['ingestion/handlers/config.ts', '.json'],
-  // The top-k default 12: home DEFAULT_NUMBER_OF_RESULTS in src/implementations/s3vectors/hybrid-retrieval.ts
+  // The result count default: home QUERY_SETTINGS in contracts/query-settings.ts
   ['src/implementations/bedrock/converse-generation.ts', '= 12;'],
 ];
 

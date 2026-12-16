@@ -8,8 +8,8 @@ import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, DEFAULT_DAILY_CAP, DEFAULT_MONTH
 import {
   handleBudgetEvent,
   identifyBudgetNotification,
-  type DocClient,
 } from '../../infra/lambdas/budget-watcher/index.js';
+import type { SendClient } from '../../ingestion/aws/send-client.js';
 import { synthRetrieval, synthStacks } from '../support/synth.js';
 
 const ACCOUNT = '123456789012';
@@ -41,7 +41,7 @@ function snsEvent(overrides: { message?: string; topicArn?: string; eventSource?
 
 const expected = { topicArn: TOPIC_ARN, accountId: ACCOUNT };
 
-function fakeDoc(): DocClient & { puts: unknown[] } {
+function fakeDoc(): SendClient & { puts: unknown[] } {
   const puts: unknown[] = [];
   return { puts, async send(command: unknown) { puts.push(command); return {}; } };
 }

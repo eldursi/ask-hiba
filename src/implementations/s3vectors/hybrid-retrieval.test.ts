@@ -1,7 +1,7 @@
 // HybridRetrieval: 1 embedding call, 1 QueryVectors call with a vector and a keyword part,
 // and the one mapping from an S3 Vectors hit to a Passage. The 2 SDK calls are faked by
 // command type: no AWS. The vector fixture copies a real dev vector (list-vectors, 2026-11-26).
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { QueryVectorsCommand } from '@aws-sdk/client-s3vectors';
@@ -87,6 +87,12 @@ describe('hybridRetriever', () => {
       returnMetadata: true,
       returnScores: true,
     });
+  });
+
+  it('uses the explicit result count on both hybrid and vector-only requests', async () => {
+    const fake = fakeClients({ queryError: (input) => input.queryTexts ? named('ValidationException', 'Text search configuration is BUILDING') : undefined });
+    await hybridRetriever(fake.client, fake.client, { ...SETTINGS, numberOfResults: 7 })(QUESTION);
+    expect(fake.of(QueryVectorsCommand).map((command) => command.input.topK)).toEqual([7, 7]);
   });
 
   it('omits the filter when deprecated pages are not suppressed', async () => {
@@ -242,8 +248,7 @@ describe('objectKey', () => {
   });
 });
 
-// The implementation defaults are never reached in production: `numberOfResults` and `suppressDeprecated`
-// are required fields of the reviewed config. `suppressDeprecated: false` turns off the deprecation
+// `numberOfResults` and `suppressDeprecated` are required fields of the reviewed config. `suppressDeprecated: false` turns off the deprecation
 // filter in production, so a change here must be deliberate.
 describe('the reviewed production config', () => {
   const production = JSON.parse(
@@ -257,4 +262,8 @@ describe('the reviewed production config', () => {
   it('deploys the reviewed breadth of 12', () => {
     expect(production.context.numberOfResults).toBe(12);
   });
+});
+
+it('numberOfResults is required', () => {
+  expectTypeOf<Pick<HybridSettings, 'numberOfResults'>>().toEqualTypeOf<Required<Pick<HybridSettings, 'numberOfResults'>>>();
 });

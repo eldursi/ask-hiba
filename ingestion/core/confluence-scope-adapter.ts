@@ -17,7 +17,7 @@
 // The result of `read` carries the token of the listing, so a held-back record names the version that failed.
 import { contentSha } from './formats.js';
 import { buildPageMetadata, pageText } from './confluence-content.js';
-import type { ConfluenceSource, PagedConfluenceSource, PageSummary } from './confluence-source.js';
+import type { ConfluenceSource, PageSummary } from './confluence-source.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
 import type {
@@ -28,9 +28,6 @@ import type {
 /** The saved listing of a Confluence space, in the phase it is in. */
 type Stage = ConfluencePagesListing | ConfluenceLabelListing | ConfluenceLabelPagesListing;
 
-/** The Confluence client the adapter needs: the paged source with the 2 label phases. */
-export type ConfluenceScopeSource = PagedConfluenceSource & Required<Pick<ConfluenceSource, 'findDeprecatedLabel' | 'labelPagesPage'>>;
-
 /** `<version>:<0|1 for the deprecated label>:<first 8 hex of the SHA-256 of the title>`. No parent id. */
 export const pageToken = (version: number, deprecated: boolean, title: string): string =>
   `${version}:${deprecated ? 1 : 0}:${contentSha(title).slice(0, 8)}`;
@@ -39,7 +36,7 @@ export const pageToken = (version: number, deprecated: boolean, title: string): 
 const keyOf = (pageId: string): string => `${pageId}.html`;
 
 export class ConfluenceScopeAdapter implements ScopeAdapter {
-  constructor(private readonly source: ConfluenceScopeSource, private readonly space: string) {}
+  constructor(private readonly source: ConfluenceSource, private readonly space: string) {}
 
   async list(state: ScopeState, scope: string, resume: ListingStage | null, shouldStop: () => boolean): Promise<ListOutcome> {
     if (scope !== this.space) throw new RangeError(`this adapter reads ${this.space}, not ${scope}`);
@@ -121,7 +118,7 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     if (v === null) throw new RangeError(`${ref.key}: a Confluence ref carries the token of its listing`);
     const { pageId, title } = ref as ConfluenceRef;
     // The client takes the version and title of the listing only as fallbacks for a missing field of the answer.
-    const summary: PageSummary = { space: this.space, pageId, version: Number.parseInt(v, 10), parentId: '', title, deprecated: false };
+    const summary: PageSummary = { space: this.space, pageId, version: Number.parseInt(v, 10), title, deprecated: v.split(':')[1] === '1' };
     const page = await this.source.readPage(summary);
     if (page === null) return { kind: 'unread', v, reason: 'page read failed after retries' };
     return { kind: 'read', doc: { body: pageText(page), metadata: buildPageMetadata(page) }, v };

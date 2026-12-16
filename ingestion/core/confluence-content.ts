@@ -15,7 +15,6 @@ export interface ConfluencePage {
   readonly bodyHtml: string; // `export_view` format: HTML rendered on the server
   readonly updatedAt?: string; // the version's ISO time (the last edit)
   readonly deprecated?: boolean;
-  readonly parentId?: string;
 }
 
 const HTML_ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' };

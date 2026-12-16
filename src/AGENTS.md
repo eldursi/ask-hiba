@@ -28,7 +28,7 @@ Rules: see the root AGENTS.md.
 - `implementations/dynamo/dynamo-conversation-store.ts` - the `ConversationStore` implementation: 1 item per
   session in `ConversationTable`, the last turns (setting `conversationWindowTurns`, default 6, D-273), TTL 24 h, `GetItem` and a conditional `PutItem` only (D-234).
   A read returns no history when `ttl` is expired (`ttl <= now`), missing or not a number; the Conversation then starts a new session id (D-268).
-- `compose.ts` - the wiring file of the query Lambda (rule 3: the 1 wiring file). `createProductionApp` wires from env; `createFakeRouter` wires fakes.
+- `compose.ts` - the wiring file of the query Lambda (rule 3: the 1 wiring file). `createProductionApp` wires from env. Test-only wiring lives in `../tests/support/fake-router.ts`.
   It reads env only through `readQuerySettings` (`../contracts/query-settings.ts`, D-104), which also gives the API entry its
   trusted origins. A new setting is 1 row in that file. No other file in `src/` reads `process.env`
   (`../tests/no-env-reads-in-src.test.ts`).
@@ -57,7 +57,7 @@ Rules: see the root AGENTS.md.
 - `../contracts/query-settings.test.ts` - each setting gives the same value at synth and cold start, and a bad value the same message at both.
 
 ## Gotchas
-- A new error kind goes in `errors.ts`, `APP_ERROR_KINDS`, both `switch` blocks in `modules/serving/handler.ts`, `../contracts/query-response.contract.json` and
+- A new error kind goes in `errors.ts`, `APP_ERROR_KINDS`, the `ERROR_PRESENTATION` record in `modules/serving/handler.ts`, `../contracts/query-response.contract.json` and
   `../frontend/packages/backstage-plugin-rag/src/chat/types.ts`, in 1 change.
 - A new response field goes on `QueryOutcome` first, then into the projection that reads it.
 - Query settings `presence`: `required` fails synth and cold start; `required-at-cold-start` (`MODEL_ARN`) may be absent at synth, because the dev default sets no model.
@@ -67,7 +67,7 @@ Rules: see the root AGENTS.md.
   A guardrail block is an empty Draft with `Evidence.guardrailBlocked`; `AnswerPolicy.finalise` refuses it with `GUARDRAIL_BLOCK_TEXT`, not `REFUSAL_TEXT`.
 - Module tests can import `implementations/fake/`; production module code cannot.
 - The daily question cap (`implementations/dynamo/dynamo-cost-guard.ts`) makes 1 strongly consistent Spend stop `GetItem` (`pk=spend-stop`),
-  then 1 conditional counter `UpdateItem` (`pk=count#<date>`), both in SystemStateTable (`SYSTEM_STATE_TABLE_NAME`); no transaction (D-138). `statusForError` (`modules/serving/handler.ts`) maps
+  then 1 conditional counter `UpdateItem` (`pk=count#<date>`), both in SystemStateTable (`SYSTEM_STATE_TABLE_NAME`); no transaction (D-138). `ERROR_PRESENTATION` (`modules/serving/handler.ts`) maps
   `cost/over-cap` and `cost/spend-stop` to 429.
 - The query Lambda times out at 25 s; the API entry keeps `QUERY_DEADLINE_AUDIT_RESERVE_MS` (4 s) for the audit write.
 - Conversations: the API entry carries `x-rag-session-id` to `handleQuery`. In mode `secret-header` the session is bound to `x-rag-user`

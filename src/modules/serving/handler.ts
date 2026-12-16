@@ -82,58 +82,19 @@ export interface QueryResponse {
   readonly body: AnswerBody | ErrorBody | RejectedBody;
 }
 
-// Exhaustive AppError -> HTTP-style status. No default data arm: assertNever makes a newly
-// added error kind a COMPILE error here, so the serving layer can never silently mishandle one.
-function statusForError(error: AppError): number {
-  switch (error.kind) {
-    case 'cost/over-cap':
-    case 'cost/spend-stop':
-      return 429;
-    case 'retrieval/timeout':
-      return 504;
-    case 'retrieval/invalid-query': // our query-shaping/backend-contract bug, NOT a caller error
-    case 'retrieval/backend-unavailable':
-    case 'retrieval/permanent': // permanent backend/config/permission failure (AccessDenied / wrong KB)
-    case 'cost/backend-unavailable':
-    case 'grounding/backend-unavailable':
-    case 'audit/backend-unavailable':
-    case 'serving/unexpected':
-      return 502;
-    default:
-      return assertNever(error);
-  }
-}
-
-// The caller-facing sentence for a typed domain error. It never echoes `reason` or
-// `message`: those hold internal reasons and raw AWS messages (account id,
-// role ARN, KB id). The boundary that owes the caller a safe string is this one, not the frontend.
-// Exhaustive like `statusForError`; `auditDetailForError` keeps the detail for the audit record.
-function messageForError(error: AppError): string {
-  switch (error.kind) {
-    // Caller-actionable: they need to know it is a budget, not a fault, and when it clears.
-    case 'cost/over-cap':
-      return 'Ask the docs has reached its daily question limit. It resets tomorrow.';
-    case 'cost/spend-stop':
-      return 'Ask the docs has reached its spending limit and is not answering right now.';
-
-    // Our problem, not theirs: say so, and say it is being seen.
-    case 'retrieval/timeout':
-      return 'The search took too long and was stopped. Please try again.';
-    case 'retrieval/invalid-query':
-      return 'That question could not be processed. Try rephrasing it.';
-    case 'retrieval/permanent':
-    case 'retrieval/backend-unavailable':
-    case 'cost/backend-unavailable':
-    case 'grounding/backend-unavailable':
-    case 'audit/backend-unavailable':
-    case 'serving/unexpected':
-      return 'Something went wrong on our side and the question was not answered. '
-        + 'Please try again shortly.';
-
-    default:
-      return assertNever(error);
-  }
-}
+// Every error kind has one caller-safe status and message. Internal detail stays in the audit record.
+const ERROR_PRESENTATION = {
+  'cost/over-cap': { status: 429, message: 'Ask the docs has reached its daily question limit. It resets tomorrow.' },
+  'cost/spend-stop': { status: 429, message: 'Ask the docs has reached its spending limit and is not answering right now.' },
+  'retrieval/timeout': { status: 504, message: 'The search took too long and was stopped. Please try again.' },
+  'retrieval/invalid-query': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+  'retrieval/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'retrieval/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'cost/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'grounding/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'audit/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'serving/unexpected': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+} satisfies Record<AppError['kind'], { status: number; message: string }>;
 
 // Keep the internal reason or error message in the audit record. Do not include it in the response.
 function auditDetailForError(error: AppError): string {
@@ -182,10 +143,9 @@ const AUDIT_FAILURE_POLICY = { routed: 'fail-closed', rejected: 'best-effort' } 
 
 // Share of retrieved passages the answer cited, 0-100. Read by the response and audit record, so a support
 // conversation and the audit trail cannot describe the same answer differently.
-function contextUsagePercent({ result, retrievedPassages }: QueryOutcome): number {
-  return result.ok && retrievedPassages && retrievedPassages > 0
-    ? Math.round((result.value.citations.length / retrievedPassages) * 100)
-    : 0;
+function contextUsagePercent({ result, retrievedSources }: QueryOutcome): number {
+  if (!result.ok || result.value.refused || !retrievedSources?.length) return 0;
+  return Math.round((retrievedSources.filter((source) => source.cited).length / retrievedSources.length) * 100);
 }
 
 function diagnosticsOf(served: RoutedQuery): ResponseDiagnostics {
@@ -194,8 +154,8 @@ function diagnosticsOf(served: RoutedQuery): ResponseDiagnostics {
 
 function errorResponse(diagnostics: ResponseDiagnostics, error: AppError, index?: IndexStatus): QueryResponse {
   return {
-    status: statusForError(error),
-    body: { ...diagnostics, error: messageForError(error), kind: error.kind, ...(index ? { index } : {}) },
+    status: ERROR_PRESENTATION[error.kind].status,
+    body: { ...diagnostics, error: ERROR_PRESENTATION[error.kind].message, kind: error.kind, ...(index ? { index } : {}) },
   };
 }
 
@@ -235,10 +195,10 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     sourceIp: request.sourceIp,
     queryText: request.text,
     outcome: answer ? (answer.refused ? 'refused' : 'answered') : 'error',
-    status: result.ok ? 200 : statusForError(result.error),
+    status: result.ok ? 200 : ERROR_PRESENTATION[result.error.kind].status,
     errorKind: result.ok ? undefined : result.error.kind,
     // The internal string the response does not carry. Kept here so an Owner keeps the AWS
-    // failure message that `messageForError` deliberately withholds.
+    // failure message that `ERROR_PRESENTATION` deliberately withholds.
     errorDetail: result.ok ? undefined : auditDetailForError(result.error),
     traceId, // correlate the user-facing response with the audit record
     steps: answer?.steps, // the Draft's steps, then a refusal's reason or a judge outage that let the request continue unchecked

@@ -7,7 +7,7 @@ import { GitLabApi } from './support/gitlab-api.js';
 
 const PROJECT = 'team/repo';
 const sourceFor = (api: GitLabApi): GitLabHttpSource =>
-  new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', allowedProjects: [PROJECT], retry: noWaitRetry(), fetch: api.fetch });
+  new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: api.fetch });
 
 describe('GitLab readFile blob id', () => {
   it('returns the blob id of the bytes it read, not the listed one', async () => {

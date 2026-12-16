@@ -25,7 +25,7 @@ export class FakeAnswerGeneration implements AnswerGeneration {
             key: 'logging.md',
           },
         ],
-        citations: [{ startIndex: 0, endIndex: 30, passageRef: 0 }],
+        citations: [{ endIndex: 30, passageRef: 0 }],
       },
       retrievedSources: [{ key: 'logging.md', cited: true }],
     };

@@ -6,8 +6,7 @@
 //  - invalid-query (ValidationException = our query shaping).
 import { errorMessage, errorName, type RetrievalError } from '../core/errors/errors.js';
 
-// Bedrock refuses a Legacy model with "Access denied. This Model is marked by provider as Legacy",
-// and the Knowledge Base API was seen to report it under a ValidationException name.
+// A ValidationException that names a provider Legacy refusal is a permanent model configuration failure.
 const PROVIDER_REFUSAL = /marked by provider as legacy/i;
 
 // Never throws.

@@ -10,7 +10,7 @@ import type { Grounding } from '../interfaces/grounding.js';
 
 const evidence: Evidence = {
   passages: [{ text: 'Retention is 90 days.' }],
-  citations: [{ startIndex: 0, endIndex: 10, passageRef: 0 }],
+  citations: [{ endIndex: 10, passageRef: 0 }],
 };
 
 // Groups finalization behavior around the two possible grounding outcomes.
@@ -25,10 +25,10 @@ describe('AnswerPolicy', () => {
         { text: 'first', sourceUri: 'https://page/b', title: 'B' },
       ],
       citations: [
-        { startIndex: 0, endIndex: 4, passageRef: 0 },
-        { startIndex: 4, endIndex: 9, passageRef: 1 },
-        { startIndex: 9, endIndex: 16, passageRef: 2 },
-        { startIndex: 16, endIndex: 21, passageRef: 0 },
+        { endIndex: 4, passageRef: 0 },
+        { endIndex: 9, passageRef: 1 },
+        { endIndex: 16, passageRef: 2 },
+        { endIndex: 21, passageRef: 0 },
       ],
     };
     const result = await new AnswerPolicy(checker).finalise('q', 'One. Two. Three. End.', input);
@@ -59,7 +59,7 @@ describe('AnswerPolicy', () => {
   it('carries modifiedAt onto the resolved citation when the passage has one', async () => {
     const dated: Evidence = {
       passages: [{ text: 'Retention is 90 days.', sourceUri: 's3://p', title: 'Policy', modifiedAt: 1717200000 }],
-      citations: [{ startIndex: 0, endIndex: 1, passageRef: 0 }],
+      citations: [{ endIndex: 1, passageRef: 0 }],
     };
     const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('q', 'Retention is 90 days.', dated);
     expect(res.ok).toBe(true);
@@ -79,9 +79,9 @@ describe('AnswerPolicy', () => {
     const repeated: Evidence = {
       passages: [{ text: 'p0', sourceUri: 's3://a' }, { text: 'p1', sourceUri: 's3://b' }, { text: 'p0', sourceUri: 's3://a' }],
       citations: [
-        { startIndex: 0, endIndex: 1, passageRef: 0 },
-        { startIndex: 2, endIndex: 3, passageRef: 1 },
-        { startIndex: 4, endIndex: 5, passageRef: 2 },
+        { endIndex: 1, passageRef: 0 },
+        { endIndex: 3, passageRef: 1 },
+        { endIndex: 5, passageRef: 2 },
       ],
     };
     const res = await new AnswerPolicy(spy).finalise('q', 'an answer', repeated);
@@ -99,7 +99,7 @@ describe('AnswerPolicy', () => {
         { text: 'body', title: 'A', modifiedAt: 0, sourceUri: 's3://other' },
         { text: 'body', title: 'B', modifiedAt: 0 },
       ],
-      citations: [0, 1, 2].map((passageRef) => ({ startIndex: passageRef, endIndex: passageRef + 1, passageRef })),
+      citations: [0, 1, 2].map((passageRef) => ({ endIndex: passageRef + 1, passageRef })),
     };
     await new AnswerPolicy(spy).finalise('q', 'abc', input);
     expect(seen).toBe('A (last updated: 1 January 1970)\nbody\n\nB (last updated: 1 January 1970)\nbody');
@@ -109,7 +109,7 @@ describe('AnswerPolicy', () => {
     let seen = '';
     const spy: Grounding = { async check(_q, _a, text) { seen = text; return ok({ grounded: true, steps: [] }); } };
     const passages = Array.from({ length: 20 }, (_, i) => ({ text: `${i}`.padEnd(2000, 'x'), title: `Page title number ${i}`, modifiedAt: 1773446400 }));
-    const input: Evidence = { passages, citations: passages.map((_, passageRef) => ({ startIndex: passageRef, endIndex: passageRef + 1, passageRef })) };
+    const input: Evidence = { passages, citations: passages.map((_, passageRef) => ({ endIndex: passageRef + 1, passageRef })) };
     await new AnswerPolicy(spy).finalise('q', 'a'.repeat(20), input);
     expect(seen.length).toBeLessThan(50_000);
     expect(seen.length).toBeGreaterThan(40_000);
@@ -122,9 +122,9 @@ describe('AnswerPolicy', () => {
     const messy: Evidence = {
       passages: [{ text: 'p0', sourceUri: 's3://p0' }],
       citations: [
-        { startIndex: 0, endIndex: 1, passageRef: 0 },
-        { startIndex: 2, endIndex: 3, passageRef: 0 }, // duplicate ref -> deduped
-        { startIndex: 0, endIndex: 1, passageRef: 9 }, // dangling -> dropped
+        { endIndex: 1, passageRef: 0 },
+        { endIndex: 3, passageRef: 0 }, // duplicate ref -> deduped
+        { endIndex: 1, passageRef: 9 }, // dangling -> dropped
       ],
     };
     const res = await policy.finalise('the user question','p0', messy);
@@ -145,8 +145,8 @@ describe('AnswerPolicy', () => {
         { text: 'Deploys go through the deployer.', sourceUri: 's3://runbook', title: 'Runbook' },
       ],
       citations: [
-        { startIndex: 0, endIndex: 1, passageRef: 0 },
-        { startIndex: 5, endIndex: 6, passageRef: 1 }, // distinct ref, identical content -> deduped
+        { endIndex: 1, passageRef: 0 },
+        { endIndex: 6, passageRef: 1 }, // distinct ref, identical content -> deduped
       ],
     };
     const res = await policy.finalise('how do we deploy', 'Deploys go through the deployer.', dupContent);
@@ -197,7 +197,7 @@ describe('AnswerPolicy', () => {
 
   // An answer whose citations all dangle has nothing verifiable to ship -> refuse.
   it('refuses when no citation resolves to a passage', async () => {
-    const dangling: Evidence = { passages: [{ text: 'p0' }], citations: [{ startIndex: 0, endIndex: 1, passageRef: 9 }] };
+    const dangling: Evidence = { passages: [{ text: 'p0' }], citations: [{ endIndex: 1, passageRef: 9 }] };
     const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('the user question','answer', dangling);
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.refused).toBe(true);

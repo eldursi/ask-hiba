@@ -8,6 +8,7 @@
 //
 // A transient AWS error of the lock leaves the handler as `TransientAwsError`. A throttled Bedrock
 // inspection is not one: it keeps ownership (`retained`, `inspectionFailed`) for the next schedule.
+import type { Env } from '../core/config.js';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';
 import { ENDED_JOB_STATUSES, bedrockHasActiveJob } from '../aws/inspection.js';
@@ -19,7 +20,6 @@ import { CommitSuperseded, INDEX_PREFIX, InspectionFailed, InvalidEvent, parseEx
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { requiredEnv } from './required-env.js';
 
-type Env = Readonly<Record<string, string | undefined>>;
 type Awaitable<T> = T | Promise<T>;
 
 // StartIngestionJob answers that prove no job was started. The capacity errors arrive here only after

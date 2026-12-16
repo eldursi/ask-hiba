@@ -1,7 +1,7 @@
 // The isolation rules of the old `engine.test.ts` (TestSourceIsolation, TestTestIsolation), kept for the new
 // layout. A source needs an adapter only, and no source imports another source. Files of a source are named
 // `gitlab-*` or `confluence-*` in `core/` and `sources/`; the handlers `gitlab-import.ts` and `confluence-import.ts`
-// are wiring files, and `handlers/http-sources.ts` is the one place that names both clients.
+// each wire their own HTTP client.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

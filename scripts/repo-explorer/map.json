@@ -109,20 +109,18 @@
   {
     "path": "src/compose.test.ts",
     "type": "file",
-    "summary": "Tests that compose.ts builds the fake and the production wiring correctly.",
-    "details": "The tests check that the fake router builds with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, the API protection modes, the reranker choice and the retrieval wiring.",
+    "summary": "Tests production wiring and the test-support fake query wiring.",
+    "details": "The tests check that the test-support fake router runs with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, the API protection modes, the reranker choice and the retrieval wiring.",
     "key": []
   },
   {
     "path": "src/compose.ts",
     "type": "file",
     "summary": "The one file that wires interfaces to their implementations for the query Lambda.",
-    "details": "createProductionApp reads the settings once at cold start and builds the AWS clients, the generation, the Answer policy, the Spend stop, the freshness check, the conversation store, the feedback store and the audit log. createFakeRouter builds the same router from fakes so tests run with zero AWS. The lambda entry file calls it at cold start.",
+    "details": "createProductionApp reads the settings once at cold start and builds the AWS clients, the generation, the Answer policy, the Spend stop, the freshness check, the conversation store, the feedback store and the audit log. The Lambda entry calls it at cold start. Fake query wiring lives in tests/support/fake-router.ts.",
     "key": [
       "createProductionApp",
-      "createFakeRouter",
-      "ProductionApp",
-      "FakeAppOptions"
+      "ProductionApp"
     ]
   },
   {
@@ -195,6 +193,22 @@
     "details": "The answer prompt puts a number in front of the header, and the grounding check uses the header as it is, so the model and the check see the same text. The date is formatted in UTC with an English month name.",
     "key": [
       "passageHeader"
+    ]
+  },
+  {
+    "path": "src/core/prepend-draft-steps.test.ts",
+    "type": "file",
+    "summary": "Tests prepending Draft steps.",
+    "details": "Pins empty-prefix identity, absent and empty steps, numbering from 0 and unchanged inputs.",
+    "key": []
+  },
+  {
+    "path": "src/core/prepend-draft-steps.ts",
+    "type": "file",
+    "summary": "Prepends steps to a Draft and renumbers them from 0.",
+    "details": "The Router adds conversation steps and Converse generation adds rewrite steps through this helper. An empty prefix returns the same Draft.",
+    "key": [
+      "prependDraftSteps"
     ]
   },
   {
@@ -621,7 +635,6 @@
       "hybridRetriever",
       "toPassage",
       "objectKey",
-      "DEFAULT_NUMBER_OF_RESULTS",
       "Retriever"
     ]
   },
@@ -822,10 +835,9 @@
     "path": "src/modules/interfaces/cost-guard.ts",
     "type": "file",
     "summary": "Interface for the Spend stop and the daily question cap.",
-    "details": "authorizeAnswer checks and counts one answer in one call, and returns allowed or blocked with the cause. The Router runs it before any model call. DynamoCostGuard implements it.",
+    "details": "authorizeAnswer checks and counts one answer in one call. It returns success with no value, or a CostGuardError for the cap, Spend stop or backend failure. The Router runs it before opening the Conversation or calling a model. DynamoCostGuard implements it.",
     "key": [
-      "CostGuard",
-      "Authorization"
+      "CostGuard"
     ]
   },
   {
@@ -846,8 +858,7 @@
     "details": "readIndex returns an IndexRead with an IndexStatus that has updatedAt, stale and partial, and an optional readError for the audit record. It never blocks answering. DynamoFreshnessCheck implements it.",
     "key": [
       "FreshnessCheck",
-      "IndexStatus",
-      "INDEX_STATUS_FIELDS"
+      "IndexStatus"
     ]
   },
   {
@@ -2030,11 +2041,10 @@
     "path": "ingestion/core/confluence-scope-adapter.ts",
     "type": "file",
     "summary": "The Confluence adapter: lists 1 space as a complete inventory and reads 1 page.",
-    "details": "A listing runs in 3 phases (current pages, the deprecated labels, the pages that carry them), each with its own saved cursor. A page change token combines version, deprecated flag and title. A failed request throws ListingUnavailable, never a partial set.",
+    "details": "A listing runs in 3 phases (current pages, the deprecated labels, the pages that carry them), each with its own saved cursor. A page change token combines version, deprecated flag and title. A failed request throws ListingUnavailable, never a partial set. The page token carries the complete listing's deprecated flag into the metadata.",
     "key": [
       "ConfluenceScopeAdapter",
-      "pageToken",
-      "ConfluenceScopeSource"
+      "pageToken"
     ]
   },
   {
@@ -2044,7 +2054,6 @@
     "details": "It defines the page summary shape, the label listing shapes and the methods the adapter calls. The HTTP client in sources implements it.",
     "key": [
       "ConfluenceSource",
-      "PagedConfluenceSource",
       "PageSummary"
     ]
   },
@@ -2078,7 +2087,7 @@
     "path": "ingestion/core/gitlab-content.ts",
     "type": "file",
     "summary": "Cleans GitLab Markdown and builds its metadata file.",
-    "details": "It normalises text, reads front matter, parses author-declared identifiers (such as Jira keys) and builds the metadata file. All output is deterministic, so the content SHA check writes only real changes. Object keys come from documentKey in state.ts.",
+    "details": "It normalises text, reads front matter, parses author-declared identifiers (such as Jira keys) and builds the metadata file. All output is deterministic, so the content SHA check writes only real changes. Object keys come from documentKey in state.ts. The scope adapter supplies the file's last commit timestamp for modified_at.",
     "key": [
       "normalize",
       "parseFrontMatter",
@@ -2104,7 +2113,6 @@
     "details": "It defines the project head, the compare entry and the file shapes plus the methods the adapter calls. The HTTP client in sources implements it.",
     "key": [
       "GitLabSource",
-      "PagedGitLabSource",
       "ProjectHead",
       "GitLabFile"
     ]
@@ -2326,16 +2334,6 @@
     ]
   },
   {
-    "path": "ingestion/handlers/http-sources.ts",
-    "type": "file",
-    "summary": "The 1 place that creates the GitLab and Confluence HTTP clients.",
-    "details": "Both importer handlers build their source through these 2 functions, so the clients are wired here and nowhere else.",
-    "key": [
-      "createGitLabSource",
-      "createConfluenceSource"
-    ]
-  },
-  {
     "path": "ingestion/handlers/index-consumer.ts",
     "type": "file",
     "summary": "SQS consumer that starts 1 IndexSource run for each indexing request.",
@@ -2373,7 +2371,7 @@
     "path": "ingestion/sources/confluence-client.ts",
     "type": "file",
     "summary": "Confluence Cloud REST v2 client: lists space pages and labels, reads 1 page.",
-    "details": "It finds the space id, lists current pages by cursor without bodies, lists the space labels and the pages with a deprecated label, and reads 1 page as export_view HTML. A failed listing throws ListingUnavailable. It is read-only.",
+    "details": "It finds the space id, lists current pages by cursor without bodies, lists the space labels and the pages with a deprecated label, and reads 1 page as export_view HTML. A failed listing throws ListingUnavailable. It is read-only. Page reads keep the listing's deprecated flag and do not request embedded labels.",
     "key": [
       "ConfluenceHttpSource",
       "ConfluenceHttpSourceOptions"
@@ -2383,7 +2381,7 @@
     "path": "ingestion/sources/gitlab-client.ts",
     "type": "file",
     "summary": "GitLab REST v4 client: reads the project head, compares, walks the tree and reads files.",
-    "details": "head costs 2 calls, compare returns changed paths, listTree returns blob ids page by page, and readFile reads 1 file at the head commit. A failed listing throws ListingUnavailable, never a partial tree.",
+    "details": "head costs 2 calls, compare returns changed paths, listTreePage returns blob ids page by page, and readFile reads 1 file at the head commit. A failed listing throws ListingUnavailable, never a partial tree.",
     "key": [
       "GitLabHttpSource",
       "GitLabHttpSourceOptions"
@@ -2807,6 +2805,16 @@
     "summary": "A fake GitLab REST v4 API behind fetch.",
     "details": "It serves projects, branches, compares, trees and files, and records requests so tests can count calls.",
     "key": []
+  },
+  {
+    "path": "ingestion/tests/support/source-listings.ts",
+    "type": "file",
+    "summary": "Whole paged listings for client and source-mock tests.",
+    "details": "Only tests need complete lists in memory. These helpers collect the client pages and union the pages of every deprecated label; production adapters save cursors in the state file.",
+    "key": [
+      "gitlabFiles",
+      "confluencePages"
+    ]
   },
   {
     "path": "frontend/",
@@ -4211,7 +4219,7 @@
     "summary": "Checks that one importer step finishes before the stop point so healthy runs do not trip the duration alarm.",
     "details": "A step is documents times requests times 60 times concurrency over requests per minute. The test reads the worker constants, checks the 60 second headroom and refuses a concurrency too high for the default rate. It runs with pnpm run check and in CI.",
     "key": [
-      "reads CHECKPOINT_EVERY and TIME_MARGIN_MS from the worker",
+      "reads BATCH_SIZE and TIME_MARGIN_MS from the worker and scope run",
       "headroom is 840 - 780 = 60 s",
       "a GitLab document costs 2 requests, Confluence 1",
       "too-high concurrency is refused"
@@ -4552,6 +4560,16 @@
     "key": [
       "definitions",
       "simulate"
+    ]
+  },
+  {
+    "path": "tests/support/fake-router.ts",
+    "type": "file",
+    "summary": "Builds the query Router on fakes for tests.",
+    "details": "The shared test builder wires generation, cost guard, freshness, Conversation and Answer policy without AWS. Tests can set grounding, the daily cap and the freshness state. Production composition imports none of these fakes.",
+    "key": [
+      "createFakeRouter",
+      "FakeAppOptions"
     ]
   },
   {

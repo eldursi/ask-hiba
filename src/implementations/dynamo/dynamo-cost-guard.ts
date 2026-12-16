@@ -7,7 +7,7 @@
 import { GetCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import { ok, err, type Result } from '../../core/result/result.js';
 import { errorMessage, errorName, type CostGuardError } from '../../core/errors/errors.js';
-import type { Authorization, CostGuard } from '../../modules/interfaces/cost-guard.js';
+import type { CostGuard } from '../../modules/interfaces/cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { SECONDS_PER_DAY, epochSeconds } from './time.js';
 import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
@@ -53,16 +53,16 @@ export class DynamoCostGuard implements CostGuard {
     this.sleep = config.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
-  async authorizeAnswer(): Promise<Result<Authorization, CostGuardError>> {
+  async authorizeAnswer(): Promise<Result<void, CostGuardError>> {
     // A non-positive cap allows nothing. Block before any call, so the missing-counter branch
     // cannot let the first call through.
     if (this.config.dailyCap <= 0) {
-      return ok({ decision: 'blocked', reason: 'org-wide daily cap reached', cause: 'cap' });
+      return err({ kind: 'cost/over-cap', reason: 'org-wide daily cap reached' });
     }
     const spendStop = await this.readSpendStop();
     if (!spendStop.ok) return spendStop;
     if (spendStop.value === 'engaged') {
-      return ok({ decision: 'blocked', reason: 'Spend stop set', cause: 'spend-stop' });
+      return err({ kind: 'cost/spend-stop', reason: 'Spend stop set' });
     }
     return this.countOne();
   }
@@ -82,7 +82,7 @@ export class DynamoCostGuard implements CostGuard {
   }
 
   // ADD 1 only while still under the cap. There is no idempotency item: every run counts.
-  private async countOne(): Promise<Result<Authorization, CostGuardError>> {
+  private async countOne(): Promise<Result<void, CostGuardError>> {
     const command = new UpdateCommand({
       TableName: this.config.tableName,
       Key: { pk: `count#${this.today()}` },
@@ -98,11 +98,11 @@ export class DynamoCostGuard implements CostGuard {
     for (let retry = 0; ; retry += 1) {
       try {
         await this.client.send(command);
-        return ok({ decision: 'allowed' });
+        return ok(undefined);
       } catch (e) {
         const name = errorName(e);
         if (name === 'ConditionalCheckFailedException') {
-          return ok({ decision: 'blocked', reason: 'org-wide daily cap reached', cause: 'cap' });
+          return err({ kind: 'cost/over-cap', reason: 'org-wide daily cap reached' });
         }
         if (!THROTTLING_ERRORS.has(name) || retry >= MAX_THROTTLE_RETRIES) {
           return err({ kind: 'cost/backend-unavailable', message: errorMessage(e) });

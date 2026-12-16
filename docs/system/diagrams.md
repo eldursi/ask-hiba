@@ -250,19 +250,20 @@ graph LR
     implementations --> CORE
 ```
 
-**Part 4 of 4 - the query Lambda's wiring file names the implementations.** `compose.ts` also builds `createFakeRouter` from 4 fakes, which only the tests call.
+**Part 4 of 4 - the query Lambda's wiring file names the implementations.** Test support builds the fake Router from 5 fakes, including the Conversation store.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph LR
     CMP["compose.ts - createProductionApp"]
-    CFK["compose.ts - createFakeRouter, tests only"]
+    CFK["tests/support/fake-router.ts - tests only"]
 
     subgraph fakes["Fakes - src/implementations/fake, no AWS"]
         F1["fake-answer-generation.ts"]
         F2["fake-cost-guard.ts"]
         F3["fake-grounding.ts"]
         F4["fake-freshness-check.ts"]
+        F5["fake-conversation-store.ts"]
     end
 
     subgraph implementations["Implementations - src/implementations, AWS confined here"]
@@ -292,6 +293,7 @@ graph LR
     CFK --> F2
     CFK --> F3
     CFK --> F4
+    CFK --> F5
 ```
 
 ---

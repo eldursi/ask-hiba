@@ -2,7 +2,7 @@
 // Everything here is deterministic: identical input gives identical text, so the SHA write gate
 // sees only real content changes.
 import { pySplitLines, pyStrip, pyStripEnd } from './formats.js';
-import { fit, parseEpoch } from './metadata.js';
+import { fit } from './metadata.js';
 
 // A metadata `stringListValue` holds 1 to 10 items (Bedrock MetadataAttributeValue).
 export const MAX_METADATA_IDENTIFIERS = 10;
@@ -104,9 +104,6 @@ export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: 
 
 // Front-matter values that mean "this document is deprecated" (case-insensitive).
 const DEPRECATED_TRUE = new Set(['true', 'yes', '1', 'deprecated']);
-// Front-matter keys that may carry a last-modified date, most specific first.
-const DATE_KEYS = ['modified_at', 'last_modified', 'updated_at', 'updated', 'date'];
-
 const lowerKeys = (meta: ReadonlyMap<string, string>): ReadonlyMap<string, string> =>
   new Map([...meta].map(([k, v]) => [k.toLowerCase(), pyStrip(v)]));
 
@@ -120,17 +117,6 @@ function frontMatterDeprecated(meta: ReadonlyMap<string, string>): boolean {
   return (lowered.get('status') ?? '').toLowerCase() === 'deprecated';
 }
 
-/** The last-modified epoch from a declared front-matter date, or null (never made up). */
-function frontMatterModifiedEpoch(meta: ReadonlyMap<string, string>): number | null {
-  const lowered = lowerKeys(meta);
-  for (const key of DATE_KEYS) {
-    const raw = lowered.get(key);
-    const epoch = raw ? parseEpoch(raw) : null;
-    if (epoch !== null) return epoch;
-  }
-  return null;
-}
-
 /**
  * The KB metadata file (`<file>.metadata.json`): `source`, `commit`, `url`, `title`, `deprecated`
  * (always present, the retrieval filter key), `modified_at` and `identifiers`.
@@ -142,10 +128,9 @@ function frontMatterModifiedEpoch(meta: ReadonlyMap<string, string>): number | n
  *
  * `repo` and `path` are absent on purpose: `url` already holds both, and the metadata cap is small (D-44).
  *
- * `modifiedAt` (epoch seconds) is the last commit date of the file (D-282). When given it replaces the
- * front-matter date; the scope adapter always gives it. Without it the front-matter date stays (the old engine).
+ * `modifiedAt` (epoch seconds) is the last commit date of the file (D-282), supplied by the scope adapter.
  */
-export function buildMetadata(doc: SourceDoc, modifiedAt?: number): string {
+export function buildMetadata(doc: SourceDoc, modifiedAt: number): string {
   const { meta } = parseFrontMatter(doc.content);
   return fit({
     source: 'gitlab',
@@ -153,7 +138,7 @@ export function buildMetadata(doc: SourceDoc, modifiedAt?: number): string {
     url: doc.url,
     title: doc.title,
     deprecated: frontMatterDeprecated(meta),
-    modified_at: modifiedAt ?? frontMatterModifiedEpoch(meta),
+    modified_at: modifiedAt,
     identifiers: (doc.identifiers ?? []).slice(0, MAX_METADATA_IDENTIFIERS).map(identifierKey),
   }, 'identifiers');
 }

@@ -17,8 +17,8 @@
 // before its blob id is known. The file's `modified_at` is the committed date of its last commit (D-282):
 // 1 commit read per distinct commit and call.
 import { ListingUnavailable, PermanentDocumentError } from './errors.js';
-import { buildMetadata, cleanMarkdown, type SourceDoc } from './gitlab-content.js';
-import type { Diff, GitLabFile, PagedGitLabSource, ProjectHead } from './gitlab-source.js';
+import { buildMetadata, cleanMarkdown, inScope, type SourceDoc } from './gitlab-content.js';
+import type { Diff, GitLabFile, GitLabSource, ProjectHead } from './gitlab-source.js';
 import { parseEpoch } from './metadata.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
@@ -30,7 +30,7 @@ export const COMPARE_MAX_PATHS = 500;
 export const GITLAB_DIFF_FILES_LIMIT = 1000;
 
 /** The GitLab client the adapter needs: the paged source of the old adapter plus the commit date. */
-export interface GitLabScopeSource extends PagedGitLabSource {
+export interface GitLabScopeSource extends GitLabSource {
   /** The `committed_date` of a commit, or `null` when it could not be read after retries. May throw `WaitRequired`. */
   commitDate(project: string, sha: string): Promise<string | null>;
 }
@@ -73,8 +73,8 @@ export class GitLabScopeAdapter implements ScopeAdapter {
     const removals = new Set<string>();
     const refs = new Map<string, Ref>();
     for (const d of diffs) {
-      if ((d.deletedFile || d.renamedFile) && this.source.inScope(d.oldPath)) removals.add(d.oldPath);
-      if (!d.deletedFile && this.source.inScope(d.newPath)) refs.set(d.newPath, { key: d.newPath, path: d.newPath, v: null });
+      if ((d.deletedFile || d.renamedFile) && inScope(d.oldPath)) removals.add(d.oldPath);
+      if (!d.deletedFile && inScope(d.newPath)) refs.set(d.newPath, { key: d.newPath, path: d.newPath, v: null });
     }
     return { kind: 'delta', target, refs: [...refs.values()], removals: [...removals] };
   }

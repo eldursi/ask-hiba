@@ -10,14 +10,11 @@
 //
 // The core logic takes the client as a parameter (setSpendStop, handleBudgetEvent), so it is
 // unit-testable without AWS; the Lambda export is a thin wrapper.
+import type { SendClient } from '../../../ingestion/aws/send-client.js';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ACCOUNT_ID, BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, SPEND_STOP_SET_LOG_EVENT } from '../../config.js';
 import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
-
-export interface DocClient {
-  send(command: unknown): Promise<unknown>;
-}
 
 export interface SpendStopConfig {
   readonly tableName: string;
@@ -47,7 +44,7 @@ export type BudgetWatcherOutcome =
 
 // Idempotent: engaging an already-engaged switch is a harmless overwrite. Records who/when for the
 // audit trail and the Spend stop runbook (manual reset clears `engaged`).
-export async function setSpendStop(client: DocClient, config: SpendStopConfig): Promise<void> {
+export async function setSpendStop(client: SendClient, config: SpendStopConfig): Promise<void> {
   await client.send(
     new PutCommand({
       TableName: config.tableName,
@@ -142,7 +139,7 @@ export function identifyBudgetNotification(
 // The engage path logs SPEND_STOP_SET_LOG_EVENT: CostControlConstruct alarms on that term, so a
 // trip is never silent.
 export async function handleBudgetEvent(
-  client: DocClient,
+  client: SendClient,
   config: BudgetWatcherConfig,
   event: unknown,
 ): Promise<BudgetWatcherOutcome> {

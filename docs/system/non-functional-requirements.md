@@ -53,7 +53,7 @@ Where it lives:
 | NFR-QUAL-02 | `eval/live-runner.mjs` (`runLiveEval`, exit codes 0, 1, 2), `eval/run_live_eval.mjs`, `eval/pass_marks.json` | The same files |
 | NFR-QUAL-03 | `infra/constructs/query-guardrails.ts` | D-292, D-293, ADR-0008 |
 | NFR-QUAL-04 | The Non-answer check (ADR-0008) | [RAG quality roadmap](../14_rag_quality_roadmap.md) R1 |
-| NFR-QUAL-05 | Context `numberOfResults`, parsed in `contracts/query-settings.ts`; `DEFAULT_NUMBER_OF_RESULTS = 12` in `src/implementations/s3vectors/hybrid-retrieval.ts` | Roadmap R3 |
+| NFR-QUAL-05 | Context `numberOfResults`, parsed in `contracts/query-settings.ts`; `QUERY_SETTINGS.numberOfResults` gives 12 at cold start | Roadmap R3 |
 | NFR-QUAL-06 | `eval/agentcore-judges.ts` | [Roadmap](../14_rag_quality_roadmap.md) R5 |
 | NFR-QUAL-07 | Not built | [Roadmap](../14_rag_quality_roadmap.md) R5 |
 | NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../14_rag_quality_roadmap.md) R1 |
@@ -337,7 +337,7 @@ Each response carries a trace id that leads to its logs. Alarms cover the servin
 | NFR-OBS-05 | `Partial` | A person must receive the alerts. | The context `opsAlertEmail` adds an email subscription to `OpsAlerts`, and production requires it. The checked-in value is the placeholder `replace-me@example.invalid`, and the subscriber must confirm the AWS email. |
 | NFR-OBS-06 | `Implemented` | Every explicit log group must have a bounded retention. | An architecture test enforces it across the stacks. |
 | NFR-OBS-07 | `Implemented` | Refusals must be logged with the steps that blocked them, for later threshold tuning. | ADR-0008 requires it. The audit field is `steps`. |
-| NFR-OBS-08 | `Implemented` | The caller must see answer-usage telemetry. | `contextUsagePercent` (citations in the response, each source counted once, ÷ retrieved passages, × 100, rounded) is on every answer. |
+| NFR-OBS-08 | `Implemented` | The caller must see answer-usage telemetry. | `contextUsagePercent` (this turn's retrieved passages marked cited ÷ this turn's retrieved passages, × 100, rounded) is on every answer; a Refusal reports 0. |
 | NFR-OBS-09 | `Implemented` | The system must offer an operational dashboard. | No target. 1 CloudWatch dashboard shows the query metrics. |
 
 Where it lives:
@@ -366,7 +366,7 @@ The architecture rules run as tests, and the whole application can run on fakes 
 | NFR-MAINT-02 | `Implemented` | Every external-boundary interface must have 1 production implementation and 1 fake. An interface swaps implementations in production only with 2 or more production implementations. | Hard invariant. |
 | NFR-MAINT-03 | `Implemented` | Architecture rules must be executable tests, not prose. | 19 architecture test suites cover Region, stack ownership, wiring, implementations, observability, alarm names, query API shape and IAM, no AWS in core, sync alarms, cadence and machines, environment and response contracts, and others. An architecture test changes only with an ADR. |
 | NFR-MAINT-04 | `Implemented` | 1 green checkpoint must check every change. | The checkpoint has 2 checks, run 1 at a time. The first is the `check` script: `typecheck`, `lint`, `lint:mermaid`, `test` (the ingestion and evaluation tests included) and `synth`. The second is the strict documentation build. No GitLab CI run of the same jobs exists yet. |
-| NFR-MAINT-05 | `Implemented` | The application layer must run end to end with no AWS (fakes only). | `createFakeRouter()` wires the whole query path on fakes. |
+| NFR-MAINT-05 | `Implemented` | The application layer must run end to end with no AWS (fakes only). | The test-support builder wires the whole query path on fakes (`tests/support/fake-router.ts`). |
 | NFR-MAINT-06 | `Implemented` | Ingestion tests must run with no AWS calls and no extra test packages. | The tests use vitest and in-memory fakes. The live suites are opt-in and skip without their variable. |
 | NFR-MAINT-07 | `Implemented` | A dependency must be added only when it removes more code than it adds or does platform work. No framework is banned by name. | The library strategy of ADR-0014. The dependencies are CDK, vitest, tsx, the AWS SDK clients and a few build and lint tools (`esbuild`, `eslint`, `typescript`, `jsonata`) and `htmlparser2`, the HTML parser of the draft evaluation set. |
 | NFR-MAINT-08 | `Partial` | Continuous integration must run the green checkpoint on every change. | The CI configuration runs the checks in 5 `validate` jobs. The pipeline has not run in GitLab, and GitHub does not run it. |

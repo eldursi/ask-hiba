@@ -11,18 +11,16 @@
 //   error into `unsafe` (`infra/constructs/import-batch-steps.ts`). This file maps nothing else.
 import { ImportRequestInvalid } from './errors.js';
 import {
-  BATCH_SIZE, consoleLogger, runScope,
+  consoleLogger, runScope,
   type CallStats, type CorpusPort, type Logger, type ScopeRunResult, type StateStorePort,
 } from './scope-run.js';
 import type { ScopeAdapter } from './scope-adapter.js';
 import { assertOwner, isImportOwner, type SourceLockPort } from './source-lock-port.js';
 import type { SourceName } from './state.js';
 
-// The worker stops once less than this is left of the Lambda call. The 2 constants below have 1 home here
-// `tests/import-step-time.test.ts` and `tests/architecture/sync-alarms.architecture.test.ts` read them.
+// The worker stops once less than this is left of the Lambda call.
+// `tests/import-step-time.test.ts` and `tests/architecture/sync-alarms.architecture.test.ts` read it.
 export const TIME_MARGIN_MS = 120_000;
-/** Documents per batch: small, so 1 batch fits inside the time margin at the source rate. */
-export const CHECKPOINT_EVERY = BATCH_SIZE;
 
 /** The part of the Lambda context that the call reads. */
 export interface LambdaCall {

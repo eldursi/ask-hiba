@@ -68,7 +68,7 @@ We revisit this decision if the cost of 1 answer starts to vary widely, or if th
 | Cost guard, `DynamoCostGuard.authorizeAnswer()` | `src/implementations/dynamo/dynamo-cost-guard.ts` |
 | Spend stop item | `pk=spend-stop` in SystemStateTable (ADR-0024) |
 | Spend stop read key | `GetItem` with `pk = 'spend-stop'` |
-| Block reasons | `cost/spend-stop`, `cost/over-cap` (both map to 429 in `statusForError`, `src/modules/serving/handler.ts`) |
+| Block reasons | `cost/spend-stop`, `cost/over-cap` (both map to 429 in `ERROR_PRESENTATION`, `src/modules/serving/handler.ts`) |
 | Counter expiry | attribute `ttl`, 2 days |
 | Counter update condition | `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
 | Cap value | context `dailyCap`, else env `DAILY_CAP`, else `DEFAULT_DAILY_CAP` = 40 (`contracts/query-settings.ts`) |

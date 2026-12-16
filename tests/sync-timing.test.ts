@@ -6,7 +6,7 @@ import { TRANSIENT_ERROR_NAME } from '../ingestion/aws/transient.js';
 import {
   SYNC_TIMING, IMPORT_LOCK, INDEX_LOCK, HEALTHY_RUN_HOURS, IMPORT_THROTTLE_RETRY, CONTROL_RETRY, SEND_RETRY,
   INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_SCHEDULE_HOURS_UTC, SYNC_SCHEDULE_EXPRESSION, DYNAMO_LOCK_RETRY,
-  checkImportPayload, indexHistoryBound, INDEX_HISTORY, sourceImportSettings, SOURCE_IMPORT_DEFAULTS, STATE_DATA_LIMIT_BYTES,
+  checkImportPayload, sourceImportSettings, SOURCE_IMPORT_DEFAULTS, STATE_DATA_LIMIT_BYTES,
 } from '../infra/constructs/sync-timing.js';
 
 /** The longest total wait of a retrier: every interval at its maximum (no jitter), capped by maxDelay. */
@@ -112,11 +112,5 @@ describe('sync timing', () => {
     const estimate = 4096 + 2 * Buffer.byteLength(JSON.stringify(list)) + list.length * 120;
     expect(estimate).toBeGreaterThanOrEqual(Buffer.byteLength(JSON.stringify(state)));
     expect(STATE_DATA_LIMIT_BYTES).toBeLessThan(256 * 1024);
-  });
-
-  it('history: IndexSource stays under the 25,000-event quota (.claude/reports/d265-history-bounds.md)', () => {
-    expect(INDEX_HISTORY).toEqual({ eventsPerPoll: 9, fixedEvents: 78 });
-    expect(indexHistoryBound()).toBe(1_440 * 9 + 78);
-    expect(indexHistoryBound()).toBeLessThan(25_000);
   });
 });

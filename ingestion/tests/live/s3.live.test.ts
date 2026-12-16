@@ -120,8 +120,8 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     expect(await store.head(key('absent.md'))).toBeNull();
     const names = ['batch/a.md', 'batch/b.md', 'batch/c.md'].map(key);
     for (const k of names) await store.put(k, bytes(k), { ifNoneMatch: true });
-    expect((await store.listPrefix(key('batch/'), null)).keys).toEqual(names);
+    expect((await store.listPrefix(key('batch/'))).keys).toEqual(names);
     await store.deleteMany(names);
-    expect((await store.listPrefix(key('batch/'), null)).keys).toEqual([]);
+    expect((await store.listPrefix(key('batch/'))).keys).toEqual([]);
   });
 });

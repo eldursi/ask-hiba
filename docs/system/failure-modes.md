@@ -138,9 +138,9 @@ Where it lives:
 
 | What | Where |
 |---|---|
-| HTTP status | `statusForError` in `src/modules/serving/handler.ts` |
+| HTTP status | `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` |
 | API entry statuses | `makeApiGatewayHandler` in `src/implementations/serving/lambda-handler.ts` |
-| API text | `messageForError`, and the `reject` calls of the API entry |
+| API text | `ERROR_PRESENTATION`, and the `reject` calls of the API entry |
 | Backstage text | `USER_BUSY`, `USER_RATE`, `ALL_BUSY`, `STILL_BUSY`, `UNREACHABLE`, `TIMED_OUT` in `backstage-plugin-rag-backend/src/router.ts` |
 | UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/types.ts`; refusal titles in `toAnswerView` (`answer-view.ts`) |
 | Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `errors.ts` |
@@ -159,7 +159,7 @@ exists.
    `serving/unexpected`.
 
 Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `types.ts`, and
-`messageForError` in `handler.ts`.
+`ERROR_PRESENTATION` in `handler.ts`.
 
 ## How to read this page
 
@@ -539,13 +539,13 @@ cleanup with the same error.
 Probe: upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket,
 never the live one.
 
-**D3.9. A Confluence page carries more than 50 labels.** The page read asks with `include-labels=true`, which returns
-at most 50 labels, so `deprecated` can be missing from the page read. The space listing reads the labelled pages
-separately and still sees the label. But the page's metadata file can miss `deprecated: true`, so the page can stay
-citable (inferred).
+**D3.9. A Confluence page carries more than 50 labels.** We read the deprecated flag from the complete
+space-label listing and carry it through the page token into the stored metadata. We do not request the
+embedded label list, which holds at most 50 labels. A deprecated label beyond those 50 still excludes the
+page after its metadata is indexed. An unchanged next import skips the page with the correct flag stored.
 
-Probe: give a test page 51 labels including `deprecated`, run R5, read its metadata file in S3. Gap (test missing,
-Low): use the space listing's ids for the flag, or page through the labels.
+Probe: the adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored
+metadata and checks that the next import reads no body and writes no corpus object.
 
 **D3.10. A first GitLab import at company size is long.** About 960 projects run as 1 child execution each,
 `concurrency` at a time (default 1, maximum 40). Each importer call paces at `requestsPerMinute / concurrency`, so a
@@ -569,7 +569,7 @@ Where it lives:
 | D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |
 | D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`; [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
 | D3.8 | `parseState` and `StateCorruptError` in `ingestion/core/state.ts`; `scope-run.test.ts` ("a bad file is StateCorruptError, and nothing is written") |
-| D3.9 | `readPage` in `confluence-client.ts`; `ConfluenceHttpSource.deprecatedIds` |
+| D3.9 | `ConfluenceScopeAdapter.read`; `ConfluenceHttpSource.readPage` |
 | D3.10 | `ingestion/handlers/run-import.ts`; D-267 |
 
 ### D4. Fetch
@@ -1221,14 +1221,14 @@ Tests cover it.
 Probe: R7.
 
 API entry rejections pass raw strings to the UI, except `forbidden`, which the chat UI replaces with its own sentence. The 2 raw strings are "browser origin is not allowed" and
-"content-type must be application/json". They appear under "Access refused" or "Couldn't answer that". `messageForError`
+"content-type must be application/json". They appear under "Access refused" or "Couldn't answer that". `ERROR_PRESENTATION`
 covers only `AppError` kinds, not the API entry.
 
 Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q10.1 | `messageForError` in `handler.ts`; `toRagErrorKind` in `client.ts`; `handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
+| Q10.1 | `ERROR_PRESENTATION` in `handler.ts`; `toRagErrorKind` in `client.ts`; `handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
 | Q10.2 | `UNKNOWN_INDEX` and `toResponse` in `handler.ts` |
 | API entry strings | `makeApiGatewayHandler` in `lambda-handler.ts` |
 

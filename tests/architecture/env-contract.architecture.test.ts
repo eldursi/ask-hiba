@@ -4,7 +4,7 @@
 // optional variable changes behaviour silently, so the guards below name each one.
 import { describe, it, expect } from 'vitest';
 import { IMPORT_LOCK, INDEX_LOCK, SYNC_TIMING } from '../../infra/constructs/sync-timing.js';
-import { PLATFORM_ENV, QUERY_ENV_NAMES, queryLambdaEnvironment } from '../../contracts/query-settings.js';
+import { QUERY_ENV_NAMES, queryLambdaEnvironment } from '../../contracts/query-settings.js';
 import { createProductionApp } from '../../src/compose.js';
 import {
   PRODUCTION_CONTEXT, asDeployedEnv, grantCovers, policyStatements, queryLambdaEnv as envOf, synthIngestion, synthRetrieval,
@@ -135,8 +135,13 @@ describe('architecture: the deployed ownership expiries are IMPORT_LOCK and INDE
 // Two directions: every contract key is deployable, and compose reads nothing unlisted.
 describe('architecture: the query Lambda env contract file', () => {
   const CONTRACT_KEYS = [...QUERY_ENV_NAMES].sort();
-  // Written by CDK's paramsAndSecrets option, not by this project; listed in the contract's `PLATFORM_ENV`.
-  const EXTENSION_KEYS: string[] = PLATFORM_ENV.filter((v) => v.writer === 'paramsAndSecrets').map((v) => v.name);
+  // CDK's paramsAndSecrets option writes these; they are not application settings.
+  const EXTENSION_KEYS = [
+    'PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED', 'PARAMETERS_SECRETS_EXTENSION_CACHE_SIZE',
+    'PARAMETERS_SECRETS_EXTENSION_HTTP_PORT', 'PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL',
+    'PARAMETERS_SECRETS_EXTENSION_MAX_CONNECTIONS', 'SECRETS_MANAGER_TIMEOUT_MILLIS',
+    'SECRETS_MANAGER_TTL', 'SSM_PARAMETER_STORE_TIMEOUT_MILLIS', 'SSM_PARAMETER_STORE_TTL',
+  ];
 
   it('the synthesised env keys, across the deploy modes, equal the contract keys', () => {
     const everyOptionOn = {

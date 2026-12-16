@@ -112,9 +112,9 @@ Where it lives:
 | The 2 enforcement checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/` |
 | Swappable rule | ADR-0012; the fake of `AnswerGeneration` is `FakeAnswerGeneration` |
-| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ router, auditLog, feedback, trustedOrigins }` (plus `sharedSecret` in mode `secret-header`) and declares `ProductionApp`; `createFakeRouter()` builds a simplified router on fakes |
+| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ router, auditLog, feedback, trustedOrigins }` (plus `sharedSecret` in mode `secret-header`) and declares `ProductionApp`; test-only fake wiring lives in `tests/support/fake-router.ts` |
 | Feedback Pipe | D-270 |
-| Error unions | every interface returns `Promise<Result<T, SomeError>>`; `src/core/errors/errors.ts`; HTTP mapping with `assertNever` in `src/modules/serving/handler.ts` (AGENTS.md rule 4) |
+| Error unions | every interface returns `Promise<Result<T, SomeError>>`; `src/core/errors/errors.ts`; HTTP mapping with `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` (AGENTS.md rule 4) |
 | The 2 stacks | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` (the 5 values: `RetrievalStackProps`) |
 | Region assertion | `infra/app.ts`, `infra/region.ts` `assertEuWest1`, `infra/config.ts` |
 
@@ -164,8 +164,7 @@ The folders of `src/implementations/`:
 | 3 shared files | `aws-client-config.ts` (region and retry budgets), `retrieval-error-map.ts` (maps each Bedrock and S3 Vectors SDK error to a `RetrievalError`), `request-deadline.ts` (makes the SDK clients obey the deadline) |
 
 Requests enter through the `handler` export in `src/implementations/serving/entry.ts`. It sends `/feedback` and `/query`
-to their handlers on the event's resource. The other exports are application builders in the wiring file, and
-`createFakeRouter` is not a request entry. The wiring file builds the application and reads the environment through one
+to their handlers on the event's resource. The application builder is in the wiring file; the fake builder lives in test support. The wiring file builds the application and reads the environment through one
 settings reader. A missing required variable fails at cold start and names the variable.
 
 The query implementations use 6 AWS SDK v3 packages (the root `package.json` declares 13 for the whole repository), and the application depends on no RAG framework, because none removes more code than it adds for a
@@ -176,7 +175,7 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | Lambda export | `src/implementations/serving/entry.ts` `handler`, which routes on `event.resource` |
-| Wiring | `src/compose.ts` (`compose.ts`) `createProductionApp`, `createFakeRouter` |
+| Wiring | `src/compose.ts` (`compose.ts`) `createProductionApp` |
 | Environment reader | `readQuerySettings` (`contracts/query-settings.ts`) |
 | SDK packages | the `"dependencies"` block of `package.json`; the table is in [dependencies.md](dependencies.md) |
 | No RAG framework | AGENTS.md rule 11 |
@@ -517,7 +516,7 @@ Where it lives:
 |---|---|
 | Hybrid decision | [D-235](../decision-log.md#d-235) |
 | Wiring | `src/compose.ts` wires `hybridRetriever` into `ConverseGeneration` |
-| Passages | `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`, `toPassage`, `DEFAULT_NUMBER_OF_RESULTS`); embedding call `InvokeModel` with `EMBEDDING_MODEL_ARN` |
+| Passages | `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`, `toPassage`); embedding call `InvokeModel` with `EMBEDDING_MODEL_ARN` |
 | Candidates | `rerankCandidates` |
 | Router | `src/modules/router/router.ts` `Router.run` |
 
@@ -1040,7 +1039,7 @@ The index age read returns its status and an optional read failure instead:
 | Interface | Method | Production implementation |
 |---|---|---|
 | `AnswerGeneration` | `generate(question, history)` → `Draft` (text, Evidence, retrieved sources) | `ConverseGeneration` |
-| `CostGuard` | `authorizeAnswer()` → `Authorization`: checks the Spend stop and counts 1 question against the daily cap. Every fresh attempt uses 1 allowance | `DynamoCostGuard` |
+| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop and counts 1 question against the daily cap. Every fresh attempt uses 1 allowance | `DynamoCostGuard` |
 | `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
 | `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
 | `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |

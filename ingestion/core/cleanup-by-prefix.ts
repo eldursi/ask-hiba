@@ -40,7 +40,7 @@ export interface CleanupStatePort extends StateStorePort {
 
 /** The corpus as cleanup needs it (`ingestion/aws/corpus-store.ts` implements it). */
 export interface CorpusPrefixPort {
-  listPrefix(prefix: string, token?: string | null): Promise<{ keys: string[]; next: string | null }>;
+  listPrefix(prefix: string): Promise<{ keys: string[] }>;
   deleteMany(keys: string[]): Promise<void>;
 }
 

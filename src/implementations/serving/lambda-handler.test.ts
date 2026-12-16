@@ -2,7 +2,7 @@
 // FAKE router graph (zero AWS). There is no IP allowlist.
 import { describe, it, expect, vi } from 'vitest';
 import { makeApiGatewayHandler, makeFeedbackHandler, type ApiGatewayProxyEvent } from './lambda-handler.js';
-import { createFakeRouter } from '../../compose.js';
+import { createFakeRouter } from '../../../tests/support/fake-router.js';
 import { FakeAuditLog } from '../fake/fake-audit-log.js';
 import { FakeFeedback } from '../fake/fake-feedback.js';
 import { FakeCostGuard } from '../fake/fake-cost-guard.js';

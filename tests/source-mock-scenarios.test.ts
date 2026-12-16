@@ -1,6 +1,7 @@
 // SourceMock scenarios: the dev test changes the mock's content between runs through the
 // `MOCK_SCENARIO` environment variable. Each switch is checked on the raw answer and through the real clients
 // of ingestion/sources over a fake `fetch` that calls the handler.
+import { confluencePages, gitlabFiles } from '../ingestion/tests/support/source-listings.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handler } from '../infra/lambdas/source-mock/index.js';
 import { ConfluenceHttpSource } from '../ingestion/sources/confluence-client.js';
@@ -28,14 +29,14 @@ const fakeFetch = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 const quick = () => new RetryPolicy({ sleep: async () => {}, jitter: () => 0 });
 const gitlabClient = () => new GitLabHttpSource({
-  baseUrl: `https://${HOST}/gitlab`, token: 'x', allowedProjects: ['meridian/handbook'], retry: quick(), fetch: fakeFetch,
+  baseUrl: `https://${HOST}/gitlab`, token: 'x', retry: quick(), fetch: fakeFetch,
 });
 const confluenceClient = () => new ConfluenceHttpSource({
   baseUrl: `https://${HOST}/confluence`, email: 'a@b.c', apiToken: 'x', spaces: ['ENG'], retry: quick(), fetch: fakeFetch,
 });
 const readme = async (client: GitLabHttpSource) => {
   const head = await client.head('meridian/handbook');
-  const files = await client.listTree('meridian/handbook', head);
+  const files = await gitlabFiles(client, 'meridian/handbook', head);
   return { head, files, file: files.find((f) => f.path === 'README.md') };
 };
 
@@ -130,7 +131,7 @@ describe('SourceMock GitLab scenarios', () => {
 describe('SourceMock Confluence scenarios', () => {
   const summaries = async () => {
     const client = confluenceClient();
-    return client.listSpace('ENG', await client.spaceId('ENG'));
+    return confluencePages(client, 'ENG', await client.spaceId('ENG'));
   };
 
   it('bumps a page version and changes a title', async () => {

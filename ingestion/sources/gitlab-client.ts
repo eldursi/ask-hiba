@@ -2,15 +2,15 @@
 //
 // The importer reads only allowlisted projects and their Markdown files. Requests: `head` reads the project
 // (its `default_branch`) and that branch (its HEAD commit), 2 calls, all an unchanged project costs.
-// `compare` asks `repository/compare?from&to&straight=true` for the changed paths. `listTree` walks the whole
+// `compare` asks `repository/compare?from&to&straight=true` for the changed paths. `listTreePage` walks the whole
 // tree with blob ids (the fallback). `readFile` reads one file at the HEAD SHA.
 //
-// If `head` or `listTree` fails after retries, it throws `ListingUnavailable`, never a partial tree, so the
+// If `head` or `listTreePage` fails after retries, it throws `ListingUnavailable`, never a partial tree, so the
 // engine keeps the project's documents. A failed or truncated compare returns `null` and the adapter walks the
 // tree instead. A single file whose content fetch fails, or whose base64 is broken, reads as `null` (unread,
 // kept). A file that is not UTF-8 throws `PermanentDocumentError` with its blob id; there is no size cap.
 import { ListingUnavailable, NOT_UTF8, PermanentDocumentError } from '../core/errors.js';
-import type { Diff, GitLabFile, PagedGitLabSource, ProjectHead } from '../core/gitlab-source.js';
+import type { Diff, GitLabFile, GitLabSource, ProjectHead } from '../core/gitlab-source.js';
 import { inScope, parseFrontMatter, parseIdentifiers, titleFor, type SourceDoc } from '../core/gitlab-content.js';
 import { RetryPolicy } from '../core/retry.js';
 import { asArray, asObject, getJson, isReadError, MalformedResponse, quote, requiredText, urlencode, validatedHttpsBase } from './http.js';
@@ -24,7 +24,6 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 export interface GitLabHttpSourceOptions {
   readonly baseUrl: string;
   readonly token: string;
-  readonly allowedProjects: readonly string[];
   /** 1 policy per run: it holds the run's retry budget. */
   readonly retry?: RetryPolicy;
   readonly fetch?: typeof fetch;
@@ -34,8 +33,7 @@ const message = (e: unknown): string => (e instanceof Error ? e.message : String
 const warn = (text: string): void => console.warn(text);
 
 /** Reads employee-readable Markdown from allowlisted GitLab projects via the REST API. */
-export class GitLabHttpSource implements PagedGitLabSource {
-  readonly projects: readonly string[];
+export class GitLabHttpSource implements GitLabSource {
   private readonly api: string;
   private readonly token: string;
   private readonly retry: RetryPolicy;
@@ -45,7 +43,6 @@ export class GitLabHttpSource implements PagedGitLabSource {
     validatedHttpsBase(options.baseUrl, 'GITLAB_BASE_URL'); // we only ever hit `<base>/api/v4/...`
     this.api = `${options.baseUrl.replace(/\/+$/, '')}/api/v4`;
     this.token = options.token;
-    this.projects = [...options.allowedProjects];
     this.retry = options.retry ?? new RetryPolicy();
     this.fetchFn = options.fetch ?? fetch;
   }
@@ -55,16 +52,8 @@ export class GitLabHttpSource implements PagedGitLabSource {
     return getJson(url, { 'PRIVATE-TOKEN': this.token }, this.retry, this.fetchFn);
   }
 
-  private static projectId(project: string): string {
-    return quote(project); // GitLab accepts the URL-encoded path as :id
-  }
-
-  inScope(path: string): boolean {
-    return inScope(path);
-  }
-
   async head(project: string): Promise<ProjectHead> {
-    const pid = GitLabHttpSource.projectId(project);
+    const pid = quote(project);
     try {
       const info = asObject((await this.getJson(`/projects/${pid}`)).body, 'project');
       const configured = info.default_branch;
@@ -88,7 +77,7 @@ export class GitLabHttpSource implements PagedGitLabSource {
    */
   async compare(project: string, fromSha: string, toSha: string): Promise<readonly Diff[] | null> {
     try {
-      const { body } = await this.getJson(`/projects/${GitLabHttpSource.projectId(project)}/repository/compare`, {
+      const { body } = await this.getJson(`/projects/${quote(project)}/repository/compare`, {
         from: fromSha, to: toSha, straight: 'true',
       });
       const reply = asObject(body, 'compare');
@@ -112,30 +101,18 @@ export class GitLabHttpSource implements PagedGitLabSource {
     }
   }
 
-  /** Every allowlisted `.md` blob at HEAD with its blob id, never a partial tree. */
-  async listTree(project: string, head: ProjectHead): Promise<readonly GitLabFile[]> {
-    const files: GitLabFile[] = [];
-    let page = '1';
-    while (page) {
-      const [batch, next] = await this.listTreePage(project, head, page);
-      files.push(...batch);
-      page = next;
-    }
-    return files;
-  }
-
   /**
    * 1 page of the tree at the fixed commit `head.sha`, and the next page ("" when done). The tree of a commit
    * never changes, so a page number saved in a listing continuation resumes it exactly.
    */
   async listTreePage(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]> {
     try {
-      const { body, headers } = await this.getJson(`/projects/${GitLabHttpSource.projectId(project)}/repository/tree`, {
+      const { body, headers } = await this.getJson(`/projects/${quote(project)}/repository/tree`, {
         recursive: 'true', ref: head.sha, per_page: String(PER_PAGE), page,
       });
       const files = asArray(body, 'tree page')
         .map((item) => asObject(item, 'tree item'))
-        .filter((item) => item.type === 'blob' && this.inScope(String(item.path ?? '')))
+        .filter((item) => item.type === 'blob' && inScope(String(item.path ?? '')))
         .map((item): GitLabFile => ({
           repo: project, path: String(item.path ?? ''), blobId: String(item.id ?? ''), ref: head.branch, webUrl: head.webUrl, commit: head.sha,
         }));
@@ -154,7 +131,7 @@ export class GitLabHttpSource implements PagedGitLabSource {
    */
   async commitDate(project: string, sha: string): Promise<string | null> {
     try {
-      const { body } = await this.getJson(`/projects/${GitLabHttpSource.projectId(project)}/repository/commits/${quote(sha)}`);
+      const { body } = await this.getJson(`/projects/${quote(project)}/repository/commits/${quote(sha)}`);
       const date = asObject(body, `commit ${sha}`).committed_date;
       if (typeof date !== 'string' || !date) throw new MalformedResponse(`commit ${sha} has no committed_date`);
       return date;
@@ -170,7 +147,7 @@ export class GitLabHttpSource implements PagedGitLabSource {
     let payload: Record<string, unknown>;
     let data: Buffer;
     try {
-      const reply = await this.getJson(`/projects/${GitLabHttpSource.projectId(repo)}/repository/files/${quote(path)}`, {
+      const reply = await this.getJson(`/projects/${quote(repo)}/repository/files/${quote(path)}`, {
         ref: file.commit || ref,
       });
       payload = asObject(reply.body, `file ${path} response`);

@@ -56,9 +56,9 @@ It checks the shared secret first when the mode is `secret-header`, then the bro
 
 Serving runs the pipeline under a deadline, then builds 2 views of the 1 outcome: the HTTP response and the audit record. In mode `secret-header` it also opens the session id of the caller, which is signed, and signs the returned id for the same user.
 
-**Code:** `src/modules/serving/handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `statusForError`; `src/modules/serving/session-binding.ts` `openSession`, `signSession`
+**Code:** `src/modules/serving/handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession`
 
-**If it stops:** `statusForError` turns each typed error into 429, 504 or 502.
+**If it stops:** `ERROR_PRESENTATION` maps each typed error into 429, 504 or 502.
 
 ### 6. Answer path
 
@@ -84,7 +84,7 @@ Generation finds the sources and writes the text, and it returns a Draft. The Ro
 
 **Code:** `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved turn)
 
-**Names:** `ConverseGeneration` is the 1 production implementation; the S3 Vectors call is `QueryVectors`; the count of 12 is `DEFAULT_NUMBER_OF_RESULTS`.
+**Names:** `ConverseGeneration` is the 1 production implementation; the S3 Vectors call is `QueryVectors`; the count of 12 comes from `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`.
 
 **If it stops:** Timeout: 504. An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the answer policy refuses. Empty model text is a backend error (502). A conversation-store fault lets the answer continue without a saved turn, and the audit record shows `sessionSaveFailed`.
 
@@ -185,7 +185,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 3. **Retrieval.** The Router opens the Conversation, and then generation retrieves the passages, which are the chunks a search returns for 1 question. Hybrid search embeds the question with the same embedding model and sends 1 query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count. Without a reranker it returns the top 12 passages by default. With a reranker, which is a model that orders passages by relevance to the question, it returns 100 candidates by default and the reranker keeps 20. By default, a filter drops passages of deprecated pages.
 
-   **Names:** `ConverseGeneration.generate` in `src/implementations/bedrock/converse-generation.ts`; `hybridRetriever` and `DEFAULT_NUMBER_OF_RESULTS` in `src/implementations/s3vectors/hybrid-retrieval.ts`; `rerankerModelArn`, `DEFAULT_RERANK_CANDIDATES` and `DEFAULT_PASSAGES_TO_MODEL` in `contracts/query-settings.ts`.
+   **Names:** `ConverseGeneration.generate` in `src/implementations/bedrock/converse-generation.ts`; `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; `rerankerModelArn`, `DEFAULT_RERANK_CANDIDATES` and `DEFAULT_PASSAGES_TO_MODEL` in `contracts/query-settings.ts`.
 
 4. **Draft generation.** The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`. It writes the answer text with `[n]` markers that point to the passages.
 
@@ -304,10 +304,10 @@ On an input block, generation returns an empty Draft that carries a block flag. 
 | I want to… | File | Test that pins it |
 |---|---|---|
 | Change the model, the temperature or the answer length | CDK context `modelArn`, `generationTemperature`, `generationMaxTokens`; parsers and defaults in `contracts/query-settings.ts` (rows `generationTemperature`, default 0.2, and `generationMaxTokens`, default 800). The tagged model profile copy is declared in `infra/retrieval-stack.ts` (`taggedProfile`). | `tests/model-config.test.ts`, `tests/model-region-check.test.ts`, `tests/silent-limits.test.ts` |
-| Change retrieval settings (top-k, the deprecated filter) | `src/implementations/s3vectors/hybrid-retrieval.ts` (`DEFAULT_NUMBER_OF_RESULTS`, `hybridRetriever`) | `src/implementations/s3vectors/hybrid-retrieval.test.ts` |
+| Change retrieval settings (top-k, the deprecated filter) | `contracts/query-settings.ts` (`QUERY_SETTINGS.numberOfResults`); `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`) | `src/implementations/s3vectors/hybrid-retrieval.test.ts` |
 | Add a generation path | A new class that implements `AnswerGeneration`, wired in `src/compose.ts` | `src/implementations/bedrock/answer-generation-fake-contract.test.ts`, `tests/architecture/interface-fake-coverage.architecture.test.ts` |
 | Change refusal or grounding rules | `src/modules/answering/answer-policy.ts` (`AnswerPolicy.finalise`) | `src/modules/answering/answer-policy.test.ts`, `tests/architecture/guardrail-version.architecture.test.ts` |
-| Add an error or change a status code | `src/core/errors/errors.ts`, then `statusForError` in `src/modules/serving/handler.ts` | `src/modules/serving/handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
+| Add an error or change a status code | `src/core/errors/errors.ts`, then `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` | `src/modules/serving/handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
 | Add a response or audit field | `QueryOutcome` in `src/modules/router/router.ts`, then `toResponse` or `toAuditRecord` in `handler.ts` | `src/modules/router/router.test.ts`, `src/modules/serving/handler.test.ts` |
 | Change what an answer shows | `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts` (the chat widget renders it) | `frontend/packages/backstage-plugin-rag/test/chat/answer-view.test.ts` |
 | Add an AWS resource | `infra/constructs/` | A new or extended test in `tests/architecture/` (rule 9) |

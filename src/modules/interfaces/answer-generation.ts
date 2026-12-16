@@ -5,7 +5,7 @@ import type { RetrievalError } from '../../core/errors/errors.js';
 import type { Turn } from './conversation-store.js';
 
 // A boundary interface: 1 production implementation, wired in `compose.ts`:
-// `ConverseGeneration` (converse-generation.ts): retrieve (hybrid or the KB `Retrieve`), optional
+// `ConverseGeneration` (converse-generation.ts): retrieve with hybrid search, optional
 // Rerank inside the implementation, then Converse. It parses the citation markers; the Answer policy sees
 // only the resulting Draft. `FakeAnswerGeneration` is the test double the Router and module tests
 // run on. Both pass `src/implementations/bedrock/answer-generation-fake-contract.test.ts`.

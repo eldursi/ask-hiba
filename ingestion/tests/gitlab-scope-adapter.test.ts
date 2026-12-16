@@ -35,7 +35,7 @@ function make(projects: Record<string, Record<string, FileContent>>, options: Gi
   let n = 0;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
     intercept?.(new URL(String(input)), ++n) ?? api.fetch(input, init)) as typeof fetch;
-  const source = new GitLabHttpSource({ baseUrl: BASE, token: 't', allowedProjects: Object.keys(projects), retry, fetch: fetchFn });
+  const source = new GitLabHttpSource({ baseUrl: BASE, token: 't', retry, fetch: fetchFn });
   return { api, source, adapter: (project = PROJECT) => new GitLabScopeAdapter(source, project) };
 }
 

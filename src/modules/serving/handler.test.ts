@@ -2,7 +2,7 @@
 // and its failure policy.
 import { describe, it, expect, vi } from 'vitest';
 import { handleQuery, type ErrorBody, type QueryResponse } from './handler.js';
-import { createFakeRouter } from '../../compose.js';
+import { createFakeRouter } from '../../../tests/support/fake-router.js';
 import { FakeAuditLog } from '../../implementations/fake/fake-audit-log.js';
 import { Router } from '../router/router.js';
 import { FakeAnswerGeneration } from '../../implementations/fake/fake-answer-generation.js';
@@ -11,6 +11,7 @@ import { FakeCostGuard } from '../../implementations/fake/fake-cost-guard.js';
 import { FakeGrounding } from '../../implementations/fake/fake-grounding.js';
 import { FakeFreshnessCheck } from '../../implementations/fake/fake-freshness-check.js';
 import { FakeNonAnswerCheck } from '../../implementations/fake/fake-non-answer-check.js';
+import { APP_ERROR_KINDS, type AppError } from '../../core/errors/errors.js';
 import { ok, err } from '../../core/result/result.js';
 import { AnswerPolicy, REFUSAL_TEXT, GUARDRAIL_BLOCK_TEXT } from '../answering/answer-policy.js';
 import { ConverseGeneration } from '../../implementations/bedrock/converse-generation.js';
@@ -33,6 +34,7 @@ function errorBody(res: QueryResponse): ErrorBody {
 describe('handleQuery (on fakes)', () => {
   it('returns and audits a typed timeout before the Lambda hard-stop reserve', async () => {
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       // An unresponsive first boundary is enough to prove the serving deadline, rather than
       // relying on a Bedrock mock whose transport behaviour may hide the failure mode.
       freshnessCheck: { readIndex: () => new Promise(() => {}) },
@@ -99,6 +101,31 @@ describe('handleQuery (on fakes)', () => {
     expect(res.body.traceId).toBe('t-refuse');
   });
 
+  it.each([
+    { cited: 1, grounded: true, percent: 8, cards: 1 },
+    { cited: 2, grounded: true, percent: 17, cards: 1 },
+    { cited: 2, grounded: false, percent: 0, cards: 0 },
+  ])('reports $percent% usage for $cited of 12 passages, grounded=$grounded', async ({ cited, grounded, percent, cards }) => {
+    const passages = Array.from({ length: 12 }, (_, i) => ({ text: `Fact ${i}.`, sourceUri: 'https://docs.example.com/page', key: 'page.md' }));
+    const retriever: Retriever = async () => ok({ passages });
+    const generation = new ConverseGeneration({ async send() {
+      return { output: { message: { content: [{ text: cited === 1 ? 'Fact 0. [1]' : 'Fact 0. [1] Fact 1. [2]' }] } } };
+    } }, { modelArn: 'test-model', retriever, inputOutputGuardrail: { guardrailId: 'io', guardrailVersion: '1' } });
+    const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
+      generation, costGuard: new FakeCostGuard(), freshnessCheck: new FakeFreshnessCheck(),
+      answerPolicy: new AnswerPolicy(new FakeGrounding(grounded)),
+    });
+    const audit = new FakeAuditLog();
+    const res = await handleQuery(router, audit, { text: 'What are the facts?' });
+
+    expect(res.status).toBe(200);
+    if (!('answer' in res.body)) throw new Error('expected an answer body');
+    expect(res.body.citations).toHaveLength(cards);
+    expect(res.body.contextUsagePercent).toBe(percent);
+    expect(audit.events[0]?.contextUsagePercent).toBe(percent);
+  });
+
   // Error responses carry the same diagnostics so a failed request is still correlatable.
   it('carries diagnostics on an error response', async () => {
     const res = await handleQuery(createFakeRouter({ dailyCap: 0 }), new FakeAuditLog(), { text: 'why does billing fail end to end?' }, { traceId: 't-err' });
@@ -140,6 +167,7 @@ describe('handleQuery (on fakes)', () => {
   it('refuses an ungrounded generated answer through one Answer policy grounding check', async () => {
     const checks: string[] = [];
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new FakeAnswerGeneration({
         ...FakeAnswerGeneration.defaultDraft(),
@@ -178,6 +206,7 @@ describe('handleQuery (on fakes)', () => {
   it('refuses a question the input guardrail blocked, and audits the guardrail kind', async () => {
     const checks: string[] = [];
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new ConverseGeneration(converseReply('This request cannot be processed.'), {
         retriever: oneResult, modelArn: MODEL_ARN, inputOutputGuardrail: IO_GUARDRAIL,
@@ -206,6 +235,7 @@ describe('handleQuery (on fakes)', () => {
   // The audit record names both reasons; the response body stays the plain refusal, with no steps.
   it('audits an output intervention on an uncited answer as guardrail-intervened/output + no-evidence, body unchanged', async () => {
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new ConverseGeneration(converseReply('The passages do not say what the capital of {ADDRESS} is.'), {
         retriever: oneResult, modelArn: MODEL_ARN, inputOutputGuardrail: IO_GUARDRAIL,
@@ -234,6 +264,7 @@ describe('handleQuery (on fakes)', () => {
   // A cited answer whose PII the guardrail masked still ships; the audit record keeps the intervention.
   it('audits a masked, cited answer with guardrail-intervened/output, body unchanged', async () => {
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new ConverseGeneration(converseReply('Mail {EMAIL} about log retention. [1]'), {
         retriever: oneResult, modelArn: MODEL_ARN, inputOutputGuardrail: IO_GUARDRAIL,
@@ -358,6 +389,7 @@ describe('handleQuery does not leak internal detail to the caller', () => {
     const readError = 'AccessDeniedException: arn:aws:dynamodb:eu-west-1:123456789012:table/state';
     const audit = new FakeAuditLog();
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: true, partial: false }, readError }) },
       generation: new FakeAnswerGeneration(),
       costGuard: new FakeCostGuard(),
@@ -378,6 +410,7 @@ describe('handleQuery does not leak internal detail to the caller', () => {
     const audit = new FakeAuditLog();
     const res = await handleQuery(
       new Router({
+        conversation: new Conversation(new FakeConversationStore(), 6),
         freshnessCheck: new FakeFreshnessCheck(),
         generation: { generate: async () => err({ kind: 'retrieval/backend-unavailable', message: AWS }) },
         costGuard: new FakeCostGuard(),
@@ -420,6 +453,7 @@ describe('handleQuery survives an unexpected failure below it', () => {
   // not the deadline.
   function throwingRouter(message: string) {
     return new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: { readIndex: async () => { throw new TypeError(message); } },
       generation: new FakeAnswerGeneration(),
       
@@ -465,6 +499,7 @@ describe('handleQuery survives an unexpected failure below it', () => {
   it('still reports a real deadline as a timeout, not as an unexpected failure', async () => {
     const audit = new FakeAuditLog();
     const never = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: { readIndex: () => new Promise(() => {}) },
       generation: new FakeAnswerGeneration(),
       
@@ -530,6 +565,7 @@ describe('the audit record can explain the answer it recorded', () => {
   it('records a hybrid fallback, answered and refused, never in the response', async () => {
     const draft = { ...FakeAnswerGeneration.defaultDraft(), retrieval: { vectorOnly: true as const } };
     const router = (grounded: boolean) => new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       generation: new FakeAnswerGeneration(draft),
       
       costGuard: new FakeCostGuard(),
@@ -636,6 +672,7 @@ describe('one outcome, two projections', () => {
 describe('non-answer check continuing unchecked is audited (L4)', () => {
   it('records the judge outage in the audit steps of an answered query', async () => {
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new FakeAnswerGeneration(),
       
@@ -658,6 +695,7 @@ describe('non-answer check continuing unchecked is audited (L4)', () => {
 describe('a judged non-answer (D-294)', () => {
   it('returns the model reply with refused=true and no citations, and audits it as refused', async () => {
     const router = new Router({
+      conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),
       generation: new FakeAnswerGeneration(),
       costGuard: new FakeCostGuard(),
@@ -690,7 +728,7 @@ describe('conversations on the Converse path', () => {
     const costGuard = new FakeCostGuard();
     const charged = vi.spyOn(costGuard, 'authorizeAnswer');
     const router = new Router({
-      generation: new ConverseGeneration(model, { retriever, modelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test' }),
+      generation: new ConverseGeneration(model, { retriever, modelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test', inputOutputGuardrail: { guardrailId: 'io', guardrailVersion: '1' } }),
       conversation: new Conversation(store, 6),
       
       costGuard,
@@ -758,5 +796,37 @@ describe('handleQuery validates the question text itself', () => {
     const audit = new FakeAuditLog();
     const res = await handleQuery(createFakeRouter(), audit, 'how do I deploy?');
     expect(res.status).toBe(400);
+  });
+});
+
+// Pin every error presentation before merging the status and message declarations.
+describe('handleQuery error presentations', () => {
+  const detail = 'internal account, resource and failure detail';
+  const backendMessage = 'Something went wrong on our side and the question was not answered. Please try again shortly.';
+  const cases = {
+    'retrieval/backend-unavailable': { error: { kind: 'retrieval/backend-unavailable', message: detail }, status: 502, message: backendMessage },
+    'retrieval/timeout': { error: { kind: 'retrieval/timeout', message: detail }, status: 504, message: 'The search took too long and was stopped. Please try again.' },
+    'retrieval/invalid-query': { error: { kind: 'retrieval/invalid-query', message: detail }, status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+    'retrieval/permanent': { error: { kind: 'retrieval/permanent', message: detail }, status: 502, message: backendMessage },
+    'cost/over-cap': { error: { kind: 'cost/over-cap', reason: detail }, status: 429, message: 'Ask the docs has reached its daily question limit. It resets tomorrow.' },
+    'cost/spend-stop': { error: { kind: 'cost/spend-stop', reason: detail }, status: 429, message: 'Ask the docs has reached its spending limit and is not answering right now.' },
+    'cost/backend-unavailable': { error: { kind: 'cost/backend-unavailable', message: detail }, status: 502, message: backendMessage },
+    'grounding/backend-unavailable': { error: { kind: 'grounding/backend-unavailable', message: detail }, status: 502, message: backendMessage },
+    'audit/backend-unavailable': { error: { kind: 'audit/backend-unavailable', message: detail }, status: 502, message: backendMessage },
+    'serving/unexpected': { error: { kind: 'serving/unexpected', message: detail }, status: 502, message: backendMessage },
+  } satisfies Record<AppError['kind'], { error: AppError; status: number; message: string }>;
+
+  it.each(APP_ERROR_KINDS)('pins the response and audit detail for %s, including audit failure', async (kind) => {
+    const { error, status, message } = cases[kind];
+    const router = createFakeRouter();
+    vi.spyOn(router, 'run').mockResolvedValue({ result: err(error) });
+    const audit = new FakeAuditLog();
+    const res = await handleQuery(router, audit, { text: 'question' }, { traceId: 'error-table' });
+    expect(res).toEqual({ status, body: { kind, error: message, traceId: 'error-table', latencyMs: expect.any(Number) } });
+    expect(JSON.stringify(res.body)).not.toContain(detail);
+    expect(audit.events[0]).toMatchObject({ outcome: 'error', status, errorKind: kind, errorDetail: detail });
+
+    const failedAudit = await handleQuery(router, new FakeAuditLog(true), { text: 'question' }, { traceId: 'audit-table' });
+    expect(failedAudit).toEqual({ status: 502, body: { kind: 'audit/backend-unavailable', error: backendMessage, traceId: 'audit-table', latencyMs: expect.any(Number) } });
   });
 });

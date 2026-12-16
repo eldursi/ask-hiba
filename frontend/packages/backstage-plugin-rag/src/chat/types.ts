@@ -18,8 +18,6 @@ export interface RagCitation {
  * - `stale`: true when `updatedAt` is null or older than the backend's threshold (default 48 hours).
  * - `partial`: true when a source recorded content it could not update.
  */
-export const RAG_INDEX_FIELDS = ['updatedAt', 'stale', 'partial'] as const;
-/** The `index` field of a response: the fields are described above `RAG_INDEX_FIELDS`. */
 export interface RagIndexStatus {
   updatedAt: string | null;
   stale: boolean;

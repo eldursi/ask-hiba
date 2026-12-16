@@ -1,7 +1,7 @@
 // Answer path tests: drive the Router through the serving entry, `handleQuery`, on fake implementations.
 // Identifier look-alikes, over-cap 429, graceful refusal and a fresh allowance per retry are in
 // handler.test.ts.
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { Router, type RouterDeps } from './router.js';
 import { handleQuery, type QueryResponse } from '../serving/handler.js';
 import type { SessionBinding } from '../serving/session-binding.js';
@@ -29,6 +29,7 @@ import type { CostGuard } from '../interfaces/cost-guard.js';
 function deps(overrides: Partial<RouterDeps> = {}): RouterDeps {
   return {
     generation: new FakeAnswerGeneration(),
+    conversation: new Conversation(new FakeConversationStore(), 6, () => 'sess-fixture'),
     
     costGuard: new FakeCostGuard(),
     freshnessCheck: new FakeFreshnessCheck(),
@@ -74,7 +75,7 @@ describe('Answer path (at handleQuery, on fakes)', () => {
 
   it('answers with unknown index age and audits a failed status read', async () => {
     let authorizations = 0;
-    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok({ decision: 'allowed' }); } };
+    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
     const router = new Router(deps({ freshnessCheck: new FakeFreshnessCheck('unavailable'), costGuard }));
     const audit = new FakeAuditLog();
     for (const text of ['How does checkout work?', 'Explain /checkout']) {
@@ -91,7 +92,7 @@ describe('Answer path (at handleQuery, on fakes)', () => {
   // A stale index no longer blocks. It answers through the whole pipeline, cost guard included.
   it('answers from a stale index and still meters the cost guard', async () => {
     let authorizations = 0;
-    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok({ decision: 'allowed' }); } };
+    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
     const res = await ask(new Router(deps({ freshnessCheck: new FakeFreshnessCheck('stale'), costGuard })), 'How does checkout work?');
     expect(res.status).toBe(200);
     expect(authorizations).toBe(1);
@@ -102,7 +103,7 @@ describe('Answer path (at handleQuery, on fakes)', () => {
   it('meters a hybrid answer and a hybrid fallback with exactly 1 cost-guard call each', async () => {
     for (const retrieval of [{}, { vectorOnly: true as const }]) {
       let authorizations = 0;
-      const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok({ decision: 'allowed' }); } };
+      const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
       const generation = new FakeAnswerGeneration({ ...FakeAnswerGeneration.defaultDraft(), retrieval });
       const res = await ask(new Router(deps({ generation, costGuard })), 'What is IDN-412?');
       expect(res.status, JSON.stringify(retrieval)).toBe(200);
@@ -116,6 +117,21 @@ describe('Answer path (at handleQuery, on fakes)', () => {
     const res = await ask(new Router(deps({ costGuard: new FakeCostGuard(2000, true) })), 'how does billing work end to end?');
     expect(res.status).toBe(429);
     expect(kindOf(res)).toBe('cost/spend-stop');
+  });
+
+  it.each([
+    { guard: new FakeCostGuard(0), kind: 'cost/over-cap', status: 429, detail: 'org-wide daily cap reached', message: 'Ask the docs has reached its daily question limit. It resets tomorrow.' },
+    { guard: new FakeCostGuard(2000, true), kind: 'cost/spend-stop', status: 429, detail: 'Spend stop set', message: 'Ask the docs has reached its spending limit and is not answering right now.' },
+    { guard: { async authorizeAnswer() { return err({ kind: 'cost/backend-unavailable' as const, message: 'admission outcome unknown' }); } }, kind: 'cost/backend-unavailable', status: 502, detail: 'admission outcome unknown', message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  ])('pins $kind and stops before opening the conversation', async ({ guard, kind, status, detail, message }) => {
+    const store = new FakeConversationStore();
+    const router = new Router(deps({ costGuard: guard, conversation: new Conversation(store, 6) }));
+    const audit = new FakeAuditLog();
+    const res = await handleQuery(router, audit, { text: 'question' }, { sessionId: 'sess-1', traceId: 'cost-trace' });
+    expect(res).toEqual({ status, body: { kind, error: message, traceId: 'cost-trace', latencyMs: expect.any(Number), index: { updatedAt: '2026-11-18T03:00:00.000Z', stale: false, partial: false } } });
+    expect(audit.events[0]).toMatchObject({ status, errorKind: kind, errorDetail: detail });
+    expect(store.reads).toEqual([]);
+    expect(store.saved).toEqual([]);
   });
 
   // An admission result can be ambiguous at the network boundary. Do not try retrieval after a
@@ -266,6 +282,16 @@ describe('Answer path - conversations', () => {
     expect(audit.events[0]).toMatchObject({ sessionRestarted: true, steps: [{ step: 0, type: 'session-read-failed' }, { step: 1, type: 'no-evidence' }] });
   });
 
+  it('puts a failed session read before the Draft steps and renumbers them', async () => {
+    const draft = FakeAnswerGeneration.defaultDraft();
+    const { generation } = recordingEngine({ ...draft, evidence: { ...draft.evidence, steps: [{ step: 7, type: 'rewrite-failed' }, { step: 9, type: 'guardrail-intervened/output' }] } });
+    const audit = new FakeAuditLog();
+    await askIn(new Router(deps({ generation, conversation: withConversation({}, { recent: true }).conversation })), audit, 'q', 'sess-1');
+    expect(audit.events[0]?.steps).toEqual([
+      { step: 0, type: 'session-read-failed' }, { step: 1, type: 'rewrite-failed' }, { step: 2, type: 'guardrail-intervened/output' },
+    ]);
+  });
+
   it('a generation error saves no turn and returns no session', async () => {
     const generation: AnswerGeneration = { async generate() { return err({ kind: 'retrieval/backend-unavailable', message: 'down' }); } };
     const { conversation, store } = withConversation();
@@ -296,15 +322,15 @@ describe('Answer path - conversations', () => {
     expect(store.saved).toEqual([]);
   });
 
-  it('a Router without a conversation hands generation no history and returns no sessionId', async () => {
+  it('an unknown conversation starts with no history and returns its new sessionId', async () => {
     const { generation, histories } = recordingEngine();
     const audit = new FakeAuditLog();
     const res = await askIn(new Router(deps({ generation })), audit, 'and for production?', 'sess-1');
 
     expect(histories).toEqual([[]]);
     expect(res.status).toBe(200);
-    expect(res.body).not.toHaveProperty('sessionId');
-    expect(audit.events[0]?.sessionHash).toBeUndefined();
+    expect('sessionId' in res.body && res.body.sessionId).toBe('sess-fixture');
+    expect(audit.events[0]).toMatchObject({ sessionHash: expect.any(String), sessionRestarted: true });
   });
 
   it('an error before generation opens no conversation and returns no sessionId, so the caller keeps its own', async () => {
@@ -416,7 +442,7 @@ describe('Two-turn conversation: cited passages carry over', () => {
   const A = { text: 'Logs are kept 90 days.', title: 'Logging', sourceUri: 's3://docs/a.md', key: 'a.md', score: 0.9 };
   const draftCiting = (passage: typeof A): Draft => ({
     text: `${passage.text}`,
-    evidence: { passages: [passage], citations: [{ startIndex: 0, endIndex: passage.text.length, passageRef: 0 }] },
+    evidence: { passages: [passage], citations: [{ endIndex: passage.text.length, passageRef: 0 }] },
     retrievedSources: [{ key: passage.key, cited: true }],
   });
 
@@ -465,4 +491,8 @@ describe('Two-turn conversation: cited passages carry over', () => {
     expect(turns.at(-1)).toMatchObject({ turnNumber: 2, answer: '' });
     expect(turns.at(-1)).not.toHaveProperty('sources');
   });
+});
+
+it('conversation is required', () => {
+  expectTypeOf<Pick<RouterDeps, 'conversation'>>().toEqualTypeOf<Required<Pick<RouterDeps, 'conversation'>>>();
 });

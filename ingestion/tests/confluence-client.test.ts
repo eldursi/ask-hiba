@@ -1,6 +1,7 @@
 // Twin of TestConfluenceClient (test_change_only_sync.py) and the Confluence reads of test_project_isolation.py,
 // reached through the client alone: `ConfluenceHttpSource` (ingestion/sources/confluence-client.ts) against a
 // fake Confluence Cloud REST v2 behind `fetch`.
+import { confluencePages } from './support/source-listings.js';
 import { describe, expect, it } from 'vitest';
 import { ListingUnavailable } from '../core/errors.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
@@ -44,12 +45,12 @@ const sourceFor = (baseUrl: string, api: FakeFetch, retry: RetryPolicy = noWaitR
 async function sync(baseUrl: string, api = confluenceApi()) {
   const source = sourceFor(baseUrl, api);
   const spaceId = await source.spaceId('ENG');
-  const pages = await source.listSpace('ENG', spaceId);
+  const pages = await confluencePages(source, 'ENG', spaceId);
   const read = await Promise.all(pages.map((p) => source.readPage(p)));
   return { api, pages, read };
 }
 
-const summary = (pageId: string): PageSummary => ({ space: 'ENG', pageId, version: 1, parentId: '', title: 'T', deprecated: false });
+const summary = (pageId: string): PageSummary => ({ space: 'ENG', pageId, version: 1, title: 'T', deprecated: false });
 
 describe('TestConfluenceClient', () => {
   it('both base url forms build correct request urls', async () => {
@@ -65,8 +66,8 @@ describe('TestConfluenceClient', () => {
         `${apiRoot}/spaces/99/pages?cursor=c2&status=current&limit=250`, // the Link header cursor
         `${apiRoot}/spaces/99/content/labels?limit=250`,
         `${apiRoot}/labels/7/pages?space-id=99&limit=250`,
-        `${apiRoot}/pages/41?body-format=export_view&include-labels=true`,
-        `${apiRoot}/pages/42?body-format=export_view&include-labels=true`,
+        `${apiRoot}/pages/41?body-format=export_view`,
+        `${apiRoot}/pages/42?body-format=export_view`,
       ]);
     }
   });
@@ -74,8 +75,8 @@ describe('TestConfluenceClient', () => {
   it('the listing reports the pages labelled deprecated', async () => {
     const { pages } = await sync('https://acme.atlassian.net');
     expect(pages).toEqual([
-      { space: 'ENG', pageId: '41', version: 3, parentId: '1', title: 'A', deprecated: true },
-      { space: 'ENG', pageId: '42', version: 1, parentId: '', title: 'B', deprecated: false },
+      { space: 'ENG', pageId: '41', version: 3, title: 'A', deprecated: true },
+      { space: 'ENG', pageId: '42', version: 1, title: 'B', deprecated: false },
     ]);
   });
 
@@ -83,7 +84,7 @@ describe('TestConfluenceClient', () => {
     const { read } = await sync('https://api.atlassian.com/ex/confluence/c0ffee-1d');
     expect(read[0]).toEqual({
       space: 'ENG', pageId: '41', title: 'T', version: 3, url: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/41/T',
-      bodyHtml: '<p>hi</p>', updatedAt: '2026-11-01T00:00:00.000Z', deprecated: true, parentId: '1',
+      bodyHtml: '<p>hi</p>', updatedAt: '2026-11-01T00:00:00.000Z', deprecated: true,
     });
   });
 
@@ -116,12 +117,12 @@ describe('TestConfluenceClientFailures', () => {
 
   it('a listing without a results list is malformed and never an empty listing', async () => {
     const api = confluenceApi((url) => (url.pathname.endsWith('/spaces/99/pages') ? jsonResponse({ nothing: true }) : (undefined as unknown as Response)));
-    await expect(sourceFor('https://a.atlassian.net', api).listSpace('ENG', '99')).rejects.toBeInstanceOf(ListingUnavailable);
+    await expect(sourceFor('https://a.atlassian.net', api).listSpacePage('ENG', '99', null)).rejects.toBeInstanceOf(ListingUnavailable);
   });
 
-  it('a failing label listing fails the whole listing', async () => {
+  it('a failing label page is unavailable', async () => {
     const api = confluenceApi((url) => (url.pathname.endsWith('/content/labels') ? new Response('no', { status: 403 }) : (undefined as unknown as Response)));
-    await expect(sourceFor('https://a.atlassian.net', api).listSpace('ENG', '99')).rejects.toBeInstanceOf(ListingUnavailable);
+    await expect(sourceFor('https://a.atlassian.net', api).findDeprecatedLabel('ENG', '99', null)).rejects.toBeInstanceOf(ListingUnavailable);
   });
 
   it('a next link that leaves the confluence host is refused', async () => {
@@ -156,7 +157,7 @@ describe('TestConfluenceClientFailures', () => {
     const api = confluenceApi((url) =>
       url.pathname.includes('/pages/') ? jsonResponse({ body: { export_view: { value: '<p>x</p>' } } }) : (undefined as unknown as Response));
     const page = await sourceFor('https://a.atlassian.net', api).readPage({ ...summary('9'), version: 4, title: 'Kept' });
-    expect(page).toMatchObject({ title: 'Kept', version: 4, url: 'https://a.atlassian.net/wiki/pages/9', updatedAt: '', deprecated: false, parentId: '' });
+    expect(page).toMatchObject({ title: 'Kept', version: 4, url: 'https://a.atlassian.net/wiki/pages/9', updatedAt: '', deprecated: false });
   });
 
   it('a transient failure is retried and a page that keeps failing is unread', async () => {
@@ -177,12 +178,5 @@ describe('TestConfluenceClientFailures', () => {
     await expect(sourceFor('https://a.atlassian.net', api, retry).spaceId('ENG')).rejects.toBeInstanceOf(WaitRequired);
   });
 
-  it('a runaway pagination is refused', async () => {
-    const link = '</wiki/api/v2/spaces/99/pages?cursor=again>; rel="next"';
-    const api = confluenceApi((url) => (url.pathname.endsWith('/spaces/99/pages') ? jsonResponse({ results: [] }, { link }) : (undefined as unknown as Response)));
-    await expect(sourceFor('https://a.atlassian.net', api).listSpace('ENG', '99')).rejects.toThrow(/pagination guard/);
-    const labels = confluenceApi((url) =>
-      url.pathname.endsWith('/content/labels') ? jsonResponse({ results: [] }, { link: '</wiki/api/v2/l?c=1>; rel="next"' }) : (undefined as unknown as Response));
-    await expect(sourceFor('https://a.atlassian.net', labels).deprecatedIds('ENG', '99')).rejects.toBeInstanceOf(ListingUnavailable);
-  });
+
 });

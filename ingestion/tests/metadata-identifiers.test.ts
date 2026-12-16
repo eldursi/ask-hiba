@@ -31,7 +31,7 @@ function doc(identifiers = '', { repo = 'g/r', path = 'docs/a.md', title = 'T' }
 
 type Attrs = Record<string, { value: { type: string; stringListValue?: string[] } }>;
 const attrs = (source: SourceDoc): Attrs =>
-  (JSON.parse(buildMetadata(source)) as { metadataAttributes: Attrs }).metadataAttributes;
+  (JSON.parse(buildMetadata(source, 1793491200)) as { metadataAttributes: Attrs }).metadataAttributes;
 
 describe('IdentifiersAttribute', () => {
   it('declared identifiers become a string list of exact keys', () => {
@@ -66,7 +66,7 @@ describe('IdentifiersFitTheBudget', () => {
   it('a near budget document drops identifiers from the end and is not held back', () => {
     const declared = Array.from({ length: 10 }, (_, n) => `service-repo:company/platform/core-services/svc-${String(n).padStart(2, '0')}`).join(', ');
     const source = doc(declared, { repo: REPO, path: PATH, title: TITLE });
-    const metadataJson = buildMetadata(source);
+    const metadataJson = buildMetadata(source, 1793491200);
     expect(Buffer.byteLength(metadataJson, 'utf8')).toBeLessThanOrEqual(METADATA_MAX_BYTES);
     const kept = attrs(source).identifiers!.value.stringListValue!;
     expect(kept.length).toBeGreaterThan(0);
@@ -78,12 +78,12 @@ describe('IdentifiersFitTheBudget', () => {
   it('10 typical identifiers fit a typical document', () => {
     const source = doc(Array.from({ length: 10 }, (_, n) => `jira-key:PAY-${1000 + n}`).join(', '), { path: 'docs/runbooks/a.md' });
     expect(attrs(source).identifiers!.value.stringListValue).toHaveLength(10);
-    expect(checkBudget(buildMetadata(source))).toBeNull();
+    expect(checkBudget(buildMetadata(source, 1793491200))).toBeNull();
   });
 
   it('a document over budget without identifiers is still held back', () => {
     const source = doc('jira-key:ABC-1', { title: 'T'.repeat(900) });
     expect(attrs(source)).not.toHaveProperty('identifiers');
-    expect(checkBudget(buildMetadata(source))).toBe(METADATA_OVER_CAP);
+    expect(checkBudget(buildMetadata(source, 1793491200))).toBe(METADATA_OVER_CAP);
   });
 });

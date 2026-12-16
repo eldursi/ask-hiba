@@ -31,11 +31,6 @@ export interface GitLabFile {
 }
 
 export interface GitLabSource {
-  readonly projects: readonly string[]; // the allowlisted projects (ADR-0010)
-
-  /** True for a `.md` file; no other file reaches the engine. */
-  inScope(path: string): boolean;
-
   /** The default branch and its HEAD SHA. Throws `ListingUnavailable` after retries. */
   head(project: string): Promise<ProjectHead>;
 
@@ -46,17 +41,11 @@ export interface GitLabSource {
   compare(project: string, fromSha: string, toSha: string): Promise<readonly Diff[] | null>;
 
   /**
-   * Every in-scope `.md` file at `head` with its blob id. MUST NOT return a partial tree: missing files
-   * would be marked removed. Throws `ListingUnavailable`.
-   */
-  listTree(project: string, head: ProjectHead): Promise<readonly GitLabFile[]>;
-
-  /**
-   * 1 page of the tree at the fixed HEAD commit: its files and the next page number ("" on the last page). A
-   * source that has it lets a long listing pause and resume. May throw
+   * 1 page of the tree at the fixed HEAD commit: its files and the next page number ("" on the last page).
+   * The adapter saves the next page so a long listing can pause and resume. May throw
    * `WaitRequired` (a `Retry-After` longer than the call can sleep).
    */
-  listTreePage?(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]>;
+  listTreePage(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]>;
 
   /**
    * Read 1 file. Null when it could not be read after retries (unread: its stored object is kept and the
@@ -64,5 +53,3 @@ export interface GitLabSource {
    */
   readFile(file: GitLabFile): Promise<SourceDoc | null>;
 }
-
-export type PagedGitLabSource = GitLabSource & Required<Pick<GitLabSource, 'listTreePage'>>;

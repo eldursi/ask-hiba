@@ -51,10 +51,10 @@ export class CorpusStore {
     }
   }
 
-  /** One page of keys under `prefix`. `next` is the token of the next page, `null` after the last one. */
-  async listPrefix(prefix: string, token?: string | null): Promise<{ keys: string[]; next: string | null }> {
-    const page = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token ?? undefined }));
-    return { keys: (page.Contents ?? []).map((o) => o.Key!), next: page.IsTruncated ? page.NextContinuationToken! : null };
+  /** The first page of keys under `prefix`. Cleanup deletes it before listing again. */
+  async listPrefix(prefix: string): Promise<{ keys: string[] }> {
+    const page = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix }));
+    return { keys: (page.Contents ?? []).map((o) => o.Key!) };
   }
 
   /** Delete up to 1,000 keys in 1 request. A key that S3 reports as failed raises an error that names it. */
