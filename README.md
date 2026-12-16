@@ -36,7 +36,7 @@ System status lives in the [system map](docs/system/system-map.md).
 
 Visual guides:
 
-- Open the [isometric repository map](docs/system/repo-map.html) in a browser from your clone. It shows the question and sync paths with rotation, illustrative traffic and embedded code citations. The page states the source revision it describes and works offline.
+- Open the [isometric repository map](docs/system/repo-map.html) in a browser from your clone. It shows the question, sync, operations and feedback paths with rotation, illustrative traffic and embedded code citations. The page states the source revision it describes and works offline.
 - Read the [overview illustrations](assets/rag-system-overview-illustrations/README.md) for document updates, retrieval with citations and grounding.
 
 ## Repository layout

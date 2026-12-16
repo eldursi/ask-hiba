@@ -7107,7 +7107,7 @@
   {
     "path": "docs/system/repo-map.html",
     "type": "file",
-    "summary": "An offline rotatable isometric map of the question and sync paths with embedded code citations.",
+    "summary": "An offline rotatable isometric map of the question, sync, operations and feedback paths with embedded code citations.",
     "details": "Buildings represent cited components and edges identify request or write payloads. Select a numbered label to inspect its pinned source excerpt. Rotation preserves grid positions, static wiring has no pulses, and traffic animation illustrates direction rather than live measurements. The page shows its source branch and revision and supports path filters and reduced motion.",
     "key": []
   }
