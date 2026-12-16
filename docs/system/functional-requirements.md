@@ -278,6 +278,7 @@ Where it lives: `eval/pass_marks.json`; verified by `eval/scoring.test.ts`, `eva
 - Each case posts its question text to the deployed `/query`.
 - A non-refusal case passes only when it is not refused and the expected source is cited. No keyword check exists.
 - The runner gates per category on the pass marks, which are placeholders. A category below its pass mark exits 1. A run with a case that gave no answer is inconclusive and exits 2.
+- We also treat an unreadable response body, invalid JSON or missing or invalid answer fields as inconclusive, even with HTTP 200. We record the case id and HTTP status, exclude the case from quality scores and publish no overall rate for that run.
 
 Where it lives: `eval/pass_marks.json`; verified by `tests/live-eval-script.test.ts` (live-runner tests). A sample-corpus run is recorded in [D-19](../decision-log.md#d-19). A company-corpus run is not yet recorded.
 

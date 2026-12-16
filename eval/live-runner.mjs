@@ -134,11 +134,20 @@ export async function runLiveEval({
       // failing ANSWER - the run reports it separately and refuses to publish a rate.
       inconclusive += 1;
       observations.push({ id: c.id, httpStatus: res.status });
-      const { kind } = await res.json().catch(() => ({}));
+      const kind = (await res.json().catch(() => null))?.kind;
       log(`SKIP  [${c.category}] ${c.id}: HTTP ${res.status} - ${diagnose(res.status, kind) || 'unexpected status'}`);
       continue;
     }
-    const b = await res.json().catch(() => ({}));
+    const b = await res.json().catch(() => null);
+    if (
+      !b || typeof b.answer !== 'string' || typeof b.refused !== 'boolean' || !Array.isArray(b.citations) ||
+      !b.citations.every((x) => x && typeof x.sourceUri === 'string')
+    ) {
+      inconclusive += 1;
+      observations.push({ id: c.id, httpStatus: res.status });
+      log(`SKIP  [${c.category}] ${c.id}: HTTP ${res.status} - unreadable or invalid answer body`);
+      continue;
+    }
     let why;
     if (c.shouldRefuse) {
       why = b.refused === true ? '' : 'expected refusal, got an answer';
@@ -189,7 +198,7 @@ export async function runLiveEval({
   const document = { version: 1, cases: observations };
   if (inconclusive > 0) {
     log(`\nINCONCLUSIVE: ${inconclusive}/${cases.length} case(s) never produced an answer.`);
-    log('A 403/429/503/timeout is an access, budget, service or transport result - not answer quality.');
+    log('A 403/429/503/timeout or an unreadable or invalid answer body is an access, budget, service or transport result - not answer quality.');
     log(`Scored ${cases.length - inconclusive}/${cases.length}; no overall rate is published for a partial run.`);
     return { exitCode: 2, observations: document };
   }

@@ -211,9 +211,24 @@ function pick<T>(items: readonly T[], k: number, rng: () => number): T[] {
 export function sample(pages: readonly Page[], options: { pagesCap: number | null; pairs: number; rng: () => number }): { pages: Page[]; pairs: [Page, Page][] } {
   const { pagesCap, pairs, rng } = options;
   const chosen = pagesCap && pagesCap < pages.length ? pick(pages, pagesCap, rng).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) : [...pages];
-  const combos: [Page, Page][] = [];
-  for (let i = 0; i < chosen.length; i += 1) for (let j = i + 1; j < chosen.length; j += 1) combos.push([chosen[i]!, chosen[j]!]);
-  return { pages: chosen, pairs: pick(combos, Math.min(pairs, combos.length), rng) };
+  if (pairs === 0) return { pages: chosen, pairs: [] };
+  const total = chosen.length * (chosen.length - 1) / 2;
+  // Floyd's sampling: distinct indexes with storage proportional to the requested count.
+  const indexes = new Set<number>();
+  for (let i = total - Math.min(pairs, total); i < total; i += 1) {
+    const index = Math.floor(rng() * (i + 1));
+    indexes.add(indexes.has(index) ? i : index);
+  }
+  const sampled: [Page, Page][] = [];
+  for (let index of indexes) {
+    let first = 0;
+    while (index >= chosen.length - first - 1) {
+      index -= chosen.length - first - 1;
+      first += 1;
+    }
+    sampled.push([chosen[first]!, chosen[first + index + 1]!]);
+  }
+  return { pages: chosen, pairs: sampled };
 }
 
 const pageBlock = (page: Page): string => `<page path="${page.path}">\n${page.text.trim()}\n</page>`;

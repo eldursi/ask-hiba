@@ -74,7 +74,7 @@ function runEval(baseUrl: string | undefined): Promise<{ code: number; out: stri
  */
 function answerFor(call: number): { status: number; body: unknown } {
   const c = EVALUATION_SET.cases[call - 1];
-  if (c?.shouldRefuse) return { status: 200, body: { refused: true, citations: [] } };
+  if (c?.shouldRefuse) return { status: 200, body: { refused: true, answer: '', citations: [] } };
   return {
     status: 200,
     body: {
@@ -102,6 +102,45 @@ describe('live eval: it tells you how to run it', () => {
 });
 
 describe('live eval: an outage is not an answer-quality result', () => {
+  it.each([429, 503])('treats HTTP %i with a null body as inconclusive and retains the observation', async (status) => {
+    const { exitCode, observations } = await runLiveEval({
+      baseUrl: 'https://api.test/',
+      cases: [{ id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'retention.md' }],
+      passMarks: { factual: 1 },
+      fetchImpl: async () => Response.json(null, { status }),
+      log: () => {},
+    });
+    expect(exitCode).toBe(2);
+    expect(observations.cases).toEqual([{ id: 'f1', httpStatus: status }]);
+  });
+
+  it.each([
+    ['rejected body read', () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('body read failed')); } }))],
+    ['invalid JSON', () => new Response('{')],
+    ['missing answer fields', () => Response.json({})],
+    ['missing answer text', () => Response.json({ refused: false, citations: [] })],
+    ['missing refusal flag', () => Response.json({ answer: '90 days', citations: [] })],
+    ['missing citations', () => Response.json({ answer: '90 days', refused: false })],
+    ['null body', () => Response.json(null)],
+    ['invalid citations', () => Response.json({ answer: '90 days', refused: false, citations: [null] })],
+  ])('treats a 200 with %s as inconclusive', async (_name, response) => {
+    const lines: string[] = [];
+    const { exitCode, observations } = await runLiveEval({
+      baseUrl: 'https://api.test/',
+      cases: [{ id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'retention.md' }],
+      passMarks: { factual: 1 },
+      fetchImpl: async () => response(),
+      log: (line: string) => lines.push(line),
+    });
+    expect(exitCode).toBe(2);
+    expect(observations.cases).toEqual([{ id: 'f1', httpStatus: 200 }]);
+    const output = lines.join('\n');
+    expect(output).toContain('SKIP');
+    expect(output).toContain('INCONCLUSIVE: 1/1');
+    expect(output).toContain('Scored 0/1');
+    expect(output).not.toMatch(/FAIL|OVERALL:|not cited|BELOW PASS MARK/);
+  });
+
   it('reports a 429 as a budget result, never as a retrieval failure', async () => {
     await withStub(
       () => ({ status: 429, body: { kind: 'cost/over-cap' } }),

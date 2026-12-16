@@ -25,6 +25,9 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
   When a company file exists, `run_live_eval.mjs` and `score.ts` use it instead of the sample file
   (`evalSetFiles` in `live-runner.mjs`, the same rule in `score.ts`). `../tests/company-eval-set.test.ts` checks its shape.
 - `live-runner.mjs`: `/query` per case, then the audit record by `traceId`. Each case uses 1 unit of the daily cap.
+  An unreadable body, invalid JSON or a body without a string `answer`, boolean `refused` and `citations` array
+  of entries with string `sourceUri` is inconclusive (exit 2), including HTTP 200. It records the case id and HTTP
+  status, excludes the case from quality scores and publishes no overall rate for the run.
   `run_live_eval.mjs` is its CLI. It holds the 1 copy of `parseBaseUrl`, `REQUEST_TIMEOUT_MS`, `diagnose` and
   `citesSource` (a path-boundary suffix match); `../scripts/quick-check.mjs` imports them,
   and `scoring.ts` calls `citesSource`, so the rule exists once.
@@ -66,7 +69,8 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
   then pass `--corpus company-corpus --pages N`.
 - Candidates: per page 1 factual case, plus 1 exact-identifier case when the page declares an identifier. `--pairs N`
   (default 5) random page pairs give 1 comparison or multi-part case each. `--pages N` caps the pages for a real
-  corpus. `--seed` makes the sample repeatable.
+  corpus. `--seed` makes the sample repeatable. The sampler picks distinct pair indexes without building every
+  possible pair, caps the count at the available distinct pairs and returns immediately for 0 requested pairs.
 - Output: a draft file (`--out`) marked `Status: draft, not approved`, with the critique's 1-line reason for each
   candidate. The script refuses to write `evaluation_set.json`. It prints the unparseable replies
   (skipped, no retry) and the token counts.
@@ -75,8 +79,9 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
 
 ## Tests that pin the rules
 - `scoring.test.ts`, `score.test.ts`, `agentcore-judges.test.ts` (fake client, no AWS) and
-  `draft-evaluation-set.test.ts` (fake Converse client). They run with `pnpm run check`.
-- `../tests/live-eval-script.test.ts`: the live runner against a stub API.
+  `draft-evaluation-set.test.ts` (fake Converse client; 10,000 pages with 0 and 5 pairs each fit a 128 MiB heap).
+  They run with `pnpm run check`.
+- `../tests/live-eval-script.test.ts`: the live runner against a stub API, including unreadable and invalid bodies.
 - `../tests/evaluation-set-corpus.test.ts`: every evaluation set case still hits the seeded corpus, and its seeded metadata
   `url` matches with `citesSource` (D-179).
 

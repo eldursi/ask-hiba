@@ -6,7 +6,9 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync, exist
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { useSpawnTimeout } from '../tests/support/spawn-timeout.js';
 import {
   checkModelArn,
   checkOutPath,
@@ -27,6 +29,8 @@ import {
   type Candidate,
   type Page,
 } from './draft-evaluation-set.js';
+
+useSpawnTimeout();
 
 const REPO = fileURLToPath(new URL('../', import.meta.url));
 const SAMPLE = join(REPO, 'sample-corpus');
@@ -226,6 +230,31 @@ describe('htmlText', () => {
 
 describe('sampling', () => {
   const PAGES: Page[] = Array.from({ length: 6 }, (_, i) => ({ path: `p${i}.md`, text: `text ${i}`, identifiers: [] }));
+
+  it.each([0, 5])('samples 10,000 pages with %i pairs within a 128 MiB heap', (count) => {
+    // A separate process bounds memory without risking the test runner's heap.
+    const output = execFileSync(process.execPath, ['--max-old-space-size=128', '--import', 'tsx', '--input-type=module', '--eval', `
+      import { sample, seededRng } from ${JSON.stringify(new URL('./draft-evaluation-set.ts', import.meta.url).href)};
+      const pages = Array.from({ length: 10_000 }, (_, i) => ({ path: i + '.md', text: '', identifiers: [] }));
+      const result = sample(pages, { pagesCap: null, pairs: ${count}, rng: seededRng(7) });
+      console.log(JSON.stringify({ pages: result.pages.length, pairs: result.pairs.map(([a, b]) => [a.path, b.path]) }));
+    `], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    const result = JSON.parse(output) as { pages: number; pairs: [string, string][] };
+    expect(result.pages).toBe(10_000);
+    expect(result.pairs).toHaveLength(count);
+    expect(new Set(result.pairs.map(([a, b]) => `${a}|${b}`)).size).toBe(count);
+    for (const [a, b] of result.pairs) {
+      expect(a).not.toBe(b);
+      for (const path of [a, b]) expect(Number.parseInt(path)).toBeGreaterThanOrEqual(0);
+      for (const path of [a, b]) expect(Number.parseInt(path)).toBeLessThan(10_000);
+    }
+  });
+
+  it.each([0, 1, 4])('returns every distinct pair once for a %i-page corpus', (size) => {
+    const { pairs } = sample(PAGES.slice(0, size), { pagesCap: null, pairs: 100, rng: seededRng(7) });
+    const keys = pairs.map(([a, b]) => `${a.path}|${b.path}`).sort();
+    expect(keys).toEqual(size < 2 ? [] : ['p0.md|p1.md', 'p0.md|p2.md', 'p0.md|p3.md', 'p1.md|p2.md', 'p1.md|p3.md', 'p2.md|p3.md']);
+  });
 
   it('the same seed gives the same pages and pairs', () => {
     const first = sample(PAGES, { pagesCap: 4, pairs: 3, rng: seededRng(7) });

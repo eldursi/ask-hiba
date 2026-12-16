@@ -3211,3 +3211,11 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Test declarations.** Production no longer exports the platform environment inventory, backend and frontend index-field lists, checkpoint alias or IndexSource history calculator. Tests keep the extension env names, check the index types against the wire contract, read the real batch size and compute the history bound from the synthesized machine. The redundant calculator's own tests are removed.
 - **Architecture tests (rule 9).** The environment-contract test owns the extension's expected env names; the query-response-contract test checks a typed index fixture against the contract; the cost-controls test imports the shared client type. These test changes accompany the removed declarations and do not change their architecture rules.
 - **Scope.** The SQS request path, Source lock, Owner marks, drain, 2 sync machines and functional requirements stay the same. D-316 separately records the Confluence correctness fix. Decision-log history stays as written.
+
+
+<a id="d-318"></a>
+### D-318 Evaluation skips unusable response bodies and samples pair indexes directly
+
+- **Decision.** The live Evaluation treats an unreadable body, invalid JSON or missing or invalid answer fields as inconclusive, including HTTP 200. The body must have a string `answer`, boolean `refused` and `citations` array whose entries have string `sourceUri` fields. An unusable body records only the case id and HTTP status, contributes no quality score and makes the run exit 2 without an overall rate.
+- **Sampling.** The drafting script returns immediately for 0 requested pairs. Otherwise it samples distinct numeric pair indexes and converts only those indexes into page pairs. The pair count is capped at the available distinct pairs, and the seed makes the selection repeatable.
+- **Reason.** A response that cannot be read or scored supplies no evidence about answer quality. Building every possible page pair uses quadratic memory even when the owner requests only a few pairs. The regression tests run 10,000 pages with 0 and 5 pairs in separate processes with a 128 MiB heap limit.

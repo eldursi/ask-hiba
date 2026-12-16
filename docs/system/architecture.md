@@ -356,6 +356,8 @@ Where it lives:
   Faithfulness score of 0.75 or lower fails the case.
 - The drafting tool drafts candidate cases from a local corpus folder. It takes the model from env `DRAFT_MODEL_ARN` (`eu.` only) and
   writes a separate file marked `draft, not approved`. The owner approves each case.
+  We sample distinct page-pair indexes directly, so memory for pairs grows with the requested count. A request
+  for 0 pairs returns immediately after page selection.
 
 Where it lives:
 
