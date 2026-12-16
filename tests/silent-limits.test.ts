@@ -44,7 +44,7 @@ describe('deployed-shape limits', () => {
     for (const v of reserved) expect(v).toBeGreaterThan(0);
   });
 
-  // KB-3 (2026-11-25) and the stage admits less than the 20 reserved
+  // The stage admits less than the 20 reserved
   // Lambda slots can hold. Rate = 20 slots / about 6 s per answer = 3 rps. Burst = half the slots,
   // because AWS applies the burst on a best-effort basis: in dev, 40 parallel requests passed a
   // burst of 20 and the Lambda throttled (live check).
@@ -160,7 +160,7 @@ describe('the ingestion stack fetches from the host it was told to', () => {
     expect(valueOf(envs, 'GITLAB_BASE_URL')).toBe('https://gitlab.internal.example.com');
     expect(
       JSON.stringify(envs),
-      'the public GitLab reached a Lambda that was configured for a self-hosted host',
+      'the public GitLab reached a Lambda that is configured for a self-hosted host',
     ).not.toContain('https://gitlab.com');
   });
 
@@ -178,7 +178,7 @@ describe('the production corpus bucket keeps the protections it declares', () =>
     const entries = Object.entries(buckets);
     expect(entries.length, 'no bucket in the ingestion stack - it changed shape').toBeGreaterThan(0);
     const corpus = entries.find(([id]) => id.startsWith('CorpusBucket'));
-    expect(corpus, 'no CorpusBucket - it was renamed, so this check stopped looking at it').toBeDefined();
+    expect(corpus, 'no CorpusBucket - a rename would stop this check from looking at it').toBeDefined();
     return (corpus![1] as { Properties: Record<string, unknown> }).Properties;
   };
 

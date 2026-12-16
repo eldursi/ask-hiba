@@ -7,7 +7,7 @@
 //   of the rule, in `live-runner.mjs`).
 // - Refusal correctness: a `shouldRefuse` case passes when /query refused it.
 // - AgentCore judges (optional, `agentcore-judges.ts`): per answered case, a Faithfulness score of 0.75 or lower fails
-//   the case. Correctness and relevance are reported per category as means and gate only where `pass_marks.json`
+//   the case. Correctness and relevance are reported per category as means and count against a pass mark only where `pass_marks.json`
 //   carries a `judge` pass mark (owner input). The Refusal label is information only.
 //
 // A case without an answer (HTTP error, timeout, missing from the file, or no judge verdict) is INCONCLUSIVE, never a
@@ -85,7 +85,7 @@ const mean = (values: number[]): number | null => (values.length ? values.reduce
 
 /**
  * Per-category accuracy (and judge means) against pass marks. A category with no pass mark is reported but does not
- * gate (explicit: don't silently pass a category with no pass mark). Means and accuracy are compared unrounded.
+ * fail the run (explicit: don't silently pass a category with no pass mark). Means and accuracy are compared unrounded.
  */
 export function aggregate(results: readonly CaseResult[], passMarks: PassMarks): { categories: Record<string, CategoryReport>; passed: boolean } {
   const judgeMarks = (passMarks.judge ?? {}) as Record<string, unknown>;

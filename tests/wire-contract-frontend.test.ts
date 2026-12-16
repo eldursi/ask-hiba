@@ -32,7 +32,7 @@ describe('the browser client and the serving response agree on field names', () 
     expect(
       serverResponseFields().has(field),
       `the browser client reads body.${field}, and no /query response interface in handler.ts declares ` +
-        `it. Either the server renamed the field or the client is reading a stale one — the client ` +
+        `it. Either the server renamed the field or the client is reading a stale one: the client ` +
         `will silently use its default, which for \`refused\` means showing a refusal as an answer.`,
     ).toBe(true);
   });

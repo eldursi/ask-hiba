@@ -1,5 +1,5 @@
 // BedrockNonAnswerCheck: the production NonAnswerCheck over 1 Bedrock Converse call. A narrow
-// yes/no judge: "does this reply answer the question, or is it a grounded non-answer?". A judge
+// yes/no check: "does this reply answer the question, or is it a grounded non-answer?". A check
 // error is returned as a typed error, and AnswerPolicy lets the request continue unchecked on it.
 import { ConverseCommand, type ConverseCommandOutput } from '@aws-sdk/client-bedrock-runtime';
 import { ok, err, type Result } from '../../core/result/result.js';
@@ -12,7 +12,7 @@ interface BedrockNonAnswerCheckConfig {
   readonly modelArn: string;
 }
 
-// The judge's whole job: distinguish a real answer from a non-answer. Kept deliberately narrow and
+// The check's whole job: distinguish a real answer from a non-answer. Kept deliberately narrow and
 // deterministic (temperature 0, tiny output) so it is reliable and cheap. Sentinel-word output, not
 // free text, so parsing is unambiguous.
 const SYSTEM_PROMPT = [
@@ -41,8 +41,8 @@ export class BedrockNonAnswerCheck implements NonAnswerCheck {
       )) as ConverseCommandOutput;
 
       const verdict = (out.output?.message?.content?.[0]?.text ?? '').trim().toUpperCase();
-      // Default toward ANSWERED on an ambiguous verdict: the grounding gate already passed, so we
-      // only refuse on an EXPLICIT non-answer signal - never on judge uncertainty (never over-refuse).
+      // Default toward ANSWERED on an ambiguous verdict: Grounding already passed, so we
+      // only refuse on an EXPLICIT non-answer signal, never on an unsure verdict (never over-refuse).
       const answerable = !verdict.includes('NO_ANSWER');
       const steps: Step[] = [{ step: 0, type: 'non-answer-check', detail: verdict || 'empty' }];
       return ok({ answerable, steps });

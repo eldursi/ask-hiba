@@ -204,7 +204,7 @@ describe('write order inside 1 document and the gate', () => {
     expect(stored(s3)).toMatchObject({ docs: {}, cursor: TARGET, inFlight: [] });
   });
 
-  it('keys that differ only in case are 2 documents: removing A.md leaves a.md (old sync.test "case sensitive keys")', async () => {
+  it('keys that differ only in case are 2 documents: removing A.md leaves a.md', async () => {
     const s3 = new FakeS3();
     const upper = await storeDoc(s3, 'A.md', 'blob-u', '# upper', meta('U'));
     const lower = await storeDoc(s3, 'a.md', 'blob-l', '# lower', meta('L'));

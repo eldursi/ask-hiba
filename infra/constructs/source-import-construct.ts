@@ -1,5 +1,5 @@
 // SourceImportConstruct: 1 importer Lambda for 1 text source (the `ingestion/` package, the source's
-// implementation on the shared engine). It writes employee-readable pages to the corpus
+// implementation on the shared importer code). It writes employee-readable pages to the corpus
 // bucket with SHA-gated writes and marks removals. The ImportSource machine invokes it with 1 call
 // `{source, projectOrSpace, owner}` per Map item; it has no schedule of its own and starts no KB job.
 // The allowlist ships as a bundled file (D-121); `loadAllowlist` (ingestion/aws/allowlist.ts) refuses a missing or

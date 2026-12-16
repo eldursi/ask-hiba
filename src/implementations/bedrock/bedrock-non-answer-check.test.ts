@@ -1,5 +1,5 @@
 // BedrockNonAnswerCheck implementation tests: verdict parsing + the request continuing unchecked, with a mocked Converse client
-// (no AWS). Proves the narrow judge maps the model's sentinel word to answerable, defaults toward
+// (no AWS). Proves the narrow check maps the model's sentinel word to answerable, defaults toward
 // ANSWERED on ambiguity (never over-refuses), and returns a typed error on backend failure.
 import { describe, it, expect } from 'vitest';
 import { BedrockNonAnswerCheck } from './bedrock-non-answer-check.js';

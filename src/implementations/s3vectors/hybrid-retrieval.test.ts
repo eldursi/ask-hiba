@@ -16,7 +16,7 @@ const SETTINGS: HybridSettings = {
 };
 const EMBEDDING = Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => i / EMBEDDING_DIMENSIONS);
 
-// A real Confluence vector from the dev index (text shortened; the parent text in the KB metadata
+// A real Confluence vector from the dev index (text shortened; the parent text in the Knowledge Base metadata
 // is cut, it is not read).
 const VECTOR = {
   key: '46911093-ac28-4a4d-958e-0b8a34a36ecb',
@@ -177,7 +177,7 @@ describe('hybridRetriever', () => {
   });
 });
 
-// A vector as the KB writes it: the chunk text, the KB metadata JSON with the S3 source location, the
+// A vector as the Knowledge Base writes it: the chunk text, the Knowledge Base metadata JSON with the S3 source location, the
 // metadata file keys, and the fused score when the query had a keyword part.
 function hit(o: { text?: string; location?: string; metadata?: Record<string, unknown>; score?: number }) {
   return {
@@ -192,8 +192,8 @@ function hit(o: { text?: string; location?: string; metadata?: Record<string, un
 }
 
 describe('toPassage: one direct mapping from a vector', () => {
-  // Live defect (2026-11-26): the link is the page URL from the metadata `url`, not the S3 location,
-  // or the chat shows a citation with no link and repeats the cited page under "Related pages".
+  // The link is the page URL from the metadata `url`, not the S3 location,
+  // or the chat shows a citation with no usable link.
   it('maps text, the page URL as sourceUri, title and the object key from the location', () => {
     expect(
       toPassage(hit({ text: 'passage one', location: 's3://corpus/gitlab/doc1.md', metadata: { title: 'Doc One', url: 'https://gitlab/doc1' } })),

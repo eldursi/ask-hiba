@@ -1,4 +1,4 @@
-// Offline gate: score a live run's observations file against the evaluation set and the pass marks.
+// Offline scoring: score a live run's observations file against the evaluation set and the pass marks.
 //
 //   pnpm run eval:score --observations <run.json> [--set evaluation_set.json] [--pass-marks pass_marks.json]
 //                       [--judge agentcore] [--region eu-west-1]
@@ -8,7 +8,7 @@
 //
 // The observations file is what `run_live_eval.mjs` writes (EVAL_OBSERVATIONS_OUT) or what the scheduled runner Lambda
 // logs. Without `--judge` (or EVAL_JUDGE) it makes no AWS call, which is why CI can run it. With `--judge agentcore`
-// it calls the 4 AgentCore built-in judges per answered case: Faithfulness gates, Correctness and relevance are
+// it calls the 4 AgentCore built-in judges per answered case: Faithfulness decides the case, Correctness and relevance are
 // reported, and the Refusal label is printed for information only.
 //
 // Exit codes: 0 every category with a pass mark meets it; 1 a category is below its pass mark (a measured result);

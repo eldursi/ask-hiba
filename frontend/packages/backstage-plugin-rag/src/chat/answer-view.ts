@@ -246,7 +246,7 @@ function ago(ms: number): string {
 
 /**
  * The index line and warnings, in words an employee reads. Undefined when the backend sent no
- * `index`: showing nothing is more honest than showing a guess.
+ * `index`: showing nothing is better than showing a guess.
  */
 function toIndexView(index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined {
   if (!index) return undefined;
@@ -330,8 +330,8 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
     // A proxy in front of the API refused the request. The next move is to sign in again or ask
     // the proxy's admins: not "try again later" and not "rephrase".
     case 'not_allowed':
-    // The API's own 403 in secret-header mode: the caller did not come through the proxy that
-    // holds the secret, or the proxy holds a stale one. Same next move as above.
+    // The API's own 403 in secret-header mode: the caller did not come through the Backstage
+    // backend plugin that holds the secret, or the plugin holds a stale one. Same next move as above.
     case 'request/forbidden':
       return 'blocked';
     // Everything else is ours to fix, and the user can only be told that it is being seen.
@@ -399,7 +399,7 @@ export function feedbackCategoryLabel(category: FeedbackCategory): string {
  * artefact ("signal is aborted without reason") that explains nothing.
  *
  * Everything else is passed through untouched. That is safe only because `/query` sanitises its
- * own error strings: `messageForError` in `src/modules/serving/handler.ts` returns caller-facing
+ * own error strings: `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` holds caller-facing
  * copy and keeps internal detail (internal reason, raw AWS SDK message) in the audit record. The
  * invariant lives at the serving boundary and is pinned by `handler.test.ts` ("does not leak
  * internal detail to the caller").

@@ -102,7 +102,7 @@ export function createQueryGuardrails(
       // BLOCK and enabled are explicit: without an action the filter can default to NONE (detect
       // only) and ungrounded answers ship. The runtime implementation also refuses the request when no
       // GROUNDING filter ran, so grounding holds even if this config drifts. GROUNDING only: RELEVANCE
-      // waits for its own test (owner, 2026-12-09).
+      // waits for its own test (owner decision).
       filtersConfig: [{ type: 'GROUNDING', threshold: groundingThreshold, action: 'BLOCK', enabled: true }],
       tierConfig: { tierName: 'STANDARD' },
     },
@@ -135,7 +135,7 @@ export function createQueryGuardrails(
         resources: [stack.formatArn({ service: 'bedrock', resource: 'guardrail', resourceName: '*' }), profileArn],
       }),
     ]),
-    // tierConfig for grounding shipped on 2026-10-20: the Lambda runtime's bundled SDK may not know the
+    // tierConfig for grounding is a recent field: the Lambda runtime's bundled SDK may not know the
     // field and would drop it silently, leaving the guardrail on Classic. So the latest SDK is installed.
     installLatestAwsSdk: true,
     logGroup: opsLogGroup(scope, 'GroundingGuardrailLogs'),
@@ -149,7 +149,7 @@ export function createQueryGuardrails(
   // description carries the threshold and a fingerprint of the rest of the policy, or the Lambda keeps
   // calling the old snapshot. AWS: https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-manage-versions.html
   // CloudFormation creates the new version before it deletes the old one, so /query never calls a
-  // deleted version. A version made right after the update holds the new policy (dev check, 2026-12-09).
+  // deleted version. A version made right after the update holds the new policy (measured on dev).
   const guardrailVersion = new CfnGuardrailVersion(scope, 'GuardrailVersion', {
     guardrailIdentifier: groundingId,
     description: groundingGuardrailVersionDescription(groundingThreshold, [

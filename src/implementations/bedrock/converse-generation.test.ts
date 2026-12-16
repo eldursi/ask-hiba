@@ -77,7 +77,7 @@ describe('ConverseGeneration: the request', () => {
     expect(rerank.rerankingConfiguration?.bedrockRerankingConfiguration?.modelConfiguration?.modelArn).toBe(RERANKER);
     expect(rerank.sources?.map((s) => s.inlineDocumentSource?.textDocument?.text)).toEqual(['Alpha text', 'Beta text', 'Gamma text']);
     expect(of(ConverseCommand)[0]!.input.messages![0]!.content![0]!.text).toMatch(/\[1\]\nGamma text[\s\S]*\[2\]\nAlpha text/);
-    // [1] is now Gamma: the cited Evidence and the retrieved sources follow the Retrieve index, not the prompt number.
+    // [1] is now Gamma: the cited Evidence and the retrieved sources follow the retrieval index, not the prompt number.
     expect(res.ok && res.value.evidence.passages.map((p) => p.key)).toEqual(['c.md']);
     // The retrieved-sources list follows the prompt order: Gamma first.
     expect(res.ok && res.value.retrievedSources.map((t) => [t.key, t.cited])).toEqual([['c.md', true], ['a.md', false], ['b.md', false]]);
@@ -252,8 +252,8 @@ describe('ConverseGeneration: the Citation contract', () => {
   });
 });
 
-// Retrieval recall@k: the retrieved-sources list carries EVERY Retrieve result with its score, in
-// Retrieve order, with `cited` set - not only the cited subset that the Evidence carries.
+// Retrieval recall@k: the retrieved-sources list carries EVERY retrieval result with its score, in
+// retrieval order, with `cited` set - not only the cited subset that the Evidence carries.
 describe('ConverseGeneration: the retrieved-sources list for recall@k', () => {
   it('lists every retrieved key with its score and cited flag', async () => {
     const { generation } = implementation('Beta. [2]');

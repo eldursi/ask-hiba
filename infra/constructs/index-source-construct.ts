@@ -48,7 +48,7 @@ export interface IndexSourceProps {
   readonly opsTopic: ITopic;
 }
 
-// The 3 control Lambdas. Dev, 2026-12-04: the Node.js bundles used 103 to 111 MB of 128 MB.
+// The 3 control Lambdas. Measured on dev: the Node.js bundles used 103 to 111 MB of 128 MB.
 const CONTROL_MEMORY_MB = 256;
 
 export class IndexSource extends Construct {
@@ -170,7 +170,7 @@ export class IndexSource extends Construct {
     startJob.addRetry(INDEX_CAPACITY_RETRY);
     startJob.addCatch(finalise, { outputs: `{% {${carried}, "startError": $states.errorOutput.Error} %}` });
 
-    // RecordIndexJob (owner order 2026-12-02): the job id on the ownership record, only while this execution
+    // RecordIndexJob (owner decision): the job id on the ownership record, only while this execution
     // owns it. Any error but throttling ends in the email with ownership kept; the next schedule inspects.
     const recordJob = jsonataState(this, 'RecordIndexJob', {
       Type: 'Task', Resource: 'arn:aws:states:::dynamodb:updateItem',

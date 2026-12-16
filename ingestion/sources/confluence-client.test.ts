@@ -1,5 +1,4 @@
-// Twin of TestConfluenceClient (test_change_only_sync.py) and the Confluence reads of test_project_isolation.py,
-// reached through the client alone: `ConfluenceHttpSource` (ingestion/sources/confluence-client.ts) against a
+// The Confluence reads, reached through the client alone: `ConfluenceHttpSource` (ingestion/sources/confluence-client.ts) against a
 // fake Confluence Cloud REST v2 behind `fetch`.
 import { confluencePages } from '../tests/support/source-listings.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +8,7 @@ import { ConfluenceHttpSource } from './confluence-client.js';
 import type { PageSummary } from '../core/confluence-source.js';
 import { SleepRecorder, fakeFetch, jsonResponse, noWaitRetry, type FakeFetch, type Route } from '../tests/support/fake-http.js';
 
-/** Answers the 5 v2 requests and records every URL (ConfluenceApi in test_change_only_sync.py). */
+/** Answers the 5 v2 requests and records every URL. */
 function confluenceApi(overrides: Route = () => undefined as unknown as Response): FakeFetch {
   return fakeFetch(async (url, init) => {
     const custom = await overrides(url, init);

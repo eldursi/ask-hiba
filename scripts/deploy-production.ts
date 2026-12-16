@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // deploy-production.ts: the only production deploy path (DEPLOYER.md).
 // `validate` checks the config shape; `review` checks the live account, the `project` cost tag
-// and model Region check,
-// runs `cdk diff` and writes a review artifact that binds the synthesized templates (M8(c)); `deploy` runs only in GitLab CI and only for the
+// and model Region check, runs `cdk diff` and writes a review artifact that binds the synthesized
+// templates; `deploy` runs only in GitLab CI and only for the
 // revision, config hash, account, stacks and template hash that artifact names. A laptop deploys dev only.
 import { execFileSync } from 'node:child_process';
 import { GetIndexCommand, S3VectorsClient } from '@aws-sdk/client-s3vectors';
@@ -74,7 +74,7 @@ export function assertReviewed(artifact: ReviewArtifact, configSha256: string, c
   }
 }
 
-// M8(c): the review binds the synthesized CloudFormation templates. The hash covers the top-level
+// The review binds the synthesized CloudFormation templates. The hash covers the top-level
 // `*.template.json` files of the CDK output folder, in sorted name order, each as name + SHA-256 of its
 // bytes. It leaves out asset folders, `manifest.json` and `tree.json`: a template names every asset by
 // content hash, so a changed asset changes its template, and the manifest holds paths and versions
@@ -106,7 +106,7 @@ function synthesizedTemplatesSha256(config: DeploymentConfig): string {
   return templatesSha256(CDK_OUT);
 }
 
-// The cost-tag rule of `deploy-dev.sh --checks`, check 8. Without an Active
+// The cost-tag rule of `deploy-dev.sh --checks`. Without an Active
 // `project` cost-allocation tag both budgets match no spend, so the monthly stop cannot fire. AWS lists
 // the tag only after tagged resources exist, so a first deploy only warns. `status` is undefined when
 // the read failed (for example a role that may not read Billing data): that proves nothing, so it warns.
@@ -153,8 +153,8 @@ function assertCostTag(config: DeploymentConfig): void {
   console.log(`${verdict.level.toUpperCase()} ${verdict.message}`);
 }
 
-// Review path: the live grounding guardrail of an existing stack. It only warns, because a stack that
-// predates D-291 still has the old guardrail and the reviewed change is what fixes it; the deploy step
+// Review path: the live grounding guardrail of an existing stack. It only warns, because a stack
+// deployed before the Standard tier still has the old guardrail and the reviewed change is what fixes it; the deploy step
 // (assertGroundingGuardrail) is the one that fails. A first deploy has no guardrail to read yet.
 export async function reportGroundingGuardrail(config: DeploymentConfig): Promise<void> {
   if (!stackExists('RagRetrievalStack', config.region)) {
@@ -216,7 +216,7 @@ function assertModelRegion(config: DeploymentConfig): void {
 
 function runCdk(command: 'diff' | 'deploy', config: DeploymentConfig): void {
   const args = ['cdk', command, ...config.targetStacks, ...contextArguments(config)];
-  if (command === 'deploy') args.push('--require-approval', 'never'); // GitLab's protected manual job is the approval gate.
+  if (command === 'deploy') args.push('--require-approval', 'never'); // GitLab's protected manual job is the approval.
   execFileSync('pnpm', ['exec', ...args], { stdio: 'inherit' });
 }
 
@@ -225,8 +225,8 @@ function runCdk(command: 'diff' | 'deploy', config: DeploymentConfig): void {
 export function main(args: string[]): void | Promise<void> {
   const command = args[0] as Command | undefined;
   if (!command || !['validate', 'review', 'deploy'].includes(command)) usage();
-  // Refuse the thing that can be refused for free, FIRST: a gate that needs nothing must not queue
-  // behind one that needs credentials, and here a test reaches it without a config or AWS session.
+  // Refuse first what needs nothing: this check must not queue behind one that needs credentials,
+  // and a test reaches it without a config or AWS session.
   if (command === 'deploy' && process.env.GITLAB_CI !== 'true') {
     throw new Error('production deploy is GitLab CI only');
   }
@@ -260,15 +260,15 @@ export function main(args: string[]): void | Promise<void> {
   return deployAndReadBack(config);
 }
 
-// CloudFormation cannot see the grounding tier (D-291): prove after the deploy that Bedrock kept it.
+// CloudFormation cannot see the grounding tier (D-291): check after the deploy that Bedrock kept it.
 export async function deployAndReadBack(config: DeploymentConfig): Promise<void> {
   runCdk('deploy', config);
   await assertGroundingGuardrail(config.region, config.context.groundingThreshold);
 }
 
 // Run only when this file IS the entry point, so a test can import it without running a deploy.
-// `pnpm run deploy:*` passes the script path as argv[1], so comparing the resolved file URL keeps
-// every existing invocation working; a test importing the module matches nothing and runs nothing.
+// `pnpm run deploy:*` passes the script path as argv[1], so comparing the resolved file URL works
+// for each invocation; a test importing the module matches nothing and runs nothing.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   // Print only the refusal message: each refusal is a safety property and says what to do, and a
   // stack trace hides that line. main() still THROWS (or rejects), which is what the tests assert against.

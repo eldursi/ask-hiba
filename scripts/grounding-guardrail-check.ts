@@ -1,6 +1,6 @@
 // Post-deploy read-back of the grounding guardrail (D-291). The guardrail is made by an
 // AwsCustomResource on the Standard tier, and CloudFormation cannot see the tier. So the deploy script
-// reads the PUBLISHED version the query Lambda calls and checks it. The AWS CLI 2.36 hides the `tier`
+// reads the published version the query Lambda calls and checks it. The AWS CLI 2.36 hides the `tier`
 // field of get-guardrail, so the read uses the SDK.
 import { execFileSync } from 'node:child_process';
 import { BedrockClient, GetGuardrailCommand, type GetGuardrailCommandOutput } from '@aws-sdk/client-bedrock';

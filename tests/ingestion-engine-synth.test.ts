@@ -1,4 +1,4 @@
-// Both importers run the shared ingestion engine, deployed once per source. The function
+// Both importers run the shared importer code, deployed once per source. The function
 // logical ids are pinned on purpose: a changed id replaces the function and its log group. Each
 // importer has its own role with only its own prefixes, secret and lock key, and its own alarm.
 import { describe, it, expect } from 'vitest';
@@ -36,7 +36,7 @@ const IMPORTERS = [
   },
 ] as const;
 
-describe('shared ingestion engine: one deployment per source', () => {
+describe('shared importer code: one deployment per source', () => {
   for (const e of IMPORTERS) {
     describe(e.source, () => {
       const fn = resources[e.fn];
@@ -46,7 +46,7 @@ describe('shared ingestion engine: one deployment per source', () => {
         expect(fn?.Type).toBe('AWS::Lambda::Function');
         expect(fn?.Properties.Runtime).toBe('nodejs24.x'); // ADR-0025
         expect(fn?.Properties.Handler).toBe('index.handler'); // the bundled entry file exports `handler`
-        expect(fn?.Properties.Timeout).toBe(900); // D-96: the Lambda maximum, 15 minutes
+        expect(fn?.Properties.Timeout).toBe(900); // the Lambda maximum, 15 minutes
         const vars = (fn?.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
         expect(vars.SOURCE_NAME).toBe(e.source);
       });
@@ -89,7 +89,7 @@ describe('shared ingestion engine: one deployment per source', () => {
     expect(JSON.stringify(buckets[0]!.Properties.BucketEncryption)).not.toContain('aws:kms');
   });
 
-  it('no importer writes a DynamoDB item: the exact index is retired (D-268)', () => {
+  it('no importer writes a DynamoDB item: no exact index exists (D-268)', () => {
     for (const { fn } of IMPORTERS) {
       const policy = JSON.stringify(policyOf(fn)!.Properties);
       expect(policy).not.toContain('ExactIndexTable');

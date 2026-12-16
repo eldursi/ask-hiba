@@ -1,4 +1,4 @@
-// Twin of test_allowlist.py: the GitLab project list and the Confluence space list live in a JSON file
+// The GitLab project list and the Confluence space list live in a JSON file
 // bundled in the deployment package, not in a Lambda env var (the env vars are capped at 4 KB in total). The
 // loader is the trust boundary: a missing, empty or malformed file stops the Lambda at cold start, so a bad
 // file can never turn into "index everything" (ADR-0010).
@@ -87,7 +87,7 @@ describe('load allowlist', () => {
     expect(() => bundleDir({})).toThrow('missing required env var: LAMBDA_TASK_ROOT');
   });
 
-  // Added: only a missing file is "missing"; any other read error is not hidden behind that message.
+  // Only a missing file is "missing"; any other read error is not hidden behind that message.
   it('a directory in place of the file is not reported as missing', () => {
     mkdirSync(join(dir, 'allowed-projects.json'));
     expect(load).toThrow(/EISDIR|illegal operation/);

@@ -1,4 +1,4 @@
-// Twin of test_source_lock.py. Exclusive source ownership: the conditional release. Without
+// Exclusive source ownership: the conditional release. Without
 // ownership, an older import could finish last and overwrite newer documents. Acquisition and handoff
 // are tested in scheduled-ownership.test.ts; this file tests the release, which every writer sends with
 // the contract's `release` condition.
@@ -55,7 +55,7 @@ describe('release', () => {
 });
 
 describe('holder', () => {
-  // Added: holder and lastSnapshot read strongly consistent.
+  // Holder and lastSnapshot read strongly consistent.
   it('holder and last snapshot read the current items', async () => {
     const table = new FakeControlTable();
     const lock = lockOf(table);
@@ -68,7 +68,7 @@ describe('holder', () => {
     expect(table.gets.every((g) => g.consistent)).toBe(true);
   });
 
-  // Added: a snapshot that is not a string reads as "never synced".
+  // A snapshot that is not a string reads as "never synced".
   it('a last snapshot that is not text reads as empty', async () => {
     const table = new FakeControlTable();
     table.items.set('source#gitlab', { pk: 'source#gitlab', snapshotCapturedAt: 7 });

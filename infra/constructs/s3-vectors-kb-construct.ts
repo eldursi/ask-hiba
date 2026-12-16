@@ -1,10 +1,9 @@
 // S3VectorsKbConstruct: the production retrieval index - a classic `VECTOR` Bedrock
-// Knowledge Base stored on S3 Vectors, fully native CloudFormation (no custom-resource Lambda; the
-// legacy custom-resource KB was deleted). One data source per indexed prefix.
+// Knowledge Base stored on S3 Vectors, fully native CloudFormation (no custom-resource Lambda). One data source per indexed prefix.
 // Cannot change in place: chunking, the index dimension and metric, and nonFilterableMetadataKeys;
 // changing any replaces the data source or index. Metadata budget: a KB on S3 Vectors caps custom
 // metadata at 1 KB and 35 keys per vector, not the raw S3 Vectors limits.
-// Live create lifecycle and chunking option set proven (live dev, 2026-12-03: KB rag-s3v-kb ACTIVE, VECTOR on
+// Live create lifecycle and chunking option set proven (measured on dev: KB rag-s3v-kb ACTIVE, VECTOR on
 // S3_VECTORS; data sources rag-s3v-kb-s3-gitlab-sem and rag-s3v-kb-s3-confluence-sem AVAILABLE, SEMANTIC 512/1/95).
 import { RemovalPolicy, Stack, Duration } from 'aws-cdk-lib';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
@@ -27,7 +26,7 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constant
 // cannot share an index. The index dimension stays 1024 (Titan V2's default output dimension;
 // float32 is the only S3 Vectors type), so a replacement model must also output 1024 dimensions.
 
-// Non-filterable metadata keys. LIVE-CORRECTED at the first dev deploy (2026-07-28):
+// Non-filterable metadata keys. Measured on the first dev deploy:
 // S3 Vectors caps *filterable* metadata at 2048 bytes PER VECTOR, and the Bedrock KB
 // itself writes two large free-text keys into every vector's metadata - `AMAZON_BEDROCK_TEXT`
 // (the chunk body, ~1.3-3 KB) and `AMAZON_BEDROCK_METADATA` (source attribution, ~0.5 KB). If
@@ -74,7 +73,7 @@ export class S3VectorsKbConstruct extends Construct {
     // Vector bucket + index. NOTE: a vector bucket only deletes when EMPTY - dev teardown after a
     // real ingestion needs an empty-first step. AWS docs: "All vector indexes in the vector bucket must be
     // deleted before the vector bucket can be deleted" (DeleteVectorBucket,
-    // https://docs.aws.amazon.com/aws-sdk-php/v3/api/api-s3vectors-2025-07-15.html, read 2026-12-03). CloudFormation
+    // https://docs.aws.amazon.com/aws-sdk-php/v3/api/api-s3vectors-2025-07-15.html). CloudFormation
     // deletes the index first, because it depends on the bucket. The dev teardown proved this live.
     const vectorBucket = new CfnVectorBucket(this, 'VectorBucket');
     vectorBucket.applyRemovalPolicy(props.removalPolicy);
@@ -97,7 +96,7 @@ export class S3VectorsKbConstruct extends Construct {
     // backfilled in place.
     // Why a custom resource and not the native property: the CloudFormation update handler for
     // `MetadataConfiguration.TextSearchConfigurations` fails in eu-west-1 with "The security token
-    // included in the request is invalid" (403), even under an admin role (dev, 2026-11-26, twice;
+    // included in the request is invalid" (403), even under an admin role (measured on dev, twice;
     // its GetIndex calls succeed, the update call never reaches CloudTrail). AWS documents only the
     // SDK, CLI and console for an existing index, so this calls that documented API. Rule 12 bans a
     // custom resource for a KB only; this is index configuration. Move it back to the native property
@@ -116,7 +115,7 @@ export class S3VectorsKbConstruct extends Construct {
       policy: AwsCustomResourcePolicy.fromStatements([
         new PolicyStatement({ actions: ['s3vectors:UpdateMetadataConfiguration'], resources: [index.attrIndexArn] }),
       ]),
-      // `textSearchConfigurations` shipped on 2026-11-16: the Lambda runtime's bundled SDK may not
+      // `textSearchConfigurations` is a recent field: the Lambda runtime's bundled SDK may not
       // know the field and would drop it, so the custom resource installs the latest SDK.
       installLatestAwsSdk: true,
       logGroup: opsLogGroup(this, 'TextSearchConfigLogs'),
@@ -128,9 +127,9 @@ export class S3VectorsKbConstruct extends Construct {
     this.embeddingModelArn = embeddingModelArn;
 
     // KB service role. Bedrock assumes it to read the corpus, call the embedding model, and
-    // read/write the vector index. LEAST-PRIVILEGE tightened from `s3vectors:*` to the explicit
-    // CRUD+query set the KB actually uses (ingestion writes, retrieval queries), still scoped to OUR
-    // bucket + index resources only. Verified 2026-07-28: ingestion 10/10 + retrieval succeed under
+    // read/write the vector index. Least privilege: the explicit
+    // CRUD+query set the KB uses, not `s3vectors:*` (ingestion writes, retrieval queries), still scoped to OUR
+    // bucket + index resources only. Measured on dev: ingestion 10/10 + retrieval succeed under
     // this set. If a future KB feature needs another `s3vectors:` action it will AccessDenied - add it.
     const role = new Role(this, 'KbRole', {
       assumedBy: new ServicePrincipal('bedrock.amazonaws.com', {

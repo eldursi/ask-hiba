@@ -70,7 +70,7 @@ const QUERY_DEADLINE_AUDIT_RESERVE_MS = 4_000;
 
 interface BrowserRequestPolicy {
   // Origins allowed to call this API from a browser. An empty list disables direct browser access
-  // and keeps originless server-to-server calls, including the Backstage backend proxy. It only
+  // and keeps originless server-to-server calls, including the Backstage backend plugin. It only
   // stops untrusted browser pages from starting paid work; it is not access control.
   readonly trustedOrigins: readonly string[];
 }
@@ -106,7 +106,7 @@ interface EdgeRejection {
 // the org-wide cap), then the browser origin, then the content type, then the body parse.
 // CORS only stops an untrusted page from reading a response, not from starting paid work, so a
 // browser Origin is rejected before routing. A request without Origin is kept for the Backstage
-// server-side proxy and other non-browser callers.
+// backend plugin and other non-browser callers.
 async function apiEntryChecks(
   event: ApiGatewayProxyEvent,
   browserPolicy: BrowserRequestPolicy,
@@ -147,7 +147,7 @@ export function makeApiGatewayHandler(
       return json(status, { error, kind }, origin, browserPolicy);
     }
 
-    // The session id is carried, not checked: its format is the generation engine's, and a value it
+    // The session id is carried, not checked: its format is the Conversation's (`SESSION_ID`), and a value it
     // cannot continue starts a new session, never a 4xx. In secret-header mode the session is bound
     // to the caller (`session-binding.ts`).
     const sessionId = header(event, SESSION_HEADER)?.trim();

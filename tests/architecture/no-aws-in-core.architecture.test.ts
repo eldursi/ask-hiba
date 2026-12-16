@@ -65,7 +65,7 @@ it('the forbidden patterns match every AWS import form', () => {
   }
 });
 
-// Third rule (D-251): infra and the operator scripts take only types from src/. A value
+// Third rule: infra and the operator scripts take only types from src/. A value
 // both sides share (a header name, a storage key, a runtime fact) lives in contracts/, so synth never
 // loads Lambda code. Path strings such as a construct's ENTRY are not imports and stay allowed.
 const IMPORT_CLAUSE = /(?:import|export)\s+([^;]*?)\s+from\s+['"]([^'"]+)['"]/g;

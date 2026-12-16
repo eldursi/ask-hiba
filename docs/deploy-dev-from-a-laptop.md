@@ -239,7 +239,7 @@ PASS  grounded /query returns 200 - status=200
 PASS  grounded answer is NOT refused - refused=false
 PASS  grounded answer has >=1 citation - citations=1
 PASS  response v2 envelope present (latencyMs/traceId) - latencyMs=4547 traceId=<id>
-PASS  out-of-corpus /query is honestly refused - refused=true status=200
+PASS  out-of-corpus /query is refused - refused=true status=200
 PASS  empty text -> 400 - status=400
 PASS  POST /feedback accepts a verdict (200) - status=200
 Guarded attempts consumed by this run: 2 (org-wide daily cap defaults to 40)

@@ -1,5 +1,5 @@
-// Twin of test_accept_index_request.py. The acceptance Lambda: the indexing request's validation and ownership
-// boundary, and ImportSource's scheduled acquisition (D-265 reuses this Lambda for both). Added: the handler
+// The acceptance Lambda: the indexing request's validation and ownership
+// boundary, and ImportSource's scheduled acquisition (D-265 reuses this Lambda for both), the handler
 // body over fakes (env, wiring, a throttled AWS call is a named error) and the SDK error mapping.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
@@ -53,13 +53,13 @@ describe('index request', () => {
       { ...REQUEST, source: '' }, { ...REQUEST, importId: 7 }, { ...REQUEST, importId: 'x'.repeat(81) },
       { ...REQUEST, importComplete: 'true' }, { ...REQUEST, partial: 0 },
       { ...REQUEST, snapshotCapturedAt: '2026-11-19T03:00:04.123Z' }, { ...REQUEST, snapshotCapturedAt: 'yesterday' },
-      // Added: the 5-key check counts keys, so a swapped key (5 keys, 1 wrong) and a non-object are refused too.
+      // The 5-key check counts keys, so a swapped key (5 keys, 1 wrong) and a non-object are refused too.
       { ...withoutPartial, other: false }, 'a string', 7, { ...REQUEST, snapshotCapturedAt: 5 },
     ];
     for (const request of bad) expect(() => parseIndexRequest(request), JSON.stringify(request)).toThrow(RequestRejected);
   });
 
-  // Added (mutation: the 5-key request check): each key alone, and the 80-character limit exactly.
+  // Each key alone, and the 80-character limit exactly.
   it('a request needs each of the 5 keys and an importId of 80 characters passes', () => {
     for (const key of REQUEST_KEYS) {
       const { [key]: _removed, ...rest } = REQUEST;
@@ -99,7 +99,7 @@ describe('accept', () => {
     expect(table.get('lock#gitlab')).toEqual(before);
   });
 
-  // Added: a source name that is a property of every object is not a configured source.
+  // A source name that is a property of every object is not a configured source.
   it('a source named like an object property is not configured', async () => {
     const table = new FakeControlTable();
     for (const source of ['toString', '__proto__', 'constructor']) {
@@ -111,7 +111,7 @@ describe('accept', () => {
     expect(table.items.size).toBe(0);
   });
 
-  // Added: the error names Step Functions sees.
+  // The error names Step Functions sees.
   it('the error names are explicit', async () => {
     const table = new FakeControlTable();
     await imported(table, 'newer');
@@ -179,7 +179,7 @@ describe('inspections', () => {
     }
     client = new FakeBedrock([['COMPLETE'], ['FAILED', 'STOPPED']]);
     expect(await bedrockHasActiveJob(client, 'KB1', 'DS1')).toBe(false);
-    // Only the active jobs are requested (the filter's values are OR-ed; checked live 2026-12-02), and every
+    // Only the active jobs are requested (the filter's values are OR-ed; checked live on dev), and every
     // page is read: 2 calls with the same request.
     const request = { knowledgeBaseId: 'KB1', dataSourceId: 'DS1', filters: [{ attribute: 'STATUS', operator: 'EQ', values: ACTIVE }] };
     expect(client.calls).toEqual([{ op: 'list', input: request }, { op: 'list', input: request }]);
@@ -223,7 +223,7 @@ describe('inspections', () => {
   it('a coding error is not a failed inspection', async () => {
     await expect(bedrockHasActiveJob(new FakeBedrock([new TypeError("Cannot read properties of undefined (reading 'ingestionJobSummaries')")]), 'KB1', 'DS1'))
       .rejects.toThrow(TypeError);
-    // Added: an answer without the job list is not "no active job".
+    // An answer without the job list is not "no active job".
     const broken = { send: async () => ({ $metadata: {} }) };
     await expect(bedrockHasActiveJob(broken, 'KB1', 'DS1')).rejects.toThrow(TypeError);
   });
@@ -242,12 +242,12 @@ describe('inspections', () => {
     for (const error of [bedrockError('AccessDeniedException'), throttled, Object.assign(new Error('read timeout'), { name: 'TimeoutError' })]) {
       await expect(executionStatus(new FakeSfn(() => error), 'arn:1'), error.name).rejects.toThrow(InspectionFailed);
     }
-    // Added: a coding error is not a failed inspection here either.
+    // A coding error is not a failed inspection here either.
     await expect(executionStatus(new FakeSfn(() => new TypeError('x')), 'arn:1')).rejects.toThrow(TypeError);
   });
 });
 
-// Added: the handler body. A transient AWS error is 1 named error, TransientAwsError, which
+// The handler body. A transient AWS error is 1 named error, TransientAwsError, which
 // CONTROL_RETRY retries; Step Functions matches the error NAME.
 const ENV = {
   DATA_SOURCES: JSON.stringify(DATA_SOURCES), SYSTEM_STATE_TABLE_NAME: 'control', KNOWLEDGE_BASE_ID: 'KB1',

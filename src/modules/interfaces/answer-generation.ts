@@ -1,4 +1,4 @@
-// AnswerGeneration: the AWS-free interface every answer-generation engine sits behind.
+// AnswerGeneration: the AWS-free interface every answer generation sits behind.
 import type { Result } from '../../core/result/result.js';
 import type { Draft, Question } from '../../core/entities/entities.js';
 import type { GenerationError, RetrievalError } from '../../core/errors/errors.js';
@@ -16,10 +16,10 @@ import type { Turn } from './conversation-store.js';
 //     nothing citable. Implementations must drop the text; the Answer policy then refuses on empty text.
 //   - Neither an answer nor any passages -> err('generation/backend-unavailable'). A response that
 //     carries nothing at all is malformed, and that is a backend failure.
-// The difference is a 502 ("we are broken") against an honest refusal ("we found nothing to stand
+// The difference is a 502 ("we are broken") against a Refusal ("we found nothing to stand
 // behind").
 //
-// Retrieved-sources list: one entry per retrieved source the engine exposes, with `cited` set. Scores are
+// Retrieved-sources list: one entry per retrieved source the generation exposes, with `cited` set. Scores are
 // optional: the retrievers return every result with its score; the fake carries none.
 //
 // `history`: the earlier answered turns of the Conversation, oldest first (empty for a first question).

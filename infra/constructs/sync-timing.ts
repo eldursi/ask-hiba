@@ -123,7 +123,7 @@ export const SOURCE_IMPORT_DEFAULTS: Readonly<Record<SyncSource, SourceImportSet
 };
 /**
  * Source requests per document in a healthy step, at worst. GitLab: `readFile` plus `commitDate` (the commit read
- * for `modified_at`, D-282). The commit cache is per Lambda call (`GitLabScopeAdapter`), so files of
+ * for `modified_at`). The commit cache is per Lambda call (`GitLabScopeAdapter`), so files of
  * 1 commit share 1 read only inside 1 call. Confluence: `readPage` (confluence-client.ts).
  */
 export const IMPORT_REQUESTS_PER_DOCUMENT: Readonly<Record<SyncSource, number>> = { gitlab: 2, confluence: 1 };

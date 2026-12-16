@@ -453,7 +453,7 @@ describe('failures of the plugin itself use contract kinds', () => {
   });
 });
 
-// The API's secret-header mode: the plugin is the trusted proxy, so it sends the
+// The API's secret-header mode: the plugin is the trusted caller, so it sends the
 // secret from `rag.sharedSecret` (a Backstage secret) on every call, and never logs it.
 describe('rag.sharedSecret', () => {
   const SECRET = 'shared-secret-from-app-config';

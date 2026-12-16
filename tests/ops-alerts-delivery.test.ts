@@ -1,4 +1,4 @@
-// Alarm email delivery (dev, 2026-12-04). The OpsAlerts topic has its own policy (the budgets and
+// Alarm email delivery (measured on dev). The OpsAlerts topic has its own policy (the budgets and
 // costalerts statements of the cost controls replace the SNS default policy), so CloudWatch alarms may publish
 // only when that policy names them. Dev showed every alarm action failing with "CloudWatch Alarms is not
 // authorized to perform: SNS:Publish". AWS: https://repost.aws/knowledge-center/cloudwatch-configure-alarm-sns

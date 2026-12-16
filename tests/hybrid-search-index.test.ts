@@ -25,7 +25,7 @@ describe('the vector index for hybrid search', () => {
     expect(text).toContain('"textSearchConfigurations":[{"metadataKey":"AMAZON_BEDROCK_TEXT"}]');
     expect(text).toContain('IndexArn');
     expect(text).not.toContain('"language"');
-    // The field is 10 days old: the Lambda runtime's bundled SDK may drop it, so the latest SDK is installed.
+    // The field is recent: the Lambda runtime's bundled SDK may drop it, so the latest SDK is installed.
     expect((calls[0]!.Properties as { InstallLatestAwsSdk?: unknown }).InstallLatestAwsSdk).toBe(true);
   });
 

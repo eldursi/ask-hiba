@@ -231,7 +231,7 @@ export class DynamoSourceLock {
       if (reasons[0]?.Code === 'ConditionalCheckFailed') {
         throw new CommitSuperseded(`a newer ${source} import is already the last complete sync`, { cause: error });
       }
-      // A retry is only ours while no other run holds the lock (review 2026-11-18): a delayed retry after a new
+      // A retry is only ours while no other run holds the lock: a delayed retry after a new
       // run acquired it must not report the old commit as fresh.
       const lock = (await this.get(`${LOCK_PK_PREFIX}${source}`)) as Record<string, unknown> | undefined;
       const current = (await this.get(item.pk)) as LastCompleteSyncItem | undefined;
@@ -251,7 +251,7 @@ export class DynamoSourceLock {
   }
 
   /**
-   * The Last complete sync's `snapshotCapturedAt`, or "" before the first commit. The engine records it as the
+   * The Last complete sync's `snapshotCapturedAt`, or "" before the first commit. The scope run records it as the
    * last good sync of a project that goes unreadable.
    */
   async lastSnapshot(source: string): Promise<string> {

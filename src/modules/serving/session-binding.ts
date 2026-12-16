@@ -4,7 +4,7 @@
 // can call the API. The plugin sets `x-rag-user` from the signed-in Backstage user. So in that mode
 // the edge can trust `x-rag-user` and builds a SessionBinding from it and the shared secret.
 //
-// The caller then never sees Bedrock's raw session id. It gets a signed token: the id plus an HMAC
+// The caller then never sees the raw session id. It gets a signed token: the id plus an HMAC
 // (a keyed hash only the holder of the key can compute) over the owner and the id. A token signed for
 // another owner, a tampered token, a raw id, or a token signed under a replaced secret does not open.
 // The turn then starts a new session (the answer continues without it); the audit record counts it.
@@ -21,7 +21,7 @@ export interface SessionBinding {
   readonly secret: string;
 }
 
-// '~' is outside Bedrock's session id alphabet (`[0-9a-zA-Z._:-]`), so the split is unambiguous.
+// '~' is outside the session id alphabet (`[0-9a-zA-Z._:-]`), so the split is unambiguous.
 const SEPARATOR = '~';
 const KEY_LABEL = 'rag-session-binding-v1';
 
@@ -36,7 +36,7 @@ export function signSession(sessionId: string, binding: SessionBinding): string 
   return `${sessionId}${SEPARATOR}${seal(sessionId, binding)}`;
 }
 
-// The Bedrock session id inside a token signed for this owner under this secret; otherwise undefined.
+// The session id inside a token signed for this owner under this secret; otherwise undefined.
 export function openSession(token: string, binding: SessionBinding): string | undefined {
   const at = token.lastIndexOf(SEPARATOR);
   if (at <= 0) return undefined;
@@ -46,9 +46,9 @@ export function openSession(token: string, binding: SessionBinding): string | un
   return given.length === expected.length && timingSafeEqual(given, expected) ? sessionId : undefined;
 }
 
-// The audit value for a session: the lowercase hex SHA-256 of Bedrock's id. It groups the turns of
-// one conversation, and it cannot be sent back to continue it. Unkeyed on purpose: the engine
-// creates the id, so it is not a guessable value, and an Owner can hash an id a user reports.
+// The audit value for a session: the lowercase hex SHA-256 of the session id. It groups the turns of
+// one conversation, and it cannot be sent back to continue it. Unkeyed on purpose: the Conversation
+// mints the id as a random UUID, so it is not a guessable value, and an Owner can hash an id a user reports.
 export function sessionHash(sessionId: string): string {
   return createHash('sha256').update(sessionId, 'utf8').digest('hex');
 }

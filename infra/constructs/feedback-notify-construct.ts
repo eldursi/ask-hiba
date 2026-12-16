@@ -12,8 +12,8 @@ import { opsLogGroup } from './log-retention.js';
 import { opsAlarm } from './ops-alarm.js';
 
 // The email body: data only. A missing optional field (category, comment) becomes "".
-// The Pipes docs page contradicts itself on escaping a `<$.path>` value inside JSON. Live check
-// 2026-12-03: a comment with quotes, a backslash and a newline arrived as valid, escaped JSON.
+// The Pipes docs page contradicts itself on escaping a `<$.path>` value inside JSON. Measured on dev:
+// a comment with quotes, a backslash and a newline arrived as valid, escaped JSON.
 export const FEEDBACK_EMAIL_TEMPLATE = '{"report": "thumbs-down", "traceId": <$.dynamodb.NewImage.pk.S>, '
   + '"timestamp": <$.dynamodb.NewImage.timestamp.S>, "category": <$.dynamodb.NewImage.category.S>, '
   + '"comment": <$.dynamodb.NewImage.comment.S>}';

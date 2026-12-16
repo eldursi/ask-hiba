@@ -26,13 +26,10 @@ let guardedAttempts = 0;
 // A question the seed corpus can answer, and one it cannot. The defaults match sample-corpus/
 // (runbooks/incident-response.md), so they stay meaningful in dev as the corpus evolves.
 //
-// OVERRIDE THEM FOR A REAL DEPLOYMENT. The seed corpus is dev-only by construction: `seedSampleCorpus`
-// requires BOTH a DESTROY removal policy AND zero configured projects, and production has neither -
-// so a production deploy never contains incident-response.md. Left hard-coded, the first production
-// quick check run reports three FAILures (200 / not-refused / citations) for a question the real corpus was
-// never asked to answer. That was the one "the system is working and telling you something" case this
-// script did not name, which is exactly the misdirected-debugging hour the diagnose() table exists to
-// prevent.
+// Override them for a real deployment. The seed corpus is dev-only: `seedSampleCorpus` requires a
+// DESTROY removal policy and no configured projects, and production has neither, so a production
+// deploy never contains incident-response.md. With the defaults, a production quick check reports 3
+// failures (200, not refused, citations) for a question the real corpus cannot answer.
 const GROUNDED_Q = process.env.RAG_QUICK_CHECK_GROUNDED_Q?.trim() || 'What is the incident response process and who owns it?';
 const OUT_OF_CORPUS_Q = process.env.RAG_QUICK_CHECK_OUT_OF_CORPUS_Q?.trim() || 'What is the capital of France?';
 
@@ -67,8 +64,8 @@ async function post(text, charged = true) {
   return { status: res.status, body };
 }
 
-// Some non-200s mean "the system is working and telling you something", not "the deploy is
-// broken". Saying which is the whole value of a quick check you run while tired.
+// Some non-200s mean the system works and reports a condition (access mode, rate limit, Spend stop),
+// not that the deploy is broken. The output says which.
 function diagnose({ status, body }) {
   const text = diagnoseStatus(status, body?.kind);
   return [403, 429, 503].includes(status) ? `${text} - not a deploy failure` : text;
@@ -80,13 +77,12 @@ function diagnose({ status, body }) {
 console.log(`Grounded question:      ${GROUNDED_Q}`);
 console.log(`Out-of-corpus question: ${OUT_OF_CORPUS_Q}\n`);
 
-// 1. Grounded question -> cited answer, not refused, with the response v2 envelope.
+// 1. Grounded question -> cited answer, not refused, with the latency and trace id fields.
 const grounded = await post(GROUNDED_Q);
 check('grounded /query returns 200', grounded.status === 200,
   `status=${grounded.status}${grounded.transportError ? ` - ${grounded.transportError}` : ''}${diagnose(grounded) ? ` - ${diagnose(grounded)}` : ''}`);
-// A refusal here is the system WORKING: it reached the model, applied the grounding gate and
-// declined. That is a corpus mismatch, not a broken deployment, and saying so is the difference
-// between changing one environment variable and redeploying in search of a fault that isn't there.
+// A Refusal here means the system reached the model, ran Grounding and declined. That is a corpus
+// mismatch, not a broken deployment: set another question instead of redeploying.
 const answeredAndRefused = grounded.status === 200 && grounded.body.refused === true;
 check('grounded answer is NOT refused', grounded.body.refused === false,
   `refused=${grounded.body.refused}${answeredAndRefused
@@ -99,16 +95,16 @@ check('response v2 envelope present (latencyMs/traceId)',
   typeof grounded.body.latencyMs === 'number' && typeof grounded.body.traceId === 'string',
   `latencyMs=${grounded.body.latencyMs} traceId=${grounded.body.traceId}`);
 
-// 2. Out-of-corpus question -> honest refusal (graceful refusal, not a wrong answer).
+// 2. Out-of-corpus question -> Refusal, not a wrong answer.
 const refused = await post(OUT_OF_CORPUS_Q);
-check('out-of-corpus /query is honestly refused', refused.body.refused === true,
+check('out-of-corpus /query is refused', refused.body.refused === true,
   `refused=${refused.body.refused} status=${refused.status}${diagnose(refused) ? ` - ${diagnose(refused)}` : ''}`);
 
 // 3. Empty text -> 400. The query Lambda rejects it at the edge, before the cost guard.
 const emptyText = await post(' ', false);
 check('empty text -> 400', emptyText.status === 400, `status=${emptyText.status}${diagnose(emptyText) ? ` - ${diagnose(emptyText)}` : ''}`);
 
-// 4. Feedback capture: a verdict on the grounded answer's traceId is accepted (eval harvesting).
+// 4. Feedback capture: a verdict on the grounded answer's traceId is accepted.
 if (typeof grounded.body.traceId === 'string') {
   let fb;
   try {

@@ -21,7 +21,7 @@ export function stableJson(value: unknown): string {
   return text;
 }
 
-/** sha256 hex of the UTF-8 bytes: the I1 write gate for bodies and metadata files. */
+/** sha256 hex of the UTF-8 bytes: the write gate for bodies and metadata files. */
 export function contentSha(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }

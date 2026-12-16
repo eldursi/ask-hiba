@@ -49,7 +49,7 @@ const finalisePayload = (r: { calls: TaskCall[] }) => (input(r, 'FinaliseResult'
 const failWith = (state: string, error: string): Answer => (c) => { if (c.state === state) throw new TaskFailure(error); return undefined; };
 
 describe('IndexSource control Lambdas', () => {
-  // Dev, 2026-12-04: the Node.js bundles used 103 to 111 MB of 128 MB (over the 80 % limit).
+  // Measured on dev: the Node.js bundles used 103 to 111 MB of 128 MB (over the 80 % limit).
   it('runs the 3 control Lambdas at 256 MB', () => {
     const fns = template.findResources('AWS::Lambda::Function', { Properties: { Runtime: 'nodejs24.x' } });
     expect(Object.keys(fns)).toHaveLength(3);
@@ -58,7 +58,7 @@ describe('IndexSource control Lambdas', () => {
 });
 
 describe('IndexSource (D-265)', () => {
-  // 9 approved states + RecordIndexJob (owner order, 2026-12-02). `Done` stays: Finished? is a Choice, which
+  // 9 approved states + RecordIndexJob (owner decision). `Done` stays: Finished? is a Choice, which
   // cannot end an execution, and FinaliseResult cannot end it either, or failure outcomes would send no email.
   it('has the 10 states: the 9 approved and RecordIndexJob', () => {
     expect(Object.keys(DEF.States).sort()).toEqual([
@@ -82,7 +82,7 @@ describe('IndexSource (D-265)', () => {
     });
   });
 
-  // Owner order 2026-12-02: the job id is saved on the ownership record right after the start, so a later
+  // Owner decision: the job id is saved on the ownership record right after the start, so a later
   // schedule reads that job's status (GetIngestionJob) instead of listing the data source's jobs.
   it('RecordIndexJob writes the job id to the ownership record, only while this execution owns it', () => {
     const args = input(run(), 'RecordIndexJob');
@@ -125,7 +125,7 @@ describe('IndexSource (D-265)', () => {
     expect(token).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  // Plan section 4: the commit establishes the result; a lost metric is a monitoring failure only.
+  // The commit establishes the result; a lost metric is a monitoring failure only.
   it('metric failure after commit: Done, no email, finalised once', () => {
     const r = run(aws(undefined, 0, { status: 'indexed', freshnessUpdated: true, metricPublished: false }));
     expect(r).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
@@ -140,7 +140,7 @@ describe('IndexSource (D-265)', () => {
     expect(run(aws(undefined, 0, finalised))).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
   });
 
-  // Plan section 2: FinaliseResult releases or retains; the workflow emails every failure outcome.
+  // FinaliseResult releases or retains; the workflow emails every failure outcome.
   describe('definitive failures and uncertain results all go through FinaliseResult', () => {
     it.each(['FAILED', 'STOPPED'])('a %s job: finalise with the job, released, 1 email, Failed', (status) => {
       const job = { IngestionJobId: 'job-1', Status: status };
@@ -175,7 +175,7 @@ describe('IndexSource (D-265)', () => {
       expect(states(later)).not.toContain('Notify');
     });
 
-    // Plan section 3: an uncertain start is never repeated; ownership stays for the next scheduled inspection.
+    // An uncertain start is never repeated; ownership stays for the next scheduled inspection.
     it('an uncertain start (timeout, 5xx): 1 start, finalise with startError, retained, 1 email, no further Bedrock call', () => {
       for (const error of ['States.Timeout', 'BedrockAgent.InternalServerException']) {
         const r = run(aws(failWith('StartIngestionJob', error), 0, { status: 'retained', reason: 'uncertainStart', freshnessUpdated: false }));
@@ -198,7 +198,7 @@ describe('IndexSource (D-265)', () => {
     });
   });
 
-  // Plan section 5: a transient GetIngestionJob error is retried by the next 60 s poll, never at once.
+  // A transient GetIngestionJob error is retried by the next 60 s poll, never at once.
   it('a transient read error: no immediate retry; the next poll reads again; no email', () => {
     for (const error of TRANSIENT_INDEX_READ_ERRORS) {
       let errors = 3;

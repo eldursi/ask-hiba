@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { REPO, walkFiles } from './repo.js';
 
-/** Dated records of what was true; excluded by path so their history stays as written. */
+/** Dated records; excluded by path so their text stays as written. */
 const HISTORICAL = [
   'docs/decision-log.md',
   'docs/adr/',

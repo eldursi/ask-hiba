@@ -104,7 +104,7 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
       const key = keyOf(pageId);
       const v = pageToken(version, labelled.has(pageId), title);
       const held = state.heldBack[key];
-      // A held-back page listed at another token than the held-back one is read again, even at its stored token (D-286).
+      // A held-back page listed at another token than the held-back one is read again, even at its stored token.
       if (state.docs[key]?.v !== v || refetch.has(key) || held?.reason === 'unread-3-runs' || (held !== undefined && held.v !== v)) {
         refs.set(key, { key, pageId, title, v });
       }

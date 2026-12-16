@@ -1,5 +1,5 @@
-// The source credentials in Secrets Manager (twin of the secret reading tests of test_gitlab_client.py and
-// test_confluence_client.py: the secret format is the importer's, the HTTP use of it is part B's).
+// The source credentials in Secrets Manager (the secret format is the importer's; the HTTP use
+// of it is tested with the source clients).
 import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { describe, expect, it } from 'vitest';
 import { readConfluenceCredentials, readGitLabToken, type SecretsSender } from './secrets.js';

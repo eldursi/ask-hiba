@@ -86,7 +86,7 @@ describe('AnswerGeneration: the implementation and the fake return the same Draf
       });
 
       // An answer with nothing to cite is not a backend failure: the service worked and found
-      // nothing citable, and an uncited answer must not ship, so it becomes a graceful refusal downstream.
+      // nothing citable, and an uncited answer must not ship, so it becomes a Refusal downstream.
       it('an answer with ZERO references is a refusal-eligible Draft, not an error', async () => {
         const res = await implementation.answerWithoutReferences().generate({ text: 'q' }, []);
         expect(res.ok, 'must not be an error').toBe(true);
@@ -107,7 +107,7 @@ describe('AnswerGeneration: the implementation and the fake return the same Draf
         expect(!res.ok && res.error.kind).toBe('generation/backend-unavailable');
       });
 
-      // One failure vocabulary across engines (AGENTS.md rule 4): SDK errors become typed values.
+      // One failure vocabulary across implementations (AGENTS.md rule 4): SDK errors become typed values.
       for (const [name, kind] of [
         ['ValidationException', 'generation/invalid-input'],
         ['AccessDeniedException', 'generation/permanent'],

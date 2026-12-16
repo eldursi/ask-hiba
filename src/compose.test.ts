@@ -139,7 +139,7 @@ describe('non-answer check model selection', () => {
     expect(judgeOf(FULL_ENV)?.config.modelArn).toBe(FULL_ENV.MODEL_ARN);
   });
 
-  it('has no judge when NON_ANSWER_CHECK is off', () => {
+  it('has no non-answer check when NON_ANSWER_CHECK is off', () => {
     expect(judgeOf({ ...FULL_ENV, NON_ANSWER_CHECK: 'off' })).toBeUndefined();
   });
 
@@ -149,7 +149,7 @@ describe('non-answer check model selection', () => {
   });
 });
 
-// API protection: API_PROTECTION selects the edge mode. Unset is `none` (no proxy
+// API protection: API_PROTECTION selects the edge mode. Unset is `none` (no shared
 // secret); `secret-header` needs the secret's ARN; anything else fails at cold start.
 describe('API protection mode', () => {
   it('has no shared secret by default', () => {
@@ -182,8 +182,8 @@ describe('the generation implementation', () => {
   });
 });
 
-// The retriever is the S3 Vectors hybrid retriever: it needs the index ARN and the KB's embedding
-// model. The input-output guardrail is applied on this path too (C3).
+// The retriever is the S3 Vectors hybrid retriever: it needs the index ARN and the Knowledge Base's embedding
+// model. The input-output guardrail is applied on this path too.
 describe('retrieval wiring', () => {
   const configOf = (env: NodeJS.ProcessEnv): ConverseGenerationConfig =>
     (createProductionApp(env).router as unknown as { deps: { generation: { config: ConverseGenerationConfig } } }).deps.generation.config;

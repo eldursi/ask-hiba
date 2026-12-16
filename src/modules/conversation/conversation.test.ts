@@ -89,7 +89,7 @@ describe('Conversation.record', () => {
     expect(store.saved[0]!.turns.map((t) => t.turnNumber)).toEqual(nine.slice(-windowTurns));
   });
 
-  it('a refusal or a gate error is stored with an empty answer', async () => {
+  it('a refusal or an Answer policy error is stored with an empty answer', async () => {
     for (const result of [refused, err({ kind: 'grounding/backend-unavailable' as const, message: 'down' })]) {
       const { conversation: c, store } = conversation({ 'sess-1': HISTORY });
       await c.record(await c.open('sess-1'), 'and for production?', result);
@@ -123,7 +123,7 @@ describe('Conversation.record: cited passages', () => {
     expect(store.saved[0]!.turns.at(-1)!.sources).toEqual([expected]);
   });
 
-  it('a refused turn and a gate error store no sources', async () => {
+  it('a refused turn and an Answer policy error store no sources', async () => {
     for (const result of [refused, err({ kind: 'grounding/backend-unavailable' as const, message: 'down' })]) {
       const { conversation: c, store } = conversation();
       await c.record(await c.open(), 'q', result, cited);

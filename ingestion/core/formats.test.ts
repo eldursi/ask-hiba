@@ -1,4 +1,4 @@
-// Twin of test_common.py. The shared helpers: the SHA gate (`contentSha`), the metadata file byte
+// The shared helpers: the SHA gate (`contentSha`), the metadata file byte
 // form (`serializeMetadata`, `stableJson`) and the UTC time form (`utcIso`).
 import jsonata from 'jsonata';
 import { describe, expect, it } from 'vitest';

@@ -152,7 +152,7 @@ Each check below has an id, which is the prefix of its heading. META-4 is not us
 
 **Expected:** `"indexMode":"ENHANCED"`. AWS CLI 2.36.43 hides `indexMode` in its normal output, so read the raw reply with `--debug`.
 
-**If it fails:** Any other mode, or a changed dimension or metric: stop and report. The dimension and the metric cannot change in place (`AGENTS.md`). The mode changes in place with the S3 Vectors `UpdateIndexMode` API (section 6 of the [deployer guide](deployer-guide.md)). It needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before 30 September 2026 (S3 Vectors API reference).
+**If it fails:** Any other mode, or a changed dimension or metric: stop and report. The dimension and the metric cannot change in place (`AGENTS.md`). The mode changes in place with the S3 Vectors `UpdateIndexMode` API (section 6 of the [deployer guide](deployer-guide.md)). It needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before the `ENHANCED` default took effect (S3 Vectors API reference).
 
 ### META-3: the metadata file holds the identifiers
 

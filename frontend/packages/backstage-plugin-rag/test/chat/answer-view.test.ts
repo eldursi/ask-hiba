@@ -1,5 +1,5 @@
 // The one answer view-model. Every display decision (refusal wording, how a
-// cap or pause reads) is made here; both render surfaces only draw the result.
+// cap or pause reads) is made here; the components only draw the result.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

@@ -27,8 +27,8 @@ interface QueryFacts {
   // Lambda timeout.
   readonly deadlineMs: number;
   // The conversation to continue: the `x-rag-session-id` header, trimmed. With a SessionBinding
-  // (mode `secret-header`) it must be a token signed for this caller; otherwise the generation
-  // engine decides whether it can continue it.
+  // (mode `secret-header`) it must be a token signed for this caller; otherwise the Conversation
+  // decides whether it can continue it.
   readonly sessionId?: string;
   // Set only in mode `secret-header`: the session is then bound to the caller.
   readonly binding?: SessionBinding;
@@ -56,8 +56,7 @@ interface AnswerBody extends ResponseDiagnostics {
   // How old and how complete the index behind this answer or Refusal is.
   readonly index: IndexStatus;
   // The session this turn ended in. The caller sends it back as `x-rag-session-id` to ask a
-  // follow-up. In mode `secret-header` it is a token signed for the caller, not the raw id. Absent
-  // when the engine keeps no sessions.
+  // follow-up. In mode `secret-header` it is a token signed for the caller, not the raw id.
   readonly sessionId?: string;
 }
 export interface ErrorBody extends ResponseDiagnostics {
@@ -163,7 +162,7 @@ function errorResponse(diagnostics: ResponseDiagnostics, error: AppError, index?
   };
 }
 
-// Projection 1: the HTTP response. A graceful refusal is a 200 with refused=true.
+// Projection 1: the HTTP response. A Refusal is a 200 with refused=true.
 function toResponse(served: RoutedQuery): QueryResponse {
   const { outcome } = served;
   const diagnostics = diagnosticsOf(served);
@@ -205,7 +204,7 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     // failure message that `ERROR_PRESENTATION` deliberately withholds.
     errorDetail: result.ok ? undefined : auditDetailForError(result.error),
     traceId, // correlate the user-facing response with the audit record
-    steps: answer?.steps, // the Draft's steps, then a refusal's reason or a judge outage that let the request continue unchecked
+    steps: answer?.steps, // the Draft's steps, then a refusal's reason or a non-answer check outage that let the request continue unchecked
     // What the answer rested on. URIs only - a snippet would copy document text into the audit
     // store. A citation without a sourceUri is dropped rather than recorded as a blank. Absent on
     // an error: "cited nothing" and "never got that far" are different statements.
@@ -213,7 +212,7 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     contextUsagePercent: answer ? contextUsagePercent(outcome) : undefined,
     latencyMs,
     retrievedSources: outcome.retrievedSources,
-    // A hash of the engine's session id, never the raw id or token.
+    // A hash of the session id, never the raw id or token.
     sessionHash: conversation?.hash,
     sessionRestarted: conversation?.restarted,
     sessionOwnerMismatch: served.sessionOwnerMismatch ? true : undefined,

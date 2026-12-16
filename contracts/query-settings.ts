@@ -51,7 +51,7 @@ const zeroToOne: Codec<number> = {
 
 // A number in (0, 1]. Zero is refused: contextual grounding blocks content scoring below the
 // threshold, so 0 blocks nothing while the guardrail still reports BLOCK and enabled. Any floor above
-// 0 is a policy choice for the grounding gate, not for this codec.
+// 0 is a policy choice for Grounding, not for this codec.
 const unit: Codec<number> = {
   parse(raw, name) {
     const n = numberOf(raw);
@@ -199,7 +199,7 @@ export const QUERY_SETTINGS = {
     env: 'NON_ANSWER_CHECK_MODEL_ARN', context: 'nonAnswerCheckModelArn', presence: 'optional',
     readBy: 'BedrockNonAnswerCheck and the ConverseGeneration follow-up rewrite',
   }),
-  nonAnswerCheck: row(onOff, { env: 'NON_ANSWER_CHECK', context: 'nonAnswerCheck', presence: 'optional', coldStartDefault: true, readBy: 'BedrockNonAnswerCheck (`off` removes the judge)' }),
+  nonAnswerCheck: row(onOff, { env: 'NON_ANSWER_CHECK', context: 'nonAnswerCheck', presence: 'optional', coldStartDefault: true, readBy: 'BedrockNonAnswerCheck (`off` removes the non-answer check)' }),
   // 0 retrieves nothing, so every question would refuse. Absent at cold start = 12 passages.
   numberOfResults: row(int(1), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', coldStartDefault: 12, readBy: 'hybridRetriever' }),
   suppressDeprecated: row(bool, { env: 'SUPPRESS_DEPRECATED', context: 'suppressDeprecated', presence: 'optional', coldStartDefault: true, readBy: 'hybridRetriever' }),
@@ -219,7 +219,7 @@ export const QUERY_SETTINGS = {
   }),
   apiProtectionSecretArn: row(text, { env: 'API_PROTECTION_SECRET_ARN', presence: 'optional', readBy: 'extensionSecret (required in secret-header mode)' }),
   // Synth-only settings of the query API: they shape the guardrails, not the Lambda env.
-  // Contextual-grounding threshold. Provisional until the eval harness calibrates it.
+  // Contextual-grounding threshold. Provisional until an Evaluation calibrates it.
   groundingThreshold: row(unit, { context: 'groundingThreshold', presence: 'optional', default: 0.7, readBy: 'createQueryGuardrails (the grounding guardrail)' }),
   // The input-output guardrail's tier; `standard` routes it through the EU guardrail profile. The grounding
   // guardrail is always Standard (D-291).

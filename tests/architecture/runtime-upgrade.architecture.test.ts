@@ -1,4 +1,4 @@
-// Pins the Lambda runtime baseline (D-66): target-stack functions run Node.js 24 (the ingestion Lambdas too, ADR-0025).
+// Pins the Lambda runtime baseline: target-stack functions run Node.js 24 (the ingestion Lambdas too, ADR-0025).
 // Must not pass on a stack that still has an older runtime; bump it with a decision-log entry.
 import { describe, expect, it } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';

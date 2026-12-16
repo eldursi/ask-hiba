@@ -101,7 +101,7 @@ describe('SourceMock GitLab scenarios', () => {
     expect((await call(`${PROJECT}/repository/files/README.md`, { ref: NEW_SHA })).status).toBe(200);
   });
 
-  it('answers the commit of the current HEAD with a fixed committed_date (D-282), 404 for another sha', async () => {
+  it('answers the commit of the current HEAD with a fixed committed_date, 404 for another sha', async () => {
     expect(await gitlabClient().commitDate('meridian/handbook', OLD_SHA)).toBe('2026-12-01T09:00:00.000+00:00');
     scenario({ gitlab: { sha: NEW_SHA } });
     expect(await gitlabClient().commitDate('meridian/handbook', NEW_SHA)).toBe('2026-12-02T09:00:00.000+00:00');

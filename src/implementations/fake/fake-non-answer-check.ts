@@ -1,4 +1,4 @@
-// Test double: a pinned judge verdict. `fail=true` simulates a judge outage.
+// Test double: a pinned non-answer check verdict. `fail=true` simulates an outage.
 import { ok, err, type Result } from '../../core/result/result.js';
 import type { Step } from '../../core/entities/entities.js';
 import type { NonAnswerCheckError } from '../../core/errors/errors.js';

@@ -10,7 +10,7 @@ import { PRODUCTION_CONTEXT, synthRetrieval } from './support/synth.js';
 function feedbackPathFromEntrypoint(): string {
   const entry = readFileSync(new URL('../src/implementations/serving/entry.ts', import.meta.url), 'utf8');
   const m = entry.match(/event\.resource\s*===\s*'([^']+)'/);
-  expect(m, 'entry.ts no longer dispatches on event.resource — this contract has moved').not.toBeNull();
+  expect(m, 'entry.ts does not dispatch on event.resource: the route moved').not.toBeNull();
   return m![1]!;
 }
 

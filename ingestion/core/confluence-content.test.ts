@@ -1,4 +1,4 @@
-// Twin of test_confluence_content.py. Confluence content: the stored HTML document around the
+// Confluence content: the stored HTML document around the
 // rendered body, and the page metadata file.
 import { describe, expect, it } from 'vitest';
 import { buildPageMetadata, pageText } from './confluence-content.js';
@@ -21,7 +21,7 @@ describe('page text', () => {
     expect(text).toContain('<body>\n<h1>Runbook</h1><p>Restart the pod.</p>\n</body>');
   });
 
-  it('a body that starts with U+0085 before the title heading gets no second one (D-284)', () => {
+  it('a body that starts with U+0085 before the title heading gets no second one', () => {
     // JavaScript trimStart keeps U+0085, but the whitespace rule removes it, so no second heading is added.
     const text = pageText(confluencePage(1, { title: 'Runbook', body: '\u0085<h1>Runbook</h1><p>Restart the pod.</p>' }));
     expect(text.split('<h1>').length - 1).toBe(1);

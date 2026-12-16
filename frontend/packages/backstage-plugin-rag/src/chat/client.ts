@@ -121,8 +121,8 @@ export class RagClient {
     try {
       body = await response.json();
     } catch (err) {
-      // An abort can land here too: the headers arrived, the body read did not finish - so the abort
-      // check comes first and keeps its own copy.
+      // An abort can land here too: the headers arrived, the body read did not finish, so the abort
+      // check comes first: an abort wins over the body error.
       if (isBackendRefusal(response.status) && !signal?.aborted) {
         return { ok: false, status: response.status, error: toNotAllowedError(response.status) };
       }
@@ -181,7 +181,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * The guarantee lives here, not as `?? []` at each render site: a caller that receives
  * `{ok: true}` can render every field without a guard (a missing `citations` would crash the
- * render, and neither app mounts an error boundary). Fields the Chat UI does not use are dropped, so a
+ * render, and the Chat UI mounts no error boundary). Fields the Chat UI does not use are dropped, so a
  * backend change cannot leak an unvalidated value into the UI.
  */
 function toRagAnswer(body: unknown): RagAnswer | null {

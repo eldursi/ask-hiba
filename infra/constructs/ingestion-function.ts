@@ -129,7 +129,7 @@ export function importerFunction(scope: Construct, props: ImporterFunctionProps)
 }
 
 
-// The engine logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
+// The importer logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
 // the Errors alarm nor the freshness alarm moves: these filters count the lines and page ops.
 // HELD_BACK_LOG_TERM: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
 // PROJECT_STALE_LOG_TERM: a GitLab project or Confluence space could not be listed after retries; its documents are kept.

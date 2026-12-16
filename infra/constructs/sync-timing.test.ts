@@ -117,7 +117,7 @@ describe('sync timing', () => {
   });
 });
 
-// Finding 1 of the 2026-12-02 code review: the importer checks its deadline only after each step of
+// The importer checks its deadline only after each step of
 // BATCH_SIZE documents, and each call is paced at requestsPerMinute / concurrency. A step that outlasts the
 // headroom between the stop point and the Duration alarm makes healthy calls trip the alarm or time out.
 // Synth must refuse such a setting.
@@ -128,7 +128,7 @@ describe('import step time', () => {
     expect(IMPORT_STEP_HEADROOM_SECONDS).toBe(60);
   });
 
-  // A GitLab document is a file read plus a commit read for its date (D-282), so 2 at worst.
+  // A GitLab document is a file read plus a commit read for its date, so 2 at worst.
   it('a GitLab document costs 2 source requests (file and commit), a Confluence page 1', () => {
     expect(IMPORT_REQUESTS_PER_DOCUMENT).toEqual({ gitlab: 2, confluence: 1 });
   });

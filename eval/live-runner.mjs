@@ -5,7 +5,7 @@
 //
 // Per case it scores Citation recall (the expected source is cited) or Refusal correctness, and
 // reports both per category against the pass marks. It also returns an observations document, which the
-// offline scorer (`score.ts`) re-scores, optionally adds the AgentCore judges to, and the CI gate reads.
+// offline scorer (`score.ts`) re-scores, optionally adds the AgentCore judges to, and the CI scoring job reads.
 //
 // No file system, no process exit and no AWS SDK here: the CLI (`run_live_eval.mjs`) and the
 // scheduled runner Lambda (`infra/lambdas/eval-runner`) supply those.
@@ -127,7 +127,7 @@ function assertEvaluationSet(cases) {
 
 /**
  * Runs the evaluation cases through /query. `passMarks` maps category -> minimum pass rate; a category
- * without a numeric pass mark is reported but does not gate. Returns the exit code the CLI uses:
+ * without a numeric pass mark is reported but does not fail the run. Returns the exit code the CLI uses:
  * 0 every category with a pass mark meets it, 1 below its pass mark (measured), 2 inconclusive (not measured).
  */
 export async function runLiveEval({

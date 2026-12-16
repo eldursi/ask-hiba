@@ -91,7 +91,7 @@ describe('architecture: stack ownership', () => {
   });
 
   // The serving stack has the /query REST API, the query Lambda and the model-call grant.
-  it('RetrievalStack serves /query on the s3-vectors engine', () => {
+  it('RetrievalStack serves /query on the S3 Vectors Knowledge Base', () => {
     retrievalTemplate.resourceCountIs('AWS::ApiGateway::RestApi', 1);
     retrievalTemplate.hasResourceProperties('AWS::Lambda::Function', {
       Environment: Match.objectLike({
@@ -155,7 +155,7 @@ describe('architecture: stack ownership', () => {
     expect(Object.keys(definitions(t)).map((id) => /^(ImportSource|IndexSource)/.exec(id)?.[1]).sort()).toEqual(['ImportSource', 'IndexSource']);
   });
 
-  // Each importer's engine writes only its
+  // Each importer writes only its
   // own source record (`lock#<source>`, `source#<source>`): a blanket grant would let an
   // importer bug clear the Spend stop or write the other source's last complete sync.
   // The importers write no source record. ImportSource only marks draining and releases the

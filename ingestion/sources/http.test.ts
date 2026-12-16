@@ -1,4 +1,4 @@
-// `validatedHttpsBase`, `getJson`, `quote` and `urlencode` (ingestion/sources/http.ts), the twin of http.py.
+// `validatedHttpsBase`, `getJson`, `quote` and `urlencode` (ingestion/sources/http.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../core/retry.js';
 import { getJson, InvalidSettingError, quote, urlencode, validatedHttpsBase } from './http.js';

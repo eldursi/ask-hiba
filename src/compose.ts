@@ -48,7 +48,7 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
   const dynamoReadClient = deadlineAwareClient(makeDynamoReadClient());
 
   // The 1 answer path: hybrid retrieve (S3 Vectors QueryVectors, with the query embedded
-  // by the KB's own model), optional Rerank (RERANKER_MODEL_ARN set), Converse.
+  // by the Knowledge Base's own model), optional Rerank (RERANKER_MODEL_ARN set), Converse.
   const rerankerModelArn = settings.rerankerModelArn;
   // 1 Bedrock runtime client: Converse, the hybrid embedding, grounding and the non-answer check.
   // `deadlineAwareClient` keeps no state (it reads the current request's signal per call), so 1 wrapper serves all.
@@ -103,7 +103,7 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
         guardrailVersion: settings.guardrailVersion,
       }),
       // The non-answer check, on unless NON_ANSWER_CHECK='off': it turns a grounded
-      // non-answer into a refusal. It lets the request continue unchecked, so a judge outage never refuses a good answer.
+      // non-answer into a refusal. It lets the request continue unchecked, so a non-answer check outage never refuses a good answer.
       settings.nonAnswerCheck
         ? new BedrockNonAnswerCheck(bedrockRuntime, { modelArn: settings.nonAnswerCheckModelArn ?? modelArn })
         : undefined,

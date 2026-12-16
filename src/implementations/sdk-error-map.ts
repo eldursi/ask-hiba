@@ -3,7 +3,7 @@
 // the embedding call), so it sits beside both folders. The class names the failure for the audit
 // record and the Owner; no path degrades on it:
 //  - transient (timeout, throttling, internal, dependency, bad-gateway, network);
-//  - permanent (access denied or a Legacy model = IAM/config, a missing KB or index, quota);
+//  - permanent (access denied or a Legacy model = IAM/config, a missing index, quota);
 //  - invalid-input (ValidationException = our request shaping).
 // An SDK timeout is a transient failure of its step. Only the deadline on the whole answer path
 // has its own kind, `answering/timeout`, which the Router sets.

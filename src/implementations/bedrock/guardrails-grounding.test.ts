@@ -1,6 +1,6 @@
 // GuardrailsGrounding tests: exercise the production Grounding implementation against a MOCK client
 // so the ApplyGuardrail mapping + error handling are proven with ZERO live AWS calls.
-// Live guardrail provisioning + threshold calibration are gate/eval-blocked and not tested here.
+// Live guardrail provisioning and threshold calibration are not tested here.
 import { describe, it, expect } from 'vitest';
 import { GuardrailsGrounding } from './guardrails-grounding.js';
 import type { AwsSendClient as GuardrailClient } from '../aws-send-client.js';
@@ -44,7 +44,7 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
     expect(input.content[2].text.text).toBe('answer');
   });
 
-  // GUARDRAIL_INTERVENED => grounded=false (AnswerPolicy turns this into a graceful refusal),
+  // GUARDRAIL_INTERVENED => grounded=false (AnswerPolicy turns this into a Refusal),
   // and the contextual-grounding filters are surfaced as steps for tuning/audit.
   it('returns grounded=false with steps when the guardrail intervenes', async () => {
     const client = mockClient(() => ({
@@ -142,7 +142,7 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
  * and nothing between there and here shortened them. AWS does NOT document what happens on
  * exceed, and both possibilities are bad: an exception becomes `grounding/backend-unavailable`
  * -> 502 AFTER the caller has already paid for generation; a silent truncation or skip
- * quietly degrades the RELEVANCE score that the refusal gate depends on, invisibly.
+ * quietly degrades the RELEVANCE score that Grounding depends on, invisibly.
  *
  * So the implementation clamps to the documented maxima rather than letting a caller's length choice
  * reach a service limit. Clamping here rather than rejecting at the edge keeps long questions
@@ -174,16 +174,15 @@ describe('contextual-grounding input limits', () => {
     expect(sent(client).answer).toHaveLength(5000);
   });
 
-  // REGION-SPECIFIC, and the number the user-guide prose page quotes is the WRONG one for us.
-  // The service quota table (https://docs.aws.amazon.com/general/latest/gr/bedrock.html, verified
-  // 2026-09-24) splits this limit by region and is NOT adjustable:
+  // The limit depends on the Region, and the number the user-guide prose page quotes is the wrong one for us.
+  // The service quota table (AWS docs, https://docs.aws.amazon.com/general/latest/gr/bedrock.html)
+  // splits this limit by Region and the quota is not adjustable:
   //   "Contextual grounding source length in text units
   //      -> us-east-1: 100, us-west-2: 100, Each of the other supported Regions: 50"
   // 1 text unit = up to 1,000 characters. This system is eu-west-1 only, so the ceiling is
-  // 50,000 characters - half the 100,000 the prose page advertises without mentioning the split.
-  //
-  // This assertion previously demanded 100,000, which would have let the implementation ship a request
-  // the region cannot accept. `numberOfResults` x chunk size reaches this with ordinary config.
+  // 50,000 characters, half the 100,000 the prose page advertises without mentioning the split.
+  // A clamp at 100,000 would send a request the Region cannot accept; `numberOfResults` x chunk size
+  // reaches this with ordinary configuration.
   it('clamps over-long evidence to the eu-west-1 50,000-character maximum, not the 100,000 the prose page quotes', async () => {
     const client = mockClient(okResponse);
     await new GuardrailsGrounding(client, CFG).check('q', 'answer', 'e'.repeat(120000));
@@ -236,8 +235,8 @@ describe('contextual-grounding input limits', () => {
     expect((res.value.steps ?? []).some((t) => t.type === 'grounding:input-truncated')).toBe(true);
   });
 
-  // Review M2: the guardrail saw only the first 5,000 characters of the answer, so the rest was
-  // never checked. A partly checked answer must not ship: it refuses, and the refusal keeps the
+  // The guardrail sees only the first 5,000 characters of the answer, so the rest is never
+  // checked. A partly checked answer must not ship: it refuses, and the refusal keeps the
   // input-truncated steps for the audit record.
   it('refuses an answer longer than the checked 5,000 characters even when the checked part is grounded', async () => {
     const client = mockClient(okResponse);

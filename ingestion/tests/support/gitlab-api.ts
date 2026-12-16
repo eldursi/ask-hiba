@@ -1,4 +1,4 @@
-// A fake GitLab REST v4 behind `fetch`. The TypeScript twin of `GitLabApi` in sources.py.
+// A fake GitLab REST v4 behind `fetch`.
 import { contentSha } from '../../core/formats.js';
 import { fakeFetch, jsonResponse, type FakeFetch } from './fake-http.js';
 

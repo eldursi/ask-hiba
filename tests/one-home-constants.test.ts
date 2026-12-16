@@ -11,7 +11,7 @@ import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 const ROOT = join(import.meta.dirname, '..');
 const source = (file: string) => readFileSync(join(ROOT, file), 'utf8');
 
-// [file, literal it must not contain]: the literal now lives only in its home file.
+// [file, literal it must not contain]: the literal lives only in its home file.
 const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   // The Spend stop key: home SPEND_STOP_KEY in contracts/runtime-constants.ts
   ['src/implementations/dynamo/dynamo-cost-guard.ts', "SPEND_STOP_KEY = 'spend-stop'"],

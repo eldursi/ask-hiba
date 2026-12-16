@@ -1,4 +1,4 @@
-// Twin of test_index_consumer.py. The SQS consumer (ADR-0022): 1 indexing request starts 1 IndexSource run with
+// The SQS consumer (ADR-0022): 1 indexing request starts 1 IndexSource run with
 // a fixed name. The duplicate case uses the real `ExecutionAlreadyExists` class of the SDK.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
@@ -72,7 +72,7 @@ describe('sync consumer', () => {
     expect(name).not.toBe(executionName('confluence', `${'x'.repeat(79)}y`));
   });
 
-  // Added: the name is exactly 80 characters at the limit and the plain form below it; a body that is not
+  // The name is exactly 80 characters at the limit and the plain form below it; a body that is not
   // JSON is refused; every record of a batch is handled in order.
   it('a name at the limit is kept and 1 character more is hashed', () => {
     const exact = 'x'.repeat(NAME_LIMIT - 'gitlab-'.length);

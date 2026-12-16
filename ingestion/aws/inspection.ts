@@ -52,7 +52,7 @@ export async function bedrockHasActiveJob(
     }
     // Only the active jobs, not the whole history: 1 STATUS filter, EQ, up to 10 values
     // (https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_IngestionJobFilter.html). The page does
-    // not say how several values combine; a live read on 2026-12-02 returned COMPLETE jobs for
+    // not say how several values combine; a live read on dev returned COMPLETE jobs for
     // ["COMPLETE", "FAILED"] and none for ["FAILED"], so they are OR-ed. The status is checked again here.
     let nextToken: string | undefined;
     do {

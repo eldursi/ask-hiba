@@ -1,5 +1,5 @@
 // Domain types (GLOSSARY.md). No AWS types here (AGENTS.md rule 3). The Knowledge Base owns
-// chunking and ranking, so this models routing, evidence handling and answer policy, not
+// chunking, so this models routing, evidence handling and answer policy, not
 // retrieval internals.
 
 export interface Question {
@@ -27,7 +27,7 @@ export interface Passage {
   // a fact is from. Absent when the source carried no date.
   readonly modifiedAt?: number;
   // The source's S3 object key (the URI itself for a non-S3 source) and the relevance score where
-  // the API returns one (`Retrieve` and the hybrid retriever score every result).
+  // the API returns one (the hybrid retriever scores every result).
   readonly key?: string;
   readonly score?: number;
 }
@@ -90,8 +90,8 @@ export interface Draft {
 export interface Answer {
   readonly text: string;
   readonly citations: readonly ResponseCitation[];
-  readonly refused: boolean; // graceful refusal (AGENTS.md rule 5)
-  // The Draft's steps (a guardrail intervention, session steps), then why it refused or a judge outage that let the
+  readonly refused: boolean; // a Refusal (AGENTS.md rule 5)
+  // The Draft's steps (a guardrail intervention, session steps), then why it refused or a non-answer check outage that let the
   // request continue unchecked. Audit record only, never the response.
   readonly steps?: readonly Step[];
 }

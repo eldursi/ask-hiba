@@ -1,4 +1,4 @@
-// Twin of test_retry.py: `RetryPolicy` (ingestion/core/retry.ts), transient-error retries and the request
+// `RetryPolicy` (ingestion/core/retry.ts), transient-error retries and the request
 // rate limit. The transient errors are the shapes the real `fetch` raises (support/fake-http.ts).
 import { describe, expect, it } from 'vitest';
 import { HttpError, RetryPolicy, WaitRequired, isTransient, retryAfterSeconds } from './retry.js';
@@ -87,7 +87,7 @@ describe('retry policy', () => {
     expect(sleep.waits).toHaveLength(2);
   });
 
-  // Added: the 1 transient rule, case by case.
+  // The 1 transient rule, case by case.
   it('only the listed fetch failures are transient', () => {
     expect(isTransient(fetchFailed(undefined))).toBe(false); // for example a refused redirect
     expect(isTransient(fetchFailed('ENOTFOUND'))).toBe(false);
@@ -97,14 +97,14 @@ describe('retry policy', () => {
     expect(isTransient(httpError('u', 499))).toBe(false);
   });
 
-  // Added: every socket timeout is transient, the connect and body timeouts too.
+  // Every socket timeout is transient, the connect and body timeouts too.
   it('connect body and socket timeouts are transient', () => {
     for (const code of ['UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'ETIMEDOUT']) {
       expect(isTransient(fetchFailed(code))).toBe(true);
     }
   });
 
-  // Added: the 180 s budget of 1 run. 3 waits of 60 s use it all; the next call fails at once.
+  // The 180 s budget of 1 run. 3 waits of 60 s use it all; the next call fails at once.
   it('the waits of 1 run never add up to more than 180 s', async () => {
     const sleep = new SleepRecorder();
     const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 0 });
@@ -114,7 +114,7 @@ describe('retry policy', () => {
     expect(sleep.waits).toEqual([60, 60, 60]);
   });
 
-  // Added: the call budget of a worker. A Retry-After that fits is slept in full and not counted
+  // The call budget of a worker. A Retry-After that fits is slept in full and not counted
   // in the 180 s budget; one longer than the call can sleep becomes WaitRequired.
   it('a worker sleeps a retry after that fits and hands a longer one to step functions', async () => {
     const sleep = new SleepRecorder();
@@ -128,7 +128,7 @@ describe('retry policy', () => {
 });
 
 describe('request rate limit', () => {
-  it('requests start at most 80 a minute and 429s are counted', async () => {
+  it('requests start at most `callsPerMinute` a minute and 429s are counted', async () => {
     let now = 0;
     const slept: number[] = [];
     const sleep = async (s: number): Promise<void> => {

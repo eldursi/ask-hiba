@@ -1,4 +1,4 @@
-// Twin of test_contract.py. `contracts/sync-protocol.contract.json`: the TypeScript side agrees with the shared
+// `contracts/sync-protocol.contract.json`: the TypeScript side agrees with the shared
 // protocol (D-265). ImportSource builds the indexing request natively; the infra tests check that side.
 import { describe, expect, it } from 'vitest';
 import { NAME_LIMIT, REQUEST_KEYS, parseIndexRequest } from './index-request.js';

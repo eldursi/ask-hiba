@@ -1,5 +1,5 @@
 {
-  "_comment": "one internal indexing request per eligible source import. No legacy protocol.",
+  "_comment": "One internal indexing request per eligible source import.",
   "owners": {"importPrefix": "import#", "indexPrefix": "index#", "maxLength": 87},
   "worker": {"statuses": ["more", "retry", "complete", "failed"], "failureErrors": ["ListingUnavailable", "DocumentReadFailed"]},
   "indexRequest": {

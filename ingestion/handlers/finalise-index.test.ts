@@ -1,7 +1,7 @@
-// Twin of test_finalise_index.py. D-265 finalisation: every final indexing outcome goes through `finalise`
-// (plan section 2), the commit stays atomic and idempotent, and a metric failure never invalidates a committed
-// result (section 4). Ownership records are written by the real writers: `acquireImport` then `takeOver`.
-// Added: the handler body and the start-error list.
+// D-265 finalisation: every final indexing outcome goes through `finalise`,
+// the commit stays atomic and idempotent, and a metric failure never invalidates a committed
+// result. Ownership records are written by the real writers: `acquireImport` then `takeOver`.
+// The handler body and the start-error list.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
 import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
@@ -114,7 +114,7 @@ describe('outcome table', () => {
       expect(out, JSON.stringify(statistics)).toEqual({ status: 'released', reason: 'documentsFailed', freshnessUpdated: false });
       assertReleased();
     }
-    // Added: a job without any statistics proves nothing about its documents.
+    // A job without any statistics proves nothing about its documents.
     await setUp();
     const { Statistics: _statistics, ...noStatistics } = CLEAN;
     expect(await run({ job: noStatistics })).toEqual({ status: 'released', reason: 'documentsFailed', freshnessUpdated: false });
@@ -161,7 +161,7 @@ describe('outcome table', () => {
     assertRetained();
   });
 
-  // Added (mutation: the definitive start-error list): each of the 6 names proves no job started, and a
+  // Each of the 6 names proves no job started, and a
   // name next to it does not.
   it('each definitive start error releases and no other start error does', async () => {
     expect([...DEFINITIVE_START_ERRORS].sort()).toEqual([
@@ -178,7 +178,7 @@ describe('outcome table', () => {
     }
   });
 
-  // Added: an event that is not an indexing request is refused before any write.
+  // An event that is not an indexing request is refused before any write.
   it('an invalid request or execution is refused before any write', async () => {
     await expect(run({ job: CLEAN }, { request: { ...REQUEST, extra: 1 } })).rejects.toMatchObject({ name: 'RequestRejected' });
     await expect(finalise({ request: REQUEST, execution: {}, job: CLEAN }, lock, metrics, noInspection, METRIC)).rejects.toMatchObject({ name: 'InvalidEvent' });
@@ -234,7 +234,7 @@ describe('commit', () => {
   });
 });
 
-// Added: the handler body over fakes. The environment names are the ones the construct sets.
+// The handler body over fakes. The environment names are the ones the construct sets.
 const ENV = {
   DATA_SOURCES: JSON.stringify({ gitlab: 'DSGITLAB01' }), SYSTEM_STATE_TABLE_NAME: 'control', KNOWLEDGE_BASE_ID: 'KB1',
   METRIC_NAMESPACE: METRIC.namespace, METRIC_NAME: METRIC.name,

@@ -26,7 +26,7 @@ export const isImportOwner = (owner: unknown): owner is string =>
 
 /**
  * Throws `LockLost` unless `owner` holds the record of `source`, its expiry is whole-second UTC and later than
- * the clock read after the lock read (as the 2 old copies did), and it is not draining.
+ * the clock read after the lock read and it is not draining.
  */
 export async function assertOwner(lock: LockHolderPort, source: string, owner: string, clock: () => Date): Promise<void> {
   const held = await lock.holder(source);

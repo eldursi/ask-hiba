@@ -32,7 +32,7 @@ const QUERY_RESERVED_CONCURRENCY = 20;
 // about 6 s per answer = 3 req/s. Burst = half the 20 slots. AWS applies throttles best effort: in dev,
 // 40 parallel requests passed a burst of 10, so the Lambda throttled and API Gateway returned 500. The
 // Backstage backend's limit of 18 in flight and its 1 retry of that 500 are what stop a burst.
-// [VERIFY: needs real use] the p95 of QueryFn Duration, then set rate = 20 / p95 (live dev, 2026-12-03:
+// [VERIFY: needs real use] the p95 of QueryFn Duration, then set rate = 20 / p95 (measured on dev:
 // 81 test invocations in 30 days, p95 4.37 s, p50 1.38 s; not real traffic). Raise rate and burst
 // together with QUERY_RESERVED_CONCURRENCY.
 const STAGE_THROTTLE_RATE = 3;
@@ -92,7 +92,7 @@ export class QueryApiConstruct extends Construct {
     // count the question and write an "answered" audit record.
     // The account's REST integration timeout is 29,000 ms: the default, adjustable only by a quota increase
     // (AWS docs: Integration timeout, https://docs.aws.amazon.com/help-panel/apigateway/latest/console/rest-timeout.html,
-    // read 2026-12-03; live dev, 2026-12-03: quota L-E5AE38E3 "Maximum integration timeout in milliseconds" = 29000,
+    // measured on dev: quota L-E5AE38E3 "Maximum integration timeout in milliseconds" = 29000,
     // and POST /query and POST /feedback have timeoutInMillis 29000). So 25 s stays below it.
     const queryTimeout = Duration.seconds(25);
     // API protection (modes in infra/api-protection.ts). Resolved before the Lambda because
@@ -107,7 +107,7 @@ export class QueryApiConstruct extends Construct {
       timeout: queryTimeout,
       // Not the 128 MB default: at 128 MB the function gets a fraction of a vCPU to load the bundled
       // SDK, and cold-start latency turns into integration timeouts. [VERIFY: needs a cold-start measurement
-      // at 128 MB] (live dev, 2026-12-03, at 512 MB: 5 cold starts, Init Duration 410-528 ms, Max Memory Used 118 MB).
+      // at 128 MB] (measured on dev, at 512 MB: 5 cold starts, Init Duration 410-528 ms, Max Memory Used 118 MB).
       memorySize: QUERY_MEMORY_MB,
       reservedConcurrentExecutions: QUERY_RESERVED_CONCURRENCY,
       bundling: {
@@ -156,11 +156,10 @@ export class QueryApiConstruct extends Construct {
     // Bedrock grants: ApplyGuardrail (grounding, and the in-call
     // guardrail on Converse), and model invocation (Converse, the query embedding, the non-answer check). The eu.
     // inference profile routes across EU Regions, so the foundation-model grant names the 6 EU Regions
-    // (EU_INFERENCE_REGIONS). `bedrock:GetInferenceProfile` was added for the removed
-    // rollback answer path (seen live in dev); Converse was proven live with it in place.
+    // (EU_INFERENCE_REGIONS). `bedrock:GetInferenceProfile` stays granted; Converse was measured on dev with it in place.
     // AWS docs list only bedrock:InvokeModel* for inference on a profile; GetInferenceProfile is a management
     // action (AWS docs: Prerequisites for inference profiles,
-    // https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html, read 2026-12-03).
+    // https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
     // [VERIFY: needs 1 dev Converse call without it] before removing it.
     // 1 statement for guardrails and models: splitting it would change the deployed role policy.
     queryFn.addToRolePolicy(

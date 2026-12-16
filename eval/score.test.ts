@@ -1,4 +1,4 @@
-// The offline gate the CI `eval-gate` job runs: exit 0 at the pass marks, 1 below a pass mark, 2 inconclusive.
+// The offline scorer the CI `eval-gate` job runs: exit 0 at the pass marks, 1 below a pass mark, 2 inconclusive.
 // `main` takes its judge factory, environment and output as parameters.
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,21 +21,21 @@ async function run(args: string[], deps: Parameters<typeof main>[1] = {}) {
 
 const score = (faithfulness: number, refusal = 'No'): JudgeScore => ({ faithfulness, correctness: 1, relevance: 0.5, refusal });
 
-describe('offline gate', () => {
+describe('offline scorer', () => {
   it('a run at its bars passes', async () => {
     const r = await run([...BASE, '--observations', fixture('observations-at-pass-mark.json')]);
     expect(r.code, r.out + r.err).toBe(0);
     expect(r.out).toContain('GATE: PASSED');
   });
 
-  it('a below-bar run fails and names the category', async () => {
+  it('a run below a pass mark fails and names the category', async () => {
     const r = await run([...BASE, '--observations', fixture('observations-below-pass-mark.json')]);
     expect(r.code, r.out + r.err).toBe(1);
     expect(r.out).toMatch(/refusal .*BELOW PASS MARK/);
     expect(r.out).toContain('GATE: FAILED');
   });
 
-  it('a run with an unanswered case is inconclusive, not below bar', async () => {
+  it('a run with an unanswered case is inconclusive, not below a pass mark', async () => {
     const observations = JSON.parse(readFileSync(fixture('observations-at-pass-mark.json'), 'utf8'));
     observations.cases[0] = { id: observations.cases[0].id, httpStatus: 429 };
     const path = join(mkdtempSync(join(tmpdir(), 'score-')), 'obs.json');
@@ -76,7 +76,7 @@ describe('offline gate', () => {
     expect(built).toBe(0);
   });
 
-  it('the old judge model flag is gone', async () => {
+  it('an unknown --judge-model-arn flag is a usage error', async () => {
     const r = await run([...BASE, '--observations', fixture('observations-at-pass-mark.json'), '--judge-model-arn', 'arn:x']);
     expect(r.code).toBe(2);
   });

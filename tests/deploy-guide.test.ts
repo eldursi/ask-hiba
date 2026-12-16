@@ -116,8 +116,8 @@ describe('deploy guide: the expected quick check result is the real one', () => 
 });
 
 describe('deploy guide: a no-source dev deploy starts the query Lambda', () => {
-  // The guide deploys with only modelArn (deploy-dev.sh adds it). On 2026-11-27 that deploy gave 502 on
-  // every POST, because compose refused an empty FRESHNESS_REQUIRED_SOURCES.
+  // The guide deploys with only modelArn (deploy-dev.sh adds it). Without a source that deploy answers 502 on
+  // every POST if compose refuses an empty FRESHNESS_REQUIRED_SOURCES.
   it('composes the production app from the dev synth with no source', () => {
     const env = asDeployedEnv(queryLambdaEnv(synthRetrieval({ modelArn: PRODUCTION_CONTEXT.modelArn })));
     expect(env.FRESHNESS_REQUIRED_SOURCES ?? '').toBe('');

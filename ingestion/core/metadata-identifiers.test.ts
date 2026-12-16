@@ -1,11 +1,11 @@
-// Twin of test_metadata_identifiers.py. Front-matter identifiers as a filterable list attribute in the
-// metadata file (D-166):
+// Front-matter identifiers as a filterable list attribute in the
+// metadata file:
 // - the attribute is `identifiers`, type `STRING_LIST`, and each element is `identifierKey`
 //   (`kind#value`), from the same parser (`parseIdentifiers`);
 // - a document without identifiers has no `identifiers` key: `stringListValue` needs 1 to 10 items;
 // - at most 10 identifiers, the first 10 in front-matter order;
 // - the metadata budget wins: the builder drops identifiers from the end until the file fits. A
-//   document over the budget with no identifiers is held back as before.
+//   document over the budget with no identifiers is held back.
 import { describe, expect, it } from 'vitest';
 import {
   MAX_METADATA_IDENTIFIERS, buildMetadata, identifierKey, parseIdentifiers, type SourceDoc,

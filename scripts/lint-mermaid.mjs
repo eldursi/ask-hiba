@@ -10,13 +10,11 @@
 // Scans every ```mermaid fenced block under docs/ and fails on a semicolon in a content
 // line. Runs with zero dependencies (Node built-ins only).
 //
-// KNOW WHAT THIS DOES NOT DO: it checks ONE failure class. Any other Mermaid syntax error -
-// an unbalanced alt/end, a bad arrow, a misspelled diagram type - has exactly the same
-// batch-halting, build-passing, silently-raw-source consequence described above, and nothing
-// in `pnpm run check` catches it. Verified by hand instead - the recipe, because it is quick and
-// not obvious: `zensical build` puts a bundled Mermaid at `site/javascripts/mermaid.min.js`; open
-// any built docs page, then `await mermaid.parse(src)` each fenced block - it throws on
-// exactly the errors this script cannot see.
+// It checks 1 failure class only. Another Mermaid syntax error (an unbalanced alt/end, a bad
+// arrow, a misspelled diagram type) passes the build and shows raw source, and `pnpm run check`
+// does not catch it. To check by hand: `zensical build` puts a bundled Mermaid at
+// `site/javascripts/mermaid.min.js`; open any built docs page, then run `await mermaid.parse(src)`
+// on each fenced block.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";

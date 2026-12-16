@@ -1,6 +1,6 @@
 // GuardrailsGrounding: the production Grounding implementation over Bedrock Guardrails contextual
 // grounding (ApplyGuardrail). AnswerPolicy calls it once per answer. BLOCK only: any
-// guardrail intervention counts as "not grounded", which AnswerPolicy turns into a graceful refusal.
+// guardrail intervention counts as "not grounded", which AnswerPolicy turns into a Refusal.
 // Contextual grounding needs all 3 inputs: grounding_source (evidence), query and guard_content
 // (answer); ApplyGuardrail rejects a call without any of them.
 import {
@@ -57,7 +57,7 @@ export class GuardrailsGrounding implements Grounding {
   ) {}
 
   // Checks the answer against its evidence via ApplyGuardrail. grounded = the guardrail did NOT
-  // intervene; any intervention → grounded:false → AnswerPolicy graceful refusal.
+  // intervene; any intervention → grounded:false → AnswerPolicy Refusal.
   async check(
     question: string,
     answerText: string,
@@ -104,7 +104,7 @@ export class GuardrailsGrounding implements Grounding {
       }
 
       if (resp.action === 'GUARDRAIL_INTERVENED') {
-        // Any intervention → not grounded → AnswerPolicy graceful refusal (BLOCK-only).
+        // Any intervention → not grounded → AnswerPolicy Refusal (BLOCK-only).
         return ok({ grounded: false, ...(steps.length ? { steps } : {}) });
       }
       // REFUSE THE REQUEST: action='NONE' is only trustworthy if a GROUNDING filter ACTUALLY ran. The

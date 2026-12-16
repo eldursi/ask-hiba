@@ -300,10 +300,9 @@ describe('deploy-dev.sh --checks', () => {
   });
 });
 
-// Bug seen 2026-11-25: the script read OPS_ALERT_EMAIL only in the pre-deploy checks, while CDK reads the email
-// only from `--context opsAlertEmail`. A run with the variable alone passed the pre-deploy checks, and the CDK diff
-// then deleted the ops alert email subscription. Now the script passes the variable on to CDK, and it fails
-// before CDK when the variable and a --context value differ. The tests never print or log the email to the
+// CDK reads the ops alert email only from `--context opsAlertEmail`. A script that read OPS_ALERT_EMAIL only in the
+// pre-deploy checks would pass them, and the CDK diff would then delete the ops alert email subscription. So the
+// script passes the variable on to CDK, and it fails before CDK when the variable and a --context value differ. The tests never print or log the email to the
 // Owner: the script output must not contain it.
 // A fake `pnpm` records the `exec cdk ...` call and runs every other pnpm call for real (the model Region check).
 describe('deploy-dev.sh passes opsAlertEmail to CDK', () => {

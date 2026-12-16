@@ -4,7 +4,7 @@
 // (frontend/packages/backstage-plugin-rag-backend/src/router.ts, its own workspace, so it repeats the
 // literals). Pure: no AWS SDK, no CDK.
 
-// secret-header mode: the header the trusted proxy (the Backstage backend plugin) sets.
+// secret-header mode: the header the Backstage backend plugin sets.
 export const SHARED_SECRET_HEADER = 'x-rag-shared-secret';
 
 // The session id an earlier answer returned. The Backstage backend plugin forwards it on /query;

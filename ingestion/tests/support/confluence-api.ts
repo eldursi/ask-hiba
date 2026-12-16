@@ -117,7 +117,7 @@ export class ConfluenceApi {
       id, title: page.title, parentId: page.parentId ?? '',
       version: { number: page.version, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: page.html ?? `<p>${page.title} v${page.version}</p>` } },
-      // Confluence include fields return at most 50 items; D-316 links the API explanation.
+      // Confluence include fields return at most 50 items; see D-316.
       ...(url.searchParams.get('include-labels') === 'true' ? { labels: {
         results: (page.labels ?? []).slice(0, 50).map((spec) => ({ name: labelOf(spec).name, prefix: labelOf(spec).prefix })),
         meta: { hasMore: (page.labels?.length ?? 0) > 50 },

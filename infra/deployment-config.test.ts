@@ -132,26 +132,25 @@ describe('production deployment configuration', () => {
     expect(() => parseDeploymentConfig(withKeys({ embeddingModelArn: 'arn:aws:bedrock:eu-central-1::foundation-model/x' }))).toThrow(/embeddingModelArn/);
   });
 
-  it('rejects the removed generationPromptTemplate key', () => {
+  it('rejects the unknown generationPromptTemplate key', () => {
     expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, generationPromptTemplate: 'off' } })).toThrow(/generationPromptTemplate/);
   });
 
-  // The RetrieveAndGenerate rollback is gone, with its 2 settings. A reviewed file that still
-  // sets one fails review, so nobody believes a rollback exists.
-  it.each([['generationPath', 'retrieve-and-generate'], ['queryDecomposition', false]])('rejects the removed %s key', (key, value) => {
+  // The RetrieveAndGenerate rollback does not exist, so its 2 settings are unknown keys. A reviewed file that
+  // sets one fails, so nobody believes a rollback exists.
+  it.each([['generationPath', 'retrieve-and-generate'], ['queryDecomposition', false]])('rejects the unknown %s key', (key, value) => {
     expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, [key]: value } })).toThrow(new RegExp(`unknown: ${key}`));
   });
 
-  describe('the removed IP allowlist key is refused', () => {
+  describe('the IP allowlist key is refused', () => {
     it('rejects allowedCidrs in the reviewed production config', () => {
       expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedCidrs: ['198.51.100.0/24'] } })).toThrow(/allowedCidrs/);
     });
   });
 
   describe('browser origins are validated, not merely shaped', () => {
-    it('rejects a wildcard origin, the exact thing P1 removed from browser CORS', () => {
-      // P1 replaced wildcard CORS with an explicit allowedOrigins list. A wildcard
-      // reaching a reviewed production config would put it straight back.
+    it('rejects a wildcard origin, because browser CORS takes only an explicit allowedOrigins list', () => {
+      // A wildcard reaching a reviewed production config would open CORS to every origin.
       expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['*'] } })).toThrow();
       expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['https://*.example.com'] } })).toThrow();
     });
@@ -278,7 +277,7 @@ describe('production deployment configuration', () => {
     });
   });
 
-  // Owner decision 2026-11-25: production needs at least 1 text source, not both. A source is
+  // Owner decision: production needs at least 1 text source, not both. A source is
   // either fully configured (list and real URL) or fully unset (empty list and placeholder URL).
   describe('production needs at least 1 text source', () => {
     const gitlabUnset = { gitlabProjects: [], gitlabBaseUrl: 'https://gitlab.example.invalid/replace-me' };

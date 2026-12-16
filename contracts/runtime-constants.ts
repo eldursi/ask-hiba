@@ -16,11 +16,11 @@ export const SPEND_STOP_KEY = 'spend-stop';
 // The embedding dimension: Titan Text Embeddings V2's default output, used by the index and the
 // hybrid retrieval's query embedding.
 export const EMBEDDING_DIMENSIONS = 1024;
-// The KB's chunk-text metadata key, made full-text searchable for hybrid search.
+// The Knowledge Base's chunk-text metadata key, made full-text searchable for hybrid search.
 export const TEXT_KEY = 'AMAZON_BEDROCK_TEXT';
 
 // The corpus bucket layout. Ingestion writes the keys (ingestion/core/state.ts), infra scopes the IAM
-// policies and the KB data sources to them (infra/config.ts and the source constructs).
+// policies and the Knowledge Base data sources to them (infra/config.ts and the source constructs).
 export const GITLAB_PREFIX = 'gitlab/';
 export const CONFLUENCE_PREFIX = 'confluence/';
 // The sync state files: <STATE_ROOT><source>/<scope>.json. Outside every indexed prefix.

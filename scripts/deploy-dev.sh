@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
-# Dev deploy helper for the S3 Vectors engine (RagIngestionStack + RagRetrievalStack).
+# Dev deploy helper for the S3 Vectors stacks (RagIngestionStack + RagRetrievalStack).
 #
-# WHY THIS EXISTS: RagRetrievalStack needs a context value on EVERY deploy or it self-breaks -
+# RagRetrievalStack needs a context value on every deploy:
 #   --context modelArn=<eu. inference-profile ARN>   (omitted -> query Lambda 502s at cold start:
 #                                                     "missing required env var: MODEL_ARN")
-# The default is intentionally fail-fast, which makes it very easy to drop the flag on a redeploy
-# and take the live API down. This script removes that footgun: it reads the model ARN LIVE from
-# Bedrock (the dev default profile id is the only typed model value), then diffs+deploys.
+# A deploy without it takes the live API down, so this script reads the model ARN live from
+# Bedrock (the dev default profile id is the only typed model value), then diffs and deploys.
 # You do not create an application inference profile by hand. CDK copies modelArn (the eu. system
 # profile) into a profile tagged project=rag-system in RagRetrievalStack, and the query Lambda calls
 # that copy. The tag lets the budget see model spend.
 #
 # Usage:
 #   AWS_PROFILE=<your-sso-profile> ./scripts/deploy-dev.sh [--checks|--deploy [--yes]] [extra cdk context flags...]
-# Without --deploy it only runs `cdk diff` (safe default: look before you leap).
+# Without --deploy it only runs `cdk diff` (the safe default: a preview).
 # --yes skips the interactive IAM-change confirmation (needed when no terminal is attached, for
 # example a coding agent); the diff you must read is the preview run you did before.
 # OPS_ALERT_EMAIL: CDK reads the email only from --context opsAlertEmail, so when the variable is set
@@ -180,7 +179,7 @@ pre_deploy_checks() {
     else pf_warn "RagRetrievalStack has no application inference profile: model spend is untagged" "deploy again with --deploy; CDK creates the profile from modelArn"; fi
   fi
 
-  # 5) Anthropic use case (one-time per account; needed for Anthropic models before Claude Opus 4.7).
+  # 5) Anthropic use case (one-time per account, for Anthropic models).
   if [[ "$anthropic" == 1 ]]; then
     if aws bedrock get-use-case-for-model-access --region "$REGION" >/dev/null 2>&1; then
       pf_pass "Anthropic use case is on file"
@@ -206,7 +205,7 @@ pre_deploy_checks() {
   if [[ "$email" == *?@?* ]]; then pf_pass "opsAlertEmail is set"
   else pf_fail "opsAlertEmail is not set" "pass --context opsAlertEmail=you@example.com or export OPS_ALERT_EMAIL (without it alarms have nowhere to go)"; fi
 
-  # 7b) Alert delivery (failure mode O1): AWS delivers nothing to an email subscription until the
+  # 7b) Alert delivery: AWS delivers nothing to an email subscription until the
   #     recipient confirms it. Only a redeploy can check: on a first deploy the topic does not exist yet.
   local topic subs
   if ! out="$(aws sns list-topics --region "$REGION" --output json 2>/dev/null)"; then
@@ -242,7 +241,7 @@ pre_deploy_checks() {
   elif [[ "$tag_status" == "UNREADABLE" ]]; then
     pf_warn "cost-allocation tag project: status could not be read (ce list-cost-allocation-tags failed)" "check it in the account that pays the bill: Billing, Cost allocation tags, User-defined; the budgets match no spend until project is Active"
   elif [[ $stacks_exist -eq 1 ]]; then
-    pf_fail "cost-allocation tag project is not Active: the budgets match no spend and the monthly stop cannot fire" "activate project in Billing, Cost allocation tags, User-defined (the management account in an Organization); see DEPLOYER.md step 10"
+    pf_fail "cost-allocation tag project is not Active: the budgets match no spend and the monthly stop cannot fire" "activate project in Billing, Cost allocation tags, User-defined (the management account in an Organization); see the cost tag step in DEPLOYER.md"
   else
     pf_warn "cost-allocation tag project is not Active (first deploy: no stack exists yet)" "AWS shows the tag only after tagged resources exist; activate it after the first deploy in Billing, Cost allocation tags (the management account in an Organization). From then on this check fails until it is Active"
   fi
@@ -345,9 +344,8 @@ if [[ "$MODE" == "deploy" ]]; then
   pnpm exec cdk deploy $STACKS --require-approval "$APPROVAL" "${CTX[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
   echo
   echo ">> Quick check the deployed endpoint:"
-  # Match the output by PREFIX, not the full auto-generated key: CDK appends a path-derived hash
-  # (QueryApiEndpoint0403CC38) that changes if the construct is ever renamed or moved. A pasted
-  # command that silently returns "None" is worse than one that fails loudly.
+  # Match the output by prefix, not the full generated key: CDK appends a path-derived hash
+  # (QueryApiEndpoint0403CC38) that changes if the construct is renamed or moved.
   echo '   RAG_BASE_URL="$(aws cloudformation describe-stacks --region '"$REGION"' \'
   echo '     --stack-name RagRetrievalStack \'
   echo '     --query "Stacks[0].Outputs[?starts_with(OutputKey,'"'"'QueryApiEndpoint'"'"')].OutputValue | [0]" --output text)" pnpm run quick-check'

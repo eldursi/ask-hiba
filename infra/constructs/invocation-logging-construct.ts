@@ -1,5 +1,5 @@
 // InvocationLoggingConstruct (Generative AI Lens GENOPS02-BP02): turns on Amazon Bedrock model
-// invocation logging to 1 CloudWatch log group. Owner decision 2026-11-25: "I still need logging".
+// invocation logging to 1 CloudWatch log group. Owner decision: the invocation log stays.
 //
 // The setting is 1 per account and Region: it also logs other workloads' Bedrock calls there, and it
 // replaces any configuration that exists. So the stack sets it only with context `invocationLogging=on`.
@@ -7,12 +7,11 @@
 // The records hold every prompt (question and retrieved passages) and answer before the guardrail
 // masks them. AWS: "you must assume that these prompt and completion logs contain sensitive
 // information ... encrypt log data with a KMS key, apply a data protection policy to the log group"
-// (https://aws.amazon.com/blogs/security/implementing-least-privilege-access-for-amazon-bedrock/, read
-// 2026-11-25). So: a KMS key with rotation, 30-day retention, and masking on read for anyone
+// (https://aws.amazon.com/blogs/security/implementing-least-privilege-access-for-amazon-bedrock/). So: a KMS key with rotation, 30-day retention, and masking on read for anyone
 // without logs:Unmask. Masking starts at ingestion; it is not retroactive.
 //
 // CloudFormation has no resource type for this setting (the regional availability API rejects
-// AWS::Bedrock::ModelInvocationLoggingConfiguration, 2026-11-25), so 1 AwsCustomResource calls the
+// AWS::Bedrock::ModelInvocationLoggingConfiguration), so 1 AwsCustomResource calls the
 // Bedrock API. It is the only custom resource for Bedrock in our stacks; the KB stays native (rule 12).
 import { Arn, ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { Key } from 'aws-cdk-lib/aws-kms';

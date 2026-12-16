@@ -1,4 +1,4 @@
-// One bounded removed-content cleanup Lambda, scoped to its own source.
+// One bounded cleanup Lambda for content that left the source, scoped to its own source.
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';

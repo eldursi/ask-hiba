@@ -1,5 +1,5 @@
-// The 1 owner check of the importer and the cleanup. A review found
-// that the shared check took the time before the lock read; the 2 old copies took it after.
+// The 1 owner check of the importer and the cleanup. It reads the clock after the lock read, so a slow
+// read that ends after the expiry is refused.
 import { describe, expect, it } from 'vitest';
 import { assertOwner } from './source-lock-port.js';
 

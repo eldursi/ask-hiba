@@ -1513,7 +1513,7 @@ Probe: R3. Gap (Low).
 **O6. The index mode.** AWS CLI 2.36.43 hides the `indexMode` field. The raw `GetIndex` and `GetVectorBucket` bodies
 show that this account's index is `indexMode: ENHANCED`. Its bucket's `defaultIndexMode` is `ENHANCED`. CloudFormation
 has no index-mode property, so code cannot pin it. A bucket that defaults to `CLASSIC` needs the `UpdateIndexMode` API.
-That API can set `CLASSIC` only in a bucket created before `2026-09-30`. The dev bucket defaults to `ENHANCED`. Users
+That API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect. The dev bucket defaults to `ENHANCED`. Users
 see no effect in this account. Nothing detects it.
 
 Probe: `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body. Gap (Low): the

@@ -331,7 +331,7 @@ pause
 
 # ── 6 ───────────────────────────────────────────────────────────────────────
 stage "Run the Bruno collection"
-say "This step runs the 9 saved Bruno requests (bru run --env dev); 4 of them ask questions."
+say "This step runs the 8 saved Bruno requests (bru run --env dev); 4 of them ask questions."
 if ! command -v bru >/dev/null 2>&1; then
   skip "Bruno collection" "bru is not installed (pnpm add -g @usebruno/cli)"
 else

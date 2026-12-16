@@ -7,8 +7,8 @@ export interface Config {
      */
     apiBaseUrl: string;
     /**
-     * How long the plugin waits for the RAG API, in milliseconds. The default is
-     * `DEFAULT_TIMEOUT_MS` in `src/router.ts`. A value below 1 stops the plugin at start.
+     * How long the plugin waits for the RAG API, in milliseconds. The default is 35000.
+     * A value below 1 stops the plugin at start.
      */
     timeoutMs?: number;
     /**

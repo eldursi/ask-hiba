@@ -76,7 +76,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   });
 
   // The API has no idempotency key. A request with only `text` is served, and its audit
-  // record has no such field; a caller that still sends the old header or field is served too.
+  // record has no such field; a caller that sends an idempotency header or field is served too.
   it('serves a request with only text and writes an audit record without an idempotency key', async () => {
     const audit = new FakeAuditLog();
     const handler = makeApiGatewayHandler(createFakeRouter({ grounded: true }), audit, NO_ORIGINS);
@@ -91,10 +91,10 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     expect(audit.events[0].traceId).toBe('apigw-req-7');
   });
 
-  it('ignores an old x-idempotency-key header and idempotencyKey field', async () => {
+  it('ignores an x-idempotency-key header and idempotencyKey field', async () => {
     const audit = new FakeAuditLog();
     const handler = makeApiGatewayHandler(createFakeRouter({ grounded: true }), audit, NO_ORIGINS);
-    const res = await handler(event(JSON.stringify({ text: 'how do services depend on each other?', idempotencyKey: 'old' }), { 'x-idempotency-key': 'k1' }), LAMBDA_CONTEXT);
+    const res = await handler(event(JSON.stringify({ text: 'how do services depend on each other?', idempotencyKey: 'k0' }), { 'x-idempotency-key': 'k1' }), LAMBDA_CONTEXT);
     expect(res.statusCode).toBe(200);
     expect(audit.events[0]).not.toHaveProperty('idempotencyKey');
   });
@@ -128,7 +128,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     expect(audit.events[0]).toMatchObject({ outcome: 'rejected', note: 'disallowed origin' });
   });
 
-  it('permits an originless Backstage server-side proxy request', async () => {
+  it('permits an originless Backstage backend plugin request', async () => {
     const res = await handlerWith(true, ['https://backstage.example.test'])(
       event(JSON.stringify({ text: 'how do services depend on each other?' })),
     LAMBDA_CONTEXT,
@@ -175,7 +175,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  // M9: a request rejected at the edge is still audit-logged, with outcome 'rejected'
+  // A request rejected at the edge is still audit-logged, with outcome 'rejected'
   // and the source IP, so probing is still visible.
   it('audit-logs a malformed request as rejected', async () => {
     const audit = new FakeAuditLog();
@@ -209,7 +209,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     }
   });
 
-  // Review M10: the request-refused path (an answered query whose audit write fails) must log the same
+  // The request-refused path (an answered query whose audit write fails) must log the same
   // marker, or the audit-failure alarm misses the case that withholds answers.
   it('logs audit-delivery-failed when the audit write of an answered query fails (the request is refused)', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -283,8 +283,8 @@ describe('secret-header API protection', () => {
     ['without the header', {}],
     ['with a wrong header', { 'x-rag-shared-secret': 'guess' }],
     ['with an empty header', { 'x-rag-shared-secret': '' }],
-    // The header was renamed in 1 step, with no compatibility read: the old name is refused.
-    ['with the right secret under the old header name', { 'x-rag-proxy-secret': SECRET }],
+    // Only the `x-rag-shared-secret` name counts: the secret under another name is refused.
+    ['with the right secret under another header name', { 'x-rag-proxy-secret': SECRET }],
   ])('rejects a query %s with 403 request/forbidden, audited, before the cost guard', async (_name, headers) => {
     const spent = vi.spyOn(FakeCostGuard.prototype, 'authorizeAnswer');
     try {
@@ -344,7 +344,7 @@ describe('x-rag-session-id, the conversation header', () => {
     expect(await sessionSeenBy({ 'x-rag-session-id': '   ' })).toEqual({ status: 200, sessionId: undefined });
   });
 
-  it('still answers 200 for a malformed value: the engine starts a new session', async () => {
+  it('still answers 200 for a malformed session id: the Conversation starts a new session', async () => {
     expect((await sessionSeenBy({ 'x-rag-session-id': 'not a valid id!' })).status).toBe(200);
   });
 });

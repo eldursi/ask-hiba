@@ -116,7 +116,7 @@ describe('which pages are refs', () => {
     expect(out.refs.map((r) => r.key)).toEqual(['101.html']);
   });
 
-  // The Confluence twin of the GitLab revert case (D-284). Stored with the label (Y); the label is removed, and the
+  // The Confluence revert case, as for GitLab. Stored with the label (Y); the label is removed, and the
   // page is held back over budget at X; the label comes back, so the listing gives Y again. Y equals `docs.v`.
   describe('a held-back page whose token differs from the held-back one is read again', () => {
     const stored = pageToken(7, true, 'Alpha');

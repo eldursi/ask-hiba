@@ -1,4 +1,4 @@
-// Twin of test_confluence_config.py: a missing required env var raises a clear error instead of a bare
+// A missing required env var raises a clear error instead of a bare
 // undefined, and the space list comes from the bundled allowed-spaces.json. The loader's failure cases are in
 // allowlist.test.ts.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,5 @@
-// Twin of test_metadata_size_budget.py. Every metadata file an importer writes fits the engine's
-// metadata budget. A Bedrock KB on S3 Vectors fails the WHOLE ingestion job when one vector's metadata
-// is over 1 KB or 35 keys (D-25), so the engine holds back a document over the budget. These tests
+// Every metadata file an importer writes fits the metadata budget. A Bedrock KB on S3 Vectors fails the WHOLE ingestion job when one vector's metadata
+// is over 1 KB or 35 keys, so the importer holds back a document over the budget. These tests
 // call the real builders with realistic and worst-case documents: none may need that hold-back.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -52,14 +51,14 @@ function sizeAndKeys(metadataJson: string): [number, number] {
 }
 
 describe('MetadataFitsTheBudget', () => {
-  it('every case fits the engine budget', () => {
+  it('every case fits the metadata budget', () => {
     for (const [name, metadataJson] of Object.entries(CASES)) {
       const [size] = sizeAndKeys(metadataJson);
       expect(size, name).toBeLessThanOrEqual(METADATA_MAX_BYTES);
     }
   });
 
-  it('every committed sample metadata file fits the engine budget', () => {
+  it('every committed sample metadata file fits the metadata budget', () => {
     const files = SAMPLE_CORPORA.flatMap((root) => walkFiles(repoPath(root), (name) => name.endsWith('.metadata.json')));
     expect(files.length, 'no sample metadata files found').toBeGreaterThan(0);
     for (const f of files) {

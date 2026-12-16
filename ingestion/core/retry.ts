@@ -2,18 +2,20 @@
 //
 // Transient: HTTP 429 or 5xx, a timeout (`AbortSignal.timeout` raises a `TimeoutError`), or a broken
 // connection (`fetch` raises `TypeError` with a `cause.code` such as `ECONNRESET` or `UND_ERR_SOCKET`).
-// A call is tried at most 4 times. Between attempts it waits `Retry-After` (seconds or an HTTP date,
-// capped at 60 s) when the server sends one, otherwise full-jitter exponential backoff from 1 s, capped
-// at 20 s per wait. 1 policy serves 1 run, and its waits never add up to more than 180 s: a call whose
-// next wait would pass that budget fails at once. A call that still fails throws its last error; the
-// caller decides what that means (a listing marks the project or space unreadable, a document is unread).
+// A call is tried at most 4 times. Between attempts it waits `Retry-After` (seconds or an HTTP date)
+// when the server sends one, otherwise full-jitter exponential backoff from 1 s, capped at 20 s per wait.
+// Outside a worker call, a `Retry-After` wait is capped at 60 s, 1 policy serves 1 run, and its waits never
+// add up to more than 180 s: a call whose next wait would pass that budget fails at once. A call that still
+// fails throws its last error; the caller decides what that means (a listing marks the project or space
+// unreadable, a document is unread).
 //
 // Rate limit: given `callsPerMinute`, the policy starts requests (each attempt) at most that often. It
 // decides when to send, never whether to stop. It also counts requests and HTTP 429 answers for the
 // `RAG_INGEST_SCOPE_DONE` line.
 //
-// In a worker call (`sleepBudget` set), a `Retry-After` longer than the call can still sleep throws
-// `WaitRequired`: the call saves its progress and Step Functions waits.
+// In a worker call (`sleepBudget` set), a `Retry-After` is not capped and does not count against the 180 s
+// budget: the call sleeps it when it fits the time left, otherwise it throws `WaitRequired`, saves its
+// progress and Step Functions waits.
 
 
 const ATTEMPTS = 4;

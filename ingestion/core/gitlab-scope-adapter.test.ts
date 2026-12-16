@@ -2,7 +2,7 @@
 // behind `fetch` (support/gitlab-api.ts), fake S3 stores and the real scope run (support/adapter-run.ts).
 // Covers: only .md, citation on the default branch, an unchanged project costs 2 calls, a diff is judged on its
 // paths, when to walk the tree, a failed listing keeps everything, a held-back blob is not read again, an
-// inventory drops records of missing keys, a paused listing resumes, D-282 (`modified_at` from the last commit),
+// inventory drops records of missing keys, a paused listing resumes, `modified_at` from the last commit (D-282),
 // and no body cap.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable } from './errors.js';
@@ -498,7 +498,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       expect(bucket.text(`gitlab/${PROJECT}/b.md`)).toContain('fixed');
     });
 
-    it('FR-ING-12: an unread newer version keeps the old one live in runs 2 and 3; held back in run 4, the old one is deprecated; a readable version clears it', async () => {
+    it('an unread newer version keeps the old one live in runs 2 and 3; held back in run 4, the old one is deprecated; a readable version clears it', async () => {
       const { api, adapter, bucket } = await failingCompare();
       const flag = (): boolean => JSON.parse(bucket.text(`gitlab/${PROJECT}/b.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue;
       for (const run of [2, 3]) {

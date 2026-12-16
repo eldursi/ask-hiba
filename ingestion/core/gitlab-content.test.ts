@@ -1,5 +1,5 @@
-// Twin of test_content.py. GitLab content: normalization, front matter, identifiers, keys and the
-// metadata file. Also `titleFor` and `inScope`, from gitlab_client.py.
+// GitLab content: normalization, front matter, identifiers, keys and the
+// metadata file. Also `titleFor` and `inScope`.
 import { describe, expect, it } from 'vitest';
 import { contentSha, trimText, trimTextEnd } from './formats.js';
 import { metadataKey } from './state.js';
@@ -13,7 +13,7 @@ const sourceDoc = (content: string): SourceDoc =>
 
 describe('normalize and SHA', () => {
   it('crlf and trailing whitespace do not change sha', () => {
-    // I1: cosmetic differences give the SAME body SHA, or the KB re-embeds for nothing.
+    // Cosmetic differences give the SAME body SHA, or the KB re-embeds for nothing.
     const a = cleanMarkdown('# Title\r\nhello world  \r\n\r\n\r\n');
     const b = cleanMarkdown('# Title\nhello world\n');
     expect(contentSha(a)).toBe(contentSha(b));
@@ -101,7 +101,7 @@ describe('keys and metadata', () => {
   });
 });
 
-// From gitlab_client.py: the title and the files the importer reads.
+// The title and the files the importer reads.
 describe('title and scope', () => {
   it('the title is the front matter title then the first heading then the file name', () => {
     expect(titleFor(new Map([['title', 'Front']]), '# Heading', 'docs/a.md')).toBe('Front');

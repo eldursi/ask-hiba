@@ -49,7 +49,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
       const head = (this.head = await this.source.head(this.project));
       const target: GitlabCursor = { branch: head.branch, sha: head.sha };
       const cursor = state.cursor as GitlabCursor | null;
-      // A refetch or failure record needs an inventory: only a tree can show the file at its stored version (D-284).
+      // A refetch or failure record needs an inventory: only a tree can show the file at its stored version.
       if (cursor !== null && cursor.branch === target.branch && state.refetch.length === 0 && Object.keys(state.failures).length === 0) {
         if (cursor.sha === target.sha) return { done: { kind: 'delta', target: cursor, refs: [], removals: [] } };
         const diffs = await this.source.compare(this.project, cursor.sha, target.sha);

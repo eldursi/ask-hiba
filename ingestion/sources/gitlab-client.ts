@@ -6,7 +6,7 @@
 // tree with blob ids (the fallback). `readFile` reads one file at the HEAD SHA.
 //
 // If `head` or `listTreePage` fails after retries, it throws `ListingUnavailable`, never a partial tree, so the
-// engine keeps the project's documents. A failed or truncated compare returns `null` and the adapter walks the
+// scope run keeps the project's documents. A failed or truncated compare returns `null` and the adapter walks the
 // tree instead. A single file whose content fetch fails, or whose base64 is broken, reads as `null` (unread,
 // kept). A file that is not UTF-8 throws `PermanentDocumentError` with its blob id; there is no size cap.
 import { ListingUnavailable, PermanentDocumentError, errorMessage } from '../core/errors.js';

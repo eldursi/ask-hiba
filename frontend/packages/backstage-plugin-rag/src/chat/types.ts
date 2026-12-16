@@ -1,5 +1,5 @@
 /**
- * The `/query` and `/feedback` wire types the frontend reads. Every frontend package imports them
+ * The `/query` and `/feedback` wire types the frontend reads. The plugin's own files import them
  * from here. The client keeps only the fields the Chat UI draws or sends back.
  */
 
@@ -30,8 +30,7 @@ export interface RagIndexStatus {
 export interface RagAnswer {
   answer: string;
   citations: RagCitation[];
-  /** `toAnswerView` turns it into the index line and warnings. */
-  /** Present after the index read, including unknown age on a failed read. */
+  /** Present after the index read, including unknown age on a failed read. `toAnswerView` turns it into the index line and warnings. */
   index?: RagIndexStatus;
   refused: boolean;
   traceId: string;
@@ -43,7 +42,7 @@ export interface RagAnswer {
 }
 
 /**
- * The error kinds `/query` can report. A closed set, so a cap, a pause and a broken backend each
+ * The error kinds `/query` can report: the backend's `AppError` kinds plus the `request/*` kinds the edge and API Gateway emit. A closed set, so a cap, a pause and a broken backend each
  * get their own heading. It mirrors `errorKinds` in `contracts/query-response.contract.json`,
  * which `test/chat/contract.test.ts` checks.
  */
@@ -93,7 +92,7 @@ type FeedbackVerdict = 'up' | 'down';
 
 /**
  * The wire keys of the optional thumbs-down category. Pinned against the backend by
- * `contracts/query-response.contract.json` `feedbackCategories` - see `test/contract.test.ts`.
+ * `contracts/query-response.contract.json` `feedbackCategories` - see `test/chat/contract.test.ts`.
  */
 export const FEEDBACK_CATEGORIES = ['not-factually-correct', 'outdated', 'missing-source', 'other'] as const;
 /** One of the thumbs-down categories in `FEEDBACK_CATEGORIES`. */
@@ -102,7 +101,7 @@ export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
 /**
  * The exact answer text of a refusal that a guardrail block produced. The response has no
  * "blocked" field, so `toAnswerView` picks its title by an exact match. Pinned against the backend by
- * `contracts/query-response.contract.json` `guardrailBlockText` - see `test/contract.test.ts`.
+ * `contracts/query-response.contract.json` `guardrailBlockText` - see `test/chat/contract.test.ts`.
  */
 export const GUARDRAIL_BLOCK_TEXT = "I can't help with this request.";
 

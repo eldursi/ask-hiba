@@ -178,7 +178,7 @@ describe('RagClient.submitFeedback', () => {
 
 /**
  * What `query()` returns is a complete RagAnswer or an error, never a half one: a truncated proxy
- * response such as `{"answer":"hi"}` must not reach a surface with `citations` undefined.
+ * response such as `{"answer":"hi"}` must not reach the Chat UI with `citations` undefined.
  */
 describe('RagClient.query response normalisation', () => {
   const queryWith = async (body: unknown) => {
@@ -261,7 +261,7 @@ describe('RagClient.query response normalisation', () => {
 
 // The API has no IP allowlist and no authentication of its own, so API Gateway
 // sends no bodiless 401 or 403. Such a response comes from a proxy in front of the API, in practice
-// the Backstage proxy. The reader gets proxy guidance.
+// the Backstage backend plugin. The reader gets guidance about it.
 describe('a bodiless 401 or 403 from a proxy tells the reader what to do about it', () => {
   it('names the proxy as the cause when the 403 body is JSON with no error field', async () => {
     const { fetchImpl } = fakeFetch(() => jsonResponse(403, { Message: 'Forbidden by upstream' }));
@@ -314,7 +314,7 @@ describe('a bodiless 401 or 403 from a proxy tells the reader what to do about i
 
   it("does NOT override a 403 the Lambda itself explained", async () => {
     // `request/disallowed-origin` is a real backend 403 WITH a caller-safe sentence. Replacing it
-    // with proxy advice would be wrong: the proxy is fine, the page's origin is not allowed.
+    // with advice about the plugin would be wrong: the plugin is fine, the page's origin is not allowed.
     const body = { error: 'browser origin is not allowed', kind: 'request/disallowed-origin', traceId: 't-403' };
     const { fetchImpl } = fakeFetch(() => jsonResponse(403, body));
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });

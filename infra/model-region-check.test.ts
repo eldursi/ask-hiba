@@ -59,7 +59,7 @@ describe('model Region check at deploy', () => {
     expect(checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)[0].destinations).toEqual(['eu-central-1', 'eu-west-1']);
   });
 
-  it('refuses a profile that resolves to no models, since nothing was proven', () => {
+  it('refuses a profile that resolves to no models, because nothing is proven', () => {
     const resolver: InferenceProfileResolver = () => ({ modelArns: [] });
     expect(() => checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)).toThrow(/no destination/);
   });

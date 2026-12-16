@@ -2,11 +2,11 @@
 //
 // For each answered case, `Evaluate` runs 4 built-in judges, 1 per call, on the 3 spans that `agentcoreSpans`
 // builds from the question, the cited passages and the answer:
-// - `Builtin.Faithfulness` gates the case: a score of FAITHFULNESS_FAILS_AT (0.75) or lower fails it.
+// - `Builtin.Faithfulness` decides the case: a score of FAITHFULNESS_FAILS_AT (0.75) or lower fails it.
 // - `Builtin.Correctness` (with the expected answer as a reference input) and `Builtin.ResponseRelevance` are
-//   reported per case and as per-category means. They gate only where `pass_marks.json` has a `judge` pass mark.
+//   reported per case and as per-category means. They count against a pass mark only where `pass_marks.json` has a `judge` pass mark.
 // - `Builtin.Refusal` is reported only. It labels answered cases only, because `scoreRun` sends no refusal case to
-//   the judges. The exact `refused` check in `scoring.ts` is the refusal gate.
+//   the judges. The exact `refused` check in `scoring.ts` decides Refusal correctness.
 //
 // `Evaluate` takes the evaluator id, never an ARN, and 1 evaluator per call:
 // https://docs.aws.amazon.com/bedrock-agentcore/latest/APIReference/API_Evaluate.html

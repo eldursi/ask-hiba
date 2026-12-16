@@ -1,5 +1,4 @@
-// The isolation rules of the old `engine.test.ts` (TestSourceIsolation, TestTestIsolation), kept for the new
-// layout. A source needs an adapter only, and no source imports another source. Files of a source are named
+// The isolation rules of the sources. A source needs an adapter only, and no source imports another source. Files of a source are named
 // `gitlab-*` or `confluence-*` in `core/` and `sources/`; the handlers `gitlab-import.ts` and `confluence-import.ts`
 // each wire their own HTTP client. The scans read the code files only: a test sits next to its code and may name both sources.
 import { readdirSync, readFileSync } from 'node:fs';

@@ -8,7 +8,7 @@ export type RetrievalError =
   // Transient: the same request may succeed on a retry (an SDK timeout counts as transient).
   | { kind: 'retrieval/backend-unavailable'; message: string }
   // Permanent: a malformed request (our bug), or config/IAM (a denied, missing or Legacy model,
-  // a wrong KB id).
+  // a wrong index ARN).
   | { kind: 'retrieval/invalid-input'; message: string }
   | { kind: 'retrieval/permanent'; message: string };
 
@@ -30,8 +30,8 @@ export type CostGuardError =
 // A guardrail block is not an error: the grounding interface returns it as `grounded: false`.
 export type GroundingError = { kind: 'grounding/backend-unavailable'; message: string };
 
-// Grounding asks "is the answer faithful to the evidence"; non-answer check asks "does the answer
-// answer the question, or is it a grounded non-answer". The judge lets the request continue unchecked, so this error never
+// Grounding asks "is the answer faithful to the evidence"; the non-answer check asks "does the answer
+// answer the question, or is it a grounded non-answer". An error here lets the request continue unchecked, so it never
 // forces a refusal.
 export type NonAnswerCheckError = { kind: 'non-answer-check/backend-unavailable'; message: string };
 

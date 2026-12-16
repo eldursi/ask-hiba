@@ -66,7 +66,7 @@ describe('AnswerPolicy', () => {
     if (res.ok) expect(res.value.citations[0].modifiedAt).toBe(1717200000);
   });
 
-  // KB-4: an engine may repeat a passage. Grounding bills text units, so identical passage text
+  // Generation may repeat a passage. Grounding bills text units, so identical passage text
   // goes to the check once, in first-seen order.
   it('sends each distinct passage text to the grounding check once', async () => {
     let seen = '';
@@ -135,7 +135,7 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // An engine may emit the same source as several passages (distinct passageRefs);
+  // Generation may emit the same source as several passages (distinct passageRefs);
   // content-identical citations must collapse to one card, not repeat the source.
   it('dedupes citations that are DIFFERENT passages but the SAME source content', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(true));
@@ -157,9 +157,9 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // Verifies ungrounded answers become graceful refusals, because the grounding rule forbids returning
+  // Verifies ungrounded answers become Refusals, because the grounding rule forbids returning
   // confident guesses or block pages.
-  it('refuses gracefully (not a block) when ungrounded', async () => {
+  it('refuses (not a block) when ungrounded', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(false));
     const res = await policy.finalise('the user question','a confident guess', evidence);
     expect(res.ok).toBe(true);
@@ -170,7 +170,7 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // H4: nothing to ground -> graceful refusal BEFORE Guardrails is ever called (an empty answer
+  // Nothing to ground -> Refusal BEFORE Guardrails is ever called (an empty answer
   // would otherwise 502 ApplyGuardrail or ship vacuously "grounded").
   it('refuses without calling grounding when the answer text is empty', async () => {
     let called = false;
@@ -186,7 +186,7 @@ describe('AnswerPolicy', () => {
       expect(res.value.refused).toBe(true);
       expect(res.value.text).toBe(REFUSAL_TEXT);
     }
-    expect(called).toBe(false); // grounding never called - refused at the gate
+    expect(called).toBe(false); // grounding never called - refused by the Answer policy
   });
 
   it('refuses when evidence has no passages (nothing to ground)', async () => {
@@ -224,7 +224,7 @@ describe('AnswerPolicy', () => {
 
   // Verifies refusal traces are preserved for audit logging, because the grounding rule requires every
   // grounding block to be logged with its step for threshold tuning.
-  it('carries grounding steps on graceful refusal for audit logging', async () => {
+  it('carries grounding steps on Refusal for audit logging', async () => {
     const steps = [{ step: 1, type: 'grounding-block', detail: 'unsupported answer' }];
     const policy = new AnswerPolicy(new FakeGrounding(false, steps));
     const res = await policy.finalise('the user question','a confident guess', evidence);
@@ -235,8 +235,8 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // Non-answer check (roadmap R1). Every answer comes from answer
-  // generation, so the judge runs on every grounded answer when it is wired.
+  // Non-answer check: every answer comes from answer generation, so the check runs on every
+  // grounded answer when it is wired.
 
   // D-294: the User reads the model's own reply, the turn still counts as refused, and no citation ships.
   it('counts a grounded non-answer as refused but shows the model reply with no citations', async () => {
@@ -267,15 +267,15 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  it('answers when a model answer is grounded AND the judge says it is answerable', async () => {
+  it('answers when a model answer is grounded AND the non-answer check says it is answerable', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true));
     const res = await policy.finalise('the user question', 'Retention is 90 days.', evidence);
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.refused).toBe(false);
   });
 
-  // The GROUNDING backend must refuse the request - the opposite of the judge directly below, and the
-  // asymmetry is the whole point. The judge answers "is this a soft refusal?", so losing it costs
+  // The GROUNDING backend must refuse the request - the opposite of the non-answer check directly below, and the
+  // asymmetry is the whole point. The non-answer check answers "is this a non-answer?", so losing it costs
   // a nicety and availability wins. Guardrails answers "is this answer supported by the evidence?",
   // which is the question the system exists to answer; losing it means we cannot tell, and shipping
   // an answer we cannot vouch for is exactly what AGENTS.md rule 5 forbids.
@@ -299,7 +299,7 @@ describe('AnswerPolicy', () => {
     if (!res.ok) expect(res.error.kind).toBe('grounding/backend-unavailable');
   });
 
-  it('lets the request continue unchecked: ships the grounded model answer when the judge backend errors (availability > catching soft-refusals)', async () => {
+  it('lets the request continue unchecked: ships the grounded model answer when the non-answer check backend errors (availability > catching non-answers)', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], /* fail */ true));
     const res = await policy.finalise('the user question', 'Retention is 90 days.', evidence);
     expect(res.ok).toBe(true);
@@ -309,7 +309,7 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // Review L4: failing open must not be silent. The shipped answer carries an
+  // Failing open must not be silent. The shipped answer carries an
   // `non-answer-check/backend-unavailable` step, which the audit record keeps.
   it('lets the request continue unchecked with a non-answer-check/backend-unavailable step for the audit record', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], /* fail */ true));
@@ -340,13 +340,13 @@ describe('AnswerPolicy', () => {
       expect(res.ok && res.value.steps).toEqual([...prior, { ...own[0], step: 1 }]);
     });
 
-    it('on a judged non-answer, before the judge steps', async () => {
+    it('on a judged non-answer, before the non-answer check steps', async () => {
       const own = [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }];
       const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false, own)).finalise('q', 'I could not find that.', withPrior);
       expect(res.ok && res.value.steps).toEqual([...prior, { ...own[0], step: 1 }]);
     });
 
-    it('on a judge outage, before the outage step', async () => {
+    it('on a non-answer check outage, before the outage step', async () => {
       const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], true)).finalise('q', 'Retention is 90 days.', withPrior);
       expect(res.ok && res.value.steps).toEqual([...prior, { step: 1, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' }]);
     });

@@ -71,7 +71,7 @@ export class Router {
     if (!generated.ok) return { ...indexRead, result: generated };
     const draft = prependDraftSteps(generated.value, opened.steps);
     const result = await this.deps.answerPolicy.finalise(question.text, draft.text, draft.evidence);
-    // After the gate: a refused or failed turn is stored with an empty answer. A turn whose
+    // After the Answer policy: a refused or failed turn is stored with an empty answer. A turn whose
     // deadline passed is not stored: the caller already got the timeout, never this answer.
     const saveFailed = !signal.aborted
       ? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed

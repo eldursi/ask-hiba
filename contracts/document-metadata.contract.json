@@ -1,10 +1,10 @@
 {
   "_comment": [
-    "The KB metadata file (`<file>.metadata.json`) keys that cross from the importers to the query side (review #7).",
+    "The Knowledge Base metadata file (`<file>.metadata.json`) keys that cross from the importers to the query side.",
     "",
     "Writers: ingestion/core/gitlab-content.ts (buildMetadata) and ingestion/core/confluence-content.ts",
     "(buildPageMetadata), both through serializeMetadata in ingestion/core/metadata.ts (typed metadataAttributes).",
-    "Readers: src/implementations/s3vectors/hybrid-retrieval.ts (toPassage and the deprecated filter) and the vector index keys in",
+    "Readers: src/implementations/s3vectors/hybrid-retrieval.ts (toPassage and the `deprecated` filter) and the vector index keys in",
     "infra/constructs/s3-vectors-kb-construct.ts.",
     "",
     "`keys` lists only what the TypeScript side reads, with the typed attribute type each writer must use.",

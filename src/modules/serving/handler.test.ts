@@ -94,7 +94,7 @@ describe('handleQuery (on fakes)', () => {
   });
 
   // A refusal cites nothing, so context usage is 0% but the traceId diagnostics still ship.
-  it('reports 0% context usage on a graceful refusal', async () => {
+  it('reports 0% context usage on a Refusal', async () => {
     const res = await handleQuery(createFakeRouter({ grounded: false }), new FakeAuditLog(), { text: 'how does billing work end to end?' }, { deadlineMs: TEST_DEADLINE_MS, traceId: 't-refuse' });
     if (!('answer' in res.body)) throw new Error('expected an answer body');
     expect(res.body.refused).toBe(true);
@@ -150,9 +150,9 @@ describe('handleQuery (on fakes)', () => {
     expect(audit.events).toHaveLength(2);
   });
 
-  // Verifies graceful refusals remain successful responses, because refusal is an answer
+  // Verifies Refusals remain successful responses, because refusal is an answer
   // policy outcome rather than an infrastructure failure.
-  it('returns 200 with refused=true when ungrounded (graceful refusal is not an error)', async () => {
+  it('returns 200 with refused=true when ungrounded (Refusal is not an error)', async () => {
     const audit = new FakeAuditLog();
     const steps = [{ step: 1, type: 'grounding-block', detail: 'unsupported answer' }];
     const res = await handleQuery(createFakeRouter({ grounded: false, groundingSteps: steps }), audit, {
@@ -438,14 +438,12 @@ describe('handleQuery does not leak internal detail to the caller', () => {
   });
 });
 
-// `handleQuery`'s contract is that it RETURNS a QueryResponse. It used to throw a raw Error when
-// the Router rejected for a reason that was not the deadline - and `makeApiGatewayHandler` does
-// not wrap the call, so that propagated out of the Lambda as a bare API Gateway 502: no body, no
-// traceId, and NO AUDIT RECORD. Every /query request must be logged, and this was
-// the one path where an Owner most needs the record.
+// `handleQuery` RETURNS a QueryResponse. `makeApiGatewayHandler` does not wrap the call, so a raw
+// Error from a Router rejection that is not the deadline would leave the Lambda as a bare API
+// Gateway 502: no body, no traceId and no audit record. Every /query request must be logged, and
+// this is the path where an Owner most needs the record.
 //
-// Both branches are covered because both awaited the Router unguarded - the deadline branch and
-// the no-deadline branch.
+// Both branches are covered: the deadline branch and the no-deadline branch.
 describe('handleQuery survives an unexpected failure below it', () => {
   const REQ = { text: 'how do I roll back a deploy?' };
   const FACTS = { sourceIp: '10.0.0.1', deadlineMs: TEST_DEADLINE_MS };
@@ -516,13 +514,13 @@ describe('handleQuery survives an unexpected failure below it', () => {
 });
 
 
-// A flagged answer has to be diagnosable. The feedback control sends {traceId, verdict, comment}
-// (harvesting); an Owner then looks the traceId up in the audit trail, which
+// A flagged answer has to be diagnosable. The feedback control sends {traceId, verdict, comment};
+// an Owner then looks the traceId up in the audit trail, which
 // is the ONLY record - there is no per-user audit in the no-SSO MVP.
 //
-// It used to say "answered" and nothing about the evidence. That cannot distinguish "retrieval
-// fetched the wrong documents" from "the model misread the right ones", which are different bugs
-// with different fixes.
+// The record says more than "answered": it also describes the evidence. That tells "retrieval
+// fetched the wrong documents" apart from "the model misread the right ones", which are different
+// bugs with different fixes.
 describe('the audit record can explain the answer it recorded', () => {
   const ask = async (text = 'how long are logs retained?') => {
     const audit = new FakeAuditLog();
@@ -552,7 +550,7 @@ describe('the audit record can explain the answer it recorded', () => {
   });
 
   // The retrieved-sources list tells a retrieval failure apart from a generation
-  // failure. The fake engine reports cited references without scores.
+  // failure. The fake generation reports cited references without scores.
   it('records the retrieved-sources list in the audit record, never in the response', async () => {
     const { res, event } = await ask();
     expect(event.retrievedSources).toEqual([{ key: 'logging.md', cited: true }]);
@@ -668,10 +666,10 @@ describe('one outcome, two projections', () => {
   });
 });
 
-// Review L4: an answer shipped while the non-answer check was down is logged. The
+// An answer shipped while the non-answer check was down is logged. The
 // audit record of the ANSWERED query keeps the `non-answer-check/backend-unavailable` step.
-describe('non-answer check continuing unchecked is audited (L4)', () => {
-  it('records the judge outage in the audit steps of an answered query', async () => {
+describe('non-answer check continuing unchecked is audited', () => {
+  it('records the non-answer check outage in the audit steps of an answered query', async () => {
     const router = new Router({
       conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: new FakeFreshnessCheck(),

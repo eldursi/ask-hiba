@@ -37,7 +37,7 @@ const cases: Case[] = (() => {
 
 const sourced = cases.filter((c) => c.expectSource);
 
-describe('every evaluation case still matches the corpus it was written against', () => {
+describe('every evaluation case matches the corpus it is written against', () => {
   it('has sourced cases to check', () => {
     expect(sourced.length).toBeGreaterThan(0);
   });

@@ -493,7 +493,7 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
     wired.resourceCountIs('AWS::Events::Rule', 0);
   });
 
-  it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines (D-287)', () => {
+  it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines', () => {
     const [policy] = Object.entries(wired.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => id.startsWith('SyncNoRedrive'));
     expect(policy, 'the SyncNoRedrive managed policy').toBeDefined();
     const statements = policy![1].Properties.PolicyDocument.Statement as { Effect: string; Action: string; Resource: unknown[] }[];

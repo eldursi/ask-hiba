@@ -1,4 +1,4 @@
-// Twin of test_document_metadata_contract.py: the writer half of contracts/document-metadata.contract.json.
+// The writer half of contracts/document-metadata.contract.json.
 // Both importers write the metadata keys the query Lambda reads, with the contract's typed attribute
 // type. The reader half is tests/document-metadata-contract.test.ts.
 import { describe, expect, it } from 'vitest';

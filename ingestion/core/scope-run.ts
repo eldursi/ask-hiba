@@ -26,7 +26,9 @@ import {
   type StoredObject,
 } from './state.js';
 
-// The log terms of the importer's metric filters live in contracts/runtime-constants.ts; each such line starts with its term.
+// The log terms live in contracts/runtime-constants.ts; each such line starts with its term. Only
+// `RAG_INGEST_HELD_BACK` and `RAG_INGEST_PROJECT_STALE` have a metric filter; `RAG_INGEST_SCOPE_DONE` and
+// `RAG_INGEST_RECOVERED` are for the log only.
 /** A call that moved in-flight keys to `refetch`. No alarm. */
 export const RECOVERED_LOG_TERM = 'RAG_INGEST_RECOVERED';
 
@@ -229,10 +231,10 @@ async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUna
 }
 
 /**
- * Steps 2 to 7 of 1 call: owner check, state read, listing, plan. Returns the call's result when the listing
+ * The first part of 1 call: owner check, state read, listing, plan. Returns the call's result when the listing
  * paused, waits, failed, or left nothing to fetch or remove; otherwise the work for part B, under the lease.
  * A call with in-flight keys takes the lease first, so the listing sees them in `refetch`; every other call
- * lists first and takes the lease only when it must write (the Confluence form of step 4, for both sources).
+ * lists first and takes the lease only when it must write (for both sources).
  */
 export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Promise<Started> {
   await deps.assertOwner();
@@ -367,7 +369,7 @@ function heldBackLine(deps: RunScopeDeps, file: ScopeFile, key: string, reason: 
 }
 
 /**
- * Remove a batch of keys (2.3 step 8): the keys in flight, then body and metadata file of each, then the state
+ * Remove a batch of keys: the keys in flight, then body and metadata file of each, then the state
  * without them. Until all removals are done the state keeps the stored entries of the rest, so a stopped call
  * lists again and finds them (no saved fetching stage yet).
  */
@@ -401,7 +403,7 @@ async function writeBatch(
       next = settled.state;
       file.counts.unread += 1;
       if (settled.heldBack) heldBackLine(deps, file, ref.key, 'unread-3-runs');
-      // FR-ING-12: held back now, a stored old version stops being cited (rule 7, a metadata-only write).
+      // Held back now: a stored old version stops being cited (rule 7, a metadata-only write).
       if (settled.heldBack && next.docs[ref.key]) {
         const change: DocChange = { kind: 'withdraw', key: ref.key, v: result.v, reason: 'unread-3-runs' };
         changes.push({ change, ops: operationsFor(change), leftovers: false });

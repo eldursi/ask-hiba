@@ -1,4 +1,4 @@
-// The freshness heartbeat, after the commit (plan section 4). The commit already decided the result, so a
+// The freshness heartbeat, after the commit. The commit already decided the result, so a
 // failure here is logged as a monitoring failure and changes nothing else.
 import { PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import type { SendClient } from './send-client.js';
@@ -11,7 +11,7 @@ export async function publishFreshness(cloudwatch: SendClient, namespace: string
       MetricData: [{ MetricName: name, Dimensions: [{ Name: 'Source', Value: source }], Value: 1, Unit: 'Count' }],
     }));
   } catch (error) {
-    // The literal term RAG_SYNC_METRIC_FAILED stays in the line for the log metric filter.
+    // The term RAG_SYNC_METRIC_FAILED starts the line so a log search finds it; no metric filter reads it.
     console.error(`RAG_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`, error);
     return false;
   }

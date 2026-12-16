@@ -6,7 +6,7 @@ import { Stack } from 'aws-cdk-lib';
 import { buildApp } from '../infra/app.js';
 import { NO_BUNDLING, TEST_EMBEDDING_MODEL_ARN, testOutdir } from './support/test-app.js';
 
-describe('every stack is Rag*-namespaced, so a deploy cannot update a neighbour (D-21)', () => {
+describe('every stack is Rag*-namespaced, so a deploy cannot update a neighbour', () => {
   const stackNames = buildApp({ ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN }, testOutdir()).node.children.filter((c): c is Stack => Stack.isStack(c)).map((s) => s.stackName);
 
   it('gives every stack the Rag prefix', () => {

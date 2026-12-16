@@ -97,7 +97,7 @@ export class ImportSource extends Construct {
     const keepInput = '{% $states.input %}';
     const assignError = { error: '{% $states.errorOutput.Error %}' };
 
-    // Native release on the owner condition. A record that is no longer ours is left alone; the email still goes.
+    // Native release on the owner condition. A record that another owner holds is left alone; the email still goes.
     const release = jsonataState(this, 'Release', {
       Type: 'Task', Resource: 'arn:aws:states:::dynamodb:deleteItem',
       Arguments: {
@@ -129,7 +129,7 @@ export class ImportSource extends Construct {
     });
     markDraining.addRetry(DYNAMO_LOCK_RETRY);
     // Not marked: a wait would fence no importer call that starts late, so keep ownership and email; the next
-    // schedule recovers it after its expiry and the drain allowance (approved design, owner order 2026-12-02).
+    // schedule recovers it after its expiry and the drain allowance (owner decision).
     // The email keeps the original error and adds that MarkDraining failed (`opsAlertMessage` has no extra key).
     markDraining.addCatch(notifyFailure, {
       outputs: keepInput,
@@ -237,7 +237,7 @@ export class ImportSource extends Construct {
       timeout: SYNC_TIMING.importTimeout,
       logs: { destination: opsLogGroup(this, 'Logs'), level: LogLevel.ERROR },
     });
-    // Owner decision D-287: redrive is denied. CDK adds an Allow for states:RedriveExecution to the Distributed Map
+    // Owner decision: redrive is denied. CDK adds an Allow for states:RedriveExecution to the Distributed Map
     // policy and has no option to skip it, so drop that 1 statement (the Start, Describe and Stop grants stay).
     const mapPolicy = this.stateMachine.node.findChild('DistributedMapPolicy') as Policy;
     const mapStatements = (mapPolicy.document as unknown as { statements: PolicyStatement[] }).statements;

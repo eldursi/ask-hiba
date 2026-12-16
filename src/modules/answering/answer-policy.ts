@@ -1,4 +1,4 @@
-// AnswerPolicy: the single post-generation gate for grounding and graceful refusal (AGENTS.md
+// AnswerPolicy: the single post-generation check for grounding and Refusal (AGENTS.md
 // rule 5). Every answer path is checked here, the same way.
 import { ok, type Result } from '../../core/result/result.js';
 import type { Answer, Evidence, ResponseCitation, Step } from '../../core/entities/entities.js';
@@ -7,7 +7,7 @@ import type { GroundingError } from '../../core/errors/errors.js';
 import type { Grounding } from '../interfaces/grounding.js';
 import type { NonAnswerCheck } from '../interfaces/non-answer-check.js';
 
-// The graceful-refusal message: an honest refusal over a confident guess.
+// The Refusal message: a Refusal is better than a confident guess.
 export const REFUSAL_TEXT = "I couldn't find an answer to this in the docs.";
 
 // What the user sees when the input-output guardrail blocks the question. Still a refusal
@@ -41,7 +41,7 @@ function resolveCitations(evidence: Evidence): { citations: ResponseCitation[]; 
   return { citations: out, markers };
 }
 
-// On a failed check it returns a graceful refusal (a valid Answer with refused=true), never an
+// On a failed check it returns a Refusal (a valid Answer with refused=true), never an
 // ungrounded answer.
 export class AnswerPolicy {
   // `nonAnswerCheck` is optional: when set, a grounded reply that is a non-answer ("I couldn't find
@@ -75,7 +75,7 @@ export class AnswerPolicy {
 
     // Grounding confirmed the answer is faithful, but a faithful "I couldn't find this in the docs"
     // is a non-answer that counts as refused and ships with no citation (D-294). The User reads the model's
-    // own reply, not REFUSAL_TEXT. Refuse only on an explicit non-answer verdict; a judge outage lets the request continue unchecked, because grounding already ran.
+    // own reply, not REFUSAL_TEXT. Refuse only on an explicit non-answer verdict; a non-answer check outage lets the request continue unchecked, because grounding already ran.
     if (this.nonAnswerCheck) {
       const judged = await this.nonAnswerCheck.assess(question, answerText);
       if (judged.ok && !judged.value.answerable) {

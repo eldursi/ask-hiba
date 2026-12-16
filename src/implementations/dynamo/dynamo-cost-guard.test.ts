@@ -73,8 +73,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     expect(client.updates).toHaveLength(0);
   });
 
-  // The stored key was renamed in 1 step, with no read of the old key: an item under
-  // pk=spend-stop stops answering.
+  // The Spend stop item lives under pk=spend-stop: an item there stops answering.
   it('blocks on a Spend stop item stored under pk=spend-stop', async () => {
     const client = mockClient((input) => (input.Key.pk === 'spend-stop' ? { Item: { pk: 'spend-stop', engaged: true } } : {}));
     const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
@@ -82,7 +81,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     expect(client.updates).toHaveLength(0);
   });
 
-  // Same rule as the old ConditionCheck `attribute_not_exists(engaged) OR engaged = false`: a value
+  // The rule is `attribute_not_exists(engaged) OR engaged = false`: a value
   // that is not exactly false cannot prove the switch is off, so the guard refuses the request.
   it('blocks on a non-boolean engaged value (the request is refused)', async () => {
     const client = mockClient(engaged('yes'));

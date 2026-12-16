@@ -1,5 +1,5 @@
 // HTTP doubles: replies, the error shapes the real `fetch` (undici) raises, and a retry policy that never
-// really waits. The TypeScript twin of http_fakes.py. The error shapes were read from Node.js 24:
+// really waits. The error shapes were read from Node.js 24:
 // a reset socket is `TypeError('fetch failed')` with `cause.code` `UND_ERR_SOCKET`, a body cut mid-read is
 // `TypeError('terminated')` with the same code, and `AbortSignal.timeout` aborts with a `TimeoutError`
 // DOMException.

@@ -9,9 +9,9 @@ import { buildIngestionStack } from '../ingestion-stack.js';
 import { TEST_EMBEDDING_MODEL_ARN } from '../../tests/support/test-app.js';
 import { outdirs, synth } from '../../tests/support/bundled-synth.js';
 
-// M2: the bundled files go through a temp folder (`ingestionFunction`), and `afterBundling` copies them. CDK bundles
+// The bundled files go through a temp folder (`ingestionFunction`), and `afterBundling` copies them. CDK bundles
 // inside the Lambda constructor, so the folder is dead after that call and must be removed, also when the bundling fails.
-describe('the temp folder of the bundled files does not outlive the synth (M2, D-123)', () => {
+describe('the temp folder of the bundled files does not outlive the synth', () => {
   const staged = (root: string) => readdirSync(root).filter((n) => n.startsWith('rag-ingestion-bundle-')).length;
 
   it('leaves no rag-ingestion-bundle folder after a synth', () => {

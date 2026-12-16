@@ -42,7 +42,7 @@ export interface QueryAuditEvent {
   // its own) and this turn started a new session. Absent when no session came back.
   readonly sessionRestarted?: boolean;
   // True when, in mode `secret-header`, the caller sent a session token that was not signed
-  // for it (another user's token, a tampered token, a raw id, or one signed under a replaced proxy
+  // for it (another user's token, a tampered token, a raw id, or one signed under a replaced shared
   // secret). The turn started a new session. Absent otherwise.
   readonly sessionOwnerMismatch?: boolean;
   // True when the hybrid request fell back to vector-only because the full-text field was not

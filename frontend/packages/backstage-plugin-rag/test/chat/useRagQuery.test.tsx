@@ -120,7 +120,7 @@ describe('useRagQuery timeout', () => {
 describe('useRagQuery cancellation', () => {
   /**
    * Cancelling in the window between `ask()` and the actual `fetch` is a real case, not a
-   * contrived one: the Backstage surface resolves its base URL through `discoveryApi.getBaseUrl()`,
+   * contrived one: the Backstage plugin resolves its base URL through `discoveryApi.getBaseUrl()`,
    * an async round-trip. The request must not go out at all, and the caller must still be told.
    */
   it('cancels a request that has not reached fetch yet, without sending it', async () => {
@@ -153,7 +153,7 @@ describe('useRagQuery cancellation', () => {
 describe('useRagQuery request ordering', () => {
   /**
    * A fetch keyed by the question text, that deliberately IGNORES its abort signal. Keying by
-   * text (not call order) keeps the test honest now that a superseded request can be dropped
+   * text (not call order) keeps the test exact, because a superseded request can be dropped
    * before it ever reaches fetch; ignoring abort is the point of these two tests, because a host
    * fetch wrapper - Backstage's, a proxy, a polyfill - need not honour abort at all, and the id
    * guard has to hold even when nothing was actually torn down.

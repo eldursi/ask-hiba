@@ -92,7 +92,7 @@ function gitlab(rest: string, q: Record<string, string>, origin: string, sc: Non
   if (tail === '/repository/tree') {
     return json(Object.keys(files).sort().map((path) => ({ type: 'blob', path, id: blobId(path) })));
   }
-  // The commit of HEAD: a fixed `committed_date` per sha, the documents' `modified_at` (D-282).
+  // The commit of HEAD: a fixed `committed_date` per sha, the documents' `modified_at`.
   if (tail === `/repository/commits/${sha}`) {
     return json({ id: sha, committed_date: sha === SHA ? '2026-12-01T09:00:00.000+00:00' : '2026-12-02T09:00:00.000+00:00' });
   }

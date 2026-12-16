@@ -65,7 +65,7 @@ describe('scoreCase', () => {
   });
 });
 
-describe('faithfulness gate', () => {
+describe('faithfulness check', () => {
   const CASE = { id: 'f1', category: 'factual', expectSource: 'a.md' };
   const OBS = { citedUris: ['s3://b/a.md'], refused: false };
   const score = (f: number, refusal = 'No') => scoreCase(CASE, OBS, verdict(f, 1, 1, refusal));
@@ -86,7 +86,7 @@ describe('faithfulness gate', () => {
   it('a missing expected source still fails at faithfulness 1', () => {
     expect(scoreCase({ ...CASE, expectSource: 'other.md' }, OBS, verdict(1)).passed).toBe(false);
   });
-  it('the refusal label never changes the gate', () => {
+  it('the refusal label never changes the result', () => {
     for (const label of ['Yes', 'No', 'something new']) {
       expect(score(1, label).passed, label).toBe(true);
       expect(score(0.75, label).passed, label).toBe(false);
@@ -103,20 +103,20 @@ describe('aggregate', () => {
     judge,
   });
 
-  it('gates on a below-bar category', () => {
+  it('fails a category below its pass mark', () => {
     const rep = aggregate([r('factual', true), r('factual', false)], { factual: 0.8 });
     expect(rep.passed).toBe(false);
     expect(rep.categories.factual?.accuracy).toBe(0.5);
   });
-  it('passes when meeting the bar', () => {
+  it('passes when meeting the pass mark', () => {
     expect(aggregate([r('refusal', true), r('refusal', true)], { refusal: 1 }).passed).toBe(true);
   });
-  it('an unbarred category is reported but does not gate', () => {
+  it('a category without a pass mark is reported but does not fail the run', () => {
     const rep = aggregate([r('misc', false)], {});
     expect(rep.passed).toBe(true);
     expect(rep.categories.misc?.passMark).toBeNull();
   });
-  it('judge means are reported per category and gate only with a judge bar', () => {
+  it('judge means are reported per category and count only with a judge pass mark', () => {
     const results = [r('factual', true, verdict(0.5, 1, 0)), r('factual', true, verdict(1, 0.5, 1))];
     const unbarred = aggregate(results, { factual: 0.8 });
     const cat = unbarred.categories.factual!;
@@ -132,7 +132,7 @@ describe('aggregate', () => {
     const results = [r('factual', true, verdict(1, null, 1)), r('factual', true, verdict(1, 0.5, 1))];
     expect(aggregate(results, {}).categories.factual?.correctness).toBe(0.5);
   });
-  it('a judge bar does not gate a category the judge never scored', () => {
+  it('a judge pass mark does not fail a category the judge never scored', () => {
     const rep = aggregate([r('refusal', true)], { refusal: 1, judge: { faithfulness: 0.8 } });
     expect(rep.passed).toBe(true);
     expect(rep.categories.refusal?.faithfulness).toBeNull();
@@ -178,7 +178,7 @@ describe('scoreRun', () => {
     expect(rep.results.map((x) => x.passed)).toEqual([false, true]);
     expect(rep.passed).toBe(false);
   });
-  it('a refusal label does not change the refusal gate', async () => {
+  it('a refusal label does not change Refusal correctness', async () => {
     const { judge, calls } = fakeJudge();
     const rep = await scoreRun(
       run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED, refused: false }),

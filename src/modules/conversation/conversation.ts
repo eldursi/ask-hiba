@@ -1,6 +1,6 @@
 // Conversation (GLOSSARY): the Questions and Answers of 1 chat thread, over the ConversationStore port.
 // The Router opens it before generation and records the turn after the Answer policy, so the store
-// keeps only text the gate let through: a refusal, a blocked turn or a gate error is stored
+// keeps only text the Answer policy let through: a refusal, a blocked turn or an Answer policy error is stored
 // with an empty answer, which is never sent to the model again. A session fault never errors: a
 // failed read starts a new session with a step; a failed save comes back as `saveFailed`.
 import { randomUUID } from 'node:crypto';
@@ -9,8 +9,7 @@ import type { Result } from '../../core/result/result.js';
 import type { ConversationStore, RecordedTurn, Turn } from '../interfaces/conversation-store.js';
 import { capTurns, toSources } from './turn-caps.js';
 
-// A session id this module continues: 2 to 100 characters of `[0-9a-zA-Z._:-]` (the Bedrock session
-// id rule, kept for the ids it mints and accepts). Any other id starts a new session.
+// A session id this module continues: 2 to 100 characters of `[0-9a-zA-Z._:-]` (the ids it mints and accepts). Any other id starts a new session.
 const SESSION_ID = /^[0-9a-zA-Z._:-]{2,100}$/;
 
 interface OpenConversation extends Session {

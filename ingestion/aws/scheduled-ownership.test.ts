@@ -1,4 +1,4 @@
-// Twin of test_scheduled_ownership.py. D-265: scheduled ownership checks recover or skip without stopping
+// D-265: scheduled ownership checks recover or skip without stopping
 // operations. Every held record is written by the real writers: acquireImport and takeOver.
 // `markDraining` stands in for ImportSource's native MarkDraining update, `recordJob` for IndexSource's
 // native RecordIndexJob.
@@ -127,7 +127,7 @@ describe('acquire import', () => {
     expect(held('gitlab').lockOwner).toBe('import#scheduled-2');
   });
 
-  // Added: an owner that is neither an import nor an index fails loudly, after an ended execution.
+  // An owner that is neither an import nor an index fails loudly, after an ended execution.
   it('an unknown owner prefix fails loudly and is kept', async () => {
     table.items.set('lock#gitlab', { pk: 'lock#gitlab', lockOwner: 'manual#x', executionArn: 'arn:x', lockExpiresAt: '2000-01-01T00:00:00Z' });
     await expect(schedule()).rejects.toThrow(LockRecordInvalid);
@@ -266,7 +266,7 @@ describe('import handoff and drain', () => {
     expect(await schedule({ status: 'TIMED_OUT' })).toBe(true);
   });
 
-  // Added (mutation: expiry plus drain): the boundary second. Recovery is safe at expiry + drain exactly.
+  // The boundary second. Recovery is safe at expiry + drain exactly.
   it('an expired import recovers exactly at expiry plus the writer allowance and not 1 second before', async () => {
     // Expiry = start + 45000 s; safe at expiry + 960 s = start + 45960 s.
     await imported('old', new Date(NOW.getTime() - 45960 * 1000));
@@ -294,7 +294,7 @@ describe('import handoff and drain', () => {
     expect(await lock.acquireImport('gitlab', run, never, never, NOW)).toBe(false);
   });
 
-  // Added: a retry of the own acquisition after its expiry, or from another execution id, is refused.
+  // A retry of the own acquisition after its expiry, or from another execution id, is refused.
   it('an own record past its expiry or from another execution is not reacquired', async () => {
     const run = await imported('scheduled-2', at(-13 * HOUR));
     expect(await lock.acquireImport('gitlab', run, never, never, NOW)).toBe(false);
@@ -327,7 +327,7 @@ describe('acquisition race', () => {
     expect(held().lockOwner).toBe('index#gitlab-old');
   });
 
-  // Added: a draining record changed between the read and the write (drainUntil moved) is not taken.
+  // A draining record changed between the read and the write (drainUntil moved) is not taken.
   it('a draining record that changed after the inspection is not taken', async () => {
     await imported('old', at(-2 * HOUR));
     markDraining(at(-2 * MINUTE));

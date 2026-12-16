@@ -1,4 +1,4 @@
-// Twin of test_source_record.py. The source lock module is the only writer of the Last complete sync.
+// The source lock module is the only writer of the Last complete sync.
 // IndexSource's finalisation COMMITs (1 transaction: put the Last complete sync, delete the lock on the
 // condition that this run still owns it) or RELEASEs. The item shape is pinned by
 // contracts/source-record.contract.json. Each commit branch has a test: landed, retry of a landed
@@ -16,9 +16,9 @@ const NOW = new Date('2026-11-18T03:00:00Z');
 const LATER = new Date('2026-11-18T03:40:00Z');
 
 /**
- * The indexing request ImportSource sends after an import (runs.py `index_request`): partial while
+ * The indexing request ImportSource sends after an import: partial while
  * documents were held back or a project or space was unreadable; not complete while a document was
- * unread. The engine run that produces these flags is `importBatch`.
+ * unread. The scope run produces these flags.
  */
 function exported({ heldBack = false, unread = false } = {}): IndexRequest {
   return { source: 'gitlab', importId: 'run-1', snapshotCapturedAt: '2026-11-18T03:00:00Z', importComplete: !unread, partial: heldBack };
@@ -51,7 +51,7 @@ describe('contract', () => {
     expect(await new DynamoSourceLock(table, table.name, { ...NO_ACQUIRE_TIMES, importSeconds: 45000 }).acquireImport('gitlab', run, never, never, NOW)).toBe(true);
     expect([...Object.keys(table.get('lock#gitlab')!), 'drainUntil', 'draining', 'indexJobId'].sort())
       .toEqual([...SOURCE_RECORD.lock.attributes].sort());
-    // Added: the item equals the contract's attribute names with these values.
+    // The item equals the contract's attribute names with these values.
     expect(table.get('lock#gitlab')).toEqual({
       pk: 'lock#gitlab', lockOwner: 'import#run-1', executionArn: 'arn:execution:run-1',
       lockExpiresAt: '2026-11-18T15:30:00Z', acquiredAt: '2026-11-18T03:00:00Z',
@@ -90,11 +90,11 @@ describe('commit through the scope run', () => {
     const table = new FakeControlTable();
     await (await locked(table)).commit('gitlab', 'exec-1', exported(), 'job-1', LATER);
     expect(table.transactions).toBe(1);
-    // Added: the 2 conditions of that transaction, in order.
+    // The 2 conditions of that transaction, in order.
     expect(table.conditions.slice(-2)).toEqual(['attribute_not_exists(pk) OR snapshotCapturedAt <= :captured', 'lockOwner = :me']);
   });
 
-  // Added: a commit without a job id is refused (refused with a ValueError).
+  // A commit without a job id is refused.
   it('a commit without a job id is refused', async () => {
     const table = new FakeControlTable();
     await expect((await locked(table)).commit('gitlab', 'exec-1', exported(), '', LATER)).rejects.toThrow(InvalidEvent);
@@ -159,7 +159,7 @@ describe('commit refuses another owner', () => {
     await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toMatchObject({ name: 'TransactionCanceledException' });
   });
 
-  // Added: only reason 0, the Put of the Last complete sync, means superseded.
+  // Only reason 0, the Put of the Last complete sync, means superseded.
   it('a failed lock delete alone is a lost lock not a superseded commit', async () => {
     const table = new FakeControlTable();
     const lock = await locked(table);

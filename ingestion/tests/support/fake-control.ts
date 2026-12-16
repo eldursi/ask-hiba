@@ -1,5 +1,4 @@
-// Test doubles for the control path (TypeScript twins of tables.py and the inspection fakes of
-// test_accept_index_request.py). No AWS: each fake answers `send(command)` for the real SDK v3 command
+// Test doubles for the control path (the control table and the inspections). No AWS: each fake answers `send(command)` for the real SDK v3 command
 // classes and throws the real SDK v3 error classes, built with their constructors.
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
@@ -54,7 +53,7 @@ export function emptyValueMap(): DynamoDBServiceException {
  * EVALUATES a condition expression against `item` (or no item), so the tests check the expression the
  * code really sends, not a copy of the lock rules. DynamoDB's rule for a missing attribute: a
  * comparison against an absent attribute is false. Supports `attribute_not_exists(x)`, `a op :v`,
- * `OR` and `AND` (AND binds the whole expression, as in tables.py).
+ * `OR` and `AND` (AND binds the whole expression).
  */
 export function evaluate(item: Item | undefined, expression: string | undefined, values: Values): boolean {
   if (expression === undefined) return true;
@@ -259,8 +258,7 @@ export class FakeMetrics implements SendClient {
 }
 
 /**
- * Seed `source` as held by `owner`, for tests of the commit, release and owner checks (tables.py
- * `acquire`). It writes through the table with the same condition, so it fails when another owner holds
+ * Seed `source` as held by `owner`, for tests of the commit, release and owner checks. It writes through the table with the same condition, so it fails when another owner holds
  * it. The acquisition rules are tested through `DynamoSourceLock.acquireImport`.
  */
 export async function seedLock(table: FakeControlTable, source: string, owner: string, now = new Date(), seconds = 14400): Promise<void> {

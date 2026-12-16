@@ -1,5 +1,5 @@
 // The GitLab source interface: it keeps the adapter testable without network calls. The HTTP client of
-// ingestion/sources implements it; the tests pass fakes. The object store port is the engine's.
+// ingestion/sources implements it; the tests pass fakes. The object store port belongs to the scope run.
 import type { SourceDoc } from './gitlab-content.js';
 
 /** A project's default branch and the SHA of its HEAD commit (2 API calls). */
@@ -49,7 +49,7 @@ export interface GitLabSource {
 
   /**
    * Read 1 file. Null when it could not be read after retries (unread: its stored object is kept and the
-   * import is incomplete). Throws `PermanentDocumentError` when it is not UTF-8 or over 1 MB.
+   * import is incomplete). Throws `PermanentDocumentError` when it is not UTF-8 (there is no size cap).
    */
   readFile(file: GitLabFile): Promise<SourceDoc | null>;
 

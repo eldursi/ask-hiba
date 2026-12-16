@@ -1,5 +1,5 @@
 // Answer path tests: drive the Router through the serving entry, `handleQuery`, on fake implementations.
-// Identifier look-alikes, over-cap 429, graceful refusal and a fresh allowance per retry are in
+// Identifier look-alikes, over-cap 429, Refusal and a fresh allowance per retry are in
 // handler.test.ts.
 import { TEST_DEADLINE_MS } from '../../../tests/support/query-test-values.js';
 import { describe, it, expect, expectTypeOf } from 'vitest';
@@ -90,7 +90,7 @@ describe('Answer path (at handleQuery, on fakes)', () => {
     for (const event of audit.events) expect(event).toMatchObject({ indexReadError: 'freshness item unavailable' });
   });
 
-  // A stale index no longer blocks. It answers through the whole pipeline, cost guard included.
+  // A stale index does not block. It answers through the whole pipeline, cost guard included.
   it('answers from a stale index and still meters the cost guard', async () => {
     let authorizations = 0;
     const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
@@ -164,7 +164,7 @@ describe('Answer path - conversations', () => {
   const SESS_1_SHA256 = 'abe633f3a47a2758174eabe9160daf36c4b1a33e8642ebf96e8f91c3fcbd5f9c';
   const HISTORY: RecordedTurn[] = [{ turnNumber: 1, question: 'how do I deploy?', answer: 'With the pipeline.', createdAt: '2026-11-26T10:00:00Z' }];
 
-  // A generation engine that records the history it was given and returns `draft` (non-empty text by default).
+  // A generation that records the history it was given and returns `draft` (non-empty text by default).
   function recordingEngine(draft: Draft = FakeAnswerGeneration.defaultDraft()) {
     const histories: (readonly Turn[])[] = [];
     const generation: AnswerGeneration = {
@@ -413,7 +413,7 @@ describe('Answer path - a session bound to its owner', () => {
     expect('sessionId' in res.body && res.body.sessionId).not.toBe(alicesToken);
   });
 
-  it("the raw Bedrock id, for example copied from an old record, does not continue anyone's session", async () => {
+  it("a raw session id does not continue anyone's session", async () => {
     const { generation, asked, conversation } = engine();
     const audit = new FakeAuditLog();
     await turn(new Router(deps({ generation, conversation })), audit, alice, 'sess-1');
@@ -442,7 +442,7 @@ describe('Answer path - a session bound to its owner', () => {
 });
 
 // A follow-up can cite a passage that an earlier answered turn cited: the Router stores the cited
-// passages after the gate, and the next turn's generation receives them in `history`.
+// passages after the Answer policy, and the next turn's generation receives them in `history`.
 describe('Two-turn conversation: cited passages carry over', () => {
   const A = { text: 'Logs are kept 90 days.', title: 'Logging', sourceUri: 's3://docs/a.md', key: 'a.md', score: 0.9 };
   const draftCiting = (passage: typeof A): Draft => ({

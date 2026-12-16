@@ -6,7 +6,7 @@ import { makeApiGatewayHandler, makeFeedbackHandler, type ApiGatewayProxyEvent, 
 
 const app = createProductionApp();
 const browserPolicy = { trustedOrigins: app.trustedOrigins };
-// In secret-header mode both routes require the proxy's header; in mode `none` sharedSecret is undefined.
+// In secret-header mode both routes require the shared secret header; in mode `none` sharedSecret is undefined.
 const queryHandler = makeApiGatewayHandler(app.router, app.auditLog, browserPolicy, app.sharedSecret);
 const feedbackHandler = makeFeedbackHandler(app.feedback, browserPolicy, app.sharedSecret);
 

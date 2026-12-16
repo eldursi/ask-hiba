@@ -21,8 +21,8 @@ describe('POST /query request model', () => {
     expect(post[0].Properties.RequestModels['application/json']).toBeDefined();
     expect(post[0].Properties.RequestValidatorId).toBeUndefined();
   });
-  // AgentCore parses the whole stage export and refuses any operation without responses (dev deploys
-  // 2026-11-27: "attribute paths.'/query'(post).responses is missing", then the same for '/feedback').
+  // AgentCore parses the whole stage export and refuses any operation without responses (dev deploys:
+  // "attribute paths.'/query'(post).responses is missing", then the same for '/feedback').
   it('every API method declares a method response so the stage export has responses', () => {
     for (const ctx of [{}, { allowedOrigins: 'https://backstage.example.com' }]) {
       const methods = Object.values(synthRetrieval(ctx).findResources('AWS::ApiGateway::Method')) as any[];
