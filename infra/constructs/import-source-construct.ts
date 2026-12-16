@@ -39,8 +39,9 @@ import { buildImportProcessor } from './import-batch-steps.js';
 import { EXECUTION, IMPORT_OWNER, INDEX_REQUEST, ISO_SECONDS, jsonataState, notify } from './sync-steps.js';
 import {
   checkImportPayload, CONTROL_RETRY, DYNAMO_LOCK_RETRY, IMPORT_THROTTLE_RETRY, SEND_RETRY, SYNC_SCHEDULE_EXPRESSION,
-  SYNC_TIMING, type SourceImportSettings, type SyncSource,
+  SYNC_TIMING, type SourceImportSettings,
 } from './sync-timing.js';
+import { LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
 export interface ImportSourceProps {
@@ -65,7 +66,7 @@ export interface ImportSourceProps {
 }
 
 const RELEASE_CONDITION = sourceRecord.lock.conditions.release;
-const LOCK_KEY = { pk: { S: "{% 'lock#' & $states.input.source %}" } };
+const LOCK_KEY = { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.source %}` } };
 const RESULTS = '$states.input.results';
 const CLEANUP = '$states.input.cleanup';
 const isCount = (v: string) => `($type(${v}) = 'number' and ${v} >= 0 and ${v} = $floor(${v}))`;
@@ -248,14 +249,14 @@ export class ImportSource extends Construct {
     // The ownership records only.
     this.stateMachine.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.map((s) => `lock#${s.source}`)),
+      conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.source}`)),
     }));
     executionAlarms(this, this.stateMachine, topic, 'ImportSource');
 
     // 1 EventBridge Scheduler schedule per source, UTC, flexible window off, 2 retries inside 1 h,
     // then the DLQ. Scheduler sends to the DLQ with the schedule's execution role. If Scheduler cannot
     // start the machine, no execution exists to fail: the DLQ alarm is the only signal.
-    const dlq = new Queue(this, 'ScheduleDlq', { retentionPeriod: Duration.days(14) });
+    const dlq = new Queue(this, 'ScheduleDlq', { retentionPeriod: Duration.days(14), enforceSSL: true });
     const role = new Role(this, 'ScheduleRole', {
       // Confused-deputy guard: only schedules of this account may assume the role.
       assumedBy: new ServicePrincipal('scheduler.amazonaws.com', {

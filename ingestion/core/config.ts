@@ -16,6 +16,14 @@ export function required(name: string, env: Env): string {
   return value;
 }
 
+/** A required whole number of at least 0 (seconds, a rate): a bad value fails at the first call. */
+export function requiredInt(name: string, env: Env): number {
+  const text = required(name, env);
+  const value = Number(text);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value)) throw new ConfigError(`env var ${name} must be a whole number of at least 0, got ${JSON.stringify(text)}`);
+  return value;
+}
+
 /**
  * The allowlist file as a list: the GitLab project list or the Confluence space list, bundled in the
  * deployment package (`allowed-projects.json`, `allowed-spaces.json`), written at synth time from CDK

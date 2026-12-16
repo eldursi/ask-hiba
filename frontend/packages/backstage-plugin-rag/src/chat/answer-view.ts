@@ -3,10 +3,17 @@
  * only draws what this returns, so a new display field is added here, in `toAnswerView`, not in
  * the components. Pure and framework-free.
  */
-import { isHttpUrl } from './citation-view.js';
-import { ragErrorMessage } from './errors.js';
-import { GUARDRAIL_BLOCK_TEXT, errorTitle, errorTone } from './types.js';
-import type { RagAnswer, RagCitation, RagError, RagErrorTone, RagIndexStatus, RagResult } from './types.js';
+import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from './errors.js';
+import { FEEDBACK_CATEGORIES, GUARDRAIL_BLOCK_TEXT } from './types.js';
+import type {
+  FeedbackCategory,
+  RagAnswer,
+  RagCitation,
+  RagError,
+  RagErrorKind,
+  RagIndexStatus,
+  RagResult,
+} from './types.js';
 
 /** One numbered source card: a number and a title that links out. `href` is set only for an http(s) URL. */
 export interface CitationView {
@@ -63,6 +70,17 @@ export interface ErrorView {
 
 function formatDate(epochSeconds: number): string {
   return new Date(epochSeconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+/** True for an http(s) URL. Anything else - an s3:// URI, a bare path, junk - is not a link. */
+function isHttpUrl(value: string | undefined): value is string {
+  if (!value) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 /** The source card for citation number `index` (1-based). */
@@ -135,7 +153,7 @@ export const FEEDBACK = {
   commentPlaceholder: 'What went wrong? (optional)',
   send: 'Send report',
   cancel: 'Cancel',
-  sent: 'Thanks — reported',
+  sent: 'Thanks, reported.',
   failed: "Couldn't submit feedback. Please try again.",
 } as const;
 
@@ -274,6 +292,132 @@ export function toAnswerView(answer: RagAnswer, now: number = Date.now()): Answe
     ...indexField(answer.index, now),
     traceId: answer.traceId,
   };
+}
+
+/**
+ * What kind of problem this is, from the reader's point of view. Exhaustive on purpose: a new
+ * kind is a compile error here, so someone decides what a colleague reads for it.
+ */
+type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
+
+/** The tone of an error kind: what sort of problem the reader sees. */
+export function errorTone(kind: RagErrorKind): RagErrorTone {
+  switch (kind) {
+    // A budget, not a fault. The user needs to know it resets, not that something failed.
+    case 'cost/over-cap':
+      return 'budget';
+    // Temporary and deliberate. The Spend stop is an Owner stop: it does not reset by itself,
+    // so it is a pause, not a daily allowance.
+    case 'cost/spend-stop':
+    // Busy: a rate limit or a full service, from the Backstage backend, the API Gateway stage
+    // throttle, or a 429/502/503/504 without a contract body. It passes in seconds.
+    case 'request/rate-limited':
+      return 'paused';
+    // The request itself could not be answered as asked - rephrasing or a different question is
+    // the next move, which is not the same advice as "try again later".
+    case 'retrieval/invalid-query':
+    // Rejected at the edge: a malformed body or an unsupported content type is this client's own
+    // bug, and a disallowed origin is a deployment that has not been told about this page.
+    case 'request/malformed':
+    case 'request/unsupported-media-type':
+    case 'request/disallowed-origin':
+      return 'rejected';
+    // The caller stopped it, or the client's own deadline did. Not a failure to report.
+    case 'timeout':
+    case 'cancelled':
+      return 'stopped';
+    // A proxy in front of the API refused the request. The next move is to sign in again or ask
+    // the proxy's admins: not "try again later" and not "rephrase".
+    case 'not_allowed':
+    // The API's own 403 in secret-header mode: the caller did not come through the proxy that
+    // holds the secret, or the proxy holds a stale one. Same next move as above.
+    case 'request/forbidden':
+      return 'blocked';
+    // Everything else is ours to fix, and the user can only be told that it is being seen.
+    case 'retrieval/backend-unavailable':
+    case 'retrieval/timeout':
+    case 'retrieval/permanent':
+    case 'cost/backend-unavailable':
+    case 'grounding/backend-unavailable':
+    case 'audit/backend-unavailable':
+    case 'serving/unexpected':
+    case 'network_error':
+    case 'unknown_error':
+      return 'broken';
+  }
+}
+
+/** The heading of a busy service; `client.ts` builds its fallback sentence from it. */
+export const BUSY_TITLE = 'HIBA is busy';
+
+/**
+ * The heading a colleague reads above the message: it says which kind of problem this is before
+ * they read the backend's own sentence.
+ */
+export function errorTitle(kind: RagErrorKind): string {
+  // Same tone as a pause, but the reader must not think answering was switched off.
+  if (kind === 'request/rate-limited') return BUSY_TITLE;
+  // The Spend stop stays on until an Owner resets it (it is not the daily cap).
+  if (kind === 'cost/spend-stop') return 'Paused: spending limit';
+  switch (errorTone(kind)) {
+    case 'budget':
+      return 'Daily limit reached';
+    case 'paused':
+      return 'Answering is paused';
+    case 'rejected':
+      return "Couldn't answer that";
+    case 'stopped':
+      return 'Request stopped';
+    case 'blocked':
+      return 'Access refused';
+    case 'broken':
+      return 'Something went wrong';
+  }
+}
+
+/** What the category picker shows for a wire key. */
+export function feedbackCategoryLabel(category: FeedbackCategory): string {
+  switch (category) {
+    case 'not-factually-correct':
+      return 'Not factually correct';
+    case 'outdated':
+      return 'Outdated';
+    case 'missing-source':
+      return 'Missing source';
+    case 'other':
+      return 'Other';
+  }
+}
+
+/**
+ * The sentence to show a user for a given error.
+ *
+ * Client-produced aborts get purpose-written copy, because their raw `error` string is a runtime
+ * artefact ("signal is aborted without reason") that explains nothing.
+ *
+ * Everything else is passed through untouched. That is safe only because `/query` sanitises its
+ * own error strings: `messageForError` in `src/modules/serving/handler.ts` returns caller-facing
+ * copy and keeps internal detail (internal reason, raw AWS SDK message) in the audit record. The
+ * invariant lives at the serving boundary and is pinned by `handler.test.ts` ("does not leak
+ * internal detail to the caller").
+ */
+export function ragErrorMessage(error: RagError): string {
+  switch (error.kind) {
+    case RAG_ERROR_KIND.timeout:
+      return (
+        `No response after ${Math.round(RAG_QUERY_TIMEOUT_MS / 1000)} seconds, so the request was ` +
+        'stopped. The service is busy. Try again.'
+      );
+    case RAG_ERROR_KIND.cancelled:
+      return 'Request cancelled.';
+    // Purpose-written: a 401 or 403 with no backend sentence (in practice from Backstage),
+    // and the API's own shared-secret refusal, whose body says only "forbidden".
+    case RAG_ERROR_KIND.notAllowed:
+    case 'request/forbidden':
+      return 'HIBA refused this request. If you use Backstage, sign in again.';
+    default:
+      return error.error;
+  }
 }
 
 /** Cap, pause, broken backend, client abort and an access refusal all come through here. */

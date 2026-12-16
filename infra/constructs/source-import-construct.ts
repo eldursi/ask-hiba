@@ -11,11 +11,11 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import { CleanupSource } from './cleanup-source-construct.js';
-import { CONFLUENCE_PREFIX, CORPUS_PREFIX } from '../config.js';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, STATE_ROOT } from '../../contracts/runtime-constants.js';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, CONFLUENCE_PREFIX, GITLAB_PREFIX, STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { addLogEventAlarms, addImportLambda, allowlistJson, grantSourceLock } from './import-lambda.js';
-import type { SourceImportSettings, SyncSource } from './sync-timing.js';
+import type { SourceImportSettings } from './sync-timing.js';
+import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 // The fixed facts of each source.
 interface SourceImport {
@@ -36,7 +36,7 @@ export const SOURCE_IMPORTS: Readonly<Record<SyncSource, SourceImport>> = {
     entryFile: 'gitlab-import.ts',
     allowlistFile: ALLOWED_PROJECTS_FILE,
     // The state folder; `stateKey` in ingestion/core/state.ts builds the key inside it.
-    objectKeyPatterns: [`${CORPUS_PREFIX}*`, `${STATE_ROOT}gitlab/*`],
+    objectKeyPatterns: [`${GITLAB_PREFIX}*`, `${STATE_ROOT}gitlab/*`],
   },
   confluence: {
     label: 'Confluence',

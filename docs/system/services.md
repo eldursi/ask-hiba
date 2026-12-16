@@ -34,7 +34,7 @@ The system has a classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vec
 | `VectorBucket` | `AWS::S3Vectors::VectorBucket` (`CfnVectorBucket`) | The S3 Vectors bucket that holds the Index. Deletes only when empty |
 | `VectorIndex` | `AWS::S3Vectors::Index` (`CfnIndex`) | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`. Full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
 | `TextSearchConfig` | `AwsCustomResource` (CDK-provided Lambda, `installLatestAwsSdk: true`, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role may call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
-| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | name **`rag-s3v-kb`**, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn`, default Titan Text Embeddings V2 (it cannot change in place: a change replaces the Knowledge Base) |
+| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | name **`rag-s3v-kb`**, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn`, Titan Text Embeddings V2 in dev (it cannot change in place: a change replaces the Knowledge Base) |
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` (scoped by `aws:SourceAccount` and `ArnLike aws:SourceArn` on `knowledge-base/*`) | `s3vectors:` Get/List/Put/Query/DeleteVectors + GetVectorBucket/GetIndex on this bucket+index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
@@ -356,7 +356,7 @@ The system uses 3 model roles: an embedding model, an optional reranker and a ge
 
 | Identifier (exact string as found) | Role | Where |
 |---|---|---|
-| `amazon.titan-embed-text-v2:0` | **Embedding** for the S3 Vectors Knowledge Base, the default. Context `embeddingModelArn` replaces it (`parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN) and replaces the Knowledge Base. Dimension 1024. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
+| `amazon.titan-embed-text-v2:0` | **Embedding** for the S3 Vectors Knowledge Base in dev (`cdk.json`); production sets context `embeddingModelArn` in `deployment/production.json` (`parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN). A change replaces the Knowledge Base. Dimension 1024. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
 | *(context `rerankerModelArn`, no default)* | **Reranker**, only when set. A foundation-model ARN in eu-central-1 | `src/implementations/bedrock/converse-generation.ts`, `infra/model-region-check.ts` |
 | `eu.anthropic.claude-haiku-4-5-20251001-v1:0` | **Generation.** The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it (AGENTS.md rule 2). The deploy helper passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system` ([D-107](../decision-log.md#d-107)). It runs `Converse`, the Non-answer check and the rewrite | `scripts/deploy-dev.sh` |
 
@@ -453,8 +453,8 @@ The space allowlist is the bundled file `allowed-spaces.json`.
 
 **Account-level toggles that no IaC can create** (`docs/deploy-dev-from-a-laptop.md` Steps 6 and 14) are 3 items:
 
-1. Bedrock **model access** in eu-west-1 for the embedding model (Titan Text Embeddings V2 unless `embeddingModelArn`
-   names another) and for at least one Claude model via its `eu.` inference profile.
+1. Bedrock **model access** in eu-west-1 for the embedding model (the model `embeddingModelArn` names;
+   Titan Text Embeddings V2 in dev) and for at least one Claude model via its `eu.` inference profile.
 2. `cdk bootstrap` for the account and region.
 3. **Activation of the `project` cost-allocation tag** in the Billing console. Without it, the tag-scoped budgets (§16) match
    no spend and never fire.

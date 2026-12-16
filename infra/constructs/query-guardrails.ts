@@ -15,6 +15,7 @@ import { COST_TAG_KEY, COST_TAG_VALUE, ENV } from '../config.js';
 import { opsLogGroup } from './log-retention.js';
 import { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from '../model-region-check.js';
 import type { GuardrailTier, QueryContext } from '../../contracts/query-settings.js';
+import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-constants.js';
 
 // Content filters the input-output guardrail applies to the question. The answer is not
 // content-filtered: it is generated from the indexed corpus and grounded in the Answer policy.
@@ -165,7 +166,7 @@ export function createQueryGuardrails(
   const ioGuardrail = new CfnGuardrail(scope, 'InputOutputGuardrail', {
     ...crossRegionConfig,
     name: 'rag-input-output-guardrail-s3-vectors',
-    blockedInputMessaging: 'This request cannot be processed.',
+    blockedInputMessaging: IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
     blockedOutputsMessaging: 'This answer cannot be shown.',
     contentPolicyConfig: {
       contentFiltersTierConfig: { tierName: guardrailTier === 'standard' ? 'STANDARD' : 'CLASSIC' },

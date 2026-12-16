@@ -181,16 +181,6 @@ describe('RagClient abort error kinds', () => {
     expect(result.error.kind).toBe(RAG_ERROR_KIND.network);
   });
 
-  it('never rejects when the request is aborted', async () => {
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl: abortableFetch() });
-    const controller = new AbortController();
-
-    const pending = client.query('hello', { signal: controller.signal });
-    controller.abort(RAG_CANCEL_ABORT_REASON);
-
-    await expect(pending).resolves.toBeDefined();
-  });
-
   it('reports an aborted /feedback post as a plain failure without rejecting', async () => {
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl: abortableFetch() });
     const controller = new AbortController();

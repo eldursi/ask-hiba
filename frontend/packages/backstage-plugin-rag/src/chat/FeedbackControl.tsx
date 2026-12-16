@@ -1,10 +1,10 @@
 // The thumbs-up / report-a-problem control under an answer, on `useRagFeedback`.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { FEEDBACK } from './answer-view.js';
+import { FEEDBACK, feedbackCategoryLabel } from './answer-view.js';
 import type { RagClient } from './client.js';
 import { useRagFeedback } from './hooks.js';
 import { Icon } from './icons.js';
-import { FEEDBACK_CATEGORIES, feedbackCategoryLabel, type FeedbackCategory } from './types.js';
+import { FEEDBACK_CATEGORIES, type FeedbackCategory } from './types.js';
 
 /** Props of `<FeedbackControl>`: the client that posts `/feedback` and the answer's trace id. */
 interface FeedbackControlProps {
@@ -15,7 +15,7 @@ interface FeedbackControlProps {
 /**
  * The feedback control. Thumbs-up submits verdict 'up' at once; thumbs-down ("Report a problem")
  * opens 1-click category chips (optional; a 2nd click clears the choice) and a short comment,
- * and "Send report" posts verdict 'down' with both. Either path ends in "Thanks — reported".
+ * and "Send report" posts verdict 'down' with both. Either path ends in "Thanks, reported.".
  */
 export function FeedbackControl({ client, traceId }: FeedbackControlProps): React.JSX.Element {
   const { submit, state } = useRagFeedback(client);

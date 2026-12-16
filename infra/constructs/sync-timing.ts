@@ -3,9 +3,7 @@
 // Tests: tests/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-// The error name the acceptance and finalisation Lambdas throw for a transient AWS failure. 1 home: the
-// handlers wrap with it and this list retries it. The file imports nothing, so synth loads no AWS SDK.
-import { TRANSIENT_ERROR_NAME } from '../../ingestion/aws/transient.js';
+import { BATCH_SIZE, TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';
 
 export const SYNC_TIMING = {
   /** The Lambda maximum. `addImportLambda` sets it on both importers. */
@@ -67,14 +65,13 @@ export const FRESHNESS_ALARM_WINDOW_HOURS = FRESHNESS_ALARM_EVALUATION_PERIODS *
 
 /**
  * The importer `Duration` alarm (D-266), the only early warning before a timeout. A busy call stops at a
- * checkpoint once `TIME_MARGIN_MS` (120 s, ingestion/core/scope-worker.ts) is left, so every busy call runs
+ * checkpoint once `TIME_MARGIN_MS` (120 s, contracts/runtime-constants.ts) is left, so every busy call runs
  * to about 900 - 120 = 780 s. The alarm must sit above that point (or every busy call trips it) and below the
  * timeout: 840 s, 60 s before the timeout. tests/architecture/sync-alarms imports the TypeScript constant.
  */
 export const IMPORT_DURATION_ALARM = Duration.seconds(SYNC_TIMING.importerLambdaTimeout.toSeconds() - 60);
-/** Worker `TIME_MARGIN_MS` and scope-run `BATCH_SIZE`; tests/import-step-time.test.ts pins these copies. */
-export const IMPORT_TIME_MARGIN = Duration.seconds(120);
-export const IMPORT_STEP_DOCUMENTS = 25;
+/** The worker stop margin (`TIME_MARGIN_MS`, contracts/runtime-constants.ts) as a Duration. */
+export const IMPORT_TIME_MARGIN = Duration.millis(TIME_MARGIN_MS);
 /**
  * The worker checks its deadline only after a whole step, so a busy call ends between the stop point and the
  * stop point + 1 step. The alarm stays quiet, and the call never times out, only while 1 step fits in the room between
@@ -116,8 +113,6 @@ export const TRANSIENT_INDEX_READ_ERRORS = [
   'BedrockAgent.ThrottlingException',
 ];
 
-export const SYNC_SOURCES = ['gitlab', 'confluence'] as const;
-export type SyncSource = (typeof SYNC_SOURCES)[number];
 export interface SourceImportSettings {
   readonly requestsPerMinute: number;
   readonly concurrency: number;
@@ -134,7 +129,7 @@ export const SOURCE_IMPORT_DEFAULTS: Readonly<Record<SyncSource, SourceImportSet
 export const IMPORT_REQUESTS_PER_DOCUMENT: Readonly<Record<SyncSource, number>> = { gitlab: 2, confluence: 1 };
 /** Worst-case seconds of 1 step: each call is paced at requestsPerMinute / concurrency (`workerRetry` in ingestion/handlers/run-import.ts). */
 export function importStepSeconds(source: SyncSource, settings: SourceImportSettings): number {
-  return (IMPORT_STEP_DOCUMENTS * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60 * settings.concurrency) / settings.requestsPerMinute;
+  return (BATCH_SIZE * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60 * settings.concurrency) / settings.requestsPerMinute;
 }
 export const MAX_IMPORT_CONCURRENCY = 40; // Application cost cap, not the Distributed Map service limit.
 export function sourceImportSettings(raw: unknown, source: SyncSource): SourceImportSettings {
@@ -150,9 +145,9 @@ export function sourceImportSettings(raw: unknown, source: SyncSource): SourceIm
   if (settings.concurrency > MAX_IMPORT_CONCURRENCY) throw new Error(`context sourceImport.${source}.concurrency exceeds the application cap ${MAX_IMPORT_CONCURRENCY}`);
   const step = importStepSeconds(source, settings);
   if (step > IMPORT_STEP_HEADROOM_SECONDS) {
-    const maxConcurrency = Math.floor((IMPORT_STEP_HEADROOM_SECONDS * settings.requestsPerMinute) / (IMPORT_STEP_DOCUMENTS * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60));
+    const maxConcurrency = Math.floor((IMPORT_STEP_HEADROOM_SECONDS * settings.requestsPerMinute) / (BATCH_SIZE * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60));
     throw new Error(`context sourceImport.${source}.concurrency ${settings.concurrency} at requestsPerMinute ${settings.requestsPerMinute} makes 1 step of ` +
-      `${IMPORT_STEP_DOCUMENTS} documents take ${step} s, over the ${IMPORT_STEP_HEADROOM_SECONDS} s left below the importer Duration alarm; ` +
+      `${BATCH_SIZE} documents take ${step} s, over the ${IMPORT_STEP_HEADROOM_SECONDS} s left below the importer Duration alarm; ` +
       (maxConcurrency >= 1 ? `use concurrency ${maxConcurrency} or less, or raise requestsPerMinute` : 'raise requestsPerMinute'));
   }
   return settings;

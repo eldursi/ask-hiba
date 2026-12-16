@@ -6,7 +6,8 @@ import {
   RAG_TIMEOUT_ABORT_REASON,
   type RagClientErrorKind,
 } from './errors.js';
-import { BUSY_TITLE, RAG_BACKEND_ERROR_KINDS } from './types.js';
+import { BUSY_TITLE } from './answer-view.js';
+import { RAG_BACKEND_ERROR_KINDS } from './types.js';
 import type {
   RagAnswer,
   RagErrorKind,
@@ -57,7 +58,7 @@ export interface RagQueryOptions extends RagRequestOptions {
 
 /**
  * Framework-agnostic client for the RAG backend's `/query` and `/feedback` endpoints.
- * Never throws on HTTP-level failures (4xx/5xx) or malformed bodies — those are reported
+ * Never throws on HTTP-level failures (4xx/5xx) or malformed bodies - those are reported
  * through the returned discriminated result. Only truly unexpected internal errors would
  * escape as a rejected promise, and both public methods guard against that themselves.
  */
@@ -74,7 +75,7 @@ export class RagClient {
     return normalizeBaseUrl(await this.apiBaseUrl());
   }
 
-  /** POST `/query` with `{ text }`. Resolves to `{ok:true, answer}` or `{ok:false, status, error}` — never rejects. */
+  /** POST `/query` with `{ text }`. Resolves to `{ok:true, answer}` or `{ok:false, status, error}` - never rejects. */
   async query(text: string, opts?: RagQueryOptions): Promise<RagResult> {
     const signal = opts?.signal;
 
@@ -144,7 +145,7 @@ export class RagClient {
     };
   }
 
-  /** POST `/feedback`. Resolves to `{ok:true}` on a 2xx response, `{ok:false}` otherwise — never rejects. */
+  /** POST `/feedback`. Resolves to `{ok:true}` on a 2xx response, `{ok:false}` otherwise - never rejects. */
   async submitFeedback(
     input: RagFeedbackInput,
     opts?: RagRequestOptions

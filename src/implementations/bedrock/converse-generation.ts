@@ -34,6 +34,7 @@ import { MAX_HISTORY_PASSAGES } from '../../modules/conversation/turn-caps.js';
 import { toRetrievalError } from '../retrieval-error-map.js';
 import type { Retriever } from '../s3vectors/hybrid-retrieval.js';
 import type { AwsSendClient } from '../aws-send-client.js';
+import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../../contracts/runtime-constants.js';
 
 export interface ConverseGenerationConfig {
   // An `eu.` inference profile from configuration (AGENTS.md rule 2).
@@ -51,12 +52,6 @@ export interface ConverseGenerationConfig {
   // With a reranker: how many passages Rerank keeps for the model.
   readonly passagesToModel: number;
 }
-
-// The text Converse returns in place of an answer when the input-output guardrail blocks the
-// question: its `blockedInputMessaging` in infra/constructs/query-guardrails.ts. The fallback
-// sign of an input block when the guardrail trace is missing.
-// tests/architecture/guardrail-version.architecture.test.ts pins the 2 strings equal.
-export const IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE = 'This request cannot be processed.';
 
 // The refusal-eligible Draft: no text, no Evidence, and steps that name the reason.
 function emptyDraft(steps: Step[], retrievedSources: Draft['retrievedSources'] = [], guardrailBlocked = false): Draft {

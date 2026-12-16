@@ -2,6 +2,9 @@
 // Step Functions, alarms and the ops email (`keepNames: true` keeps it in the bundle).
 
 /** A state file that does not parse, has an unknown shape, or names another scope. The call stops. */
+/** The message of a thrown value: an `Error`'s message, or the value as text. */
+export const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 export class StateCorruptError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);

@@ -49,8 +49,9 @@ interface AnswerBody extends ResponseDiagnostics {
   readonly answer: string;
   readonly citations: Answer['citations'];
   readonly refused: boolean;
-  // Share of retrieved passages the answer actually cited, 0–100. 0 on a refusal (nothing cited)
-  // or when no context was retrieved.
+  // Share of this turn's retrieved passages the answer actually cited, 0–100. It counts this turn's
+  // retrieval only: a citation of a passage from an earlier turn adds nothing, so a follow-up that cites
+  // only earlier passages reads 0. 0 on a refusal (nothing cited) or when no context was retrieved.
   readonly contextUsagePercent: number;
   // How old and how complete the index behind this answer or Refusal is.
   readonly index: IndexStatus;

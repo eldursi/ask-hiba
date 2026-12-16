@@ -2,9 +2,9 @@
 // every indexed prefix. Every write is `If-Match` on the ETag of the previous write, or
 // `If-None-Match: *` for the first, so 2 writers cannot both win. The loser gets `StateConflict`.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
-import { STATE_ROOT } from '../../contracts/runtime-constants.js';
+import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
 import type { StateStorePort, StoredState } from '../core/scope-run.js';
-import { stateKey, type SourceName } from '../core/state.js';
+import { stateKey } from '../core/state.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
 
 /** The state file changed under this call, was deleted, or already exists: another writer got there first. */
@@ -26,7 +26,7 @@ export class StateStore implements StateStorePort {
 
   // The source name is only a path segment here; a source with no state files lists none.
   private key(source: string, scope: string): string {
-    return stateKey(source as SourceName, scope);
+    return stateKey(source as SyncSource, scope);
   }
 
   /** The state file and its ETag, or `{body: null}` when the scope has none. */

@@ -17,7 +17,8 @@
 import { ConfigError } from './config.js';
 import { ScopeOwned } from './errors.js';
 import { openScope, takeLease, type LeaseDeps, type Logger, type ScopeFile, type StateStorePort } from './scope-run.js';
-import { scopePrefix, type SourceName } from './state.js';
+import { scopePrefix } from './state.js';
+import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 /** The most keys 1 batch delete takes (S3 `DeleteObjects`). */
 const CLEANUP_BATCH = 1000;
@@ -33,9 +34,9 @@ export class CleanupUnsafe extends Error {
 /** The state store as cleanup needs it (`ingestion/aws/state-store.ts` implements it). */
 export interface CleanupStatePort extends StateStorePort {
   /** Every state file of the source: its decoded scope, or `{invalidKey}` for a key that no scope writes. */
-  listStateFiles(source: SourceName): AsyncIterable<{ scope: string } | { invalidKey: string }>;
+  listStateFiles(source: SyncSource): AsyncIterable<{ scope: string } | { invalidKey: string }>;
   /** Delete the state file if it still has `etag`. `false` when the condition was refused. */
-  deleteIfMatch(source: SourceName, scope: string, etag: string): Promise<boolean>;
+  deleteIfMatch(source: SyncSource, scope: string, etag: string): Promise<boolean>;
 }
 
 /** The corpus as cleanup needs it (`ingestion/aws/corpus-store.ts` implements it). */
@@ -45,7 +46,7 @@ export interface CorpusPrefixPort {
 }
 
 export interface CleanupDeps {
-  readonly source: SourceName;
+  readonly source: SyncSource;
   /** The import owner (`import#<run id>`); the lease invocation is `cleanup:<owner>`. */
   readonly owner: string;
   /** The configured scopes of this source. */

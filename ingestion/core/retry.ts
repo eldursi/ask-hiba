@@ -15,8 +15,6 @@
 // In a worker call (`sleepBudget` set), a `Retry-After` longer than the call can still sleep throws
 // `WaitRequired`: the call saves its progress and Step Functions waits.
 
-import { pyStrip } from './formats.js';
-import { httpDateMillis } from './http-date.js';
 
 const ATTEMPTS = 4;
 const BASE_WAIT_SECONDS = 1;
@@ -46,15 +44,21 @@ export class WaitRequired extends Error {
   }
 }
 
-/**
- * `Retry-After` as seconds: a whole number of seconds, or a date with a zone relative to `now`
- * (`http-date.ts`: IMF-fixdate, RFC 850 and other RFC 2822 forms). Null when it does not parse.
- */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// The IMF-fixdate of RFC 9110, the form `Retry-After` uses: `Fri, 04 Dec 2026 12:15:00 GMT`.
+const IMF_FIXDATE = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
+
+/** `Retry-After` as seconds: a whole number of seconds, or an IMF-fixdate relative to `now`. Null when it is neither. */
 export function retryAfterSeconds(value: string, now: Date): number | null {
-  const text = pyStrip(value);
+  const text = value.trim();
   if (/^[0-9]+$/.test(text)) return Number(text);
-  const when = httpDateMillis(text);
-  return when === null ? null : Math.max(0, (when - now.getTime()) / 1000);
+  const m = IMF_FIXDATE.exec(text);
+  const month = m ? MONTHS.indexOf(m[2]!) : -1;
+  if (!m || month < 0) return null;
+  const [day, year, hour, minute, second] = [m[1], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number];
+  const at = new Date(Date.UTC(year, month, day, hour, minute, second));
+  if (at.getUTCMonth() !== month || at.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null;
+  return Math.max(0, (at.getTime() - now.getTime()) / 1000);
 }
 
 const causeOf = (e: unknown): { code?: unknown; name?: unknown } => (e as { cause?: { code?: unknown; name?: unknown } }).cause ?? {};

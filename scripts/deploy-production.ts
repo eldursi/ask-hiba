@@ -170,9 +170,9 @@ export async function reportGroundingGuardrail(config: DeploymentConfig): Promis
 // rejected. CloudFormation has no index-mode property and AWS CLI 2.36 hides the field, so the
 // mode is read with the SDK. `mode` is undefined when no index could be read. On a first deploy the
 // stack creates the index in a new vector bucket, which defaults to ENHANCED, so that only warns.
-export function indexModeVerdict(mode: string | undefined, stackExists: boolean): CostTagVerdict {
+export function indexModeVerdict(mode: string | undefined, exists: boolean): CostTagVerdict {
   if (mode === 'ENHANCED') return { level: 'pass', message: 'vector index mode is ENHANCED (hybrid search can run)' };
-  if (mode === undefined && !stackExists) {
+  if (mode === undefined && !exists) {
     return { level: 'warn', message: 'vector index mode: no index yet (first deploy); a new vector bucket defaults to ENHANCED. Run deploy:review again after the deploy' };
   }
   const shown = mode ?? 'unreadable';

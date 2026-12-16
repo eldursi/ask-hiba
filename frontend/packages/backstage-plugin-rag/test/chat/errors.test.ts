@@ -1,7 +1,8 @@
 // The copy `ragErrorMessage` writes for the errors the client makes itself, and the pass-through
 // for everything else.
 import { describe, expect, it } from 'vitest';
-import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS, ragErrorMessage } from '../../src/chat/errors.js';
+import { ragErrorMessage } from '../../src/chat/answer-view.js';
+import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from '../../src/chat/errors.js';
 
 describe('ragErrorMessage', () => {
   it('gives a timeout its own copy, naming the deadline the user actually waited', () => {

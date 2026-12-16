@@ -130,7 +130,7 @@ export class RetrievalStack extends Stack {
       opsTopic: props.opsTopic,
       dailyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('dailyBudgetUsd'), 'dailyBudgetUsd'),
       monthlyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('monthlyBudgetUsd'), 'monthlyBudgetUsd'),
-      organizationManagementAccount: parseBoolean(this.node.tryGetContext('organizationManagementAccount'), false),
+      organizationManagementAccount: parseBoolean(this.node.tryGetContext('organizationManagementAccount'), false, 'organizationManagementAccount'),
       anomalyMonitorArn: (this.node.tryGetContext('anomalyMonitorArn') as string | undefined) || undefined,
     });
 
@@ -143,7 +143,7 @@ export class RetrievalStack extends Stack {
     }
 
     // Test MCP gateway in front of POST /query, opt-in and dev only.
-    if (parseBoolean(this.node.tryGetContext('mcpGateway'), false)) {
+    if (parseBoolean(this.node.tryGetContext('mcpGateway'), false, 'mcpGateway')) {
       if (props.isProd) throw new Error('context mcpGateway=true is for dev only: a production build must not create the test MCP gateway');
       new McpGatewayConstruct(this, 'McpGateway', { api: queryApi.api });
     }

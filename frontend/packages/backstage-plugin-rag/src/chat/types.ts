@@ -3,6 +3,8 @@
  * from here. The client keeps only the fields a surface draws or sends back.
  */
 
+import type { RagClientErrorKind } from './errors.js';
+
 /** A single citation attached to an answer. */
 export interface RagCitation {
   title?: string;
@@ -41,9 +43,9 @@ export interface RagAnswer {
 }
 
 /**
- * The error kinds `/query` can report, mirroring the backend's `AppError['kind']`. A closed set,
- * so a cap, a pause and a broken backend each get their own heading. Pinned against the backend
- * by `contracts/query-response.contract.json`.
+ * The error kinds `/query` can report. A closed set, so a cap, a pause and a broken backend each
+ * get their own heading. It mirrors `errorKinds` in `contracts/query-response.contract.json`,
+ * which `test/chat/contract.test.ts` checks.
  */
 export const RAG_BACKEND_ERROR_KINDS = [
   'retrieval/backend-unavailable',
@@ -67,94 +69,7 @@ export const RAG_BACKEND_ERROR_KINDS = [
  * Every kind the client may hold: the backend's, the ones the client produces itself when there
  * is no response to read, and `'unknown_error'` for a kind this build does not recognise.
  */
-export type RagErrorKind =
-  | (typeof RAG_BACKEND_ERROR_KINDS)[number]
-  | 'network_error'
-  | 'timeout'
-  | 'cancelled'
-  | 'not_allowed'
-  | 'unknown_error';
-
-/**
- * What kind of problem this is, from the reader's point of view. Exhaustive on purpose: a new
- * kind is a compile error here, so someone decides what a colleague reads for it.
- */
-export type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
-
-/** The tone of an error kind: what sort of problem the reader sees. */
-export function errorTone(kind: RagErrorKind): RagErrorTone {
-  switch (kind) {
-    // A budget, not a fault. The user needs to know it resets, not that something failed.
-    case 'cost/over-cap':
-      return 'budget';
-    // Temporary and deliberate. The Spend stop is an Owner stop: it does not reset by itself,
-    // so it is a pause, not a daily allowance.
-    case 'cost/spend-stop':
-    // Busy: a rate limit or a full service, from the Backstage backend, the API Gateway stage
-    // throttle, or a 429/502/503/504 without a contract body. It passes in seconds.
-    case 'request/rate-limited':
-      return 'paused';
-    // The request itself could not be answered as asked - rephrasing or a different question is
-    // the next move, which is not the same advice as "try again later".
-    case 'retrieval/invalid-query':
-    // Rejected at the edge: a malformed body or an unsupported content type is this client's own
-    // bug, and a disallowed origin is a deployment that has not been told about this page.
-    case 'request/malformed':
-    case 'request/unsupported-media-type':
-    case 'request/disallowed-origin':
-      return 'rejected';
-    // The caller stopped it, or the client's own deadline did. Not a failure to report.
-    case 'timeout':
-    case 'cancelled':
-      return 'stopped';
-    // A proxy in front of the API refused the request. The next move is to sign in again or ask
-    // the proxy's admins: not "try again later" and not "rephrase".
-    case 'not_allowed':
-    // The API's own 403 in secret-header mode: the caller did not come through the proxy that
-    // holds the secret, or the proxy holds a stale one. Same next move as above.
-    case 'request/forbidden':
-      return 'blocked';
-    // Everything else is ours to fix, and the user can only be told that it is being seen.
-    case 'retrieval/backend-unavailable':
-    case 'retrieval/timeout':
-    case 'retrieval/permanent':
-    case 'cost/backend-unavailable':
-    case 'grounding/backend-unavailable':
-    case 'audit/backend-unavailable':
-    case 'serving/unexpected':
-    case 'network_error':
-    case 'unknown_error':
-      return 'broken';
-  }
-}
-
-/** The heading of a busy service; `client.ts` builds its fallback sentence from it. */
-export const BUSY_TITLE = 'HIBA is busy';
-
-/**
- * The heading a colleague reads above the message: it says which kind of problem this is before
- * they read the backend's own sentence.
- */
-export function errorTitle(kind: RagErrorKind): string {
-  // Same tone as a pause, but the reader must not think answering was switched off.
-  if (kind === 'request/rate-limited') return BUSY_TITLE;
-  // The Spend stop stays on until an Owner resets it (it is not the daily cap).
-  if (kind === 'cost/spend-stop') return 'Paused: spending limit';
-  switch (errorTone(kind)) {
-    case 'budget':
-      return 'Daily limit reached';
-    case 'paused':
-      return 'Answering is paused';
-    case 'rejected':
-      return "Couldn't answer that";
-    case 'stopped':
-      return 'Request stopped';
-    case 'blocked':
-      return 'Access refused';
-    case 'broken':
-      return 'Something went wrong';
-  }
-}
+export type RagErrorKind = (typeof RAG_BACKEND_ERROR_KINDS)[number] | RagClientErrorKind | 'unknown_error';
 
 /** An error shape returned by `/query` (non-2xx, or missing `answer`). */
 export interface RagError {
@@ -165,7 +80,7 @@ export interface RagError {
   index?: RagIndexStatus;
 }
 
-/** Discriminated result of a `RagClient.query()` call. Never thrown — always returned. */
+/** Discriminated result of a `RagClient.query()` call. Never thrown, always returned. */
 export type RagResult =
   | { ok: true; answer: RagAnswer }
   | { ok: false; status: number; error: RagError };
@@ -187,20 +102,6 @@ export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
  * `contracts/query-response.contract.json` `guardrailBlockText` - see `test/contract.test.ts`.
  */
 export const GUARDRAIL_BLOCK_TEXT = "I can't help with this request.";
-
-/** What the category picker shows for a wire key. */
-export function feedbackCategoryLabel(category: FeedbackCategory): string {
-  switch (category) {
-    case 'not-factually-correct':
-      return 'Not factually correct';
-    case 'outdated':
-      return 'Outdated';
-    case 'missing-source':
-      return 'Missing source';
-    case 'other':
-      return 'Other';
-  }
-}
 
 /** The body of a `/feedback` request. */
 export interface RagFeedbackInput {

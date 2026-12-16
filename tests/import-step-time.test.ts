@@ -1,22 +1,15 @@
 // Finding 1 of the 2026-12-02 code review: the importer checks its deadline only after each step of
 // BATCH_SIZE documents, and each call is paced at requestsPerMinute / concurrency. A step that outlasts the
 // headroom between the stop point and the Duration alarm makes healthy calls trip the alarm or time out.
-// Synth must refuse such a setting. The worker time margin and scope-run batch size are pure core constants;
-// this test imports them and pins the infra copies to them.
+// Synth must refuse such a setting.
 import { describe, it, expect } from 'vitest';
-import { TIME_MARGIN_MS } from '../ingestion/core/scope-worker.js';
-import { BATCH_SIZE } from '../ingestion/core/scope-run.js';
+import { SYNC_SOURCES } from '../contracts/runtime-constants.js';
 import {
-  IMPORT_DURATION_ALARM, IMPORT_STEP_DOCUMENTS, IMPORT_STEP_HEADROOM_SECONDS, IMPORT_TIME_MARGIN, IMPORT_REQUESTS_PER_DOCUMENT,
-  MAX_IMPORT_CONCURRENCY, SOURCE_IMPORT_DEFAULTS, SYNC_SOURCES, SYNC_TIMING, importStepSeconds, sourceImportSettings,
+  IMPORT_DURATION_ALARM, IMPORT_STEP_HEADROOM_SECONDS, IMPORT_TIME_MARGIN, IMPORT_REQUESTS_PER_DOCUMENT,
+  MAX_IMPORT_CONCURRENCY, SOURCE_IMPORT_DEFAULTS, SYNC_TIMING, importStepSeconds, sourceImportSettings,
 } from '../infra/constructs/sync-timing.js';
 
 describe('import step time', () => {
-  it('reads BATCH_SIZE and TIME_MARGIN_MS from the worker and scope run, so they cannot drift', () => {
-    expect(IMPORT_STEP_DOCUMENTS).toBe(BATCH_SIZE);
-    expect(IMPORT_TIME_MARGIN.toMilliseconds()).toBe(TIME_MARGIN_MS);
-  });
-
   it('the headroom is the alarm threshold minus the planned stop point: 840 - 780 = 60 s', () => {
     const stopPoint = SYNC_TIMING.importerLambdaTimeout.toSeconds() - IMPORT_TIME_MARGIN.toSeconds();
     expect(IMPORT_STEP_HEADROOM_SECONDS).toBe(IMPORT_DURATION_ALARM.toSeconds() - stopPoint);

@@ -72,7 +72,7 @@ for y, prefix in ((366, "gitlab"), (426, "confluence")):
 p.service("AmazonSimpleStorageServiceBucketWithObjects", 1302, 500, ["Amazon S3 corpus", "bucket: reads gitlab/,", "confluence/"],
           size=40)
 p.text(1304, 590, ["SEMANTIC chunking: 512 tokens,", "buffer 1, breakpoint 95", "Embedding model from embeddingModelArn,",
-                   "default Titan Text Embeddings V2, 1024"], size=11, gap=14)
+                   "Titan Text Embeddings V2 in dev, 1024"], size=11, gap=14)
 p.service("AmazonSimpleStorageServiceS3Vectors", 1302, 680, ["Amazon S3 Vectors", "vector index"], size=48)
 p.arrow([(1322, 474), (1322, 498)], "data")
 p.arrow([(1326, 650), (1326, 678)], "data", "embeddings", at=(1420, 664), anchor="start")

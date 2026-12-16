@@ -10,10 +10,11 @@ import { ExecutionDoesNotExist } from '@aws-sdk/client-sfn';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient, stepFunctionsClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';
 import {
-  TRANSIENT_ERROR_NAME, TransientAwsError, isAwsCallError, isTransientAwsError, retryableAsTransient,
+  TransientAwsError, isAwsCallError, isTransientAwsError, retryableAsTransient,
 } from '../aws/transient.js';
+import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import { InvalidEvent, lastCompleteSyncItem, parseExecution, parseMoment } from '../core/source-record.js';
-import { requiredInt } from '../handlers/required-env.js';
+import { requiredInt } from '../core/config.js';
 import { FakeMetrics, cancelled, conditionalFailure, quietLogs } from './support/fake-control.js';
 
 const meta = { $metadata: {} };
@@ -113,9 +114,9 @@ describe('TestEvents', () => {
 
 describe('TestEnvironment', () => {
   it('a seconds variable is a whole number', () => {
-    expect(requiredInt({ A: '960' }, 'A')).toBe(960);
-    expect(requiredInt({ A: '0' }, 'A')).toBe(0);
-    for (const text of ['-1', '1.5', 'soon', ' ']) expect(() => requiredInt({ A: text }, 'A'), text).toThrow();
+    expect(requiredInt('A', { A: '960' })).toBe(960);
+    expect(requiredInt('A', { A: '0' })).toBe(0);
+    for (const text of ['-1', '1.5', 'soon', ' ']) expect(() => requiredInt('A', { A: text }), text).toThrow();
   });
 });
 

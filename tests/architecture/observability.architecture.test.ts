@@ -4,7 +4,7 @@
 // topic.
 import { describe, it, expect } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
-import { AUDIT_DELIVERY_FAILED } from '../../src/implementations/serving/lambda-handler.js';
+import { AUDIT_DELIVERY_FAILED } from '../../contracts/runtime-constants.js';
 import { synthIngestion, synthStacks } from '../support/synth.js';
 
 describe('architecture: observability - alarms + log retention', () => {

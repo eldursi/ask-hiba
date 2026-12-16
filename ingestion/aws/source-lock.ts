@@ -21,10 +21,11 @@
 import { DeleteCommand, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { IndexRequest } from '../core/index-request.js';
 import { utcIso } from '../core/formats.js';
+import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import {
   COMMIT_PUT_CONDITION, CommitSuperseded, DRAINING_ATTR, DRAIN_UNTIL_ATTR, ENDED, EXECUTION_ATTR, EXECUTION_MISSING,
-  EXPIRES_ATTR, IMPORT_PREFIX, INDEX_JOB_ATTR, INDEX_PREFIX, InspectionFailed, LAST_COMPLETE_SYNC_PK_PREFIX,
-  LOCK_PK_PREFIX, LockLost, LockRecordInvalid, OWNER_ATTR, RELEASE_CONDITION, SourceLocked, TAKEOVER_CONDITION,
+  EXPIRES_ATTR, IMPORT_PREFIX, INDEX_JOB_ATTR, INDEX_PREFIX, InspectionFailed,
+  LockLost, LockRecordInvalid, OWNER_ATTR, RELEASE_CONDITION, SourceLocked, TAKEOVER_CONDITION,
   lastCompleteSyncItem, parseMoment, type Execution, type LastCompleteSyncItem, type LockItem,
 } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
-import { citationLinker, toAnswerView, toErrorView, type CitationView } from '../../src/chat/answer-view.js';
+import { citationLinker, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
 import type { RagAnswer, RagError } from '../../src/chat/types.js';
 
@@ -287,5 +287,35 @@ describe('index view', () => {
     const view = toAnswerView(answer(), NOW);
     expect(view.index).toBeUndefined();
     expect(toErrorView({ error: 'x', kind: 'serving/unexpected' }, NOW).index).toBeUndefined();
+  });
+});
+
+describe('toCitationView link', () => {
+  it('links http and https, and nothing else', () => {
+    const href = (sourceUri: string | undefined) => toCitationView({ title: 'A', sourceUri }, 1).href;
+    expect(href('https://docs.example.com/page')).toBe('https://docs.example.com/page');
+    expect(href('http://internal.example/page')).toBe('http://internal.example/page');
+    // A cited source can legitimately be an S3 URI rather than a link. Rendering it as an <a>
+    // would give the reader a dead click.
+    expect(href('s3://corpus/runbooks/incident.md')).toBeNull();
+    expect(href('javascript:alert(1)')).toBeNull();
+    expect(href('runbooks/incident.md')).toBeNull();
+    expect(href(undefined)).toBeNull();
+    expect(href('')).toBeNull();
+  });
+});
+
+describe('toCitationView updated date', () => {
+  it('formats modifiedAt (epoch seconds) as a date in the user locale', () => {
+    const seconds = Date.UTC(2026, 10, 20, 12) / 1000;
+    const view = toCitationView({ title: 'A', modifiedAt: seconds }, 1);
+    expect(view.updated).toBe(
+      `updated ${new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+    );
+    expect(view.updated).toMatch(/2026/);
+  });
+
+  it('has no date when modifiedAt is absent', () => {
+    expect(toCitationView({ title: 'A' }, 1).updated).toBeUndefined();
   });
 });

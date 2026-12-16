@@ -78,7 +78,7 @@ Rules: see the root AGENTS.md.
 ## Gotchas
 - A changed construct ID on a stateful resource changes its logical ID; CloudFormation then replaces the resource.
 - KB chunking, index dimension, metric and non-filterable keys cannot change in place (root `AGENTS.md`). Nor can context
-  `embeddingModelArn`: a new embedding model replaces the KB and needs a full re-ingest.
+  `embeddingModelArn` (required, no code default; dev reads it from `cdk.json`): a new embedding model replaces the KB and needs a full re-ingest.
 - The reranker (context `rerankerModelArn`) lives in eu-central-1;
   `model-region-check.ts` allows it there. `bedrock:Rerank` has no resource type, so it is granted on `*`, and only when
   `rerankerModelArn` is set.
@@ -112,7 +112,7 @@ Rules: see the root AGENTS.md.
 - First-event alarms: `CapReachedAlarm` and `PermanentRetrievalErrorsAlarm`
   (`constructs/observability-construct.ts`) and `BudgetWatcherUnrecognisedAlarm` (`constructs/cost-control-construct.ts`).
   `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` are threshold alarms (`Duration` Maximum at 840 s, `IMPORT_DURATION_ALARM`): above the
-  worker stop point (900 s minus `TIME_MARGIN_MS` 120 s) and below the 900 s timeout (D-266).
+  worker stop point (900 s minus `TIME_MARGIN_MS` 120 s, in `../contracts/runtime-constants.ts`) and below the 900 s timeout (D-266).
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
   GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `addImportLambda` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
@@ -124,7 +124,7 @@ Rules: see the root AGENTS.md.
   a file in `../ingestion/handlers/`, esbuild with the SDK bundled (`externalModules: []`) and `keepNames: true`, so
   error names such as `LockLost` and `TransientAwsError` survive in alarms and emails. The handler string is always
   `index.handler`; find a function in a template by its construct id or env, not by handler. `CONTROL_RETRY`
-  (`constructs/sync-timing.ts`) retries `TRANSIENT_ERROR_NAME` (`../ingestion/aws/transient.ts`), the name the
+  (`constructs/sync-timing.ts`) retries `TRANSIENT_ERROR_NAME` (`../contracts/runtime-constants.ts`), the name the
   acceptance and finalisation handlers give a transient AWS error. Synth tests skip esbuild
   (`../tests/support/test-app.ts`, `NO_BUNDLING`); `export-allowlist-synth.test.ts` bundles for real.
 - The output PII list is `OUTPUT_PII_ENTITIES` in `constructs/query-guardrails.ts` (6 types; no `NAME`, `EMAIL`,

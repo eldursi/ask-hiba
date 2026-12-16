@@ -8,7 +8,7 @@ import { ThrottlingException } from '@aws-sdk/client-dynamodb';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
 import type { IndexRequest } from '../core/index-request.js';
 import {
-  CommitSuperseded, InvalidEvent, LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX, LockLost, lastCompleteSyncItem,
+  CommitSuperseded, InvalidEvent, LockLost, lastCompleteSyncItem,
 } from '../core/source-record.js';
 import { FakeControlTable, SOURCE_RECORD, cancelled, quietLogs, seedLock } from './support/fake-control.js';
 
@@ -58,9 +58,7 @@ describe('TestContract', () => {
     });
   });
 
-  it('key prefixes match the contract', () => {
-    expect(LOCK_PK_PREFIX).toBe(SOURCE_RECORD.lock.pkPrefix);
-    expect(LAST_COMPLETE_SYNC_PK_PREFIX).toBe(SOURCE_RECORD.lastCompleteSync.pkPrefix);
+  it('the partition key is pk', () => {
     expect(SOURCE_RECORD.partitionKey).toBe('pk');
   });
 });

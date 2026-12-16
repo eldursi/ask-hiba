@@ -2,21 +2,18 @@
 // file only says how to build its adapter. The event is `{source, projectOrSpace, owner}` from 1 ImportSource
 // child. Each worker paces its requests at requests per minute / concurrency: no shared limiter.
 // This file reads no `process.env`: the handler file passes the environment in.
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { S3Client } from '@aws-sdk/client-s3';
-import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
-import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { dynamoDocumentClient, s3Client, secretsClient } from '../aws/clients.js';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
 import type { SecretsSender } from '../aws/secrets.js';
 import { StateStore } from '../aws/state-store.js';
-import { required, type Env } from '../core/config.js';
+import { required, requiredInt, type Env } from '../core/config.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { RetryPolicy } from '../core/retry.js';
 import type { ScopeAdapter } from '../core/scope-adapter.js';
 import type { ScopeRunResult } from '../core/scope-run.js';
-import { TIME_MARGIN_MS, scopeCall, type ImportEvent, type LambdaCall } from '../core/scope-worker.js';
-import type { SourceName } from '../core/state.js';
+import { scopeCall, type ImportEvent, type LambdaCall } from '../core/scope-worker.js';
+import { TIME_MARGIN_MS, type SyncSource } from '../../contracts/runtime-constants.js';
 
 /** What a source's handler file builds: its allowlist and 1 adapter per scope. */
 interface SourceWiring {
@@ -31,7 +28,7 @@ export type BuildWiring = (input: { env: Env; secrets: SecretsSender; retry: Ret
  * becomes `WaitRequired`.
  */
 function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>): RetryPolicy {
-  const rate = Number(required(INGESTION_ENV.REQUESTS_PER_MINUTE, env)) / Number(env[INGESTION_ENV.CONCURRENCY] || '1');
+  const rate = requiredInt(INGESTION_ENV.REQUESTS_PER_MINUTE, env) / (env[INGESTION_ENV.CONCURRENCY] ? requiredInt(INGESTION_ENV.CONCURRENCY, env) : 1);
   return new RetryPolicy({
     callsPerMinute: rate,
     sleepBudget: () => (context.getRemainingTimeInMillis() - TIME_MARGIN_MS) / 1000,
@@ -43,11 +40,11 @@ export async function runImport(event: ImportEvent, context: LambdaCall, env: En
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const table = required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env);
   const retry = workerRetry(env, context);
-  const s3 = new S3Client({});
-  const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-  const wiring = await build({ env, secrets: new SecretsManagerClient({}), retry });
+  const s3 = s3Client();
+  const dynamo = dynamoDocumentClient();
+  const wiring = await build({ env, secrets: secretsClient(), retry });
   return scopeCall(event, context, {
-    source: source as SourceName,
+    source: source as SyncSource,
     allowlist: wiring.allowlist,
     adapterFor: wiring.adapterFor,
     lock: new DynamoSourceLock(dynamo, table, NO_ACQUIRE_TIMES),

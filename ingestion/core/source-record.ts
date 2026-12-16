@@ -2,10 +2,8 @@
 // names, the conditions, the errors and the Last complete sync item. Pure: the DynamoDB calls live in
 // ingestion/aws/source-lock.ts. Attribute names are deliberately NOT DynamoDB reserved words (`owner` is
 // reserved; `lockOwner` is not).
+import { LAST_COMPLETE_SYNC_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import type { IndexRequest } from './index-request.js';
-
-export const LOCK_PK_PREFIX = 'lock#';
-export const LAST_COMPLETE_SYNC_PK_PREFIX = 'source#';
 export const IMPORT_PREFIX = 'import#';
 export const INDEX_PREFIX = 'index#';
 export const OWNER_ATTR = 'lockOwner';

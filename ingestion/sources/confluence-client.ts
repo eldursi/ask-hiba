@@ -14,7 +14,7 @@
 //
 // [VERIFY at first live run]: Basic auth with a scoped service-account token on the gateway form; the `Link`
 // header path form on the gateway; `_links.base` on a page read; that `content/labels` returns global labels.
-import { ListingUnavailable } from '../core/errors.js';
+import { ListingUnavailable, errorMessage } from '../core/errors.js';
 import type { ConfluencePage } from '../core/confluence-content.js';
 import type { DeprecatedLabelPage, LabelPagesPage, ConfluenceSource, PageSummary } from '../core/confluence-source.js';
 import type { RetryPolicy } from '../core/retry.js';
@@ -23,7 +23,6 @@ import { asObject, getJson, isReadError, MalformedResponse, quote, requiredText,
 const PAGE_LIMIT = 250; // the v2 maximum per listing page
 const NEXT_LINK = /<([^>]+)>\s*;\s*rel="?next"?/;
 
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
 /** A listing answer without a well-formed `results` list is malformed, not empty: empty would mark real pages removed. */
 function requireResults(payload: unknown, what: string): unknown[] {
@@ -68,8 +67,8 @@ export class ConfluenceHttpSource implements ConfluenceSource {
   /** A listing failure: `ListingUnavailable` after the retries; `WaitRequired` goes on to the worker. */
   private unavailable(e: unknown, what: string): never {
     if (!isReadError(e)) throw e;
-    console.error(`cannot ${what} after retries: ${message(e)}`);
-    throw new ListingUnavailable(message(e));
+    console.error(`cannot ${what} after retries: ${errorMessage(e)}`);
+    throw new ListingUnavailable(errorMessage(e));
   }
 
   async spaceId(space: string): Promise<string> {
@@ -123,7 +122,7 @@ export class ConfluenceHttpSource implements ConfluenceSource {
   /** Phase 2 of the label read: 1 request, 1 page of the pages with the label. See `ConfluenceSource.labelPagesPage`. */
   async labelPagesPage(labelId: string, spaceId: string, cursor: string | null): Promise<LabelPagesPage> {
     try {
-      const query = urlencode({ 'space-id': quote(spaceId), limit: PAGE_LIMIT });
+      const query = urlencode({ 'space-id': spaceId, limit: PAGE_LIMIT });
       const { body, headers } = await this.getJson(cursor ?? `${this.base}/wiki/api/v2/labels/${quote(labelId)}/pages?${query}`);
       const pageIds = requireResults(body, `pages of label ${labelId}`).map((p) => requiredText(asObject(p, 'page'), 'id', 'page'));
       return { pageIds, next: this.next(headers.get('Link')) };
@@ -156,7 +155,7 @@ export class ConfluenceHttpSource implements ConfluenceSource {
     } catch (e) {
       if (!isReadError(e)) throw e;
       // 1 unreadable page is unread: its object is kept and the run is incomplete.
-      console.error(`failed to read Confluence page ${page.pageId}; preserving prior state: ${message(e)}`);
+      console.error(`failed to read Confluence page ${page.pageId}; preserving prior state: ${errorMessage(e)}`);
       return null;
     }
   }

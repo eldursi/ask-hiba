@@ -18,6 +18,9 @@ const outdirs: string[] = [];
  */
 export const NO_BUNDLING: Record<string, unknown> = { 'aws:cdk:bundling-stacks': [] };
 
+/** The embedding model context every stack needs (it has no default in infra code); a test can override it. */
+export const TEST_EMBEDDING_MODEL_ARN = 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0';
+
 afterAll(() => {
   for (const dir of outdirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
@@ -30,4 +33,4 @@ export function testOutdir(): string {
 }
 
 export const testApp = (props: AppProps = {}): App =>
-  new App({ ...props, context: { ...NO_BUNDLING, ...props.context }, outdir: props.outdir ?? testOutdir() });
+  new App({ ...props, context: { ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...props.context }, outdir: props.outdir ?? testOutdir() });

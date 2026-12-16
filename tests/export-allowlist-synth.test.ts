@@ -12,8 +12,9 @@ import { App } from 'aws-cdk-lib';
 import { Code } from 'aws-cdk-lib/aws-lambda';
 import { Template } from 'aws-cdk-lib/assertions';
 import { buildIngestionStack } from '../infra/ingestion-stack.js';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../ingestion/handlers/config.js';
+import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../contracts/runtime-constants.js';
 import jsonata from 'jsonata';
+import { TEST_EMBEDDING_MODEL_ARN } from './support/test-app.js';
 import { definitions, simulate, type TaskCall } from './support/asl-simulator.js';
 
 type Resource = { Type: string; Properties: Record<string, any> };
@@ -30,7 +31,7 @@ afterAll(() => {
 function synth(context: Record<string, unknown>) {
   const outdir = mkdtempSync(join(tmpdir(), 'rag-synth-'));
   outdirs.push(outdir);
-  const app = new App({ outdir, context: { 'aws:cdk:bundling-stacks': ['**'], ...context } });
+  const app = new App({ outdir, context: { 'aws:cdk:bundling-stacks': ['**'], embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...context } });
   const template = Template.fromStack(buildIngestionStack(app, false)).toJSON() as { Resources: Record<string, Resource> };
   // The importer is the Node.js function with a source name and a request rate; the cleanup function has no rate.
   const functions = Object.values(template.Resources).filter((r) => r.Type === 'AWS::Lambda::Function'
@@ -191,7 +192,7 @@ describe('the temp folder of the bundled files does not outlive the synth (M2, D
         throw new Error('staging failed');
       });
       try {
-        const app = new App({ outdir: mkdtempSync(join(root, 'out-')), context: { gitlabProjects: 'team/a', confluenceSpaces: 'ENG' } });
+        const app = new App({ outdir: mkdtempSync(join(root, 'out-')), context: { embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, gitlabProjects: 'team/a', confluenceSpaces: 'ENG' } });
         expect(() => buildIngestionStack(app, false)).toThrow('staging failed');
       } finally {
         spy.mockRestore();

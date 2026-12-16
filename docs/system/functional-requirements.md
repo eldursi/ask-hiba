@@ -155,7 +155,7 @@ The chat runs only inside Backstage. A framework-agnostic client talks to the AP
 | **FR-UX-04** | `Partial` | The system must provide the same experience as a Backstage plugin. | The plugin package holds the chat. | `frontend/packages/backstage-plugin-rag/`; `frontend/packages/backstage-plugin-rag/test/plugin.test.ts`. It is not installed in a real Backstage host. |
 | **FR-UX-05** | `Implemented` | The system must render each citation with its number and its title as a link to the source. | Each source is a small chip under the answer. A `[n]` marker in the answer text links to source n. The chip shows no snippet and no freshness date, and the modified time and the snippet stay in the wire type. | Remark plugin `citationLinker` ([D-271](../decision-log.md#d-271)); `modifiedAt`, `snippet`; `CitationCard.tsx`, `toCitationView` in `answer-view.ts`; `test/chat/answer-view.test.ts`, `test/chat/RagChat.test.tsx` in the plugin. |
 | **FR-UX-06** | `Implemented` | The system must let a user report a problem with an answer: thumbs up or down, an optional category and a comment. | A feedback control sits with each answer. | `FeedbackControl.tsx`; `test/chat/RagChat.test.tsx` in the plugin. |
-| **FR-UX-08** | `Implemented` | The system must show the Spend stop under its own error title, "Paused: spending limit", not "Daily limit reached". | The plugin maps the Spend stop error to its own title and tone. | `errorTitle` and `errorTone` in `src/chat/types.ts` of the plugin; `test/chat/contract.test.ts`, `test/chat/answer-view.test.ts` in the plugin. |
+| **FR-UX-08** | `Implemented` | The system must show the Spend stop under its own error title, "Paused: spending limit", not "Daily limit reached". | The plugin maps the Spend stop error to its own title and tone. | `errorTitle` and `errorTone` in `src/chat/answer-view.ts` of the plugin; `test/chat/contract.test.ts`, `test/chat/answer-view.test.ts` in the plugin. |
 | **FR-UX-09** | `Implemented` | The Backstage backend plugin must check sign-in before a question goes to the API, and must limit `/query`. | Per user, it allows 1 question in flight and 10 a minute (burst 5). In total, it allows 18 in flight. It retries a gateway 500 once, then returns 503. | `frontend/packages/backstage-plugin-rag-backend/src/router.ts`; `frontend/packages/backstage-plugin-rag-backend/test/router.test.ts`. Not installed in a real Backstage host. |
 
 ---
@@ -203,7 +203,7 @@ Where it lives: verified by `ingestion/tests/scope-run.test.ts`, `ingestion/test
 - The data source declares semantic chunking with 512 tokens, a buffer of 1 and a breakpoint percentile of 95.
 - An architecture test catches a change to these parameters, so they never change unnoticed.
 
-Where it lives: `amazon.titan-embed-text-v2:0`; `SEMANTIC`, `maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95`; verified by `tests/architecture/stack-ownership.architecture.test.ts`.
+Where it lives: context `embeddingModelArn` (`cdk.json` for dev, `deployment/production.json` for production); `SEMANTIC`, `maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95`; verified by `tests/architecture/stack-ownership.architecture.test.ts`.
 
 ### FR-RET-05: Answer generation sits behind 1 interface
 

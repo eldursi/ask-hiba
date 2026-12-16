@@ -50,7 +50,6 @@ No open rows.
 | 5.3 | Baseline retrieval quality on a small real corpus before opening to all teams | The vector index has no real documents until a real sync completes | | |
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | Dev syncs the source mock with its own secret, and the schedules stay off until context `syncSchedulesEnabled` is `true`. With a real GitLab and the placeholder, each sync fails with HTTP 401 and emails the failure and freshness alarms | | |
 | 5.5 | Review the Non-answer check 1 month after go-live | The owner kept the check and decides after 1 month of real use whether to reopen the decision. The procedure is in [section 8](#8-after-go-live-review-the-non-answer-check) | | |
-| 5.6 | Approve removing the `bedrock:InvokeModelWithResponseStream` grant of the query role | Nothing streams, so the grant is unused. The Developer makes the change in `infra/constructs/query-api-construct.ts` and tests it in dev | | |
 
 ## 6. Sync at company scale
 

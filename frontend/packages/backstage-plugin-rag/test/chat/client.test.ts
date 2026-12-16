@@ -2,8 +2,7 @@
 // proxy-refusal kinds.
 import { describe, expect, it } from 'vitest';
 import { RagClient } from '../../src/chat/client.js';
-import { ragErrorMessage } from '../../src/chat/errors.js';
-import { errorTitle, errorTone } from '../../src/chat/types.js';
+import { errorTitle, errorTone, ragErrorMessage } from '../../src/chat/answer-view.js';
 import type { RagAnswer } from '../../src/chat/types.js';
 
 interface RecordedCall {
@@ -99,15 +98,6 @@ describe('RagClient.query', () => {
       expect(result.status).toBe(0);
       expect(result.error).toEqual({ error: 'Failed to fetch', kind: 'network_error' });
     }
-  });
-
-  it('never rejects on network failure', async () => {
-    const fetchImpl = (async () => {
-      throw new Error('boom');
-    }) as typeof fetch;
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
-
-    await expect(client.query('hello')).resolves.toBeDefined();
   });
 
   it('sends no idempotency header', async () => {

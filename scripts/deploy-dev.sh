@@ -29,6 +29,8 @@
 #                           makes no profile of its own
 #   MODEL_PROFILE_ID=<id>   which eu. inference profile to look up (default: the eu. Haiku 4.5 profile)
 #   NON_ANSWER_CHECK_MODEL_ARN=<arn>  optional cheaper model for the non-answer check (default: MODEL_ARN)
+#   EMBEDDING_MODEL_ARN=<arn>  the Knowledge Base embedding model, a foundation-model ARN in eu-west-1
+#                           (default: embeddingModelArn in cdk.json). Changing it replaces the Knowledge Base.
 #   REGION=eu-west-1        target region (default eu-west-1; the stack enforces eu-west-1 anyway)
 set -euo pipefail
 
@@ -320,6 +322,8 @@ check_model_region "modelArn=$MODEL_ARN" ${NON_ANSWER_CHECK_MODEL_ARN:+"nonAnswe
 echo
 
 CTX=(--context env=dev --context "modelArn=$MODEL_ARN")
+# The dev embedding model is cdk.json context; EMBEDDING_MODEL_ARN overrides it.
+[[ -n "${EMBEDDING_MODEL_ARN:-}" ]] && CTX+=(--context "embeddingModelArn=$EMBEDDING_MODEL_ARN")
 if [[ -n "${OPS_ALERT_EMAIL:-}" && -z "$ctx_email" ]]; then
   echo "Alert email:  OPS_ALERT_EMAIL passed to CDK as --context opsAlertEmail"
   CTX+=(--context "opsAlertEmail=$OPS_ALERT_EMAIL")

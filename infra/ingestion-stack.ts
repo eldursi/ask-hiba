@@ -25,7 +25,8 @@ import { IndexSource } from './constructs/index-source-construct.js';
 import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './constructs/sync-timing.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
-import { CONFLUENCE_PREFIX, CORPUS_PREFIX, ENV, INDEXED_PREFIXES, parseBoolean, parseCsv, parseOptionalPositiveInteger } from './config.js';
+import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
+import { ENV, INDEXED_PREFIXES, parseBoolean, parseCsv, parseOptionalPositiveInteger } from './config.js';
 import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { assertEuWest1 } from './region.js';
 
@@ -118,7 +119,7 @@ export class IngestionStack extends Stack {
       new BucketDeployment(this, 'SeedCorpus', {
         sources: [Source.asset(SAMPLE_CORPUS_DIR)],
         destinationBucket: corpusBucket,
-        destinationKeyPrefix: `${CORPUS_PREFIX}meridian/handbook`,
+        destinationKeyPrefix: `${GITLAB_PREFIX}meridian/handbook`,
         prune: false,
         retainOnDelete: false,
       });
@@ -141,9 +142,9 @@ export class IngestionStack extends Stack {
     ];
 
     // Dev only: fake GitLab and Confluence APIs, so a sync can run end to end without real credentials.
-    const mock = parseBoolean(this.node.tryGetContext('sourceMock'), false)
+    const mock = parseBoolean(this.node.tryGetContext('sourceMock'), false, 'sourceMock')
       ? new SourceMock(this, 'SourceMock', {
-        slowGitlab: parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false),
+        slowGitlab: parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false, 'sourceMockSlowGitlab'),
         latencyMs: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockLatencyMs'), 'sourceMockLatencyMs'),
         retryAfterSeconds: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockRetryAfterSeconds'), 'sourceMockRetryAfterSeconds'),
       })
@@ -197,7 +198,7 @@ export class IngestionStack extends Stack {
     if (workflowActive) {
       const branches: SyncBranch[] = [];
       if (allowedProjects.length > 0) {
-        branches.push({ name: 'gitlab', dataSourceId: kb.dataSourceIds[CORPUS_PREFIX] });
+        branches.push({ name: 'gitlab', dataSourceId: kb.dataSourceIds[GITLAB_PREFIX] });
       }
       if (allowedSpaces.length > 0) {
         branches.push({ name: 'confluence', dataSourceId: kb.dataSourceIds[CONFLUENCE_PREFIX] });

@@ -136,8 +136,8 @@ Where it lives:
 | API entry statuses | `makeApiGatewayHandler` in `src/implementations/serving/lambda-handler.ts` |
 | API text | `ERROR_PRESENTATION`, and the `reject` calls of the API entry |
 | Backstage text | `USER_BUSY`, `USER_RATE`, `ALL_BUSY`, `STILL_BUSY`, `UNREACHABLE`, `TIMED_OUT` in `backstage-plugin-rag-backend/src/router.ts` |
-| UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/types.ts`; refusal titles in `toAnswerView` (`answer-view.ts`) |
-| Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `errors.ts` |
+| UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts`; refusal titles in `toAnswerView` (`answer-view.ts`) |
+| Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `answer-view.ts` |
 | Client-set kinds | `toRagError`, `isProxyRefusal` and `isBusy` in `client.ts` |
 
 ### Known issues in the error copy
@@ -151,7 +151,7 @@ The code behaves as described below. No ticket exists to change it.
    `{"message": ...}` 502 therefore reaches the client, which maps it to "busy". Only a non-JSON body becomes
    `serving/unexpected`.
 
-Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `types.ts`, and
+Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `answer-view.ts`, and
 `ERROR_PRESENTATION` in `handler.ts`.
 
 ## How to read this page
@@ -558,7 +558,7 @@ Where it lives:
 | D3.2 | `ingestion/core/scope-run.ts`; `addLogEventAlarms` in `import-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
 | D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
-| D3.5 | `BATCH_SIZE` in `scope-run.ts`; `TIME_MARGIN_MS` in `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
+| D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
 | D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |
 | D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`; [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
 | D3.8 | `parseState` and `StateCorruptError` in `ingestion/core/state.ts`; `scope-run.test.ts` ("a bad file is StateCorruptError, and nothing is written") |
@@ -790,7 +790,7 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q1.1 | `RAG_QUERY_TIMEOUT_MS` and `ragErrorMessage` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
+| Q1.1 | `RAG_QUERY_TIMEOUT_MS` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `ragErrorMessage` in `answer-view.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
 | Q1.2 | `isProxyRefusal`, `toNotAllowedError` and `isBusy` in `client.ts`; `client.test.ts` |
 
 ### Q2. API Gateway
@@ -905,12 +905,12 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q3.0 | `makeApiGatewayHandler` and `hasSharedSecret` in `lambda-handler.ts`; ADR-0020; `errorTitle` in `types.ts`; `lambda-handler.test.ts` |
+| Q3.0 | `makeApiGatewayHandler` and `hasSharedSecret` in `lambda-handler.ts`; ADR-0020; `errorTitle` in `answer-view.ts`; `lambda-handler.test.ts` |
 | Q3.1 | `makeApiGatewayHandler` and `apiEntryChecks` in `lambda-handler.ts`; `lambda-handler.test.ts` |
 | Q3.2 | `isJsonContentType` in `lambda-handler.ts` |
 | Q3.3 | `parseJsonObjectBody` in `lambda-handler.ts` |
 | Q3.4 | `MAX_QUERY_CHARS` in `handler.ts` |
-| Q3.6 | `reportingDeliveryFailure` and `AUDIT_DELIVERY_FAILED` in `lambda-handler.ts`; `logEventAlarm` `AuditDeliveryFailed` in `infra/constructs/observability-construct.ts` |
+| Q3.6 | `reportingDeliveryFailure` and `AUDIT_DELIVERY_FAILED` (`contracts/runtime-constants.ts`) in `lambda-handler.ts`; `logEventAlarm` `AuditDeliveryFailed` in `infra/constructs/observability-construct.ts` |
 | Q3.7 | `src/implementations/serving/entry.ts`; `createProductionApp` in `src/compose.ts`; D-206 (a deploy with no source is allowed) |
 
 ### Q4. Freshness check (`src/implementations/dynamo/dynamo-freshness-check.ts`)

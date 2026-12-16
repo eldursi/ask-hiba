@@ -15,8 +15,9 @@ import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
-import { logEventAlarm, opsAlarm } from './ops-alarm.js';
-import { IMPORT_DURATION_ALARM, SYNC_TIMING, type SyncSource } from './sync-timing.js';
+import { INGESTION_METRIC_NAMESPACE, logEventAlarm, opsAlarm } from './ops-alarm.js';
+import { EXCLUDED_DOCUMENT_LOG_EVENT, LAST_COMPLETE_SYNC_PK_PREFIX, LISTING_FAILED_LOG_EVENT, LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
+import { IMPORT_DURATION_ALARM, SYNC_TIMING } from './sync-timing.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -130,21 +131,21 @@ export function addImportLambda(scope: Construct, props: ImportLambdaProps): Lam
 
 // The engine logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
 // the Errors alarm nor the freshness alarm moves: these filters count the lines and page ops.
-// RAG_INGEST_HELD_BACK: a document was skipped (not UTF-8, or metadata over the budget). RAG_INGEST_PROJECT_STALE: a
-// GitLab project or Confluence space could not be listed after retries; its documents are kept.
+// EXCLUDED_DOCUMENT_LOG_EVENT: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
+// LISTING_FAILED_LOG_EVENT: a GitLab project or Confluence space could not be listed after retries; its documents are kept.
 export function addLogEventAlarms(scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void {
-  const common = { topic: opsTopic, logGroup: fn.logGroup, metricNamespace: 'RagIngestion', period: Duration.minutes(5) };
+  const common = { topic: opsTopic, logGroup: fn.logGroup, metricNamespace: INGESTION_METRIC_NAMESPACE, period: Duration.minutes(5) };
   logEventAlarm(scope, 'HeldBack', {
     ...common,
-    event: 'RAG_INGEST_HELD_BACK',
+    event: EXCLUDED_DOCUMENT_LOG_EVENT,
     metricName: `HeldBackDocuments-${source}`,
-    alarmDescription: `${source} import held back a document - see RAG_INGEST_HELD_BACK in its log`,
+    alarmDescription: `${source} import held back a document - see ${EXCLUDED_DOCUMENT_LOG_EVENT} in its log`,
   });
   logEventAlarm(scope, 'StaleProject', {
     ...common,
-    event: 'RAG_INGEST_PROJECT_STALE',
+    event: LISTING_FAILED_LOG_EVENT,
     metricName: `StaleProjects-${source}`,
-    alarmDescription: `${source} import could not read a project or space - see RAG_INGEST_PROJECT_STALE in its log for which`,
+    alarmDescription: `${source} import could not read a project or space - see ${LISTING_FAILED_LOG_EVENT} in its log for which`,
   });
 }
 
@@ -158,6 +159,6 @@ export function grantSourceLock(
   source: SyncSource,
 ): void {
   fn.addToRolePolicy(new PolicyStatement({
-    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition([`lock#${source}`, `source#${source}`]),
+    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${source}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`]),
   }));
 }

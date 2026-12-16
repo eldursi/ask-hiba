@@ -7,7 +7,6 @@ import { REPO, walkFiles } from './repo.js';
 const HISTORICAL = [
   'docs/decision-log.md',
   'docs/adr/',
-  'docs/plans/',
 ];
 
 /** Every live (non-historical) markdown file in the repository, repo-relative. */

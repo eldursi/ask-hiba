@@ -3,6 +3,7 @@
 // any other error is a coding error and propagates.
 import { GetIngestionJobCommand, ListIngestionJobsCommand, type IngestionJobSummary } from '@aws-sdk/client-bedrock-agent';
 import { DescribeExecutionCommand } from '@aws-sdk/client-sfn';
+import { errorMessage } from '../core/errors.js';
 import { EXECUTION_MISSING, InspectionFailed } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';
 import { isAwsCallError } from './transient.js';
@@ -11,7 +12,6 @@ const ACTIVE_JOB_STATUSES: ReadonlySet<string> = new Set(['STARTING', 'IN_PROGRE
 export const ENDED_JOB_STATUSES: ReadonlySet<string> = new Set(['COMPLETE', 'FAILED', 'STOPPED']);
 
 const nameOf = (error: unknown): unknown => (typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined);
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
  * DescribeExecution's status, or `EXECUTION_MISSING`: the execution was deleted (90 days after it closed) or is
@@ -26,7 +26,7 @@ export async function executionStatus(sfn: SendClient, arn: string): Promise<str
     return response.status;
   } catch (error) {
     if (nameOf(error) === 'ExecutionDoesNotExist') return EXECUTION_MISSING;
-    if (isAwsCallError(error)) throw new InspectionFailed(`DescribeExecution ${arn}: ${messageOf(error)}`, { cause: error });
+    if (isAwsCallError(error)) throw new InspectionFailed(`DescribeExecution ${arn}: ${errorMessage(error)}`, { cause: error });
     throw error;
   }
 }
@@ -65,7 +65,7 @@ export async function bedrockHasActiveJob(
     } while (nextToken !== undefined);
   } catch (error) {
     if (error instanceof InspectionFailed || !isAwsCallError(error)) throw error;
-    throw new InspectionFailed(`Bedrock inspection of ${dataSourceId} ${jobId ?? '(all jobs)'}: ${messageOf(error)}`, { cause: error });
+    throw new InspectionFailed(`Bedrock inspection of ${dataSourceId} ${jobId ?? '(all jobs)'}: ${errorMessage(error)}`, { cause: error });
   }
   return false;
 }

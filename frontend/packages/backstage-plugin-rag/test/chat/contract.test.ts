@@ -14,10 +14,8 @@ import {
   GUARDRAIL_BLOCK_TEXT,
   RAG_BACKEND_ERROR_KINDS,
   type RagIndexStatus,
-  errorTitle,
-  errorTone,
-  feedbackCategoryLabel,
 } from '../../src/chat/types.js';
+import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/answer-view.js';
 
 const contract = JSON.parse(
   // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.

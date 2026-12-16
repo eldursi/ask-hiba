@@ -21,7 +21,9 @@ const KEEP_SUBSETS = new Set(["latin", "latin-ext"]);
 const OUT_DIR = join("docs", "stylesheets");
 const FONT_DIR = join(OUT_DIR, "fonts");
 
-const css = await (await fetch(CSS_URL, { headers: { "User-Agent": UA } })).text();
+const cssReply = await fetch(CSS_URL, { headers: { "User-Agent": UA } });
+if (!cssReply.ok) throw new Error(`${CSS_URL}: HTTP ${cssReply.status}`);
+const css = await cssReply.text();
 
 // Google emits `/* subset */` before each @font-face block. Split on that comment so we
 // can read the subset name and the block together.
@@ -48,7 +50,9 @@ for (let i = 0; i < parts.length; i += 2) {
 
   const isRange = /\s/.test(weight || "");
   const slug = `${family.replace(/\s+/g, "-")}${isRange ? "" : `-${weight || "x"}`}-${subset}.woff2`;
-  const bytes = Buffer.from(await (await fetch(url, { headers: { "User-Agent": UA } })).arrayBuffer());
+  const fontReply = await fetch(url, { headers: { "User-Agent": UA } });
+  if (!fontReply.ok) throw new Error(`${url}: HTTP ${fontReply.status}`);
+  const bytes = Buffer.from(await fontReply.arrayBuffer());
   writeFileSync(join(FONT_DIR, slug), bytes);
 
   out +=

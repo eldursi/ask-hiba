@@ -6,7 +6,7 @@
 // Step Functions context object `$$.Execution` (`Id`, `Name`, `StartTime`).
 //
 // A transient AWS error leaves the handler as `TransientAwsError`, which CONTROL_RETRY retries.
-import { required, type Env } from '../core/config.js';
+import { required, requiredInt, type Env } from '../core/config.js';
 import { bedrockAgentClient, dynamoDocumentClient, stepFunctionsClient } from '../aws/clients.js';
 import { bedrockHasActiveJob, executionStatus } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';
@@ -15,7 +15,6 @@ import { retryableAsTransient } from '../aws/transient.js';
 import { RequestRejected, parseIndexRequest } from '../core/index-request.js';
 import { InvalidEvent, LockLost, SourceLocked, parseExecution } from '../core/source-record.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { requiredInt } from './required-env.js';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -66,9 +65,9 @@ export async function acquire(
 export async function handleAcceptance(event: Record<string, unknown>, env: Env, clients: AcceptClients): Promise<unknown> {
   const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
   const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), {
-    importSeconds: requiredInt(env, INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS),
-    indexSeconds: requiredInt(env, INGESTION_ENV.INDEX_OWNERSHIP_SECONDS),
-    drainSeconds: requiredInt(env, INGESTION_ENV.DRAIN_SECONDS),
+    importSeconds: requiredInt(INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS, env),
+    indexSeconds: requiredInt(INGESTION_ENV.INDEX_OWNERSHIP_SECONDS, env),
+    drainSeconds: requiredInt(INGESTION_ENV.DRAIN_SECONDS, env),
   });
   if (event.action === 'acceptIndexRequest') {
     return retryableAsTransient(() => accept({ request: event.request, execution: event.execution }, dataSources, lock));

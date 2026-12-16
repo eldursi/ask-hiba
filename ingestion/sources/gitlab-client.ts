@@ -9,7 +9,7 @@
 // engine keeps the project's documents. A failed or truncated compare returns `null` and the adapter walks the
 // tree instead. A single file whose content fetch fails, or whose base64 is broken, reads as `null` (unread,
 // kept). A file that is not UTF-8 throws `PermanentDocumentError` with its blob id; there is no size cap.
-import { ListingUnavailable, PermanentDocumentError } from '../core/errors.js';
+import { ListingUnavailable, PermanentDocumentError, errorMessage } from '../core/errors.js';
 import type { Diff, GitLabFile, GitLabSource, ProjectHead } from '../core/gitlab-source.js';
 import { inScope, parseFrontMatter, parseIdentifiers, titleFor, type SourceDoc } from '../core/gitlab-content.js';
 import type { RetryPolicy } from '../core/retry.js';
@@ -28,7 +28,6 @@ interface GitLabHttpSourceOptions {
   readonly retry: RetryPolicy;
 }
 
-const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const warn = (text: string): void => console.warn(text);
 
 /** Reads employee-readable Markdown from allowlisted GitLab projects via the REST API. */
@@ -62,8 +61,8 @@ export class GitLabHttpSource implements GitLabSource {
       return { branch, sha, webUrl: typeof info.web_url === 'string' ? info.web_url : '' };
     } catch (e) {
       if (!isReadError(e)) throw e;
-      console.error(`cannot read the head of ${project} after retries: ${message(e)}`);
-      throw new ListingUnavailable(message(e));
+      console.error(`cannot read the head of ${project} after retries: ${errorMessage(e)}`);
+      throw new ListingUnavailable(errorMessage(e));
     }
   }
 
@@ -93,7 +92,7 @@ export class GitLabHttpSource implements GitLabSource {
       });
     } catch (e) {
       if (!isReadError(e)) throw e;
-      warn(`compare ${project} ${fromSha}..${toSha} failed (${message(e)}); walking the tree`);
+      warn(`compare ${project} ${fromSha}..${toSha} failed (${errorMessage(e)}); walking the tree`);
       return null;
     }
   }
@@ -117,8 +116,8 @@ export class GitLabHttpSource implements GitLabSource {
     } catch (e) {
       if (!isReadError(e)) throw e;
       // This project only: none of its files are listed, so none are marked removed.
-      console.error(`cannot enumerate ${project} after retries: ${message(e)}`);
-      throw new ListingUnavailable(message(e));
+      console.error(`cannot enumerate ${project} after retries: ${errorMessage(e)}`);
+      throw new ListingUnavailable(errorMessage(e));
     }
   }
 
@@ -134,7 +133,7 @@ export class GitLabHttpSource implements GitLabSource {
       return date;
     } catch (e) {
       if (!isReadError(e)) throw e;
-      console.error(`failed to read commit ${sha} of ${project}: ${message(e)}`);
+      console.error(`failed to read commit ${sha} of ${project}: ${errorMessage(e)}`);
       return null;
     }
   }
@@ -159,7 +158,7 @@ export class GitLabHttpSource implements GitLabSource {
     } catch (e) {
       if (!isReadError(e)) throw e;
       // A single unreadable or malformed file is kept (stays seen), not marked removed.
-      console.error(`failed to read ${repo}:${path}; preserving prior state: ${message(e)}`);
+      console.error(`failed to read ${repo}:${path}; preserving prior state: ${errorMessage(e)}`);
       return null;
     }
     const blobId = String(payload.blob_id || file.blobId);

@@ -62,13 +62,23 @@
     "path": "contracts/runtime-constants.ts",
     "type": "file",
     "summary": "Holds constants that the Lambda code, the ingestion and the infrastructure all need.",
-    "details": "It defines the Rerank Region (eu-central-1), the key of the Spend stop item, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/) and the allowlist file names. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
+    "details": "It defines the Rerank Region (eu-central-1), the key of the Spend stop item, the embedding dimension 1024, the Corpus bucket prefixes (gitlab/, confluence/, ingestion-state/), the allowlist file names and the list of sources (SYNC_SOURCES) with the prefix and allowlist file of each. It also holds the control table key prefixes of the source record, the 3 ingestion log terms and the audit failure term, the importer time margin and batch size, the transient error name and the guardrail input message. Each value has this 1 home, and tests/one-home-constants.test.ts fails on a copy.",
     "key": [
       "RERANK_REGION",
       "SPEND_STOP_KEY",
       "GITLAB_PREFIX",
       "STATE_ROOT",
-      "ALLOWED_PROJECTS_FILE"
+      "ALLOWED_PROJECTS_FILE",
+      "SYNC_SOURCES",
+      "SOURCE_PREFIXES",
+      "ALLOWLIST_FILES",
+      "LOCK_PK_PREFIX",
+      "LAST_COMPLETE_SYNC_PK_PREFIX",
+      "TIME_MARGIN_MS",
+      "BATCH_SIZE",
+      "TRANSIENT_ERROR_NAME",
+      "AUDIT_DELIVERY_FAILED",
+      "IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE"
     ]
   },
   {
@@ -1520,11 +1530,12 @@
     "path": "infra/constructs/ops-alarm.ts",
     "type": "file",
     "summary": "Shared helpers that create CloudWatch alarms wired to the ops alert topic.",
-    "details": "opsAlarm makes a normal alarm, executionAlarms makes the 2 alarms for a state machine and logEventAlarm turns a log term into a metric filter and first-event alarm. Alarms about silence treat missing data as breaching.",
+    "details": "opsAlarm makes a normal alarm, executionAlarms makes the 2 alarms for a state machine and logEventAlarm turns a log term into a metric filter and first-event alarm. Alarms about silence treat missing data as breaching. It also holds the metric namespace of the ingestion alarms (INGESTION_METRIC_NAMESPACE).",
     "key": [
       "opsAlarm",
       "executionAlarms",
-      "logEventAlarm"
+      "logEventAlarm",
+      "INGESTION_METRIC_NAMESPACE"
     ]
   },
   {
@@ -1917,10 +1928,12 @@
   {
     "path": "ingestion/aws/clients.ts",
     "type": "file",
-    "summary": "Builds the AWS SDK clients for DynamoDB, Step Functions, Bedrock and CloudWatch.",
+    "summary": "Builds the AWS SDK clients for DynamoDB, S3, Secrets Manager, Step Functions, Bedrock and CloudWatch.",
     "details": "Each function creates one client that the handlers reuse for the life of the Lambda container. The CloudWatch client uses 2 attempts and short timeouts because the freshness metric is best effort.",
     "key": [
       "dynamoDocumentClient",
+      "s3Client",
+      "secretsClient",
       "stepFunctionsClient",
       "bedrockAgentClient",
       "cloudWatchClient"
@@ -2036,9 +2049,10 @@
     "path": "ingestion/core/config.ts",
     "type": "file",
     "summary": "Reads required environment variables and parses allowlist text.",
-    "details": "Both functions fail at cold start with a clear ConfigError instead of mid-run. The allowlist parser rejects a missing, empty or malformed list.",
+    "details": "The readers (required, requiredInt) and the allowlist parser fail at cold start with a clear ConfigError instead of mid-run. The allowlist parser rejects a missing, empty or malformed list.",
     "key": [
       "required",
+      "requiredInt",
       "parseAllowlist",
       "ConfigError"
     ]
@@ -2078,13 +2092,14 @@
     "path": "ingestion/core/errors.ts",
     "type": "file",
     "summary": "All error classes of the scope state design, each with an explicit name.",
-    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, CorpusWriteRefused and ImportRequestInvalid.",
+    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, CorpusWriteRefused and ImportRequestInvalid. It also holds errorMessage, which reads the message of a thrown value.",
     "key": [
       "StateCorruptError",
       "ListingUnavailable",
       "ScopeOwned",
       "CorpusWriteRefused",
-      "ImportRequestInvalid"
+      "ImportRequestInvalid",
+      "errorMessage"
     ]
   },
   {
@@ -2134,15 +2149,6 @@
     ]
   },
   {
-    "path": "ingestion/core/http-date.ts",
-    "type": "file",
-    "summary": "Reads an HTTP date in a Retry-After header the way Python does.",
-    "details": "It accepts the IMF date, the RFC 850 date and other RFC 2822 forms, and returns milliseconds or null. The retry policy uses it to compute how long to wait.",
-    "key": [
-      "httpDateMillis"
-    ]
-  },
-  {
     "path": "ingestion/core/index-request.ts",
     "type": "file",
     "summary": "Defines and validates the 5-key indexing request that the import workflow sends over SQS.",
@@ -2153,15 +2159,6 @@
       "RequestRejected",
       "executionName",
       "REQUEST_KEYS"
-    ]
-  },
-  {
-    "path": "ingestion/core/iso-date.ts",
-    "type": "file",
-    "summary": "Reads ISO dates the way Python does, for the modified_at metadata value.",
-    "details": "It ports the Python date parser, so compact, week and hour-only forms give a date. The metadata code calls it through parseEpoch and gets whole seconds or null.",
-    "key": [
-      "isoEpochSeconds"
     ]
   },
   {
@@ -2351,15 +2348,6 @@
       "handler",
       "handle",
       "RunConflict"
-    ]
-  },
-  {
-    "path": "ingestion/handlers/required-env.ts",
-    "type": "file",
-    "summary": "Reads a required environment variable or integer and fails with its name.",
-    "details": "A missing variable throws at the first call. It reads only the object it is given, not a global.",
-    "key": [
-      "requiredInt"
     ]
   },
   {
@@ -3063,22 +3051,16 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts",
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
-    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also links [n] markers to sources.",
+    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the tone, title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
     "key": [
       "toAnswerView",
       "toErrorView",
       "toIndexView",
       "citationLinker",
-      "COMPOSER"
-    ]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/citation-view.ts",
-    "type": "file",
-    "summary": "Checks that a source address is a web link.",
-    "details": "Returns true only for http and https addresses, so other addresses such as S3 paths show as plain text.",
-    "key": [
-      "isHttpUrl"
+      "COMPOSER",
+      "errorTone",
+      "errorTitle",
+      "ragErrorMessage"
     ]
   },
   {
@@ -3113,11 +3095,10 @@
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/errors.ts",
     "type": "file",
-    "summary": "The 35 second deadline, abort reasons and error sentences made by the client.",
-    "details": "Defines the timeout and cancel reasons and the text for a timeout, a cancel and a refused request. Other errors pass the backend's sentence through.",
+    "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
+    "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself. The wording for them is in answer-view.ts.",
     "key": [
       "RAG_QUERY_TIMEOUT_MS",
-      "ragErrorMessage",
       "RAG_ERROR_KIND"
     ]
   },
@@ -3161,13 +3142,12 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/types.ts",
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
-    "details": "Defines the answer, citation, index status, error kinds, feedback input and the tone and heading of each error kind. It also holds the exact guardrail refusal text.",
+    "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The tone, title and message of each error kind are in answer-view.ts.",
     "key": [
       "RagAnswer",
       "RagResult",
       "RAG_BACKEND_ERROR_KINDS",
-      "errorTone",
-      "errorTitle"
+      "GUARDRAIL_BLOCK_TEXT"
     ]
   },
   {
@@ -3301,13 +3281,6 @@
     "type": "file",
     "summary": "Tests the display rules: answers, markers, refusals, errors and the index line.",
     "details": "Covers [n] marker linking in many Markdown cases, refusal and guardrail titles, error titles and copy for each tone, and the age wording.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/citation-view.test.ts",
-    "type": "file",
-    "summary": "Tests web link detection and the citation date.",
-    "details": "Checks only http and https count as links and the updated date follows the user's locale.",
     "key": []
   },
   {

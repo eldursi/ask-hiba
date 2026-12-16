@@ -17,8 +17,20 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['src/implementations/dynamo/dynamo-cost-guard.ts', "SPEND_STOP_KEY = 'spend-stop'"],
   ['infra/lambdas/budget-watcher/index.ts', "'spend-stop'"],
   ['infra/constructs/cost-control-construct.ts', "'spend-stop'"],
-  // The source union: home SyncSource in infra/constructs/sync-timing.ts
+  // The source union: home SyncSource in contracts/runtime-constants.ts
   ['infra/constructs/import-lambda.ts', "'gitlab' | 'confluence'"],
+  ['ingestion/core/state.ts', "'gitlab' | 'confluence'"],
+  // The log terms of the metric filters and the key prefixes of the source record: home contracts/runtime-constants.ts
+  ['infra/constructs/import-lambda.ts', "'RAG_INGEST_HELD_BACK'"],
+  ['infra/constructs/import-lambda.ts', "'RAG_INGEST_PROJECT_STALE'"],
+  ['infra/constructs/observability-construct.ts', "'audit-delivery-failed'"],
+  ['src/implementations/serving/lambda-handler.ts', "'audit-delivery-failed'"],
+  ['infra/constructs/index-source-construct.ts', '`lock#'],
+  ['infra/constructs/cleanup-source-construct.ts', '`lock#'],
+  ['infra/constructs/query-api-construct.ts', '`source#'],
+  ['src/implementations/dynamo/dynamo-freshness-check.ts', '`source#'],
+  // The input message of the input-output guardrail: home contracts/runtime-constants.ts
+  ['src/implementations/bedrock/converse-generation.ts', "'This request cannot be processed.'"],
   // The KB text key and the index dimension: home contracts/runtime-constants.ts
   // (NON_FILTERABLE_METADATA_KEYS keeps its literals: it cannot change in place; document-metadata-contract.test.ts
   // checks the synthesized list.)

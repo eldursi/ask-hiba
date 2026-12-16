@@ -21,7 +21,7 @@ Use this section when both stacks exist, for example after you pull new code.
 
 Each deploy replaces the whole configuration. CDK does not remember the `--context` values of the last deploy.
 A value that you leave out goes back to its default.
-The script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
+The script adds only `env`, `modelArn`, `embeddingModelArn` (only when `EMBEDDING_MODEL_ARN` is set), the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
 A deploy without the source settings, for example, deletes the 2 sync machines (ImportSource and IndexSource). Pass the same settings every time.
 
 1. Sign in. When a command says the credentials expired, sign in again.
@@ -366,6 +366,7 @@ The deployer edits no file in the repository. Instead, it sets the values below 
 | `expectedAccountId` | `EXPECTED_ACCOUNT_ID`, or `--context expectedAccountId=...` | The 12-digit id of the new account. | The person with AWS admin rights. |
 | `opsAlertEmail` | `OPS_ALERT_EMAIL`, or `--context opsAlertEmail=...` | The address that receives alarms. | The person with AWS admin rights. |
 | Model profile id | `MODEL_PROFILE_ID` | Leave unset. The script default is the `eu.` profile of Claude Haiku 4.5. | Do not change it unless the Developer says so. |
+| Embedding model ARN | `EMBEDDING_MODEL_ARN` | Leave unset. Dev takes `embeddingModelArn` from `cdk.json` (Titan Text Embeddings V2). A different value replaces the Knowledge Base. | Nothing to do. |
 | Model ARN | `MODEL_ARN` | Leave unset. The script reads the `eu.` profile ARN from Bedrock; CDK makes the tagged copy. | Nothing to do (Step 7). |
 | `dailyCap` | `--context dailyCap=N` | Daily limit of questions; every question counts. Default 40. | Leave unset unless the person with AWS admin rights gives a number. |
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
@@ -387,7 +388,7 @@ The settings below are optional and belong after this guide. Set each one only w
   `eu.guardrail.v1:0`, so its check can run in another EU Region. Unset means `classic`. The grounding
   guardrail is always Standard through that profile, whatever this value is.
 - `embeddingModelArn=<foundation-model ARN in eu-west-1>`: the model that turns text into vectors.
-  Unset means Titan Text Embeddings V2. Cannot change in place: a change later replaces the
+  Dev takes it from `cdk.json`, which holds Titan Text Embeddings V2; `EMBEDDING_MODEL_ARN` overrides it for `scripts/deploy-dev.sh`. Production requires it in `deployment/production.json`, with no default in the code. Cannot change in place: a change later replaces the
   Knowledge Base and every document must be indexed again. The model must output 1024 dimensions.
 
 The first deploy of a new account sets no `gitlabProjects`, `confluenceSpaces`, `env=prod` or other context value.

@@ -64,10 +64,8 @@ export const COST_TAG_KEY = 'project';
 export const COST_TAG_VALUE = 'rag-system';
 // AWS Budgets tag-filter grammar: `user:<TagKey>$<TagValue>`.
 export const COST_TAG_FILTER = `user:${COST_TAG_KEY}$${COST_TAG_VALUE}`;
-export const CORPUS_PREFIX = GITLAB_PREFIX;
-export { CONFLUENCE_PREFIX };
 // Everything the KB data sources index. ingestion-state/ (sync state) stays outside this list.
-export const INDEXED_PREFIXES = [CORPUS_PREFIX, CONFLUENCE_PREFIX] as const;
+export const INDEXED_PREFIXES = [GITLAB_PREFIX, CONFLUENCE_PREFIX] as const;
 
 // EU only for model calls: prompts carry retrieved document text. A geography-prefixed
 // inference profile (`global.`, `us.`, `apac.` ...) routes outside the EU; only `eu.` stays inside it.
@@ -91,14 +89,13 @@ export function assertEuModelArn(arn: string, name: string): void {
   }
 }
 
-// The KB embedding model (context `embeddingModelArn`). Ingestion sends every
+// The KB embedding model (context `embeddingModelArn`, required). Ingestion sends every
 // document chunk to it, so it must be a foundation model in the stack's own region: an embedding
-// call does not go through an inference profile. Unset -> undefined, and the construct uses its default.
-export function parseEmbeddingModelArn(value: unknown, name = 'embeddingModelArn'): string | undefined {
-  if (value === undefined || value === null || value === '') return undefined;
-  const arn = String(value).trim();
+// call does not go through an inference profile.
+export function parseEmbeddingModelArn(value: unknown, name = 'embeddingModelArn'): string {
+  const arn = String(value ?? '').trim();
   if (!new RegExp(`^arn:aws:bedrock:${ENV.region}::foundation-model/[^/]+$`).test(arn)) {
-    throw new Error(`${name} must be a Bedrock foundation-model ARN in ${ENV.region} (got ${JSON.stringify(value)})`);
+    throw new Error(`${name} must be a Bedrock foundation-model ARN in ${ENV.region} (got ${JSON.stringify(value ?? '')})`);
   }
   return arn;
 }

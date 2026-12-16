@@ -48,7 +48,6 @@ export function singlePutEtag(bytes: Uint8Array): string {
 const PY_SPACE = '\\t\\n\\v\\f\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000';
 const PY_LEADING = new RegExp(`^[${PY_SPACE}]+`);
 const PY_SPACE_CHAR = new RegExp(`[${PY_SPACE}]`);
-const PY_RUNS = new RegExp(`[${PY_SPACE}]+`);
 /** Trims whitespace (the set above) from both ends. */
 export const pyStrip = (text: string): string => pyStripEnd(text.replace(PY_LEADING, ''));
 /** Trims whitespace from the start. */
@@ -62,8 +61,6 @@ export function pyStripEnd(text: string): string {
   while (end > 0 && PY_SPACE_CHAR.test(text[end - 1]!)) end -= 1;
   return text.slice(0, end);
 }
-/** Splits on whitespace runs, no empty items. */
-export const pySplit = (text: string): string[] => pyStrip(text).split(PY_RUNS).filter((part) => part !== '');
 /** Splits at \n, \r\n, \r, \v, \f, U+001C to U+001E, U+0085, U+2028 and U+2029; no final empty line. */
 export function pySplitLines(text: string): string[] {
   const lines = text.split(/\r\n|[\n\v\f\r\x1c-\x1e\x85\u2028\u2029]/);

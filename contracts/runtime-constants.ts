@@ -1,6 +1,7 @@
 // Values the query Lambda code and the infra both need: storage keys and runtime facts. Each has
 // 1 home here, so synth never loads Lambda code (tests/architecture/no-aws-in-core.architecture.test.ts)
 // and a copy cannot drift (tests/one-home-constants.test.ts). Pure: no AWS SDK, no CDK.
+import sourceRecord from './source-record.contract.json' with { type: 'json' };
 
 // The Rerank Region: the one exception to eu-west-1. Bedrock Rerank exists in the EU only in
 // eu-central-1 (https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html).
@@ -29,3 +30,40 @@ export const STATE_ROOT = 'ingestion-state/';
 // start (ingestion/handlers/config.ts).
 export const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
 export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
+
+// The sources the ingestion imports. Infra, the cleanup handler and the ingestion core share this list.
+export const SYNC_SOURCES = ['gitlab', 'confluence'] as const;
+export type SyncSource = (typeof SYNC_SOURCES)[number];
+// The corpus prefix and the allowlist file of each source.
+export const SOURCE_PREFIXES: Readonly<Record<SyncSource, string>> = { gitlab: GITLAB_PREFIX, confluence: CONFLUENCE_PREFIX };
+export const ALLOWLIST_FILES: Readonly<Record<SyncSource, string>> = { gitlab: ALLOWED_PROJECTS_FILE, confluence: ALLOWED_SPACES_FILE };
+
+// The control-table key prefixes of the source record: `lock#<source>` and `source#<source>`
+// (contracts/source-record.contract.json). Ingestion writes them, infra scopes the IAM policies and
+// the state machine keys to them, and the freshness check reads them.
+export const LOCK_PK_PREFIX: string = sourceRecord.lock.pkPrefix;
+export const LAST_COMPLETE_SYNC_PK_PREFIX: string = sourceRecord.lastCompleteSync.pkPrefix;
+
+// The log terms that metric filters count. The code writes each term at the start of a log line (ingestion)
+// or as the `event` field of a JSON line (the query Lambda); the alarms in infra filter on it.
+// A document was skipped (not UTF-8, or metadata over the budget, or malformed).
+export const EXCLUDED_DOCUMENT_LOG_EVENT = 'RAG_INGEST_HELD_BACK';
+// A GitLab project or Confluence space could not be listed after retries; its documents are kept.
+export const LISTING_FAILED_LOG_EVENT = 'RAG_INGEST_PROJECT_STALE';
+// 1 line per importer call (the scope worker). It has no alarm: the metric filters read it for rates.
+export const IMPORT_BATCH_LOG_EVENT = 'RAG_INGEST_SCOPE_DONE';
+// An audit write failed at the query edge.
+export const AUDIT_DELIVERY_FAILED = 'audit-delivery-failed';
+
+// The importer call stops at the next batch boundary once this much of its Lambda time is left, and a batch is
+// this many documents. Infra derives the Duration alarm and the longest healthy step from them.
+export const TIME_MARGIN_MS = 120_000;
+export const BATCH_SIZE = 25;
+
+// The error name the acceptance and finalisation Lambdas throw for a transient AWS failure. The handlers
+// wrap with it and the Step Functions retry list matches it.
+export const TRANSIENT_ERROR_NAME = 'TransientAwsError';
+
+// The input message of the input-output guardrail. The Converse client reads it as the signal that the guardrail
+// blocked the question when the trace is missing, and the guardrail resource sets it.
+export const IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE = 'This request cannot be processed.';

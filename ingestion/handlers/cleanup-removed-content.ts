@@ -2,6 +2,7 @@
 // is `{source, owner}`; the source name and the bucket come from the environment. The answer is
 // `{status: "done" | "more", deferred}` (ImportSource reads it).
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
+import { dynamoDocumentClient, s3Client } from '../aws/clients.js';
 import { bundleDir, loadAllowlist } from '../aws/allowlist.js';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
@@ -11,10 +12,7 @@ import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { consoleLogger } from '../core/scope-run.js';
 import { assertOwner, isImportOwner } from '../core/source-lock-port.js';
 import type { LambdaCall } from '../core/scope-worker.js';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from './config.js';
-import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
-import { S3Client } from '@aws-sdk/client-s3';
-import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
+import { ALLOWLIST_FILES, SYNC_SOURCES, type SyncSource } from '../../contracts/runtime-constants.js';
 
 // Cleanup stops between batches once less than this is left of the Lambda call (not the importer's margin).
 const CLEANUP_TIME_MARGIN_MS = 60_000;
@@ -26,9 +24,10 @@ interface CleanupEvent {
 
 /** The Lambda body: the allowlist of the configured source reaches the cleanup. */
 async function run(event: CleanupEvent, context: LambdaCall, env: Env) {
-  const source = required(INGESTION_ENV.SOURCE_NAME, env);
-  const allowlist = loadAllowlist(source === 'gitlab' ? ALLOWED_PROJECTS_FILE : ALLOWED_SPACES_FILE, bundleDir(env));
-  if ((source !== 'gitlab' && source !== 'confluence') || event.source !== source) {
+  const source = required(INGESTION_ENV.SOURCE_NAME, env) as SyncSource;
+  if (!SYNC_SOURCES.includes(source)) throw new Error(`cleanup source ${source} is not a source`);
+  const allowlist = loadAllowlist(ALLOWLIST_FILES[source], bundleDir(env));
+  if (event.source !== source) {
     throw new Error('cleanup source must match the configured source');
   }
   const owner = event.owner;
@@ -37,8 +36,8 @@ async function run(event: CleanupEvent, context: LambdaCall, env: Env) {
   }
   const clock = (): Date => new Date();
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
-  const s3 = new S3Client({});
-  const lock = new DynamoSourceLock(DynamoDBDocumentClient.from(new DynamoDBClient({})), required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), NO_ACQUIRE_TIMES);
+  const s3 = s3Client();
+  const lock = new DynamoSourceLock(dynamoDocumentClient(), required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), NO_ACQUIRE_TIMES);
 
   const ownerCheck = (): Promise<void> => assertOwner(lock, source, owner, clock);
 

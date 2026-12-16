@@ -6,10 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from '../handlers/cleanup-removed-content.js';
-import { emptyState, serializeState, stateKey, type SourceName } from '../core/state.js';
+import { emptyState, serializeState, stateKey } from '../core/state.js';
 import { aws } from './support/aws-world.js';
 import { FakeDynamo } from './support/fake-dynamo.js';
 import { FakeS3, md5Etag } from './support/fake-s3.js';
+import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 vi.mock('@aws-sdk/client-s3', async (original) => {
   const { aws, clientTo } = await import('./support/aws-world.js');
@@ -29,20 +30,20 @@ let dir: string;
 let s3: FakeS3;
 let dynamo: FakeDynamo;
 
-function seed(source: SourceName, scope: string): void {
+function seed(source: SyncSource, scope: string): void {
   const put = (key: string, text: string) => s3.objects.set(key, { body: new TextEncoder().encode(text), etag: md5Etag(new TextEncoder().encode(text)) });
   put(`${source}/${scope}/doc.md`, 'body');
   put(`${source}/${scope}/doc.md.metadata.json`, '{}');
   put(stateKey(source, scope), serializeState(emptyState(source, scope)));
 }
-const holds = (source: SourceName, owner = OWNER, patch: Record<string, unknown> = {}) => {
+const holds = (source: SyncSource, owner = OWNER, patch: Record<string, unknown> = {}) => {
   dynamo.items[`lock#${source}`] = { pk: `lock#${source}`, lockOwner: owner, lockExpiresAt: '2999-01-01T00:00:00Z', ...patch };
 };
-const env = (source: SourceName) => {
+const env = (source: SyncSource) => {
   const vars = { SOURCE_NAME: source, S3_BUCKET: 'corpus', SYSTEM_STATE_TABLE_NAME: 'control', LAMBDA_TASK_ROOT: dir };
   for (const [name, value] of Object.entries(vars)) vi.stubEnv(name, value);
 };
-const keysOf = (source: SourceName, scope: string) => [...s3.objects.keys()].filter((k) => k.startsWith(`${source}/${scope}/`) || k === stateKey(source, scope));
+const keysOf = (source: SyncSource, scope: string) => [...s3.objects.keys()].filter((k) => k.startsWith(`${source}/${scope}/`) || k === stateKey(source, scope));
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'cleanup-handler-'));

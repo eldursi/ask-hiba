@@ -4,8 +4,9 @@ import { CorpusStore } from '../../aws/corpus-store.js';
 import { StateStore } from '../../aws/state-store.js';
 import type { ScopeAdapter } from '../../core/scope-adapter.js';
 import { runScope, type RunScopeDeps, type ScopeRunResult } from '../../core/scope-run.js';
-import { parseState, stateKey, type ScopeState, type SourceName } from '../../core/state.js';
+import { parseState, stateKey, type ScopeState } from '../../core/state.js';
 import { FakeS3 } from './fake-s3.js';
+import type { SyncSource } from '../../../contracts/runtime-constants.js';
 
 export const START = new Date('2026-12-03T03:00:00Z');
 /** The import owner string of run `n` (`import#<run id>`). */
@@ -23,7 +24,7 @@ export class Bucket {
   readonly info: string[] = [];
   readonly errors: string[] = [];
 
-  constructor(readonly source: SourceName) {}
+  constructor(readonly source: SyncSource) {}
 
   deps(adapter: ScopeAdapter, options: RunOptions = {}): RunScopeDeps {
     return {

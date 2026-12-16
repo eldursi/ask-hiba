@@ -1,10 +1,9 @@
 // The scope state file: types, empty state, strict parser, serialiser and the key rules.
 // Pure: no I/O.
-import { STATE_ROOT } from '../../contracts/runtime-constants.js';
+import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
 import { StateCorruptError } from './errors.js';
 import { UTC_SECONDS_ISO, stableJson } from './formats.js';
 
-export type SourceName = 'gitlab' | 'confluence';
 export interface Lease { readonly invocation: string; readonly expiresAt: string }
 export interface GitlabCursor { readonly branch: string; readonly sha: string }
 export interface ConfluenceCursor { readonly spaceId: string }
@@ -49,7 +48,7 @@ export interface FetchingStage {
 type SavedListing = ListingStage | FetchingStage;
 
 export interface ScopeState {
-  readonly source: SourceName
+  readonly source: SyncSource
   readonly scope: string
   readonly lease: Lease | null
   readonly cursor: Cursor | null
@@ -78,19 +77,19 @@ function checkScope(scope: string): void {
 }
 
 /** `ingestion-state/<source>/<URL-encoded scope>.json`: outside every indexed prefix. */
-export function stateKey(source: SourceName, scope: string): string {
+export function stateKey(source: SyncSource, scope: string): string {
   checkScope(scope);
   return `${STATE_ROOT}${source}/${encodeURIComponent(scope)}.json`;
 }
 
 /** The corpus prefix of a scope: `gitlab/<project>/` or `confluence/<space>/`. */
-export function scopePrefix(source: SourceName, scope: string): string {
+export function scopePrefix(source: SyncSource, scope: string): string {
   checkScope(scope);
   return `${source}/${scope}/`;
 }
 
 /** The object key of a document, from its key relative to the scope prefix. */
-export function documentKey(source: SourceName, scope: string, relativeKey: string): string {
+export function documentKey(source: SyncSource, scope: string, relativeKey: string): string {
   if (!isRelativeKey(relativeKey)) throw new RangeError(`not a relative key: ${JSON.stringify(relativeKey)}`);
   return `${scopePrefix(source, scope)}${relativeKey}`;
 }
@@ -100,7 +99,7 @@ export const metadataKey = (objectKey: string): string => `${objectKey}.metadata
 
 // ---- empty state and serialiser ----
 
-export function emptyState(source: SourceName, scope: string): ScopeState {
+export function emptyState(source: SyncSource, scope: string): ScopeState {
   checkScope(scope);
   return { source, scope, lease: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [], inFlight: [], listing: null };
 }
@@ -210,7 +209,7 @@ function unreadable(v: unknown, at: string): void {
 }
 
 /** A cursor or a listing target: the form of the source. */
-function cursor(source: SourceName, v: unknown, at: string): void {
+function cursor(source: SyncSource, v: unknown, at: string): void {
   if (source === 'gitlab') {
     const o = exact(v, at, ['branch', 'sha']);
     text(o.branch, `${at}.branch`);
@@ -234,7 +233,7 @@ const foundPage = (v: unknown, at: string): void => tuple(v, at, [
 const LISTING_BASE = ['stage', 'kind', 'target', 'phase', 'next', 'found'] as const;
 
 /** A paused listing, in the phase of its source. A label listing holds `labelIds`; a labelPages listing also `labelled`. */
-function listingStage(source: SourceName, v: Obj, at: string): void {
+function listingStage(source: SyncSource, v: Obj, at: string): void {
   const phase = v.phase;
   const fields = phase === 'labelPages' ? [...LISTING_BASE, 'labelIds', 'labelled']
     : phase === 'label' ? [...LISTING_BASE, 'labelIds'] : LISTING_BASE;
@@ -258,7 +257,7 @@ function listingStage(source: SourceName, v: Obj, at: string): void {
 }
 
 /** A planned listing: the refs still to fetch. Only a pending ref may have an unknown `v`. */
-function fetchingStage(source: SourceName, v: unknown, at: string): void {
+function fetchingStage(source: SyncSource, v: unknown, at: string): void {
   const o = exact(v, at, ['stage', 'kind', 'target', 'pending']);
   listingKind(o.kind, `${at}.kind`);
   cursor(source, o.target, `${at}.target`);
@@ -274,7 +273,7 @@ function fetchingStage(source: SourceName, v: unknown, at: string): void {
   });
 }
 
-function savedListing(source: SourceName, v: unknown, at: string): void {
+function savedListing(source: SyncSource, v: unknown, at: string): void {
   if (v === null) return;
   const stage = isObject(v) ? v.stage : undefined;
   if (stage === 'listing') listingStage(source, v as Obj, at);
@@ -288,7 +287,7 @@ function savedListing(source: SourceName, v: unknown, at: string): void {
  * key outside the scope prefix throws `StateCorruptError`. The run never treats such a file as empty, because
  * it would forget what to remove. The message names the field, never document text.
  */
-export function parseState(source: SourceName, scope: string, body: string): ScopeState {
+export function parseState(source: SyncSource, scope: string, body: string): ScopeState {
   checkScope(scope);
   let raw: unknown;
   try {

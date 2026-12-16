@@ -5,6 +5,7 @@
   "region": "eu-west-1",
   "targetStacks": ["RagIngestionStack", "RagRetrievalStack"],
   "context": {
+    "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:000000000000:inference-profile/replace-me",
     "dailyCap": 125,
     "monthlyBudgetUsd": 263,

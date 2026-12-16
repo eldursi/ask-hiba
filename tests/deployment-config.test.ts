@@ -20,6 +20,7 @@ const valid = {
     groundingThreshold: 0.7,
     numberOfResults: 12,
     suppressDeprecated: true,
+    embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
     opsAlertEmail: 'ops@example.test',
   },
 };
@@ -34,6 +35,7 @@ describe('production deployment configuration', () => {
       '--context', 'confluenceSpaces=ENG', '--context', 'confluenceBaseUrl=https://company.atlassian.net',
       '--context', 'groundingThreshold=0.7', '--context', 'numberOfResults=12',
       '--context', 'suppressDeprecated=true',
+      '--context', `embeddingModelArn=${valid.context.embeddingModelArn}`,
       '--context', 'opsAlertEmail=ops@example.test',
     ]);
     expect(() => assertDeployableProductionConfig(config)).not.toThrow();
@@ -106,7 +108,7 @@ describe('production deployment configuration', () => {
     expect(() => parseDeploymentConfig(withArn(5))).toThrow(/anomalyMonitorArn/);
   });
 
-  // These settings are reviewed production keys: optional, validated, emitted only when present.
+  // The reranker and the guardrail tier are optional reviewed keys, emitted only when present; the embedding model is required.
   it('validates and emits rerankerModelArn, guardrailTier and embeddingModelArn', () => {
     const withKeys = (keys: Record<string, unknown>) => ({ ...valid, context: { ...valid.context, ...keys } });
     const reranker = 'arn:aws:bedrock:eu-central-1::foundation-model/amazon.rerank-v1:0';
@@ -118,7 +120,10 @@ describe('production deployment configuration', () => {
       `rerankerModelArn=${reranker}`, 'guardrailTier=standard', `embeddingModelArn=${embedding}`,
     ]));
     const plain = contextArguments(parseDeploymentConfig(valid)).join(' ');
-    for (const key of ['rerankerModelArn', 'guardrailTier', 'embeddingModelArn']) expect(plain).not.toContain(key);
+    for (const key of ['rerankerModelArn', 'guardrailTier']) expect(plain).not.toContain(key);
+    expect(plain).toContain('embeddingModelArn=');
+    const { embeddingModelArn: _omitted, ...withoutEmbedding } = valid.context;
+    expect(() => parseDeploymentConfig({ ...valid, context: withoutEmbedding })).toThrow(/embeddingModelArn/);
     expect(() => parseDeploymentConfig(withKeys({ guardrailTier: 'premium' }))).toThrow(/guardrailTier/);
     expect(() => parseDeploymentConfig(withKeys({ rerankerModelArn: 'arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0' }))).toThrow(/rerankerModelArn/);
     // The only Rerank client calls eu-central-1 (RERANK_REGION), so any other EU region is a

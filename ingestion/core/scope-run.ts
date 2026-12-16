@@ -8,6 +8,9 @@
 //   ends the call with `ScopeOwned`: this call no longer knows the ETag, so it may write nothing more.
 // - The lease is taken lazily, in the first state write. An unchanged scope costs 1 state read and
 //   0 writes. Every normal exit clears the lease in its last state write.
+import {
+  BATCH_SIZE, EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, LISTING_FAILED_LOG_EVENT, type SyncSource,
+} from '../../contracts/runtime-constants.js';
 import { CorpusWriteRefused, ListingUnavailable, PreconditionRefused, ScopeOwned } from './errors.js';
 import { contentSha, singlePutEtag, stableJson, utcIso } from './formats.js';
 import { markDeprecated } from './metadata.js';
@@ -19,15 +22,11 @@ import { WaitRequired } from './retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
 import {
   documentKey, emptyState, metadataKey, parseState, serializeState,
-  type Cursor, type DocRecord, type FetchingStage, type Lease, type ListingKind, type ScopeState, type SourceName,
+  type Cursor, type DocRecord, type FetchingStage, type Lease, type ListingKind, type ScopeState,
   type StoredObject,
 } from './state.js';
 
-// The log terms. The first 3 are matched by the importer's metric filters, so each line starts
-// with its literal term.
-export const EXCLUDED_DOCUMENT_LOG_EVENT = 'RAG_INGEST_HELD_BACK';
-export const LISTING_FAILED_LOG_EVENT = 'RAG_INGEST_PROJECT_STALE';
-export const IMPORT_BATCH_LOG_EVENT = 'RAG_INGEST_SCOPE_DONE'; // 1 line per call (the scope worker)
+// The log terms of the importer's metric filters live in contracts/runtime-constants.ts; each such line starts with its term.
 /** A call that moved in-flight keys to `refetch`. No alarm. */
 export const RECOVERED_LOG_EVENT = 'RAG_INGEST_RECOVERED';
 
@@ -49,14 +48,14 @@ export type StoredState = { readonly body: string; readonly etag: string } | { r
 
 /** The conditional store of the state files (`ingestion/aws/state-store.ts`). */
 export interface StateStorePort {
-  read(source: SourceName, scope: string): Promise<StoredState>;
+  read(source: SyncSource, scope: string): Promise<StoredState>;
   /** `If-Match: etag`, or `If-None-Match: *` when `etag` is `null`. Returns the new ETag; throws when refused. */
-  write(source: SourceName, scope: string, body: string, etag: string | null): Promise<string>;
+  write(source: SyncSource, scope: string, body: string, etag: string | null): Promise<string>;
 }
 
 /** What 1 call needs. A source fills it with its adapter; nothing here names GitLab or Confluence. */
 export interface ScopeRunDeps {
-  readonly source: SourceName;
+  readonly source: SyncSource;
   /** The Lambda request id: the lease's `invocation`. */
   readonly invocation: string;
   readonly states: StateStorePort;
@@ -291,8 +290,6 @@ export interface RunScopeDeps extends ScopeRunDeps {
   readonly corpus: CorpusPort;
 }
 
-/** The most documents in 1 batch. */
-export const BATCH_SIZE = 25;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

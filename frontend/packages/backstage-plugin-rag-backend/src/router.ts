@@ -32,7 +32,11 @@ interface RagRouterOptions {
 
 type Route = '/query' | '/feedback';
 
-/** The default of `rag.timeoutMs`: the only home of this number in the backend plugin. */
+/**
+ * The default of `rag.timeoutMs`: the only home of this number in the backend plugin. The chat
+ * client has the same 35 s deadline and starts first, so the client's deadline wins. `TIMED_OUT`
+ * serves only a host that sets `rag.timeoutMs` lower.
+ */
 const DEFAULT_TIMEOUT_MS = 35_000;
 
 interface Outcome {

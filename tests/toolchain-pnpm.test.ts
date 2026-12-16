@@ -75,7 +75,6 @@ describe('pnpm replaces npm', () => {
     const history = [
       'docs/adr',
       'docs/decision-log.md',
-      'docs/plans',
       '.claude',
       'tests/toolchain-pnpm.test.ts',
     ];

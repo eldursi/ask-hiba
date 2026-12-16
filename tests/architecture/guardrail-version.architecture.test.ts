@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { type Template } from 'aws-cdk-lib/assertions';
 import { groundingGuardrailVersionDescription, ioGuardrailVersionDescription } from '../../infra/constructs/query-guardrails.js';
 import { EU_GUARDRAIL_PROFILE_ID } from '../../infra/model-region-check.js';
-import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../src/implementations/bedrock/converse-generation.js';
+import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-constants.js';
 import { groundingGuardrailCalls, queryLambdaEnv, synthRetrieval } from '../support/synth.js';
 
 type CfnProps = Record<string, unknown>;

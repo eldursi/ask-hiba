@@ -8,9 +8,10 @@ import { StateStore } from '../aws/state-store.js';
 import { ImportRequestInvalid, ListingUnavailable } from '../core/errors.js';
 import { serializeMetadata } from '../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../core/scope-adapter.js';
-import { BATCH_SIZE, IMPORT_BATCH_LOG_EVENT, LEASE_MARGIN_MS } from '../core/scope-run.js';
+import { LEASE_MARGIN_MS } from '../core/scope-run.js';
+import { BATCH_SIZE, IMPORT_BATCH_LOG_EVENT, TIME_MARGIN_MS } from '../../contracts/runtime-constants.js';
 import {
-  TIME_MARGIN_MS, scopeCall, type ImportEvent, type ScopeCallDeps,
+  scopeCall, type ImportEvent, type ScopeCallDeps,
 } from '../core/scope-worker.js';
 import type { SourceLockPort as ScopeLockPort } from '../core/source-lock-port.js';
 import { emptyState, parseState, serializeState, stateKey, type ListingStage, type ScopeState } from '../core/state.js';

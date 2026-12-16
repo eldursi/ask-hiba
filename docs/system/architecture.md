@@ -242,7 +242,7 @@ Where it lives:
 | State design | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
 | Loop comment | top of `ingestion/core/scope-run.ts` |
 | Planner | `plan.ts` |
-| Scope run | `scope-run.ts` (`runScope`, `BATCH_SIZE`) |
+| Scope run | `scope-run.ts` (`runScope`; `BATCH_SIZE` is in `contracts/runtime-constants.ts`) |
 | Scope worker | `scope-worker.ts`; result shapes in `contracts/sync-protocol.contract.json` |
 | State file | `state.ts` (types, strict parser, `serializeState`, `stateKey`); `formats.ts` holds `stableJson`, which `serializeState` calls |
 | Adapters | `scope-adapter.ts` (`ScopeAdapter`), `gitlab-scope-adapter.ts`, `confluence-scope-adapter.ts`, `gitlab-content.ts`, `confluence-content.ts` |
@@ -298,7 +298,7 @@ Where it lives:
 | Shared sync parts | `sync-steps.ts`, `sync-timing.ts` |
 | Invocation logging | `invocation-logging-construct.ts` |
 | Other Lambdas | `infra/lambdas/` |
-| Config | `infra/config.ts`: `CORPUS_PREFIX = 'gitlab/'`, `INDEXED_PREFIXES = ['gitlab/', 'confluence/']` |
+| Config | `infra/config.ts`: `INDEXED_PREFIXES = ['gitlab/', 'confluence/']` |
 | Region check | `infra/region.ts` (`assertEuWest1`) |
 | Protection modes | `infra/api-protection.ts` |
 | Exports | `buildApp()`, `buildIngestionStack(app, isProd)`, `buildRetrievalStack(app, ingestion, isProd)`, `buildDocsStack` |
@@ -460,7 +460,7 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | Setting | context `embeddingModelArn`, read by `S3VectorsKbConstruct` |
-| Default model | `amazon.titan-embed-text-v2:0` |
+| Model | Context `embeddingModelArn`: `cdk.json` for dev (`amazon.titan-embed-text-v2:0`), `deployment/production.json` for production |
 | Parser | `parseEmbeddingModelArn` (`infra/config.ts`) |
 | No in-place change | [D-22](../decision-log.md#d-22) |
 | Query-time embedding | `EMBEDDING_MODEL_ARN`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
@@ -857,7 +857,7 @@ last one stopped.
    and returns `more`.
 7. The cursor moves only when no document of the scope is unread or pending. At the end of every normal call the owner mark is cleared.
 
-Where it lives: `ingestion/core/scope-worker.ts`, `scope-run.ts` `runScope`, `plan.ts`, `BATCH_SIZE`, `TIME_MARGIN_MS`.
+Where it lives: `ingestion/core/scope-worker.ts`, `scope-run.ts` `runScope`, `plan.ts`; `BATCH_SIZE` and `TIME_MARGIN_MS` are in `contracts/runtime-constants.ts`.
 
 A call that times out or crashes does not resume inside the same run. The child ends `unsafe`, so the whole source run
 fails. The next run's call finds the expired owner mark, treats the in-flight keys as `refetch`, and continues from the
@@ -1033,7 +1033,7 @@ parser and default. The construct writes them to the Lambda environment. There a
 
 | Kind | Settings | How to change |
 |---|---|---|
-| Context values | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `NUMBER_OF_RESULTS`, `RERANK_CANDIDATES`, `PASSAGES_TO_MODEL`, `SUPPRESS_DEPRECATED`, `MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `NON_ANSWER_CHECK`, `GENERATION_TEMPERATURE`, `GENERATION_MAX_TOKENS`, `RERANKER_MODEL_ARN`, `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION` and its secret ARN (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`, or the default Titan model) | A deploy with a context value |
+| Context values | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `NUMBER_OF_RESULTS`, `RERANK_CANDIDATES`, `PASSAGES_TO_MODEL`, `SUPPRESS_DEPRECATED`, `MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `NON_ANSWER_CHECK`, `GENERATION_TEMPERATURE`, `GENERATION_MAX_TOKENS`, `RERANKER_MODEL_ARN`, `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION` and its secret ARN (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`) | A deploy with a context value |
 | Fixed by the stack | `SYSTEM_STATE_TABLE_NAME`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `GUARDRAIL_ID`, `IO_GUARDRAIL_ID`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `VECTOR_INDEX_ARN` | A code change in `infra/` |
 
 The context `embeddingModelArn` sets the Knowledge Base embedding model, and the stack passes the ARN to the query Lambda as `EMBEDDING_MODEL_ARN`. Changing it replaces the resource, because the embedding model cannot change in place. An architecture test

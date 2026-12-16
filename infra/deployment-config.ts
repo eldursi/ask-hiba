@@ -3,7 +3,8 @@
 // context key is 1 row in CONTEXT_KEYS: the row drives the key check, the parse and the argument.
 // The file must not contain secrets (`assertNoSecretKeys`); only scripts/deploy-production.ts
 // reaches AWS with it.
-import { SYNC_SOURCES, sourceImportSettings, type SyncSource } from './constructs/sync-timing.js';
+import { sourceImportSettings } from './constructs/sync-timing.js';
+import { SYNC_SOURCES, type SyncSource } from '../contracts/runtime-constants.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { ACCOUNT_ID, ENV, assertEuModelArn, parseEmbeddingModelArn, parseOptionalPositiveInteger } from './config.js';
@@ -52,7 +53,7 @@ export interface DeploymentConfig {
     readonly rerankerModelArn?: string;
     readonly guardrailTier?: GuardrailTier;
     // Cannot change in place: a new embedding model replaces the Knowledge Base and needs a full re-ingest.
-    readonly embeddingModelArn?: string;
+    readonly embeddingModelArn: string;
     readonly opsAlertEmail: string;
     // Turns the 2 ImportSource schedules on. Off by default: set it only with real source credentials.
     readonly syncSchedulesEnabled?: boolean;
@@ -182,7 +183,7 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
     },
   },
   { key: 'guardrailTier', parse: setting('guardrailTier', string) },
-  { key: 'embeddingModelArn', parse: (value, name) => parseEmbeddingModelArn(string(value, name), name) },
+  { key: 'embeddingModelArn', required: true, parse: (value, name) => parseEmbeddingModelArn(string(value, name), name) },
   {
     key: 'opsAlertEmail', required: true,
     parse: (value, name) => {

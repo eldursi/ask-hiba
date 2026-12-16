@@ -247,6 +247,7 @@ Replace each `<…>` by the rule below the block.
   "region": "eu-west-1",
   "targetStacks": ["RagIngestionStack", "RagRetrievalStack"],
   "context": {
+    "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0",
     "modelArn": "arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0",
     "dailyCap": <DAILY_CAP>,
     "allowedOrigins": [],
@@ -267,6 +268,7 @@ Replace each `<…>` by the rule below the block.
 - `expectedAccountId` and `<ACCOUNT_ID>`: owner answer 7, confirmed in section 2, check 1.
 - `modelArn`: the `eu.` profile ARN from section 2, check 3, or the company's tagged application
   inference profile ARN from the same item.
+- `embeddingModelArn`: required, with no default in the code. Keep the value in the repository file (Titan Text Embeddings V2) unless the owner names another model. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A change later replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
 - `dailyCap`: owner answer 5. `deployment/production.json` holds 125, which is about 25 daily users x 5,
   with `monthlyBudgetUsd` 263. The code default without a value is 40. If the user count changes, use daily users x 5.
 - `allowedOrigins`: always `[]`.
@@ -310,7 +312,7 @@ Replace each `<…>` by the rule below the block.
   guardrail. After the deploy, the job reads the published grounding version and fails if it is not Standard,
   READY and numbered, or if its filter or threshold differs from `groundingThreshold`.
 - Keep the other values as shown. Leave every other optional key out. Never set
-  `rerankerModelArn`, `guardrailTier` or `embeddingModelArn` for the first production deploy.
+  `rerankerModelArn` or `guardrailTier` for the first production deploy.
 
 Check the file on your machine. These commands make no AWS call:
 

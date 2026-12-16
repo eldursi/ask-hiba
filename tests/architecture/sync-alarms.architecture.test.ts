@@ -4,8 +4,9 @@
 // `ops-alarm.ts` defaults treatMissingData to NOT_BREACHING.
 import { describe, it, expect } from 'vitest';
 import { FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_DURATION_ALARM } from '../../infra/constructs/sync-timing.js';
-import { EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, LISTING_FAILED_LOG_EVENT } from '../../ingestion/core/scope-run.js';
-import { TIME_MARGIN_MS } from '../../ingestion/core/scope-worker.js';
+import {
+  EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, LISTING_FAILED_LOG_EVENT, TIME_MARGIN_MS,
+} from '../../contracts/runtime-constants.js';
 import { definitions, type AslDefinition } from '../support/asl-simulator.js';
 import { synthIngestion } from '../support/synth.js';
 
@@ -157,7 +158,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     expect(JSON.stringify(t.toJSON())).not.toContain('RAG_INGEST_BUDGET_STOP');
   });
 
-  // 8. D-266: a busy importer call runs until TIME_MARGIN_MS is left (ingestion/core/scope-worker.ts), so
+  // 8. D-266: a busy importer call runs until TIME_MARGIN_MS is left (contracts/runtime-constants.ts), so
   // every busy call reaches timeout - margin. The alarm must sit above that point and below the timeout.
   // The test imports the TypeScript constant: the worker and this test read the same value.
   it('alarms each importer Duration above the worker stop point (timeout - TIME_MARGIN_MS) and below the timeout', () => {

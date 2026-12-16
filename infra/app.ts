@@ -29,7 +29,7 @@ export function buildApp(context?: Record<string, unknown>, outdir?: string): Ap
 
   // The docs stack is opt-in by a context flag, never by the presence of a build folder, so
   // `cdk synth` is the same with or without `site/`.
-  if (parseBoolean(app.node.tryGetContext('docsStack'), false)) {
+  if (parseBoolean(app.node.tryGetContext('docsStack'), false, 'docsStack')) {
     requireBuild('docsStack', DOCS_SITE_PATH, 'zensical build');
     buildDocsStack(app, isProd);
   }

@@ -44,7 +44,7 @@ describe('model configuration on the retrieval stack', () => {
   });
 });
 
-// The embedding model is context `embeddingModelArn`, Titan Text Embeddings V2 by default.
+// The embedding model is the required context `embeddingModelArn`; infra code has no default.
 // Changing it replaces the KB index.
 describe('embedding model configuration on the ingestion stack', () => {
   const kbEmbeddingModel = (context: Record<string, unknown>): unknown => {
@@ -53,8 +53,8 @@ describe('embedding model configuration on the ingestion stack', () => {
     return JSON.stringify((kb[0] as any).Properties.KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn);
   };
 
-  it('defaults to Titan Text Embeddings V2 in eu-west-1', () => {
-    expect(kbEmbeddingModel({})).toContain('foundation-model/amazon.titan-embed-text-v2:0');
+  it('is required: a synth without it fails', () => {
+    expect(() => kbEmbeddingModel({ embeddingModelArn: '' })).toThrow(/embeddingModelArn/);
   });
 
   it('takes the embedding model from context', () => {

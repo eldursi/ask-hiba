@@ -12,6 +12,7 @@ import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { logEventAlarm, opsAlarm } from './ops-alarm.js';
+import { AUDIT_DELIVERY_FAILED } from '../../contracts/runtime-constants.js';
 import type { QueryAuditEvent, QueryAuditOutcome } from '../../src/modules/interfaces/audit-log.js';
 import type { AppError } from '../../src/core/errors/errors.js';
 
@@ -98,13 +99,12 @@ export class ObservabilityConstruct extends Construct {
     // The API error alarm needs 5 errors per period, so a quiet system would see this late.
     const groundingUnavailable = fromAudit('GroundingUnavailable', errorKindIs('grounding/backend-unavailable'));
 
-    // The edge logs this marker (`AUDIT_DELIVERY_FAILED` in src/implementations/serving/lambda-handler.ts;
-    // a architecture test pins the 2 together) when an audit write fails: a best-effort rejected request,
+    // The edge logs this marker (`AUDIT_DELIVERY_FAILED`, contracts/runtime-constants.ts) when an audit write fails: a best-effort rejected request,
     // or an answered one whose request is refused and the answer withheld.
     const auditDeliveryFailed = logEventAlarm(this, 'AuditDeliveryFailed', {
       topic: props.opsTopic,
       logGroup: props.queryFn.logGroup,
-      event: 'audit-delivery-failed',
+      event: AUDIT_DELIVERY_FAILED,
       metricNamespace: QUERY_METRICS_NAMESPACE,
       metricName: 'AuditDeliveryFailed',
       period,

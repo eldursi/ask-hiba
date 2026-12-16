@@ -47,8 +47,9 @@ Record finished work in the commit and `docs/decision-log.md`.
    `assertEuModelArn` (`infra/config.ts`) refuses other geographies.
 2. **Models are configuration.** Read model ARNs from CDK context (`modelArn`, `nonAnswerCheckModelArn`,
    `embeddingModelArn`, `rerankerModelArn`); write no model ID into code. Dev: env `MODEL_ARN` for
-   `scripts/deploy-dev.sh`. Production: `context.modelArn` in `deployment/production.json`, validated by
-   `parseDeploymentConfig` (`infra/deployment-config.ts`).
+   `scripts/deploy-dev.sh` (and `EMBEDDING_MODEL_ARN` to override the `cdk.json` embedding model). Production: `context.modelArn` and
+   `context.embeddingModelArn` in `deployment/production.json`, validated by
+   `parseDeploymentConfig` (`infra/deployment-config.ts`). `embeddingModelArn` is required and has no code default.
 3. **Layering.** AWS SDK imports live only in `src/implementations/**` and `infra/**`; `src/modules` imports
    nothing from `src/implementations`. Only 1 wiring file names implementations: `src/compose.ts`. Lint catches `@aws-sdk` in `src/core` and
    `src/modules`; only `tests/architecture/no-aws-in-core.architecture.test.ts` catches the modules-to-implementations

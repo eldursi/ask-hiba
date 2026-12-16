@@ -28,8 +28,8 @@ export const PRODUCTION_CONTEXT: Context = {
 };
 
 /** Both stacks from 1 app, so the retrieval stack's cross-stack references resolve. */
-export function synthStacks(context: Context = {}, isProd = false, outdir?: string) {
-  const app = testApp({ context, ...(outdir ? { outdir } : {}) });
+export function synthStacks(context: Context = {}, isProd = false) {
+  const app = testApp({ context });
   const ingestion = buildIngestionStack(app, isProd);
   const retrieval = buildRetrievalStack(app, ingestion, isProd);
   return { app, ingestion, retrieval, ingestionTemplate: Template.fromStack(ingestion), retrievalTemplate: Template.fromStack(retrieval) };

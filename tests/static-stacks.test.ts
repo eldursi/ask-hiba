@@ -6,11 +6,11 @@ import { Stack } from 'aws-cdk-lib';
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildApp } from '../infra/app.js';
-import { NO_BUNDLING, testOutdir } from './support/test-app.js';
+import { NO_BUNDLING, TEST_EMBEDDING_MODEL_ARN, testOutdir } from './support/test-app.js';
 import { DOCS_SITE_PATH } from '../infra/web-stack.js';
 
 const names = (context?: Record<string, unknown>) =>
-  buildApp({ ...NO_BUNDLING, ...context }, testOutdir())
+  buildApp({ ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...context }, testOutdir())
     .node.children.filter((c): c is Stack => Stack.isStack(c))
     .map((s) => s.stackName)
     .sort();

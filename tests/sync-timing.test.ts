@@ -2,7 +2,7 @@
 // a number or a relation between numbers; architecture/sync-cadence checks the deployed values.
 import { describe, it, expect } from 'vitest';
 import type { RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-import { TRANSIENT_ERROR_NAME } from '../ingestion/aws/transient.js';
+import { TRANSIENT_ERROR_NAME } from '../contracts/runtime-constants.js';
 import {
   SYNC_TIMING, IMPORT_LOCK, INDEX_LOCK, HEALTHY_RUN_HOURS, IMPORT_THROTTLE_RETRY, CONTROL_RETRY, SEND_RETRY,
   INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_SCHEDULE_HOURS_UTC, SYNC_SCHEDULE_EXPRESSION, DYNAMO_LOCK_RETRY,

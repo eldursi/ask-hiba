@@ -3,15 +3,15 @@
 // (`ThrottlingException`, `ProvisionedThroughputExceededException`), so the handlers wrap a transient error
 // as 1 named error, `TransientAwsError`, and `CONTROL_RETRY` (infra/constructs/sync-timing.ts) lists that name.
 
+import { errorMessage } from '../core/errors.js';
+import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
+
 type ErrorLike = {
   name?: unknown; code?: unknown; $fault?: unknown; $metadata?: { httpStatusCode?: number };
   $retryable?: { throttling?: boolean }; CancellationReasons?: ReadonlyArray<{ Code?: string }>;
 };
 
 const asErrorLike = (error: unknown): ErrorLike => (typeof error === 'object' && error !== null ? (error as ErrorLike) : {});
-
-/** The error name a Step Functions `Retry` list matches. */
-export const TRANSIENT_ERROR_NAME = 'TransientAwsError';
 
 const TRANSIENT_NAMES: ReadonlySet<string> = new Set([
   'ThrottlingException', 'Throttling', 'ThrottledException', 'ProvisionedThroughputExceededException',
@@ -69,7 +69,7 @@ export async function retryableAsTransient<T>(work: () => Promise<T>): Promise<T
   } catch (error) {
     if (isTransientAwsError(error)) {
       const name = asErrorLike(error).name;
-      throw new TransientAwsError(`${typeof name === 'string' ? name : 'AWS error'}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+      throw new TransientAwsError(`${typeof name === 'string' ? name : 'AWS error'}: ${errorMessage(error)}`, { cause: error });
     }
     throw error;
   }

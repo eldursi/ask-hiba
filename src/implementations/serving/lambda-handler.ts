@@ -13,6 +13,7 @@ import type { Router } from '../../modules/router/router.js';
 import type { AuditLog } from '../../modules/interfaces/audit-log.js';
 import type { Feedback } from '../../modules/interfaces/feedback.js';
 import { err, ok, type Result } from '../../core/result/result.js';
+import { AUDIT_DELIVERY_FAILED } from '../../../contracts/runtime-constants.js';
 import { SESSION_HEADER, SHARED_SECRET_HEADER, USER_HEADER } from '../../../contracts/http-headers.js';
 
 // Minimal shape of the API Gateway REST proxy event (only the fields we read).
@@ -75,10 +76,6 @@ interface BrowserRequestPolicy {
 }
 
 const JSON_HEADERS = { 'content-type': 'application/json' };
-
-// The marker the audit-delivery failure metric filter counts in the query Lambda's log group
-// (infra/constructs/observability-construct.ts); the observability architecture test pins both.
-export const AUDIT_DELIVERY_FAILED = 'audit-delivery-failed';
 
 // A rejected request is audited best effort, so its failed write never changes the response; an
 // answered one refuses the request. This wrapper logs 1 line per failed or thrown write on both paths,

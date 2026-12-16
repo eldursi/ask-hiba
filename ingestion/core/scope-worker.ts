@@ -16,11 +16,7 @@ import {
 } from './scope-run.js';
 import type { ScopeAdapter } from './scope-adapter.js';
 import { assertOwner, isImportOwner, type SourceLockPort } from './source-lock-port.js';
-import type { SourceName } from './state.js';
-
-// The worker stops once less than this is left of the Lambda call.
-// `tests/import-step-time.test.ts` and `tests/architecture/sync-alarms.architecture.test.ts` read it.
-export const TIME_MARGIN_MS = 120_000;
+import { TIME_MARGIN_MS, type SyncSource } from '../../contracts/runtime-constants.js';
 
 /** The part of the Lambda context that the call reads. */
 export interface LambdaCall {
@@ -37,7 +33,7 @@ export interface ImportEvent {
 
 export interface ScopeCallDeps {
   /** This Lambda's `SOURCE_NAME`. */
-  readonly source: SourceName;
+  readonly source: SyncSource;
   /** The configured scopes of the source (ADR-0010). */
   readonly allowlist: readonly string[];
   /** 1 adapter per call, for the scope of the event. */

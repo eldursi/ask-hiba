@@ -7,15 +7,16 @@ import { StateStore } from '../aws/state-store.js';
 import { ListingUnavailable, ScopeOwned, StateCorruptError } from '../core/errors.js';
 import type { ListOutcome, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import {
-  LEASE_MARGIN_MS, LISTING_FAILED_LOG_EVENT, RECOVERED_LOG_EVENT, openScope, releaseLease, saveState, startScope, takeLease,
+  LEASE_MARGIN_MS, RECOVERED_LOG_EVENT, openScope, releaseLease, saveState, startScope, takeLease,
   type ScopeRunDeps, type Started, type StateStorePort, type StoredState,
 } from '../core/scope-run.js';
 import { LockLost } from '../core/source-record.js';
 import {
   emptyState, parseState, serializeState, stateKey,
-  type DocRecord, type GitlabCursor, type ListingStage, type ScopeState, type SourceName,
+  type DocRecord, type GitlabCursor, type ListingStage, type ScopeState,
 } from '../core/state.js';
 import { FakeS3, conditionalConflict, md5Etag, preconditionFailed } from './support/fake-s3.js';
+import { LISTING_FAILED_LOG_EVENT, type SyncSource } from '../../contracts/runtime-constants.js';
 
 const SCOPE = 'g/p';
 const KEY = stateKey('gitlab', SCOPE);
@@ -39,8 +40,8 @@ class Recorded implements StateStorePort {
   readonly writes: { state: ScopeState; etag: string | null }[] = [];
   reads = 0;
   constructor(private readonly store: StateStore) {}
-  read(source: SourceName, scope: string): Promise<StoredState> { this.reads += 1; return this.store.read(source, scope); }
-  write(source: SourceName, scope: string, body: string, etag: string | null): Promise<string> {
+  read(source: SyncSource, scope: string): Promise<StoredState> { this.reads += 1; return this.store.read(source, scope); }
+  write(source: SyncSource, scope: string, body: string, etag: string | null): Promise<string> {
     this.writes.push({ state: JSON.parse(body) as ScopeState, etag });
     return this.store.write(source, scope, body, etag);
   }

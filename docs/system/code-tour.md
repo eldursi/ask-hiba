@@ -165,7 +165,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 5. **Embedding.** The Knowledge Base turns each chunk into an embedding, a list of numbers that stands for the meaning of the text, with the configured embedding model. Then it stores the chunk text, the embedding and the metadata in the S3 Vectors index.
 
-   **Names:** context `embeddingModelArn`; the default is `amazon.titan-embed-text-v2:0` (`DEFAULT_EMBEDDING_MODEL_ID` in `infra/constructs/s3-vectors-kb-construct.ts`).
+   **Names:** context `embeddingModelArn`, with no default in code: dev reads it from `cdk.json`, production from `deployment/production.json`.
 
 6. **Finalisation.** Only a job that ends `COMPLETE` with 0 failed documents, after a complete import, records a last complete sync for the source, with the time the import captured the source. Every response reports the oldest of these times across the configured sources as the index age, and an unknown age when a record is missing or invalid.
 

@@ -27,6 +27,7 @@ import { ingestionFunction } from './import-lambda.js';
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
+import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
 import { EXECUTION, EXECUTION_EXPR, LAST_COMPLETE_SYNC_METRIC_NAME, OWNERS, SYNC_METRIC_NAMESPACE, jsonataState, notify } from './sync-steps.js';
 import {
@@ -94,12 +95,12 @@ export class IndexSource extends Construct {
     });
     acceptFn.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.map((s) => `lock#${s.name}`)),
+      conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
     }));
     acceptFn.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:ListIngestionJobs', 'bedrock:GetIngestionJob'], resources: [kbArn] }));
     finaliseFn.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.flatMap((s) => [`lock#${s.name}`, `source#${s.name}`])),
+      conditions: leadingKeysCondition(sources.flatMap((s) => [`${LOCK_PK_PREFIX}${s.name}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${s.name}`])),
     }));
     finaliseFn.addToRolePolicy(listJobs);
     finaliseFn.addToRolePolicy(new PolicyStatement({
@@ -174,7 +175,7 @@ export class IndexSource extends Construct {
     const recordJob = jsonataState(this, 'RecordIndexJob', {
       Type: 'Task', Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
-        TableName: controlTable.tableName, Key: { pk: { S: "{% 'lock#' & $states.input.request.source %}" } },
+        TableName: controlTable.tableName, Key: { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.request.source %}` } },
         UpdateExpression: 'SET indexJobId = :job', ConditionExpression: sourceRecord.lock.conditions.release,
         ExpressionAttributeValues: {
           ':me': { S: `{% '${OWNERS.indexPrefix}' & $states.context.Execution.Name %}` }, ':job': { S: '{% $states.input.jobId %}' },
@@ -207,7 +208,7 @@ export class IndexSource extends Construct {
     });
     executionAlarms(this, this.stateMachine, topic, 'IndexSource');
     this.stateMachine.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:UpdateItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition(sources.map((s) => `lock#${s.name}`)),
+      actions: ['dynamodb:UpdateItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
     }));
 
     // The AWS sample's buffer: a standard SQS queue -> Lambda, with a DLQ after 5 receives.

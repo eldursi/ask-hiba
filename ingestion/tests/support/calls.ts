@@ -1,5 +1,6 @@
 // Lambda contexts and lock stubs for the worker tests.
-import { TIME_MARGIN_MS, type LambdaCall } from '../../core/scope-worker.js';
+import { TIME_MARGIN_MS } from '../../../contracts/runtime-constants.js';
+import type { LambdaCall } from '../../core/scope-worker.js';
 import type { LockHolderPort, LockItem } from '../../core/source-lock-port.js';
 
 /** `checksLeft` time-margin checks pass before the call runs out of time. */

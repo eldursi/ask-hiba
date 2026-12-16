@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { SESSION_HEADER, SHARED_SECRET_HEADER, USER_HEADER } from '../contracts/http-headers.js';
 import contract from '../contracts/query-response.contract.json' with { type: 'json' };
 import { repoPath } from './support/repo.js';
+import { queryLambda, synthRetrieval } from './support/synth.js';
 
 const router = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/router.ts'), 'utf8');
 const client = readFileSync(repoPath('frontend/packages/backstage-plugin-rag/src/chat/client.ts'), 'utf8');
@@ -39,5 +40,22 @@ describe('the error kinds the backend plugin emits are in contracts/query-respon
 
   it.each([...new Set(emitted)])('%s is a contract error kind', (kind) => {
     expect(contract.errorKinds).toContain(kind);
+  });
+});
+
+// The backend plugin cannot import infra (its workspace must stay self-contained), so it holds its own copies of
+// 2 numbers that derive from the query Lambda: how many questions may be in flight (the reserved concurrency
+// minus 2 slots left for other callers) and how long a lost question may still run (the Lambda timeout plus 5 s).
+// There is no runtime link, so this reads router.ts as text and compares the numbers with the synthesized Lambda.
+describe('the backend plugin limits follow the query Lambda', () => {
+  const numberOf = (name: string): number => Number(new RegExp(`const ${name}\\s*=\\s*([0-9_]+)`).exec(router)?.[1]?.replaceAll('_', ''));
+  const lambda = queryLambda(synthRetrieval({ opsAlertEmail: 'ops@example.test' })).Properties as unknown as { ReservedConcurrentExecutions: number; Timeout: number };
+
+  it('MAX_IN_FLIGHT_TOTAL leaves 2 of the reserved slots free', () => {
+    expect(numberOf('MAX_IN_FLIGHT_TOTAL')).toBe(lambda.ReservedConcurrentExecutions - 2);
+  });
+
+  it('LAMBDA_MAY_RUN_MS is the Lambda timeout plus 5 s', () => {
+    expect(numberOf('LAMBDA_MAY_RUN_MS')).toBe((lambda.Timeout + 5) * 1000);
   });
 });

@@ -8,7 +8,8 @@ import { CorpusStore } from '../../../aws/corpus-store.js';
 import { StateStore } from '../../../aws/state-store.js';
 import { serializeMetadata } from '../../../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../../../core/scope-adapter.js';
-import { IMPORT_BATCH_LOG_EVENT, runScope } from '../../../core/scope-run.js';
+import { IMPORT_BATCH_LOG_EVENT } from '../../../../contracts/runtime-constants.js';
+import { runScope } from '../../../core/scope-run.js';
 import type { Cursor, GitlabCursor } from '../../../core/state.js';
 import { liveSender } from './live-s3.js';
 

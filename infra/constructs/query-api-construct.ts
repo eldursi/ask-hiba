@@ -11,7 +11,7 @@ import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
-import { SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
+import { LAST_COMPLETE_SYNC_PK_PREFIX, SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
 import { SESSION_HEADER } from '../../contracts/http-headers.js';
 import { dirname, join } from 'node:path';
 import { opsLogGroup } from './log-retention.js';
@@ -133,7 +133,7 @@ export class QueryApiConstruct extends Construct {
 
     // Shared physical storage, independent access patterns and key-restricted actions.
     for (const [actions, keys] of [
-      [['dynamodb:BatchGetItem'], freshnessSources.map(source => `source#${source}`)],
+      [['dynamodb:BatchGetItem'], freshnessSources.map(source => `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`)],
       [['dynamodb:GetItem'], [SPEND_STOP_KEY]],
       [['dynamodb:UpdateItem'], ['count#*']],
     ]) {
@@ -169,7 +169,6 @@ export class QueryApiConstruct extends Construct {
         actions: [
           'bedrock:ApplyGuardrail',
           'bedrock:InvokeModel',
-          'bedrock:InvokeModelWithResponseStream',
           'bedrock:GetInferenceProfile',
         ],
         resources: [

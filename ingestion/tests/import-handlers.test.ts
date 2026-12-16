@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
-import { TIME_MARGIN_MS } from '../core/scope-worker.js';
+import { TIME_MARGIN_MS } from '../../contracts/runtime-constants.js';
 import { handler as confluenceHandler } from '../handlers/confluence-import.js';
 import { handler as gitlabHandler } from '../handlers/gitlab-import.js';
 import { ConfluenceApi } from './support/confluence-api.js';

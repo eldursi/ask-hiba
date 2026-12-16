@@ -16,18 +16,16 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
-import { opsAlarm } from './ops-alarm.js';
+import { INGESTION_METRIC_NAMESPACE, opsAlarm } from './ops-alarm.js';
 import { parseEmbeddingModelArn } from '../config.js';
 import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constants.js';
 
 // The embedding model is configuration (rule 2): context
-// `embeddingModelArn`, a foundation-model ARN in eu-west-1 (parseEmbeddingModelArn). Default: Titan
-// Text Embeddings V2, doc-confirmed for KB embeddings in eu-west-1.
+// `embeddingModelArn`, a foundation-model ARN in eu-west-1 (parseEmbeddingModelArn), with no default in code.
 // CANNOT CHANGE IN PLACE: changing `embeddingModelArn` changes the KB's embedding configuration, which
 // replaces the Knowledge Base, and every document must be ingested again. Vectors from two models
 // cannot share an index. The index dimension stays 1024 (Titan V2's default output dimension;
 // float32 is the only S3 Vectors type), so a replacement model must also output 1024 dimensions.
-const DEFAULT_EMBEDDING_MODEL_ID = 'amazon.titan-embed-text-v2:0';
 
 // Non-filterable metadata keys. LIVE-CORRECTED at the first dev deploy (2026-07-28):
 // S3 Vectors caps *filterable* metadata at 2048 bytes PER VECTOR, and the Bedrock KB
@@ -126,12 +124,7 @@ export class S3VectorsKbConstruct extends Construct {
     textSearchConfig.node.addDependency(index);
     this.indexArn = index.attrIndexArn;
 
-    const embeddingModelArn = parseEmbeddingModelArn(this.node.tryGetContext('embeddingModelArn')) ?? stack.formatArn({
-      service: 'bedrock',
-      account: '', // foundation models are region-scoped, not account-scoped
-      resource: 'foundation-model',
-      resourceName: DEFAULT_EMBEDDING_MODEL_ID,
-    });
+    const embeddingModelArn = parseEmbeddingModelArn(this.node.tryGetContext('embeddingModelArn'));
     this.embeddingModelArn = embeddingModelArn;
 
     // KB service role. Bedrock assumes it to read the corpus, call the embedding model, and
@@ -258,7 +251,7 @@ export class S3VectorsKbConstruct extends Construct {
       // `event.resource_statistics.number_of_resources_failed`. Alarm when it is above 0: this catches a
       // job that completes while some documents failed to embed, which the job status alone hides.
       filterPattern: FilterPattern.numberValue('$.event.resource_statistics.number_of_resources_failed', '>', 0),
-      metricNamespace: 'RagIngestion',
+      metricNamespace: INGESTION_METRIC_NAMESPACE,
       metricName: 'KbDocumentIngestionFailures',
       metricValue: '$.event.resource_statistics.number_of_resources_failed',
     });

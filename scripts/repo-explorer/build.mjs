@@ -75,7 +75,10 @@ function buildCodePathData() {
   // Grid depth: the longest path from an entrypoint over the whole directed graph, wiring links included.
   const depth = Object.fromEntries(nodes.map((n) => [n.id, 0]));
   const indegree = Object.fromEntries(nodes.map((n) => [n.id, 0]));
-  for (const e of edges) indegree[e.target]++;
+  for (const e of edges) {
+    if (!(e.source in indegree) || !(e.target in indegree)) throw new Error(`code path map: edge ${e.id} names a source or target that is not a node.`);
+    indegree[e.target]++;
+  }
   const ready = Object.keys(indegree).filter((id) => indegree[id] === 0);
   let seen = 0;
   while (ready.length > 0) {

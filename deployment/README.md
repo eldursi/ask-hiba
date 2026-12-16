@@ -22,7 +22,7 @@ A key that we leave unset keeps the stack default. Validation refuses an unknown
 | `anomalyMonitorArn` | unset | The account's existing AWS-services Cost Anomaly monitor (`arn:aws:ce::<12 digits>:anomalymonitor/<uuid>`). An account holds only 1; when an AWS-services monitor already exists and this key is unset, the deploy fails with "Limit exceeded". |
 | `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1 (the only EU Region with Rerank). Set, it adds a Rerank step. The production model Region check does not resolve this ARN. |
 | `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`. The grounding guardrail is always Standard (D-291). |
-| `embeddingModelArn` | Titan Text Embeddings V2 | A foundation-model ARN in eu-west-1 with 1024 dimensions. Cannot change in place: a change replaces the Knowledge Base, and every document must be ingested again. |
+| `embeddingModelArn` | none: required in production | A foundation-model ARN in eu-west-1 with 1024 dimensions. The repository file sets Titan Text Embeddings V2. Cannot change in place: a change replaces the Knowledge Base, and every document must be ingested again. |
 
 Both budgets see spend only after the `project` cost-allocation tag is active. The tag key can take up to 24 hours to appear on the Cost allocation tags page; after activation, the cost data shows the change after up to 24 more hours. Budget data then updates up to 3 times a day. So the daily question cap stays the real-time limit.
 

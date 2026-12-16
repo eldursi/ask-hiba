@@ -1009,7 +1009,7 @@ flowchart TD
 flowchart TD
     JOB["StartIngestionJob on the gitlab/ data source"]
     CHUNK["Bedrock chunking - SEMANTIC, 512 tokens, buffer 1, breakpoint 95, ADR-0021"]
-    EMB["Embedding model from embeddingModelArn - default Titan Text Embeddings V2, 1024 dimensions"]
+    EMB["Embedding model from embeddingModelArn - Titan Text Embeddings V2 in dev, 1024 dimensions"]
     VEC["S3 Vectors record - embedding plus metadata"]
     QRY["QueryVectors - hybrid - top k 12, deprecated filtered"]
     CITE["Citation - title, sourceUri, modifiedAt"]

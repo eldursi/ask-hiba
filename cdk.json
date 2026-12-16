@@ -4,6 +4,7 @@
     "exclude": ["node_modules", "dist", "cdk.out", "src", "tests", "docs"]
   },
   "context": {
-    "@aws-cdk/core:checkSecretUsage": true
+    "@aws-cdk/core:checkSecretUsage": true,
+    "embeddingModelArn": "arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0"
   }
 }

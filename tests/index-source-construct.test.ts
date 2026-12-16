@@ -8,7 +8,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
 import { Topic } from 'aws-cdk-lib/aws-sns';
 import { IndexSource } from '../infra/constructs/index-source-construct.js';
-import { TRANSIENT_ERROR_NAME } from '../ingestion/aws/transient.js';
+import { TRANSIENT_ERROR_NAME } from '../contracts/runtime-constants.js';
 import { DYNAMO_LOCK_RETRY, INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_TIMING } from '../infra/constructs/sync-timing.js';
 import sourceRecord from '../contracts/source-record.contract.json' with { type: 'json' };
 import syncProtocol from '../contracts/sync-protocol.contract.json' with { type: 'json' };

@@ -13,6 +13,7 @@ Rules: see the root AGENTS.md.
   `queryLambdaEnv` find the 1 query Lambda (the function with `CONVERSATION_TABLE_NAME`); `policyStatements`,
   `asDeployedEnv`, `grantCovers`, `PRODUCTION_CONTEXT`. A new synth test uses these, not its own copy.
 - `test-app.ts` - `testApp(props)` and `testOutdir()`, the 1 way to make a CDK `App` (or to call `buildApp`): its own `outdir`, removed when the test file ends (D-232).
+  It adds `embeddingModelArn` (`TEST_EMBEDDING_MODEL_ARN`) to every context, because the setting is required; a test can override it.
   `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`export-allowlist-synth.test.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
@@ -31,7 +32,7 @@ Rules: see the root AGENTS.md.
 - EU only (rule 1): `architecture/region`; model Region check: `model-region-check*.test.ts`, `model-config.test.ts`.
 - Answer check (rule 5): `architecture/guardrail-version`, `architecture/query-api-iam`.
 - Query Lambda env (D-104): `architecture/env-contract`, `../contracts/query-settings.test.ts`, `no-env-reads-in-src`; hybrid search: `hybrid-retrieval-wiring`, `hybrid-search-index`.
-- Wire contract: `architecture/query-response-contract` (backend half), `wire-contract-frontend`, `serving-route-contract`.
+- Wire contract: `architecture/query-response-contract` (backend half), `wire-contract-frontend`, `serving-route-contract`. `backstage-plugin-wire-contract` pins the backstage plugin's concurrency and timeout limits to the query Lambda's concurrency and timeout.
 - Cost (rule 6): `architecture/cost-controls`, `budget-watcher`, `silent-limits` (stage throttle, concurrency).
 - Access (rule 8): `architecture/query-api` (API entry shape, modes list), `api-protection` (what each mode synthesizes).
 - Stacks: `architecture/stack-ownership`, `architecture/wiring`, `stack-namespace`, `static-stacks`, `production-data-protection`.

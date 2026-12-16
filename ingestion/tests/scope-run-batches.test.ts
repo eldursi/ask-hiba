@@ -11,16 +11,17 @@ import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
 import { contentSha } from '../core/formats.js';
 import { serializeMetadata } from '../core/metadata.js';
+import { BATCH_SIZE, EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, type SyncSource } from '../../contracts/runtime-constants.js';
 import { WaitRequired } from '../core/retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import {
-  BATCH_SIZE, EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, RECOVERED_LOG_EVENT, runScope,
+  RECOVERED_LOG_EVENT, runScope,
   type CorpusPort, type RunScopeDeps, type ScopeRunResult,
 } from '../core/scope-run.js';
 import { LockLost } from '../core/source-record.js';
 import {
   emptyState, parseState, serializeState, stateKey,
-  type Cursor, type DocRecord, type ListingStage, type ScopeState, type SourceName,
+  type Cursor, type DocRecord, type ListingStage, type ScopeState,
 } from '../core/state.js';
 import { FakeS3, md5Etag } from './support/fake-s3.js';
 
@@ -58,7 +59,7 @@ const seed = (s3: FakeS3, s: ScopeState, key = STATE_KEY): void => {
   const body = encode(serializeState(s));
   s3.objects.set(key, { body, etag: md5Etag(body) });
 };
-const stored = (s3: FakeS3, source: SourceName = 'gitlab', scope = SCOPE): ScopeState =>
+const stored = (s3: FakeS3, source: SyncSource = 'gitlab', scope = SCOPE): ScopeState =>
   parseState(source, scope, new TextDecoder().decode(s3.objects.get(stateKey(source, scope))!.body));
 const text = (s3: FakeS3, key: string): string | undefined => {
   const found = s3.objects.get(key);
@@ -105,7 +106,7 @@ interface Call { readonly deps: RunScopeDeps; readonly adapter: FakeAdapter; rea
 
 function call(s3: FakeS3, adapter: FakeAdapter, options: {
   invocation?: string; now?: Date; shouldStop?: () => boolean; assertOwner?: (n: number) => void;
-  corpus?: (store: CorpusStore) => CorpusPort; source?: SourceName;
+  corpus?: (store: CorpusStore) => CorpusPort; source?: SyncSource;
 } = {}): Call {
   const info: string[] = [];
   const errors: string[] = [];
@@ -650,7 +651,7 @@ describe('no document text in any log line or error message (engine level)', () 
 describe('a third source needs an adapter only', () => {
   it('an invented source runs a whole call through the unchanged engine', async () => {
     const s3 = new FakeS3();
-    const source = 'notes' as SourceName;
+    const source = 'notes' as SyncSource;
     const target = { spaceId: 'n-1' };
     const adapter = new FakeAdapter(
       () => ({ done: { kind: 'inventory', target, refs: [{ key: '7.html', pageId: '7', title: 'T', v: '1:0:abcd' }], removals: [] } }),

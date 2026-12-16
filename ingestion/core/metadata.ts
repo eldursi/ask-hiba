@@ -1,8 +1,7 @@
 // The metadata file, shared by every source so no source module imports another: its typed attributes,
 // its text (`serializeMetadata`), its budget (`checkBudget`), the trimming of a list attribute until
 // it fits (`fit`) and the `deprecated` mark the engine sets (`markDeprecated`).
-import { pyStrip, stableJson } from './formats.js';
-import { isoEpochSeconds } from './iso-date.js';
+import { stableJson } from './formats.js';
 
 // A Bedrock KB on S3 Vectors skips a metadata file over 1 KB, with no alarm (D-163). The budget keeps a
 // margin for what Bedrock adds per vector. The 35-key cap of the KB never decides: at most 18 keys fit in
@@ -41,14 +40,24 @@ export function typedAttributes(attributes: Attributes): Record<string, TypedAtt
   return typed;
 }
 
+// `YYYY-MM-DD`, optionally followed by `T` or a space and `hh:mm[:ss[.fraction]]` and an offset (`Z`, `+hh:mm`, `+hhmm`).
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
 /**
- * A date or date-time string as epoch seconds (UTC), or null when it does not parse: the text is
- * stripped of whitespace (`pyStrip`), every `Z` becomes `+00:00`, and the rest
- * is read as an ISO date-time (`iso-date.ts`). A value without an offset is UTC. The same input
+ * An ISO date or date-time string as epoch seconds (UTC), or null when it does not match the form above or names an
+ * impossible date. A value without an offset is UTC; a fraction of a second is dropped. The same input
  * always gives the same number, so it never changes the metadata SHA by itself.
  */
 export function parseEpoch(raw: string): number | null {
-  return isoEpochSeconds(pyStrip(raw).replaceAll('Z', '+00:00'));
+  const m = ISO_DATE_TIME.exec(raw.trim());
+  if (!m) return null;
+  const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0', m[6] ?? '0'].map(Number) as [number, number, number, number, number, number];
+  if (hour > 23 || minute > 59 || second > 59) return null;
+  const at = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) return null;
+  const zone = m[7];
+  const offsetMinutes = zone === undefined || zone === 'Z' ? 0 : (zone.startsWith('-') ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2)));
+  return at.getTime() / 1000 - offsetMinutes * 60;
 }
 
 /**

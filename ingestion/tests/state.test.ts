@@ -6,8 +6,8 @@ import { ListingUnavailable, PermanentDocumentError, StateCorruptError } from '.
 import { stableJson } from '../core/formats.js';
 import {
   HELD_BACK_REASONS, STATE_FIELDS, documentKey, emptyState, parseState, scopePrefix, serializeState, stateKey,
-  type SourceName,
 } from '../core/state.js';
+import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 type Json = Record<string, any>;
 const GITLAB_SCOPE = 'meridian/handbook';
@@ -55,7 +55,7 @@ describe('state file: contract and round trip', () => {
     expect(serializeState(parseGitlab(text))).toBe(serializeState(parseGitlab(contract.example)));
   });
 
-  it.each<[SourceName, string]>([['gitlab', GITLAB_SCOPE], ['confluence', 'ENG']])(
+  it.each<[SyncSource, string]>([['gitlab', GITLAB_SCOPE], ['confluence', 'ENG']])(
     'the empty state of %s round-trips and has no lease, cursor, record or saved listing', (source, scope) => {
       const empty = emptyState(source, scope);
       expect(empty).toEqual({
@@ -346,7 +346,7 @@ describe('state file: keys', () => {
     expect(scopePrefix('confluence', 'ENG')).toBe('confluence/ENG/');
   });
 
-  it.each<[SourceName, string, string, string]>([
+  it.each<[SyncSource, string, string, string]>([
     ['gitlab', GITLAB_SCOPE, 'README.md', 'gitlab/meridian/handbook/README.md'],
     ['gitlab', GITLAB_SCOPE, 'docs/deep/guide.md', 'gitlab/meridian/handbook/docs/deep/guide.md'],
     ['gitlab', 'a/b/c', 'x.md', 'gitlab/a/b/c/x.md'],

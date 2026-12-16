@@ -3,6 +3,7 @@ import { BatchGetCommand } from '@aws-sdk/lib-dynamodb';
 import { errorMessage } from '../../core/errors/errors.js';
 import type { IndexRead, FreshnessCheck, IndexStatus } from '../../modules/interfaces/freshness-check.js';
 import type { AwsSendClient } from '../aws-send-client.js';
+import { LAST_COMPLETE_SYNC_PK_PREFIX } from '../../../contracts/runtime-constants.js';
 
 interface DynamoFreshnessCheckConfig {
   readonly tableName: string;
@@ -30,7 +31,7 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
   async readIndex(): Promise<IndexRead> {
     const unknown = { updatedAt: null, stale: true, partial: false };
     if (this.sources.length === 0) return { index: unknown };
-    const keys = this.sources.map((source) => ({ pk: `source#${source}` }));
+    const keys = this.sources.map((source) => ({ pk: `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}` }));
     try {
       const response = (await this.client.send(new BatchGetCommand({
         // Read the latest committed source records.
@@ -64,7 +65,7 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
     let unknown = false;
     let partial = false;
     for (const source of this.sources) {
-      const item = byKey.get(`source#${source}`);
+      const item = byKey.get(`${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`);
       if (item?.partial === true) partial = true;
       const capturedAt = typeof item?.snapshotCapturedAt === 'string' ? Date.parse(item.snapshotCapturedAt) : Number.NaN;
       const indexedAt = typeof item?.indexedAt === 'string' ? Date.parse(item.indexedAt) : Number.NaN;

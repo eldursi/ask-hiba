@@ -177,22 +177,22 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 ### 3.10 Client timeout and Stop
 
 - Driven by: `toErrorView(error)`, tone `stopped`. Title: "Request stopped".
-- Timeout: "No response after 35 seconds, so the request was stopped. The service may be busy — please try again."
+- Timeout: "No response after 35 seconds, so the request was stopped. The service is busy. Try again."
 - Stop: "Request cancelled."
 
 ### 3.11 Access refused (401 and 403)
 
 - Driven by: `toErrorView(error)`, kind `not_allowed`, tone `blocked`.
 - A 401 or 403 with no `{error: string}` body maps here. Backstage's own 401 body fits this case.
-- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/types.ts`).
+- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/answer-view.ts`).
 - Title: "Access refused".
-- Message: "HIBA refused this request. If you use Backstage, sign in again." (`ragErrorMessage`, D-223).
+- Message: "HIBA refused this request. If you use Backstage, sign in again." (`ragErrorMessage` in `answer-view.ts`, D-223).
 
 ### 3.12 Feedback
 
 - 2 icon buttons: "This answer was helpful" sends `up` at once; "Report a problem with this answer" opens a form.
 - The form: "Category (optional)" with 4 toggle chips ("Not factually correct", "Outdated", "Missing source", "Other"; a 2nd click clears), a comment box ("What went wrong? (optional)"), "Send report" (`down`) and "Cancel". The form scrolls into view when it opens.
-- On success it shows "Thanks — reported" and moves focus to it once. Cancel returns focus to the report button.
+- On success it shows "Thanks, reported." and moves focus to it once. Cancel returns focus to the report button.
 - On failure it shows "Couldn't submit feedback. Please try again." (`role="alert"`), and focus stays on "Send report" for a retry. While sending, the buttons are `aria-disabled`, so focus is not lost.
 - The wire payload does not change. A thumbs-down emails the ops topic through the Pipe (D-270).
 
@@ -228,7 +228,7 @@ Roles and labels:
 3. Timeout race: the client stops waiting at `RAG_QUERY_TIMEOUT_MS` and the backend plugin at `rag.timeoutMs`.
    Both default to 35 s, so the reader usually sees "Request stopped" and not the 504 sentence.
 4. A browser network failure (`network_error`) shows the raw cause, for example "Failed to fetch".
-5. "Thanks — reported" also shows after a thumbs-up, which reports nothing.
+5. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
 6. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host:
    a 24 px inset can put the Fab on such a bar.
 7. Checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.

@@ -12,8 +12,9 @@ import { ConfigError } from '../core/config.js';
 import { ScopeOwned, StateCorruptError } from '../core/errors.js';
 import { openScope, takeLease, type LeaseDeps, type StoredState } from '../core/scope-run.js';
 import { LockLost } from '../core/source-record.js';
-import { emptyState, parseState, serializeState, stateKey, type Lease, type SourceName } from '../core/state.js';
+import { emptyState, parseState, serializeState, stateKey, type Lease } from '../core/state.js';
 import { FakeS3, md5Etag, preconditionFailed } from './support/fake-s3.js';
+import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 const OWNER = 'import#2026-12-03T03:00:00Z-ab12';
 const OTHER_OWNER = 'import#2026-12-03T12:00:00Z-cd34';
@@ -29,13 +30,13 @@ function putObject(s3: FakeS3, key: string, text = key): void {
 }
 
 /** A scope with `n` documents (body and metadata file count as 2 objects each) and its state file. */
-function seed(s3: FakeS3, source: SourceName, scope: string, objects: number, lease: Lease | null = null): void {
+function seed(s3: FakeS3, source: SyncSource, scope: string, objects: number, lease: Lease | null = null): void {
   for (let i = 0; i < objects; i += 1) putObject(s3, `${source}/${scope}/d${String(i).padStart(5, '0')}.md`);
   putObject(s3, stateKey(source, scope), serializeState({ ...emptyState(source, scope), lease }));
 }
 
 const objectsUnder = (s3: FakeS3, prefix: string) => [...s3.objects.keys()].filter((k) => k.startsWith(prefix));
-const stateOf = (s3: FakeS3, source: SourceName, scope: string) => {
+const stateOf = (s3: FakeS3, source: SyncSource, scope: string) => {
   const found = s3.objects.get(stateKey(source, scope));
   return found ? parseState(source, scope, new TextDecoder().decode(found.body)) : null;
 };
@@ -46,13 +47,13 @@ class States implements CleanupStatePort {
   crashOnDelete = false;
   readonly writes: { scope: string; lease: Lease | null }[] = [];
   constructor(readonly store: StateStore) {}
-  read(source: SourceName, scope: string): Promise<StoredState> { return this.store.read(source, scope); }
-  write(source: SourceName, scope: string, body: string, etag: string | null): Promise<string> {
+  read(source: SyncSource, scope: string): Promise<StoredState> { return this.store.read(source, scope); }
+  write(source: SyncSource, scope: string, body: string, etag: string | null): Promise<string> {
     this.writes.push({ scope, lease: (JSON.parse(body) as { lease: Lease | null }).lease });
     return this.store.write(source, scope, body, etag);
   }
-  listStateFiles(source: SourceName) { this.lists += 1; return this.store.listStateFiles(source); }
-  deleteIfMatch(source: SourceName, scope: string, etag: string): Promise<boolean> {
+  listStateFiles(source: SyncSource) { this.lists += 1; return this.store.listStateFiles(source); }
+  deleteIfMatch(source: SyncSource, scope: string, etag: string): Promise<boolean> {
     if (this.crashOnDelete) throw new Error('crash: the Lambda stopped here');
     return this.store.deleteIfMatch(source, scope, etag);
   }
@@ -76,7 +77,7 @@ interface Call {
 }
 
 function call(s3: FakeS3, options: {
-  allowlist?: readonly string[]; owner?: string; source?: SourceName; now?: Date
+  allowlist?: readonly string[]; owner?: string; source?: SyncSource; now?: Date
   shouldStop?: () => boolean; assertOwner?: (n: number) => void
 } = {}): Call {
   const states = new States(new StateStore(s3, 'corpus'));

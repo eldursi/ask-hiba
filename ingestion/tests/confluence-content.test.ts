@@ -41,8 +41,7 @@ describe('TestPageFreshnessMetadata', () => {
   it('version time becomes numeric modified at', () => {
     expect(buildPageMetadata(confluencePage(1, { updatedAt: '2024-06-01T00:00:00.000Z' })))
       .toContain('"modified_at":{"value":{"numberValue":1717200000,"type":"NUMBER"}}');
-    // A compact createdAt.
-    expect(buildPageMetadata(confluencePage(1, { updatedAt: '20260601' })))
-      .toContain('"modified_at":{"value":{"numberValue":1780272000,"type":"NUMBER"}}');
+    // A time that is not ISO leaves `modified_at` out.
+    expect(buildPageMetadata(confluencePage(1, { updatedAt: '20260601' }))).not.toContain('modified_at');
   });
 });

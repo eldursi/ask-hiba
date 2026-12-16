@@ -7,7 +7,7 @@ import { ProvisionedThroughputExceededException } from '@aws-sdk/client-dynamodb
 import { accept, acquire, handleAcceptance } from '../handlers/accept-index-request.js';
 import { bedrockHasActiveJob, executionStatus } from '../aws/inspection.js';
 import { DynamoSourceLock } from '../aws/source-lock.js';
-import { TRANSIENT_ERROR_NAME } from '../aws/transient.js';
+import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import { parseIndexRequest, RequestRejected, REQUEST_KEYS, type IndexRequest } from '../core/index-request.js';
 import {
   EXECUTION_MISSING, InspectionFailed, InvalidEvent, LockLost, type Execution,
