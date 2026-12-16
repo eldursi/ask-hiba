@@ -1,6 +1,6 @@
 // Execution limits, ownership handoff and bounded service retries of ImportSource and
 // IndexSource. No state and no Lambda extends an ownership expiry: both are fixed from an execution start.
-// Tests: tests/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
+// Tests: infra/constructs/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
 import { BATCH_SIZE, TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';

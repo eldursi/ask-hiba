@@ -1290,6 +1290,18 @@
     "key": []
   },
   {
+    "path": "infra/api-protection.test.ts",
+    "type": "file",
+    "summary": "Checks what each apiProtection mode creates: an open API in none, a shared secret and wiring in secret-header.",
+    "details": "The none mode has no resource policy and no secret. The secret-header mode creates 1 secret, gives the query Lambda read access to it only and adds no authorizer. An unknown mode fails synth. It runs with pnpm run check and in CI.",
+    "key": [
+      "synthesizes the open API",
+      "fails synth on an unknown mode",
+      "creates one shared secret the Owner sets",
+      "grants read access to that secret only"
+    ]
+  },
+  {
     "path": "infra/api-protection.ts",
     "type": "file",
     "summary": "Defines the 2 access modes of the query API: none (default) and secret-header.",
@@ -1323,6 +1335,18 @@
     ]
   },
   {
+    "path": "infra/deployment-config.test.ts",
+    "type": "file",
+    "summary": "Pins the production deployment configuration contract and its validation.",
+    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning and conversation window are validated and emitted as CDK context. It runs with pnpm run check and in CI.",
+    "key": [
+      "permits only the explicit production stack pair",
+      "validates apiProtection",
+      "validates generation settings",
+      "validates sourceImport as JSON"
+    ]
+  },
+  {
     "path": "infra/deployment-config.ts",
     "type": "file",
     "summary": "Reads and validates deployment/production.json and turns it into CDK context arguments.",
@@ -1346,6 +1370,18 @@
     ]
   },
   {
+    "path": "infra/model-region-check.test.ts",
+    "type": "file",
+    "summary": "Unit tests for the deploy-time model Region check.",
+    "details": "Every Region a model call can reach must be an allowed European Region. The default set is the 6 EU Regions the eu. profiles use, and London and Zurich are refused. Application profiles are resolved to their destinations. It runs with pnpm run check and in CI.",
+    "key": [
+      "defaults to the 6 EU Regions",
+      "refuses eu-west-2 and eu-central-2",
+      "refuses a profile with a destination outside the set",
+      "passes an application profile with allowed destinations"
+    ]
+  },
+  {
     "path": "infra/model-region-check.ts",
     "type": "file",
     "summary": "Deploy-time check that every Bedrock model routes only to EU regions.",
@@ -1355,6 +1391,17 @@
       "guardrailProfileArn",
       "EU_GUARDRAIL_PROFILE_ID",
       "modelRegionReport"
+    ]
+  },
+  {
+    "path": "infra/production-deploy-guard.test.ts",
+    "type": "file",
+    "summary": "Tests the guard that refuses a production CDK context outside GitLab CI.",
+    "details": "A normal local dev context and the protected CI production context pass. A raw production context on a laptop is refused. It runs with pnpm run check and in CI.",
+    "key": [
+      "allows a normal local dev context",
+      "refuses a raw production context outside GitLab CI",
+      "allows the protected GitLab production context"
     ]
   },
   {
@@ -1404,6 +1451,16 @@
     "key": []
   },
   {
+    "path": "infra/constructs/cleanup-source-construct.test.ts",
+    "type": "file",
+    "summary": "Checks the cleanup function of each source: its own lock and storage permissions, and its bundled allowlist.",
+    "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source, and that the bundled function fails at cold start without its allowlist file. It runs with pnpm run check and in CI.",
+    "key": [
+      "has only the permissions needed for its own cleanup",
+      "fails at cold start without the bundled list"
+    ]
+  },
+  {
     "path": "infra/constructs/cleanup-source-construct.ts",
     "type": "file",
     "summary": "Builds the cleanup Lambda that removes deleted content for one source.",
@@ -1422,12 +1479,36 @@
     ]
   },
   {
+    "path": "infra/constructs/evaluation-schedule-construct.test.ts",
+    "type": "file",
+    "summary": "Checks the optional scheduled Evaluation run: off by default, EventBridge to a runner Lambda to /query.",
+    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission and that a bad schedule fails at synth. It runs with pnpm run check and in CI.",
+    "key": [
+      "is absent unless the deploy asks for it",
+      "runs on the configured schedule without retries",
+      "may read the audit log",
+      "rejects an invalid schedule"
+    ]
+  },
+  {
     "path": "infra/constructs/evaluation-schedule-construct.ts",
     "type": "file",
     "summary": "Optional scheduled run of the answer-quality evaluation against the deployed API.",
     "details": "An EventBridge rule starts the eval-runner Lambda on a rate or cron set by context evalSchedule. Each run spends daily-cap units, one per case, and has no retries.",
     "key": [
       "EvaluationScheduleConstruct"
+    ]
+  },
+  {
+    "path": "infra/constructs/feedback-notify-construct.test.ts",
+    "type": "file",
+    "summary": "Checks the feedback email: a Pipe from the feedback table stream to the ops topic, 1 email per thumbs-down.",
+    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish. It runs with pnpm run check and in CI.",
+    "key": [
+      "exactly 1 Pipe reads the stream",
+      "exactly 1 filter: verdict = down",
+      "stream settings and DLQ",
+      "role trusts only pipes.amazonaws.com"
     ]
   },
   {
@@ -1441,12 +1522,46 @@
     ]
   },
   {
+    "path": "infra/constructs/import-batch-steps.test.ts",
+    "type": "file",
+    "summary": "Tests the ImportBatch child state machine in the simulator.",
+    "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried. It runs with pnpm run check and in CI.",
+    "key": [
+      "has the 5 approved states",
+      "continues beyond eight batches",
+      "waits for the full requested delay",
+      "retries only a refused call"
+    ]
+  },
+  {
     "path": "infra/constructs/import-batch-steps.ts",
     "type": "file",
     "summary": "Defines the 5 states that import one GitLab project or Confluence space.",
     "details": "This is the child execution of the import workflow's Distributed Map (a Step Functions step that runs many items in parallel). It calls the importer until it reports complete, retries on Retry-After and returns unsafe on an unknown error so the parent drains before it releases ownership.",
     "key": [
       "buildImportProcessor"
+    ]
+  },
+  {
+    "path": "infra/constructs/index-source-construct.test.ts",
+    "type": "file",
+    "summary": "Runs the index workflow state machine in the simulator and pins its paths.",
+    "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry. It runs with pnpm run check and in CI.",
+    "key": [
+      "runs the 3 control Lambdas at 256 MB",
+      "has the 10 states",
+      "clean path: accept, start, poll, finalise",
+      "RecordIndexJob writes only while owned"
+    ]
+  },
+  {
+    "path": "infra/constructs/ingestion-function.test.ts",
+    "type": "file",
+    "summary": "Checks that the temp folder of the bundled allowlist files does not outlive the synth.",
+    "details": "The ingestion Lambdas stage their allowlist files in a temp folder while CDK bundles them. The test checks that no folder is left after a synth, and none after the Lambda constructor throws. It runs with pnpm run check and in CI.",
+    "key": [
+      "leaves no rag-ingestion-bundle folder after a synth",
+      "removes the folder when the Lambda constructor throws"
     ]
   },
   {
@@ -1478,6 +1593,18 @@
     "details": "A 10-state machine takes each indexing request from an SQS queue, starts one Bedrock ingestion job, polls it and finalises the result. It creates the queue, a dead-letter queue, the consumer, acceptance and finalisation Lambdas and the freshness alarms.",
     "key": [
       "The index workflow"
+    ]
+  },
+  {
+    "path": "infra/constructs/invocation-logging-construct.test.ts",
+    "type": "file",
+    "summary": "Checks the opt-in Bedrock model invocation logging.",
+    "details": "It is off unless context invocationLogging is on. When on, the log group is KMS-encrypted, kept 30 days and masks personal data, and only this account's Bedrock can assume the delivery role. It runs with pnpm run check and in CI.",
+    "key": [
+      "is off unless the context turns it on",
+      "rejects a value that is not on or off",
+      "writes to a KMS-encrypted log group kept 30 days",
+      "trusts only this account's Bedrock"
     ]
   },
   {
@@ -1551,6 +1678,16 @@
     ]
   },
   {
+    "path": "infra/constructs/query-guardrails.test.ts",
+    "type": "file",
+    "summary": "Checks that the query role may ApplyGuardrail on both guardrails it builds.",
+    "details": "Without this grant the grounding check or the in-call guardrail would be denied at runtime. The test also checks the EU guardrail profile in each destination Region. It runs with pnpm run check and in CI.",
+    "key": [
+      "grants ApplyGuardrail on both guardrails",
+      "grants it on the EU guardrail profile in every destination Region"
+    ]
+  },
+  {
     "path": "infra/constructs/query-guardrails.ts",
     "type": "file",
     "summary": "Creates the 2 Bedrock guardrails of the query path and their published versions.",
@@ -1569,6 +1706,17 @@
     "details": "Creates the vector bucket and index, the knowledge base as a native CloudFormation resource and one data source per indexed prefix, with semantic chunking. One custom resource enables full-text search on the index. Chunking, dimension and metric cannot change in place.",
     "key": [
       "S3VectorsKbConstruct"
+    ]
+  },
+  {
+    "path": "infra/constructs/source-import-construct.test.ts",
+    "type": "file",
+    "summary": "Checks that importer allowlists ship as bundled JSON files, not as environment variables, and the 960-project import map.",
+    "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and land next to index.js, each in its own importer. It runs a real bundle. It also runs the ImportSource machine with 960 projects at concurrency 5 and checks that each project gets 1 child execution. It runs with pnpm run check and in CI.",
+    "key": [
+      "synthesises a 960-project list and a 127-space list",
+      "keeps lists out of the Lambda environment",
+      "gives each importer only its own list"
     ]
   },
   {
@@ -1612,6 +1760,21 @@
     ]
   },
   {
+    "path": "infra/constructs/sync-timing.test.ts",
+    "type": "file",
+    "summary": "Pins the sync timing numbers and the relations between them.",
+    "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It also checks that one importer step finishes before the stop point, so healthy runs do not trip the duration alarm: a step is documents times requests times 60 times concurrency over requests per minute, with 60 seconds of headroom, and a concurrency too high for the default rate is refused. It runs with pnpm run check and in CI.",
+    "key": [
+      "The import workflow 12 h, the index workflow 24 h",
+      "ownership expiry values",
+      "queue handoff covers every SQS receive",
+      "bounded retriers",
+      "headroom is 840 - 780 = 60 s",
+      "a GitLab document costs 2 requests, Confluence 1",
+      "too-high concurrency is refused"
+    ]
+  },
+  {
     "path": "infra/constructs/sync-timing.ts",
     "type": "file",
     "summary": "One place for every sync timeout, retry, ownership time and schedule.",
@@ -1637,6 +1800,17 @@
     "summary": "The Lambda that engages the Spend stop when the monthly budget is reached.",
     "details": "Subscribed to the AWS Budgets SNS topic. The cost control construct creates it.",
     "key": []
+  },
+  {
+    "path": "infra/lambdas/budget-watcher/index.test.ts",
+    "type": "file",
+    "summary": "Unit tests for the Budget watcher Lambda with a fake DynamoDB client.",
+    "details": "It checks that the watcher writes the Spend stop item the cost guard reads, supports a custom key and logs a reason for a message it does not recognise. No AWS call is made. It runs with pnpm run check and in CI.",
+    "key": [
+      "writes the Spend stop item",
+      "honors a custom partition key",
+      "logs one UNRECOGNISED line with the reason"
+    ]
   },
   {
     "path": "infra/lambdas/budget-watcher/index.ts",
@@ -1671,6 +1845,29 @@
     "summary": "The Lambda that fakes the GitLab and Confluence APIs for dev tests.",
     "details": "Used only when context sourceMock=true.",
     "key": []
+  },
+  {
+    "path": "infra/lambdas/source-mock/index.scenarios.test.ts",
+    "type": "file",
+    "summary": "Tests the SourceMock scenarios that change fake content between dev sync runs.",
+    "details": "The MOCK_SCENARIO variable edits, deletes or renames files and pages. The test checks each switch on the raw answer and through the real ingestion source clients over a fake fetch. It runs with pnpm run check and in CI.",
+    "key": [
+      "without MOCK_SCENARIO keeps static data",
+      "fails loudly on a non-JSON scenario",
+      "changes a file text and its blob id",
+      "renames a file"
+    ]
+  },
+  {
+    "path": "infra/lambdas/source-mock/index.test.ts",
+    "type": "file",
+    "summary": "Tests SourceMock, the fake GitLab and Confluence APIs used for a dev sync test.",
+    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It runs with pnpm run check and in CI.",
+    "key": [
+      "delays GitLab only when enabled",
+      "answers head, tree and file reads",
+      "answers the space and page reads for ENG"
+    ]
   },
   {
     "path": "infra/lambdas/source-mock/index.ts",
@@ -1841,10 +2038,150 @@
     "key": []
   },
   {
+    "path": "ingestion/source-isolation.test.ts",
+    "type": "file",
+    "summary": "Tests the layering rules: no source file imports another source, and tests stay separate.",
+    "details": "It scans core and sources for imports by file name, so a new source needs an adapter only.",
+    "key": []
+  },
+  {
     "path": "ingestion/core/",
     "type": "folder",
     "summary": "The sync rules, with no AWS SDK, no environment variables and no HTTP calls.",
     "details": "This folder holds the planner, the scope run, the state file format, the document and metadata builders for each source, the retry policy and the error classes. It reaches S3 and DynamoDB only through small interfaces (ports) that the aws folder implements. Tests run it against in-memory fakes.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/cleanup-by-prefix.test.ts",
+    "type": "file",
+    "summary": "Tests cleanup by prefix: removal, lease handling and the safety guards.",
+    "details": "It uses the real state and corpus stores over a fake S3. Cases cover content removal for a removed scope, lease take and resume, the overlap guard and the empty allowlist stop.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/confluence-content.test.ts",
+    "type": "file",
+    "summary": "Tests the stored Confluence document text and its metadata file.",
+    "details": "It checks pageText and the freshness attributes of buildPageMetadata.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/confluence-scope-adapter.test.ts",
+    "type": "file",
+    "summary": "Tests the Confluence adapter inside the real scope run over a fake Confluence API.",
+    "details": "Cases cover the change token, which pages become refs, deprecated labels, label-only changes that write only the metadata file, and a listing that continues between requests.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/document-metadata-contract.test.ts",
+    "type": "file",
+    "summary": "Tests that both importers write the metadata keys the query Lambda reads.",
+    "details": "It checks the writer side of contracts/document-metadata.contract.json, including the typed attribute types.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/formats.test.ts",
+    "type": "file",
+    "summary": "Tests the shared format helpers: content SHA, metadata bytes, stable JSON and UTC time.",
+    "details": "It checks that the same data gives the same bytes and compares date parsing with fixed expected values from Python.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/gitlab-content.test.ts",
+    "type": "file",
+    "summary": "Tests GitLab content: normalisation, front matter, identifiers, keys and the metadata file.",
+    "details": "It also covers the title rule and the check that a path is in scope (Markdown files only).",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/gitlab-scope-adapter.test.ts",
+    "type": "file",
+    "summary": "Tests the GitLab adapter inside the real scope run over a fake GitLab API.",
+    "details": "Cases cover an unchanged project (2 calls), a delta from a compare, the tree walk, a paused walk with waits, and a failed listing that keeps documents.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/index-request.test.ts",
+    "type": "file",
+    "summary": "Tests that the TypeScript side agrees with the shared sync protocol contract file.",
+    "details": "It reads contracts/sync-protocol.contract.json and checks the constants and shapes that ingestion uses.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/metadata-identifiers.test.ts",
+    "type": "file",
+    "summary": "Tests that front-matter identifiers become a filterable list attribute in the metadata file.",
+    "details": "It checks the identifiers attribute, its STRING_LIST type, the kind#value elements and that they fit the budget.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/metadata-size-budget.test.ts",
+    "type": "file",
+    "summary": "Tests that every metadata file the importers write fits the size budget.",
+    "details": "It builds realistic and worst-case documents, including the sample corpora, and checks none needs a hold-back.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/metadata.test.ts",
+    "type": "file",
+    "summary": "Tests the metadata module: budget, boundaries, fit and the deprecated mark.",
+    "details": "It checks the 921-byte and 30-key limits at their edges, the trimming of a list attribute and markDeprecated.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/plan.test.ts",
+    "type": "file",
+    "summary": "Tests the planner rules and the write order of 1 document with plain objects.",
+    "details": "Suites follow the rules by number: removal only on a finished listing, no removal and ref on the same key, held-back documents, inventory versus delta, retries and the write order.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/retry.test.ts",
+    "type": "file",
+    "summary": "Tests the retry policy and the request rate limit.",
+    "details": "It uses the error shapes real fetch raises and checks attempts, waits, the Retry-After forms and the calls-per-minute spacing.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/scope-run.batches.test.ts",
+    "type": "file",
+    "summary": "Tests the scope run batches: write order, conditional writes, the adopt rule and crash recovery.",
+    "details": "It uses the real stores over a fake S3. Cases cover the SHA check, a held-back new version of a stored document, recovery by refetch and bounded resumable calls.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/scope-run.test.ts",
+    "type": "file",
+    "summary": "Tests scope run ownership and state writes: lease, ETag chain and lock checks.",
+    "details": "Cases cover the fast path (1 read, 0 writes for an unchanged scope), openScope, the lease, the ETag chain that fences a scope, and the lock check before every state write.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/scope-worker.test.ts",
+    "type": "file",
+    "summary": "Tests the scope worker: event check, lock check, the result and error names.",
+    "details": "It checks that the lock is read before any S3 request and that errors keep their names when they cross to Step Functions.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/source-lock-port.test.ts",
+    "type": "file",
+    "summary": "Tests assertOwner, the 1 owner check of the importer and the cleanup.",
+    "details": "It checks that the time is taken after the lock read, and the lost, expired and draining cases.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/source-record.test.ts",
+    "type": "file",
+    "summary": "Tests the source record module: the item shape, the commit and the lock rules.",
+    "details": "Each commit branch has a test, including a landed commit retried and a commit refused for another owner.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/state.test.ts",
+    "type": "file",
+    "summary": "Tests the state file: contract example, round trip, strict parser and key rules.",
+    "details": "It uses the contracts/ingestion-state.contract.json example as the good input, and checks that bad shapes fail closed.",
     "key": []
   },
   {
@@ -1855,10 +2192,94 @@
     "key": []
   },
   {
+    "path": "ingestion/aws/allowlist.test.ts",
+    "type": "file",
+    "summary": "Tests that a missing, empty or malformed allowlist file stops the Lambda at cold start.",
+    "details": "It checks the loader against good and bad JSON files, so a bad file can never turn into indexing everything.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/control-adapters.test.ts",
+    "type": "file",
+    "summary": "Tests the AWS helpers of the control path: error mapping, freshness metric, clients and environment readers.",
+    "details": "It builds real SDK error classes and checks which become TransientAwsError, and that the metric failure is logged and returns false.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/corpus-store.test.ts",
+    "type": "file",
+    "summary": "Tests the corpus store: conditional puts and deletes, refusal shapes, listing and batch delete.",
+    "details": "The fake S3 throws the SDK errors, so the store is checked against the shapes the SDK really raises.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/scheduled-ownership.test.ts",
+    "type": "file",
+    "summary": "Tests scheduled ownership: acquire, recover or skip without stopping any run.",
+    "details": "Cases cover acquiring a free source, recovery after an uncertain start, a known index job, an execution not yet visible, and the import-to-index handoff and drain.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/secrets.test.ts",
+    "type": "file",
+    "summary": "Tests reading the GitLab token and the Confluence credentials from Secrets Manager.",
+    "details": "It checks the raw and JSON secret formats and the error cases.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/source-lock.test.ts",
+    "type": "file",
+    "summary": "Tests the conditional release of the source lock.",
+    "details": "Suites check that the conditions match the contract, the release itself and the holder read.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/state-store.test.ts",
+    "type": "file",
+    "summary": "Tests the state store: read, write, delete and listing under an ETag chain.",
+    "details": "A write with a stale ETag must raise StateConflict. It also covers the cleanup methods listStateFiles and deleteIfMatch.",
+    "key": []
+  },
+  {
     "path": "ingestion/sources/",
     "type": "folder",
     "summary": "The HTTP clients for GitLab and Confluence, built on the built-in fetch.",
     "details": "The clients read projects, trees, files, spaces and pages through each service REST API, with retries and a request rate limit from the core retry policy. They implement the source interfaces in core, so tests use fakes instead of the network.",
+    "key": []
+  },
+  {
+    "path": "ingestion/sources/confluence-client.label-phases.test.ts",
+    "type": "file",
+    "summary": "Tests the Confluence label read in phases, with 1 request and 1 cursor each.",
+    "details": "Cases cover finding the deprecated label, listing the pages that carry it, and that the parent id changes no stored byte.",
+    "key": []
+  },
+  {
+    "path": "ingestion/sources/confluence-client.test.ts",
+    "type": "file",
+    "summary": "Tests the Confluence HTTP client against a fake Confluence REST API.",
+    "details": "Cases cover listing pages by cursor, labels, reading a page and the failure shapes after retries.",
+    "key": []
+  },
+  {
+    "path": "ingestion/sources/gitlab-client.blob-id.test.ts",
+    "type": "file",
+    "summary": "Tests that a GitLab file read returns the blob id used as the change token.",
+    "details": "It checks readFile of the GitLab client against a fake API.",
+    "key": []
+  },
+  {
+    "path": "ingestion/sources/gitlab-client.test.ts",
+    "type": "file",
+    "summary": "Tests the GitLab HTTP client against a fake GitLab REST API.",
+    "details": "Cases cover head, compare, tree listing, file reads, the HTTP error shapes and edge cases.",
+    "key": []
+  },
+  {
+    "path": "ingestion/sources/http.test.ts",
+    "type": "file",
+    "summary": "Tests the shared HTTP helpers: https base check, quoting and getJson.",
+    "details": "It covers validatedHttpsBase, URL quoting and the JSON GET behaviour.",
     "key": []
   },
   {
@@ -1869,10 +2290,59 @@
     "key": []
   },
   {
+    "path": "ingestion/handlers/accept-index-request.test.ts",
+    "type": "file",
+    "summary": "Tests the acceptance Lambda: index request validation, ownership handoff and scheduled acquisition.",
+    "details": "The suites cover the request checks, acceptIndexRequest, acquireImport, the inspections and the handler body over fakes, including how a throttled AWS call becomes a named error.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/cleanup-removed-content.test.ts",
+    "type": "file",
+    "summary": "Tests that the cleanup handler accepts only its configured source and a live source lock.",
+    "details": "It runs the handler with a fake lock and checks that a wrong source or a lost lock stops the call.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/config.confluence.test.ts",
+    "type": "file",
+    "summary": "Tests the Confluence handler configuration: required variables and the bundled space list.",
+    "details": "A missing variable gives a clear error, and the space list comes from allowed-spaces.json.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/config.gitlab.test.ts",
+    "type": "file",
+    "summary": "Tests the GitLab handler configuration: the project list comes from allowed-projects.json.",
+    "details": "It checks the config reader with a bundled list file.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/finalise-index.test.ts",
+    "type": "file",
+    "summary": "Tests finalisation: the outcome table, safe release, the atomic commit and the metric.",
+    "details": "Ownership records come from the real writers. Cases cover release never touching another owner, an idempotent commit, and a metric failure that does not undo a commit.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/index-consumer.test.ts",
+    "type": "file",
+    "summary": "Tests the SQS consumer: 1 indexing request starts 1 index workflow run with a fixed name.",
+    "details": "Duplicate cases use the real ExecutionAlreadyExists class from the SDK.",
+    "key": []
+  },
+  {
+    "path": "ingestion/handlers/run-import.test.ts",
+    "type": "file",
+    "summary": "Tests both importer Lambdas end to end over fake S3, a fake control table and a fake fetch.",
+    "details": "Cases cover the allowlist deciding the scope, credentials, https and read scopes, and each worker pacing itself at rate divided by concurrency. Every environment holds only the variables the infra sets.",
+    "key": []
+  },
+  {
     "path": "ingestion/tests/",
     "type": "folder",
-    "summary": "The unit tests of the ingestion code, plus fakes and opt-in live suites.",
-    "details": "The tests run with vitest against in-memory fakes of S3, DynamoDB, Step Functions, Bedrock and HTTP. They pin the planner rules, the write order, the lock behaviour, both source adapters and the handlers. They run as part of the repo check.",
+    "summary": "The shared test doubles and the opt-in live suites of the ingestion code.",
+    "details": "The unit tests sit next to the code they test. This folder holds the in-memory fakes of S3, DynamoDB, Step Functions, Bedrock and HTTP, and the live suites that run against real AWS in the dev account.",
     "key": []
   },
   {
@@ -2393,279 +2863,6 @@
       "InvalidSettingError",
       "MalformedResponse"
     ]
-  },
-  {
-    "path": "ingestion/tests/accept-index-request.test.ts",
-    "type": "file",
-    "summary": "Tests the acceptance Lambda: index request validation, ownership handoff and scheduled acquisition.",
-    "details": "The suites cover the request checks, acceptIndexRequest, acquireImport, the inspections and the handler body over fakes, including how a throttled AWS call becomes a named error.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/allowlist.test.ts",
-    "type": "file",
-    "summary": "Tests that a missing, empty or malformed allowlist file stops the Lambda at cold start.",
-    "details": "It checks the loader against good and bad JSON files, so a bad file can never turn into indexing everything.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/cleanup-by-prefix.test.ts",
-    "type": "file",
-    "summary": "Tests cleanup by prefix: removal, lease handling and the safety guards.",
-    "details": "It uses the real state and corpus stores over a fake S3. Cases cover content removal for a removed scope, lease take and resume, the overlap guard and the empty allowlist stop.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/cleanup-handler.test.ts",
-    "type": "file",
-    "summary": "Tests that the cleanup handler accepts only its configured source and a live source lock.",
-    "details": "It runs the handler with a fake lock and checks that a wrong source or a lost lock stops the call.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/common.test.ts",
-    "type": "file",
-    "summary": "Tests the shared format helpers: content SHA, metadata bytes, stable JSON and UTC time.",
-    "details": "It checks that the same data gives the same bytes and compares date parsing with fixed expected values from Python.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/confluence-client.test.ts",
-    "type": "file",
-    "summary": "Tests the Confluence HTTP client against a fake Confluence REST API.",
-    "details": "Cases cover listing pages by cursor, labels, reading a page and the failure shapes after retries.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/confluence-config.test.ts",
-    "type": "file",
-    "summary": "Tests the Confluence handler configuration: required variables and the bundled space list.",
-    "details": "A missing variable gives a clear error, and the space list comes from allowed-spaces.json.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/confluence-content.test.ts",
-    "type": "file",
-    "summary": "Tests the stored Confluence document text and its metadata file.",
-    "details": "It checks pageText and the freshness attributes of buildPageMetadata.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/confluence-label-phases.test.ts",
-    "type": "file",
-    "summary": "Tests the Confluence label read in phases, with 1 request and 1 cursor each.",
-    "details": "Cases cover finding the deprecated label, listing the pages that carry it, and that the parent id changes no stored byte.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/confluence-scope-adapter.test.ts",
-    "type": "file",
-    "summary": "Tests the Confluence adapter inside the real scope run over a fake Confluence API.",
-    "details": "Cases cover the change token, which pages become refs, deprecated labels, label-only changes that write only the metadata file, and a listing that continues between requests.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/content.test.ts",
-    "type": "file",
-    "summary": "Tests GitLab content: normalisation, front matter, identifiers, keys and the metadata file.",
-    "details": "It also covers the title rule and the check that a path is in scope (Markdown files only).",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/contract.test.ts",
-    "type": "file",
-    "summary": "Tests that the TypeScript side agrees with the shared sync protocol contract file.",
-    "details": "It reads contracts/sync-protocol.contract.json and checks the constants and shapes that ingestion uses.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/control-adapters.test.ts",
-    "type": "file",
-    "summary": "Tests the AWS helpers of the control path: error mapping, freshness metric, clients and environment readers.",
-    "details": "It builds real SDK error classes and checks which become TransientAwsError, and that the metric failure is logged and returns false.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/corpus-store.test.ts",
-    "type": "file",
-    "summary": "Tests the corpus store: conditional puts and deletes, refusal shapes, listing and batch delete.",
-    "details": "The fake S3 throws the SDK errors, so the store is checked against the shapes the SDK really raises.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/document-metadata-contract.test.ts",
-    "type": "file",
-    "summary": "Tests that both importers write the metadata keys the query Lambda reads.",
-    "details": "It checks the writer side of contracts/document-metadata.contract.json, including the typed attribute types.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/finalise-index.test.ts",
-    "type": "file",
-    "summary": "Tests finalisation: the outcome table, safe release, the atomic commit and the metric.",
-    "details": "Ownership records come from the real writers. Cases cover release never touching another owner, an idempotent commit, and a metric failure that does not undo a commit.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/gitlab-client.test.ts",
-    "type": "file",
-    "summary": "Tests the GitLab HTTP client against a fake GitLab REST API.",
-    "details": "Cases cover head, compare, tree listing, file reads, the HTTP error shapes and edge cases.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/gitlab-config.test.ts",
-    "type": "file",
-    "summary": "Tests the GitLab handler configuration: the project list comes from allowed-projects.json.",
-    "details": "It checks the config reader with a bundled list file.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/gitlab-read-blob-id.test.ts",
-    "type": "file",
-    "summary": "Tests that a GitLab file read returns the blob id used as the change token.",
-    "details": "It checks readFile of the GitLab client against a fake API.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/gitlab-scope-adapter.test.ts",
-    "type": "file",
-    "summary": "Tests the GitLab adapter inside the real scope run over a fake GitLab API.",
-    "details": "Cases cover an unchanged project (2 calls), a delta from a compare, the tree walk, a paused walk with waits, and a failed listing that keeps documents.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/import-handlers.test.ts",
-    "type": "file",
-    "summary": "Tests both importer Lambdas end to end over fake S3, a fake control table and a fake fetch.",
-    "details": "Cases cover the allowlist deciding the scope, credentials, https and read scopes, and each worker pacing itself at rate divided by concurrency. Every environment holds only the variables the infra sets.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/index-consumer.test.ts",
-    "type": "file",
-    "summary": "Tests the SQS consumer: 1 indexing request starts 1 index workflow run with a fixed name.",
-    "details": "Duplicate cases use the real ExecutionAlreadyExists class from the SDK.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/metadata-identifiers.test.ts",
-    "type": "file",
-    "summary": "Tests that front-matter identifiers become a filterable list attribute in the metadata file.",
-    "details": "It checks the identifiers attribute, its STRING_LIST type, the kind#value elements and that they fit the budget.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/metadata-module.test.ts",
-    "type": "file",
-    "summary": "Tests the metadata module: budget, boundaries, fit and the deprecated mark.",
-    "details": "It checks the 921-byte and 30-key limits at their edges, the trimming of a list attribute and markDeprecated.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/metadata-size-budget.test.ts",
-    "type": "file",
-    "summary": "Tests that every metadata file the importers write fits the size budget.",
-    "details": "It builds realistic and worst-case documents, including the sample corpora, and checks none needs a hold-back.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/plan.test.ts",
-    "type": "file",
-    "summary": "Tests the planner rules and the write order of 1 document with plain objects.",
-    "details": "Suites follow the rules by number: removal only on a finished listing, no removal and ref on the same key, held-back documents, inventory versus delta, retries and the write order.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/retry.test.ts",
-    "type": "file",
-    "summary": "Tests the retry policy and the request rate limit.",
-    "details": "It uses the error shapes real fetch raises and checks attempts, waits, the Retry-After forms and the calls-per-minute spacing.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/scheduled-ownership.test.ts",
-    "type": "file",
-    "summary": "Tests scheduled ownership: acquire, recover or skip without stopping any run.",
-    "details": "Cases cover acquiring a free source, recovery after an uncertain start, a known index job, an execution not yet visible, and the import-to-index handoff and drain.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/scope-run-batches.test.ts",
-    "type": "file",
-    "summary": "Tests the scope run batches: write order, conditional writes, the adopt rule and crash recovery.",
-    "details": "It uses the real stores over a fake S3. Cases cover the SHA check, a held-back new version of a stored document, recovery by refetch and bounded resumable calls.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/scope-run.test.ts",
-    "type": "file",
-    "summary": "Tests scope run ownership and state writes: lease, ETag chain and lock checks.",
-    "details": "Cases cover the fast path (1 read, 0 writes for an unchanged scope), openScope, the lease, the ETag chain that fences a scope, and the lock check before every state write.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/scope-worker.test.ts",
-    "type": "file",
-    "summary": "Tests the scope worker: event check, lock check, the result and error names.",
-    "details": "It checks that the lock is read before any S3 request and that errors keep their names when they cross to Step Functions.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/secrets.test.ts",
-    "type": "file",
-    "summary": "Tests reading the GitLab token and the Confluence credentials from Secrets Manager.",
-    "details": "It checks the raw and JSON secret formats and the error cases.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/source-http.test.ts",
-    "type": "file",
-    "summary": "Tests the shared HTTP helpers: https base check, quoting and getJson.",
-    "details": "It covers validatedHttpsBase, URL quoting and the JSON GET behaviour.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/source-isolation.test.ts",
-    "type": "file",
-    "summary": "Tests the layering rules: no source file imports another source, and tests stay separate.",
-    "details": "It scans core and sources for imports by file name, so a new source needs an adapter only.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/source-lock-port.test.ts",
-    "type": "file",
-    "summary": "Tests assertOwner, the 1 owner check of the importer and the cleanup.",
-    "details": "It checks that the time is taken after the lock read, and the lost, expired and draining cases.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/source-lock.test.ts",
-    "type": "file",
-    "summary": "Tests the conditional release of the source lock.",
-    "details": "Suites check that the conditions match the contract, the release itself and the holder read.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/source-record.test.ts",
-    "type": "file",
-    "summary": "Tests the source record module: the item shape, the commit and the lock rules.",
-    "details": "Each commit branch has a test, including a landed commit retried and a commit refused for another owner.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/state-store.test.ts",
-    "type": "file",
-    "summary": "Tests the state store: read, write, delete and listing under an ETag chain.",
-    "details": "A write with a stale ETag must raise StateConflict. It also covers the cleanup methods listStateFiles and deleteIfMatch.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/state.test.ts",
-    "type": "file",
-    "summary": "Tests the state file: contract example, round trip, strict parser and key rules.",
-    "details": "It uses the contracts/ingestion-state.contract.json example as the good input, and checks that bad shapes fail closed.",
-    "key": []
   },
   {
     "path": "ingestion/tests/live/cleanup.live.test.ts",
@@ -3640,7 +3837,7 @@
     "path": "tests/",
     "type": "folder",
     "summary": "Repo-level tests: architecture rules, infrastructure synth checks, script checks and checks that docs match code.",
-    "details": "Unit tests for code sit next to that code, so this folder holds only checks that span the repo. Vitest runs these files with pnpm run check and in CI.",
+    "details": "Unit tests for code sit next to that code, as <file>.test.ts in src, contracts, infra and ingestion, so this folder holds only checks that span the repo: whole stacks, several areas, scripts, docs and the architecture rules. Vitest runs these files with pnpm run check and in CI.",
     "key": []
   },
   {
@@ -3656,18 +3853,6 @@
     "summary": "One-line pointer that makes Claude Code read tests/AGENTS.md.",
     "details": "The file only imports AGENTS.md, so every agent tool sees the same instructions.",
     "key": []
-  },
-  {
-    "path": "tests/api-protection.test.ts",
-    "type": "file",
-    "summary": "Checks what each apiProtection mode creates: an open API in none, a shared secret and wiring in secret-header.",
-    "details": "The none mode has no resource policy and no secret. The secret-header mode creates 1 secret, gives the query Lambda read access to it only and adds no authorizer. An unknown mode fails synth. It runs with pnpm run check and in CI.",
-    "key": [
-      "synthesizes the open API",
-      "fails synth on an unknown mode",
-      "creates one shared secret the Owner sets",
-      "grants read access to that secret only"
-    ]
   },
   {
     "path": "tests/architecture/",
@@ -3927,26 +4112,6 @@
     ]
   },
   {
-    "path": "tests/budget-watcher.test.ts",
-    "type": "file",
-    "summary": "Unit tests for the Budget watcher Lambda with a fake DynamoDB client.",
-    "details": "It checks that the watcher writes the Spend stop item the cost guard reads, supports a custom key and logs a reason for a message it does not recognise. No AWS call is made. It runs with pnpm run check and in CI.",
-    "key": [
-      "writes the Spend stop item",
-      "honors a custom partition key",
-      "logs one UNRECOGNISED line with the reason"
-    ]
-  },
-  {
-    "path": "tests/cleanup-lambda.test.ts",
-    "type": "file",
-    "summary": "Checks that each removed-scope cleanup function holds only its own source's lock and storage permissions.",
-    "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source. It runs with pnpm run check and in CI.",
-    "key": [
-      "has only the permissions needed for its own cleanup"
-    ]
-  },
-  {
     "path": "tests/cost-widget.test.ts",
     "type": "file",
     "summary": "Checks the dashboard cost widgets for model cost per day and per answered question.",
@@ -4005,18 +4170,6 @@
     ]
   },
   {
-    "path": "tests/deployment-config.test.ts",
-    "type": "file",
-    "summary": "Pins the production deployment configuration contract and its validation.",
-    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning and conversation window are validated and emitted as CDK context. It runs with pnpm run check and in CI.",
-    "key": [
-      "permits only the explicit production stack pair",
-      "validates apiProtection",
-      "validates generation settings",
-      "validates sourceImport as JSON"
-    ]
-  },
-  {
     "path": "tests/doc-drift.test.ts",
     "type": "file",
     "summary": "Checks that live docs state the sync hours the code schedules and name every CI validate job.",
@@ -4051,18 +4204,6 @@
     ]
   },
   {
-    "path": "tests/evaluation-schedule.test.ts",
-    "type": "file",
-    "summary": "Checks the optional scheduled Evaluation run: off by default, EventBridge to a runner Lambda to /query.",
-    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission and that a bad schedule fails at synth. It runs with pnpm run check and in CI.",
-    "key": [
-      "is absent unless the deploy asks for it",
-      "runs on the configured schedule without retries",
-      "may read the audit log",
-      "rejects an invalid schedule"
-    ]
-  },
-  {
     "path": "tests/evaluation-set-corpus.test.ts",
     "type": "file",
     "summary": "Checks that every sample evaluation case still matches the sample corpus.",
@@ -4072,29 +4213,6 @@
       "cites a document that exists",
       "matches its seeded metadata url",
       "keeps refusal cases sourceless"
-    ]
-  },
-  {
-    "path": "tests/export-allowlist-synth.test.ts",
-    "type": "file",
-    "summary": "Checks that importer allowlists ship as bundled JSON files, not as environment variables.",
-    "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and land next to index.js, each in its own importer. It runs a real bundle. It runs with pnpm run check and in CI.",
-    "key": [
-      "synthesises a 960-project list and a 127-space list",
-      "keeps lists out of the Lambda environment",
-      "gives each importer only its own list"
-    ]
-  },
-  {
-    "path": "tests/feedback-notify-synth.test.ts",
-    "type": "file",
-    "summary": "Checks the feedback email: a Pipe from the feedback table stream to the ops topic, 1 email per thumbs-down.",
-    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish. It runs with pnpm run check and in CI.",
-    "key": [
-      "exactly 1 Pipe reads the stream",
-      "exactly 1 filter: verdict = down",
-      "stream settings and DLQ",
-      "role trusts only pipes.amazonaws.com"
     ]
   },
   {
@@ -4143,18 +4261,6 @@
     ]
   },
   {
-    "path": "tests/import-batch-steps.test.ts",
-    "type": "file",
-    "summary": "Tests the ImportBatch child state machine in the simulator.",
-    "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried. It runs with pnpm run check and in CI.",
-    "key": [
-      "has the 5 approved states",
-      "continues beyond eight batches",
-      "waits for the full requested delay",
-      "retries only a refused call"
-    ]
-  },
-  {
     "path": "tests/import-source-iam-synth.test.ts",
     "type": "file",
     "summary": "Checks that no IAM statement allows redriving a sync machine execution.",
@@ -4162,30 +4268,6 @@
     "key": [
       "no statement allows states:RedriveExecution",
       "Map policy keeps Start, Describe and Stop"
-    ]
-  },
-  {
-    "path": "tests/import-step-time.test.ts",
-    "type": "file",
-    "summary": "Checks that one importer step finishes before the stop point so healthy runs do not trip the duration alarm.",
-    "details": "A step is documents times requests times 60 times concurrency over requests per minute. The test reads the worker constants, checks the 60 second headroom and refuses a concurrency too high for the default rate. It runs with pnpm run check and in CI.",
-    "key": [
-      "reads BATCH_SIZE and TIME_MARGIN_MS from the worker and scope run",
-      "headroom is 840 - 780 = 60 s",
-      "a GitLab document costs 2 requests, Confluence 1",
-      "too-high concurrency is refused"
-    ]
-  },
-  {
-    "path": "tests/index-source-construct.test.ts",
-    "type": "file",
-    "summary": "Runs the index workflow state machine in the simulator and pins its paths.",
-    "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry. It runs with pnpm run check and in CI.",
-    "key": [
-      "runs the 3 control Lambdas at 256 MB",
-      "has the 10 states",
-      "clean path: accept, start, poll, finalise",
-      "RecordIndexJob writes only while owned"
     ]
   },
   {
@@ -4198,18 +4280,6 @@
       "has its own role limited to its prefixes",
       "keeps its own errors alarm",
       "corpus bucket is SSE-S3 and versioned"
-    ]
-  },
-  {
-    "path": "tests/invocation-logging.test.ts",
-    "type": "file",
-    "summary": "Checks the opt-in Bedrock model invocation logging.",
-    "details": "It is off unless context invocationLogging is on. When on, the log group is KMS-encrypted, kept 30 days and masks personal data, and only this account's Bedrock can assume the delivery role. It runs with pnpm run check and in CI.",
-    "key": [
-      "is off unless the context turns it on",
-      "rejects a value that is not on or off",
-      "writes to a KMS-encrypted log group kept 30 days",
-      "trusts only this account's Bedrock"
     ]
   },
   {
@@ -4278,18 +4348,6 @@
       "exits non-zero and names the region",
       "deploy-dev.sh calls it before cdk diff",
       "deploy:review refuses before any CDK command"
-    ]
-  },
-  {
-    "path": "tests/model-region-check.test.ts",
-    "type": "file",
-    "summary": "Unit tests for the deploy-time model Region check.",
-    "details": "Every Region a model call can reach must be an allowed European Region. The default set is the 6 EU Regions the eu. profiles use, and London and Zurich are refused. Application profiles are resolved to their destinations. It runs with pnpm run check and in CI.",
-    "key": [
-      "defaults to the 6 EU Regions",
-      "refuses eu-west-2 and eu-central-2",
-      "refuses a profile with a destination outside the set",
-      "passes an application profile with allowed destinations"
     ]
   },
   {
@@ -4372,27 +4430,6 @@
     ]
   },
   {
-    "path": "tests/production-deploy-guard.test.ts",
-    "type": "file",
-    "summary": "Tests the guard that refuses a production CDK context outside GitLab CI.",
-    "details": "A normal local dev context and the protected CI production context pass. A raw production context on a laptop is refused. It runs with pnpm run check and in CI.",
-    "key": [
-      "allows a normal local dev context",
-      "refuses a raw production context outside GitLab CI",
-      "allows the protected GitLab production context"
-    ]
-  },
-  {
-    "path": "tests/query-guardrails.test.ts",
-    "type": "file",
-    "summary": "Checks that the query role may ApplyGuardrail on both guardrails it builds.",
-    "details": "Without this grant the grounding check or the in-call guardrail would be denied at runtime. The test also checks the EU guardrail profile in each destination Region. It runs with pnpm run check and in CI.",
-    "key": [
-      "grants ApplyGuardrail on both guardrails",
-      "grants it on the EU guardrail profile in every destination Region"
-    ]
-  },
-  {
     "path": "tests/quick-check-script.test.ts",
     "type": "file",
     "summary": "Runs the deploy quick check script against a stub API.",
@@ -4443,29 +4480,6 @@
     ]
   },
   {
-    "path": "tests/source-mock-scenarios.test.ts",
-    "type": "file",
-    "summary": "Tests the SourceMock scenarios that change fake content between dev sync runs.",
-    "details": "The MOCK_SCENARIO variable edits, deletes or renames files and pages. The test checks each switch on the raw answer and through the real ingestion source clients over a fake fetch. It runs with pnpm run check and in CI.",
-    "key": [
-      "without MOCK_SCENARIO keeps static data",
-      "fails loudly on a non-JSON scenario",
-      "changes a file text and its blob id",
-      "renames a file"
-    ]
-  },
-  {
-    "path": "tests/source-mock.test.ts",
-    "type": "file",
-    "summary": "Tests SourceMock, the fake GitLab and Confluence APIs used for a dev sync test.",
-    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It runs with pnpm run check and in CI.",
-    "key": [
-      "delays GitLab only when enabled",
-      "answers head, tree and file reads",
-      "answers the space and page reads for ENG"
-    ]
-  },
-  {
     "path": "tests/stack-namespace.test.ts",
     "type": "file",
     "summary": "Requires every synthesized stack name to start with Rag.",
@@ -4500,6 +4514,17 @@
     "key": [
       "definitions",
       "simulate"
+    ]
+  },
+  {
+    "path": "tests/support/bundled-synth.ts",
+    "type": "file",
+    "summary": "Builds the ingestion stack with real esbuild bundling and runs a bundled Lambda the way Lambda does.",
+    "details": "Tests that read a bundle (the allowlist files next to index.js) use it. Other synth tests skip bundling.",
+    "key": [
+      "synth",
+      "coldStart",
+      "IMPORT_ENV"
     ]
   },
   {
@@ -4573,18 +4598,6 @@
       "testApp",
       "testOutdir",
       "NO_BUNDLING"
-    ]
-  },
-  {
-    "path": "tests/sync-timing.test.ts",
-    "type": "file",
-    "summary": "Pins the sync timing numbers and the relations between them.",
-    "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It runs with pnpm run check and in CI.",
-    "key": [
-      "The import workflow 12 h, the index workflow 24 h",
-      "ownership expiry values",
-      "queue handoff covers every SQS receive",
-      "bounded retriers"
     ]
   },
   {

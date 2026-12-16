@@ -11,7 +11,7 @@
     "",
     "One reader of the last complete sync: src/implementations/dynamo/dynamo-freshness-check.ts (query admission).",
     "",
-    "Both sides test against `lastCompleteSync.example`: ingestion/tests/source-record.test.ts builds the",
+    "Both sides test against `lastCompleteSync.example`: ingestion/core/source-record.test.ts builds the",
     "item from `lastCompleteSync.example.commit` and must produce `lastCompleteSync.example.item`;",
     "src/implementations/dynamo/source-record.contract.test.ts reads `lastCompleteSync.example.item` and must admit it.",
     "",

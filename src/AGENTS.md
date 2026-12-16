@@ -50,7 +50,7 @@ Rules: see the root AGENTS.md.
 - `modules/answering/answer-policy.test.ts` - grounding refuses the request; the non-answer check lets the request continue unchecked (rule 5).
 - `modules/serving/handler.test.ts` - no internal detail reaches the User; the audit write refuses the request (ADR-0019).
 - `implementations/dynamo/source-record.contract.test.ts` - `../contracts/source-record.contract.json`.
-- `implementations/serving/lambda-handler.test.ts`, `../tests/api-protection.test.ts` - the 2 `apiProtection` modes.
+- `implementations/serving/lambda-handler.test.ts`, `../infra/api-protection.test.ts` - the 2 `apiProtection` modes.
 - `implementations/aws-client-retry-policy.test.ts` - the retry budget of every client factory.
 - `../tests/architecture/no-aws-in-core`, `interface-fake-coverage`, `wiring`, `query-response-contract` (`*.architecture.test.ts`) - layering and wiring.
 - `../tests/architecture/env-contract.architecture.test.ts` - compose reads nothing outside the query settings. It also pins the Converse + hybrid default.

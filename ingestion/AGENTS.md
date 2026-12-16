@@ -66,26 +66,31 @@ A third source needs all of these, in 1 change:
    leaves out of the index Lambda assets. The cleanup knows no cursor shape.
 6. Extended tests: `../tests/architecture/sync-alarms`, `sync-cadence`, `sync-machines` and `alarm-names`
    (+5 alarms per source: `<Source>ImportErrorsAlarm`, `DurationAlarm`, `HeldBackAlarm`, `StaleProjectAlarm` and
-   `IndexSourceSourceFreshnessAlarm<source>`), `../tests/index-source-construct.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
-   and a source-isolation case in `tests/source-isolation.test.ts`.
+   `IndexSourceSourceFreshnessAlarm<source>`), `../infra/constructs/index-source-construct.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
+   and a source-isolation case in `source-isolation.test.ts`.
 
 ## Tests
 - Run: `pnpm exec vitest run ingestion` (also part of `pnpm run check`). Coverage: `pnpm run test:coverage:ingestion` (it reports coverage for
   `core`, `sources`, `aws` and `handlers`; the target is 90 % lines and branches, and no threshold enforces it).
+- A test sits next to the file it tests, as `<file>.test.ts` in `core/`, `aws/`, `handlers/` or `sources/` (`../vitest.config.ts` includes `ingestion/**/*.test.ts`);
+  a second test of the same file is `<file>.<topic>.test.ts`. A scenario across several modules sits next to the module that runs it.
+  `source-isolation.test.ts` (the layout rules) sits in this folder. `tests/` holds the doubles (`support/`) and the opt-in live suites (`live/`).
+  Test files are not production code: the layering and environment rules read production files only.
 - Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `aws-world.ts`, `fake-control.ts`
   (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `source-listings.ts` (whole listings for client tests only),
   `adapter-run.ts`, `calls.ts`, `docs.ts`.
   A test module never imports another test module.
-- The state and the planner: `state.test.ts`, `plan.test.ts` (the rules by number), `state-store.test.ts`, `corpus-store.test.ts`.
-- The scope run: `scope-run.test.ts` (owner mark, ETag chain, recovery), `scope-run-batches.test.ts` (write order, crash cases),
-  `scope-worker.test.ts`, `cleanup-by-prefix.test.ts`, `source-isolation.test.ts`.
-- Sources: `gitlab-scope-adapter.test.ts`, `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`,
-  `gitlab-client.test.ts`, `confluence-client.test.ts`, `content.test.ts`, `confluence-content.test.ts`, `source-http.test.ts`, `retry.test.ts`.
-- Handlers: `import-handlers.test.ts` (including the shared handler `runImport`), `cleanup-handler.test.ts`.
-- Control path (D-265): `scheduled-ownership.test.ts`, `source-lock.test.ts`, `source-record.test.ts`, `accept-index-request.test.ts`,
-  `finalise-index.test.ts`, `index-consumer.test.ts`, `control-adapters.test.ts`, `contract.test.ts`.
-- Metadata: `metadata-module.test.ts`, `metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),
-  `metadata-identifiers.test.ts`, `document-metadata-contract.test.ts`.
+- The state and the planner: `core/state.test.ts`, `core/plan.test.ts` (the rules by number), `aws/state-store.test.ts`, `aws/corpus-store.test.ts`.
+- The scope run: `core/scope-run.test.ts` (owner mark, ETag chain, recovery), `core/scope-run.batches.test.ts` (write order, crash cases),
+  `core/scope-worker.test.ts`, `core/cleanup-by-prefix.test.ts`, `source-isolation.test.ts`.
+- Sources: `core/gitlab-scope-adapter.test.ts`, `core/confluence-scope-adapter.test.ts`, `sources/confluence-client.label-phases.test.ts`,
+  `sources/gitlab-client.test.ts`, `sources/gitlab-client.blob-id.test.ts`, `sources/confluence-client.test.ts`, `core/gitlab-content.test.ts`,
+  `core/confluence-content.test.ts`, `sources/http.test.ts`, `core/retry.test.ts`.
+- Handlers: `handlers/run-import.test.ts` (the shared handler `runImport` and both importers), `handlers/cleanup-removed-content.test.ts`, `handlers/config.gitlab.test.ts`, `handlers/config.confluence.test.ts`.
+- Control path (D-265): `aws/scheduled-ownership.test.ts`, `aws/source-lock.test.ts`, `core/source-record.test.ts`, `handlers/accept-index-request.test.ts`,
+  `handlers/finalise-index.test.ts`, `handlers/index-consumer.test.ts`, `aws/control-adapters.test.ts`, `core/index-request.test.ts` (the sync protocol contract).
+- Metadata: `core/metadata.test.ts`, `core/formats.test.ts` (the SHA gate and the metadata bytes), `core/metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),
+  `core/metadata-identifiers.test.ts`, `core/document-metadata-contract.test.ts`.
 - No Python: `../tests/no-python-ingestion.test.ts` fails on any `.py` file under `ingestion/`.
 - Live suites in `tests/live/`: opt-in, skipped without their variable, written for the dev account only.
   `s3.live.test.ts`, `scope-run.live.test.ts` and `cleanup.live.test.ts` need `RAG_LIVE_BUCKET` and write only under

@@ -5,8 +5,9 @@ Rules: see the root AGENTS.md.
 ## What lives here
 - `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR (rule 9).
 - `*.test.ts` - repo guards: CDK synth checks, deploy scripts, docs that must match the code, toolchain, contracts.
-- Unit tests do not live here: they sit next to their code in `../src/` (`../vitest.config.ts` includes both).
-  The ingestion tests are in `../ingestion/tests/`; the frontend tests are in `../frontend/packages/*/test/`.
+- Unit tests do not live here: they sit next to their code, as `<file>.test.ts`, in `../src/`, `../contracts/`, `../infra/` and `../ingestion/` (`../vitest.config.ts` includes them all).
+  What stays here: tests of a whole stack or of several areas, repo and doc guards, deploy-script and `scripts/` tests, and `support/`.
+  The opt-in live suites are in `../ingestion/tests/live/`; the frontend tests are in `../frontend/packages/*/test/`.
 
 ## Shared helpers (`support/`)
 - `synth.ts` - `synthIngestion`, `synthRetrieval`, `synthStacks` build the 2 stacks; `queryLambda` and
@@ -14,8 +15,9 @@ Rules: see the root AGENTS.md.
   `asDeployedEnv`, `grantCovers`, `PRODUCTION_CONTEXT`. A new synth test uses these, not its own copy.
 - `test-app.ts` - `testApp(props)` and `testOutdir()`, the 1 way to make a CDK `App` (or to call `buildApp`): its own `outdir`, removed when the test file ends (D-232).
   It adds `embeddingModelArn` (`TEST_EMBEDDING_MODEL_ARN`) to every context, because the setting is required; a test can override it.
-  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`export-allowlist-synth.test.ts`).
+  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/source-import-construct.test.ts`; its helpers are in `bundled-synth.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
+- `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
 - `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (decision log,
   ADRs, plans) are excluded by path. A new doc check reads `LIVE_DOCS`.
@@ -25,27 +27,27 @@ Rules: see the root AGENTS.md.
   throws: extend the simulator and its test.
 
 ## Entry points
-- All: `pnpm run test` (part of `pnpm run check`). One file: `pnpm exec vitest run tests/<file>`.
+- All: `pnpm run test` (part of `pnpm run check`). One file: `pnpm exec vitest run <path to the .test.ts>`.
 
 ## Where each rule is pinned
-- Layering (rule 3): `architecture/no-aws-in-core` (also: `infra/` and `scripts/` import only types from `src/`), `architecture/interface-fake-coverage`.
-- EU only (rule 1): `architecture/region`; model Region check: `model-region-check*.test.ts`, `model-config.test.ts`.
+- Layering (rule 3): `architecture/no-aws-in-core` (also: `infra/` and `scripts/` import only types from `src/`; it reads production code, so a test next to core code may import the SDK for error classes and types), `architecture/interface-fake-coverage`.
+- EU only (rule 1): `architecture/region`; model Region check: `../infra/model-region-check.test.ts`, `model-region-check-cli.test.ts`, `model-config.test.ts`.
 - Answer check (rule 5): `architecture/guardrail-version`, `architecture/query-api-iam`.
 - Query Lambda env (D-104): `architecture/env-contract`, `../contracts/query-settings.test.ts`, `no-env-reads-in-src`; hybrid search: `hybrid-retrieval-wiring`, `hybrid-search-index`.
 - Wire contract: `architecture/query-response-contract` (backend half), `wire-contract-frontend`, `serving-route-contract`. `backstage-plugin-wire-contract` pins the backstage plugin's concurrency and timeout limits to the query Lambda's concurrency and timeout.
-- Cost (rule 6): `architecture/cost-controls`, `budget-watcher`, `silent-limits` (stage throttle, concurrency).
-- Access (rule 8): `architecture/query-api` (API entry shape, modes list), `api-protection` (what each mode synthesizes).
+- Cost (rule 6): `architecture/cost-controls`, `../infra/lambdas/budget-watcher/index.test.ts`, `silent-limits` (stage throttle, concurrency).
+- Access (rule 8): `architecture/query-api` (API entry shape, modes list), `../infra/api-protection.test.ts` (what each mode synthesizes).
 - Stacks: `architecture/stack-ownership`, `architecture/wiring`, `stack-namespace`, `static-stacks`, `production-data-protection`.
 - Sync machines, 1 home per fact: ImportSource paths and wiring in `architecture/sync-machines`; IndexSource paths in
-  `index-source-construct`; the commit and release graph in `architecture/source-record`; timing numbers in
-  `sync-timing` (settings, history and time bounds, D-265); deployed cadence and the schedule in `architecture/sync-cadence`; alarms in `architecture/sync-alarms`.
-  Importers: `ingestion-engine-synth`, `export-allowlist-synth`.
-- Ingestion code (`../ingestion/`): its unit tests sit in `../ingestion/tests/`; the live suites there (`tests/live/`) are opt-in and
+  `../infra/constructs/index-source-construct.test.ts`; the commit and release graph in `architecture/source-record`; timing numbers in
+  `../infra/constructs/sync-timing.test.ts` (settings, history and time bounds, D-265); deployed cadence and the schedule in `architecture/sync-cadence`; alarms in `architecture/sync-alarms`.
+  Importers: `ingestion-engine-synth`; the bundled allowlists: `../infra/constructs/source-import-construct.test.ts`, `../infra/constructs/cleanup-source-construct.test.ts`.
+- Ingestion code (`../ingestion/`): its unit tests sit next to the code (`../ingestion/core/`, `aws/`, `handlers/`, `sources/`); the live suites in `../ingestion/tests/live/` are opt-in and
   need a dev bucket or table (see `../ingestion/AGENTS.md`). There is no Python and no oracle test: `no-python-ingestion` fails on a `.py` file.
 - Alarms: `architecture/alarm-names` pins the alarm logical ids and a runbook row per id (D-114, D-115);
   `architecture/observability` and `architecture/sync-alarms` check their properties.
-- Deploy tooling: `deployment-config`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
-  `production-deploy-guard`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
+- Deploy tooling: `../infra/deployment-config.test.ts`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
+  `../infra/production-deploy-guard.test.ts`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
 - Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide`, `doc-unsafe-commands`, `bruno-collection`,
   `repo-explorer` (the explorer map names every tracked file; the page equals its build).
 - Repo hygiene: `removed-features` (deleted features stay deleted), `no-python-ingestion`, `no-committed-credentials`, `no-nul-bytes`,

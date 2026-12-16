@@ -8,7 +8,7 @@
 // scheduled check can read that 1 job) and poll it. FinaliseResult handles every final outcome, the uncertain
 // ones included: it commits and releases, releases, or retains ownership for the next scheduled inspection,
 // and publishes the freshness metric after a commit, best effort. RecordIndexJob is the machine's only write.
-// Tests: tests/index-source-construct.test.ts (ASL simulator).
+// Tests: infra/constructs/index-source-construct.test.ts (ASL simulator).
 import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import { ComparisonOperator, Metric, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';

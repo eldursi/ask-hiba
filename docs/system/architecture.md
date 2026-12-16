@@ -1062,7 +1062,7 @@ Where it lives:
 | Settings | `readQuerySettings`; `contracts/query-settings.ts` ([D-104](../decision-log.md#d-104)); `toQueryLambdaEnv` |
 | Env test | `tests/architecture/env-contract.architecture.test.ts` |
 | CDK | `SyncBranch` in `sync-steps.ts`; `{source, importFn, cleanupFn, projectsOrSpaces, settings}` in `infra/ingestion-stack.ts`; `SOURCE_IMPORTS`; `INDEXED_PREFIXES` in `infra/config.ts`; `StaticSiteConstruct` |
-| Source isolation | `ingestion/tests/source-isolation.test.ts`; `runImport` |
+| Source isolation | `ingestion/source-isolation.test.ts`; `runImport` |
 | Router | [D-212](../decision-log.md#d-212) |
 
 ## References

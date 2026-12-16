@@ -49,7 +49,7 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-QUAL-01 | `eval/pass_marks.json` | `eval/scoring.test.ts`, `tests/evaluation-schedule.test.ts`, [D-226](../decision-log.md#d-226) |
+| NFR-QUAL-01 | `eval/pass_marks.json` | `eval/scoring.test.ts`, `infra/constructs/evaluation-schedule-construct.test.ts`, [D-226](../decision-log.md#d-226) |
 | NFR-QUAL-02 | `eval/live-runner.mjs` (`runLiveEval`, exit codes 0, 1, 2), `eval/run_live_eval.mjs`, `eval/pass_marks.json` | The same files |
 | NFR-QUAL-03 | `infra/constructs/query-guardrails.ts` | D-292, D-293, ADR-0008 |
 | NFR-QUAL-04 | The Non-answer check (ADR-0008) | [Open ideas for answer quality](../quality-roadmap.md) R1 |
@@ -108,7 +108,7 @@ Where it lives:
 | ID | Names | Evidence |
 |---|---|---|
 | NFR-FRESH-01 | `indexWarnAfterHours`; `infra/constructs/sync-timing.ts`, `import-source-construct.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
-| NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/tests/source-lock.test.ts`, `ingestion/tests/scheduled-ownership.test.ts`, `ingestion/tests/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
+| NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/aws/source-lock.test.ts`, `ingestion/aws/scheduled-ownership.test.ts`, `ingestion/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
 | NFR-FRESH-03 | Not built | [Domain model](../domain-model.md) (I1 commentary) |
 | NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
 | NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
@@ -140,7 +140,7 @@ Where it lives:
 | NFR-SCALE-02 | `QUERY_RESERVED_CONCURRENCY = 20` in `query-api-construct.ts` | The same file |
 | NFR-SCALE-03 | Context `dailyCap`; `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts`; `deployment/production.json` (`dailyCap`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/query-api.architecture.test.ts`; cost guard tests on FR-OPS-01 |
 | NFR-SCALE-04 | `MAX_QUERY_CHARS` in `src/modules/serving/handler.ts` (`handleQuery`); `MAX_COMMENT_CHARS`, `MAX_TRACE_ID_CHARS` in `feedback-handler.ts` | `handler.test.ts`, `feedback-handler.test.ts` |
-| NFR-SCALE-05 | `checkBudget` in `ingestion/core/metadata.ts`; `s3-vectors-kb-construct.ts`; read D-25 before you add a metadata key | `ingestion/tests/metadata-size-budget.test.ts`, `ingestion/tests/plan.test.ts`; [D-163](../decision-log.md#d-163) |
+| NFR-SCALE-05 | `checkBudget` in `ingestion/core/metadata.ts`; `s3-vectors-kb-construct.ts`; read D-25 before you add a metadata key | `ingestion/core/metadata-size-budget.test.ts`, `ingestion/core/plan.test.ts`; [D-163](../decision-log.md#d-163) |
 | NFR-SCALE-06 | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/core/scope-worker.ts`; [failure-modes](failure-modes.md) D3.10 | No throughput is measured |
 | NFR-SCALE-07 | S3 Vectors | ADR-0017, [alternatives and cost](alternatives-and-cost.md) |
 
@@ -226,12 +226,12 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-COST-04 | `DEFAULT_MONTHLY_BUDGET_USD` = 84 in `infra/config.ts`; the budgets in `infra/constructs/cost-control-construct.ts`; `deployment/production.json` (`monthlyBudgetUsd`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/budget-watcher.test.ts` |
+| NFR-COST-04 | `DEFAULT_MONTHLY_BUDGET_USD` = 84 in `infra/config.ts`; the budgets in `infra/constructs/cost-control-construct.ts`; `deployment/production.json` (`monthlyBudgetUsd`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `infra/lambdas/budget-watcher/index.test.ts` |
 | NFR-COST-05 | `dynamo-cost-guard.ts` | ADR-0005, ADR-0007, `AGENTS.md` rule 6 |
-| NFR-COST-06 | `ingestion/core/plan.ts` | `ingestion/tests/plan.test.ts` |
+| NFR-COST-06 | `ingestion/core/plan.ts` | `ingestion/core/plan.test.ts` |
 | NFR-COST-09 | Not measured | None |
 | NFR-COST-10 | Activate the cost tag in the company account; verify tagged model spend | ADR-0011 |
-| NFR-COST-11 | `CfnAnomalySubscription` and `dailyBudgetUsd` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.ts` | `tests/architecture/cost-controls.architecture.test.ts`, `tests/budget-watcher.test.ts`; ADR-0007 (Budgets update times), ADR-0018 (tag delay) |
+| NFR-COST-11 | `CfnAnomalySubscription` and `dailyBudgetUsd` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.ts` | `tests/architecture/cost-controls.architecture.test.ts`, `infra/lambdas/budget-watcher/index.test.ts`; ADR-0007 (Budgets update times), ADR-0018 (tag delay) |
 
 ---
 
@@ -263,15 +263,15 @@ Where it lives:
 | NFR-REL-01 | Not built | [D-26](../decision-log.md#d-26) |
 | NFR-REL-02 | SystemStateTable (CDK id `FreshnessTable`), `FeedbackTable`; `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` | [D-26](../decision-log.md#d-26) |
 | NFR-REL-03 | `ENV` in `infra/config.ts`; `AGENTS.md` rule 1 | `tests/architecture/region.architecture.test.ts` |
-| NFR-REL-04 | `modelArn` as an `eu.` profile ARN in `src/compose.ts`, `infra/retrieval-stack.ts` | `tests/model-region-check.test.ts` |
+| NFR-REL-04 | `modelArn` as an `eu.` profile ARN in `src/compose.ts`, `infra/retrieval-stack.ts` | `infra/model-region-check.test.ts` |
 | NFR-REL-05 | `src/core/result/result.ts`; `assertNever` on the error union in `handler.ts`; `AGENTS.md` rule 4 | `tests/architecture/no-aws-in-core.architecture.test.ts` |
 | NFR-REL-06 | `src/modules/router/router.ts`, `handler.ts` | `src/modules/router/router.test.ts` |
 | NFR-REL-07 | `src/modules/router/router.ts`; `indexReadError` | `router.test.ts`, `answer-policy.test.ts`, `dynamo-freshness-check.test.ts` |
 | NFR-REL-08 | `answer-policy.ts`; ADR-0008 | `answer-policy.test.ts` |
 | NFR-REL-09 | `src/modules/serving/handler.ts`, `lambda-handler.ts` | `handler.test.ts`, `lambda-handler.test.ts` |
-| NFR-REL-10 | `ingestion/core/scope-run.ts`; ADR-0026 | `ingestion/tests/scope-run.test.ts`, `ingestion/tests/scope-run-batches.test.ts` |
+| NFR-REL-10 | `ingestion/core/scope-run.ts`; ADR-0026 | `ingestion/core/scope-run.test.ts`, `ingestion/core/scope-run.batches.test.ts` |
 | NFR-REL-11 | `ScheduleDlq` in `infra/constructs/import-source-construct.ts`; `IndexSourceDlq` | `tests/architecture/sync-alarms.architecture.test.ts` |
-| NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-source-construct.ts`, `sync-timing.ts` | `tests/index-source-construct.test.ts` |
+| NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-source-construct.ts`, `sync-timing.ts` | `infra/constructs/index-source-construct.test.ts` |
 | NFR-REL-13 | `src/compose.ts`, `ingestion/handlers/config.ts` | `src/compose.test.ts`, `tests/architecture/env-contract.architecture.test.ts` |
 | NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/ingestion-function.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/ingestion-function.ts`, `sync-timing.ts` |
 
@@ -304,7 +304,7 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-SEC-01 | `infra/constructs/query-api-construct.ts`, `src/implementations/serving/lambda-handler.ts`; ADR-0019, ADR-0020 | `tests/architecture/query-api.architecture.test.ts`, `tests/api-protection.test.ts` |
+| NFR-SEC-01 | `infra/constructs/query-api-construct.ts`, `src/implementations/serving/lambda-handler.ts`; ADR-0019, ADR-0020 | `tests/architecture/query-api.architecture.test.ts`, `infra/api-protection.test.ts` |
 | NFR-SEC-02 | `query-api-construct.ts` | `tests/architecture/query-api.architecture.test.ts` |
 | NFR-SEC-04 | Not built | ADR-0019 (a change needs a new ADR) |
 | NFR-SEC-05 | The allowlist in `ingestion/aws/allowlist.ts`; ADR-0010 | [D-269](../decision-log.md#d-269); [failure-modes](failure-modes.md) S5 |
@@ -318,7 +318,7 @@ Where it lives:
 | NFR-SEC-13 | `query-api-construct.ts`, `lambda-handler.ts` | `tests/architecture/query-api.architecture.test.ts` |
 | NFR-SEC-14 | `RetentionDays.ONE_MONTH` in `infra/retrieval-stack.ts` and `infra/constructs/log-retention.ts`; `ttl` in `dynamo-feedback.ts` | `tests/architecture/stack-ownership.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
 | NFR-SEC-15 | [D-236](../decision-log.md#d-236); periods in the [data-flow inventory](data-flow-inventory.md); `sessionHash` in `session-binding.ts` | `tests/architecture/guardrail-version.architecture.test.ts`, `handler.test.ts`, `frontend/packages/backstage-plugin-rag-backend/test/router.test.ts` |
-| NFR-SEC-16 | `assertEuModelArn` in `infra/config.ts`; read [D-45](../decision-log.md#d-45) before you change a model ARN | `tests/model-region-check.test.ts`, `tests/model-config.test.ts` |
+| NFR-SEC-16 | `assertEuModelArn` in `infra/config.ts`; read [D-45](../decision-log.md#d-45) before you change a model ARN | `infra/model-region-check.test.ts`, `tests/model-config.test.ts` |
 | NFR-SEC-17 | `infra/constructs/query-guardrails.ts` | ADR-0008 |
 
 ---
@@ -386,7 +386,7 @@ Where it lives:
 | NFR-MAINT-07 | `package.json`; ADR-0014 | ADR-0014 |
 | NFR-MAINT-08 | `.gitlab-ci.yml`; `README.md` (CI); [CI pipeline](../ci-pipeline.md) | None yet |
 | NFR-MAINT-09 | `docs/adr/`, `docs/decision-log.md` | `AGENTS.md` |
-| NFR-MAINT-10 | `contracts/` | `tests/architecture/query-response-contract.architecture.test.ts`, `frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts`, `src/implementations/dynamo/source-record.contract.test.ts`, `ingestion/tests/source-record.test.ts` |
+| NFR-MAINT-10 | `contracts/` | `tests/architecture/query-response-contract.architecture.test.ts`, `frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts`, `src/implementations/dynamo/source-record.contract.test.ts`, `ingestion/core/source-record.test.ts` |
 | NFR-MAINT-11 | `mkdocs.yml` | `zensical build --strict`, `tests/doc-drift.test.ts`, `tests/deploy-guide.test.ts`, `tests/doc-unsafe-commands.test.ts`, `tests/glossary-terms.test.ts` |
 
 ---
@@ -418,7 +418,7 @@ Where it lives:
 | NFR-OPS-03 | `infra/retrieval-stack.ts` | `README.md` (Deploy), [dev deploy guide](../deploy-dev-from-a-laptop.md) |
 | NFR-OPS-04 | `src/compose.ts`, `query-api-construct.ts`; `AGENTS.md` rule 2 | `src/compose.test.ts` |
 | NFR-OPS-05 | [D-45](../decision-log.md#d-45), [D-52](../decision-log.md#d-52); `MODEL_PROFILE_ID` in `scripts/deploy-dev.sh` | Open, owner: choose the production model |
-| NFR-OPS-06 | `deployment:review`, `deployment:production` in `.gitlab-ci.yml`; `AGENTS.md` ("Deploying") | `tests/production-deploy-guard.test.ts`, `tests/block-non-dev-deploy-hook.test.ts` |
+| NFR-OPS-06 | `deployment:review`, `deployment:production` in `.gitlab-ci.yml`; `AGENTS.md` ("Deploying") | `infra/production-deploy-guard.test.ts`, `tests/block-non-dev-deploy-hook.test.ts` |
 | NFR-OPS-07 | `docs/RUNBOOK.md` "Spend stop" | None |
 | NFR-OPS-09 | `docs/RUNBOOK.md` "Known operational caveats"; [D-22](../decision-log.md#d-22) | D-22 |
 | NFR-OPS-10 | `docs/RUNBOOK.md`, `docs/system/failure-modes.md`; [failure-modes.md](failure-modes.md) | `tests/architecture/alarm-names.architecture.test.ts`, `tests/doc-drift.test.ts` |

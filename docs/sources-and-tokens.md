@@ -258,7 +258,7 @@ The table shows which list sizes fit.
 | List size | Fits? | Source |
 |---|---|---|
 | 880 GitLab paths of 48 characters | Yes. State data is 4,096 + 2 x 44,881 + 120 x 880 = 199,458 bytes, under 200,000. | `checkImportPayload` (`infra/constructs/sync-timing.ts`) |
-| 960 GitLab paths of 48 characters | No. State data is about 217,000 bytes, so synth refuses it. A list of 960 paths fits only when the paths average 39 characters or less. | `tests/export-allowlist-synth.test.ts` uses short names |
+| 960 GitLab paths of 48 characters | No. State data is about 217,000 bytes, so synth refuses it. A list of 960 paths fits only when the paths average 39 characters or less. | `infra/constructs/source-import-construct.test.ts` uses short names |
 | About 2,500 project paths | No. The state data limit applies first. The limit of 1 command-line argument, about 128 KB on Linux, applies later. Linux limits 1 argument to 32 pages (`MAX_ARG_STRLEN`), 128 KiB with 4 KiB pages (Linux man page execve(2), https://man7.org/linux/man-pages/man2/execve.2.html). | - |
 
 The estimate is `4096 + 2 x (list bytes) + 120 x (entries)`. If synth refuses a list, stop and report.

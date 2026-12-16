@@ -1,5 +1,5 @@
 // The TypeScript half of `contracts/source-record.contract.json`. The ingestion half
-// is `ingestion/tests/source-record.test.ts`, which builds `lastCompleteSync.example.item` from
+// is `ingestion/core/source-record.test.ts`, which builds `lastCompleteSync.example.item` from
 // `lastCompleteSync.example.commit` through the engine's writer.
 //
 // This drives the real reader (query admission) with the contract's item, so a rename on either

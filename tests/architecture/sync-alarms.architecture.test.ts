@@ -71,7 +71,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   });
 
   // 3a. D-265 (plan section 4): the last complete sync metric is published inside FinaliseResult (FinaliseFn),
-  // after the commit only, best effort (the order is tested in ingestion/tests/finalise-index.test.ts).
+  // after the commit only, best effort (the order is tested in ingestion/handlers/finalise-index.test.ts).
   // No machine publishes it.
   it('publishes the freshness metric from the finalisation Lambda only, in its own namespace', () => {
     expect(JSON.stringify(machine('ImportSource'))).not.toContain('putMetricData');

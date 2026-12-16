@@ -20,7 +20,8 @@ describe('test CDK apps have an outdir', () => {
   });
 
   it('no test file calls new App( without an outdir; use testApp (tests/support/test-app.ts)', () => {
-    const files = [...walkFiles(repoPath('tests'), (n) => n.endsWith('.ts')), ...walkFiles(repoPath('src'), (n) => n.endsWith('.test.ts'))]
+    const files = [...walkFiles(repoPath('tests'), (n) => n.endsWith('.ts')),
+      ...['src', 'infra', 'ingestion'].flatMap((root) => walkFiles(repoPath(root), (n) => n.endsWith('.test.ts')))]
       .filter((f) => !f.endsWith('test-app-outdir.test.ts'));
     expect(files.length).toBeGreaterThan(50);
     const offenders = files.filter((f) => appsWithoutOutdir(readFileSync(f, 'utf8')) > 0).map((f) => relative(REPO, f));

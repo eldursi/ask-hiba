@@ -73,7 +73,13 @@ Rules: see the root AGENTS.md.
 ## Tests that pin the rules
 - `../tests/architecture/`: `region`, `stack-ownership`, `query-api`, `query-api-iam`, `env-contract`,
   `sync-alarms`, `sync-cadence`, `sync-machines`, `source-record`, `observability`, `cost-controls`, `wiring` (`*.architecture.test.ts`).
-- `../tests/static-stacks.test.ts`, `../tests/deployment-config.test.ts`, `../tests/stack-namespace.test.ts`.
+- `../tests/static-stacks.test.ts`, `../tests/stack-namespace.test.ts`.
+- Tests of 1 file or 1 construct sit next to it as `<file>.test.ts` (`../vitest.config.ts` includes `infra/**/*.test.ts`):
+  `deployment-config`, `model-region-check`, `production-deploy-guard`, `api-protection`, the constructs
+  `import-batch-steps`, `index-source-construct`, `sync-timing`, `evaluation-schedule-construct`, `feedback-notify-construct`,
+  `invocation-logging-construct`, `query-guardrails`, `source-import-construct`, `cleanup-source-construct`, `ingestion-function`,
+  and the Lambdas `lambdas/budget-watcher/index.test.ts` and `lambdas/source-mock/index.test.ts` (+ `index.scenarios.test.ts`).
+  A test of a whole stack or of several constructs stays in `../tests/`. A test next to a construct builds its stack with the helpers in `../tests/support/`.
 
 ## Gotchas
 - A changed construct ID on a stateful resource changes its logical ID; CloudFormation then replaces the resource.
@@ -96,7 +102,7 @@ Rules: see the root AGENTS.md.
   machine, with its SQS request queue, DLQ, consumer (`../ingestion/handlers/index-consumer.ts`), 2 Lambdas
   (`../ingestion/handlers/accept-index-request.ts`, `../ingestion/handlers/finalise-index.ts`) and the freshness alarms (ADR-0022). The CDK
   construct ids are `ImportSource` and `IndexSource`; the importers are `GitLabImport` and `ConfluenceImport` (D-266). Pinned by
-  `../tests/architecture/sync-machines.architecture.test.ts` and `../tests/index-source-construct.test.ts`.
+  `../tests/architecture/sync-machines.architecture.test.ts` and `constructs/index-source-construct.test.ts`.
   Per-source rate and concurrency: `sourceImportSettings` in `sync-timing.ts` (context `sourceImport`).
 - Each importer's reserved concurrency is its `concurrency` setting (default 1), a cost cap only. The account needs a Lambda concurrency limit of at
   least 122 at the default `concurrency`; the minimum grows with it (`../DEPLOYER.md`, section 2, check 8).
@@ -116,7 +122,7 @@ Rules: see the root AGENTS.md.
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
   GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
-  Pinned by `../tests/export-allowlist-synth.test.ts`; the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
+  Pinned by `constructs/source-import-construct.test.ts` (importers) and `constructs/cleanup-source-construct.test.ts` (cleanup); the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.
 - `importerFunction` owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
   The Task timeout is 960 s, above it, and the drain wait is 960 s.
@@ -126,7 +132,7 @@ Rules: see the root AGENTS.md.
   `index.handler`; find a function in a template by its construct id or env, not by handler. `CONTROL_RETRY`
   (`constructs/sync-timing.ts`) retries `TRANSIENT_ERROR_NAME` (`../contracts/runtime-constants.ts`), the name the
   acceptance and finalisation handlers give a transient AWS error. Synth tests skip esbuild
-  (`../tests/support/test-app.ts`, `NO_BUNDLING`); `export-allowlist-synth.test.ts` bundles for real.
+  (`../tests/support/test-app.ts`, `NO_BUNDLING`); those 2 tests and `constructs/ingestion-function.test.ts` bundle for real (`../tests/support/bundled-synth.ts`).
 - The output PII list is `OUTPUT_PII_ENTITIES` in `constructs/query-guardrails.ts` (6 types; no `NAME`, `EMAIL`,
   `PHONE` or `USERNAME`, D-125). Content filter strengths are `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH`;
   the version description fingerprints both lists.

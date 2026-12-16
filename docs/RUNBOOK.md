@@ -587,7 +587,7 @@ aws bedrock-agent start-ingestion-job --knowledge-base-id $KB --data-source-id $
   the number of documents. A value of `0` means that the metadata files are missing, and then freshness and
   citations get worse.
 
-Where it lives: the folder is `sample-corpus/`, the files are `sample-corpus//*.metadata.json`, and the test is `ingestion/tests/metadata-size-budget.test.ts`.
+Where it lives: the folder is `sample-corpus/`, the files are `sample-corpus//*.metadata.json`, and the test is `ingestion/core/metadata-size-budget.test.ts`.
 
 ## Replay an index request
 
@@ -937,7 +937,7 @@ The log group keeps records for 1 month. The report has no schedule, export or d
   `GitLabImportHeldBackAlarm` and `ConfluenceImportHeldBackAlarm` fire, and answers carry
   `index.partial: true`. The cause is usually a long URL or title. Fix it at the source. We shorten the
   title or path, or remove that document from the configured scope. The cap is 1 KB and 35 keys per vector, and the importer holds a document back at 921 bytes. That limit always binds before the 35-key limit.
-  The rule is in `AGENTS.md` under "Cannot change in place", and `ingestion/tests/metadata-size-budget.test.ts` tests the margin.
+  The rule is in `AGENTS.md` under "Cannot change in place", and `ingestion/core/metadata-size-budget.test.ts` tests the margin.
 - Dev reset. Some settings of the Knowledge Base and the index can be set only once, and changing them means destroying and recreating the resources.
   Suppose we change the non-filterable keys of the S3 Vectors index
   (or anything else that forces the Knowledge Base to be replaced). The deploy then fails with

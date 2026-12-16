@@ -15,7 +15,9 @@ export default [
   },
   {
     // No AWS SDK or CDK import in core or modules: AWS only in implementations (ingestion: ingestion/aws).
+    // The tests next to that code may import the SDK (its error classes and types).
     files: ['src/core/**/*.ts', 'src/modules/**/*.ts', 'ingestion/core/**/*.ts'],
+    ignores: ['**/*.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: AWS_IMPORT_PATTERNS }],
     },

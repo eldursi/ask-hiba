@@ -14,7 +14,7 @@
     "`identifierKinds` is IDENTIFIER_KINDS in ingestion/core/gitlab-content.ts.",
     "",
     "Tests: tests/document-metadata-contract.test.ts (TypeScript readers) and",
-    "ingestion/tests/document-metadata-contract.test.ts (both writers)."
+    "ingestion/core/document-metadata-contract.test.ts (both writers)."
   ],
 
   "keys": {

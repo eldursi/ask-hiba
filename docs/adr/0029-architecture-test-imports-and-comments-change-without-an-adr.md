@@ -38,6 +38,8 @@ This decision does not apply to test names, `expect` calls, synth contexts or he
 
 We considered amending each owning ADR (ADR-0007, ADR-0008, ADR-0012, ADR-0016, ADR-0018, ADR-0020, ADR-0022, ADR-0025) one by one. We did not choose it because 8 amendments for 1 audit spread 1 decision across 8 files.
 
+Unit tests sit next to the code they test, in `src/`, `ingestion/` and `infra/`. The layering test (`no-aws-in-core.architecture.test.ts`) reads production files only: a test next to `ingestion/core` code may import AWS SDK error classes to build its inputs, while the production code it tests still may not. ESLint applies the same exception.
+
 ## Consequences
 
 - A constant can move to `contracts/` in 1 change, with the test's import line, and no ADR.

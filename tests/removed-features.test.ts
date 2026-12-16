@@ -1,5 +1,6 @@
 // Deleted features stay deleted: re-adding one starts from a new ticket and decision. Each entry
-// scans live code for the feature's identifiers. History (docs, ADRs) is not scanned.
+// scans live code for the feature's identifiers. History (docs, ADRs) is not scanned. Where an entry skips `*.test.ts`,
+// the tests next to the code in `infra/` may name the removed keys to prove them gone.
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { repoPath, walkFiles } from './support/repo.js';
@@ -30,7 +31,7 @@ const REMOVED: { feature: string; roots: string[]; files: RegExp; pattern: RegEx
     // The IP allowlist: a context key nobody reads would let an Owner believe the API is gated.
     feature: 'IP allowlist',
     roots: ['infra', 'src', 'scripts', 'deployment'],
-    files: /\.(ts|mjs|js|json|sh|html)$/,
+    files: /^(?!.*\.test\.ts$).*\.(ts|mjs|js|json|sh|html)$/,
     pattern: /allowedCidrs|ALLOWED_CIDRS|NotIpAddress|aws:SourceIp/,
   },
   {
@@ -45,7 +46,7 @@ const REMOVED: { feature: string; roots: string[]; files: RegExp; pattern: RegEx
     // The Lambda feedback notifier and its daily cap. An EventBridge Pipe sends the thumbs-down email.
     feature: 'feedback notifier Lambda and daily cap',
     roots: ['src', 'infra', 'contracts', 'scripts'],
-    files: /\.(ts|mjs|js|json|sh)$/,
+    files: /^(?!.*\.test\.ts$).*\.(ts|mjs|js|json|sh)$/,
     pattern: /FeedbackNotifyFn|NotifyCap|notify-cap|NOTIFY_CAP|FEEDBACK_NOTIFY_DAILY_MAX|SnsOpsNotifier|notifyThumbsDown|@aws-sdk\/client-sns|MAX_ATTEMPTS_FOR_AUDIT_AND_NOTIFY/,
   },
 ];

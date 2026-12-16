@@ -130,7 +130,7 @@ functions run the pinned SDK version and not the runtime's. The setting is `bund
 | `@vitest/coverage-v8` | `5.1.2` (exact) | 5.1.2 | Coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
 | `eslint` | `^10.16.0` | 10.16.0 | Flat-config lint |
 | `typescript-eslint` | `^8.74.0` | 8.74.0 | TS parser + plugin for the flat config |
-| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `tests/export-allowlist-synth.test.ts`; owner approval, D-256). Version 1, not 2: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
+| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `infra/constructs/source-import-construct.test.ts`; owner approval, D-256). Version 1, not 2: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
 | `@types/node` | `^24.19.4` | 24.19.4 | Matches the Node 24 Lambda runtime. `types: ["node"]` in `tsconfig.json` (node:net, node:fs, node:url, node:path are used in infra) |
 
 ---

@@ -5,7 +5,7 @@
 // IndexSource's only own write is RecordIndexJob: `indexJobId` on its own record, on the same condition.
 // A request that was sent keeps ownership for IndexSource.
 // The commit decision (COMPLETE job, 0 failed documents, complete import) is tested in
-// ingestion/tests/finalise-index.test.ts; here the assertions read the synthesized state graph.
+// ingestion/handlers/finalise-index.test.ts; here the assertions read the synthesized state graph.
 import { describe, it, expect } from 'vitest';
 import { synthIngestion } from '../support/synth.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };

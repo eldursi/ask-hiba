@@ -558,9 +558,9 @@ Where it lives:
 | D3.2 | `ingestion/core/scope-run.ts`; `addImporterLogAlarms` in `ingestion-function.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
 | D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
-| D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
+| D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run.batches.test.ts`, `scope-worker.test.ts` |
 | D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |
-| D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`; [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
+| D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-client.label-phases.test.ts`; [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
 | D3.8 | `parseState` and `StateCorruptError` in `ingestion/core/state.ts`; `scope-run.test.ts` ("a bad file is StateCorruptError, and nothing is written") |
 | D3.9 | `ConfluenceScopeAdapter.read`; `ConfluenceHttpSource.readPage` |
 | D3.10 | `ingestion/handlers/run-import.ts`; D-267 |
@@ -607,8 +607,8 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | D4.1 | No size cap; `plan.test.ts` ("a body of 2 MB is written") |
-| D4.2 | `gitlab-client.ts`; `ingestion/core/plan.ts`, rule 7; `plan.test.ts`, `scope-run-batches.test.ts` |
-| D4.3 | `GitLabHttpSource.readFile` in `gitlab-client.ts`; `scope-run.ts`; `plan.test.ts`, `scope-run-batches.test.ts` ("unread documents and the cursor") |
+| D4.2 | `gitlab-client.ts`; `ingestion/core/plan.ts`, rule 7; `plan.test.ts`, `scope-run.batches.test.ts` |
+| D4.3 | `GitLabHttpSource.readFile` in `gitlab-client.ts`; `scope-run.ts`; `plan.test.ts`, `scope-run.batches.test.ts` ("unread documents and the cursor") |
 | D4.4 | `heldBack` in `ingestion/core/state.ts`; `retryHeldBack` in `ingestion/core/plan.ts` (D-276) |
 
 ### D5. Write (S3 objects, metadata files)
@@ -647,7 +647,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | D5.1 | D-25 (the cap); `checkBudget` in `ingestion/core/metadata.ts`; `plan.test.ts`, `metadata-size-budget.test.ts` |
-| D5.2 | `ingestion/core/scope-run.ts`; `scope-run.test.ts` (the recovery tests), `scope-run-batches.test.ts` ("recovery after a crash") |
+| D5.2 | `ingestion/core/scope-run.ts`; `scope-run.test.ts` (the recovery tests), `scope-run.batches.test.ts` ("recovery after a crash") |
 | The write order | ADR-0026; `ingestion/core/plan.ts` |
 
 ### D6. Index request and ingestion job
@@ -1312,7 +1312,7 @@ Where it lives:
 | P7 | `AGENTS.md`, "Cannot change in place"; D-22 |
 | P8 | the header comment of `.gitlab-ci.yml` |
 | P9 | `.pnpm-setup` in `.gitlab-ci.yml`; `tests/toolchain-pnpm.test.ts` |
-| P10 | `assertEuModelArn` in `infra/config.ts`; `tests/architecture/region.architecture.test.ts`, `model-region-check.test.ts` |
+| P10 | `assertEuModelArn` in `infra/config.ts`; `tests/architecture/region.architecture.test.ts`, `infra/model-region-check.test.ts` |
 | P11 | `infra/constructs/invocation-logging-construct.ts` |
 
 ## Cost
@@ -1377,7 +1377,7 @@ Where it lives:
 |---|---|
 | C1 | `COST_TAG_FILTER` in `infra/config.ts`; `costFilters` in `cost-control-construct.ts`; `pre_deploy_checks`, check 8, in `deploy-dev.sh` |
 | C2 | `MonthlyBudget` and `SpendStopSetAlarm` in `cost-control-construct.ts`; the [runbook](../RUNBOOK.md#spend-stop-blocks-all-query-spend), the Spend stop section |
-| C3 | `identifyBudgetMessage` and `handleBudgetEvent` in `infra/lambdas/budget-watcher/index.ts`; `logEventAlarm` `BudgetWatcherUnrecognised` in `cost-control-construct.ts`; `tests/budget-watcher.test.ts` |
+| C3 | `identifyBudgetMessage` and `handleBudgetEvent` in `infra/lambdas/budget-watcher/index.ts`; `logEventAlarm` `BudgetWatcherUnrecognised` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.test.ts` |
 | C4 | ADR-0007; the header comment of `cost-control-construct.ts` |
 | C6 | `BedrockThrottlesAlarm` in `observability-construct.ts` |
 | C7 | `BudgetWatcherErrorsAlarm` in `cost-control-construct.ts` |
@@ -1475,7 +1475,7 @@ Where it lives:
 | S6 | `handleFeedback` in `src/modules/serving/feedback-handler.ts`; D-226 (Evaluation set cases); D-270 (the email, accepted risk) |
 | S7 | `ingestion/core/scope-worker.ts` |
 | S8 | [D-238](../decision-log.md) (data-flow inventory) |
-| S9 | `BudgetAlarmTopic` policy in `cost-control-construct.ts`; `identifyBudgetNotification` in `infra/lambdas/budget-watcher/index.ts`; `tests/budget-watcher.test.ts`, `tests/architecture/cost-controls.architecture.test.ts` |
+| S9 | `BudgetAlarmTopic` policy in `cost-control-construct.ts`; `identifyBudgetNotification` in `infra/lambdas/budget-watcher/index.ts`; `infra/lambdas/budget-watcher/index.test.ts`, `tests/architecture/cost-controls.architecture.test.ts` |
 | S10 | `src/modules/serving/session-binding.ts` |
 
 ## Operations

@@ -4,7 +4,7 @@
 // `more`, `retry` (Retry-After), `complete` or `failed` (`contracts/sync-protocol.contract.json` `worker`).
 // The child never fails on a worker error: an error or an unknown answer returns `unsafe`, because that
 // call may have left a torn write; the parent then drains before it releases ownership. A refused call
-// (reserved concurrency) never ran, so only it is retried. Tests: tests/import-batch-steps.test.ts.
+// (reserved concurrency) never ran, so only it is retried. Tests: infra/constructs/import-batch-steps.test.ts.
 import { Choice, Condition, type IChainable, Succeed, Wait, WaitTime } from 'aws-cdk-lib/aws-stepfunctions';
 import type { Construct } from 'constructs';
 import syncProtocol from '../../contracts/sync-protocol.contract.json' with { type: 'json' };

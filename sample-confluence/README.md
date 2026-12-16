@@ -16,7 +16,7 @@ Confluence site, so they test our import and Bedrock's parsing, not Confluence's
 
 ## Tests
 
-`ingestion/tests/metadata-size-budget.test.ts` checks that every metadata file in `corpus/` fits the metadata budget.
+`ingestion/core/metadata-size-budget.test.ts` checks that every metadata file in `corpus/` fits the metadata budget.
 `tests/evaluation-set-corpus.test.ts` checks the Confluence cases in `eval/evaluation_set.json` (ids `c1` to
 `c13`, `r3`) against these pages.
 
