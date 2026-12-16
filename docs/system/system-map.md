@@ -8,6 +8,8 @@ sources, or it is an honest refusal. It runs serverless on AWS in `eu-west-1`.
 
 Paths in backticks are repo-relative code paths. Pages under `docs/` are links.
 
+The [isometric repository map](repo-map.html) shows the question and sync paths as a rotatable map with embedded code citations. Its traffic illustrates direction, not live activity. The page states the source revision it describes and opens offline in a browser.
+
 ## Read this first: access and status
 
 **The API has no authentication by default.** The API has 2 protection modes, and the default mode is an owner-accepted

@@ -16,6 +16,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 
 | Topic | Rule today | Entry |
 |---|---|---|
+| Visual guides | The offline isometric repository map embeds code citations for the question and sync paths. The overview illustrations explain document updates, retrieval and grounding. | [D-319](#d-319) |
 | Region | All stacks deploy to eu-west-1. Model calls use `eu.` inference profiles; the query role can call foundation models in 6 EU Regions, and the deploy check refuses any other model destination. | [D-45](#d-45), [D-164](#d-164), [D-204](#d-204) |
 | Models | Model ARNs are CDK context, never code. CDK creates the tagged application inference profile copy. Haiku 4.5 answers and judges; no model comparison now. | [D-45](#d-45), [D-107](#d-107), [D-288](#d-288) |
 | Answer path | 1 path: Converse generation with hybrid search on S3 Vectors, the only retriever. With `rerankerModelArn`: 100 candidates, Rerank, top 20 to the model, each with its page edit date. Each passage in the prompt sits inside a random boundary per request. No semantic mode, no `RetrieveAndGenerate` rollback, no `degraded` field. | [D-180](#d-180), [D-203](#d-203), [D-235](#d-235), [D-289](#d-289), [D-303](#d-303) |
@@ -3219,3 +3220,11 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** The live Evaluation treats an unreadable body, invalid JSON or missing or invalid answer fields as inconclusive, including HTTP 200. The body must have a string `answer`, boolean `refused` and `citations` array whose entries have string `sourceUri` fields. An unusable body records only the case id and HTTP status, contributes no quality score and makes the run exit 2 without an overall rate.
 - **Sampling.** The drafting script returns immediately for 0 requested pairs. Otherwise it samples distinct numeric pair indexes and converts only those indexes into page pairs. The pair count is capped at the available distinct pairs, and the seed makes the selection repeatable.
 - **Reason.** A response that cannot be read or scored supplies no evidence about answer quality. Building every possible page pair uses quadratic memory even when the owner requests only a few pairs. The regression tests run 10,000 pages with 0 and 5 pairs in separate processes with a 128 MiB heap limit.
+
+
+<a id="d-319"></a>
+### D-319 Code-cited repository map and overview illustrations
+
+- **Decision.** `docs/system/repo-map.html` is a self-contained offline map of the question and sync paths. It embeds the source branch, revision, responsibilities, payloads and code excerpts. Numbered buildings and connections resolve to the source register. Static wiring has no traffic pulses; animation illustrates direction rather than measured activity. The page supports camera rotation, path filters and reduced motion. `assets/rag-system-overview-illustrations/` holds 3 English-annotated scenes for document updates, retrieval with citations and grounding. The README links both guides; the system map links the isometric view.
+- **Reason.** Readers can inspect a connection and its source without network access. The illustrations introduce concepts, while the map preserves exact code evidence. These guides add views alongside the existing explorer and system map. The map describes its pinned source revision; it does not claim to reflect a live deployment.
+- **Validation.** `pnpm run check` passes with 2,317 tests passed and 19 skipped, including CDK synth. The map's 61 embedded excerpts match their pinned source revision. Layout checks cover 216 combinations of angle, path filter and viewport size; browser inspection covers 90°, 180°, 270°, 45° and 135°, paused traffic and 3 citation selections.

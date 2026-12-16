@@ -7061,5 +7061,54 @@
     "key": [
       "dependency-audit job"
     ]
+  },
+  {
+    "path": "assets/",
+    "type": "folder",
+    "summary": "Illustrations used by the repository documentation.",
+    "details": "The overview gallery explains document updates, retrieval with citations and grounding. These files are static images, not runtime resources.",
+    "key": []
+  },
+  {
+    "path": "assets/rag-system-overview-illustrations/",
+    "type": "folder",
+    "summary": "Hand-drawn English-annotated illustrations of the system overview.",
+    "details": "The gallery README explains each scene and its limits. The 3 PNG files show the Xiaohei character updating documents, retrieving passages and checking grounding.",
+    "key": []
+  },
+  {
+    "path": "assets/rag-system-overview-illustrations/README.md",
+    "type": "file",
+    "summary": "Explains the 3 overview illustrations and links to the system maps.",
+    "details": "The gallery states when removed passages leave the index and explains that grounding does not guarantee correctness. It embeds each PNG with descriptive alternative text.",
+    "key": []
+  },
+  {
+    "path": "assets/rag-system-overview-illustrations/01-keep-corpus-current.png",
+    "type": "file",
+    "summary": "Illustrates changed-page updates and deleted-page removal from the Corpus.",
+    "details": "Xiaohei replaces a page in a binder and removes an obsolete page. The gallery explains that index removal follows a completed Ingestion job.",
+    "key": []
+  },
+  {
+    "path": "assets/rag-system-overview-illustrations/02-retrieve-and-cite.png",
+    "type": "file",
+    "summary": "Illustrates retrieval of relevant passages and an Answer with citations.",
+    "details": "Xiaohei retrieves numbered cards from a drawer labelled Index and uses them for an answer. This is a conceptual illustration, not an infrastructure diagram.",
+    "key": []
+  },
+  {
+    "path": "assets/rag-system-overview-illustrations/03-grounding-check.png",
+    "type": "file",
+    "summary": "Illustrates checking a Draft against the Question and Sources.",
+    "details": "Xiaohei compares the 3 inputs through a magnifying glass. The output is an Answer or Refusal; the gallery explains the limits of grounding.",
+    "key": []
+  },
+  {
+    "path": "docs/system/repo-map.html",
+    "type": "file",
+    "summary": "An offline rotatable isometric map of the question and sync paths with embedded code citations.",
+    "details": "Buildings represent cited components and edges identify request or write payloads. Select a numbered label to inspect its pinned source excerpt. Rotation preserves grid positions, static wiring has no pulses, and traffic animation illustrates direction rather than live measurements. The page shows its source branch and revision and supports path filters and reduced motion.",
+    "key": []
   }
 ]
