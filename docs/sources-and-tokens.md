@@ -140,7 +140,7 @@ GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagInge
   --query "StackResources[?contains(LogicalResourceId,'GitlabToken')].PhysicalResourceId" --output text)
 
 umask 077                                  # the file below is readable only by you
-printf 'GitLab credential (input hidden): ' >&2
+printf 'GitLab token (input hidden): ' >&2
 stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 (set -o noclobber; printf '{"token":"%s"}' "$TOKEN" > gl.json ) && unset TOKEN && \
   aws secretsmanager put-secret-value --region eu-west-1 --secret-id "$GITLAB_SECRET" --secret-string file://gl.json && \
@@ -149,7 +149,7 @@ rm -P gl.json                              # macOS; use `shred -u` on Linux and 
 CONF_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
   --query "StackResources[?contains(LogicalResourceId,'ConfluenceToken')].PhysicalResourceId" --output text)
 
-printf 'Confluence credential (input hidden): ' >&2
+printf 'Confluence token (input hidden): ' >&2
 stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 (set -o noclobber; printf '{"email":"svc@you.co","token":"%s"}' "$TOKEN" > cf.json ) && unset TOKEN && \
   aws secretsmanager put-secret-value --region eu-west-1 --secret-id "$CONF_SECRET" --secret-string file://cf.json && \

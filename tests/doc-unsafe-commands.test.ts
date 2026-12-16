@@ -129,9 +129,12 @@ describe('no package script offers a destructive CDK command without an explicit
 describe('every file the secrets procedure writes a token into is git-ignored', () => {
   const doc = readDoc('docs/sources-and-tokens.md');
 
-  /** Files the doc redirects a token-bearing printf into (`printf '{"token":…}' > gl.json`). */
+  /**
+   * Files the doc redirects a token-bearing printf into (`printf '{"token":…}' > gl.json`).
+   * A redirect to a file descriptor (`>&2`, a prompt on stderr) writes no file, so it is not a match.
+   */
   function tokenFilesWrittenByTheDoc(): string[] {
-    const names = [...doc.matchAll(/printf\s+'[^']*token[^']*'[^>]*>\s*(\S+)/g)].map((m) => m[1]!);
+    const names = [...doc.matchAll(/printf\s+'[^']*token[^']*'[^>]*>\s*(?!&)(\S+)/g)].map((m) => m[1]!);
     expect(names.length, 'no token-bearing redirect found - sources-and-tokens.md changed shape').toBeGreaterThan(0);
     return [...new Set(names)];
   }
