@@ -1,29 +1,33 @@
 # HIBA
 
-HIBA is short for Home of Intelligent Business Answers.
+HIBA is short for Home of Intelligent Business Answers. It answers employees' questions from the GitLab Markdown and Confluence pages that we import, and it runs on AWS in `eu-west-1`.
 
-Internal, org-wide question answering over the GitLab Markdown and Confluence pages configured for import, on AWS
-`eu-west-1`. Users ask in Backstage, which has a chat widget and a backend plugin, and the system returns a grounded answer with citations, or a refusal. A follow-up question continues the same conversation. The answer comes from a hybrid (vector plus keyword) search on the S3 Vectors index that a Bedrock Knowledge Base fills, and a Bedrock `Converse` call with an `eu.` Claude profile and a guardrail writes it. A twice-daily sync imports changed Markdown and page text, and a large first sync resumes across runs. An org-wide daily question cap limits cost, a monthly budget sets the Spend stop, and `OpsAlerts` alarms report cost and failure. Interfaces and their AWS implementations, the infrastructure (AWS CDK) and ingestion are all TypeScript.
+An employee asks a question in the Backstage chat, and HIBA answers with citations back to the source pages. A follow-up question continues the same conversation. When the imported pages cannot support an answer, HIBA refuses to answer.
 
-> **API access.** The API has no authentication by default, which is mode `none`. The owner accepted this risk.
-> What it means, and the `secret-header` option, are in the
-> [system map, "Read this first"](docs/system/system-map.md#read-this-first-access-and-status). The decisions are ADR-0019 and ADR-0020.
+To find the passages for an answer, HIBA searches an Amazon S3 Vectors index by meaning and by keyword at the same time, which we call hybrid search. A Bedrock Knowledge Base fills that index from the imported pages. Then a Claude model on Amazon Bedrock writes the answer from those passages, and a guardrail checks that the answer stays with its sources.
 
-> **Dev-only MCP route.** The company MCP gateway does not exist yet. A dev test gateway lets Claude Code, Cursor or Kiro ask HIBA.
-> It has no sign-in. See [`docs/connect-ai-coding-tool.md`](docs/connect-ai-coding-tool.md).
+We import the pages that changed twice a day, and a large first import continues across runs until it is complete. Additionally, an organisation-wide daily question cap and a monthly budget limit the cost, and alarms notify the owner about cost and failures. All the code is TypeScript: the query Lambda, the importers and the infrastructure in AWS CDK.
+
+## Who can call HIBA
+
+The query API has no sign-in by default, so anyone who has its URL can ask questions and read the answers. The owner has accepted this risk. The [system map](docs/system/system-map.md#read-this-first-access-and-status) explains the risk and the option to require a shared secret header.
+
+In dev, a test gateway also lets AI coding tools such as Claude Code, Cursor and Kiro ask HIBA. That gateway has no sign-in either, and the company gateway does not exist yet. [Use HIBA from an AI coding tool](docs/connect-ai-coding-tool.md) explains how to connect a tool.
 
 ## Start here
 
-New to the repository? Read these 4 in order. None of them needs AWS access.
+This section gives every new reader the same 4 pages to read first. Read them in this order; none of them needs AWS access.
 
-1. Read the [system map](docs/system/system-map.md): the parts, where they run, the status and the open risks.
+1. **[System map](docs/system/system-map.md).** Start with the system map, because it shows the parts of HIBA, where each part runs, what works today and what is still to prove.
 2. **[Repo explorer](docs/system/repo-explorer.html).** Then open the repo explorer, which plays a question, a sync and an alarm step by step and explains every file in the repository. Its Code path map tab shows the same paths as a picture that you can rotate, with the code behind each part.
 
     Open the explorer through the docs site, so that every link on it works: run `zensical serve` and choose "Repo explorer" in the site menu. When you open the file straight from your clone instead, its links open the Markdown source of the written pages.
-3. Follow 1 question through the code in the [code tour](docs/system/code-tour.md). It also holds a worked example that follows a sample document and a sample question end to end.
-4. Keep the [glossary](GLOSSARY.md) open as the reference for names, such as Spend stop and Last complete sync.
+3. **[Code tour](docs/system/code-tour.md).** After that, follow 1 question through the code, from the chat to the answer. The tour ends with a worked example that follows a sample document and a sample question from start to end.
+4. **[Glossary](GLOSSARY.md).** Keep the glossary open while you read, because every page uses its names, such as Spend stop and Last complete sync.
 
-The reading path for your role (employee, content owner, owner, developer, deployer) is in the [docs home](docs/index.md). To run anything, start with `./scripts/toolchain-check.sh` and see [Developer setup](#developer-setup). The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show document updates, retrieval with citations and grounding.
+After these 4 pages, the [docs home](docs/index.md) gives the reading path for each role: employee, content owner, owner, developer and deployer. To run the code, start with `./scripts/toolchain-check.sh` and then follow [Developer setup](#developer-setup).
+
+The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 
 ## Repository layout
 
