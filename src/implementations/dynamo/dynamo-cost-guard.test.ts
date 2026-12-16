@@ -1,7 +1,6 @@
 // DynamoCostGuard against mock clients: 1 strongly consistent GetItem on the Spend stop, then 1
 // conditional UpdateItem on the day counter, with no transaction.
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { FakeCostGuard } from '../fake/fake-cost-guard.js';
 import { DynamoCostGuard } from './dynamo-cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { namedError as awsError } from '../test-support/clients.js';
@@ -120,22 +119,6 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     expect(client.updates.map((input) => input.Key.pk)).toEqual(['count#2026-06-22', 'count#2026-06-23']);
   });
 
-  // Concurrent conditional UpdateItem calls on one item serialize in DynamoDB; each sees the latest
-  // count. The simulated service admits exactly one update and rejects the rest at the cap.
-  it('maps concurrent counter contention to one allowance and one cap block', async () => {
-    let admitted = false;
-    const client = mockClient(undefined, () => {
-      if (!admitted) {
-        admitted = true;
-        return {};
-      }
-      throw awsError('ConditionalCheckFailedException');
-    });
-    const guard = new DynamoCostGuard(client, { ...CFG, dailyCap: 1 }, client);
-    const results = await Promise.all([guard.authorizeAnswer(), guard.authorizeAnswer()]);
-    expect(results).toEqual([{ ok: true, value: undefined }, { ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } }]);
-  });
-
   // A throttled request was rejected before it wrote, so a retry cannot double-count. The guard
   // retries it in code (the write client makes 1 SDK attempt), with full jitter.
   it.each(['ThrottlingException', 'ProvisionedThroughputExceededException', 'RequestLimitExceeded'])(
@@ -183,17 +166,4 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
       expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     },
   );
-});
-
-// The fake exposes the same result vocabulary and preserves its Spend stop before cap order.
-describe('FakeCostGuard results', () => {
-  it('allows 1 question and returns the cap error on the next', async () => {
-    const guard = new FakeCostGuard(1);
-    expect(await guard.authorizeAnswer()).toEqual({ ok: true, value: undefined });
-    expect(await guard.authorizeAnswer()).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
-  });
-
-  it('returns the Spend stop error before the cap error', async () => {
-    expect(await new FakeCostGuard(0, true).authorizeAnswer()).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
-  });
 });

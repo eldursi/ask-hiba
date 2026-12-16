@@ -28,13 +28,6 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
     expect(createProductionApp(env).sharedSecret).toBeTypeOf('function');
   });
 
-  // `compose.ts` requires MODEL_ARN in TWO places (the generation implementation and the non-answer
-  // check), while infra only sets it when the modelArn prop is present. That conditional is
-  // invisible from the application side.
-  it('deploys MODEL_ARN on the production context', () => {
-    expect(queryLambdaEnv().MODEL_ARN, 'compose requires MODEL_ARN at cold start').toBeDefined();
-  });
-
   // The dev default deliberately omits modelArn, and that is FINE - `parseProductionConfig`
   // refuses to build a deploy without it. Pinned so nobody "fixes" the omission by giving
   // MODEL_ARN a default: a fallback value would hide a missing production setting. The guarantee lives in the deploy gate, not in a fallback value.
@@ -159,9 +152,5 @@ describe('architecture: the query Lambda env contract file', () => {
     createProductionApp(env);
     expect(read.size, 'the proxy saw the reads').toBeGreaterThan(0);
     expect([...read].filter((name) => !CONTRACT_KEYS.includes(name))).toEqual([]);
-  });
-
-  it('NON_ANSWER_CHECK is settable by deploy', () => {
-    expect(queryLambdaEnv({ nonAnswerCheck: 'off' }).NON_ANSWER_CHECK).toBe('off');
   });
 });

@@ -62,12 +62,7 @@ describe('ConverseGeneration: the request', () => {
     expect(prompt).toContain('[3]\nGamma text');
     expect(converse[0]!.input.messages![0]!.content![1]).toEqual({ guardContent: { text: { text: 'what is alpha?' } } });
     expect(converse[0]!.input.system![0]!.text).toMatch(/square brackets/);
-  });
-
-  it('sends no Rerank call when the reranker is off', async () => {
-    const { generation, of } = implementation('Alpha. [1]');
-    await generation.generate({ text: 'q' }, []);
-    expect(of(RerankCommand)).toHaveLength(0);
+    expect(of(RerankCommand)).toHaveLength(0); // the reranker is off
   });
 
   it('reranks with the configured reranker and numbers the Evidence in reranked order', async () => {
@@ -162,10 +157,6 @@ describe('ConverseGeneration: the request', () => {
     const [x, y] = [await boundaryOf(), await boundaryOf()];
     expect(x).not.toBe(y);
     expect(x.length).toBeGreaterThanOrEqual(16);
-  });
-
-  it('still parses citation markers from an answer to the wrapped prompt', () => {
-    expect(parseCitationMarkers('Alpha. [1] Beta. [2]', 2).kind).toBe('cited');
   });
 
   it('a Rerank with no results is a backend failure, not a silent fallback', async () => {

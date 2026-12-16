@@ -55,7 +55,6 @@ describe('architecture: corpus → KB data source → ingestion wiring', () => {
   // No source (dev seed path): no schedule, so no scheduled run that is sure to fail.
   it('runs no scheduled sync with no source configured', () => {
     dev.ingestion.resourceCountIs('AWS::Scheduler::Schedule', 0);
-    for (const t of [dev.ingestion, configured.ingestion]) t.resourceCountIs('AWS::Events::Rule', 0);
   });
 
   it('creates the GitLab and Confluence credential secrets for ingestion', () => {

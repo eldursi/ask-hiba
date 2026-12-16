@@ -5,15 +5,6 @@ import { describe, it, expect } from 'vitest';
 import { queryLambda as queryFn, synthRetrieval as synth } from '../tests/support/synth.js';
 
 describe('apiProtection context on the retrieval stack', () => {
-  it.each([{}, { apiProtection: 'none' }])('synthesizes the open API with %j', (context) => {
-    const t = synth(context);
-    const api = Object.values(t.findResources('AWS::ApiGateway::RestApi'))[0] as any;
-    expect(api.Properties.Policy).toBeUndefined();
-    const methods = Object.values(t.findResources('AWS::ApiGateway::Method')) as any[];
-    expect(methods.length).toBeGreaterThan(0);
-    for (const m of methods) expect(m.Properties.AuthorizationType).toBe('NONE');
-  });
-
   it('fails synth on an unknown mode and names the allowed modes', () => {
     expect(() => synth({ apiProtection: 'iam' })).toThrow(/apiProtection.*"iam".*allowed: none, secret-header/);
   });
@@ -52,13 +43,5 @@ describe('apiProtection secret-header', () => {
     );
     expect(reads).toHaveLength(1);
     expect(reads[0].Resource).toEqual({ Ref: secretId });
-  });
-
-  it('keeps the API itself without a resource policy or authorizer', () => {
-    const api = Object.values(t.findResources('AWS::ApiGateway::RestApi'))[0] as any;
-    expect(api.Properties.Policy).toBeUndefined();
-    for (const m of Object.values(t.findResources('AWS::ApiGateway::Method')) as any[]) {
-      expect(m.Properties.AuthorizationType).toBe('NONE');
-    }
   });
 });

@@ -198,7 +198,6 @@ describe('POST /query', () => {
 
     const res = await post(host, '/query', { text: QUESTION }, {
       'x-test-principal': `user:${USER_REF}`,
-      'x-idempotency-key': 'key-1',
       origin: 'https://backstage.example.com',
       cookie: 'session=abc',
       authorization: 'Bearer backstage-token',
@@ -212,7 +211,6 @@ describe('POST /query', () => {
     expect(call.path).toBe('/prod/query');
     expect(JSON.parse(call.body)).toEqual({ text: QUESTION });
     expect(call.headers['content-type']).toBe('application/json');
-    expect(call.headers['x-idempotency-key']).toBeUndefined(); // an old caller's header is not forwarded
     expect(call.headers['x-rag-user']).toBe(USER_HASH);
     expect(call.headers['x-rag-user']).toMatch(/^[0-9a-f]{64}$/);
     expect(call.headers.origin).toBeUndefined();
@@ -256,7 +254,6 @@ describe('POST /feedback', () => {
 
     const res = await post(host, '/feedback', feedback, {
       'x-test-principal': `user:${USER_REF}`,
-      'x-idempotency-key': 'key-1',
       origin: 'https://backstage.example.com',
       cookie: 'session=abc',
       authorization: 'Bearer backstage-token',
@@ -268,7 +265,6 @@ describe('POST /feedback', () => {
     expect(call.path).toBe('/prod/feedback');
     expect(JSON.parse(call.body)).toEqual(feedback);
     expect(call.headers['x-rag-user']).toBe(USER_HASH);
-    expect(call.headers['x-idempotency-key']).toBeUndefined();
     expect(call.headers.origin).toBeUndefined();
     expect(call.headers.cookie).toBeUndefined();
     expect(call.headers.authorization).toBeUndefined();
@@ -305,11 +301,6 @@ describe('credentials', () => {
 describe('API errors pass through unchanged', () => {
   // Odd spacing on purpose: the body must arrive byte-equal, not re-serialised.
   const cases = [
-    {
-      name: '429 cost/over-cap',
-      status: 429,
-      body: '{"error":"The daily question limit is reached. Try again tomorrow.",  "kind":"cost/over-cap"}',
-    },
     {
       name: '429 cost/spend-stop with index',
       status: 429,

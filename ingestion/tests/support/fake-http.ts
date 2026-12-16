@@ -3,6 +3,7 @@
 // a reset socket is `TypeError('fetch failed')` with `cause.code` `UND_ERR_SOCKET`, a body cut mid-read is
 // `TypeError('terminated')` with the same code, and `AbortSignal.timeout` aborts with a `TimeoutError`
 // DOMException.
+import { vi } from 'vitest';
 import { HttpError, RetryPolicy } from '../../core/retry.js';
 
 /** A JSON reply as `fetch` returns it. */
@@ -45,16 +46,39 @@ export function timeoutError(): DOMException {
   return new DOMException('The operation was aborted due to timeout', 'TimeoutError');
 }
 
-/** A `sleep` that records each wait instead of waiting. */
-export class SleepRecorder {
-  readonly waits: number[] = [];
-  readonly sleep = async (seconds: number): Promise<void> => {
-    this.waits.push(seconds);
-  };
+/**
+ * A retry policy for a test. It sets `Math.random` to 0 (restore with `vi.restoreAllMocks`), so a backoff wait is 0 s and
+ * a test does not sleep; a `Retry-After` is still slept, so a test that sends one uses `fakeWaits`.
+ */
+export function noWaitRetry(): RetryPolicy {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  return new RetryPolicy({ sleepBudget: () => 100 });
 }
 
-export function noWaitRetry(sleep: SleepRecorder = new SleepRecorder(), jitter = 0): RetryPolicy {
-  return new RetryPolicy({ sleep: sleep.sleep, jitter: () => jitter });
+/** A retry policy that hands every `Retry-After` to Step Functions (`WaitRequired`) and never sleeps one. */
+export function noSleepRetry(): RetryPolicy {
+  vi.spyOn(Math, 'random').mockReturnValue(0);
+  return new RetryPolicy({ sleepBudget: () => 0 });
+}
+
+/** Fake timers. `waits` collects the seconds of every wait the code under test starts; `settled` runs those waits. */
+export function fakeWaits(): { waits: number[] } {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'performance'] });
+  const waits: number[] = [];
+  const timer = globalThis.setTimeout;
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+    waits.push((ms ?? 0) / 1000);
+    return timer(fn, ms);
+  }) as typeof setTimeout);
+  return { waits };
+}
+
+/** Run the fake timers until `promise` settles, then return it. */
+export async function settled<T>(promise: Promise<T>): Promise<T> {
+  let done = false;
+  promise.then(() => { done = true; }, () => { done = true; });
+  while (!done) await vi.advanceTimersToNextTimerAsync();
+  return promise;
 }
 
 /** A `fetch` that answers from `route`; it records every URL and its init. */

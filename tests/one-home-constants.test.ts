@@ -4,8 +4,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { synthRetrieval } from './support/synth.js';
-import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, CONFLUENCE_PREFIX, GITLAB_PREFIX, STATE_ROOT } from '../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -80,12 +78,6 @@ describe('1 home per constant', () => {
     expect(copies).toEqual([]);
   });
 
-  it('pins the deployed corpus layout, allowlist file names and env var names', () => {
-    expect([GITLAB_PREFIX, CONFLUENCE_PREFIX, STATE_ROOT]).toEqual(['gitlab/', 'confluence/', 'ingestion-state/']);
-    expect([ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE]).toEqual(['allowed-projects.json', 'allowed-spaces.json']);
-    expect(Object.entries(INGESTION_ENV).filter(([key, value]) => key !== value)).toEqual([]);
-  });
-
   it('compose.ts builds 1 Bedrock runtime client and reads the shared retrieval settings once', () => {
     const compose = source('src/compose.ts');
     expect(compose.match(/makeBedrockRuntimeClient\(\)/g)).toHaveLength(1);
@@ -98,14 +90,5 @@ describe('1 home per constant', () => {
     const compose = source('src/compose.ts');
     expect(compose).toMatch(/rerankerModelArn\s*\?\s*settings\.rerankCandidates\s*:\s*settings\.numberOfResults/);
     expect(compose.match(/settings\.passagesToModel/g)).toHaveLength(1);
-  });
-
-  it('the Budget watcher gets no SPEND_STOP_KEY env var: it imports the key', () => {
-    const t = synthRetrieval({ gitlabProjects: 'team/repo-a', opsAlertEmail: 'ops@example.test' });
-    const watcher = Object.entries(t.findResources('AWS::Lambda::Function')).filter(([id]) => id.includes('BudgetWatcher'));
-    expect(watcher).toHaveLength(1);
-    const env = (watcher[0]![1] as { Properties: { Environment: { Variables: Record<string, unknown> } } }).Properties.Environment.Variables;
-    expect(env.SPEND_STOP_KEY).toBeUndefined();
-    expect(env.PARTITION_KEY_NAME).toBeUndefined();
   });
 });

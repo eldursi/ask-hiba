@@ -2,26 +2,22 @@
 //
 // Transient: HTTP 429 or 5xx, a timeout (`AbortSignal.timeout` raises a `TimeoutError`), or a broken
 // connection (`fetch` raises `TypeError` with a `cause.code` such as `ECONNRESET` or `UND_ERR_SOCKET`).
-// A call is tried at most 4 times. Between attempts it waits `Retry-After` (seconds or an HTTP date)
-// when the server sends one, otherwise full-jitter exponential backoff from 1 s, capped at 20 s per wait.
-// Outside a worker call, a `Retry-After` wait is capped at 60 s, 1 policy serves 1 run, and its waits never
-// add up to more than 180 s: a call whose next wait would pass that budget fails at once. A call that still
-// fails throws its last error; the caller decides what that means (a listing marks the project or space
+// A call is tried at most 4 times. When the server sends `Retry-After` (seconds or an HTTP date), the call
+// sleeps it if it fits `sleepBudget`, the seconds this Lambda call can still sleep, and otherwise throws
+// `WaitRequired`: the worker saves its progress and Step Functions waits. A `Retry-After` wait does not
+// count against the run budget below. Without `Retry-After` the wait is full-jitter exponential backoff
+// from 1 s, capped at 20 s per wait. 1 policy serves 1 run, and its backoff waits never add up to more
+// than 180 s: a call whose next backoff wait would pass that budget fails at once. A call that still fails
+// throws its last error; the caller decides what that means (a listing marks the project or space
 // unreadable, a document is unread).
 //
 // Rate limit: given `callsPerMinute`, the policy starts requests (each attempt) at most that often. It
 // decides when to send, never whether to stop. It also counts requests and HTTP 429 answers for the
 // `RAG_INGEST_SCOPE_DONE` line.
-//
-// In a worker call (`sleepBudget` set), a `Retry-After` is not capped and does not count against the 180 s
-// budget: the call sleeps it when it fits the time left, otherwise it throws `WaitRequired`, saves its
-// progress and Step Functions waits.
-
 
 const ATTEMPTS = 4;
 const BASE_WAIT_SECONDS = 1;
 const MAX_WAIT_SECONDS = 20;
-const MAX_RETRY_AFTER_SECONDS = 60;
 const RUN_BUDGET_SECONDS = 180;
 
 /** The `cause.code` values of a `fetch` failure that a retry can cure: a reset or broken connection, and every
@@ -87,19 +83,16 @@ function retryAfterOf(e: unknown): number | null {
 }
 
 export interface RetryOptions {
-  readonly sleep?: (seconds: number) => Promise<void>;
-  readonly jitter?: () => number;
   /** Undefined: no rate limit. */
   readonly callsPerMinute?: number;
-  /** Monotonic seconds. */
-  readonly clock?: () => number;
-  /** Seconds this call may still sleep (worker call); undefined outside a worker. */
-  readonly sleepBudget?: () => number;
+  /** Seconds this call may still sleep. */
+  readonly sleepBudget: () => number;
 }
 
-const realSleep = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+const sleep = (seconds: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+const now = (): number => performance.now() / 1000;
 
-/** 1 run's retry policy: it holds the run's 180 s wait budget, so a client keeps 1. */
+/** 1 run's retry policy: it holds the run's 180 s backoff budget, so a client keeps 1. */
 export class RetryPolicy {
   readonly intervalSeconds: number;
   calls = 0;
@@ -108,34 +101,21 @@ export class RetryPolicy {
   rateRemaining: string | null = null;
   private spent = 0;
   private nextStart: number | null = null;
-  private readonly sleep: (seconds: number) => Promise<void>;
-  private readonly jitter: () => number;
-  private readonly clock: () => number;
-  private readonly sleepBudget: (() => number) | undefined;
+  private readonly sleepBudget: () => number;
 
-  constructor(options: RetryOptions = {}) {
-    this.sleep = options.sleep ?? realSleep;
-    this.jitter = options.jitter ?? Math.random;
-    this.clock = options.clock ?? (() => performance.now() / 1000);
+  constructor(options: RetryOptions) {
     this.sleepBudget = options.sleepBudget;
     this.intervalSeconds = options.callsPerMinute ? 60 / options.callsPerMinute : 0;
   }
 
   private async rateLimit(): Promise<void> {
     if (!this.intervalSeconds) return;
-    let now = this.clock();
-    if (this.nextStart !== null && now < this.nextStart) {
-      await this.sleep(this.nextStart - now);
-      now = this.nextStart;
+    let start = now();
+    if (this.nextStart !== null && start < this.nextStart) {
+      await sleep(this.nextStart - start);
+      start = this.nextStart;
     }
-    this.nextStart = now + this.intervalSeconds;
-  }
-
-  /** The wait after failed attempt `attempt` (1-based). */
-  private waitFor(attempt: number, e: unknown): number {
-    const retryAfter = retryAfterOf(e);
-    if (retryAfter !== null) return Math.min(retryAfter, MAX_RETRY_AFTER_SECONDS);
-    return this.jitter() * Math.min(MAX_WAIT_SECONDS, BASE_WAIT_SECONDS * 2 ** (attempt - 1));
+    this.nextStart = start + this.intervalSeconds;
   }
 
   /** Run `request`, retrying a transient error; throw the last error when retries end. */
@@ -148,17 +128,17 @@ export class RetryPolicy {
       } catch (e) {
         if (e instanceof HttpError && e.status === 429) this.http429 += 1;
         if (attempt === ATTEMPTS || !isTransient(e)) throw e;
-        const asked = this.sleepBudget ? retryAfterOf(e) : null;
+        const asked = retryAfterOf(e);
         if (asked !== null) {
-          // Worker call: sleep a Retry-After that fits this call, else hand the wait to Step Functions.
-          if (asked > this.sleepBudget!()) throw new WaitRequired(Math.ceil(asked));
-          await this.sleep(asked);
+          // Sleep a Retry-After that fits this call, else hand the wait to Step Functions.
+          if (asked > this.sleepBudget()) throw new WaitRequired(Math.ceil(asked));
+          await sleep(asked);
           continue;
         }
-        const wait = this.waitFor(attempt, e);
+        const wait = Math.random() * Math.min(MAX_WAIT_SECONDS, BASE_WAIT_SECONDS * 2 ** (attempt - 1));
         if (this.spent + wait > RUN_BUDGET_SECONDS) throw e;
         this.spent += wait;
-        await this.sleep(wait);
+        await sleep(wait);
       }
     }
   }

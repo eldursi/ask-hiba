@@ -84,17 +84,19 @@ A third source needs all of these, in 1 change:
 - The scope run: `core/scope-run.test.ts` (owner mark, ETag chain, recovery), `core/scope-run.batches.test.ts` (write order, crash cases),
   `core/scope-worker.test.ts`, `core/cleanup-by-prefix.test.ts`, `source-isolation.test.ts`.
 - Sources: `core/gitlab-scope-adapter.test.ts`, `core/confluence-scope-adapter.test.ts`, `sources/confluence-client.label-phases.test.ts`,
-  `sources/gitlab-client.test.ts`, `sources/gitlab-client.blob-id.test.ts`, `sources/confluence-client.test.ts`, `core/gitlab-content.test.ts`,
+  `sources/gitlab-client.test.ts`, `sources/confluence-client.test.ts`, `core/gitlab-content.test.ts`,
   `core/confluence-content.test.ts`, `sources/http.test.ts`, `core/retry.test.ts`.
 - Handlers: `handlers/run-import.test.ts` (the shared handler `runImport` and both importers), `handlers/cleanup-removed-content.test.ts`, `handlers/config.gitlab.test.ts`, `handlers/config.confluence.test.ts`.
 - Control path (D-265): `aws/scheduled-ownership.test.ts`, `aws/source-lock.test.ts`, `core/source-record.test.ts`, `handlers/accept-index-request.test.ts`,
   `handlers/finalise-index.test.ts`, `handlers/index-consumer.test.ts`, `aws/control-adapters.test.ts`, `core/index-request.test.ts` (the sync protocol contract).
-- Metadata: `core/metadata.test.ts`, `core/formats.test.ts` (the SHA gate and the metadata bytes), `core/metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),
+- Metadata: `core/metadata.test.ts`, `core/formats.test.ts` (the metadata bytes), `core/metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),
   `core/metadata-identifiers.test.ts`, `core/document-metadata-contract.test.ts`.
 - No Python: `../tests/no-python-ingestion.test.ts` fails on any `.py` file under `ingestion/`.
 - Live suites in `tests/live/`: opt-in, skipped without their variable, written for the dev account only.
   `s3.live.test.ts`, `scope-run.live.test.ts` and `cleanup.live.test.ts` need `RAG_LIVE_BUCKET` and write only under
-  `live-test/<uuid>/` (a prefix no KB data source indexes); `lock.live.test.ts` needs `RAG_LIVE_TABLE`. Each file header gives its command.
+  `live-test/<uuid>/` (a prefix no KB data source indexes); `lock.live.test.ts` needs `RAG_LIVE_TABLE`; `sources.live.test.ts` reads 1 real project and 1 real space and needs
+  `RAG_LIVE_GITLAB_URL`, `RAG_LIVE_GITLAB_TOKEN`, `RAG_LIVE_GITLAB_PROJECT`, `RAG_LIVE_CONFLUENCE_URL`, `RAG_LIVE_CONFLUENCE_EMAIL`,
+  `RAG_LIVE_CONFLUENCE_TOKEN` and `RAG_LIVE_CONFLUENCE_SPACE`. Each file header gives its command.
 
 ## Gotchas
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format

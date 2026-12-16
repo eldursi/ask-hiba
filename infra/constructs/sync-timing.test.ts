@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import type { RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
 import { SYNC_SOURCES, TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import {
-  SYNC_TIMING, IMPORT_LOCK, INDEX_LOCK, HEALTHY_RUN_HOURS, IMPORT_THROTTLE_RETRY, CONTROL_RETRY, SEND_RETRY,
+  SYNC_TIMING, IMPORT_LOCK, INDEX_LOCK, IMPORT_THROTTLE_RETRY, CONTROL_RETRY, SEND_RETRY,
   INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_SCHEDULE_HOURS_UTC, SYNC_SCHEDULE_EXPRESSION, DYNAMO_LOCK_RETRY,
   checkImportPayload, sourceImportSettings, SOURCE_IMPORT_DEFAULTS, STATE_DATA_LIMIT_BYTES,
   IMPORT_DURATION_ALARM, IMPORT_STEP_HEADROOM_SECONDS, IMPORT_TIME_MARGIN, IMPORT_REQUESTS_PER_DOCUMENT,
@@ -65,11 +65,10 @@ describe('sync timing', () => {
   });
 
   // ADR-0025: the acceptance and finalisation Lambdas throw `TransientAwsError` for a throttled or failed AWS
-  // call; SDK v3 has no `ClientError`, so that name would retry nothing.
-  it('CONTROL_RETRY retries the named transient error of the TypeScript handlers, not the retired ClientError', () => {
+  // call.
+  it('CONTROL_RETRY retries the named transient error of the TypeScript handlers', () => {
     expect(TRANSIENT_ERROR_NAME).toBe('TransientAwsError');
     expect(CONTROL_RETRY.errors).toContain(TRANSIENT_ERROR_NAME);
-    expect(CONTROL_RETRY.errors).not.toContain('ClientError');
   });
 
   // A transient GetIngestionJob error is retried by the next poll, not at once.
@@ -85,17 +84,12 @@ describe('sync timing', () => {
     expect(SYNC_SCHEDULE_EXPRESSION).toBe('cron(0 3,12 * * ? *)');
   });
 
-  it('the healthy-run limit is 4 hours', () => {
-    expect(HEALTHY_RUN_HOURS).toBe(4);
-  });
-
   it('ImportSource settings: defaults per source, context overrides, concurrency at most 40', () => {
     expect(sourceImportSettings(undefined, 'gitlab')).toEqual(SOURCE_IMPORT_DEFAULTS.gitlab);
     expect(sourceImportSettings({ confluence: { concurrency: 5 } }, 'confluence').concurrency).toBe(5);
     expect(() => sourceImportSettings({ gitlab: { concurrency: 41 } }, 'gitlab')).toThrow(/application cap 40/);
     expect(() => sourceImportSettings({ gitlab: { concurrency: 0 } }, 'gitlab')).toThrow(/positive integer/);
     expect(() => sourceImportSettings({ gitlab: { speed: 1 } }, 'gitlab')).toThrow(/not a setting/);
-    expect(() => sourceImportSettings({ gitlab: { maxRoundsPerScope: 8 } }, 'gitlab')).toThrow(/not a setting/);
   });
 
   it('the parent state data holds the list and 1 result per item (256 KiB quota, 200,000 bytes with headroom)', () => {

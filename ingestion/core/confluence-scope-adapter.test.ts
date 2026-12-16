@@ -15,7 +15,7 @@ import { emptyState, type ConfluenceCursor, type ConfluenceLabelPagesListing, ty
 import { ConfluenceHttpSource } from '../sources/confluence-client.js';
 import { Bucket, owner } from '../tests/support/adapter-run.js';
 import { ConfluenceApi, type FakePage, type FakeSpace } from '../tests/support/confluence-api.js';
-import { SleepRecorder, errorResponse, jsonResponse, noWaitRetry } from '../tests/support/fake-http.js';
+import { errorResponse, noSleepRetry, jsonResponse, noWaitRetry } from '../tests/support/fake-http.js';
 
 const SPACE = 'ENG';
 const BASE = 'https://acme.atlassian.net';
@@ -46,7 +46,7 @@ const listingOf = (outcome: Awaited<ReturnType<ConfluenceScopeAdapter['list']>>)
   if (!('done' in outcome)) throw new Error(`not a finished listing: ${JSON.stringify(outcome)}`);
   return outcome.done;
 };
-const waiting = (): RetryPolicy => new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 0 });
+const waiting = (): RetryPolicy => noSleepRetry();
 const key = (id: string): string => `${id}.html`;
 /** A `shouldStop` that answers `true` at the n-th check (1-based) and `false` otherwise. */
 const stopAt = (...checks: number[]): (() => boolean) => { let n = 0; return () => checks.includes(++n); };
@@ -61,7 +61,6 @@ describe('the change token', () => {
   it('changes with the version, the label flag and the title, and has no parent id', () => {
     const base = pageToken(1, false, 'A');
     expect(new Set([base, pageToken(2, false, 'A'), pageToken(1, true, 'A'), pageToken(1, false, 'B')]).size).toBe(4);
-    expect(pageToken.length).toBe(3); // version, flag, title: nothing else can enter the token
   });
 });
 
@@ -154,10 +153,6 @@ describe('which pages are refs', () => {
     const out = listingOf(await without.adapter().list(emptyState('confluence', SPACE), SPACE, null, never));
     expect(without.api.kinds()).toEqual(['space', 'pages', 'labels']);
     expect(out.target).toEqual({ spaceId: '99' });
-  });
-
-  it('a list for another space than the adapter reads is refused', async () => {
-    await expect(make(eng({})).adapter().list(stateWith(), 'OPS', null, never)).rejects.toThrow(RangeError);
   });
 });
 
@@ -327,12 +322,6 @@ describe('read', () => {
     const intercept: Intercept = () => new Response('x', { status: 429, headers: { 'retry-after': '77' } });
     const { adapter } = make(eng({ '101': page('Alpha') }), { intercept, retry: waiting() });
     await expect(adapter().read({ key: '101.html', pageId: '101', title: 'Alpha', v: '1:0:aaaaaaaa' }, target)).rejects.toMatchObject({ name: 'WaitRequired', seconds: 77 });
-  });
-
-  it('a ref without a token is a bug of the caller, and a retry is never a retryRef (the listing names the page)', () => {
-    const { adapter } = make(eng({}));
-    expect(() => adapter().retryRef('101.html')).toThrow(/listing/);
-    return expect(adapter().read({ key: '101.html', pageId: '101', title: 'Alpha', v: null }, target)).rejects.toThrow(RangeError);
   });
 });
 

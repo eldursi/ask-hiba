@@ -1,8 +1,8 @@
 // `RetryPolicy` (ingestion/core/retry.ts), transient-error retries and the request
 // rate limit. The transient errors are the shapes the real `fetch` raises (support/fake-http.ts).
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError, RetryPolicy, WaitRequired, isTransient, retryAfterSeconds } from './retry.js';
-import { SleepRecorder, fetchFailed, httpError, parserError, terminated, timeoutError } from '../tests/support/fake-http.js';
+import { fakeWaits, fetchFailed, httpError, parserError, settled, terminated, timeoutError } from '../tests/support/fake-http.js';
 
 function failing(...errors: unknown[]): () => Promise<string> {
   const queue = [...errors];
@@ -11,6 +11,14 @@ function failing(...errors: unknown[]): () => Promise<string> {
     return 'ok';
   };
 }
+
+const policy = (callsPerMinute?: number, sleepBudget = 0): RetryPolicy => new RetryPolicy({ callsPerMinute, sleepBudget: () => sleepBudget });
+const jitter = (value: number): void => { vi.spyOn(Math, 'random').mockReturnValue(value); };
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 describe('retry policy', () => {
   it('retry after accepts seconds and http dates without shortening', () => {
@@ -22,40 +30,50 @@ describe('retry policy', () => {
   });
 
   it('full jitter backoff from 1s capped at 20s', async () => {
-    const sleep = new SleepRecorder();
-    const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 });
-    expect(await policy.call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 500)))).toBe('ok');
-    expect(sleep.waits).toEqual([1, 2, 4]);
-    const jittered = new SleepRecorder();
-    await new RetryPolicy({ sleep: jittered.sleep, jitter: () => 0.5 }).call(failing(httpError('u', 502)));
-    expect(jittered.waits).toEqual([0.5]);
-  });
-
-  it('a Retry-After outside a worker is capped at 60 s', async () => {
-    const sleep = new SleepRecorder();
-    const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 });
-    await policy.call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 429, 300)));
-    expect(sleep.waits.at(-1)).toBe(60);
+    const { waits } = fakeWaits();
+    jitter(1);
+    expect(await settled(policy().call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 500))))).toBe('ok');
+    expect(waits).toEqual([1, 2, 4]);
+    waits.length = 0;
+    jitter(0.5);
+    await settled(policy().call(failing(httpError('u', 502))));
+    expect(waits).toEqual([0.5]);
   });
 
   it('timeouts connection resets and broken responses are transient', async () => {
-    const sleep = new SleepRecorder();
+    const { waits } = fakeWaits();
+    jitter(1);
     const errors = [timeoutError(), fetchFailed('ECONNRESET'), fetchFailed('UND_ERR_SOCKET'), terminated(),
       fetchFailed('UND_ERR_HEADERS_TIMEOUT')];
-    expect(await new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 }).call(failing(...errors.slice(0, 3)))).toBe('ok');
-    expect(await new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 }).call(failing(...errors.slice(3)))).toBe('ok');
-    expect(sleep.waits).toHaveLength(5);
+    expect(await settled(policy().call(failing(...errors.slice(0, 3))))).toBe('ok');
+    expect(await settled(policy().call(failing(...errors.slice(3))))).toBe('ok');
+    expect(waits).toHaveLength(5);
   });
 
   it('permanent http errors are not retried', async () => {
-    const sleep = new SleepRecorder();
-    await expect(new RetryPolicy({ sleep: sleep.sleep }).call(failing(httpError('u', 404)))).rejects.toBeInstanceOf(HttpError);
-    expect(sleep.waits).toEqual([]);
+    const { waits } = fakeWaits();
+    await expect(policy().call(failing(httpError('u', 404)))).rejects.toBeInstanceOf(HttpError);
+    expect(waits).toEqual([]);
   });
 
   it('four attempts at most', async () => {
-    const policy = new RetryPolicy({ sleep: new SleepRecorder().sleep, jitter: () => 0 });
-    await expect(policy.call(failing(...Array.from({ length: 4 }, () => httpError('u', 503))))).rejects.toBeInstanceOf(HttpError);
+    fakeWaits();
+    jitter(0);
+    await expect(settled(policy().call(failing(...Array.from({ length: 4 }, () => httpError('u', 503)))))).rejects.toBeInstanceOf(HttpError);
+  });
+
+  // The 180 s budget of 1 run. Backoff waits of 20 s each add up over the many calls of 1 run.
+  it('the backoff waits of 1 run never add up to more than 180 s', async () => {
+    const { waits } = fakeWaits();
+    jitter(1);
+    const run = policy();
+    // Each call fails 3 times and waits 1, 2 and 4 s; 25 calls wait 175 s.
+    for (let i = 0; i < 25; i++) await settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503))));
+    expect(waits.reduce((a, b) => a + b, 0)).toBe(175);
+    // The next call waits 1 s and 2 s (178 s), then its 4 s wait would pass 180 s: it fails at once.
+    await expect(settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503), httpError('u', 503)))))
+      .rejects.toBeInstanceOf(HttpError);
+    expect(waits.reduce((a, b) => a + b, 0)).toBe(178);
   });
 
   it('Retry-After takes whole seconds or an IMF-fixdate, with the exact seconds', () => {
@@ -82,9 +100,10 @@ describe('retry policy', () => {
     expect(isTransient(parserError())).toBe(true);
     expect(isTransient(parserError('HPE_INVALID_CONSTANT'))).toBe(true);
     expect(isTransient(fetchFailed('HPE_INVALID_HEADER_TOKEN'))).toBe(true);
-    const sleep = new SleepRecorder();
-    expect(await new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 }).call(failing(parserError(), terminated()))).toBe('ok');
-    expect(sleep.waits).toHaveLength(2);
+    const { waits } = fakeWaits();
+    jitter(1);
+    expect(await settled(policy().call(failing(parserError(), terminated())))).toBe('ok');
+    expect(waits).toHaveLength(2);
   });
 
   // The 1 transient rule, case by case.
@@ -104,44 +123,30 @@ describe('retry policy', () => {
     }
   });
 
-  // The 180 s budget of 1 run. 3 waits of 60 s use it all; the next call fails at once.
-  it('the waits of 1 run never add up to more than 180 s', async () => {
-    const sleep = new SleepRecorder();
-    const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 0 });
-    expect(await policy.call(failing(httpError('u', 503, 60), httpError('u', 503, 60), httpError('u', 503, 60)))).toBe('ok');
-    expect(sleep.waits).toEqual([60, 60, 60]);
-    await expect(policy.call(failing(httpError('u', 503, 1)))).rejects.toBeInstanceOf(HttpError);
-    expect(sleep.waits).toEqual([60, 60, 60]);
-  });
-
   // The call budget of a worker. A Retry-After that fits is slept in full and not counted
   // in the 180 s budget; one longer than the call can sleep becomes WaitRequired.
   it('a worker sleeps a retry after that fits and hands a longer one to step functions', async () => {
-    const sleep = new SleepRecorder();
-    const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 0, sleepBudget: () => 100 });
-    expect(await policy.call(failing(httpError('u', 429, 90)))).toBe('ok');
-    expect(sleep.waits).toEqual([90]);
-    const waited = policy.call(failing(httpError('u', 429, 101)));
-    await expect(waited).rejects.toBeInstanceOf(WaitRequired);
-    await expect(policy.call(failing(httpError('u', 429, 101)))).rejects.toMatchObject({ name: 'WaitRequired', seconds: 101 });
+    const { waits } = fakeWaits();
+    const worker = policy(undefined, 100);
+    expect(await settled(worker.call(failing(httpError('u', 429, 90))))).toBe('ok');
+    expect(waits).toEqual([90]);
+    await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toBeInstanceOf(WaitRequired);
+    await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toMatchObject({ name: 'WaitRequired', seconds: 101 });
   });
 });
 
 describe('request rate limit', () => {
   it('requests start at most `callsPerMinute` a minute and 429s are counted', async () => {
-    let now = 0;
-    const slept: number[] = [];
-    const sleep = async (s: number): Promise<void> => {
-      slept.push(s);
-      now += s;
-    };
-    const policy = new RetryPolicy({ sleep, jitter: () => 0, callsPerMinute: 80, clock: () => now });
-    await policy.call(async () => 'a');
-    await policy.call(async () => 'b');
-    await expect(policy.call(failing(...Array.from({ length: 4 }, () => httpError('u', 429))))).rejects.toBeInstanceOf(HttpError);
-    expect(policy.calls).toBe(6); // 2, then 1 request tried 4 times
-    expect(policy.http429).toBe(4);
-    expect(slept[0]).toBeCloseTo(0.75);
-    expect(now).toBeCloseTo(5 * 0.75); // the backoff waits (0 with no jitter) do not add
+    const { waits } = fakeWaits();
+    jitter(0);
+    const limited = policy(80);
+    const start = performance.now();
+    await limited.call(async () => 'a');
+    await settled(limited.call(async () => 'b'));
+    await expect(settled(limited.call(failing(...Array.from({ length: 4 }, () => httpError('u', 429)))))).rejects.toBeInstanceOf(HttpError);
+    expect(limited.calls).toBe(6); // 2, then 1 request tried 4 times
+    expect(limited.http429).toBe(4);
+    expect(waits[0]).toBeCloseTo(0.75);
+    expect((performance.now() - start) / 1000).toBeCloseTo(5 * 0.75); // the backoff waits (0 with no jitter) do not add
   });
 });

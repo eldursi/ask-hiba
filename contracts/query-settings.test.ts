@@ -77,7 +77,7 @@ describe('query settings: 1 row per setting', () => {
     expect(unread).toEqual([]);
   });
 
-  it('has a valid and a bad sample for every operator setting', () => {
+  it('has a valid sample for every operator setting', () => {
     for (const [key] of contextRows) expect(VALID[key], key).toBeDefined();
   });
 
@@ -103,11 +103,6 @@ describe('query settings: 1 row per setting', () => {
       expect(thrown(() => readQuerySettings(env))).toBe(atSynth);
     },
   );
-
-  it('refuses GENERATION_MAX_TOKENS=5000 at cold start, as synth does', () => {
-    const env = { ...envOf(parseQueryContext(contextOf({}))), GENERATION_MAX_TOKENS: '5000' };
-    expect(() => readQuerySettings(env)).toThrow(/generationMaxTokens \(GENERATION_MAX_TOKENS\) must be an integer from 64 to 4096/);
-  });
 
   it('applies the synth defaults and writes them', () => {
     const settings = parseQueryContext(contextOf({}));

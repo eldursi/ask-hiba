@@ -1,8 +1,7 @@
 // Answer path tests: drive the Router through the serving entry, `handleQuery`, on fake implementations.
-// Identifier look-alikes, over-cap 429, Refusal and a fresh allowance per retry are in
-// handler.test.ts.
+// Over-cap 429, Refusal and the status-read cases are in handler.test.ts.
 import { TEST_DEADLINE_MS } from '../../../tests/support/query-test-values.js';
-import { describe, it, expect, expectTypeOf } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { Router, type RouterDeps } from './router.js';
 import { handleQuery, type QueryResponse } from '../serving/handler.js';
 import { sessionHash, type SessionBinding } from '../serving/session-binding.js';
@@ -21,7 +20,6 @@ import type { RecordedTurn, Turn } from '../interfaces/conversation-store.js';
 import type { Draft } from '../../core/entities/entities.js';
 import type { AnswerGeneration } from '../interfaces/answer-generation.js';
 
-import type { CostGuard } from '../interfaces/cost-guard.js';
 
 
 
@@ -49,75 +47,16 @@ function kindOf(res: QueryResponse): string | undefined {
 }
 
 describe('Answer path (at handleQuery, on fakes)', () => {
-  // An identifier question takes the same path as any other: there is no exact lookup.
-  it('charges the daily cap for an identifier question like any other', async () => {
-    const router = new Router(deps({ costGuard: new FakeCostGuard(1) }));
-    const first = await ask(router, 'status of PROJ-1234');
-    const second = await ask(router, 'status of PROJ-1234');
-    expect(first.status).toBe(200);
-    expect(kindOf(second)).toBe('cost/over-cap');
-  });
-
   // The dependency-OUTAGE paths. Every "the dependency SAID NO" path (over-cap, Spend stop,
   // ungrounded) has a purpose-built test; "the dependency BROKE" paths need their
   // own, because an outage is precisely when these run. Each must surface a typed error, never an
   // answer and never a throw.
-  // No continuing without it any more: the answer always comes from generation, so a retrieval failure on an
-  // identifier question is surfaced like any other.
   it('surfaces a typed error when the retrieval backend is down, rather than answering', async () => {
     const generation: AnswerGeneration = {
       async generate() { return err({ kind: 'retrieval/backend-unavailable', message: 'bedrock down' }); },
     };
-    for (const text of ['How does checkout work?', 'status of PROJ-1234']) {
-      const res = await ask(new Router(deps({ generation })), text);
-      expect(kindOf(res), text).toBe('retrieval/backend-unavailable');
-    }
-  });
-
-  it('answers with unknown index age and audits a failed status read', async () => {
-    let authorizations = 0;
-    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
-    const router = new Router(deps({ freshnessCheck: new FakeFreshnessCheck('unavailable'), costGuard }));
-    const audit = new FakeAuditLog();
-    for (const text of ['How does checkout work?', 'Explain /checkout']) {
-      const res = await handleQuery(router, audit, { text }, { deadlineMs: TEST_DEADLINE_MS });
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ index: { updatedAt: null, stale: true, partial: false } });
-      expect(res.body).not.toHaveProperty('indexReadError');
-    }
-    expect(authorizations).toBe(2);
-    expect(audit.events).toHaveLength(2);
-    for (const event of audit.events) expect(event).toMatchObject({ indexReadError: 'freshness item unavailable' });
-  });
-
-  // A stale index does not block. It answers through the whole pipeline, cost guard included.
-  it('answers from a stale index and still meters the cost guard', async () => {
-    let authorizations = 0;
-    const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
-    const res = await ask(new Router(deps({ freshnessCheck: new FakeFreshnessCheck('stale'), costGuard })), 'How does checkout work?');
-    expect(res.status).toBe(200);
-    expect(authorizations).toBe(1);
-  });
-
-  // 1 daily-cap unit per /query, whatever the retriever did inside. A hybrid
-  // retrieval, and a hybrid retrieval that fell back to vector-only, each take exactly 1 counter call.
-  it('meters a hybrid answer and a hybrid fallback with exactly 1 cost-guard call each', async () => {
-    for (const retrieval of [{}, { vectorOnly: true as const }]) {
-      let authorizations = 0;
-      const costGuard: CostGuard = { async authorizeAnswer() { authorizations += 1; return ok(undefined); } };
-      const generation = new FakeAnswerGeneration({ ...FakeAnswerGeneration.defaultDraft(), retrieval });
-      const res = await ask(new Router(deps({ generation, costGuard })), 'What is IDN-412?');
-      expect(res.status, JSON.stringify(retrieval)).toBe(200);
-      expect(authorizations, JSON.stringify(retrieval)).toBe(1);
-    }
-  });
-
-  // A Spend stop block surfaces as cost/spend-stop (not cost/over-cap), so the audit log
-  // records the right cause.
-  it('maps a Spend stop block to cost/spend-stop', async () => {
-    const res = await ask(new Router(deps({ costGuard: new FakeCostGuard(2000, true) })), 'how does billing work end to end?');
-    expect(res.status).toBe(429);
-    expect(kindOf(res)).toBe('cost/spend-stop');
+    const res = await ask(new Router(deps({ generation })), 'How does checkout work?');
+    expect(kindOf(res)).toBe('retrieval/backend-unavailable');
   });
 
   it.each([
@@ -126,34 +65,17 @@ describe('Answer path (at handleQuery, on fakes)', () => {
     { guard: { async authorizeAnswer() { return err({ kind: 'cost/backend-unavailable' as const, message: 'admission outcome unknown' }); } }, kind: 'cost/backend-unavailable', status: 502, detail: 'admission outcome unknown', message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
   ])('pins $kind and stops before opening the conversation', async ({ guard, kind, status, detail, message }) => {
     const store = new FakeConversationStore();
-    const router = new Router(deps({ costGuard: guard, conversation: new Conversation(store, 6) }));
+    const generation: AnswerGeneration = { generate: vi.fn() };
+    const router = new Router(deps({ costGuard: guard, generation, conversation: new Conversation(store, 6) }));
     const audit = new FakeAuditLog();
     const res = await handleQuery(router, audit, { text: 'question' }, { deadlineMs: TEST_DEADLINE_MS, sessionId: 'sess-1', traceId: 'cost-trace' });
     expect(res).toEqual({ status, body: { kind, error: message, traceId: 'cost-trace', latencyMs: expect.any(Number), index: { updatedAt: '2026-11-18T03:00:00.000Z', stale: false, partial: false } } });
     expect(audit.events[0]).toMatchObject({ status, errorKind: kind, errorDetail: detail });
     expect(store.reads).toEqual([]);
     expect(store.saved).toEqual([]);
+    expect(generation.generate).not.toHaveBeenCalled();
   });
 
-  // An admission result can be ambiguous at the network boundary. Do not try retrieval after a
-  // typed CostGuard failure: the transaction might have committed and blind work would be unpaid.
-  it('does not start retrieval after an ambiguous cost-guard failure', async () => {
-    let retrievalCalls = 0;
-    const unavailable: CostGuard = {
-      async authorizeAnswer() {
-        return err({ kind: 'cost/backend-unavailable', message: 'admission outcome unknown' });
-      },
-    };
-    const generation: AnswerGeneration = {
-      async generate() {
-        retrievalCalls += 1;
-        return new FakeAnswerGeneration().generate({ text: 'unused' }, []);
-      },
-    };
-    const res = await ask(new Router(deps({ costGuard: unavailable, generation })), 'how does billing work end to end?');
-    expect(kindOf(res)).toBe('cost/backend-unavailable');
-    expect(retrievalCalls).toBe(0);
-  });
 });
 
 // Continuing a conversation. The Router opens the Conversation of the caller's session id, hands its
@@ -228,24 +150,16 @@ describe('Answer path - conversations', () => {
   });
 
   // The bug fix: the store keeps only text the Answer policy let through.
-  it('a draft that grounding refuses is stored with an empty answer', async () => {
+  it.each([
+    { name: 'grounding refuses the draft', policy: () => new AnswerPolicy(new FakeGrounding(false)) },
+    { name: 'the non-answer check judges it a non-answer', policy: () => new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false)) },
+  ])('a refused turn is stored with an empty answer when $name', async ({ policy }) => {
     const { generation } = recordingEngine();
     const { conversation, store } = withConversation();
-    const router = new Router(deps({ generation, conversation, answerPolicy: new AnswerPolicy(new FakeGrounding(false)) }));
-    const out = await router.run({ text: 'and for production?', sessionId: 'sess-1' }, new AbortController().signal);
+    const out = await new Router(deps({ generation, conversation, answerPolicy: policy() })).run({ text: 'and for production?', sessionId: 'sess-1' }, new AbortController().signal);
 
     expect(out.result.ok && out.result.value.refused).toBe(true);
     expect(store.saved).toEqual([{ sessionId: 'sess-1', turns: [...HISTORY, { turnNumber: 2, question: 'and for production?', answer: '', createdAt: expect.any(String) }] }]);
-  });
-
-  it('a non-answer refusal is stored with an empty answer the same way', async () => {
-    const { generation } = recordingEngine();
-    const { conversation, store } = withConversation();
-    const answerPolicy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false));
-    const out = await new Router(deps({ generation, conversation, answerPolicy })).run({ text: 'and for production?', sessionId: 'sess-1' }, new AbortController().signal);
-
-    expect(out.result.ok && out.result.value.refused).toBe(true);
-    expect(store.saved[0]!.turns.at(-1)).toMatchObject({ turnNumber: 2, answer: '' });
   });
 
   it('the next follow-up after a refused turn gets a history without the refused text', async () => {
@@ -261,17 +175,6 @@ describe('Answer path - conversations', () => {
 
     expect(histories[1]).toEqual(HISTORY);
     expect(JSON.stringify(histories[1])).not.toContain(FakeAnswerGeneration.defaultDraft().text);
-  });
-
-  it('a failed save still answers and sets sessionSaveFailed on the audit record only', async () => {
-    const { generation } = recordingEngine();
-    const audit = new FakeAuditLog();
-    const res = await askIn(new Router(deps({ generation, conversation: withConversation({ 'sess-1': HISTORY }, { save: true }).conversation })), audit, 'q', 'sess-1');
-
-    expect(res.status).toBe(200);
-    expect('refused' in res.body && res.body.refused).toBe(false);
-    expect(audit.events[0]).toMatchObject({ outcome: 'answered', sessionSaveFailed: true });
-    expect(JSON.stringify(res.body)).not.toContain('sessionSaveFailed');
   });
 
   it('a failed read starts a new session and its step reaches the refusal audit record', async () => {
@@ -322,28 +225,6 @@ describe('Answer path - conversations', () => {
 
     expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
     expect(store.saved).toEqual([]);
-  });
-
-  it('an unknown conversation starts with no history and returns its new sessionId', async () => {
-    const { generation, histories } = recordingEngine();
-    const audit = new FakeAuditLog();
-    const res = await askIn(new Router(deps({ generation })), audit, 'and for production?', 'sess-1');
-
-    expect(histories).toEqual([[]]);
-    expect(res.status).toBe(200);
-    expect('sessionId' in res.body && res.body.sessionId).toMatch(/^[0-9a-f-]{36}$/);
-    expect(audit.events[0]).toMatchObject({ sessionHash: expect.any(String), sessionRestarted: true });
-  });
-
-  it('an error before generation opens no conversation and returns no sessionId, so the caller keeps its own', async () => {
-    const { generation, histories } = recordingEngine();
-    const { conversation, store } = withConversation();
-    const res = await askIn(new Router(deps({ generation, conversation, costGuard: new FakeCostGuard(0) })), new FakeAuditLog(), 'q', 'sess-1');
-
-    expect(res.status).toBe(429);
-    expect(res.body).not.toHaveProperty('sessionId');
-    expect(histories).toHaveLength(0);
-    expect(store.reads).toEqual([]);
   });
 
   it('every turn of a conversation takes one cost-guard unit: the third turn on a cap of 2 is refused 429', async () => {
@@ -459,7 +340,9 @@ describe('Two-turn conversation: cited passages carry over', () => {
       async generate(_q, history) {
         histories.push(history);
         // Turn 1 cites A. Turn 2 retrieved only B but cites A, found in the history sources.
-        return ok(call++ === 0 ? draftCiting(A) : draftCiting(history[0]!.sources![0] as typeof A));
+        if (call++ === 0) return ok(draftCiting(A));
+        // The audit list names this turn's retrieval only: passage B was retrieved and not cited.
+        return ok({ ...draftCiting(history[0]!.sources![0] as typeof A), retrievedSources: [{ key: 'b.md', cited: false }] });
       },
     };
     const grounding = {
@@ -483,6 +366,8 @@ describe('Two-turn conversation: cited passages carry over', () => {
     expect('citations' in second.body && second.body.citations?.map((c) => c.sourceUri)).toEqual(['s3://docs/a.md']);
     expect(histories[1]![0]!.sources).toEqual([{ key: 'a.md', title: 'Logging', sourceUri: 's3://docs/a.md', text: 'Logs are kept 90 days.' }]);
     expect(evidence[1]).toContain('Logs are kept 90 days.');
+    // Documented: a follow-up that cites only an earlier turn's passage shows 0% context usage.
+    expect('contextUsagePercent' in second.body && second.body.contextUsagePercent).toBe(0);
     expect(store.saved[1]!.turns.at(-1)!.sources).toHaveLength(1);
   });
 

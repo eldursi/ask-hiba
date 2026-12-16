@@ -16,16 +16,9 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
   const gitlab = bySource('gitlab');
   const confluence = bySource('confluence');
 
-  it('synthesises a 960-project list and a 127-space list', () => {
-    expect(gitlab).toBeDefined();
-    expect(confluence).toBeDefined();
-  });
-
   it('keeps the lists out of the Lambda environment, which stays far below 4 KB', () => {
     for (const fn of [gitlab, confluence]) {
       const vars = fn.Properties.Environment.Variables as Record<string, unknown>;
-      expect(Object.keys(vars)).not.toContain('ALLOWED_PROJECTS');
-      expect(Object.keys(vars)).not.toContain('CONFLUENCE_SPACES');
       expect(JSON.stringify(vars)).not.toContain('project-0959');
       expect(JSON.stringify(vars)).not.toContain('~personal');
       expect(JSON.stringify(vars).length).toBeLessThan(4096);
@@ -33,11 +26,11 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
   });
 
   it('puts the exact project list in allowed-projects.json inside the GitLab bundle', () => {
-    expect(JSON.parse(bundleFile(gitlab, 'allowed-projects.json')!)).toEqual(projects);
+    expect(JSON.parse(bundleFile(gitlab, ALLOWED_PROJECTS_FILE)!)).toEqual(projects);
   });
 
   it('puts the exact space list in allowed-spaces.json inside the Confluence bundle', () => {
-    expect(JSON.parse(bundleFile(confluence, 'allowed-spaces.json')!)).toEqual(spaces);
+    expect(JSON.parse(bundleFile(confluence, ALLOWED_SPACES_FILE)!)).toEqual(spaces);
   });
 
   it('gives each importer only its own list', () => {
@@ -62,15 +55,6 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
     const other = synth({ gitlabProjects: [...projects, 'company/extra'].join(','), confluenceSpaces: spaces.join(',') });
     const changed = other.bySource('gitlab');
     expect(changed.Properties.Code.S3Key).not.toBe(gitlab.Properties.Code.S3Key);
-  });
-
-  it('ships no sync protocol contract: the scope worker reads no batch plan', () => {
-    for (const fn of [gitlab, confluence]) expect(bundleFile(fn, 'sync-protocol.contract.json')).toBeUndefined();
-  });
-
-  it('uses the file names that the handler configs read', () => {
-    expect(bundleFile(gitlab, ALLOWED_PROJECTS_FILE)).toBeDefined();
-    expect(bundleFile(confluence, ALLOWED_SPACES_FILE)).toBeDefined();
   });
 
   // ADR-0010 trust boundary: no list, no import. The bundled code, run with its list removed or emptied, fails

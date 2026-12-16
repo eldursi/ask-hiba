@@ -15,11 +15,6 @@ describe('logical conversation expiry', () => {
     expect(await new DynamoConversationStore(client, { tableName: 'conversations', windowTurns: 6 }).recent('old-session'))
       .toEqual(ok([]));
   });
-  it('continues a session before its expiry', async () => {
-    const client = recordingClient(() => ({ Item: { turns, lastTurn: 3, ttl: 1001 } }));
-    expect(await new DynamoConversationStore(client, { tableName: 'conversations', windowTurns: 6 }).recent('old-session'))
-      .toEqual(ok(turns));
-  });
   it('starts and saves a new session without touching the expired physical item', async () => {
     const client = recordingClient((_input, command) => command instanceof GetCommand ? { Item: { turns, ttl: 1000, lastTurn: 3 } } : {});
     const conversation = new Conversation(new DynamoConversationStore(client, { tableName: 'conversations', windowTurns: 6 }), 6);

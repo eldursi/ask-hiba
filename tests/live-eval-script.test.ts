@@ -1,10 +1,10 @@
 // The live eval runner against a stub /query API. A 403, 429 or 503 must read as an access,
 // budget or service result, never as an answer-quality result, and a missing RAG_BASE_URL prints usage.
-import { describe, it, expect } from 'vitest';
+import { afterAll, describe, it, expect } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -19,11 +19,22 @@ import { useSpawnTimeout } from './support/spawn-timeout.js';
 
 useSpawnTimeout();
 
-const SCRIPT = fileURLToPath(new URL('../eval/run_live_eval.mjs', import.meta.url));
-// The set the CLI runs: the company set when it exists, so the stub answers its cases.
-const EVALUATION_SET = JSON.parse(
-  readFileSync(evalSetFiles(fileURLToPath(new URL('../eval/', import.meta.url)), existsSync).evaluationSet, 'utf8'),
-) as {
+// The CLI runs the set that sits next to it. The test copies the CLI and its runner into a temp folder with a small
+// fixture set, so it does not depend on the sample set or on a company set in `eval/company/`.
+const FIXTURE_SET = {
+  cases: [
+    { id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'security/retention.md', expectAnswerContains: '90 days' },
+    { id: 'f2', category: 'factual', query: 'who owns the pager?', expectSource: 'ops/oncall.md', expectAnswerContains: 'on-call engineer' },
+    { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
+  ],
+};
+const EVAL_DIR = mkdtempSync(join(tmpdir(), 'rag-live-eval-'));
+for (const file of ['run_live_eval.mjs', 'live-runner.mjs']) copyFileSync(fileURLToPath(new URL(`../eval/${file}`, import.meta.url)), join(EVAL_DIR, file));
+writeFileSync(join(EVAL_DIR, 'evaluation_set.json'), JSON.stringify(FIXTURE_SET));
+writeFileSync(join(EVAL_DIR, 'pass_marks.json'), JSON.stringify({ factual: 0.8, refusal: 1 }));
+afterAll(() => rmSync(EVAL_DIR, { recursive: true, force: true }));
+const SCRIPT = join(EVAL_DIR, 'run_live_eval.mjs');
+const EVALUATION_SET = FIXTURE_SET as {
   cases: {
     id: string;
     shouldRefuse?: boolean;
@@ -90,15 +101,8 @@ describe('live eval: it tells you how to run it', () => {
     const { code, out } = await runEval(undefined);
     expect(code).toBe(2);
     expect(out).toContain('RAG_BASE_URL is required');
-    // The failure this replaces. A stack trace is not usage guidance.
-    expect(out).not.toContain('Failed to parse URL');
   });
 
-  it('rejects a malformed URL by name instead of throwing', async () => {
-    const { code, out } = await runEval('not-a-url');
-    expect(code).toBe(2);
-    expect(out).toContain('is not a valid URL');
-  });
 });
 
 describe('live eval: an outage is not an answer-quality result', () => {

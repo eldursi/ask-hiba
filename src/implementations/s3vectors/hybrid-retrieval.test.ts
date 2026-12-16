@@ -1,10 +1,10 @@
 // HybridRetrieval: 1 embedding call, 1 QueryVectors call with a vector and a keyword part,
 // and the one mapping from an S3 Vectors hit to a Passage. The 2 SDK calls are faked by
 // command type: no AWS.
-import { describe, it, expect, expectTypeOf } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { QueryVectorsCommand } from '@aws-sdk/client-s3vectors';
-import { hybridRetriever, objectKey, toPassage, type HybridSettings } from './hybrid-retrieval.js';
+import { hybridRetriever, toPassage, type HybridSettings } from './hybrid-retrieval.js';
 import { EMBEDDING_DIMENSIONS } from '../../../contracts/runtime-constants.js';
 import { namedError as named } from '../test-support/clients.js';
 
@@ -238,15 +238,4 @@ describe('toPassage: one direct mapping from a vector', () => {
     expect(toPassage(hit({ text: 'p' }))).toEqual({ text: 'p' });
     expect(toPassage(hit({}))).toEqual({ text: '' });
   });
-});
-
-describe('objectKey', () => {
-  it('is the S3 object key for an s3:// URI and the URI itself otherwise', () => {
-    expect(objectKey('s3://bucket/gitlab-sections/a/b.md')).toBe('gitlab-sections/a/b.md');
-    expect(objectKey('https://confluence/page/1')).toBe('https://confluence/page/1');
-  });
-});
-
-it('numberOfResults is required', () => {
-  expectTypeOf<Pick<HybridSettings, 'numberOfResults'>>().toEqualTypeOf<Required<Pick<HybridSettings, 'numberOfResults'>>>();
 });

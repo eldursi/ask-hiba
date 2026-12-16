@@ -24,8 +24,6 @@ describe('removed-scope cleanup functions', () => {
       expect(policy).toContain(`/${source}/*`);
       // Lists both prefixes; reads, writes the owner mark of (PutObject) and deletes state files; only deletes corpus objects.
       expect(policy).toContain(`ingestion-state/${source}/*`);
-      expect(policy).not.toContain('/scopes/');
-      expect(policy).not.toContain('/listings/');
       const statements = (Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Policy'
         && JSON.stringify(r.Properties.Roles).includes(role))
         .flatMap((r) => (r.Properties.PolicyDocument as { Statement: { Action: string | string[]; Resource: unknown; Condition?: unknown }[] }).Statement));

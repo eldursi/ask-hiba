@@ -10,12 +10,12 @@ import { contentSha } from './formats.js';
 import { buildMetadata } from './gitlab-content.js';
 import { COMPARE_MAX_PATHS, GitLabScopeAdapter } from './gitlab-scope-adapter.js';
 import { checkBudget } from './metadata.js';
-import { RetryPolicy, WaitRequired } from './retry.js';
+import { RetryPolicy } from './retry.js';
 import type { Listing } from './scope-adapter.js';
 import { emptyState, type DocRecord, type GitlabCursor, type ScopeState } from './state.js';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import { Bucket, owner } from '../tests/support/adapter-run.js';
-import { SleepRecorder, errorResponse, noWaitRetry } from '../tests/support/fake-http.js';
+import { errorResponse, noSleepRetry, noWaitRetry } from '../tests/support/fake-http.js';
 import { GitLabApi, type FileContent, type GitLabApiOptions } from '../tests/support/gitlab-api.js';
 
 const PROJECT = 'team/repo';
@@ -49,7 +49,7 @@ const listingOf = (outcome: Awaited<ReturnType<GitLabScopeAdapter['list']>>): Li
   return outcome.done;
 };
 const FILES = { 'a.md': '# A\nbody a', 'b.md': '# B\nbody b', 'c.md': '# C\nbody c' };
-const waiting = (): RetryPolicy => new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 0 });
+const waiting = (): RetryPolicy => noSleepRetry();
 const treeRequest = (page: string): Intercept => (url) => (url.pathname.endsWith('/repository/tree') && url.searchParams.get('page') === page ? errorResponse(503) : undefined);
 
 describe('an unchanged project', () => {
@@ -58,11 +58,6 @@ describe('an unchanged project', () => {
     const state = stateAt(api.headSha(PROJECT), { docs: { 'a.md': record(blob(FILES['a.md'])) } });
     expect(await adapter().list(state, PROJECT, null, never)).toEqual({ done: { kind: 'delta', target: state.cursor, refs: [], removals: [] } });
     expect(api.kinds()).toEqual(['project', 'branches']);
-  });
-
-  it('a list for another scope than the adapter reads is refused', async () => {
-    const { adapter } = make({ [PROJECT]: FILES });
-    await expect(adapter().list(stateAt('x'), 'other/project', null, never)).rejects.toThrow(RangeError);
   });
 });
 
@@ -319,17 +314,12 @@ describe('read', () => {
     const intercept: Intercept = (url) => (url.pathname.includes('/repository/files/') ? new Response('x', { status: 429, headers: { 'retry-after': '77' } }) : undefined);
     const { adapter } = make({ [PROJECT]: FILES }, {}, waiting(), intercept);
     await expect(adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).rejects.toMatchObject({ name: 'WaitRequired', seconds: 77 });
-    await expect(adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).rejects.toBeInstanceOf(WaitRequired);
   });
 
   it('an answer with no blob id for a compare path is read under commit:<head sha>, never an empty identity', async () => {
     const answer = { content: Buffer.from('# T\nbody').toString('base64'), last_commit_id: 'c1' };
     const { adapter } = make({ [PROJECT]: { 'x.md': answer } });
     expect(await adapter().read({ key: 'x.md', path: 'x.md', v: null }, target)).toMatchObject({ kind: 'read', v: `commit:${'a'.repeat(40)}` });
-  });
-
-  it('retryRef builds a ref from the key with no blob id (rule 9)', () => {
-    expect(make({ [PROJECT]: FILES }).adapter().retryRef('x/y.md')).toEqual({ key: 'x/y.md', path: 'x/y.md', v: null });
   });
 });
 

@@ -67,7 +67,7 @@ production adapters and needs its own check.
 | Production adapter of `AnswerGeneration` | `ConverseGeneration` |
 | Fakes | `src/implementations/fake` |
 | Test that pins the rule | `tests/architecture/interface-fake-coverage.architecture.test.ts` |
-| Suite shared by `ConverseGeneration` and `FakeAnswerGeneration` | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
+| Test of `ConverseGeneration` | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
 | Scope adapters | `GitLabScopeAdapter` in `ingestion/core/gitlab-scope-adapter.ts`, `ConfluenceScopeAdapter` in `ingestion/core/confluence-scope-adapter.ts` |
 | Scope engine | `runScope` in `ingestion/core/scope-run.ts` |
 | S3 adapters of the engine | `CorpusStore` in `ingestion/aws/corpus-store.ts`, `StateStore` in `ingestion/aws/state-store.ts` |

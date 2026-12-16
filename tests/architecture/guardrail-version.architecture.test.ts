@@ -244,7 +244,6 @@ describe('architecture: output PII list and its version fingerprint', () => {
       .find((p) => p.ContextualGroundingPolicyConfig === undefined)!;
     const types = (io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: { Type: string }[] })
       .PiiEntitiesConfig.map((e) => e.Type).sort();
-    for (const unmasked of ['NAME', 'EMAIL', 'PHONE', 'USERNAME']) expect(types).not.toContain(unmasked);
     expect(types).toEqual([
       'ADDRESS', 'AWS_ACCESS_KEY', 'AWS_SECRET_KEY', 'CREDIT_DEBIT_CARD_NUMBER',
       'PASSWORD', 'UK_NATIONAL_INSURANCE_NUMBER',

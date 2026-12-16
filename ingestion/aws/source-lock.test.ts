@@ -67,11 +67,4 @@ describe('holder', () => {
     expect(await lock.lastSnapshot('gitlab')).toBe('2026-09-22T03:00:00Z');
     expect(table.gets.every((g) => g.consistent)).toBe(true);
   });
-
-  // A snapshot that is not a string reads as "never synced".
-  it('a last snapshot that is not text reads as empty', async () => {
-    const table = new FakeControlTable();
-    table.items.set('source#gitlab', { pk: 'source#gitlab', snapshotCapturedAt: 7 });
-    expect(await lockOf(table).lastSnapshot('gitlab')).toBe('');
-  });
 });

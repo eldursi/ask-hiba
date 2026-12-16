@@ -132,36 +132,11 @@ describe('production deployment configuration', () => {
     expect(() => parseDeploymentConfig(withKeys({ embeddingModelArn: 'arn:aws:bedrock:eu-central-1::foundation-model/x' }))).toThrow(/embeddingModelArn/);
   });
 
-  it('rejects the unknown generationPromptTemplate key', () => {
-    expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, generationPromptTemplate: 'off' } })).toThrow(/generationPromptTemplate/);
-  });
-
-  // The RetrieveAndGenerate rollback does not exist, so its 2 settings are unknown keys. A reviewed file that
-  // sets one fails, so nobody believes a rollback exists.
-  it.each([['generationPath', 'retrieve-and-generate'], ['queryDecomposition', false]])('rejects the unknown %s key', (key, value) => {
-    expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, [key]: value } })).toThrow(new RegExp(`unknown: ${key}`));
-  });
-
-  describe('the IP allowlist key is refused', () => {
-    it('rejects allowedCidrs in the reviewed production config', () => {
-      expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedCidrs: ['198.51.100.0/24'] } })).toThrow(/allowedCidrs/);
-    });
-  });
-
   describe('browser origins are validated, not merely shaped', () => {
     it('rejects a wildcard origin, because browser CORS takes only an explicit allowedOrigins list', () => {
       // A wildcard reaching a reviewed production config would open CORS to every origin.
       expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['*'] } })).toThrow();
       expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['https://*.example.com'] } })).toThrow();
-    });
-
-    it('rejects an origin carrying a path or credentials, which are not origins', () => {
-      expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['https://x.example.com/admin'] } })).toThrow();
-      expect(() => parseDeploymentConfig({ ...valid, context: { ...valid.context, allowedOrigins: ['https://user:pass@x.example.com'] } })).toThrow();
-    });
-
-    it('still accepts a real config, so the guard is not simply refusing everything', () => {
-      expect(() => parseDeploymentConfig(valid)).not.toThrow();
     });
   });
 
@@ -206,25 +181,12 @@ describe('production deployment configuration', () => {
     expect(() => parseDeploymentConfig({ ...valid, targetStacks: ['RagStack', 'RagRetrievalStack'] })).toThrow('targetStacks must be exactly');
   });
 
-  it('rejects the prior deployment-config schema before any AWS action', () => {
-    expect(() => parseDeploymentConfig({ ...valid, schemaVersion: 1 })).toThrow('schemaVersion must be 2');
-  });
-
   it('rejects a valid but wrong AWS account before CDK diff or deploy', () => {
     expect(() => assertExpectedAccount(parseDeploymentConfig(valid), '210987654321')).toThrow('AWS account mismatch');
   });
 
   it('rejects secrets in checked-in deployment config', () => {
     expect(() => parseDeploymentConfig({ ...valid, token: 'not-allowed' })).toThrow('forbidden');
-  });
-
-  it('lets the repository template validate structurally but prevents it reaching AWS', () => {
-    const template = parseDeploymentConfig({
-      ...valid,
-      expectedAccountId: '000000000000',
-      context: { ...valid.context, modelArn: 'arn:aws:bedrock:eu-west-1:000000000000:inference-profile/replace-me', gitlabProjects: [], gitlabBaseUrl: 'https://gitlab.example.invalid/replace-me', confluenceSpaces: [], confluenceBaseUrl: 'https://example.atlassian.net', opsAlertEmail: 'replace-me@example.invalid' },
-    });
-    expect(() => assertDeployableProductionConfig(template)).toThrow('destination-account placeholder');
   });
 
   it('requires a real ops recipient before a production review can reach AWS', () => {

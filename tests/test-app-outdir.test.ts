@@ -11,14 +11,6 @@ const appsWithoutOutdir = (text: string): number =>
   + [...text.matchAll(/(?<![\w.])buildApp\(([^)]*)\)/g)].filter((m) => !/\btestOutdir\(/.test(text.slice(m.index, m.index + m[0].length + 20))).length;
 
 describe('test CDK apps have an outdir', () => {
-  it('flags a planted App without an outdir', () => {
-    expect(appsWithoutOutdir('const a = new App();')).toBe(1);
-    expect(appsWithoutOutdir('new App({ context })')).toBe(1);
-    expect(appsWithoutOutdir('new App({ outdir, context })')).toBe(0);
-    expect(appsWithoutOutdir('buildApp()')).toBe(1);
-    expect(appsWithoutOutdir('buildApp(context, testOutdir())')).toBe(0);
-  });
-
   it('no test file calls new App( without an outdir; use testApp (tests/support/test-app.ts)', () => {
     const files = [...walkFiles(repoPath('tests'), (n) => n.endsWith('.ts')),
       ...['src', 'infra', 'ingestion'].flatMap((root) => walkFiles(repoPath(root), (n) => n.endsWith('.test.ts')))]

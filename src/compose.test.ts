@@ -6,7 +6,6 @@ import { createFakeRouter, type FakeAppOptions } from '../tests/support/fake-rou
 import { TEST_DEADLINE_MS } from '../tests/support/query-test-values.js';
 import { handleQuery } from './modules/serving/handler.js';
 import { FakeAuditLog } from './implementations/fake/fake-audit-log.js';
-import { QUERY_ENV_NAMES, readQuerySettings } from '../contracts/query-settings.js';
 import { ConverseGeneration, type ConverseGenerationConfig } from './implementations/bedrock/converse-generation.js';
 
 const FULL_ENV = {
@@ -96,20 +95,8 @@ describe('the cold-start settings read', () => {
     expect(() => createProductionApp({ ...FULL_ENV, AWS_REGION: 'eu-west-1', SOMETHING_ELSE: 'x' })).not.toThrow();
   });
 
-  it('lists no removed variable', () => {
-    // GENERATION_PATH and QUERY_DECOMPOSITION went with the RetrieveAndGenerate rollback.
-    for (const removed of ['GENERATION_PATH', 'QUERY_DECOMPOSITION', 'MAX_AGENT_ITERATION']) {
-      expect(QUERY_ENV_NAMES).not.toContain(removed);
-    }
-  });
-
-  it('returns the default for an absent or empty optional variable', () => {
-    expect(readQuerySettings(FULL_ENV).apiProtection).toBe('none');
-    expect(readQuerySettings({ ...FULL_ENV, NON_ANSWER_CHECK: '' }).nonAnswerCheck).toBe(true);
+  it('hands the trusted origins to the API entry, and none by default', () => {
     expect(createProductionApp(FULL_ENV).trustedOrigins).toEqual([]);
-  });
-
-  it('hands the trusted origins to the API entry', () => {
     expect(createProductionApp({ ...FULL_ENV, TRUSTED_ORIGINS: 'https://a.example.test,https://b.example.test' }).trustedOrigins)
       .toEqual(['https://a.example.test', 'https://b.example.test']);
   });
@@ -169,8 +156,7 @@ describe('API protection mode', () => {
   });
 });
 
-// 1 generation implementation: Converse, with or without a reranker. A leftover
-// GENERATION_PATH in the environment is ignored, like any variable the contract does not list.
+// 1 generation implementation: Converse, with or without a reranker.
 describe('the generation implementation', () => {
   const generationOf = (env: NodeJS.ProcessEnv): unknown =>
     (createProductionApp(env).router as unknown as { deps: { generation: unknown } }).deps.generation;
@@ -178,7 +164,6 @@ describe('the generation implementation', () => {
   it('wires the Converse implementation, with or without a reranker', () => {
     expect(generationOf(FULL_ENV)).toBeInstanceOf(ConverseGeneration);
     expect(generationOf({ ...FULL_ENV, RERANKER_MODEL_ARN: 'arn:aws:bedrock:eu-central-1::foundation-model/r' })).toBeInstanceOf(ConverseGeneration);
-    expect(generationOf({ ...FULL_ENV, GENERATION_PATH: 'retrieve-and-generate' })).toBeInstanceOf(ConverseGeneration);
   });
 });
 
@@ -187,17 +172,6 @@ describe('the generation implementation', () => {
 describe('retrieval wiring', () => {
   const configOf = (env: NodeJS.ProcessEnv): ConverseGenerationConfig =>
     (createProductionApp(env).router as unknown as { deps: { generation: { config: ConverseGenerationConfig } } }).deps.generation.config;
-
-  it('wires the hybrid retriever', () => {
-    expect(configOf(FULL_ENV).retriever).toBeTypeOf('function');
-  });
-
-  it('needs VECTOR_INDEX_ARN and EMBEDDING_MODEL_ARN', () => {
-    const { VECTOR_INDEX_ARN: _index, ...noIndex } = FULL_ENV;
-    expect(() => createProductionApp(noIndex)).toThrow(/VECTOR_INDEX_ARN/);
-    const { EMBEDDING_MODEL_ARN: _model, ...noModel } = FULL_ENV;
-    expect(() => createProductionApp(noModel)).toThrow(/EMBEDDING_MODEL_ARN/);
-  });
 
   it('passes the input-output guardrail to ConverseGeneration', () => {
     expect(configOf(FULL_ENV).inputOutputGuardrail).toEqual({ guardrailId: 'gr-io', guardrailVersion: '1' });

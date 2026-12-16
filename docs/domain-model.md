@@ -17,7 +17,7 @@ Only 1 wiring file in `src/` chooses the implementation. No implementation loops
 |---|---|
 | Interface | `src/modules/interfaces/answer-generation.ts` (ADR-0012) |
 | Wiring file | `src/compose.ts` (AGENTS.md rule 3) |
-| Shape check across implementations | `answer-generation-fake-contract.test.ts` |
+| Test of the implementation | `answer-generation-fake-contract.test.ts` |
 | No agentic loop | AGENTS.md rule 5 |
 
 ## The chain from question to answer

@@ -68,7 +68,7 @@ A question first passes the cost guard, then retrieval, then generation.
 | ID | Status | Requirement | How we meet it | Evidence and where it lives |
 |---|---|---|---|---|
 | **FR-RET-04** | `Implemented` | The system must authorize a Question through the cost guard before retrieval, and 1 Question must use 1 cap unit however many calls it makes. | The router runs the cost guard, then retrieval, then the model call. | `steps` in `router.ts`; `Converse`; `src/modules/router/router.test.ts`, `src/implementations/bedrock/converse-generation.test.ts`. |
-| **FR-RET-05** | `Implemented` | The system must expose answer generation behind 1 `AnswerGeneration` interface, with 1 production implementation and a fake that pass 1 shared test suite. | The production implementation is `ConverseGeneration`. | `src/modules/interfaces/answer-generation.ts`, `src/compose.ts`; `src/implementations/bedrock/answer-generation-fake-contract.test.ts`, `tests/architecture/interface-fake-coverage.architecture.test.ts`. |
+| **FR-RET-05** | `Implemented` | The system must expose answer generation behind 1 `AnswerGeneration` interface, with 1 production implementation and a fake. | The production implementation is `ConverseGeneration`. | `src/modules/interfaces/answer-generation.ts`, `src/compose.ts`; `src/implementations/bedrock/answer-generation-fake-contract.test.ts` (the Converse implementation), `tests/architecture/interface-fake-coverage.architecture.test.ts`. |
 | **FR-RET-06** | `Implemented` | The system must let the Deployer set the retrieval breadth (top-k) without a code change, with a default of 12. | A deploy setting sets the breadth, and the code carries the default. | Context `numberOfResults` sets `NUMBER_OF_RESULTS`; `QUERY_SETTINGS.numberOfResults` gives 12 at cold start; `tests/architecture/stack-ownership.architecture.test.ts`. |
 | **FR-RET-07** | `Implemented` | The system must suppress documents flagged `deprecated: true` by default, with an environment toggle to turn the filter off. | Retrieval filters out documents flagged as deprecated unless the toggle turns the filter off. | The filter `deprecated: { $ne: true }` in `hybrid-retrieval.ts`; `SUPPRESS_DEPRECATED` in `src/compose.ts`; `src/implementations/s3vectors/hybrid-retrieval.test.ts`. |
 | **FR-RET-11** | `Partial` | The system must rerank retrieved passages before generation. | We call Bedrock Rerank in eu-central-1, only when a reranker model is set. It is off by default, because eu-west-1 has no Rerank. | `converse-generation.ts`; `RERANK_REGION` in `contracts/runtime-constants.ts`; context `rerankerModelArn`. No test proves a gain. |
@@ -329,13 +329,13 @@ Where it lives: ADR-0019; the confidentiality risk is in the [system map](system
 
 We left these out on purpose. Adding one starts with a new decision.
 
-- Jira: there is no Jira source. Source: D-47; `tests/removed-features.test.ts` keeps it out.
+- Jira: there is no Jira source. Source: D-47.
 - Document-level access control: we index only employee-readable pages instead. Source: ADR-0010, AGENTS.md rule 7.
 - Webhooks or real-time sync: the owner decided that batch updates twice a day are enough, with no webhooks. The code syncs twice a day ([times](architecture.md#the-ingestion-path-end-to-end)). A webhook adds a public route and a GitLab Premium dependency. Source: [D-137](../decision-log.md#d-137), [D-211](../decision-log.md#d-211).
 - Per-team cost: the cost cap is org-wide only. Source: ADR-0005, AGENTS.md rule 6.
-- IP allowlist: there is none. Source: D-48, ADR-0019; `tests/removed-features.test.ts` (feature "IP allowlist") and `infra/deployment-config.test.ts` ("rejects allowedCidrs in the reviewed production config").
+- IP allowlist: there is none. Source: D-48, ADR-0019; `tests/architecture/query-api.architecture.test.ts` (no resource policy) and `infra/deployment-config.test.ts` ("rejects allowedCidrs in the reviewed production config").
 - Non-EU models: we refuse `global.` and non-EU profiles at deploy. Source: D-45, AGENTS.md rule 1.
-- Attachments: we do not import attachments. Source: D-71; `tests/removed-features.test.ts`.
+- Attachments: we do not import attachments. Source: D-71.
 
 ### Future work, not MVP
 

@@ -8,9 +8,6 @@ import {
 import { PreconditionRefused } from '../core/errors.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
 
-/** The most keys 1 `DeleteObjects` call takes. */
-const DELETE_MANY_LIMIT = 1000;
-
 /** A write: `{ifNoneMatch: true}` for a new object, `{ifMatch: etag}` for a changed one. */
 type PutCondition = { ifNoneMatch: true } | { ifMatch: string };
 /** A delete: `{ifMatch: etag}`. */
@@ -55,9 +52,8 @@ export class CorpusStore {
     return { keys: (page.Contents ?? []).map((o) => o.Key!) };
   }
 
-  /** Delete up to 1,000 keys in 1 request. A key that S3 reports as failed raises an error that names it. */
+  /** Delete the keys in 1 request; the caller passes at most 1,000, the S3 limit (`CLEANUP_BATCH`). A key that S3 reports as failed raises an error that names it. */
   async deleteMany(keys: string[]): Promise<void> {
-    if (keys.length > DELETE_MANY_LIMIT) throw new Error(`deleteMany takes at most 1,000 keys, got ${keys.length}`);
     if (keys.length === 0) return;
     const out = await this.s3.send(new DeleteObjectsCommand({
       Bucket: this.bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },

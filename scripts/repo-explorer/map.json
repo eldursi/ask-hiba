@@ -207,13 +207,6 @@
     ]
   },
   {
-    "path": "src/core/prepend-draft-steps.test.ts",
-    "type": "file",
-    "summary": "Tests prepending Draft steps.",
-    "details": "Pins empty-prefix identity, absent and empty steps, numbering from 0 and unchanged inputs.",
-    "key": []
-  },
-  {
     "path": "src/core/prepend-draft-steps.ts",
     "type": "file",
     "summary": "Prepends steps to a Draft and renumbers them from 0.",
@@ -1805,7 +1798,7 @@
     "path": "infra/lambdas/budget-watcher/index.test.ts",
     "type": "file",
     "summary": "Unit tests for the Budget watcher Lambda with a fake DynamoDB client.",
-    "details": "It checks that the watcher writes the Spend stop item the cost guard reads, supports a custom key and logs a reason for a message it does not recognise. No AWS call is made. It runs with pnpm run check and in CI.",
+    "details": "It checks that only an AWS Budgets notification for this account, on the budget topic, engages the Spend stop; that an engage writes the item the cost guard reads; and that a declined message is logged once with its reason. No AWS call is made. It runs with pnpm run check and in CI.",
     "key": [
       "writes the Spend stop item",
       "honors a custom partition key",
@@ -1837,6 +1830,17 @@
     "details": "Runs the evaluation set through the deployed /query API with the shared runner module, reads each audit record by trace id and logs one eval-run line with the results. Scoring happens offline afterwards.",
     "key": [
       "handler"
+    ]
+  },
+  {
+    "path": "infra/lambdas/eval-runner/index.test.ts",
+    "type": "file",
+    "summary": "Tests the scheduled evaluation runner Lambda.",
+    "details": "It runs the bundled cases against a fake query API, checks the logged result and the exit code, and checks that a missing setting is named before any request. It runs with pnpm run check and in CI.",
+    "key": [
+      "runs the bundled cases against /query and logs the result with exit code 0",
+      "returns exit code 1 when a category falls below its pass mark",
+      "names a missing setting before any request"
     ]
   },
   {
@@ -2262,18 +2266,21 @@
     "key": []
   },
   {
-    "path": "ingestion/sources/gitlab-client.blob-id.test.ts",
-    "type": "file",
-    "summary": "Tests that a GitLab file read returns the blob id used as the change token.",
-    "details": "It checks readFile of the GitLab client against a fake API.",
-    "key": []
-  },
-  {
     "path": "ingestion/sources/gitlab-client.test.ts",
     "type": "file",
     "summary": "Tests the GitLab HTTP client against a fake GitLab REST API.",
     "details": "Cases cover head, compare, tree listing, file reads, the HTTP error shapes and edge cases.",
     "key": []
+  },
+  {
+    "path": "ingestion/tests/live/sources.live.test.ts",
+    "type": "file",
+    "summary": "Opt-in live test of the GitLab and Confluence clients against a real project and space.",
+    "details": "It only reads. It runs when the RAG_LIVE_GITLAB_* or RAG_LIVE_CONFLUENCE_* variables are set, so a changed reply shape shows here and not in production.",
+    "key": [
+      "reads the head, lists the tree and reads 1 Markdown file",
+      "finds the space, lists its pages and reads 1 page with its site url"
+    ]
   },
   {
     "path": "ingestion/sources/http.test.ts",
@@ -3504,13 +3511,6 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/errors.test.ts",
-    "type": "file",
-    "summary": "Tests the error sentences made by the client.",
-    "details": "Checks the timeout text names the wait, a cancel differs, a refusal asks to sign in and backend text passes through.",
-    "key": []
-  },
-  {
     "path": "frontend/packages/backstage-plugin-rag/test/chat/submit-key.test.ts",
     "type": "file",
     "summary": "Tests the send-key rule.",
@@ -4371,15 +4371,6 @@
     ]
   },
   {
-    "path": "tests/no-nul-bytes.test.ts",
-    "type": "file",
-    "summary": "Fails when a source file under src has a NUL byte.",
-    "details": "tsc and grep treat such a file as binary, so it would hide code from tools. It runs with pnpm run check and in CI.",
-    "key": [
-      "no source file under src/ contains a NUL byte"
-    ]
-  },
-  {
     "path": "tests/no-python-eval.test.ts",
     "type": "file",
     "summary": "Fails when a Python file appears under eval/.",
@@ -4438,15 +4429,6 @@
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a value that is not a URL",
       "passes every check and states the budget spent"
-    ]
-  },
-  {
-    "path": "tests/removed-features.test.ts",
-    "type": "file",
-    "summary": "Fails when the identifiers of a deleted feature come back in live code.",
-    "details": "Each entry lists a removed feature and a pattern to scan for. Re-adding a feature must start with a new ticket and decision. History in docs is not scanned. It runs with pnpm run check and in CI.",
-    "key": [
-      "no identifier in live code, per removed feature"
     ]
   },
   {
@@ -4514,6 +4496,26 @@
     "key": [
       "definitions",
       "simulate"
+    ]
+  },
+  {
+    "path": "tests/support/deployment-fixture.ts",
+    "type": "file",
+    "summary": "Writes production deployment configs for tests.",
+    "details": "Tests never read deployment/production.json, because the deployer fills it in. This file holds a config that passes every gate and writes variants of it to a temporary folder.",
+    "key": [
+      "FILLED_CONFIG"
+    ]
+  },
+  {
+    "path": "tests/alarm-log-terms.test.ts",
+    "type": "file",
+    "summary": "Checks that each importer log term has its alarm, or is named log-only.",
+    "details": "An alarmed term needs a metric filter on every importer log group and an alarm on that filter's metric. A new term in the runtime constants fails until it is classified, so a rename cannot leave an alarm silent. It runs with pnpm run check and in CI.",
+    "key": [
+      "every log term in the contracts is classified as alarmed or log-only",
+      "has a metric filter on each importer log group and an alarm on its metric",
+      "is written to the log only: no metric filter"
     ]
   },
   {

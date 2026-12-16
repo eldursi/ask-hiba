@@ -88,13 +88,8 @@ describe('model Region check at deploy', () => {
 
   // The Standard tier routes guardrail calls through this profile, so the deploy
   // check receives its ARN, built from the same constant the guardrail construct uses.
-  it('builds the guardrail profile ARN the deploy check receives, and passes it', () => {
-    const neverCalled: InferenceProfileResolver = () => { throw new Error('not resolvable'); };
-    const arn = guardrailProfileArn('eu-west-1', ACCOUNT);
-    expect(EU_GUARDRAIL_PROFILE_ID).toBe('eu.guardrail.v1:0');
-    expect(arn).toBe(`arn:aws:bedrock:eu-west-1:${ACCOUNT}:guardrail-profile/eu.guardrail.v1:0`);
-    expect(checkModelRegion([{ name: 'guardrailProfile', arn }], neverCalled)[0].destinations)
-      .toEqual(['eu-central-1', 'eu-north-1', 'eu-west-1', 'eu-west-3']);
+  it('builds the guardrail profile ARN the deploy check receives', () => {
+    expect(guardrailProfileArn('eu-west-1', ACCOUNT)).toBe(`arn:aws:bedrock:eu-west-1:${ACCOUNT}:guardrail-profile/${EU_GUARDRAIL_PROFILE_ID}`);
   });
 
   it('refuses an ARN it cannot classify rather than letting it through', () => {

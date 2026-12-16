@@ -2,6 +2,8 @@
 // audit log group. The template pins the log group, the filter and the output fields. The query
 // shows the question text, so it has no dashboard widget, export or schedule (1-month retention).
 import { describe, it, expect } from 'vitest';
+import { CloudWatchAuditLog } from '../src/implementations/cloudwatch/cloudwatch-audit-log.js';
+import type { Step } from '../src/core/entities/entities.js';
 import { synthRetrieval } from './support/synth.js';
 
 describe('unanswered-questions saved query', () => {
@@ -30,16 +32,23 @@ describe('unanswered-questions saved query', () => {
     expect(q).toContain('by tolower(trim(queryText)) as question');
   });
 
-  // The filter reads the audit record as the CloudWatch audit log writes it (JSON.stringify of the event).
-  it('matches a refusal reason after earlier steps, and skips a guardrail intervention', () => {
-    const reason = /"type":"(no-evidence|non-answer-check)"/;
-    const guard = /"type":"guardrail-intervened/;
-    const record = (steps: object[]) => JSON.stringify({ outcome: 'refused', queryText: 'q "type":"no-evidence"', steps });
-    const late = record([{ step: 0, type: 'session-read-failed' }, { step: 1, type: 'non-answer-check', detail: 'NO_ANSWER' }]);
+  // The audit record comes from the real audit writer; the filter regexes come from the synthesized query.
+  it('matches a refusal reason after earlier steps, and skips a guardrail intervention', async () => {
+    const q = String(defs[0]!.Properties.QueryString);
+    const reason = new RegExp(/@message like \/([^/]+)\//.exec(q)![1]!);
+    const guard = new RegExp(/@message not like \/([^/]+)\//.exec(q)![1]!);
+    const written = async (steps: Step[]): Promise<string> => {
+      const messages: string[] = [];
+      const client = { send: async (cmd: { input: { logEvents?: { message: string }[] } }) => { messages.push(...(cmd.input.logEvents ?? []).map((e) => e.message)); return {}; } };
+      await new CloudWatchAuditLog(client as never, { logGroupName: 'g', logStreamName: 's' })
+        .recordQuery({ timestamp: '2026-12-16T00:00:00.000Z', queryText: 'q "type":"no-evidence"', outcome: 'refused', status: 200, steps });
+      return messages[0]!;
+    };
+    const late = await written([{ step: 0, type: 'session-read-failed' }, { step: 1, type: 'non-answer-check', detail: 'NO_ANSWER' }]);
     expect(reason.test(late) && !guard.test(late)).toBe(true);
-    const masked = record([{ step: 0, type: 'guardrail-intervened/output', detail: 'INTERVENED' }, { step: 1, type: 'no-evidence' }]);
+    const masked = await written([{ step: 0, type: 'guardrail-intervened/output', detail: 'INTERVENED' }, { step: 1, type: 'no-evidence' }]);
     expect(guard.test(masked)).toBe(true);
-    const plain = JSON.stringify({ outcome: 'refused', queryText: 'q "type":"no-evidence"', steps: [{ step: 0, type: 'grounding-block' }] });
-    expect(reason.test(plain)).toBe(false);
+    // The question text itself contains the reason string; only a step may satisfy the filter.
+    expect(reason.test(await written([{ step: 0, type: 'grounding-block' }]))).toBe(false);
   });
 });

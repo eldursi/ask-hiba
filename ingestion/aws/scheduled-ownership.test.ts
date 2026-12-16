@@ -113,11 +113,10 @@ describe('acquire import', () => {
     expect(await schedule({ status: 'PENDING_REDRIVE' })).toBe(false);
   });
 
-  it('a record without the current fields fails loudly and is kept', async () => {
-    // Greenfield: no legacy format is read. A record nobody can inspect is never overwritten.
-    table.items.set('lock#gitlab', { pk: 'lock#gitlab', leaseOwner: 'import#old', leaseExpiresAt: '2999-01-01T00:00:00Z' });
+  it('a lock record without lockOwner is refused and kept as it is', async () => {
+    table.items.set('lock#gitlab', { pk: 'lock#gitlab', lockExpiresAt: '2999-01-01T00:00:00Z', other: 'kept' });
     await expect(schedule()).rejects.toThrow(LockRecordInvalid);
-    expect(held().leaseOwner).toBe('import#old');
+    expect(held().other).toBe('kept');
   });
 
   it('sources are owned independently', async () => {

@@ -31,6 +31,12 @@ describe('source isolation', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('the cleanup code names no source module', () => {
+    for (const file of ['core/cleanup-by-prefix.ts', 'handlers/cleanup-removed-content.ts']) {
+      expect(readFileSync(join(INGESTION, file), 'utf8'), file).not.toMatch(/from '[^']*(gitlab|confluence)-[^']*'/);
+    }
+  });
+
   it('the scan sees the files it guards', () => {
     expect(tsFiles('core').filter((f) => sourceOf(f) === 'gitlab').length).toBeGreaterThan(0);
     expect(tsFiles('sources').filter((f) => sourceOf(f) === 'confluence').length).toBeGreaterThan(0);

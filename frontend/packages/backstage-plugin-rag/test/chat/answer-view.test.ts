@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
-import { citationLinker, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view.js';
+import { citationLinker, ragErrorMessage, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view.js';
+import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
 import type { RagAnswer, RagError } from '../../src/chat/types.js';
 
@@ -317,5 +318,18 @@ describe('toCitationView updated date', () => {
 
   it('has no date when modifiedAt is absent', () => {
     expect(toCitationView({ title: 'A' }, 1).updated).toBeUndefined();
+  });
+});
+
+describe('ragErrorMessage', () => {
+  // The owner-approved text for a refused request.
+  it('asks the reader to sign in again on a refused request', () => {
+    const message = ragErrorMessage({ error: 'refused (HTTP 401)', kind: RAG_ERROR_KIND.notAllowed });
+    expect(message).toBe('HIBA refused this request. If you use Backstage, sign in again.');
+  });
+
+  it('passes a backend error and a network failure through untouched', () => {
+    expect(ragErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-input' })).toBe('text is required');
+    expect(ragErrorMessage({ error: 'Failed to fetch', kind: RAG_ERROR_KIND.network })).toBe('Failed to fetch');
   });
 });

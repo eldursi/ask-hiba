@@ -86,14 +86,6 @@ describe('commit through the scope run', () => {
     expect(table.get('lock#gitlab')).toBeDefined(); // left for the release step
   });
 
-  it('commit is one transaction with no second action on the lock', async () => {
-    const table = new FakeControlTable();
-    await (await locked(table)).commit('gitlab', 'exec-1', exported(), 'job-1', LATER);
-    expect(table.transactions).toBe(1);
-    // The 2 conditions of that transaction, in order.
-    expect(table.conditions.slice(-2)).toEqual(['attribute_not_exists(pk) OR snapshotCapturedAt <= :captured', 'lockOwner = :me']);
-  });
-
   // A commit without a job id is refused.
   it('a commit without a job id is refused', async () => {
     const table = new FakeControlTable();

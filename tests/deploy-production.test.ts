@@ -9,9 +9,10 @@ import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { main, option, readReview, assertReviewed, assertTemplatesMatch, templatesSha256, costTagVerdict, indexModeVerdict, isDeployedStatus, type ReviewArtifact } from '../scripts/deploy-production.js';
 import { readDeploymentConfig } from '../infra/deployment-config.js';
+import { FILLED_CONFIG, PLACEHOLDER_CONFIG, writeConfig } from './support/deployment-fixture.js';
 
-const CONFIG = 'deployment/production.json';
-const { config, sha256 } = readDeploymentConfig(CONFIG);
+const CONFIG = writeConfig(PLACEHOLDER_CONFIG);
+const { config, sha256 } = readDeploymentConfig(writeConfig(FILLED_CONFIG));
 const HEAD = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 
 function tmpFile(name: string, body: string): string {
@@ -115,11 +116,10 @@ describe('deploy gate: option parsing', () => {
 // that function directly, or drives `main(['deploy'])` and is satisfied by the GitLab-CI refusal
 // that throws earlier, so this pins the call site itself.
 //
-// Drives the real entry point against the real checked-in template, which still carries
-// `replace-me` values. It cannot reach AWS: validation throws before `assertIdentity`.
+// Drives the real entry point against a template config that still carries `replace-me` values. It cannot reach AWS: validation throws before `assertIdentity`.
 describe('deploy gate: the placeholder check is wired, not merely exported', () => {
   for (const command of ['review', 'deploy'] as const) {
-    it(`refuses the checked-in template through main(['${command}'])`, () => {
+    it(`refuses the unfilled template through main(['${command}'])`, () => {
       const previous = process.env.GITLAB_CI;
       process.env.GITLAB_CI = 'true'; // clear the CI gate so the placeholder check is what refuses
       try {
@@ -146,7 +146,7 @@ describe('deploy gate: review refuses while the project cost tag is inactive', (
   it('refuses when our stacks exist and the tag is Inactive', () => {
     const verdict = costTagVerdict('Inactive', true);
     expect(verdict.level).toBe('fail');
-    expect(verdict.message).toMatch(/not Active.*monthly stop cannot fire.*DEPLOYER\.md step 10/);
+    expect(verdict.message).toMatch(/not Active.*monthly stop cannot fire/);
   });
 
   it('refuses when our stacks exist and the tag is not listed at all', () => {

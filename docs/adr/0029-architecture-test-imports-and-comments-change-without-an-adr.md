@@ -34,6 +34,8 @@ This ADR also approves the following changes to assertions, all of which keep or
 - **TransactWriteItems** (`query-api-iam`). The check that no stack grants `dynamodb:TransactWriteItems` stays; the 2 `toContain` lines that any grant satisfies go.
 - **Import lines.** `query-api` imports `API_PROTECTION_MODES` from `contracts/query-settings.ts`, and `infra/api-protection.ts` no longer re-exports it. `cost-controls` imports `DEFAULT_DAILY_CAP` from `contracts/query-settings.ts`, and `infra/config.ts` no longer re-exports it.
 
+The test audit also removed checks of removed features, duplicate checks and values that another test owns from these architecture tests: `cost-controls`, `env-contract`, `guardrail-version`, `no-aws-in-core`, `query-api`, `stack-ownership`, `sync-alarms`, `sync-cadence`, `sync-machines` and `wiring`. What each test still asserts is unchanged.
+
 This decision does not apply to test names, `expect` calls, synth contexts or helper functions: a change to any of these is a change to an assertion.
 
 We considered amending each owning ADR (ADR-0007, ADR-0008, ADR-0012, ADR-0016, ADR-0018, ADR-0020, ADR-0022, ADR-0025) one by one. We did not choose it because 8 amendments for 1 audit spread 1 decision across 8 files.

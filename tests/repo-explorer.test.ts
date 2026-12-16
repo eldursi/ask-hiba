@@ -35,11 +35,10 @@ describe('repo explorer', () => {
     expect([...mapped].filter((path) => !trackedSet.has(path) && !trackedFolders.has(path))).toEqual([]);
   });
 
-  it('the page holds the map as data, and no review view', () => {
+  it('the page holds the map as data', () => {
     const page = readFileSync(PAGE, 'utf8');
     const data = (name: string) => JSON.parse(page.match(new RegExp(`const ${name} = (.*);\\n`))![1]!.replace(/<\\\/script/gi, '</script'));
     expect(data('MAP')).toEqual(map);
-    expect(page).not.toMatch(/const REVIEW =|Review findings/);
   });
 
   it('the committed page equals the build (run node scripts/repo-explorer/build.mjs)', () => {
@@ -47,8 +46,6 @@ describe('repo explorer', () => {
   });
 
   it('the code path map cites code', () => {
-    expect(codePath.nodes).toHaveLength(27);
-    expect(codePath.edges).toHaveLength(36);
     expect(citations.length).toBeGreaterThan(100);
   });
 

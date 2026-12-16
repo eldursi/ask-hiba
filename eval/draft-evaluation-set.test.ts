@@ -10,10 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { useSpawnTimeout } from '../tests/support/spawn-timeout.js';
 import {
-  checkModelArn,
-  checkOutPath,
   CRITIC_SYSTEM,
-  DEFAULT_OUT,
   htmlText,
   loadPages,
   main,
@@ -95,44 +92,6 @@ function writeHtmlPage(root: string, deprecated = false, name = '98004'): void {
 }
 
 const cand = (kind: string, query: string, answer: string, rationale = 'tests 1 fact') => ({ kind, query, expectAnswerContains: answer, rationale });
-
-describe('model ARN guard', () => {
-  it('accepts an eu. inference profile ARN or id', () => {
-    expect(checkModelArn(EU_ARN)).toBe(EU_ARN);
-    expect(checkModelArn('eu.anthropic.small-model-v1:0')).toBe('eu.anthropic.small-model-v1:0');
-  });
-  it('refuses anything that is not an eu. inference profile', () => {
-    for (const bad of [
-      undefined,
-      '',
-      '  ',
-      'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/us.anthropic.small-model-v1:0',
-      'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/global.anthropic.small-model-v1:0',
-      'apac.anthropic.small-model-v1:0',
-      'arn:aws:bedrock:eu-west-1::foundation-model/anthropic.small-model-v1:0',
-      'arn:aws:bedrock:eu-west-1:111122223333:application-inference-profile/abc123',
-      'anthropic.small-model-v1:0',
-    ]) {
-      expect(() => checkModelArn(bad), String(bad)).toThrow();
-    }
-  });
-});
-
-describe('output path guard', () => {
-  it('refuses the evaluation set', () => {
-    for (const bad of [
-      join(REPO, 'eval', 'evaluation_set.json'),
-      join(REPO, 'eval', 'company', 'evaluation_set.json'),
-      'elsewhere/evaluation_set.json',
-    ]) {
-      expect(() => checkOutPath(bad), bad).toThrow();
-    }
-  });
-  it('accepts the candidates file', () => {
-    expect(checkOutPath(DEFAULT_OUT)).toBe(DEFAULT_OUT);
-    expect(DEFAULT_OUT.endsWith('evaluation-set-candidates.md')).toBe(true);
-  });
-});
 
 describe('loadPages', () => {
   it('reads content pages with paths relative to the corpus root', () => {

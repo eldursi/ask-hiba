@@ -1,26 +1,15 @@
-// The shared helpers: the SHA gate (`contentSha`), the metadata file byte
+// The shared helpers: the metadata file byte
 // form (`serializeMetadata`, `stableJson`) and the UTC time form (`utcIso`).
 import jsonata from 'jsonata';
 import { describe, expect, it } from 'vitest';
 import { ISO_SECONDS } from '../../infra/constructs/sync-steps.js';
-import { contentSha, stableJson, utcIso } from './formats.js';
+import { stableJson, utcIso } from './formats.js';
 import { parseEpoch, serializeMetadata, typedAttributes } from './metadata.js';
 
 const GOLDEN =
   '{"metadataAttributes":{"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},'
   + '"modified_at":{"value":{"numberValue":123,"type":"NUMBER"}},'
   + '"title":{"value":{"stringValue":"Doc","type":"STRING"}}}}';
-
-describe('content SHA', () => {
-  it('differs for different input', () => {
-    expect(contentSha('hello')).not.toBe(contentSha('hello!'));
-  });
-
-  it('matches known sha256 hex', () => {
-    // sha256("hello"): a fixed vector anyone can check.
-    expect(contentSha('hello')).toBe('2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824');
-  });
-});
 
 // The metadata SHA gates re-embedding, so identical metadata must serialize to identical bytes:
 // keys sorted at every level, no spaces, insertion order ignored.

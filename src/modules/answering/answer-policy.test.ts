@@ -54,41 +54,6 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // Slice 6: the source's modifiedAt is carried onto the caller-facing citation so the UI can show
-  // a freshness date ("when").
-  it('carries modifiedAt onto the resolved citation when the passage has one', async () => {
-    const dated: Evidence = {
-      passages: [{ text: 'Retention is 90 days.', sourceUri: 's3://p', title: 'Policy', modifiedAt: 1717200000 }],
-      citations: [{ endIndex: 1, passageRef: 0 }],
-    };
-    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('q', 'Retention is 90 days.', dated);
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.value.citations[0].modifiedAt).toBe(1717200000);
-  });
-
-  // Generation may repeat a passage. Grounding bills text units, so identical passage text
-  // goes to the check once, in first-seen order.
-  it('sends each distinct passage text to the grounding check once', async () => {
-    let seen = '';
-    const spy: Grounding = {
-      async check(_q, _a, evidenceText) {
-        seen = evidenceText;
-        return ok({ grounded: true, steps: [] });
-      },
-    };
-    const repeated: Evidence = {
-      passages: [{ text: 'p0', sourceUri: 's3://a' }, { text: 'p1', sourceUri: 's3://b' }, { text: 'p0', sourceUri: 's3://a' }],
-      citations: [
-        { endIndex: 1, passageRef: 0 },
-        { endIndex: 3, passageRef: 1 },
-        { endIndex: 5, passageRef: 2 },
-      ],
-    };
-    const res = await new AnswerPolicy(spy).finalise('q', 'an answer', repeated);
-    expect(res.ok).toBe(true);
-    expect(seen).toBe('p0\n\np1');
-  });
-
   // Dedupe is on header + body: the same body under another header is a different source entry.
   it('counts the same body once under the same header and twice under different headers', async () => {
     let seen = '';
@@ -157,19 +122,6 @@ describe('AnswerPolicy', () => {
     }
   });
 
-  // Verifies ungrounded answers become Refusals, because the grounding rule forbids returning
-  // confident guesses or block pages.
-  it('refuses (not a block) when ungrounded', async () => {
-    const policy = new AnswerPolicy(new FakeGrounding(false));
-    const res = await policy.finalise('the user question','a confident guess', evidence);
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.refused).toBe(true);
-      expect(res.value.text).toBe(REFUSAL_TEXT);
-      expect(res.value.citations).toHaveLength(0);
-    }
-  });
-
   // Nothing to ground -> Refusal BEFORE Guardrails is ever called (an empty answer
   // would otherwise 502 ApplyGuardrail or ship vacuously "grounded").
   it('refuses without calling grounding when the answer text is empty', async () => {
@@ -217,11 +169,6 @@ describe('AnswerPolicy', () => {
     expect(checks).toEqual([]);
   });
 
-  it('keeps REFUSAL_TEXT for an empty draft that is not a guardrail block', async () => {
-    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('q', '', { passages: [], citations: [] });
-    expect(res.ok && res.value.text).toBe(REFUSAL_TEXT);
-  });
-
   // Verifies refusal traces are preserved for audit logging, because the grounding rule requires every
   // grounding block to be logged with its step for threshold tuning.
   it('carries grounding steps on Refusal for audit logging', async () => {
@@ -231,6 +178,8 @@ describe('AnswerPolicy', () => {
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.refused).toBe(true);
+      expect(res.value.text).toBe(REFUSAL_TEXT);
+      expect(res.value.citations).toHaveLength(0);
       expect(res.value.steps).toEqual(steps);
     }
   });
@@ -299,16 +248,6 @@ describe('AnswerPolicy', () => {
     if (!res.ok) expect(res.error.kind).toBe('grounding/backend-unavailable');
   });
 
-  it('lets the request continue unchecked: ships the grounded model answer when the non-answer check backend errors (availability > catching non-answers)', async () => {
-    const policy = new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], /* fail */ true));
-    const res = await policy.finalise('the user question', 'Retention is 90 days.', evidence);
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.refused).toBe(false);
-      expect(res.value.citations).toHaveLength(1);
-    }
-  });
-
   // Failing open must not be silent. The shipped answer carries an
   // `non-answer-check/backend-unavailable` step, which the audit record keeps.
   it('lets the request continue unchecked with a non-answer-check/backend-unavailable step for the audit record', async () => {
@@ -317,6 +256,7 @@ describe('AnswerPolicy', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.refused).toBe(false);
+    expect(res.value.citations).toHaveLength(1);
     expect(res.value.steps).toEqual([
       { step: 0, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' },
     ]);

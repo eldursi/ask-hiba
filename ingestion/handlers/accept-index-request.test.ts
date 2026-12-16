@@ -42,8 +42,9 @@ beforeEach(() => {
 });
 
 describe('index request', () => {
-  it('the contract example is a valid request', () => {
+  it('the contract example is a valid request, and its keys are the contract keys', () => {
     expect(parseIndexRequest(REQUEST)).toEqual(REQUEST);
+    expect([...REQUEST_KEYS].sort()).toEqual([...SYNC_PROTOCOL.indexRequest.keys].sort());
   });
 
   it('every malformed request is rejected', () => {

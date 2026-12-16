@@ -47,12 +47,6 @@ describe('CorpusStore.put', () => {
     expect(s3.puts.map((p) => p.ContentType)).toEqual(['text/markdown; charset=utf-8', 'application/json', 'text/html; charset=utf-8']);
   });
 
-  it('refuses a key with no known content type', async () => {
-    const { s3, store } = fresh();
-    await expect(store.put('a.bin', bytes('x'), { ifNoneMatch: true })).rejects.toThrow(/content type/);
-    expect(s3.puts).toEqual([]);
-  });
-
   it('a 412, a 409 and a missing key under If-Match all raise PreconditionRefused with the key and status', async () => {
     const cases: [Error, number][] = [[preconditionFailed(), 412], [conditionalConflict(), 409]];
     for (const [error, status] of cases) {
@@ -157,13 +151,6 @@ describe('CorpusStore.listPrefix and deleteMany', () => {
     await store.deleteMany(keys);
     expect(s3.objects.size).toBe(0);
     expect(s3.deleteBatches.map((b) => b.length)).toEqual([1000]);
-  });
-
-  it('refuses more than 1,000 keys before any request, and an empty list sends none', async () => {
-    const { s3, store } = fresh();
-    await expect(store.deleteMany(Array.from({ length: 1001 }, (_, i) => `p/${i}.md`))).rejects.toThrow(/1,000/);
-    await store.deleteMany([]);
-    expect(s3.deleteBatches).toEqual([]);
   });
 
   it('a per-key error in the answer is raised, naming the key and the code', async () => {

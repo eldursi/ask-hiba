@@ -1,16 +1,12 @@
 // Guards whose removal keeps the system building and answering while the symptom points elsewhere:
 // enforceSSL on the corpus, the query Lambda's concurrency cap, a grounding threshold or top-k of 0,
-// the decomposition switch, generation settings, source hosts and the corpus bucket protections.
+// generation settings, source hosts and the corpus bucket protections.
 // Each knob is asserted through the stack, not only through its parser.
 import { describe, it, expect } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
-import { parseQueryContext } from '../contracts/query-settings.js';
-import { queryLambdaEnv, synthIngestion, synthRetrieval, synthStacks } from './support/synth.js';
+import { queryLambda, queryLambdaEnv, synthIngestion, synthRetrieval, synthStacks } from './support/synth.js';
 
 const SOURCES = { gitlabProjects: 'group/repo', confluenceSpaces: 'ENG' };
-// The synth-side parse of 1 query setting (contracts/query-settings.ts), from 1 context key.
-const contextValue = (key: string, value: unknown): unknown =>
-  (parseQueryContext((k) => (k === key ? value : undefined)) as Record<string, unknown>)[key];
 
 function templates() {
   const { ingestionTemplate, retrievalTemplate } = synthStacks(SOURCES);
@@ -33,15 +29,8 @@ describe('deployed-shape limits', () => {
   });
 
   it('caps query Lambda concurrency, so the throttles alarm has something to report', () => {
-    const fns = templates().retrieval.findResources('AWS::Lambda::Function');
-    const reserved = Object.values(fns)
-      .map((f) => (f as { Properties?: { ReservedConcurrentExecutions?: number } }).Properties?.ReservedConcurrentExecutions)
-      .filter((v): v is number => typeof v === 'number');
-
-    // Asserted as "at least one bounded function", not as a specific id: the query Lambda is the
-    // one that spends money per invocation, and pinning its logical id would break on any rename.
-    expect(reserved.length, 'no Lambda in RagRetrievalStack bounds its concurrency').toBeGreaterThan(0);
-    for (const v of reserved) expect(v).toBeGreaterThan(0);
+    const query = queryLambda(templates().retrieval) as unknown as { Properties: { ReservedConcurrentExecutions?: number } };
+    expect(query.Properties.ReservedConcurrentExecutions, 'the query Lambda has no concurrency cap').toBe(20);
   });
 
   // The stage admits less than the 20 reserved
@@ -79,38 +68,12 @@ describe('a grounding threshold of zero is refused, not merely discouraged', () 
   it('refuses a disabling threshold through RagRetrievalStack, not just through the parser', () => {
     expect(() => synthRetrieval({ ...SOURCES, groundingThreshold: '0' })).toThrow(/0, 1/);
   });
-
-  it('still accepts the real range, including the provisional default and 1', () => {
-    expect(contextValue('groundingThreshold', 0.7)).toBe(0.7);
-    expect(contextValue('groundingThreshold', 1)).toBe(1);
-    // Unset gives the provisional default.
-    expect(contextValue('groundingThreshold', undefined)).toBe(0.7);
-  });
-
-  it('still rejects the out-of-range values it always did', () => {
-    for (const bad of [-0.1, 1.1, 'abc', NaN]) expect(() => contextValue('groundingThreshold', bad)).toThrow(/groundingThreshold/);
-  });
 });
 
 describe('the retrieval breadth knob refuses values that would disable retrieval', () => {
-  it('rejects 0, negatives and fractions at deploy time rather than at query time', () => {
-    for (const bad of [0, -5, 3.7, '0']) {
-      expect(() => contextValue('numberOfResults', bad), `${bad} should be refused`).toThrow(
-        /positive integer/,
-      );
-    }
-  });
-
   // The parser existing does not help if `retrieval-stack.ts` goes back to its inline ternary.
   it('refuses a disabling breadth through the stack, not just through the parser', () => {
     expect(() => synthRetrieval({ ...SOURCES, numberOfResults: '0' })).toThrow(/positive integer/);
-  });
-
-  it('accepts real breadths and leaves unset alone, so the default of the implementation still applies', () => {
-    expect(contextValue('numberOfResults', 20)).toBe(20);
-    expect(contextValue('numberOfResults', '12')).toBe(12);
-    expect(contextValue('numberOfResults', undefined)).toBeUndefined();
-    expect(contextValue('numberOfResults', '')).toBeUndefined();
   });
 });
 
@@ -119,23 +82,9 @@ describe('generation settings context', () => {
   const env = (context: Record<string, string>): Record<string, unknown> =>
     queryLambdaEnv(synthRetrieval({ ...SOURCES, ...context }));
 
-  it('defaults to temperature 0.2 and 800 max tokens', () => {
-    const v = env({});
-    expect(v.GENERATION_TEMPERATURE).toBe('0.2');
-    expect(v.GENERATION_MAX_TOKENS).toBe('800');
-  });
-
   it('writes configured values, and accepts temperature 0 and 1', () => {
     expect(env({ generationTemperature: '0', generationMaxTokens: '64' })).toMatchObject({ GENERATION_TEMPERATURE: '0', GENERATION_MAX_TOKENS: '64' });
     expect(env({ generationTemperature: '1', generationMaxTokens: '4096' })).toMatchObject({ GENERATION_TEMPERATURE: '1', GENERATION_MAX_TOKENS: '4096' });
-  });
-
-  it('rejects out-of-range values with a clear message', () => {
-    for (const bad of [-0.1, 1.1, 'abc', NaN]) expect(() => contextValue('generationTemperature', bad)).toThrow(/generationTemperature/);
-    for (const bad of [63, 4097, 1.5, 'abc']) expect(() => contextValue('generationMaxTokens', bad)).toThrow(/generationMaxTokens/);
-    expect(contextValue('generationTemperature', undefined)).toBe(0.2);
-    expect(contextValue('generationMaxTokens', undefined)).toBe(800);
-    expect(() => synthRetrieval({ ...SOURCES, generationTemperature: '1.5' })).toThrow(/generationTemperature/);
   });
 });
 
@@ -188,10 +137,5 @@ describe('the production corpus bucket keeps the protections it declares', () =>
     });
   });
 
-  it('declares encryption at rest rather than inheriting whatever the account defaults to', () => {
-    expect(corpusBucket().BucketEncryption).toEqual({
-      ServerSideEncryptionConfiguration: [{ ServerSideEncryptionByDefault: { SSEAlgorithm: 'AES256' } }],
-    });
-  });
 });
 

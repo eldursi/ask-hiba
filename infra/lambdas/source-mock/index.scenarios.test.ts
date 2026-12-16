@@ -27,7 +27,7 @@ const fakeFetch = (async (input: string | URL | Request) => {
   const res = await raw(url.pathname, Object.fromEntries(url.searchParams));
   return new Response(res.body, { status: res.statusCode, headers: res.headers });
 }) as typeof fetch;
-const quick = () => new RetryPolicy({ sleep: async () => {}, jitter: () => 0 });
+const quick = () => new RetryPolicy({ sleepBudget: () => 0 });
 const gitlabClient = () => new GitLabHttpSource({
   baseUrl: `https://${HOST}/gitlab`, token: 'x', retry: quick(),
 });

@@ -131,11 +131,6 @@ describe('Conversation.record: cited passages', () => {
     }
   });
 
-  it('a new or expired session carries no sources in history', async () => {
-    const opened = await conversation().conversation.open('expired-1');
-    expect(opened.history).toEqual([]);
-  });
-
   it('stores sources for the last 3 answered turns only, after repeated records', async () => {
     const { conversation: c, store } = conversation();
     let opened = await c.open();

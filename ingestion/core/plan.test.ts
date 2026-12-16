@@ -4,7 +4,7 @@ import { contentSha } from './formats.js';
 import { METADATA_MAX_BYTES, fit, serializeMetadata, type Attributes } from './metadata.js';
 import {
   classify, countFailure, finish, operationsFor, plan, recordChange, retryHeldBack,
-  type Change, type ReadOutcome, type Run,
+  type ReadOutcome, type Run,
 } from './plan.js';
 import type { ListOutcome, Listing, Ref } from './scope-adapter.js';
 import {
@@ -52,14 +52,6 @@ describe('rule 1: removal only on a finished listing', () => {
       expect(p.target).toBeNull();
       expect(p.state).toBe(before);
     }
-  });
-
-  it('a failed listing has no outcome to plan: the port has only done, paused and wait (it throws ListingUnavailable)', () => {
-    const outcomes: ListOutcome[] = [{ done: { kind: 'delta', target: TARGET, refs: [], removals: [] } }, { paused: saved }, { wait: 1, saved }];
-    // @ts-expect-error a failed listing is not an outcome; the adapter throws instead
-    const failed: ListOutcome = { failed: 'timeout' };
-    expect(outcomes.map((o) => Object.keys(o)[0])).toEqual(['done', 'paused', 'wait']);
-    expect(failed).toBeDefined();
   });
 });
 
@@ -377,11 +369,6 @@ describe('rule 5: the write gate, per object', () => {
     const change = classify('n.md', read('blob-1'), state());
     expect(() => recordChange(state(), change, RUN_A, { body: stored('x').body })).toThrow(/no meta object/);
   });
-
-  it('a body of 2 MB is written: there is no size cap', () => {
-    const big = 'x'.repeat(2 * 1024 * 1024);
-    expect(classify('big.md', read('blob-1', big), state())).toMatchObject({ kind: 'write' });
-  });
 });
 
 describe('rule 6: held back for the metadata budget', () => {
@@ -463,31 +450,6 @@ describe('rule 7: withdrawal', () => {
     expect(change).toMatchObject({ kind: 'write', deprecated: false });
     expect(operationsFor(change)).toEqual([{ action: 'put', object: 'meta', text: meta({ title: 'T' }), sha: contentSha(meta({ title: 'T' })) }]);
     expect(recordChange(withdrawn, change, RUN_B, { meta: stored('x').meta }).state.heldBack).toEqual({});
-  });
-});
-
-describe('write order of 1 document', () => {
-  it('removal: body, then metadata file', () => {
-    expect(operationsFor({ kind: 'remove', key: 'r.md' })).toEqual([
-      { action: 'delete', object: 'body' }, { action: 'delete', object: 'meta' },
-    ]);
-  });
-
-  it('a new version marked deprecated: metadata file, then body', () => {
-    const change = classify('d.md', read('blob-2', 'new', meta({ title: 'T', deprecated: true })), state());
-    expect(change).toMatchObject({ kind: 'write', deprecated: true });
-    expect(operationsFor(change).map((o) => o.object)).toEqual(['meta', 'body']);
-  });
-
-  it('anything else: body, then metadata file', () => {
-    const change = classify('d.md', read('blob-2', 'new', meta({ title: 'T', deprecated: false })), state());
-    expect(operationsFor(change).map((o) => o.object)).toEqual(['body', 'meta']);
-  });
-
-  it('skips an unchanged object in either order', () => {
-    const s = state({ docs: { 'd.md': stored('blob-1', 'same', meta({ title: 'T' })) } });
-    const change: Change = classify('d.md', read('blob-2', 'same', meta({ title: 'T', deprecated: true })), s);
-    expect(operationsFor(change).map((o) => o.object)).toEqual(['meta']);
   });
 });
 

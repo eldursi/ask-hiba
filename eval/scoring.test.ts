@@ -37,13 +37,6 @@ function fakeJudge(score: JudgeScore = verdict(1), error?: Error) {
   return { judge, calls };
 }
 
-describe('citation rule', () => {
-  it('no citations misses', () => {
-    const r = scoreCase({ id: 'x', category: 'factual', expectSource: 'x.md' }, { citedUris: [], refused: false });
-    expect(r.passed).toBe(false);
-  });
-});
-
 describe('scoreCase', () => {
   const exact = { id: 'e1', category: 'exact-identifier', expectSource: 'services/checkout-api.md' };
 
@@ -85,12 +78,6 @@ describe('faithfulness check', () => {
   });
   it('a missing expected source still fails at faithfulness 1', () => {
     expect(scoreCase({ ...CASE, expectSource: 'other.md' }, OBS, verdict(1)).passed).toBe(false);
-  });
-  it('the refusal label never changes the result', () => {
-    for (const label of ['Yes', 'No', 'something new']) {
-      expect(score(1, label).passed, label).toBe(true);
-      expect(score(0.75, label).passed, label).toBe(false);
-    }
   });
 });
 

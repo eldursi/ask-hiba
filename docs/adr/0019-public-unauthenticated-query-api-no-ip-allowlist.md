@@ -65,5 +65,5 @@ We revisit this decision if the owner stops accepting that anyone with the URL c
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/handler.ts` |
 | SSO | future work, waiting on an owner decision |
 | Test that pins no resource policy, exactly the modes `none` and `secret-header`, and no `GET` method | `tests/architecture/query-api.architecture.test.ts` |
-| Test that pins no `allowedCidrs` or `aws:SourceIp` text in `infra/`, `src/`, `scripts/` or `deployment/` | `tests/removed-features.test.ts` |
+| Test that the API has no resource policy, so no IP allowlist | `tests/architecture/query-api.architecture.test.ts` |
 | Test that pins the stage numbers | `tests/silent-limits.test.ts` |

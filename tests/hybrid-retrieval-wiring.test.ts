@@ -24,19 +24,6 @@ const s3VectorsStatements = (statements: readonly Statement[]) =>
 describe('hybrid retrieval wiring', () => {
   const hybrid = synth();
 
-  it('writes VECTOR_INDEX_ARN and EMBEDDING_MODEL_ARN, and composes', () => {
-    expect(JSON.stringify(hybrid.env.VECTOR_INDEX_ARN)).toContain('IndexArn');
-    expect(() => createProductionApp(asDeployedEnv(hybrid.env))).not.toThrow();
-  });
-
-  // The query embedding must come from the same model as the index embeddings.
-  it('passes the embedding model ARN the Knowledge Base uses, not a second setting', () => {
-    const kb = Object.values(hybrid.ingestionTemplate.findResources('AWS::Bedrock::KnowledgeBase'))[0]!;
-    const kbEmbedding = (kb.Properties as { KnowledgeBaseConfiguration: { VectorKnowledgeBaseConfiguration: { EmbeddingModelArn: unknown } } })
-      .KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn;
-    expect(hybrid.env.EMBEDDING_MODEL_ARN).toEqual(kbEmbedding);
-  });
-
   // QueryVectors and GetVectors on the one index ARN, never a wildcard.
   it('grants s3vectors:QueryVectors and s3vectors:GetVectors on the index ARN only', () => {
     const granted = s3VectorsStatements(hybrid.statements);

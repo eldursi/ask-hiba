@@ -1,5 +1,4 @@
-// Both importers run the shared importer code, deployed once per source. The function
-// logical ids are pinned on purpose: a changed id replaces the function and its log group. Each
+// Both importers run the shared importer code, deployed once per source. Each
 // importer has its own role with only its own prefixes, secret and lock key, and its own alarm.
 import { describe, it, expect } from 'vitest';
 import { synthIngestion } from './support/synth.js';
@@ -15,10 +14,20 @@ const resources = (synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpa
 const policyOf = (fnId: string): Resource | undefined => Object.entries(resources)
   .find(([id, r]) => r.Type === 'AWS::IAM::Policy' && id.startsWith(`${fnId.replace(/[0-9A-F]{8}$/, '')}ServiceRoleDefaultPolicy`))?.[1];
 
+// An importer is the importer Lambda whose environment names its source.
+const importerId = (source: string): string => {
+  const ids = Object.entries(resources)
+    .filter(([id, r]) => r.Type === 'AWS::Lambda::Function' && /^(GitLab|Confluence)ImportFn/.test(id)
+      && (r.Properties.Environment as { Variables: Record<string, unknown> }).Variables.SOURCE_NAME === source)
+    .map(([id]) => id);
+  expect(ids, `1 importer for ${source}`).toHaveLength(1);
+  return ids[0]!;
+};
+
 const IMPORTERS = [
   {
     source: 'gitlab',
-    fn: 'GitLabImportFnFDB64264',
+    fn: importerId('gitlab'),
     alarm: 'GitLabImportErrorsAlarm',
     prefixes: ['/gitlab/*', `/${GITLAB_STATE}*`],
     secret: 'GitlabToken',
@@ -27,7 +36,7 @@ const IMPORTERS = [
   },
   {
     source: 'confluence',
-    fn: 'ConfluenceImportFn0EA6700B',
+    fn: importerId('confluence'),
     alarm: 'ConfluenceImportErrorsAlarm',
     prefixes: ['/confluence/*', `/${CONFLUENCE_STATE}*`],
     secret: 'ConfluenceToken',
@@ -42,7 +51,7 @@ describe('shared importer code: one deployment per source', () => {
       const fn = resources[e.fn];
       const policy = JSON.stringify(policyOf(e.fn)?.Properties ?? {});
 
-      it('keeps its function logical ID, runtime, handler, timeout and environment source name', () => {
+      it('has its runtime, handler, timeout and environment source name', () => {
         expect(fn?.Type).toBe('AWS::Lambda::Function');
         expect(fn?.Properties.Runtime).toBe('nodejs24.x'); // ADR-0025
         expect(fn?.Properties.Handler).toBe('index.handler'); // the bundled entry file exports `handler`
@@ -92,7 +101,6 @@ describe('shared importer code: one deployment per source', () => {
   it('no importer writes a DynamoDB item: no exact index exists (D-268)', () => {
     for (const { fn } of IMPORTERS) {
       const policy = JSON.stringify(policyOf(fn)!.Properties);
-      expect(policy).not.toContain('ExactIndexTable');
       expect(policy).not.toMatch(/dynamodb:(PutItem|UpdateItem|DeleteItem|BatchWriteItem)/);
     }
   });

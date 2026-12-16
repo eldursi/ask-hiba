@@ -21,10 +21,6 @@ const failure = (kind: 'cost/over-cap' | 'cancelled'): RagResult => ({
 });
 
 describe('the conversation model', () => {
-  it('starts with no turns and no session', () => {
-    expect(NEW_CONVERSATION).toEqual({ turns: [] });
-  });
-
   it('adds each question with its result, in order', () => {
     const first = addTurn(NEW_CONVERSATION, 'when is the freeze?', answer({ sessionId: 's-1' }));
     const second = addTurn(first, 'and for production?', answer({ sessionId: 's-1', traceId: 't-2' }));

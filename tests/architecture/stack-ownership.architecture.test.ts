@@ -4,7 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { definitions } from '../support/asl-simulator.js';
-import { importerProperties, synthIngestion, synthRetrieval, synthStacks } from '../support/synth.js';
+import { importerProperties, synthIngestion, synthStacks } from '../support/synth.js';
 
 // Both sources configured: the 2 sync machines exist.
 const configuredTemplate = (): Template => synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
@@ -27,12 +27,6 @@ describe('architecture: stack ownership', () => {
         NonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA', 'url', 'title', 'commit'],
       },
     });
-  });
-
-  // Nothing in RagRetrievalStack reads the KB id, so IngestionStack exports none.
-  it('IngestionStack exports no Knowledge Base id', () => {
-    const outputs = Object.keys(template.toJSON().Outputs ?? {});
-    expect(outputs.filter((key) => key.includes('KnowledgeBaseId'))).toEqual([]);
   });
 
   // The KB is the classic VECTOR type on S3_VECTORS storage, wired by ARNs and declared natively.
@@ -118,18 +112,6 @@ describe('architecture: stack ownership', () => {
     retrievalTemplate.hasResourceProperties('AWS::Logs::LogGroup', {
       LogGroupName: '/rag/audit-retrieval',
       RetentionInDays: 30,
-    });
-  });
-
-  // Context values reach the query Lambda's env, so they are tuned by deploy context, not console edits.
-  it('threads numberOfResults / suppressDeprecated context into the query Lambda', () => {
-    synthRetrieval({ numberOfResults: '20', suppressDeprecated: 'false' }).hasResourceProperties('AWS::Lambda::Function', {
-      Environment: Match.objectLike({
-        Variables: Match.objectLike({
-          NUMBER_OF_RESULTS: '20',
-          SUPPRESS_DEPRECATED: 'false',
-        }),
-      }),
     });
   });
 

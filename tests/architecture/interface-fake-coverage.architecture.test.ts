@@ -1,7 +1,7 @@
 // Architecture test: every interface in src/modules/interfaces that declares a method has a fake
 // under src/implementations/fake, derived by reading both folders. Interfaces with fields only are data shapes,
 // not services, and need no fake. tsc checks that each fake satisfies its interface; each implementation's own
-// test checks behaviour. The real implementation and the fake of AnswerGeneration share 1 test:
+// test checks behaviour. The real AnswerGeneration is tested in
 // src/implementations/bedrock/answer-generation-fake-contract.test.ts.
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';

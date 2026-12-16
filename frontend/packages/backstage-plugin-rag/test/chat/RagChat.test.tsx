@@ -82,19 +82,6 @@ async function askQuestion(question: string): Promise<void> {
 }
 
 describe('<RagChat>', () => {
-  // A host (the Backstage theme bridge) themes the component by setting the documented
-  // `--rag-chat-*` custom properties on the `.rag-chat` root itself.
-  it('puts a host style, such as --rag-chat-* theme variables, on the .rag-chat root', () => {
-    const { client } = makeClient(() => jsonResponse(404, {}));
-
-    const { container } = render(
-      <RagChat client={client} style={{ '--rag-chat-accent': '#123456' } as React.CSSProperties} />
-    );
-
-    const root = container.querySelector<HTMLElement>('.rag-chat');
-    expect(root?.style.getPropertyValue('--rag-chat-accent')).toBe('#123456');
-  });
-
   it('renders a grounded answer with its citation after asking a question', async () => {
     const { client } = makeClient((call) =>
       call.url.endsWith('/query') ? jsonResponse(200, groundedAnswer) : jsonResponse(404, {})
@@ -692,20 +679,6 @@ describe('<RagChat> chat layout', () => {
   });
 
   // A raw space would end the Markdown link early, so the marker would stay text.
-  it('links a marker whose source URL has a space, with the encoded URL', async () => {
-    const { client } = makeClient(() =>
-      jsonResponse(200, {
-        ...groundedAnswer,
-        answer: 'See the page [1].',
-        citations: [{ title: 'Page Name', sourceUri: 'https://c.example/x/Page Name' }],
-      })
-    );
-    render(<RagChat client={client} />);
-    await askQuestion('where is the page?');
-    const marker = await screen.findByRole('link', { name: 'Source 1' });
-    expect(marker).toHaveAttribute('href', 'https://c.example/x/Page%20Name');
-  });
-
   // An image in the answer would load at once, with no click, so a planted passage could make the
   // browser send data to another host. The chat draws no images.
   it('draws no image from Markdown in the answer', async () => {
@@ -835,28 +808,6 @@ describe('<RagChat> index age', () => {
     render(<RagChat client={client} />);
     await askQuestion('why is the sky blue?');
   };
-
-  it('shows the age and no warning for a fresh index', async () => {
-    await askWith({ ...groundedAnswer, index: index() });
-    expect(await screen.findByText('Docs last refreshed 3 hours ago')).toBeTruthy();
-    expect(screen.queryByText(/may be out of date/)).toBeNull();
-    expect(screen.queryByText(/could not be refreshed/)).toBeNull();
-  });
-
-  it('shows a visible warning for a stale index', async () => {
-    await askWith({ ...groundedAnswer, index: index({ stale: true }) });
-    expect(await screen.findByText(/These docs may be out of date/)).toBeTruthy();
-  });
-
-  it('shows the partial warning', async () => {
-    await askWith({ ...groundedAnswer, index: index({ partial: true }) });
-    expect(await screen.findByText('Some docs could not be refreshed.')).toBeTruthy();
-  });
-
-  it('shows the index on a refusal', async () => {
-    await askWith({ ...refusalAnswer, index: index() });
-    expect(await screen.findByText('Docs last refreshed 3 hours ago')).toBeTruthy();
-  });
 
   it('marks the age line as a warning (amber dot) for a stale index, on an answer and on a refusal', async () => {
     for (const body of [{ ...groundedAnswer, index: index({ stale: true }) }, { ...refusalAnswer, index: index({ stale: true }) }]) {

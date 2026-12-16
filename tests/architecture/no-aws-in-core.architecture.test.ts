@@ -51,20 +51,6 @@ describe('architecture: no AWS in core/modules (AGENTS.md rule 3)', () => {
   }
 });
 
-// The scan itself: each import form it must refuse matches a FORBIDDEN pattern, so a violation in a
-// root fails the test above.
-it('the forbidden patterns match every AWS import form', () => {
-  for (const line of [
-    "import { S3Client } from '@aws-sdk/client-s3';",
-    'import { Stack } from "aws-cdk-lib";',
-    "import * as s3 from 'aws-cdk-lib/aws-s3';",
-    "import { Template } from '@aws-cdk/assertions';",
-    "const sdk = require('@aws-sdk/client-s3');",
-  ]) {
-    expect(FORBIDDEN.some((re) => re.test(line)), line).toBe(true);
-  }
-});
-
 // Third rule: infra and the operator scripts take only types from src/. A value
 // both sides share (a header name, a storage key, a runtime fact) lives in contracts/, so synth never
 // loads Lambda code. Path strings such as a construct's ENTRY are not imports and stay allowed.

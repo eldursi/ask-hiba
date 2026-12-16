@@ -272,7 +272,7 @@ The interface has 1 method. It takes the question and the history, and it return
 | The follow-up turns | `ConversationTable`, behind `ConversationStore` |
 | The test double | `FakeAnswerGeneration` in `src/implementations/fake/fake-answer-generation.ts` |
 | The wiring | `src/compose.ts` |
-| The shared test | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
+| The implementation's test | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
 
 ### The query settings: every query Lambda setting in 1 file
 

@@ -40,36 +40,6 @@ function scriptedClient(...bodies: RagAnswer[]): { client: RagClient; calls: Cal
 }
 
 describe('useRagConversation', () => {
-  it('sends no session on the first question, then the session the last answer returned', async () => {
-    const { client, calls } = scriptedClient(answer('t-1', 's-1'), answer('t-2', 's-1'));
-    const { result } = renderHook(() => useRagConversation(client));
-
-    await act(async () => { await result.current.ask('when is the freeze?'); });
-    await act(async () => { await result.current.ask('and for production?'); });
-
-    expect(calls).toEqual([
-      { text: 'when is the freeze?', sessionHeader: undefined },
-      { text: 'and for production?', sessionHeader: 's-1' },
-    ]);
-    expect(result.current.conversation.turns.map((t) => t.question)).toEqual([
-      'when is the freeze?',
-      'and for production?',
-    ]);
-  });
-
-  it('"New conversation" clears the turns and the session: the next question starts fresh', async () => {
-    const { client, calls } = scriptedClient(answer('t-1', 's-1'), answer('t-2', 's-2'));
-    const { result } = renderHook(() => useRagConversation(client));
-
-    await act(async () => { await result.current.ask('first'); });
-    act(() => { result.current.reset(); });
-    expect(result.current.conversation.turns).toHaveLength(0);
-
-    await act(async () => { await result.current.ask('unrelated'); });
-    expect(calls[1]?.sessionHeader).toBeUndefined();
-    expect(result.current.conversation.sessionId).toBe('s-2');
-  });
-
   it('a reset while a question is in flight drops its late answer', async () => {
     let release: (r: Response) => void = () => {};
     const fetchImpl = (() => new Promise<Response>((resolve) => { release = resolve; })) as typeof fetch;

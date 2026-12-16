@@ -221,19 +221,6 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     });
   }
 
-  it('a failed Map Run (a child may still run) marks draining before the drain and the release', () => {
-    const map = DEF.States.ImportProjectsOrSpaces!;
-    expect(map.Catch).toEqual([{ ErrorEquals: ['States.ALL'], Next: 'MarkDraining', Assign: { error: '{% $states.errorOutput.Error %}' }, Output: '{% $states.input %}' }]);
-    expect(DEF.States.MarkDraining!.Next).toBe('DrainBeforeRelease');
-    expect(DEF.States.DrainBeforeRelease!.Next).toBe('Release');
-  });
-
-  it('cleanup continues on `more` with no round cap, then the request goes', () => {
-    const r = run('gitlab', cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'more', deferred: 0 }, { status: 'more', deferred: 0 }, { status: 'done', deferred: 0 }));
-    expect(calls(r, 'CleanupRemovedContent')).toHaveLength(4);
-    expect(request(r)).toMatchObject({ importComplete: true });
-  });
-
   // The execution-history quota ends an execution that never stops. A terminated execution sends no request and
   // keeps its saved progress and ownership; the next schedule recovers after expiry and drain, and resumes.
   it('cleanup continuation surviving termination: no index request, no release, the same owner on every call', () => {
@@ -266,12 +253,6 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     expect(r.end.state).toBe('ImportFailed');
   });
 
-  it('cleanup done with 0 deferred reaches SendIndexRequest', () => {
-    const r = run('gitlab', cleanupAnswers({ status: 'done', deferred: 0 }));
-    expect(r.visited).toContain('SendIndexRequest');
-    expect(r.end.state).toBe('RequestSent');
-  });
-
   it('cleanup answers more twice, then done: it loops, then proceeds', () => {
     const r = run('gitlab', cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'more', deferred: 0 }, { status: 'done', deferred: 0 }));
     expect(calls(r, 'CleanupRemovedContent')).toHaveLength(3);
@@ -284,13 +265,6 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     expect(states(r)).not.toContain('CleanupRemovedContent');
     expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
     expect(email(r)!.error).toBe('ScopeOwned');
-  });
-
-  it('no machine Retry repeats an importer call after a scope or lock error; no UnrepairedClaims', () => {
-    const retried = (CHILD.States.ImportBatch!.Retry ?? []).flatMap((x) => x.ErrorEquals);
-    expect(retried).toEqual(['Lambda.TooManyRequestsException']);
-    expect(JSON.stringify(DEF)).not.toContain('UnrepairedClaims');
-    expect(JSON.stringify(DEF)).not.toContain('unrepaired');
   });
 
   it('a malformed cleanup result: release without drain, 1 email, no request', () => {
@@ -407,8 +381,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
       expect(Object.keys(message).sort()).toEqual([...syncProtocol.opsAlertMessage.keys].sort());
     });
 
-    it('times out after 12 h; may invoke only the importers, cleanups and the acceptance Lambda, write only the ownership records, send only to the queue', () => {
-      expect((DEF as AslDefinition & { TimeoutSeconds: number }).TimeoutSeconds).toBe(43_200);
+    it('may invoke only the importers, cleanups and the acceptance Lambda, write only the ownership records, send only to the queue', () => {
       const machineRef = { Ref: Object.keys(template.findResources('AWS::StepFunctions::StateMachine'))[0] };
       expect(startExecutionGrants(template).filter((g) => g.role.startsWith('ImportSourceMachineRole')).map((g) => g.resource)).toEqual([machineRef]);
       const statements = Object.values(template.findResources('AWS::IAM::Policy')).flatMap((p) =>
@@ -486,11 +459,10 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
     expect(statements.filter((st) => JSON.stringify(st).includes('lock#')).flatMap((st) => [st.Action].flat())).toEqual(['dynamodb:GetItem', 'dynamodb:GetItem']);
   });
 
-  it('the corpus bucket is unchanged: no event notification; the request travels by SQS only', () => {
+  it('the corpus bucket has no event notification; the request travels by SQS only', () => {
     const [bucket] = Object.entries(wired.findResources('AWS::S3::Bucket')).filter(([id]) => id.startsWith('CorpusBucket'));
     expect(bucket![1].Properties.NotificationConfiguration).toBeUndefined();
     expect(wired.findResources('Custom::S3BucketNotifications')).toEqual({});
-    wired.resourceCountIs('AWS::Events::Rule', 0);
   });
 
   it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines', () => {

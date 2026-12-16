@@ -310,14 +310,6 @@ describe('the ETag chain fences a scope', () => {
     expect(await releaseLease(c.deps, file)).toBe(storedBytes(s3));
     expect(stored(s3)).toMatchObject({ lease: null, inFlight: ['a.md'] });
   });
-
-  it('saveState before takeLease is refused: the lease comes before the first state write', async () => {
-    const s3 = new FakeS3();
-    const c = call(s3, () => moved);
-    const file = await openScope(c.deps, SCOPE);
-    await expect(saveState(c.deps, file, file.state)).rejects.toThrow(/lease/);
-    expect(s3.puts).toEqual([]);
-  });
 });
 
 describe('the source lock is checked before every state write (importer side)', () => {

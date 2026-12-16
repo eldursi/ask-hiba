@@ -97,7 +97,7 @@ const GOOD = ['--checks', '--context', `expectedAccountId=${ACCOUNT}`, '--contex
 const fixLines = (out: string) => out.split('\n').filter((l) => l.trim().startsWith('fix:'));
 
 describe('deploy-dev.sh --checks', () => {
-  it('passes when every input is right, and makes only read calls plus 1 model probe', async () => {
+  it('passes when every input is right, checks the model lifecycle, and makes only read calls plus 1 1-token model probe', async () => {
     const { code, stdout, calls } = await runChecks(GOOD);
     expect(stdout).toContain('pre-deploy checks: all checks passed');
     expect(code).toBe(0);
@@ -105,12 +105,6 @@ describe('deploy-dev.sh --checks', () => {
     // The model Region check runs through the existing function on the resolved profile ARN.
     expect(stdout).toContain('model Region check: every destination region is allowed');
     const verbs = calls.split('\n').filter(Boolean).map((l) => l.split(' ').slice(0, 2).join(' '));
-    for (const v of verbs) expect(v).toMatch(/^(sts get-caller-identity|cloudformation describe-stacks|cloudformation describe-stack-resources|bedrock get-[a-z-]+|bedrock-runtime converse|ce list-cost-allocation-tags|ce get-anomaly-monitors|sns list-topics|sns list-subscriptions-by-topic)$/);
-  });
-
-  it('passes the lifecycle check and the 1-token probe of the profile ARN', async () => {
-    const { code, stdout, calls } = await runChecks(GOOD);
-    expect(code).toBe(0);
     expect(stdout).toContain('PASS modelArn: anthropic.fake-v1:0 lifecycle ACTIVE');
     expect(stdout).toMatch(/PASS modelArn: probe of \S+ answered \(cost about 1 output token/);
     expect(calls).toContain('bedrock get-foundation-model --model-identifier anthropic.fake-v1:0');
@@ -118,6 +112,7 @@ describe('deploy-dev.sh --checks', () => {
     expect(probes).toHaveLength(1);
     expect(probes[0]).toContain(`--model-id ${PROFILE_ARN}`);
     expect(probes[0]).toContain('"maxTokens":1');
+    for (const v of verbs) expect(v).toMatch(/^(sts get-caller-identity|cloudformation describe-stacks|cloudformation describe-stack-resources|bedrock get-[a-z-]+|bedrock-runtime converse|ce list-cost-allocation-tags|ce get-anomaly-monitors|sns list-topics|sns list-subscriptions-by-topic)$/);
   });
 
   it('skips the probe with CHECKS_SKIP_MODEL_PROBE=1', async () => {

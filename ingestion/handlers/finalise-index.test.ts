@@ -4,7 +4,6 @@
 // The handler body and the start-error list.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
-import { TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DynamoSourceLock } from '../aws/source-lock.js';
 import { InspectionFailed, LockLost, type Execution } from '../core/source-record.js';
 import {
@@ -279,7 +278,6 @@ describe('handler', () => {
     await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({ name: 'TransientAwsError' });
     table.failNext(cancelled(['None', 'ConditionalCheckFailed']), 'TransactWrite');
     await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({ name: 'LockLost' });
-    expect(cancelled(['None']) instanceof TransactionCanceledException).toBe(true);
   });
 
   // A throttled Bedrock inspection keeps ownership (D-265); it is not a failure of the run.

@@ -6,7 +6,7 @@ import { ListingUnavailable } from '../core/errors.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { ConfluenceHttpSource } from './confluence-client.js';
 import type { PageSummary } from '../core/confluence-source.js';
-import { SleepRecorder, fakeFetch, jsonResponse, noWaitRetry, type FakeFetch, type Route } from '../tests/support/fake-http.js';
+import { fakeWaits, fakeFetch, jsonResponse, noWaitRetry, settled, type FakeFetch, type Route } from '../tests/support/fake-http.js';
 
 /** Answers the 5 v2 requests and records every URL. */
 function confluenceApi(overrides: Route = () => undefined as unknown as Response): FakeFetch {
@@ -37,7 +37,11 @@ function confluenceApi(overrides: Route = () => undefined as unknown as Response
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 const sourceFor = (baseUrl: string, api: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource => {
   vi.stubGlobal('fetch', api.fetch);
@@ -102,7 +106,7 @@ describe('Confluence client failures', () => {
     expect(() => new ConfluenceHttpSource({ baseUrl: 'http://a.atlassian.net', email: 'e', apiToken: 't', retry: noWaitRetry() })).toThrow(/plain https URL/);
   });
 
-  it('requests carry basic auth, a 30 s timeout and refuse redirects', async () => {
+  it('requests carry basic auth and refuse redirects', async () => {
     const { api } = await sync('https://acme.atlassian.net');
     for (const init of api.inits) {
       expect(init.headers).toMatchObject({ Authorization: `Basic ${Buffer.from('e:t').toString('base64')}`, Accept: 'application/json' });
@@ -165,17 +169,17 @@ describe('Confluence client failures', () => {
   it('a transient failure is retried and a page that keeps failing is unread', async () => {
     let failures = 1;
     const flaky = confluenceApi((url) => (url.pathname.includes('/pages/') && failures-- > 0 ? new Response('x', { status: 503 }) : (undefined as unknown as Response)));
-    const sleep = new SleepRecorder();
-    expect(await sourceFor('https://a.atlassian.net', flaky, noWaitRetry(sleep)).readPage(summary('1'))).not.toBeNull();
-    expect(sleep.waits).toHaveLength(1);
+    const { waits } = fakeWaits();
+    expect(await settled(sourceFor('https://a.atlassian.net', flaky, noWaitRetry()).readPage(summary('1')))).not.toBeNull();
+    expect(waits).toHaveLength(1);
     const down = confluenceApi((url) => (url.pathname.includes('/pages/') ? new Response('x', { status: 503 }) : (undefined as unknown as Response)));
-    expect(await sourceFor('https://a.atlassian.net', down).readPage(summary('1'))).toBeNull();
+    expect(await settled(sourceFor('https://a.atlassian.net', down).readPage(summary('1')))).toBeNull();
     expect(down.urls).toHaveLength(4);
   });
 
   it('a retry after longer than a worker call can sleep is not swallowed', async () => {
     const api = confluenceApi(() => new Response('x', { status: 429, headers: { 'retry-after': '500' } }));
-    const retry = new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 100 });
+    const retry = noWaitRetry();
     await expect(sourceFor('https://a.atlassian.net', api, retry).readPage(summary('1'))).rejects.toBeInstanceOf(WaitRequired);
     await expect(sourceFor('https://a.atlassian.net', api, retry).spaceId('ENG')).rejects.toBeInstanceOf(WaitRequired);
   });

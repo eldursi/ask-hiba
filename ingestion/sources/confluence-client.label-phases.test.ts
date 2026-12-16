@@ -1,10 +1,10 @@
 // The Confluence label read in phases, 1 request and 1 cursor each, and the
 // check that the parent id changes no stored byte.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RetryPolicy, WaitRequired } from '../core/retry.js';
+import { RetryPolicy } from '../core/retry.js';
 import { buildPageMetadata, pageText } from '../core/confluence-content.js';
 import { ConfluenceHttpSource } from './confluence-client.js';
-import { SleepRecorder, errorResponse, fakeFetch, jsonResponse, noWaitRetry, type FakeFetch, type Route } from '../tests/support/fake-http.js';
+import { errorResponse, fakeFetch, jsonResponse, noWaitRetry, type FakeFetch, type Route } from '../tests/support/fake-http.js';
 
 const BASE = 'https://acme.atlassian.net';
 const API = `${BASE}/wiki/api/v2`;
@@ -21,7 +21,7 @@ const sourceFor = (fake: FakeFetch, retry: RetryPolicy = noWaitRetry()): Conflue
 };
 
 const link = (path: string): Record<string, string> => ({ Link: `<${path}>; rel="next"` });
-const longWait = (): RetryPolicy => new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 100 });
+const longWait = (): RetryPolicy => noWaitRetry();
 
 describe('findDeprecatedLabel', () => {
   it('makes exactly 1 request and returns the deprecated label id', async () => {
@@ -57,7 +57,6 @@ describe('findDeprecatedLabel', () => {
   it('throws WaitRequired with the seconds for a long Retry-After', async () => {
     const fake = api(() => errorResponse(429, 500));
     await expect(sourceFor(fake, longWait()).findDeprecatedLabel('ENG', '99', null)).rejects.toMatchObject({ name: 'WaitRequired', seconds: 500 });
-    await expect(sourceFor(fake, longWait()).findDeprecatedLabel('ENG', '99', null)).rejects.toBeInstanceOf(WaitRequired);
   });
 
   it('a failed request is ListingUnavailable, never an empty answer', async () => {
@@ -105,7 +104,7 @@ describe('the parent id changes no stored byte', () => {
   });
 });
 
-describe('page listing without body-format (research 1.3)', () => {
+describe('page listing without body-format', () => {
   it('the listing request has no body-format and the summary takes version.number', async () => {
     const fake = api(() => jsonResponse({ results: [{ id: '41', title: 'A', parentId: '1', version: { number: 5 }, _links: { webui: '/spaces/ENG/pages/41' } }] }));
     const [pages] = await sourceFor(fake).listSpacePage('ENG', '99', null);

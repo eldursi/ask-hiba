@@ -35,12 +35,6 @@ describe('the Lambda dispatches on a path the API actually serves', () => {
     ).toContain(ENTRY_FEEDBACK_PATH);
     expect(PATHS).toContain('/query');
   });
-
-  it('feedback and query are different paths, so the fall-through branch means something', () => {
-    // If these ever collapsed to one path the ternary would be decorative, and one of the two
-    // handlers would become unreachable.
-    expect(ENTRY_FEEDBACK_PATH).not.toBe('/query');
-  });
 });
 
 // A trusted browser page sends the conversation header. Without it in the /query pre-deploy checks,

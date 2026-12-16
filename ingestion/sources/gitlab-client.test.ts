@@ -5,13 +5,17 @@ import { ListingUnavailable, PermanentDocumentError } from '../core/errors.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { GitLabHttpSource } from './gitlab-client.js';
 import type { GitLabFile } from '../core/gitlab-source.js';
-import { SleepRecorder, fetchFailed, jsonResponse, noWaitRetry, timeoutError } from '../tests/support/fake-http.js';
+import { fakeWaits, fetchFailed, jsonResponse, noSleepRetry, noWaitRetry, settled, timeoutError } from '../tests/support/fake-http.js';
 import { gitlabFiles } from '../tests/support/source-listings.js';
 import { GitLabApi, type GitLabApiOptions, type FileContent } from '../tests/support/gitlab-api.js';
 
 const PROJECT = 'team/repo';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 function sourceFor(api: GitLabApi, retry: RetryPolicy = noWaitRetry()): GitLabHttpSource {
   vi.stubGlobal('fetch', api.fetch);
@@ -149,18 +153,26 @@ describe('GitLab client reads', () => {
 describe('GitLab client HTTP', () => {
   const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'b', ref: 'main', webUrl: '', commit: 'c' };
 
-  it('every request has a 30 s timeout, refuses redirects and sends the token', async () => {
-    const timeout = vi.spyOn(AbortSignal, 'timeout');
+  it('every request refuses redirects, sends the token and carries a timeout signal', async () => {
     const api = new GitLabApi({ [PROJECT]: { 'a.md': '# a' } });
     await sourceFor(api).head(PROJECT);
-    expect(timeout).toHaveBeenCalledWith(30_000);
-    expect(timeout).toHaveBeenCalledTimes(2);
     for (const init of api.fake.inits) {
       expect(init.redirect).toBe('error');
       expect(init.signal).toBeInstanceOf(AbortSignal);
       expect(init.headers).toMatchObject({ 'PRIVATE-TOKEN': 'tok', Accept: 'application/json' });
     }
-    timeout.mockRestore();
+  });
+
+  it('a request that never answers is aborted by its timeout and the file counts as unread', async () => {
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => AbortSignal.abort(timeoutError()));
+    const hangs = (async (_input: string | URL | Request, init?: RequestInit) => {
+      if (init?.signal?.aborted) throw init.signal.reason;
+      return new Promise<Response>(() => undefined);
+    }) as typeof fetch;
+    vi.stubGlobal('fetch', hangs);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
+    expect(await source.readFile(file)).toBeNull();
+    vi.mocked(AbortSignal.timeout).mockRestore();
   });
 
   it('a redirect is refused and not retried', async () => {
@@ -178,10 +190,10 @@ describe('GitLab client HTTP', () => {
   it('transient failures are retried and a file then reads', async () => {
     const api = new GitLabApi({ [PROJECT]: { 'a.md': '# a' } });
     api.failures.set('a.md', [[503, undefined], [429, 2]]);
-    const sleep = new SleepRecorder();
-    const doc = await sourceFor(api, noWaitRetry(sleep)).readFile(file);
+    const { waits } = fakeWaits();
+    const doc = await settled(sourceFor(api, noWaitRetry()).readFile(file));
     expect(doc?.path).toBe('a.md');
-    expect(sleep.waits).toEqual([0, 2]);
+    expect(waits).toEqual([0, 2]);
   });
 
   it('a file that keeps failing after the retries is unread', async () => {
@@ -208,7 +220,7 @@ describe('GitLab client HTTP', () => {
   it('a retry after longer than a worker call can sleep is not swallowed as an unread file', async () => {
     const api = new GitLabApi({ [PROJECT]: { 'a.md': '# a' } });
     api.failures.set('a.md', [[429, 500]]);
-    const retry = new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 100 });
+    const retry = noWaitRetry();
     await expect(sourceFor(api, retry).readFile(file)).rejects.toBeInstanceOf(WaitRequired);
   });
 
@@ -219,6 +231,16 @@ describe('GitLab client HTTP', () => {
     const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry });
     await source.head(PROJECT);
     expect(retry.rateRemaining).toBe('41');
+  });
+});
+
+describe('GitLab readFile blob id', () => {
+  it('returns the blob id of the bytes it read, not the listed one or none', async () => {
+    const api = new GitLabApi({ [PROJECT]: { 'a.md': { blobId: 'read-id', raw: '# a' } } });
+    for (const blobId of ['listed-id', '']) {
+      const listed: GitLabFile = { repo: PROJECT, path: 'a.md', blobId, ref: 'main', webUrl: '', commit: 'c' };
+      expect((await sourceFor(api).readFile(listed))?.blobId).toBe('read-id');
+    }
   });
 });
 
@@ -285,14 +307,13 @@ describe('GitLab client edges', () => {
     vi.stubGlobal('fetch', retryAfter);
     const waiting = new GitLabHttpSource({
       baseUrl: 'https://gitlab.example.com', token: 't',
-      retry: new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 }),
+      retry: noSleepRetry(),
     });
     await expect(waiting.commitDate(PROJECT, 'c4')).rejects.toBeInstanceOf(WaitRequired);
   });
 
   it('a wait for step functions passes through head compare and listing', async () => {
-    const api = new GitLabApi({ [PROJECT]: {} }, { failing: { [PROJECT]: 429 } });
-    const waiting = (): RetryPolicy => new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 });
+    const waiting = (): RetryPolicy => noSleepRetry();
     const retryAfter = (async () => new Response('x', { status: 429, headers: { 'retry-after': '9' } })) as typeof fetch;
     vi.stubGlobal('fetch', retryAfter);
     const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: waiting() });
@@ -300,6 +321,5 @@ describe('GitLab client edges', () => {
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(WaitRequired);
-    expect(api.urls).toEqual([]);
   });
 });

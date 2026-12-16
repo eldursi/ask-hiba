@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { useSpawnTimeout } from './support/spawn-timeout.js';
+import { writeConfig } from './support/deployment-fixture.js';
 
 useSpawnTimeout();
 
@@ -43,7 +44,7 @@ describe('deploy gate CLI: a refusal reads as an instruction, not a crash', () =
   it('prints the CI-only refusal alone, the safety gate most likely to be hit by hand', async () => {
     // GITLAB_CI explicitly emptied rather than inherited, so this asserts the same thing whether it
     // runs on a laptop or inside GitLab CI - where the inherited value would skip the gate entirely.
-    const { code, stderr } = await runCli(['deploy', '--config', 'deployment/production.json'], { GITLAB_CI: '' });
+    const { code, stderr } = await runCli(['deploy', '--config', writeConfig()], { GITLAB_CI: '' });
 
     expect(code).not.toBe(0);
     expect(stderr).toContain('production deploy is GitLab CI only');
@@ -53,7 +54,7 @@ describe('deploy gate CLI: a refusal reads as an instruction, not a crash', () =
   it('still succeeds quietly on the happy path, so the wrapper swallows nothing', async () => {
     // The guard must not turn a working command into a silent one: validate is the command the owner
     // runs first, and it has to keep exiting 0 with its sha256 on stdout.
-    const { stdout } = await run('pnpm', ['exec', 'tsx', SCRIPT, 'validate', '--config', 'deployment/production.json'], {
+    const { stdout } = await run('pnpm', ['exec', 'tsx', SCRIPT, 'validate', '--config', writeConfig()], {
       cwd: REPO,
     });
 

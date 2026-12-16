@@ -46,7 +46,7 @@ Rules: see the root AGENTS.md.
 - Every other interface has one production implementation and one fake.
 
 ## Tests that pin the rules
-- `implementations/bedrock/answer-generation-fake-contract.test.ts` - the implementation and the fake return the same Draft; the implementation maps every SDK error to the same kinds.
+- `implementations/bedrock/answer-generation-fake-contract.test.ts` - `ConverseGeneration` returns the Draft and maps every SDK error to its kind.
 - `modules/answering/answer-policy.test.ts` - grounding refuses the request; the non-answer check lets the request continue unchecked (rule 5).
 - `modules/serving/handler.test.ts` - no internal detail reaches the User; the audit write refuses the request (ADR-0019).
 - `implementations/dynamo/source-record.contract.test.ts` - `../contracts/source-record.contract.json`.

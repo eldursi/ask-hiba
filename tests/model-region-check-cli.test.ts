@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { useSpawnTimeout } from './support/spawn-timeout.js';
+import { FILLED_CONFIG } from './support/deployment-fixture.js';
 
 useSpawnTimeout();
 
@@ -68,7 +69,7 @@ describe('model Region check CLI (called by scripts/deploy-dev.sh)', () => {
 
 describe('deploy:review runs the model Region check before cdk diff', () => {
   it('refuses a model whose destinations leave the allowed set, before any CDK command', async () => {
-    const config = JSON.parse(readFileSync(join(REPO, 'deployment', 'production.json'), 'utf8'));
+    const config = structuredClone(FILLED_CONFIG) as { expectedAccountId: string; context: Record<string, unknown> };
     config.expectedAccountId = ACCOUNT;
     config.context = {
       ...config.context, modelArn: APP_PROFILE, gitlabProjects: ['group/repo'], gitlabBaseUrl: 'https://gitlab.example.com',

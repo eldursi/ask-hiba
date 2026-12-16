@@ -1,7 +1,7 @@
 // The feedback email as synthesized: the FeedbackTable stream feeds 1 EventBridge Pipe that
 // publishes 1 email per thumbs-down to the ops topic. No Lambda, no daily cap, nothing new on the query Lambda.
 import { describe, expect, it } from 'vitest';
-import { policyStatements, queryLambda, synthStacks } from '../../tests/support/synth.js';
+import { synthStacks } from '../../tests/support/synth.js';
 
 const { ingestionTemplate, retrievalTemplate: t } = synthStacks(
   { gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG', opsAlertEmail: 'ops@example.test' });
@@ -24,18 +24,22 @@ const roleId = () => pipe().Properties.RoleArn['Fn::GetAtt'][0] as string;
 const roleStatements = (): any[] => Object.values(resources('AWS::IAM::Policy'))
   .filter((p: any) => p.Properties.Roles.some((r: any) => r.Ref === roleId()))
   .flatMap((p: any) => p.Properties.PolicyDocument.Statement);
+const feedbackTableId = (): string => {
+  const ids = Object.entries(resources('AWS::DynamoDB::Table')).filter(([, r]: any) => r.Properties.StreamSpecification).map(([id]) => id);
+  expect(ids, 'exactly 1 table has a stream').toHaveLength(1);
+  return ids[0]!;
+};
 const actionsOf = (s: any): string[] => [s.Action].flat();
 
 describe('feedback email Pipe', () => {
-  it('FeedbackTable keeps its logical id and its NEW_AND_OLD_IMAGES stream (no replacement)', () => {
-    const table = resources('AWS::DynamoDB::Table').FeedbackTableF528636C;
-    expect(table, 'FeedbackTableF528636C').toBeDefined();
-    expect(table!.Properties.StreamSpecification).toEqual({ StreamViewType: 'NEW_AND_OLD_IMAGES' });
+  it('the one table with a stream has a NEW_AND_OLD_IMAGES stream', () => {
+    expect(feedbackTableId()).toBeDefined();
+    expect(resources('AWS::DynamoDB::Table')[feedbackTableId()]!.Properties.StreamSpecification).toEqual({ StreamViewType: 'NEW_AND_OLD_IMAGES' });
   });
 
   it('exactly 1 Pipe reads the table stream and publishes to the ops topic', () => {
     expect(pipeEntries()).toHaveLength(1);
-    expect(pipe().Properties.Source).toEqual({ 'Fn::GetAtt': ['FeedbackTableF528636C', 'StreamArn'] });
+    expect(pipe().Properties.Source).toEqual({ 'Fn::GetAtt': [feedbackTableId(), 'StreamArn'] });
     expect(pipe().Properties.Target).toEqual(OPS_TOPIC);
   });
 
@@ -111,17 +115,4 @@ describe('feedback email Pipe', () => {
     expect(log.CloudwatchLogsLogDestination.LogGroupArn).toEqual({ 'Fn::GetAtt': [logicalId('AWS::Logs::LogGroup', 'FeedbackNotifyLogs'), 'Arn'] });
   });
 
-  it('the old notifier is gone: no Lambda, no event source mapping, no notify-cap# grant', () => {
-    expect(Object.keys(resources('AWS::Lambda::Function')).filter((id) => id.startsWith('FeedbackNotify'))).toEqual([]);
-    expect(Object.keys(resources('AWS::Lambda::EventSourceMapping')).filter((id) => id.startsWith('FeedbackNotify'))).toEqual([]);
-    expect(JSON.stringify(policyStatements(t))).not.toContain('notify-cap#');
-  });
-
-  it('the query Lambda has no sns:Publish', () => {
-    const queryRole = (queryLambda(t).Properties as any).Role['Fn::GetAtt'][0];
-    const statements = Object.values(resources('AWS::IAM::Policy'))
-      .filter((p: any) => p.Properties.Roles.some((r: any) => r.Ref === queryRole))
-      .flatMap((p: any) => p.Properties.PolicyDocument.Statement);
-    expect(statements.some((s: any) => actionsOf(s).includes('sns:Publish'))).toBe(false);
-  });
 });

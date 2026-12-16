@@ -18,6 +18,7 @@ vi.mock('@aws-sdk/client-bedrock', () => ({
 import { groundingGuardrailProblems, readBackProblems, queryLambdaGuardrail, assertGroundingGuardrail } from '../scripts/grounding-guardrail-check.js';
 import { deployAndReadBack, reportGroundingGuardrail } from '../scripts/deploy-production.js';
 import { readDeploymentConfig } from '../infra/deployment-config.js';
+import { writeConfig } from './support/deployment-fixture.js';
 import { EU_GUARDRAIL_PROFILE_ID } from '../infra/model-region-check.js';
 
 const good = (threshold = 0.7) => ({
@@ -71,7 +72,7 @@ describe('readBackProblems', () => {
 });
 
 // Runtime tests. `events` records the order of the CDK deploy and the guardrail read.
-const { config } = readDeploymentConfig('deployment/production.json');
+const { config } = readDeploymentConfig(writeConfig());
 const THRESHOLD = config.context.groundingThreshold;
 const REGION = config.region;
 let events: string[];

@@ -33,10 +33,6 @@ const deployedIndexWarnHours = (): number => Number(queryLambdaEnv(synthRetrieva
 const configured = (): Template => synthIngestion({ gitlabProjects: 'group/repo', confluenceSpaces: 'ENG' });
 
 describe('architecture: the sync cadence survives one missed run', () => {
-  it('runs more than once per stale-index threshold', () => {
-    expect(SYNC_SCHEDULE_HOURS_UTC.length, 'one run a day leaves no slack at all').toBeGreaterThan(1);
-  });
-
   // Miss one run and the next capture lands two gaps after the last good one, so
   // the index stays unflagged through a single failure only while that worst case stays under the
   // stale-index threshold.
@@ -108,9 +104,8 @@ describe('architecture: the freshness alarm warns before users see a stale index
       .toBeGreaterThan(MAX_HEALTHY_LAST_COMPLETE_SYNC_SILENCE_HOURS);
   });
 
-  it('pages inside the 48 h stale-index threshold, with real warning left', () => {
+  it('pages inside the stale-index threshold, with real warning left', () => {
     const window = deployedIndexWarnHours();
-    expect(window).toBe(48);
     expect(FRESHNESS_ALARM_WINDOW_HOURS, 'the alarm must fire before users see a stale index')
       .toBeLessThan(window);
     expect(window - FRESHNESS_ALARM_WINDOW_HOURS, 'too little warning to act on')

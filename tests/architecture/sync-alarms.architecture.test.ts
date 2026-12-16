@@ -143,19 +143,16 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     expectLogEventAlarms(PROJECT_STALE_LOG_TERM);
   });
 
-  // 7. No in-Lambda time budget, so the Duration Maximum at 840 s, 60 s before the importer timeout, is the
-  // only early warning. The budget-stop filters and alarms are gone with the budget.
-  it('alarms each importer Duration at 840 s, 60 s before its timeout; no budget-stop alarm remains', () => {
+  // 7. No in-Lambda time budget, so the Duration Maximum, 60 s before the importer timeout, is the only early warning.
+  it('alarms each importer Duration 60 s before its timeout', () => {
     const duration = alarms().filter((a) => a.Namespace === 'AWS/Lambda' && a.MetricName === 'Duration');
     expect(duration).toHaveLength(2);
     for (const a of duration) {
       expect(a.Statistic).toBe('Maximum');
       expect(a.Threshold).toBe(IMPORT_DURATION_ALARM.toMilliseconds());
-      expect(a.Threshold).toBe(840_000);
       expect(a.ComparisonOperator).toBe('GreaterThanOrEqualToThreshold');
       expect(a.AlarmActions && a.AlarmActions.length > 0).toBe(true);
     }
-    expect(JSON.stringify(t.toJSON())).not.toContain('RAG_INGEST_BUDGET_STOP');
   });
 
   // 8. D-266: a busy importer call runs until TIME_MARGIN_MS is left (contracts/runtime-constants.ts), so

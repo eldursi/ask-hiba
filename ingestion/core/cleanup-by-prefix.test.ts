@@ -1,7 +1,6 @@
 // Cleanup by prefix: no allowlist means no cleanup, a removed scope loses its content, the overlap guard and
 // the lease rule hold, and the cleanup knows no cursor shape. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so
 // every state write and delete carries its real `If-Match` condition.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
@@ -337,14 +336,5 @@ describe('cleanup by prefix: guards', () => {
     expect(objectsUnder(s3, 'confluence/ENG/')).toHaveLength(2);
     expect(objectsUnder(s3, 'confluence/OPS/')).toEqual([]);
     expect([...s3.objects.keys()].filter((k) => k.startsWith('ingestion-state/'))).toEqual([stateKey('confluence', 'ENG')]);
-  });
-
-  it('the cleanup knows no cursor shape and names no source module', () => {
-    for (const file of ['core/cleanup-by-prefix.ts', 'handlers/cleanup-removed-content.ts']) {
-      const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-      expect(text, file).not.toMatch(/cursorFields/);
-      expect(text, file).not.toMatch(/from '[^']*(gitlab|confluence)-[^']*'/);
-      expect(text, file).not.toMatch(/engine-state|checkpoint/);
-    }
   });
 });

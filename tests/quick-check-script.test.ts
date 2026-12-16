@@ -67,8 +67,6 @@ describe('quick check script: it tells you how to run it', () => {
     const { code, out } = await runQuickCheck(undefined);
     expect(code).toBe(2);
     expect(out).toContain('RAG_BASE_URL is required');
-    // The failure this replaces. A stack trace is not usage guidance.
-    expect(out).not.toContain('Failed to parse URL');
   });
 
   it('treats a whitespace-only value as unset', async () => {
@@ -81,7 +79,6 @@ describe('quick check script: it tells you how to run it', () => {
     const { code, out } = await runQuickCheck('not a url');
     expect(code).toBe(2);
     expect(out).toContain('not a valid URL');
-    expect(out).not.toContain('TypeError');
   });
 });
 

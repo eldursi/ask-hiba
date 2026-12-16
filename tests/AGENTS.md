@@ -18,6 +18,7 @@ Rules: see the root AGENTS.md.
   `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/source-import-construct.test.ts`; its helpers are in `bundled-synth.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
+- `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the deployer owns.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
 - `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (decision log,
   ADRs, plans) are excluded by path. A new doc check reads `LIVE_DOCS`.
@@ -45,12 +46,12 @@ Rules: see the root AGENTS.md.
 - Ingestion code (`../ingestion/`): its unit tests sit next to the code (`../ingestion/core/`, `aws/`, `handlers/`, `sources/`); the live suites in `../ingestion/tests/live/` are opt-in and
   need a dev bucket or table (see `../ingestion/AGENTS.md`). There is no Python and no oracle test: `no-python-ingestion` fails on a `.py` file.
 - Alarms: `architecture/alarm-names` pins the alarm logical ids and a runbook row per id (D-114, D-115);
-  `architecture/observability` and `architecture/sync-alarms` check their properties.
+  `architecture/observability` and `architecture/sync-alarms` check their properties; `alarm-log-terms` checks that each importer log term has a metric filter and an alarm, or is named log-only.
 - Deploy tooling: `../infra/deployment-config.test.ts`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
   `../infra/production-deploy-guard.test.ts`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
 - Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide`, `doc-unsafe-commands`, `bruno-collection`,
   `repo-explorer` (the explorer map names every tracked file; the page equals its build).
-- Repo hygiene: `removed-features` (deleted features stay deleted), `no-python-ingestion`, `no-committed-credentials`, `no-nul-bytes`,
+- Repo hygiene: `no-python-ingestion`, `no-committed-credentials`,
   `one-home-constants`, `lambda-handler-targets`, `toolchain-pnpm`, `toolchain-version`, `toolchain-check-script`.
 
 ## Gotchas
