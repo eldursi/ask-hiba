@@ -1734,18 +1734,27 @@
   {
     "path": "scripts/repo-explorer/",
     "type": "folder",
-    "summary": "The builder of this explorer page and its data.",
-    "details": "The page docs/system/repo-explorer.html is built from these files; edit them, not the page. A test fails when the map misses a tracked file, names a file that is gone, or the page differs from the build.",
+    "summary": "The builder of the explorer page (the whole page, including the Code path map tab) and its data.",
+    "details": "The page docs/system/repo-explorer.html is built from these files; edit them, not the page. A test fails when the file map misses a tracked file or names one that is gone, when a code path map citation anchor does not match exactly 1 line of its file, or when the page differs from the build.",
     "key": []
   },
   {
     "path": "scripts/repo-explorer/build.mjs",
     "type": "file",
-    "summary": "Builds the explorer page from the template and the file map.",
-    "details": "Puts map.json into the placeholder of template.html and writes docs/system/repo-explorer.html. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs.",
+    "summary": "Builds the explorer page, with its Code path map tab, from the template, the file map and the code path data.",
+    "details": "Puts map.json and the code path data into the placeholders of template.html and writes docs/system/repo-explorer.html. For the code path data it finds each cited anchor in the working tree, reads the excerpt around it and works out the layout; it fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs or after a code change that moves a cited line.",
     "key": [
-      "buildExplorer"
+      "buildExplorer",
+      "buildCodePathData",
+      "anchorLines"
     ]
+  },
+  {
+    "path": "scripts/repo-explorer/code-path-map.json",
+    "type": "file",
+    "summary": "The 27 parts and 36 connections of the Code path map tab, with the code each one cites.",
+    "details": "Each part and connection has a name, its layer and view, a plain description and citations. A citation is a file path and an anchor: a string that occurs on exactly 1 line of that file.",
+    "key": []
   },
   {
     "path": "scripts/repo-explorer/map.json",
@@ -1757,40 +1766,8 @@
   {
     "path": "scripts/repo-explorer/template.html",
     "type": "file",
-    "summary": "The explorer page without its data: layout, styles, the flows and the script.",
-    "details": "Holds the step-by-step flows and the code that draws the map. The build fills in __MAP_DATA__.",
-    "key": []
-  },
-  {
-    "path": "scripts/repo-map/",
-    "type": "folder",
-    "summary": "The builder of the code path map page and its data.",
-    "details": "The page docs/system/repo-map.html is built from these files; edit them, not the page. A test fails when a citation anchor does not match exactly 1 line of its file, or when the page differs from the build.",
-    "key": []
-  },
-  {
-    "path": "scripts/repo-map/build.mjs",
-    "type": "file",
-    "summary": "Builds the code path map from the data, the template and the current code.",
-    "details": "Finds each cited anchor in the working tree, reads the excerpt around it, works out the layout and writes docs/system/repo-map.html. It fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. Run it with node scripts/repo-map/build.mjs after a code change that moves a cited line.",
-    "key": [
-      "buildRepoMap",
-      "buildData",
-      "anchorLines"
-    ]
-  },
-  {
-    "path": "scripts/repo-map/map-data.json",
-    "type": "file",
-    "summary": "The 27 parts and 36 connections of the code path map, with the code each one cites.",
-    "details": "Each part and connection has a name, its layer and view, a plain description and citations. A citation is a file path and an anchor: a string that occurs on exactly 1 line of that file.",
-    "key": []
-  },
-  {
-    "path": "scripts/repo-map/template.html",
-    "type": "file",
-    "summary": "The code path map page without its data: layout, styles, the narrative and the script.",
-    "details": "Holds the isometric drawing code and the written walk through the 3 paths. The build fills in the data and the counts.",
+    "summary": "The explorer page without its data: layout, styles, the flows, the Code path map tab and the scripts.",
+    "details": "Holds the step-by-step flows, the code that draws the file map, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
     "key": []
   },
   {
@@ -4508,14 +4485,7 @@
     "path": "tests/repo-explorer.test.ts",
     "type": "file",
     "summary": "Keeps the explorer page true to the repo.",
-    "details": "Fails when the file map misses a tracked file, names a file or folder that is gone, or when the committed page differs from the build.",
-    "key": []
-  },
-  {
-    "path": "tests/repo-map.test.ts",
-    "type": "file",
-    "summary": "Keeps the code path map true to the code.",
-    "details": "Fails when a citation anchor in the map data matches no line or more than 1 line of its file, or when the committed page differs from the build.",
+    "details": "Fails when the file map misses a tracked file, names a file or folder that is gone, when a code path map citation anchor matches no line or more than 1 line of its file, or when the committed page differs from the build.",
     "key": []
   },
   {
@@ -7119,13 +7089,6 @@
     "type": "file",
     "summary": "Illustrates checking a Draft against the Question and Sources.",
     "details": "Xiaohei compares the 3 inputs through a magnifying glass. The output is an Answer or Refusal; the gallery explains the limits of grounding.",
-    "key": []
-  },
-  {
-    "path": "docs/system/repo-map.html",
-    "type": "file",
-    "summary": "The code path map: an offline rotatable isometric picture of the question, sync, operations and feedback paths, with code excerpts.",
-    "details": "Buildings are parts of the system and connections show the request or write between them. Select a label to see the cited code. It is built from scripts/repo-map/ and reads the current code at build time. Rotation keeps grid positions, wiring links have no moving dots, and the dots show direction, not live traffic. The page has path filters and supports reduced motion.",
     "key": []
   }
 ]

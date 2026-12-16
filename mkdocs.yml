@@ -59,8 +59,7 @@ nav:
   - Home: index.md
   - Start:
       - System map, what runs now: system/system-map.md
-      - Repo explorer, interactive flows and files: system/repo-explorer.html
-      - Code path map, interactive picture with code: system/repo-map.html
+      - Repo explorer, interactive flows, code path map and files: system/repo-explorer.html
       - Code tour, 1 question through the code: system/code-tour.md
       - Glossary: glossary.md
   - Use HIBA:

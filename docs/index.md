@@ -8,7 +8,7 @@ An employee asks a question in Backstage. The system answers with citations back
 
 ## Reading paths by role
 
-Find your role and read its pages in order. Every new reader starts with the same 4 pages, which the README "Start here" list also gives: the [system map](system/system-map.md), the [repo explorer](system/repo-explorer.html), the [code tour](system/code-tour.md) and the [glossary](glossary.md). The system map and the repo explorer are 2 views of the same system: the map is written text with the status, and the explorer plays each flow step by step and explains every file. The [code path map](system/repo-map.html) is a third view, a rotatable picture of the same paths with code excerpts.
+Find your role and read its pages in order. Every new reader starts with the same 4 pages, which the README "Start here" list also gives: the [system map](system/system-map.md), the [repo explorer](system/repo-explorer.html), the [code tour](system/code-tour.md) and the [glossary](glossary.md). The system map and the repo explorer are 2 views of the same system: the map is written text with the status, and the explorer plays each flow step by step and explains every file. The explorer's [Code path map tab](system/repo-explorer.html#code-path-map) is a rotatable picture of the same paths with code excerpts.
 
 | You are | Your reading path |
 |---|---|

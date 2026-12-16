@@ -8,7 +8,7 @@ sources, or it is a refusal. It runs serverless on AWS in `eu-west-1`.
 
 Paths in backticks are repo-relative code paths. Pages under `docs/` are links.
 
-The [repo explorer](repo-explorer.html) plays each flow step by step and explains every file, and the [code path map](repo-map.html) draws the same paths as a rotatable picture with code excerpts. Both open offline in a browser. The [docs home](../index.md) gives the reading path for each role.
+The [repo explorer](repo-explorer.html) plays each flow step by step and explains every file, and its [Code path map tab](repo-explorer.html#code-path-map) draws the same paths as a rotatable picture with code excerpts. It opens offline in a browser. The [docs home](../index.md) gives the reading path for each role.
 
 ## Read this first: access and status
 
@@ -290,7 +290,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | I want to… | Start here |
 |---|---|
 | See the flows step by step and what every file does, in 1 interactive page | [Repo explorer](repo-explorer.html) (open it in a browser) |
-| See the paths as a rotatable picture with code excerpts | [Code path map](repo-map.html) (open it in a browser) |
+| See the paths as a rotatable picture with code excerpts | [Repo explorer, Code path map tab](repo-explorer.html#code-path-map) (open it in a browser) |
 | Follow 1 question through the code | [Code tour](code-tour.md) |
 | See 1 sample page and 1 sample question go end to end | [Code tour, worked example](code-tour.md#worked-example-from-a-sample-document-to-a-cited-answer) |
 | Find the file for a change, or understand the sync | [Architecture reference](architecture.md) |
