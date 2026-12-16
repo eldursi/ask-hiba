@@ -69,8 +69,6 @@ it('the forbidden patterns match every AWS import form', () => {
 // both sides share (a header name, a storage key, a runtime fact) lives in contracts/, so synth never
 // loads Lambda code. Path strings such as a construct's ENTRY are not imports and stay allowed.
 const IMPORT_CLAUSE = /(?:import|export)\s+([^;]*?)\s+from\s+['"]([^'"]+)['"]/g;
-// No value-import exceptions remain: shared runtime values live in contracts/ (D-313).
-const ALLOWED_VALUE_IMPORTS: ReadonlyArray<readonly [string, string]> = [];
 
 const typeOnly = (clause: string): boolean => {
   if (/^type\s/.test(clause)) return true;
@@ -85,9 +83,7 @@ const srcValueImports = (file: string): string[] => {
     if (!spec!.startsWith('.')) continue;
     const target = relative(REPO, resolve(dirname(file), spec!)).replace(/\.js$/, '.ts');
     if (!target.startsWith('src/') || typeOnly(clause!)) continue;
-    const rel = relative(REPO, file);
-    if (ALLOWED_VALUE_IMPORTS.some(([f, t]) => f === rel && t === target)) continue;
-    out.push(`${rel} -> ${target}`);
+    out.push(`${relative(REPO, file)} -> ${target}`);
   }
   return out;
 };

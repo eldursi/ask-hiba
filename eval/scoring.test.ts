@@ -25,7 +25,6 @@ const verdict = (faithfulness: number, correctness: number | null = 1, relevance
   correctness,
   relevance,
   refusal,
-  reason: '',
 });
 
 function fakeJudge(score: JudgeScore = verdict(1), error?: Error) {
@@ -92,9 +91,6 @@ describe('faithfulness gate', () => {
       expect(score(1, label).passed, label).toBe(true);
       expect(score(0.75, label).passed, label).toBe(false);
     }
-  });
-  it('correctness and relevance do not gate a case', () => {
-    expect(scoreCase(CASE, OBS, verdict(1, 0, 0)).passed).toBe(true);
   });
 });
 

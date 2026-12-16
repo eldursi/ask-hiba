@@ -57,9 +57,8 @@ function alarmIds(): string[] {
 describe('architecture: the alarm set is pinned by name', () => {
   const ids = alarmIds();
 
-  it('synthesizes exactly the 32 pinned alarms', () => {
+  it('synthesizes exactly the pinned alarms', () => {
     expect(ids).toEqual(EXPECTED);
-    expect(ids).toHaveLength(32);
   });
 
   it('every alarm named in docs/RUNBOOK.md exists in the synth', () => {

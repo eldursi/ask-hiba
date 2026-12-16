@@ -110,7 +110,7 @@ function synthesizedTemplatesSha256(config: DeploymentConfig): string {
 // `project` cost-allocation tag both budgets match no spend, so the monthly stop cannot fire. AWS lists
 // the tag only after tagged resources exist, so a first deploy only warns. `status` is undefined when
 // the read failed (for example a role that may not read Billing data): that proves nothing, so it warns.
-export interface CostTagVerdict { readonly level: 'pass' | 'warn' | 'fail'; readonly message: string; }
+interface CostTagVerdict { readonly level: 'pass' | 'warn' | 'fail'; readonly message: string; }
 export function costTagVerdict(status: string | undefined, stacksExist: boolean): CostTagVerdict {
   const where = `Billing, Cost allocation tags, User-defined (the management account in an Organization)`;
   if (status === 'Active') return { level: 'pass', message: `cost-allocation tag ${COST_TAG_KEY} is Active` };

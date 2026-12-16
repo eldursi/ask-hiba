@@ -33,6 +33,7 @@ import {
   CONTROL_RETRY, DYNAMO_LOCK_RETRY, FRESHNESS_ALARM_EVALUATION_PERIODS, FRESHNESS_ALARM_PERIOD, FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_LOCK,
   INDEX_CAPACITY_RETRY, INDEX_LOCK, SYNC_TIMING, TRANSIENT_INDEX_READ_ERRORS,
 } from './sync-timing.js';
+import { leadingKeysCondition } from './leading-keys.js';
 
 /** FinaliseResult outcomes that end the execution Succeeded (plan section 2). */
 const SUCCESSFUL = "(status = 'indexed' or status = 'superseded' or (status = 'released' and reason = 'importIncomplete'))";
@@ -52,7 +53,6 @@ const CONTROL_MEMORY_MB = 256;
 export class IndexSource extends Construct {
   readonly stateMachine: StateMachine;
   readonly queue: Queue;
-  readonly deadLetterQueue: Queue;
   /** Acceptance and the scheduled ownership check (`acquireImport`), called by both machines. */
   readonly acceptFn: LambdaFunction;
 
@@ -62,9 +62,7 @@ export class IndexSource extends Construct {
     if (sources.length === 0) throw new Error('IndexSource needs at least one configured source');
     const kbArn = Stack.of(this).formatArn({ service: 'bedrock', resource: 'knowledge-base', resourceName: kbId });
     const dataSources = JSON.stringify(Object.fromEntries(sources.map((s) => [s.name, s.dataSourceId])));
-    const keyCondition = (keys: string[]) => ({
-      'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': keys }, Null: { 'dynamodb:LeadingKeys': 'false' },
-    });
+
     // Both Lambdas run 1 complete ListIngestionJobs inspection before a recovery or a release; the scheduled
     // check reads the recorded job (GetIngestionJob) instead when the ownership record names one.
     const listJobs = new PolicyStatement({ actions: ['bedrock:ListIngestionJobs'], resources: [kbArn] });
@@ -96,12 +94,12 @@ export class IndexSource extends Construct {
     });
     acceptFn.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: [controlTable.tableArn],
-      conditions: keyCondition(sources.map((s) => `lock#${s.name}`)),
+      conditions: leadingKeysCondition(sources.map((s) => `lock#${s.name}`)),
     }));
     acceptFn.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:ListIngestionJobs', 'bedrock:GetIngestionJob'], resources: [kbArn] }));
     finaliseFn.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: keyCondition(sources.flatMap((s) => [`lock#${s.name}`, `source#${s.name}`])),
+      conditions: leadingKeysCondition(sources.flatMap((s) => [`lock#${s.name}`, `source#${s.name}`])),
     }));
     finaliseFn.addToRolePolicy(listJobs);
     finaliseFn.addToRolePolicy(new PolicyStatement({
@@ -209,15 +207,15 @@ export class IndexSource extends Construct {
     });
     executionAlarms(this, this.stateMachine, topic, 'IndexSource');
     this.stateMachine.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:UpdateItem'], resources: [controlTable.tableArn], conditions: keyCondition(sources.map((s) => `lock#${s.name}`)),
+      actions: ['dynamodb:UpdateItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition(sources.map((s) => `lock#${s.name}`)),
     }));
 
     // The AWS sample's buffer: a standard SQS queue -> Lambda, with a DLQ after 5 receives.
-    this.deadLetterQueue = new Queue(this, 'Dlq', { retentionPeriod: Duration.days(14), enforceSSL: true });
+    const deadLetterQueue = new Queue(this, 'Dlq', { retentionPeriod: Duration.days(14), enforceSSL: true });
     this.queue = new Queue(this, 'Requests', {
       retentionPeriod: Duration.days(14), enforceSSL: true,
       visibilityTimeout: SYNC_TIMING.queueVisibility,
-      deadLetterQueue: { queue: this.deadLetterQueue, maxReceiveCount: SYNC_TIMING.maxReceiveCount },
+      deadLetterQueue: { queue: deadLetterQueue, maxReceiveCount: SYNC_TIMING.maxReceiveCount },
     });
     const consumer = ingestionFunction(this, 'Consumer', {
       entryFile: 'index-consumer.ts',
@@ -238,7 +236,7 @@ export class IndexSource extends Construct {
     });
     opsAlarm(this, 'DlqAlarm', {
       topic,
-      metric: this.deadLetterQueue.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: 'Maximum' }),
+      metric: deadLetterQueue.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: 'Maximum' }),
       threshold: 1,
       alarmDescription: 'An index request reached the sync DLQ - no indexing ran for that import (RUNBOOK: replay)',
     });

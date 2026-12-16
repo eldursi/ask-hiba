@@ -25,7 +25,7 @@ import { IndexSource } from './constructs/index-source-construct.js';
 import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './constructs/sync-timing.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
-import { CONFLUENCE_PREFIX, CORPUS_PREFIX, ENV, INDEXED_PREFIXES, parseBoolean, parseCsv } from './config.js';
+import { CONFLUENCE_PREFIX, CORPUS_PREFIX, ENV, INDEXED_PREFIXES, parseBoolean, parseCsv, parseOptionalPositiveInteger } from './config.js';
 import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { assertEuWest1 } from './region.js';
 
@@ -40,8 +40,6 @@ export class IngestionStack extends Stack {
   // Hybrid search: the index the query Lambda queries and the KB's embedding model.
   readonly vectorIndexArn: string;
   readonly embeddingModelArn: string;
-  readonly gitlabDataSourceId: string;
-  readonly confluenceDataSourceId: string;
   readonly systemStateTable: Table;
   readonly freshnessSources: readonly string[];
   // The 1 ops-alerts topic. RetrievalStack imports it, so every alarm lands in the same place.
@@ -113,8 +111,6 @@ export class IngestionStack extends Stack {
     });
     this.vectorIndexArn = kb.indexArn;
     this.embeddingModelArn = kb.embeddingModelArn;
-    this.gitlabDataSourceId = kb.dataSourceIds[CORPUS_PREFIX];
-    this.confluenceDataSourceId = kb.dataSourceIds[CONFLUENCE_PREFIX];
 
     // Dev convenience: seed the fake sample corpus so a dev KB has content without a live GitLab.
     // Dev only, and only while no real projects are configured.
@@ -146,9 +142,10 @@ export class IngestionStack extends Stack {
 
     // Dev only: fake GitLab and Confluence APIs, so a sync can run end to end without real credentials.
     const mock = parseBoolean(this.node.tryGetContext('sourceMock'), false)
-      ? new SourceMock(this, 'SourceMock', parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false), {
-        latencyMs: Number(this.node.tryGetContext('sourceMockLatencyMs') ?? 0),
-        retryAfterSeconds: Number(this.node.tryGetContext('sourceMockRetryAfterSeconds') ?? 0),
+      ? new SourceMock(this, 'SourceMock', {
+        slowGitlab: parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false),
+        latencyMs: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockLatencyMs'), 'sourceMockLatencyMs'),
+        retryAfterSeconds: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockRetryAfterSeconds'), 'sourceMockRetryAfterSeconds'),
       })
       : undefined;
     if (mock && removalPolicy !== RemovalPolicy.DESTROY) throw new Error('context sourceMock=true is for dev only');
@@ -200,10 +197,10 @@ export class IngestionStack extends Stack {
     if (workflowActive) {
       const branches: SyncBranch[] = [];
       if (allowedProjects.length > 0) {
-        branches.push({ name: 'gitlab', dataSourceId: this.gitlabDataSourceId });
+        branches.push({ name: 'gitlab', dataSourceId: kb.dataSourceIds[CORPUS_PREFIX] });
       }
       if (allowedSpaces.length > 0) {
-        branches.push({ name: 'confluence', dataSourceId: this.confluenceDataSourceId });
+        branches.push({ name: 'confluence', dataSourceId: kb.dataSourceIds[CONFLUENCE_PREFIX] });
       }
       const indexSource = new IndexSource(this, 'IndexSource', {
         knowledgeBaseId: kb.knowledgeBaseId,

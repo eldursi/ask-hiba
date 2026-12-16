@@ -1,5 +1,4 @@
 // One bounded removed-content cleanup Lambda, scoped to its own source.
-import { Duration } from 'aws-cdk-lib';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
@@ -7,9 +6,10 @@ import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { allowlistJson, ingestionFunction } from './import-lambda.js';
+import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './import-lambda.js';
 import { opsLogGroup } from './log-retention.js';
-import type { SyncSource } from './sync-timing.js';
+import { SYNC_TIMING, type SyncSource } from './sync-timing.js';
+import { leadingKeysCondition } from './leading-keys.js';
 
 export interface CleanupSourceProps {
   readonly source: SyncSource;
@@ -27,8 +27,8 @@ export class CleanupSource extends Construct {
     this.fn = ingestionFunction(this, 'Fn', {
       entryFile: 'cleanup-removed-content.ts',
       bundledFiles: { [allowlistName]: allowlistJson(props.allowlist) },
-      timeout: Duration.seconds(900),
-      memorySize: 512,
+      timeout: SYNC_TIMING.importerLambdaTimeout,
+      memorySize: IMPORT_MEMORY_MB,
       logGroup: opsLogGroup(this, 'Logs'),
       environment: {
         [INGESTION_ENV.SOURCE_NAME]: props.source,
@@ -53,10 +53,7 @@ export class CleanupSource extends Construct {
     }));
     this.fn.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:GetItem'], resources: [props.controlTable.tableArn],
-      conditions: {
-        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [`lock#${props.source}`] },
-        Null: { 'dynamodb:LeadingKeys': 'false' },
-      },
+      conditions: leadingKeysCondition([`lock#${props.source}`]),
     }));
   }
 }

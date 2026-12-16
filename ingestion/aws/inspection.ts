@@ -7,7 +7,7 @@ import { EXECUTION_MISSING, InspectionFailed } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';
 import { isAwsCallError } from './transient.js';
 
-export const ACTIVE_JOB_STATUSES: ReadonlySet<string> = new Set(['STARTING', 'IN_PROGRESS', 'STOPPING']);
+const ACTIVE_JOB_STATUSES: ReadonlySet<string> = new Set(['STARTING', 'IN_PROGRESS', 'STOPPING']);
 export const ENDED_JOB_STATUSES: ReadonlySet<string> = new Set(['COMPLETE', 'FAILED', 'STOPPED']);
 
 const nameOf = (error: unknown): unknown => (typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined);

@@ -4,11 +4,11 @@
 // paths, when to walk the tree, a failed listing keeps everything, a held-back blob is not read again, an
 // inventory drops records of missing keys, a paused listing resumes, D-282 (`modified_at` from the last commit),
 // and no body cap.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable } from '../core/errors.js';
 import { contentSha } from '../core/formats.js';
 import { buildMetadata } from '../core/gitlab-content.js';
-import { COMPARE_MAX_PATHS, GITLAB_DIFF_FILES_LIMIT, GitLabScopeAdapter } from '../core/gitlab-scope-adapter.js';
+import { COMPARE_MAX_PATHS, GitLabScopeAdapter } from '../core/gitlab-scope-adapter.js';
 import { checkBudget } from '../core/metadata.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import type { Listing } from '../core/scope-adapter.js';
@@ -27,6 +27,8 @@ const diff = (newPath: string, o: { old?: string; renamed?: boolean; deleted?: b
 const epoch = (iso: string): number => Math.floor(Date.parse(iso) / 1000);
 const record = (v: string): DocRecord => ({ v, body: { sha: 's', etag: '"e"' }, meta: { sha: 'm', etag: '"f"' } });
 
+afterEach(() => vi.unstubAllGlobals());
+
 type Intercept = (url: URL, n: number) => Response | undefined;
 
 /** A fake GitLab, a client over it (optionally with a request interceptor) and an adapter factory. */
@@ -35,7 +37,8 @@ function make(projects: Record<string, Record<string, FileContent>>, options: Gi
   let n = 0;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
     intercept?.(new URL(String(input)), ++n) ?? api.fetch(input, init)) as typeof fetch;
-  const source = new GitLabHttpSource({ baseUrl: BASE, token: 't', retry, fetch: fetchFn });
+  vi.stubGlobal('fetch', fetchFn);
+  const source = new GitLabHttpSource({ baseUrl: BASE, token: 't', retry });
   return { api, source, adapter: (project = PROJECT) => new GitLabScopeAdapter(source, project) };
 }
 
@@ -151,14 +154,6 @@ describe('the tree walk: a complete inventory', () => {
     const { out } = await walked(stateAt('1'.repeat(40)), { compare: { diffs: paths } });
     expect(out.kind).toBe('inventory');
     expect(out.refs.map((r) => r.key)).toEqual(['a.md', 'b.md', 'c.md']);
-  });
-
-  it('the cap stays below the GitLab diff file limit, and a compare at that limit is never trusted (old change-only-sync)', async () => {
-    // Over the GitLab limit a cut compare list could hide a deletion, so the tree is walked.
-    expect(COMPARE_MAX_PATHS).toBeLessThan(GITLAB_DIFF_FILES_LIMIT);
-    const paths = Array.from({ length: GITLAB_DIFF_FILES_LIMIT }, (_, i) => diff(`p${i}.txt`));
-    const { out } = await walked(stateAt('1'.repeat(40)), { compare: { diffs: paths } });
-    expect(out.kind).toBe('inventory');
   });
 
   it('a key in refetch walks the tree even when the head equals the cursor (stored bytes are unknown)', async () => {

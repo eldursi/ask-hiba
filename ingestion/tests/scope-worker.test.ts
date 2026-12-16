@@ -2,7 +2,7 @@
 // event is checked, the source lock is checked before any S3 request, `runScope` runs, and its answer is the
 // worker's answer. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so a refused write is
 // the SDK's own error.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
 import { ImportRequestInvalid, ListingUnavailable } from '../core/errors.js';
@@ -14,12 +14,18 @@ import {
 } from '../core/scope-worker.js';
 import type { SourceLockPort as ScopeLockPort } from '../core/source-lock-port.js';
 import { emptyState, parseState, serializeState, stateKey, type ListingStage, type ScopeState } from '../core/state.js';
-import { Call, HeldLock, fixedContext } from './support/calls.js';
+import { HeldLock, fixedContext } from './support/calls.js';
 import { FakeS3, md5Etag } from './support/fake-s3.js';
 
 const SCOPE = 'g/p';
 const OWNER = 'import#2026-12-03T03:00:00Z-aaaa';
 const START = new Date('2026-12-03T03:00:00Z');
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(START);
+});
+afterEach(() => vi.useRealTimers());
 const TARGET = { branch: 'main', sha: 'b'.repeat(40) };
 const EVENT: ImportEvent = { source: 'gitlab', projectOrSpace: SCOPE, owner: OWNER };
 const ref = (key: string): Ref => ({ key, path: key, v: null });
@@ -49,7 +55,8 @@ function setUp(patch: Partial<ScopeCallDeps> = {}, s3 = new FakeS3()): Setup {
   const deps: ScopeCallDeps = {
     source: 'gitlab', allowlist: [SCOPE, 'g/q'], adapterFor: () => new FakeAdapter(),
     lock: new Lock(OWNER), states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'),
-    clock: () => START, log: { info: (l) => info.push(l), error: (l) => errors.push(l) },
+    stats: () => ({ calls: 0, http429: 0, rateRemaining: null }),
+    log: { info: (l) => info.push(l), error: (l) => errors.push(l) },
     ...patch,
   };
   return { s3, info, errors, deps };
@@ -111,8 +118,8 @@ describe('the event check', () => {
 });
 
 describe('the source lock is checked before any write', () => {
-  const lost = async (lock: ScopeLockPort, now = START): Promise<void> => {
-    const { s3, deps } = setUp({ lock, clock: () => now });
+  const lost = async (lock: ScopeLockPort): Promise<void> => {
+    const { s3, deps } = setUp({ lock });
     await expect(scopeCall(EVENT, fixedContext(900_000), deps)).rejects.toMatchObject({ name: 'LockLost' });
     nothingTouched(s3);
   };
@@ -300,11 +307,5 @@ describe('RAG_INGEST_SCOPE_DONE', () => {
     });
     await scopeCall(EVENT, fixedContext(900_000), deps);
     expect(payload(info)[0]).toMatchObject({ calls: 3, http429: 0, rateRemaining: null });
-  });
-
-  it('without a counter source the line still has the status, the 4 counts and stateBytes', async () => {
-    const { info, deps } = setUp();
-    await scopeCall(EVENT, new Call('r'), deps);
-    expect(Object.keys(payload(info)[0]!).sort()).toEqual(['heldBack', 'partial', 'projectOrSpace', 'removed', 'source', 'stateBytes', 'status', 'unread', 'written']);
   });
 });

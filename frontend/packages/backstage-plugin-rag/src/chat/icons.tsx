@@ -11,7 +11,7 @@ const PATHS = {
 } as const;
 
 /** The name of an icon the chat draws. */
-export type IconName = keyof typeof PATHS;
+type IconName = keyof typeof PATHS;
 
 /** A decorative icon: the button around it carries the accessible name. */
 export function Icon({ name }: { name: IconName }): React.JSX.Element {

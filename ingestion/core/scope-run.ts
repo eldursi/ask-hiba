@@ -99,7 +99,7 @@ export interface ScopeFile {
 }
 
 /** The documents of 1 call by outcome. A held-back count is the number of `RAG_INGEST_HELD_BACK` lines. */
-export interface DocCounts { written: number; removed: number; unread: number; heldBack: number }
+interface DocCounts { written: number; removed: number; unread: number; heldBack: number }
 const noCounts = (): DocCounts => ({ written: 0, removed: 0, unread: 0, heldBack: 0 });
 
 /** The call's answer to ImportSource (`contracts/sync-protocol.contract.json`). */
@@ -110,7 +110,7 @@ export type ScopeRunResult =
   | { readonly status: 'complete'; readonly partial: boolean };
 
 /** A planned listing with work left: the removals to apply and the refs to fetch, toward `target`. */
-export interface Work {
+interface Work {
   readonly kind: ListingKind;
   readonly target: Cursor;
   readonly removals: readonly string[];
@@ -128,7 +128,7 @@ export type Started =
   | { readonly work: Work; readonly planned: ScopeState; readonly file: ScopeFile; readonly run: Run };
 
 /** The call event: the scope and the import owner string (`import#<run id>`, the run id). */
-export interface ScopeRequest {
+interface ScopeRequest {
   readonly scope: string;
   readonly owner: string;
 }
@@ -283,7 +283,7 @@ export interface CorpusPort {
   /** The object's ETag, or `null` when the key is not there. */
   head(key: string): Promise<string | null>;
   put(key: string, bytes: Uint8Array, condition: { ifNoneMatch: true } | { ifMatch: string }): Promise<string>;
-  delete(key: string, condition?: { ifMatch: string }): Promise<void>;
+  delete(key: string, condition: { ifMatch: string }): Promise<void>;
 }
 
 /** What a whole call needs: part A's ports plus the corpus. */

@@ -28,7 +28,7 @@ import { BedrockRuntimeClient, ConverseCommand } from '@aws-sdk/client-bedrock-r
 import { Parser } from 'htmlparser2';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const DEFAULT_CORPUS = join(ROOT, 'sample-corpus');
+const DEFAULT_CORPUS = join(ROOT, 'sample-corpus');
 export const DEFAULT_OUT = join(ROOT, 'evaluation-set-candidates.md');
 // The evaluation set is an owner-approved file: a model never writes it.
 const PROTECTED_NAMES = ['evaluation_set.json'];
@@ -41,7 +41,7 @@ const PAIR_KINDS = ['comparison', 'multi-part'];
 const CATEGORY: Record<string, string> = { factual: 'factual', 'exact-identifier': 'exact-identifier', comparison: 'multi-hop', 'multi-part': 'multi-hop' };
 const ID_PREFIX: Record<string, string> = { factual: 'cf', 'exact-identifier': 'ce', 'multi-hop': 'cm' };
 
-export const DRAFT_SYSTEM = [
+const DRAFT_SYSTEM = [
   'You write test cases for an internal documentation assistant. Employees ask it questions in their own words, and it answers from company pages and cites them.',
   '',
   'Rules:',
@@ -233,7 +233,7 @@ export function sample(pages: readonly Page[], options: { pagesCap: number | nul
 
 const pageBlock = (page: Page): string => `<page path="${page.path}">\n${page.text.trim()}\n</page>`;
 
-export function pagePrompt(page: Page): string {
+function pagePrompt(page: Page): string {
   const asks = ['- "factual": 1 concrete fact on this page (a number, a time limit, an owner, a rule) that an employee would need while working.'];
   if (page.identifiers.length > 0) {
     asks.push(
@@ -248,7 +248,7 @@ export function pagePrompt(page: Page): string {
   );
 }
 
-export function pairPrompt(a: Page, b: Page): string {
+function pairPrompt(a: Page, b: Page): string {
   return (
     `${pageBlock(a)}\n\n${pageBlock(b)}\n\n` +
     'Write 1 question that an employee can answer only by reading BOTH pages. Pick the kind that fits:\n' +
@@ -259,7 +259,7 @@ export function pairPrompt(a: Page, b: Page): string {
   );
 }
 
-export function critiquePrompt(c: Candidate, pages: readonly Page[]): string {
+function critiquePrompt(c: Candidate, pages: readonly Page[]): string {
   const both = pages.length > 1 ? ' The question needs every page above, not only 1.' : '';
   return (
     `${pages.map(pageBlock).join('\n\n')}\n\n` +
@@ -285,11 +285,11 @@ export function parseReply(text: string): Record<string, unknown> | null {
 }
 
 /** The client's settings: SDK retries cover throttling only (5 attempts in all); a reply that is not JSON is never retried. */
-export function createClient(region: string): BedrockRuntimeClient {
+function createClient(region: string): BedrockRuntimeClient {
   return new BedrockRuntimeClient({ region, maxAttempts: 5, retryMode: 'adaptive' });
 }
 
-export interface ConverseClient {
+interface ConverseClient {
   send(command: ConverseCommand): Promise<{
     output?: { message?: { content?: readonly { text?: string }[] } };
     usage?: { inputTokens?: number; outputTokens?: number };
@@ -297,7 +297,7 @@ export interface ConverseClient {
 }
 
 /** 1 Bedrock Converse call per `ask`, with the token usage summed over the run. */
-export class Converse {
+class Converse {
   inputTokens = 0;
   outputTokens = 0;
   constructor(
@@ -331,7 +331,7 @@ function toCandidate(item: unknown, kinds: readonly string[], sources: readonly 
 }
 
 /** Candidates in draft order, and the count of skipped (unparseable) replies or items. */
-export async function draft(pages: readonly Page[], pairs: readonly (readonly [Page, Page])[], llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
+async function draft(pages: readonly Page[], pairs: readonly (readonly [Page, Page])[], llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
   const candidates: Candidate[] = [];
   let skipped = 0;
   for (const page of pages) {
@@ -366,7 +366,7 @@ export async function draft(pages: readonly Page[], pairs: readonly (readonly [P
 const squash = (s: string): string => s.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
 const onPage = (answer: string, pages: readonly Page[]): boolean => pages.some((p) => squash(p.text).includes(squash(answer)));
 
-export async function critique(candidates: readonly Candidate[], byPath: ReadonlyMap<string, Page>, llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
+async function critique(candidates: readonly Candidate[], byPath: ReadonlyMap<string, Page>, llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
   const out: Candidate[] = [];
   let skipped = 0;
   for (const c of candidates) {
@@ -390,7 +390,7 @@ export async function critique(candidates: readonly Candidate[], byPath: Readonl
 
 const cell = (text: string): string => text.split(/\s+/).filter(Boolean).join(' ').replaceAll('|', '\\|');
 
-export function render(candidates: readonly Candidate[], o: { corpus: string; model: string; seed: number; pages: number; pairs: number; today: string }): string {
+function render(candidates: readonly Candidate[], o: { corpus: string; model: string; seed: number; pages: number; pairs: number; today: string }): string {
   const lines = [
     '# Evaluation set candidates (model drafts for owner review)',
     '',
@@ -415,7 +415,7 @@ export function render(candidates: readonly Candidate[], o: { corpus: string; mo
   return `${lines.join('\n')}\n`;
 }
 
-export interface DraftDeps {
+interface DraftDeps {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly client?: ConverseClient;
   readonly out?: (line: string) => void;

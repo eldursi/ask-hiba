@@ -111,6 +111,7 @@ nav:
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
           - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
           - 0028 Every Knowledge Base is native CloudFormation: adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md
+          - 0029 Architecture test upkeep: adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md
   - Contribute:
       - Rules for developers and agents: agent-rules.md
       - Writing style: writing-style.md

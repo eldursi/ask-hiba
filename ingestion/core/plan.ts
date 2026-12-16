@@ -15,7 +15,7 @@
 //    failed change is gone (a revert).
 // 5. Write gate: a body is written when it has no entry, its SHA differs, or its key is in `refetch`; the
 //    metadata file is gated the same way, separately.
-// 6. Held back, with no write: body not UTF-8; metadata file malformed; metadata file over 921 bytes or 30 keys.
+// 6. Held back, with no write: body not UTF-8; metadata file malformed; metadata file over 921 bytes.
 // 7. Withdrawal: a stored document whose new version is held back keeps its object, and its stored metadata
 //    file gets `deprecated: true`; the flag turns off when a readable version comes.
 // 8. Unread document: the read failed after retries; a failure in a new run adds 1 to `count`, and at 3 the
@@ -25,7 +25,7 @@
 //    `unread-3-runs` does not block it.
 // 11. `partial` is true when `heldBack` is not empty.
 import { contentSha } from './formats.js';
-import { METADATA_OVER_CAP, checkBudget } from './metadata.js';
+import { checkBudget } from './metadata.js';
 import type { ListOutcome, ReadResult, Ref } from './scope-adapter.js';
 import type { Cursor, HeldBackReason, HeldBackRecord, ScopeState, StoredObject } from './state.js';
 
@@ -33,9 +33,9 @@ import type { Cursor, HeldBackReason, HeldBackRecord, ScopeState, StoredObject }
 export interface Run { readonly id: string; readonly at: string }
 
 /** Failed reads in this many runs in a row hold a document back. */
-export const FAILED_RUNS_TO_HOLD = 3;
+const FAILED_RUNS_TO_HOLD = 3;
 
-export interface Plan {
+interface Plan {
   /** The state with rules 2 and 4 applied: removed keys and records an inventory did not report are gone. */
   readonly state: ScopeState;
   /** Keys to remove: delete the body, then the metadata file. */
@@ -49,7 +49,7 @@ export interface Plan {
 }
 
 /** The new text of 1 object, with its SHA-256. `null` in a `write` change: the gate says unchanged. */
-export interface ObjectWrite { readonly text: string; readonly sha: string }
+interface ObjectWrite { readonly text: string; readonly sha: string }
 type HoldReason = Exclude<HeldBackReason, 'unread-3-runs'>;
 
 /** What to do with 1 document. */
@@ -80,7 +80,7 @@ export type Operation =
   | { readonly action: 'deprecate'; readonly object: 'meta' };
 
 /** A state after 1 document's result. `heldBack`: it became held back now, so log `RAG_INGEST_HELD_BACK`. */
-export interface Settled { readonly state: ScopeState; readonly heldBack: boolean }
+interface Settled { readonly state: ScopeState; readonly heldBack: boolean }
 
 /** Every record holds a real version identity. A result with none is a bug in the adapter. */
 function checkVersion(v: string): void {
@@ -165,12 +165,6 @@ export function countFailure(state: ScopeState, key: string, v: string, run: Run
   };
 }
 
-function budgetReason(metadata: string): HoldReason | null {
-  const reason = checkBudget(metadata);
-  if (reason === null) return null;
-  return reason === METADATA_OVER_CAP ? 'metadata-over-budget' : 'metadata-malformed';
-}
-
 function isDeprecated(metadata: string): boolean {
   const parsed = JSON.parse(metadata) as { metadataAttributes?: Record<string, { value: { booleanValue?: unknown } }> };
   return parsed.metadataAttributes?.deprecated?.value.booleanValue === true;
@@ -187,7 +181,7 @@ export function classify(key: string, result: ReadOutcome, state: ScopeState): D
   const hold = (reason: HoldReason): DocChange => ({ kind: record ? 'withdraw' : 'hold', key, v: result.v, reason });
   if (result.kind === 'permanent') return hold(result.reason);
   const { body, metadata } = result.doc;
-  const reason = budgetReason(metadata);
+  const reason = checkBudget(metadata);
   if (reason !== null) return hold(reason);
   const refetch = state.refetch.includes(key);
   const gate = (text: string, stored: StoredObject | undefined): ObjectWrite | null => {

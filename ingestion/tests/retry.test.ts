@@ -31,10 +31,11 @@ describe('TestRetryPolicy', () => {
     expect(jittered.waits).toEqual([0.5]);
   });
 
-  it('wait is capped at 20s and retry after at 60s', () => {
-    const policy = new RetryPolicy({ sleep: new SleepRecorder().sleep, jitter: () => 1 });
-    expect(policy.waitFor(6, httpError('u', 500))).toBe(20);
-    expect(policy.waitFor(1, httpError('u', 429, 300))).toBe(60);
+  it('a Retry-After outside a worker is capped at 60 s', async () => {
+    const sleep = new SleepRecorder();
+    const policy = new RetryPolicy({ sleep: sleep.sleep, jitter: () => 1 });
+    await policy.call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 429, 300)));
+    expect(sleep.waits.at(-1)).toBe(60);
   });
 
   it('timeouts connection resets and broken responses are transient', async () => {

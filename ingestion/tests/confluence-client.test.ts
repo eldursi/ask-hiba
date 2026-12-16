@@ -2,7 +2,7 @@
 // reached through the client alone: `ConfluenceHttpSource` (ingestion/sources/confluence-client.ts) against a
 // fake Confluence Cloud REST v2 behind `fetch`.
 import { confluencePages } from './support/source-listings.js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable } from '../core/errors.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { ConfluenceHttpSource } from '../sources/confluence-client.js';
@@ -38,8 +38,12 @@ function confluenceApi(overrides: Route = () => undefined as unknown as Response
   });
 }
 
-const sourceFor = (baseUrl: string, api: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource =>
-  new ConfluenceHttpSource({ baseUrl, email: 'e', apiToken: 't', spaces: ['ENG'], retry, fetch: api.fetch });
+afterEach(() => vi.unstubAllGlobals());
+
+const sourceFor = (baseUrl: string, api: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource => {
+  vi.stubGlobal('fetch', api.fetch);
+  return new ConfluenceHttpSource({ baseUrl, email: 'e', apiToken: 't', retry });
+};
 
 /** The sync through the adapter: space id, listing, then each page read. */
 async function sync(baseUrl: string, api = confluenceApi()) {
@@ -95,9 +99,8 @@ describe('TestConfluenceClient', () => {
 });
 
 describe('TestConfluenceClientFailures', () => {
-  it('an allowlist with no space is refused', () => {
-    expect(() => new ConfluenceHttpSource({ baseUrl: 'https://a.atlassian.net', email: 'e', apiToken: 't', spaces: [] })).toThrow(/at least one/);
-    expect(() => new ConfluenceHttpSource({ baseUrl: 'http://a.atlassian.net', email: 'e', apiToken: 't', spaces: ['X'] })).toThrow(/plain https URL/);
+  it('a base url that is not https is refused', () => {
+    expect(() => new ConfluenceHttpSource({ baseUrl: 'http://a.atlassian.net', email: 'e', apiToken: 't', retry: noWaitRetry() })).toThrow(/plain https URL/);
   });
 
   it('requests carry basic auth, a 30 s timeout and refuse redirects', async () => {

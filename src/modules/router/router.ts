@@ -44,21 +44,20 @@ export class Router {
 
   // Never throws: a deadline timeout (`signal` aborted) and an unexpected rejection from below
   // (`serving/unexpected`) both come back as an outcome.
-  async run(question: Question, signal?: AbortSignal): Promise<QueryOutcome> {
+  async run(question: Question, signal: AbortSignal): Promise<QueryOutcome> {
     try {
-      const steps = this.steps(question, signal);
-      return await (signal ? Promise.race([steps, rejectOnAbort(signal)]) : steps);
+      return await Promise.race([this.steps(question, signal), rejectOnAbort(signal)]);
     } catch (reason) {
       // Return the typed timeout at once, without waiting for the transport to notice the abort,
       // so the reserved Lambda time remains for the audit write.
-      const error: AppError = signal?.aborted
+      const error: AppError = signal.aborted
         ? { kind: 'retrieval/timeout', message: 'query request deadline exceeded' }
         : { kind: 'serving/unexpected', message: errorMessage(reason) };
       return { result: err(error) };
     }
   }
 
-  private async steps(question: Question, signal?: AbortSignal): Promise<QueryOutcome> {
+  private async steps(question: Question, signal: AbortSignal): Promise<QueryOutcome> {
     const { index, readError } = await this.deps.freshnessCheck.readIndex();
     const indexRead = { index, ...(readError !== undefined ? { indexReadError: readError } : {}) };
     // The cost guard runs before any model call. Every run takes a new
@@ -74,7 +73,7 @@ export class Router {
     const result = await this.deps.answerPolicy.finalise(question.text, draft.text, draft.evidence);
     // After the gate: a refused or failed turn is stored with an empty answer. A turn whose
     // deadline passed is not stored: the caller already got the timeout, never this answer.
-    const saveFailed = !signal?.aborted
+    const saveFailed = !signal.aborted
       ? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed
       : false;
     return {

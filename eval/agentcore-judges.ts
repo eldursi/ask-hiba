@@ -18,22 +18,22 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BedrockAgentCoreClient, EvaluateCommand } from '@aws-sdk/client-bedrock-agentcore';
 
 export const SCOPE_NAME = 'opentelemetry.instrumentation.rag_system';
-export const TOOL_NAME = 'search_documentation';
+const TOOL_NAME = 'search_documentation';
 
-export const FAITHFULNESS = 'Builtin.Faithfulness';
-export const CORRECTNESS = 'Builtin.Correctness';
-export const RELEVANCE = 'Builtin.ResponseRelevance';
-export const REFUSAL = 'Builtin.Refusal';
+const FAITHFULNESS = 'Builtin.Faithfulness';
+const CORRECTNESS = 'Builtin.Correctness';
+const RELEVANCE = 'Builtin.ResponseRelevance';
+const REFUSAL = 'Builtin.Refusal';
 
 /** The fields of an evaluation set case that the judges read. */
-export interface JudgeCase {
+interface JudgeCase {
   readonly id: string;
   readonly query?: string;
   readonly expectAnswerContains?: string;
 }
 
 /** The fields of a case's entry in the observations file that the judges read. */
-export interface JudgeObservation {
+interface JudgeObservation {
   readonly answer?: string;
   readonly citations?: readonly { readonly sourceUri?: string | null; readonly snippet?: string }[];
 }
@@ -45,14 +45,12 @@ export interface JudgeScore {
   readonly relevance: number | null;
   /** the Refusal label, for information only */
   readonly refusal: string | null;
-  /** the Faithfulness explanation */
-  readonly reason: string;
 }
 
 export type Judge = (testCase: JudgeCase, observation: JudgeObservation) => Promise<JudgeScore>;
 
 /** The part of `BedrockAgentCoreClient` the judge uses. */
-export interface EvaluateClient {
+interface EvaluateClient {
   send(command: EvaluateCommand): Promise<{ evaluationResults?: readonly EvaluationResult[] }>;
 }
 
@@ -192,7 +190,6 @@ export function agentcoreJudge(client: EvaluateClient): Judge {
       correctness,
       relevance: relevance.value,
       refusal: refusal.label ?? null,
-      reason: String(faithfulness.explanation ?? ''),
     };
   };
 }

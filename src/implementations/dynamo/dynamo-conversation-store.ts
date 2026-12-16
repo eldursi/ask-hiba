@@ -10,25 +10,21 @@ import type { Passage } from '../../core/entities/entities.js';
 import type { ConversationStore, RecordedTurn } from '../../modules/interfaces/conversation-store.js';
 import { capTurns } from '../../modules/conversation/turn-caps.js';
 import type { AwsSendClient } from '../aws-send-client.js';
-import { epochSeconds } from './time.js';
+import { SECONDS_PER_DAY, epochSeconds } from './time.js';
 
-const TTL_SECONDS = 24 * 60 * 60;
+const TTL_SECONDS = SECONDS_PER_DAY;
 
-export interface DynamoConversationStoreConfig {
+interface DynamoConversationStoreConfig {
   readonly tableName: string;
   // The turns the retry keeps: setting conversationWindowTurns.
   readonly windowTurns: number;
-  readonly nowEpochSeconds?: () => number;
 }
 
 export class DynamoConversationStore implements ConversationStore {
-  private readonly nowSec: () => number;
   constructor(
     private readonly client: AwsSendClient,
     private readonly config: DynamoConversationStoreConfig,
-  ) {
-    this.nowSec = config.nowEpochSeconds ?? epochSeconds;
-  }
+  ) {}
 
   // A strong read: an eventually consistent read could miss the last turn, and the next save would
   // then write a window without it under a reused turn number.
@@ -39,7 +35,7 @@ export class DynamoConversationStore implements ConversationStore {
       )) as { Item?: Record<string, unknown> };
       // Physical TTL deletion is asynchronous. Expired records never continue a session.
       const ttl = out.Item?.ttl;
-      if (!out.Item || typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= this.nowSec()) return ok([]);
+      if (!out.Item || typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= epochSeconds()) return ok([]);
       const raw = out.Item.turns;
       const turns = Array.isArray(raw) ? raw.map(toTurn) : [undefined];
       if (turns.some((t) => t === undefined)) return err({ kind: 'conversation/backend-unavailable', message: 'malformed conversation item' });
@@ -55,8 +51,7 @@ export class DynamoConversationStore implements ConversationStore {
   // number, and write once more. A second conflict is an error: the answer still returns.
   async save(sessionId: string, turns: readonly RecordedTurn[]): Promise<Result<void, ConversationStoreError>> {
     try {
-      const added = turns.at(-1);
-      if (!added) return ok(undefined);
+      const added = turns.at(-1)!;
       if (await this.put(sessionId, turns, added.turnNumber - 1)) return ok(undefined);
       const stored = await this.recent(sessionId);
       if (!stored.ok) return stored;
@@ -75,7 +70,7 @@ export class DynamoConversationStore implements ConversationStore {
       await this.client.send(
         new PutCommand({
           TableName: this.config.tableName,
-          Item: { sessionId, turns, lastTurn: turns.at(-1)?.turnNumber ?? 0, ttl: this.nowSec() + TTL_SECONDS },
+          Item: { sessionId, turns, lastTurn: turns.at(-1)?.turnNumber ?? 0, ttl: epochSeconds() + TTL_SECONDS },
           ...(previousTurn === 0
             ? { ConditionExpression: 'attribute_not_exists(sessionId)' }
             : { ConditionExpression: 'lastTurn = :prev', ExpressionAttributeValues: { ':prev': previousTurn } }),

@@ -70,3 +70,6 @@ export function pySplitLines(text: string): string[] {
   if (lines.at(-1) === '') lines.pop();
   return lines;
 }
+
+/** `utcIso` output: whole seconds, UTC, `Z`. String order is time order. */
+export const UTC_SECONDS_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;

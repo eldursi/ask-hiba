@@ -7,143 +7,9 @@ import { simulate, TaskFailure, type AslDefinition, type TaskCall } from './supp
 
 const ok = (): unknown => ({});
 
-describe('asl-simulator: Task, Parameters, ResultSelector, ResultPath', () => {
-  const def: AslDefinition = {
-    StartAt: 'Call',
-    States: {
-      Call: {
-        Type: 'Task',
-        Resource: 'arn:aws:lambda:eu-west-1:1:function:f',
-        Parameters: {
-          action: 'acquire',
-          'owner.$': "States.Format('import#{}', $$.Execution.Name)",
-          'first.$': '$.list[0]',
-          nested: { 'started.$': '$$.Execution.StartTime' },
-        },
-        ResultSelector: { 'id.$': '$.Job.Id', fixed: 1 },
-        ResultPath: '$.result',
-        End: true,
-      },
-    },
-  };
-
-  it('evaluates Parameters with $, $$, an array index and States.Format', () => {
-    const calls: TaskCall[] = [];
-    simulate(def, (c) => { calls.push(c); return { Job: { Id: 'j-1' } }; }, { input: { list: ['a', 'b'] } });
-    expect(calls[0]!.input).toEqual({
-      action: 'acquire', owner: 'import#exec-1', first: 'a', nested: { started: '2026-11-19T03:00:04.123Z' },
-    });
-  });
-
-  it('evaluates States.Hash over a nested States.Format as a SHA-256 hex string', () => {
-    const hashed: AslDefinition = {
-      StartAt: 'Call',
-      States: {
-        Call: {
-          Type: 'Task', Resource: 'arn:aws:lambda:eu-west-1:1:function:f', End: true,
-          Parameters: { 'token.$': "States.Hash(States.Format('index#{}-source', $$.Execution.Name), 'SHA-256')" },
-        },
-      },
-    };
-    const calls: TaskCall[] = [];
-    simulate(hashed, (c) => { calls.push(c); return {}; });
-    expect(calls[0]!.input).toEqual({ token: createHash('sha256').update('index#exec-1-source').digest('hex') });
-  });
-
-  it('evaluates States.JsonToString and States.StringToJson (the completion record)', () => {
-    const def: AslDefinition = {
-      StartAt: 'Call',
-      States: {
-        Call: {
-          Type: 'Task', Resource: 'arn:aws:lambda:eu-west-1:1:function:f', End: true,
-          Parameters: { 'body.$': 'States.JsonToString($.record)' },
-          ResultSelector: { 'parsed.$': 'States.StringToJson($.Body)' },
-        },
-      },
-    };
-    const calls: TaskCall[] = [];
-    const run = simulate(def, (c) => { calls.push(c); return { Body: '{"a":[1]}' }; }, { input: { record: { b: 'x' } } });
-    expect(calls[0]!.input).toEqual({ body: '{"b":"x"}' });
-    expect(run.output).toEqual({ parsed: { a: [1] } });
-  });
-
-  it('reads [*] in a ResultSelector, applies OutputPath, and evaluates States.ArrayContains', () => {
-    const def: AslDefinition = {
-      StartAt: 'Map',
-      States: {
-        Map: {
-          Type: 'Map', ItemsPath: '$.items', ResultSelector: { 'outcomes.$': '$[*].outcome' }, ResultPath: '$.result', Next: 'Check',
-          ItemProcessor: { StartAt: 'Item', States: { Item: { Type: 'Pass', Parameters: { 'outcome.$': '$.o', drop: 1 }, OutputPath: '$', End: true } } },
-        },
-        Check: { Type: 'Pass', Parameters: { 'failed.$': "States.ArrayContains($.result.outcomes, 'failed')" }, OutputPath: '$.failed', End: true },
-      },
-    };
-    expect(simulate(def, () => ({}), { input: { items: [{ o: 'ok' }, { o: 'failed' }] } }).output).toBe(true);
-    expect(simulate(def, () => ({}), { input: { items: [{ o: 'ok' }] } }).output).toBe(false);
-  });
-
-  it('compares 2 paths with StringEqualsPath (FindOwnJob)', () => {
-    const def: AslDefinition = {
-      StartAt: 'Same?',
-      States: {
-        'Same?': { Type: 'Choice', Choices: [{ Variable: '$.a', StringEqualsPath: '$.b', Next: 'Yes' }], Default: 'No' },
-        Yes: { Type: 'Succeed' }, No: { Type: 'Fail', Error: 'No' },
-      },
-    };
-    expect(simulate(def, () => ({}), { input: { a: 'x', b: 'x' } }).status).toBe('SUCCEEDED');
-    expect(simulate(def, () => ({}), { input: { a: 'x', b: 'y' } }).status).toBe('FAILED');
-  });
-
-  it('applies ResultSelector to the raw result, then ResultPath onto the state input', () => {
-    const run = simulate(def, () => ({ Job: { Id: 'j-1' } }), { input: { list: ['a'] } });
-    expect(run.status).toBe('SUCCEEDED');
-    expect(run.output).toEqual({ list: ['a'], result: { id: 'j-1', fixed: 1 } });
-  });
-
-  it('fails with States.Runtime when a Parameters path is missing, past every Catch', () => {
-    const withCatch: AslDefinition = structuredClone(def);
-    withCatch.States.Call!.Catch = [{ ErrorEquals: ['States.ALL'], Next: 'Caught' }];
-    withCatch.States.Caught = { Type: 'Succeed' };
-    const run = simulate(withCatch, ok, { input: {} });
-    expect(run).toMatchObject({ status: 'FAILED', error: 'States.Runtime' });
-    expect(run.visited).not.toContain('Caught');
-  });
-});
-
-describe('asl-simulator: Choice', () => {
-  const def: AslDefinition = {
-    StartAt: 'Pick',
-    States: {
-      Pick: {
-        Type: 'Choice',
-        Choices: [
-          { And: [{ Variable: '$.items[0]', IsPresent: true }, { Variable: '$.items[0].ok', BooleanEquals: true }], Next: 'Yes' },
-          { Or: [{ Variable: '$.kind', StringEquals: 'a' }, { Variable: '$.n', NumericEquals: 0 }], Next: 'Maybe' },
-        ],
-        Default: 'No',
-      },
-      Yes: { Type: 'Succeed' }, Maybe: { Type: 'Succeed' }, No: { Type: 'Fail', Error: 'NoMatch' },
-    },
-  };
-
-  it('follows the first matching rule; IsPresent guards an indexed path', () => {
-    expect(simulate(def, ok, { input: { items: [{ ok: true }] } }).end.state).toBe('Yes');
-    expect(simulate(def, ok, { input: { items: [], kind: 'a' } }).end.state).toBe('Maybe');
-  });
-
-  it('takes Default when no rule matches, and a Fail state ends the run with its Error', () => {
-    const run = simulate(def, ok, { input: { items: [], kind: 'b', n: 1 } });
-    expect(run).toMatchObject({ status: 'FAILED', error: 'NoMatch', end: { state: 'No', type: 'Fail' } });
-  });
-
-  it('fails with States.Runtime when a comparison reads a missing path (no IsPresent guard)', () => {
-    const run = simulate(def, ok, { input: { items: [] } });
-    expect(run).toMatchObject({ status: 'FAILED', error: 'States.Runtime' });
-  });
-});
-
 describe('asl-simulator: Retry and Catch (throttle errors)', () => {
   const def: AslDefinition = {
+    QueryLanguage: 'JSONata',
     StartAt: 'Call',
     States: {
       Call: {
@@ -154,12 +20,12 @@ describe('asl-simulator: Retry and Catch (throttle errors)', () => {
           { ErrorEquals: ['States.TaskFailed'], MaxAttempts: 2 },
         ],
         Catch: [
-          { ErrorEquals: ['Lambda.TooManyRequestsException'], Next: 'Skipped', ResultPath: null },
-          { ErrorEquals: ['States.ALL'], Next: 'Failed', ResultPath: '$.error' },
+          { ErrorEquals: ['Lambda.TooManyRequestsException'], Next: 'Skipped', Output: 'skipped' },
+          { ErrorEquals: ['States.ALL'], Next: 'Failed', Output: '{% {"error": $states.errorOutput} %}' },
         ],
         End: true,
       },
-      Skipped: { Type: 'Pass', Result: 'skipped', End: true },
+      Skipped: { Type: 'Pass', End: true },
       Failed: { Type: 'Pass', End: true },
     },
   };
@@ -190,86 +56,25 @@ describe('asl-simulator: Retry and Catch (throttle errors)', () => {
   });
 
   it('an uncaught error fails the run with that error', () => {
-    const bare: AslDefinition = { StartAt: 'T', States: { T: { Type: 'Task', Resource: 'x', End: true } } };
+    const bare: AslDefinition = { QueryLanguage: 'JSONata', StartAt: 'T', States: { T: { Type: 'Task', Resource: 'x', End: true } } };
     expect(simulate(bare, failing('Boom'))).toMatchObject({ status: 'FAILED', error: 'Boom' });
   });
 });
 
-describe('asl-simulator: inline Map', () => {
-  const def: AslDefinition = {
-    StartAt: 'Each',
-    States: {
-      Each: {
-        Type: 'Map',
-        ItemsPath: '$.batches',
-        MaxConcurrency: 1,
-        ItemSelector: { 'owner.$': '$.owner', 'index.$': '$$.Map.Item.Index', 'scopes.$': '$$.Map.Item.Value.scopes' },
-        ItemProcessor: {
-          ProcessorConfig: { Mode: 'INLINE' },
-          StartAt: 'One',
-          States: { One: { Type: 'Task', Resource: 'x', End: true } },
-        },
-        ResultPath: '$.batches',
-        Catch: [{ ErrorEquals: ['States.ALL'], Next: 'Release', ResultPath: '$.error' }],
-        Next: 'Done',
-      },
-      Done: { Type: 'Succeed' },
-      Release: { Type: 'Pass', End: true },
-    },
-  };
-  const input = { owner: 'o', batches: [1, 2, 3, 4, 5].map((n) => ({ scopes: [`s${n}`] })) };
 
-  it('runs the items in order with ItemSelector, and replaces ResultPath with the results', () => {
-    const run = simulate(def, ({ input: i }) => ({ done: (i as { index: number }).index }), { input });
-    expect(run.calls.map((c) => c.input)).toEqual(
-      input.batches.map((b, index) => ({ owner: 'o', index, scopes: b.scopes })),
-    );
-    expect(run.output).toEqual({ owner: 'o', batches: [0, 1, 2, 3, 4].map((done) => ({ done })) });
+describe('asl-simulator: unsupported input', () => {
+  it('throws on a JSONPath state instead of simulating it', () => {
+    const def: AslDefinition = { QueryLanguage: 'JSONPath', StartAt: 'P', States: { P: { Type: 'Pass', End: true } } };
+    expect(() => simulate(def, ok)).toThrow(/only JSONata/);
   });
 
-  it('a failed item fails the Map: no later item starts and the Map Catch runs', () => {
-    const run = simulate(def, ({ input: i }) => {
-      if ((i as { index: number }).index === 2) throw new TaskFailure('States.Timeout');
-      return {};
-    }, { input });
-    expect(run.calls.length).toBe(3);
-    expect(run.end.state).toBe('Release');
-    expect((run.output as { error: { Error: string } }).error.Error).toBe('States.Timeout');
-  });
-});
-
-describe('asl-simulator: Parallel', () => {
-  const branch = (n: string): AslDefinition => ({
-    StartAt: `Work-${n}`,
-    States: { [`Work-${n}`]: { Type: 'Task', Resource: 'x', Next: `Done-${n}` }, [`Done-${n}`]: { Type: 'Pass', Parameters: { source: n }, End: true } },
-  });
-  const def: AslDefinition = {
-    StartAt: 'Both',
-    States: {
-      Both: {
-        Type: 'Parallel',
-        Branches: [branch('a'), branch('b')],
-        ResultPath: '$.outcomes',
-        Catch: [{ ErrorEquals: ['States.ALL'], Next: 'Aborted', ResultPath: '$.error' }],
-        Next: 'End',
-      },
-      End: { Type: 'Succeed' },
-      Aborted: { Type: 'Fail', Error: 'Aborted' },
-    },
-  };
-
-  it('runs every branch and collects the outputs in branch order', () => {
-    const run = simulate(def, ok);
-    expect(run.visited).toEqual(['Both', 'Work-a', 'Done-a', 'Work-b', 'Done-b', 'End']);
-    expect(run.output).toEqual({ outcomes: [{ source: 'a' }, { source: 'b' }] });
-  });
-
-  it('an uncaught branch error fails the Parallel and takes its Catch', () => {
-    const run = simulate(def, ({ state }) => {
-      if (state === 'Work-a') throw new TaskFailure('Lambda.Unknown');
-      return {};
-    });
-    expect(run).toMatchObject({ status: 'FAILED', error: 'Aborted', end: { state: 'Aborted' } });
+  it('evaluates $hash as a SHA-256 hex string', () => {
+    const def: AslDefinition = {
+      QueryLanguage: 'JSONata',
+      StartAt: 'P',
+      States: { P: { Type: 'Succeed', Output: "{% $hash('index#exec-1-source', 'SHA-256') %}" } },
+    };
+    expect(simulate(def, ok).output).toBe(createHash('sha256').update('index#exec-1-source').digest('hex'));
   });
 });
 
@@ -360,6 +165,26 @@ describe('asl-simulator: variable scope and Choice Assign (AWS rules)', () => {
 
   it('a Distributed Map child cannot read outer variables', () => {
     expect(simulate(mapOf('DISTRIBUTED'), ok).output).toEqual({ map: { inner: 'i' }, innerVisible: false });
+  });
+
+  it('a failed item fails the Map: no later item starts and the Map Catch runs', () => {
+    const def: AslDefinition = { QueryLanguage: 'JSONata', StartAt: 'Each', States: {
+      Each: { Type: 'Map', Items: '{% [1, 2, 3, 4] %}',
+        ItemProcessor: { ProcessorConfig: { Mode: 'INLINE' }, StartAt: 'Work', States: {
+          Work: { Type: 'Task', Resource: 'arn:aws:lambda:eu-west-1:1:function:f', Arguments: '{% {"n": $states.input} %}', End: true },
+        } },
+        Catch: [{ ErrorEquals: ['States.ALL'], Next: 'Release', Output: '{% {"error": $states.errorOutput} %}' }],
+        Next: 'Done' },
+      Release: { Type: 'Pass', End: true },
+      Done: { Type: 'Succeed' },
+    } };
+    const run = simulate(def, ({ input: i }) => {
+      if ((i as { n: number }).n === 3) throw new TaskFailure('States.Timeout');
+      return {};
+    });
+    expect(run.calls.length).toBe(3);
+    expect(run.end.state).toBe('Release');
+    expect((run.output as { error: { Error: string } }).error.Error).toBe('States.Timeout');
   });
 
   const choice = { QueryLanguage: 'JSONata', StartAt: 'Pick', States: {

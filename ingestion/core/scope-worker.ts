@@ -35,9 +35,6 @@ export interface ImportEvent {
   readonly owner?: unknown;
 }
 
-/** The answer to ImportSource (`contracts/sync-protocol.contract.json`, `worker`). */
-export type WorkerResult = ScopeRunResult;
-
 export interface ScopeCallDeps {
   /** This Lambda's `SOURCE_NAME`. */
   readonly source: SourceName;
@@ -49,13 +46,11 @@ export interface ScopeCallDeps {
   readonly states: StateStorePort;
   readonly corpus: CorpusPort;
   /** The source client's request counters, for the log line. */
-  readonly stats?: () => CallStats;
-  /** A fixed clock, for tests. */
-  readonly clock?: () => Date;
+  readonly stats: () => CallStats;
   readonly log?: Logger;
 }
 
-export async function scopeCall(event: ImportEvent, context: LambdaCall, deps: ScopeCallDeps): Promise<WorkerResult> {
+export async function scopeCall(event: ImportEvent, context: LambdaCall, deps: ScopeCallDeps): Promise<ScopeRunResult> {
   const { source, lock } = deps;
   const { projectOrSpace: scope, owner } = event;
   if (event.source !== source) {
@@ -66,7 +61,7 @@ export async function scopeCall(event: ImportEvent, context: LambdaCall, deps: S
     throw new ImportRequestInvalid(`project or space is not configured for import: ${JSON.stringify(scope)}`);
   }
 
-  const clock = deps.clock ?? (() => new Date());
+  const clock = (): Date => new Date();
   return runScope({
     source,
     invocation: context.awsRequestId,

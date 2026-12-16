@@ -1,84 +1,130 @@
-// Twin of test_cleanup_handler.py: cleanup accepts only its configured source and a live source lock.
-import { describe, expect, it, vi } from 'vitest';
-import { LockLost } from '../core/source-record.js';
-import { CorpusStore } from '../aws/corpus-store.js';
-import { StateStore } from '../aws/state-store.js';
-import { handle, type CleanupDeps } from '../handlers/cleanup-removed-content.js';
+// The cleanup Lambda end to end: a source whose allowlist no longer names a scope loses that scope's corpus
+// objects and state file. The handler builds its own SDK clients (replaced by the fakes through `vi.mock`) and
+// reads the bundled allowlist file from `LAMBDA_TASK_ROOT`.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { handler } from '../handlers/cleanup-removed-content.js';
+import { emptyState, serializeState, stateKey, type SourceName } from '../core/state.js';
+import { aws } from './support/aws-world.js';
 import { FakeDynamo } from './support/fake-dynamo.js';
+import { FakeS3, md5Etag } from './support/fake-s3.js';
 
-const ENV = { SOURCE_NAME: 'gitlab', S3_BUCKET: 'corpus', SYSTEM_STATE_TABLE_NAME: 'control' };
-const EVENT = { source: 'gitlab', owner: 'import#run-1' };
-const NOW = new Date('2026-12-02T00:00:00Z');
-const context = (ms = 120_000) => ({ awsRequestId: 'invocation-1', getRemainingTimeInMillis: () => ms });
+vi.mock('@aws-sdk/client-s3', async (original) => {
+  const { aws, clientTo } = await import('./support/aws-world.js');
+  return { ...(await original<typeof import('@aws-sdk/client-s3')>()), S3Client: clientTo(() => aws.s3) };
+});
+vi.mock('@aws-sdk/client-dynamodb', async (original) => ({ ...(await original<typeof import('@aws-sdk/client-dynamodb')>()), DynamoDBClient: class {} }));
+vi.mock('@aws-sdk/lib-dynamodb', async (original) => {
+  const { aws, clientTo } = await import('./support/aws-world.js');
+  const DocumentClient = clientTo(() => aws.dynamo);
+  return { ...(await original<typeof import('@aws-sdk/lib-dynamodb')>()), DynamoDBDocumentClient: { from: () => new DocumentClient() } };
+});
 
-function setUp(item: Record<string, unknown> = { lockOwner: 'import#run-1', lockExpiresAt: '2026-12-03T00:00:00Z' }) {
-  const dynamo = new FakeDynamo();
-  dynamo.items['lock#gitlab'] = { pk: 'lock#gitlab', ...item };
-  const cleanup = vi.fn<NonNullable<CleanupDeps['cleanup']>>(async () => ({ status: 'done' as const, deferred: 0 }));
-  const deps: CleanupDeps = { s3: {} as never, dynamo: { send: dynamo.send }, cleanup };
-  return { dynamo, cleanup, deps };
+const OWNER = 'import#exec-1';
+const context = (ms = 600_000) => ({ awsRequestId: 'invocation-1', getRemainingTimeInMillis: () => ms });
+
+let dir: string;
+let s3: FakeS3;
+let dynamo: FakeDynamo;
+
+function seed(source: SourceName, scope: string): void {
+  const put = (key: string, text: string) => s3.objects.set(key, { body: new TextEncoder().encode(text), etag: md5Etag(new TextEncoder().encode(text)) });
+  put(`${source}/${scope}/doc.md`, 'body');
+  put(`${source}/${scope}/doc.md.metadata.json`, '{}');
+  put(stateKey(source, scope), serializeState(emptyState(source, scope)));
 }
+const holds = (source: SourceName, owner = OWNER, patch: Record<string, unknown> = {}) => {
+  dynamo.items[`lock#${source}`] = { pk: `lock#${source}`, lockOwner: owner, lockExpiresAt: '2999-01-01T00:00:00Z', ...patch };
+};
+const env = (source: SourceName) => {
+  const vars = { SOURCE_NAME: source, S3_BUCKET: 'corpus', SYSTEM_STATE_TABLE_NAME: 'control', LAMBDA_TASK_ROOT: dir };
+  for (const [name, value] of Object.entries(vars)) vi.stubEnv(name, value);
+};
+const keysOf = (source: SourceName, scope: string) => [...s3.objects.keys()].filter((k) => k.startsWith(`${source}/${scope}/`) || k === stateKey(source, scope));
 
-describe('CleanupHandlerTest', () => {
-  // The request is the cleanup by prefix's. The lease invocation is `cleanup:<owner>`,
-  // built in the core from `owner`; the lease end comes from `clock` and `remainingMs`.
-  it('checks source owner timeout and passes only configured scopes', async () => {
-    const { dynamo, cleanup, deps } = setUp();
-    expect(await handle(EVENT, context(), ENV, deps, ['group/configured'], { now: NOW })).toEqual({ status: 'done', deferred: 0 });
-    const request = cleanup.mock.calls[0]![0];
-    expect(request.allowlist).toEqual(['group/configured']);
-    expect([request.source, request.owner]).toEqual(['gitlab', 'import#run-1']);
-    expect(request.states).toBeInstanceOf(StateStore);
-    expect(request.corpus).toBeInstanceOf(CorpusStore);
-    expect(request.shouldStop()).toBe(false);
-    expect(request.remainingMs()).toBe(120_000);
-    expect(request.clock()).toEqual(NOW);
-    await request.assertOwner();
-    dynamo.items['lock#gitlab']!.lockOwner = 'import#other';
-    await expect(request.assertOwner()).rejects.toBeInstanceOf(LockLost);
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'cleanup-handler-'));
+  s3 = new FakeS3();
+  dynamo = new FakeDynamo();
+  aws.s3 = s3;
+  aws.dynamo = dynamo;
+});
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+  vi.unstubAllEnvs();
+});
+
+describe('the cleanup Lambda', () => {
+  it('a GitLab project that left allowed-projects.json loses its objects and state file; a listed one keeps them', async () => {
+    writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['g/kept']));
+    seed('gitlab', 'g/kept');
+    seed('gitlab', 'g/removed');
+    holds('gitlab');
+    env('gitlab');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+    expect(await handler({ source: 'gitlab', owner: OWNER }, context())).toEqual({ status: 'done', deferred: 0 });
+
+    expect(keysOf('gitlab', 'g/removed')).toEqual([]);
+    expect(keysOf('gitlab', 'g/kept')).toHaveLength(3);
   });
 
-  it('a draining lock refuses cleanup', async () => {
-    const { cleanup, deps } = setUp({ lockOwner: 'import#run-1', lockExpiresAt: '2026-12-03T00:00:00Z', draining: true });
-    await expect(handle(EVENT, context(), ENV, deps, ['g/p'], { now: NOW })).rejects.toBeInstanceOf(LockLost);
-    expect(cleanup).not.toHaveBeenCalled();
+  it('a Confluence space that left allowed-spaces.json is removed the same way', async () => {
+    writeFileSync(join(dir, 'allowed-spaces.json'), JSON.stringify(['ENG']));
+    seed('confluence', 'ENG');
+    seed('confluence', 'OLD');
+    holds('confluence');
+    env('confluence');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+    expect(await handler({ source: 'confluence', owner: OWNER }, context())).toEqual({ status: 'done', deferred: 0 });
+
+    expect(keysOf('confluence', 'OLD')).toEqual([]);
+    expect(keysOf('confluence', 'ENG')).toHaveLength(3);
   });
 
-  it('wrong source and expired lock refuse cleanup', async () => {
-    const { dynamo, deps } = setUp({ lockOwner: 'import#run-1', lockExpiresAt: '2026-12-01T00:00:00Z' });
-    await expect(handle({ ...EVENT, source: 'confluence' }, context(), ENV, deps, ['g/p'], { now: NOW })).rejects.toThrow('cleanup source must match');
-    await expect(handle(EVENT, context(), ENV, deps, ['g/p'], { now: NOW })).rejects.toBeInstanceOf(LockLost);
-    for (const value of [undefined, 'not-a-timestamp', 123]) {
-      dynamo.items['lock#gitlab']!.lockExpiresAt = value;
-      await expect(handle(EVENT, context(), ENV, deps, ['g/p'], { now: NOW }), String(value)).rejects.toBeInstanceOf(LockLost);
-    }
-  });
+  it('an event for another source, an owner without a run name, or a lock held by someone else deletes nothing', async () => {
+    writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['g/kept']));
+    seed('gitlab', 'g/removed');
+    holds('gitlab');
+    env('gitlab');
 
-  it('timeout margin refuses more work', async () => {
-    const { cleanup, deps } = setUp();
-    await handle(EVENT, context(60_000), ENV, deps, ['g/p'], { now: NOW });
-    const request = cleanup.mock.calls[0]![0];
-    expect(request.shouldStop()).toBe(true);
-  });
-
-  // Added: the owner must be an import owner with a name, and the lock read is strongly consistent.
-  it('an owner without an import name is refused and the lock read is consistent', async () => {
-    const { dynamo, deps } = setUp();
+    await expect(handler({ source: 'confluence', owner: OWNER }, context())).rejects.toThrow('cleanup source must match');
     for (const owner of ['import#', 'index#run-1', undefined]) {
-      await expect(handle({ ...EVENT, owner }, context(), ENV, deps, ['g/p'], { now: NOW })).rejects.toThrow('cleanup requires an import owner');
+      await expect(handler({ source: 'gitlab', owner }, context())).rejects.toThrow('cleanup requires an import owner');
     }
-    await handle(EVENT, context(), ENV, deps, ['g/p'], { now: NOW });
-    expect(dynamo.reads[0]).toEqual({ TableName: 'control', Key: { pk: 'lock#gitlab' }, ConsistentRead: true });
+    holds('gitlab', 'import#other');
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toMatchObject({ name: 'LockLost' });
+    holds('gitlab', OWNER, { draining: true });
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toMatchObject({ name: 'LockLost' });
+    holds('gitlab', OWNER, { lockExpiresAt: '2000-01-01T00:00:00Z' });
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toMatchObject({ name: 'LockLost' });
+
+    expect(keysOf('gitlab', 'g/removed')).toHaveLength(3);
   });
 
-  // The cleanup knows no state shape any more; a Confluence cleanup differs only in its source.
-  it('a Confluence cleanup runs on the Confluence source', async () => {
-    const { deps, cleanup } = setUp();
-    const dynamo = new FakeDynamo();
-    dynamo.items['lock#confluence'] = { pk: 'lock#confluence', lockOwner: 'import#run-1', lockExpiresAt: '2026-12-03T00:00:00Z' };
-    await handle({ source: 'confluence', owner: 'import#run-1' }, context(), { ...ENV, SOURCE_NAME: 'confluence' },
-      { ...deps, dynamo: { send: dynamo.send } }, ['ENG'], { now: NOW });
-    const request = cleanup.mock.calls[0]![0];
-    expect([request.source, request.allowlist]).toEqual(['confluence', ['ENG']]);
+  it('a missing or empty allowlist file refuses the cleanup instead of deleting every scope', async () => {
+    seed('gitlab', 'g/removed');
+    holds('gitlab');
+    env('gitlab');
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toThrow(/allowed-projects\.json is missing/);
+    writeFileSync(join(dir, 'allowed-projects.json'), '[]');
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toThrow(/is empty/);
+    expect(keysOf('gitlab', 'g/removed')).toHaveLength(3);
+  });
+
+  it('a call with less than 60 s left stops before its first batch', async () => {
+    writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['g/kept']));
+    seed('gitlab', 'g/removed');
+    holds('gitlab');
+    env('gitlab');
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+    const out = await handler({ source: 'gitlab', owner: OWNER }, context(60_000));
+
+    expect(out).not.toEqual({ status: 'done', deferred: 0 });
+    expect(keysOf('gitlab', 'g/removed').length).toBeGreaterThan(0);
   });
 });

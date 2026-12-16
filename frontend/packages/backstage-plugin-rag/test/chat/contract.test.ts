@@ -52,13 +52,6 @@ describe('guardrail block text contract (client side)', () => {
   });
 });
 
-// Related links are retired; the response contract no longer lists them.
-describe('/query has no related links (client side)', () => {
-  it('the contract names no related-link fields', () => {
-    expect(contract).not.toHaveProperty('relatedLinkFields');
-  });
-});
-
 // Every answer and Refusal carries `index: { updatedAt, stale, partial }`.
 describe('/query index contract (client side)', () => {
   it('the index type has exactly the contract index fields', () => {

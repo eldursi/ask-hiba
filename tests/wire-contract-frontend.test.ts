@@ -11,7 +11,7 @@ function serverResponseFields(): Set<string> {
   const src = readFileSync(repoPath(join('src/modules/serving/handler.ts')), 'utf8');
   const names = new Set<string>();
   for (const iface of ['ResponseDiagnostics', 'AnswerBody', 'ErrorBody']) {
-    const m = new RegExp(`export interface ${iface}[^{]*\\{([\\s\\S]*?)\\n\\}`).exec(src);
+    const m = new RegExp(`^(?:export )?interface ${iface}[^{]*\\{([\\s\\S]*?)\\n\\}`, 'm').exec(src);
     expect(m, `interface ${iface} not found - handler.ts changed shape`).not.toBeNull();
     for (const f of m![1].matchAll(/^\s*readonly\s+(\w+)\s*[?:]/gm)) names.add(f[1]!);
   }

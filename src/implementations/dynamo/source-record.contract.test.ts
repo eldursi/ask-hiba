@@ -4,7 +4,7 @@
 //
 // This drives the real reader (query admission) with the contract's item, so a rename on either
 // side fails one of the two tests instead of silently closing (or opening) answering.
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DynamoFreshnessCheck } from './dynamo-freshness-check.js';
 import type { AwsSendClient } from '../aws-send-client.js';
@@ -35,11 +35,13 @@ function gateOver(item: Record<string, unknown>): DynamoFreshnessCheck {
     tableName: 'control',
     requiredSources: [SOURCE],
     indexWarnAfterHours: 48,
-    now: () => NOW,
   });
 }
 
 describe('source-record contract: the TypeScript reader', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('reads the key the ingestion writer writes', () => {
     expect(example.item[CONTRACT.partitionKey]).toBe(`${CONTRACT.lastCompleteSync.pkPrefix}${SOURCE}`);
     expect(Object.keys(example.item).sort()).toEqual([...CONTRACT.lastCompleteSync.attributes].sort());

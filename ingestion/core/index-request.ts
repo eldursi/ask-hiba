@@ -3,12 +3,11 @@
 // `import#<importId>` (`importId` is the ImportSource execution name). The consumer, the acceptance and the
 // finalisation all check a request with `parseIndexRequest`.
 import { createHash } from 'node:crypto';
+import { UTC_SECONDS_ISO } from './formats.js';
 
 export const REQUEST_KEYS = ['source', 'importId', 'snapshotCapturedAt', 'importComplete', 'partial'] as const;
 /** The Step Functions execution name limit: `importId` is an execution name. */
 export const NAME_LIMIT = 80;
-// `utcIso` output: string order is time order.
-const WHOLE_SECONDS_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 export interface IndexRequest {
   readonly source: string;
@@ -46,7 +45,7 @@ export function parseIndexRequest(request: unknown): IndexRequest {
   if ([...(record.importId as string)].length > NAME_LIMIT) {
     throw new RequestRejected(`importId is longer than ${NAME_LIMIT} characters`);
   }
-  if (typeof record.snapshotCapturedAt !== 'string' || !WHOLE_SECONDS_UTC.test(record.snapshotCapturedAt)) {
+  if (typeof record.snapshotCapturedAt !== 'string' || !UTC_SECONDS_ISO.test(record.snapshotCapturedAt)) {
     throw new RequestRejected('snapshotCapturedAt must be a UTC time in whole seconds (YYYY-MM-DDTHH:MM:SSZ)');
   }
   if (typeof record.importComplete !== 'boolean' || typeof record.partial !== 'boolean') {

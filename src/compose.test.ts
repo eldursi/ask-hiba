@@ -3,6 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import { createProductionApp } from './compose.js';
 import { createFakeRouter, type FakeAppOptions } from '../tests/support/fake-router.js';
+import { TEST_DEADLINE_MS } from '../tests/support/query-test-values.js';
 import { handleQuery } from './modules/serving/handler.js';
 import { FakeAuditLog } from './implementations/fake/fake-audit-log.js';
 import { QUERY_ENV_NAMES, readQuerySettings } from '../contracts/query-settings.js';
@@ -35,7 +36,7 @@ describe('wiring file', () => {
     { options: { dailyCap: 0 }, status: 429, body: { kind: 'cost/over-cap' } },
     { options: { freshnessState: 'stale' }, status: 200, body: { index: { stale: true } } },
   ])('builds and runs the fake router with $options, zero AWS', async ({ options, status, body }) => {
-    const res = await handleQuery(createFakeRouter(options), new FakeAuditLog(), { text: 'How long are logs retained?' });
+    const res = await handleQuery(createFakeRouter(options), new FakeAuditLog(), { text: 'How long are logs retained?' }, { deadlineMs: TEST_DEADLINE_MS });
     expect(res.status).toBe(status);
     expect(res.body).toMatchObject(body);
   });

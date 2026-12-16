@@ -6,7 +6,7 @@
 // Step Functions context object `$$.Execution` (`Id`, `Name`, `StartTime`).
 //
 // A transient AWS error leaves the handler as `TransientAwsError`, which CONTROL_RETRY retries.
-import type { Env } from '../core/config.js';
+import { required, type Env } from '../core/config.js';
 import { bedrockAgentClient, dynamoDocumentClient, stepFunctionsClient } from '../aws/clients.js';
 import { bedrockHasActiveJob, executionStatus } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';
@@ -15,11 +15,11 @@ import { retryableAsTransient } from '../aws/transient.js';
 import { RequestRejected, parseIndexRequest } from '../core/index-request.js';
 import { InvalidEvent, LockLost, SourceLocked, parseExecution } from '../core/source-record.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { requiredEnv, requiredInt } from './required-env.js';
+import { requiredInt } from './required-env.js';
 
 type Awaitable<T> = T | Promise<T>;
 
-export interface AcceptClients {
+interface AcceptClients {
   readonly dynamo: SendClient;
   readonly sfn: SendClient;
   readonly bedrock: SendClient;
@@ -64,8 +64,8 @@ export async function acquire(
 
 /** The handler body over given clients, for tests; `handler` passes the real ones. */
 export async function handleAcceptance(event: Record<string, unknown>, env: Env, clients: AcceptClients): Promise<unknown> {
-  const dataSources = JSON.parse(requiredEnv(env, INGESTION_ENV.DATA_SOURCES)) as Record<string, string>;
-  const lock = new DynamoSourceLock(clients.dynamo, requiredEnv(env, INGESTION_ENV.SYSTEM_STATE_TABLE_NAME), {
+  const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
+  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), {
     importSeconds: requiredInt(env, INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS),
     indexSeconds: requiredInt(env, INGESTION_ENV.INDEX_OWNERSHIP_SECONDS),
     drainSeconds: requiredInt(env, INGESTION_ENV.DRAIN_SECONDS),
@@ -74,7 +74,7 @@ export async function handleAcceptance(event: Record<string, unknown>, env: Env,
     return retryableAsTransient(() => accept({ request: event.request, execution: event.execution }, dataSources, lock));
   }
   if (event.action === 'acquireImport') {
-    const knowledgeBaseId = requiredEnv(env, INGESTION_ENV.KNOWLEDGE_BASE_ID);
+    const knowledgeBaseId = required(INGESTION_ENV.KNOWLEDGE_BASE_ID, env);
     return retryableAsTransient(() => acquire(
       { source: event.source, execution: event.execution }, dataSources, lock,
       (arn) => executionStatus(clients.sfn, arn),

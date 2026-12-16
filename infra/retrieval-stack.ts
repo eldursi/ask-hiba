@@ -26,7 +26,7 @@ import type { IngestionStack } from './ingestion-stack.js';
 
 export interface RetrievalStackProps extends StackProps {
   // Cross-stack inputs from IngestionStack.
-  readonly isProd?: boolean; // production builds refuse the test MCP gateway
+  readonly isProd: boolean; // production builds refuse the test MCP gateway
   readonly systemStateTable: ITable;
   readonly freshnessSources: readonly string[];
   // Hybrid search: the S3 Vectors index and the embedding model the KB uses.
@@ -181,9 +181,9 @@ function taggedProfile(scope: Stack, id: string, role: string, sourceArn: string
 function modelCosts(
   scope: Stack,
   models: ReadonlyArray<{ sourceArn: string; profile?: { id: string } } | undefined>,
-): ModelCost[] | undefined {
+): ModelCost[] {
   const present = models.filter((m): m is { sourceArn: string; profile?: { id: string } } => m !== undefined);
-  if (present.length === 0) return undefined;
+  if (present.length === 0) return [];
   const prices = unitPrices().models;
   const costs: ModelCost[] = [];
   for (const m of present) {
@@ -193,7 +193,7 @@ function modelCosts(
       Annotations.of(scope).addWarning(
         `No unit price for model ${key ?? m.sourceArn} in deployment/unit-prices.json: the dashboard has no model cost widgets.`,
       );
-      return undefined;
+      return [];
     }
     costs.push({ profileId: m.profile.id, ...price });
   }

@@ -91,7 +91,7 @@ Record finished work in the commit and `docs/decision-log.md`.
   must also change the data source name suffix (now `-sem`), or the replacement collides with the old name.
 - Metadata budget: a Bedrock KB on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector (D-25, D-44).
   Over 35 keys fails that document (`KbIngestionFailure` alarms); a metadata file over 1 KB is skipped
-  silently, with no alarm (D-163). The importer holds back a document at 921 bytes and 30 keys.
+  silently, with no alarm (D-163). The importer holds back a document at 921 bytes.
 
 ## Workflow for a ticket
 1. Write a failing test that encodes the ticket's **Done when**. Done: it fails for the intended reason.

@@ -1,48 +1,24 @@
-// Twin of test_metadata_module.py. The metadata module owns the metadata file: its budget, its bytes,
+// The metadata module owns the metadata file: its budget, its bytes,
 // its `deprecated` mark and the trimming of a list attribute until the file fits (D-25, D-163).
 import { describe, expect, it } from 'vitest';
 import { stableJson } from '../core/formats.js';
-import {
-  KB_METADATA_CAP_BYTES, KB_METADATA_CAP_KEYS, METADATA_LIMITS, METADATA_MALFORMED, METADATA_MAX_BYTES,
-  METADATA_MAX_KEYS, METADATA_OVER_CAP, checkBudget, fit, markDeprecated, serializeMetadata,
-} from '../core/metadata.js';
+import { METADATA_MAX_BYTES, checkBudget, fit, markDeprecated, serializeMetadata } from '../core/metadata.js';
 
 type Attrs = Record<string, { value: Record<string, unknown> }>;
 const attributesOf = (text: string): Attrs => (JSON.parse(text) as { metadataAttributes: Attrs }).metadataAttributes;
-const keys = (text: string): number => Object.keys(attributesOf(text)).length;
 const bytes = (text: string): number => Buffer.byteLength(text, 'utf8');
 
 describe('Budget', () => {
-  it('the budget keeps a margin under the kb cap', () => {
-    expect([METADATA_MAX_BYTES, METADATA_MAX_KEYS]).toEqual([921, 30]);
-    expect(METADATA_MAX_BYTES).toBeLessThan(KB_METADATA_CAP_BYTES);
-    expect(METADATA_MAX_KEYS).toBeLessThan(KB_METADATA_CAP_KEYS);
-  });
-
-  it('a file inside both limits passes', () => {
+  it('a file inside the budget passes', () => {
     expect(checkBudget(serializeMetadata({ title: 'T' }))).toBeNull();
   });
 
-  it('too many bytes is over the cap', () => {
-    expect(checkBudget(serializeMetadata({ title: 't'.repeat(METADATA_MAX_BYTES) }))).toBe(METADATA_OVER_CAP);
-  });
-
-  it('too many keys is over the cap', () => {
-    const attrs = Object.fromEntries(Array.from({ length: METADATA_MAX_KEYS + 1 }, (_, i) => [`k${i}`, true]));
-    expect(checkBudget(serializeMetadata(attrs))).toBe(METADATA_OVER_CAP);
-  });
-
-  it('the key limit holds on its own', () => {
-    // 30 typed keys are over 921 bytes, so the byte limit is raised to test the key limit alone.
-    const limits = { ...METADATA_LIMITS, maxBytes: 100_000 };
-    const attrs = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, true]));
-    expect(checkBudget(serializeMetadata(attrs(30)), limits)).toBeNull();
-    expect(checkBudget(serializeMetadata(attrs(31)), limits)).toBe(METADATA_OVER_CAP);
+  it('too many bytes is over the budget', () => {
+    expect(checkBudget(serializeMetadata({ title: 't'.repeat(METADATA_MAX_BYTES) }))).toBe('metadata-over-budget');
   });
 
   it('malformed json has its own reason', () => {
-    expect(METADATA_MALFORMED).toBe('metadata-malformed');
-    expect(checkBudget('{"metadataAttributes": ')).toBe(METADATA_MALFORMED);
+    expect(checkBudget('{"metadataAttributes": ')).toBe('metadata-malformed');
   });
 
   it('a file of the wrong shape is malformed', () => {
@@ -51,7 +27,7 @@ describe('Budget', () => {
       '[]', '"x"', '{"metadataAttributes": {"title": "T"}}',
       '{"metadataAttributes": {"title": {"type": "STRING"}}}',
     ]) {
-      expect(checkBudget(text), text).toBe(METADATA_MALFORMED);
+      expect(checkBudget(text), text).toBe('metadata-malformed');
     }
   });
 });
@@ -71,32 +47,21 @@ describe('Budget boundary', () => {
   }
 
   for (const [name, filler] of [['ASCII', 'a'], ['2-byte', 'é'], ['3-byte', '–'], ['4-byte', '😀']] as const) {
-    it(`a ${name} title: 920 and 921 bytes fit, 922 bytes is over the cap`, () => {
+    it(`a ${name} title: 920 and 921 bytes fit, 922 bytes is over the budget`, () => {
       expect(checkBudget(fileOf(920, filler))).toBeNull();
       expect(checkBudget(fileOf(921, filler))).toBeNull();
-      expect(checkBudget(fileOf(922, filler))).toBe(METADATA_OVER_CAP);
+      expect(checkBudget(fileOf(922, filler))).toBe('metadata-over-budget');
     });
   }
 
   it('counts bytes, not characters', () => {
     const text = fileOf(922, '😀');
     expect(text.length).toBeLessThan(922); // UTF-16 code units: fewer than the bytes
-    expect(checkBudget(text)).toBe(METADATA_OVER_CAP);
+    expect(checkBudget(text)).toBe('metadata-over-budget');
   });
 });
 
 describe('Fit', () => {
-  it('a key count overflow trims the list', () => {
-    // 30 typed keys are over 921 bytes on their own, so the byte limit is raised here to test the
-    // key limit alone. 30 plain keys + the list = 31 keys: the list goes.
-    const limits = { ...METADATA_LIMITS, maxBytes: 100_000 };
-    const attributes = Object.fromEntries(Array.from({ length: METADATA_MAX_KEYS }, (_, i) => [`k${String(i).padStart(2, '0')}`, true]));
-    const text = fit({ ...attributes, identifiers: ['a#1', 'b#2'] }, 'identifiers', limits);
-    expect(checkBudget(text, limits)).toBeNull();
-    expect(attributesOf(text)).not.toHaveProperty('identifiers');
-    expect(keys(text)).toBe(METADATA_MAX_KEYS);
-  });
-
   it('a byte overflow drops items from the end', () => {
     const items = Array.from({ length: 10 }, (_, n) => `service-repo#${'x'.repeat(80)}-${n}`);
     const text = fit({ title: 'T', identifiers: items }, 'identifiers');
@@ -128,7 +93,7 @@ describe('MarkDeprecated', () => {
     '{ "metadataAttributes" : {"title": {"value": {"type": "STRING", "stringValue": "T"}}} }',
   ];
 
-  it('the output equals the previous engine output', () => {
+  it('the output keeps every other attribute', () => {
     // The input with `deprecated: true` set, every other attribute kept, in the serializer format.
     for (const text of SAMPLES) {
       const data = JSON.parse(text) as { metadataAttributes?: Record<string, unknown> };

@@ -11,7 +11,7 @@ export const MAX_METADATA_IDENTIFIERS = 10;
 export const IDENTIFIER_KINDS: ReadonlySet<string> = new Set(['jira-key', 'feature-flag', 'route', 'service-repo']);
 
 /** A declared identifier, kept in the metadata file for evaluation drafting. */
-export interface Identifier {
+interface Identifier {
   readonly kind: string;
   readonly value: string;
 }

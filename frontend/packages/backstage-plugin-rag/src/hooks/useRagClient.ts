@@ -6,7 +6,7 @@ import { discoveryApiRef, fetchApiRef, useApi } from '@backstage/core-plugin-api
 import { RagClient } from '../chat/client.js';
 
 /** The plugin id of the rag backend plugin. */
-export const RAG_PLUGIN_ID = 'rag';
+const RAG_PLUGIN_ID = 'rag';
 
 /**
  * Builds a `RagClient` wired to Backstage's own APIs.

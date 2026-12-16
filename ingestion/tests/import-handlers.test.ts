@@ -10,16 +10,32 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
-import { RetryPolicy } from '../core/retry.js';
 import { TIME_MARGIN_MS } from '../core/scope-worker.js';
-import { handler as confluenceHandler, run as runConfluence } from '../handlers/confluence-import.js';
-import { handler as gitlabHandler, run as runGitLab } from '../handlers/gitlab-import.js';
-import { workerRetry, type RunImportDeps } from '../handlers/run-import.js';
+import { handler as confluenceHandler } from '../handlers/confluence-import.js';
+import { handler as gitlabHandler } from '../handlers/gitlab-import.js';
 import { ConfluenceApi } from './support/confluence-api.js';
+import { aws } from './support/aws-world.js';
 import { FakeDynamo } from './support/fake-dynamo.js';
 import { FakeS3, md5Etag } from './support/fake-s3.js';
 import { GitLabApi } from './support/gitlab-api.js';
-import { SleepRecorder } from './support/fake-http.js';
+
+// The handlers build their own SDK clients: the client classes go to the fakes, the command classes stay real.
+vi.mock('@aws-sdk/client-s3', async (original) => {
+  const { aws, clientTo } = await import('./support/aws-world.js');
+  return { ...(await original<typeof import('@aws-sdk/client-s3')>()), S3Client: clientTo(() => aws.s3) };
+});
+vi.mock('@aws-sdk/client-dynamodb', async (original) => {
+  return { ...(await original<typeof import('@aws-sdk/client-dynamodb')>()), DynamoDBClient: class {} };
+});
+vi.mock('@aws-sdk/lib-dynamodb', async (original) => {
+  const { aws, clientTo } = await import('./support/aws-world.js');
+  const DocumentClient = clientTo(() => aws.dynamo);
+  return { ...(await original<typeof import('@aws-sdk/lib-dynamodb')>()), DynamoDBDocumentClient: { from: () => new DocumentClient() } };
+});
+vi.mock('@aws-sdk/client-secrets-manager', async (original) => {
+  const { aws, clientTo } = await import('./support/aws-world.js');
+  return { ...(await original<typeof import('@aws-sdk/client-secrets-manager')>()), SecretsManagerClient: clientTo(() => aws.secrets) };
+});
 
 const OWNER = 'import#2026-12-03T03:00:00Z-aaaa';
 const SENTINEL = 'SENTINEL-7f3a-document-text';
@@ -33,10 +49,15 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'import-handlers-'));
   writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['team/a', 'team/b', 'team/c']));
   writeFileSync(join(dir, 'allowed-spaces.json'), JSON.stringify(['ENG', 'OPS']));
+  // The pacing and retry waits run on fake timers; `settle` moves them forward.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'Date', 'performance'] });
 });
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const GITLAB_ENV = {
@@ -63,20 +84,18 @@ function secrets(values: Record<string, string>) {
 }
 
 interface World {
-  s3: FakeS3; dynamo: FakeDynamo; sleeps: SleepRecorder; secrets: ReturnType<typeof secrets>;
-  deps: (fetch: typeof globalThis.fetch) => RunImportDeps;
+  s3: FakeS3; dynamo: FakeDynamo; secrets: ReturnType<typeof secrets>;
   lock: (owner: string, patch?: Record<string, unknown>) => void;
 }
+/** The fakes behind the mocked SDK clients, and the lock record of the source. */
 function world(secretValues: Record<string, string>, source: 'gitlab' | 'confluence' = 'gitlab', s3 = new FakeS3()): World {
   const dynamo = new FakeDynamo();
-  const sleeps = new SleepRecorder();
   const store = secrets(secretValues);
+  aws.s3 = s3;
+  aws.dynamo = dynamo;
+  aws.secrets = store;
   const w: World = {
-    s3, dynamo, sleeps, secrets: store,
-    deps: (fetch) => ({
-      createClients: () => ({ s3, dynamo: { send: dynamo.send }, secrets: store as never }),
-      fetch, retryOptions: { sleep: sleeps.sleep, jitter: () => 0 },
-    }),
+    s3, dynamo, secrets: store,
     lock: (owner, patch = {}) => { dynamo.items[`lock#${source}`] = { pk: `lock#${source}`, lockOwner: owner, lockExpiresAt: '2999-01-01T00:00:00Z', ...patch }; },
   };
   w.lock(OWNER);
@@ -89,13 +108,31 @@ const env = (base: Record<string, string>, extra: Record<string, string> = {}) =
 const md = (title: string, text = 'text') => `# ${title}\n\n${text}\n`;
 const corpusKeys = (s3: FakeS3): string[] => [...s3.objects.keys()].filter((k) => !k.startsWith('ingestion-state/')).sort();
 
-describe('the Lambda handlers pass process.env to the shared body', () => {
-  it.each([['gitlab', gitlabHandler], ['confluence', confluenceHandler]] as const)('%s: the real environment is read at the call', async (_name, handler) => {
-    vi.stubEnv('SOURCE_NAME', '');
-    await expect(handler(event('gitlab', 'team/a'), context())).rejects.toThrow('missing required env var: SOURCE_NAME');
-    vi.unstubAllEnvs();
-  });
-});
+const ENV_NAMES = [
+  'S3_BUCKET', 'SOURCE_NAME', 'SYSTEM_STATE_TABLE_NAME', 'REQUESTS_PER_MINUTE', 'CONCURRENCY', 'GITLAB_TOKEN_SECRET_ARN', 'GITLAB_BASE_URL',
+  'CONFLUENCE_SECRET_ARN', 'CONFLUENCE_BASE_URL', 'LAMBDA_TASK_ROOT',
+];
+
+/** Waits and retries run on fake timers: move them forward until the call ends. */
+async function settle<T>(call: Promise<T>): Promise<T> {
+  let finished = false;
+  const guarded = call.finally(() => { finished = true; });
+  guarded.catch(() => undefined);
+  while (!finished) {
+    await vi.advanceTimersToNextTimerAsync();
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  return guarded;
+}
+
+/** The real Lambda handler, with the environment the construct sets and the source answering through `fetch`. */
+function invoke(handler: typeof gitlabHandler, event: object, call: ReturnType<typeof context>, vars: Record<string, string | undefined>, served: typeof fetch) {
+  for (const name of ENV_NAMES) vi.stubEnv(name, vars[name] ?? '');
+  vi.stubGlobal('fetch', served);
+  return settle(handler(event, call));
+}
+const runGitLab = (e: object, c: ReturnType<typeof context>, vars: Record<string, string | undefined>, served: typeof fetch) => invoke(gitlabHandler, e, c, vars, served);
+const runConfluence = (e: object, c: ReturnType<typeof context>, vars: Record<string, string | undefined>, served: typeof fetch) => invoke(confluenceHandler, e, c, vars, served);
 
 describe('the allowlist is read at the start and decides the scope', () => {
   const api = () => new GitLabApi({ 'team/a': { 'a.md': md('A') } });
@@ -111,7 +148,7 @@ describe('the allowlist is read at the start and decides the scope', () => {
     rmSync(join(dir, 'allowed-projects.json'));
     if (text !== undefined) writeFileSync(join(dir, 'allowed-projects.json'), text);
     const w = gitlabWorld();
-    await expect(runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(api().fetch))).rejects.toThrow(message);
+    await expect(runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), api().fetch)).rejects.toThrow(message);
     expect(w.secrets.read).toEqual([]);
     expect(w.s3.gets).toEqual([]);
     expect(w.dynamo.reads).toEqual([]);
@@ -121,14 +158,14 @@ describe('the allowlist is read at the start and decides the scope', () => {
     const paths = Array.from({ length: 960 }, (_, i) => `group-${String(i).padStart(3, '0')}/project-name-${i}`);
     writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(paths));
     const last = paths[959]!;
-    const w = gitlabWorld();
-    const out = await runGitLab(event('gitlab', last), context(), env(GITLAB_ENV), w.deps(new GitLabApi({ [last]: { 'a.md': md('A') } }).fetch));
+    gitlabWorld();
+    const out = await runGitLab(event('gitlab', last), context(), env(GITLAB_ENV), new GitLabApi({ [last]: { 'a.md': md('A') } }).fetch);
     expect(out).toEqual({ status: 'complete', partial: false });
   });
 
   it('a scope outside the allowlist is ImportRequestInvalid and nothing is read or written', async () => {
     const w = gitlabWorld();
-    await expect(runGitLab(event('gitlab', 'team/other'), context(), env(GITLAB_ENV), w.deps(api().fetch)))
+    await expect(runGitLab(event('gitlab', 'team/other'), context(), env(GITLAB_ENV), api().fetch))
       .rejects.toMatchObject({ name: 'ImportRequestInvalid' });
     expect(w.s3.gets).toEqual([]);
     expect(w.s3.puts).toEqual([]);
@@ -136,10 +173,10 @@ describe('the allowlist is read at the start and decides the scope', () => {
   });
 
   it('the Confluence list is allowed-spaces.json', async () => {
-    const w = confluenceWorld();
+    confluenceWorld();
     const api = new ConfluenceApi({ ENG: { id: '1', pages: { '100': { title: 'P', version: 1 } } } });
-    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
-    await expect(runConfluence(event('confluence', 'OTHER'), context(), env(CONFLUENCE_ENV), w.deps(api.fetch)))
+    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
+    await expect(runConfluence(event('confluence', 'OTHER'), context(), env(CONFLUENCE_ENV), api.fetch))
       .rejects.toMatchObject({ name: 'ImportRequestInvalid' });
   });
 });
@@ -150,14 +187,9 @@ describe('the environment reaches the handler as an argument', () => {
       const w = gitlabWorld();
       const without = { ...env(GITLAB_ENV) } as Record<string, string | undefined>;
       delete without[name];
-      await expect(runGitLab(event('gitlab', 'team/a'), context(), without, w.deps(new GitLabApi({ 'team/a': {} }).fetch))).rejects.toThrow(`missing required env var: ${name}`);
+      await expect(runGitLab(event('gitlab', 'team/a'), context(), without, new GitLabApi({ 'team/a': {} }).fetch)).rejects.toThrow(`missing required env var: ${name}`);
       expect(w.secrets.read).toEqual([]);
     });
-
-  it('with no injected clients the handler builds the real SDK clients (no request is sent here)', async () => {
-    await expect(runGitLab(event('gitlab', 'team/other'), context(), env(GITLAB_ENV, { AWS_REGION: 'eu-west-1' }), { fetch: new GitLabApi({}).fetch }))
-      .rejects.toThrow();
-  });
 });
 
 describe('credentials, https and read scopes', () => {
@@ -165,7 +197,7 @@ describe('credentials, https and read scopes', () => {
     for (const secret of [GITLAB_TOKEN, JSON.stringify({ token: GITLAB_TOKEN })]) {
       const w = world({ 'arn:secret:gitlab': secret });
       const api = new GitLabApi({ 'team/a': { 'a.md': md('A') } });
-      await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(api.fetch));
+      await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), api.fetch);
       expect(w.secrets.read).toEqual(['arn:secret:gitlab']);
       expect(api.fake.inits.length).toBeGreaterThan(0);
       for (const init of api.fake.inits) expect((init.headers as Record<string, string>)['PRIVATE-TOKEN']).toBe(GITLAB_TOKEN);
@@ -173,14 +205,14 @@ describe('credentials, https and read scopes', () => {
   });
 
   it('the Confluence secret needs email and token and is sent as Basic auth', async () => {
-    const w = confluenceWorld();
+    confluenceWorld();
     const api = new ConfluenceApi({ ENG: { id: '1', pages: { '100': { title: 'P', version: 1 } } } });
-    await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), w.deps(api.fetch));
+    await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), api.fetch);
     const expected = `Basic ${Buffer.from(`${CONFLUENCE_EMAIL}:${CONFLUENCE_TOKEN}`).toString('base64')}`;
     expect(api.fake.inits.length).toBeGreaterThan(0);
     for (const init of api.fake.inits) expect((init.headers as Record<string, string>).Authorization).toBe(expected);
-    const incomplete = world({ 'arn:secret:confluence': '{"email":"e"}' }, 'confluence');
-    await expect(runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), incomplete.deps(api.fetch))).rejects.toThrow(/email.*token/);
+    world({ 'arn:secret:confluence': '{"email":"e"}' }, 'confluence');
+    await expect(runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), api.fetch)).rejects.toThrow(/email.*token/);
   });
 
   it.each([
@@ -188,27 +220,27 @@ describe('credentials, https and read scopes', () => {
     ['https://user:hunter2@gitlab.example.com', /plain https URL/],
     ['https://gitlab.example.com/?x=1', /plain https URL/],
   ])('GITLAB_BASE_URL %s is refused, and the error does not repeat a password', async (baseUrl, message) => {
-    const w = gitlabWorld();
-    const failure = await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV, { GITLAB_BASE_URL: baseUrl }), w.deps(new GitLabApi({}).fetch)).catch((e: Error) => e);
+    gitlabWorld();
+    const failure = await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV, { GITLAB_BASE_URL: baseUrl }), new GitLabApi({}).fetch).catch((e: Error) => e);
     expect(failure).toBeInstanceOf(Error);
     expect((failure as Error).message).toMatch(message);
     expect((failure as Error).message).not.toContain('hunter2');
   });
 
   it.each(['http://acme.atlassian.net', 'https://robot:hunter2@acme.atlassian.net'])('CONFLUENCE_BASE_URL %s is refused', async (baseUrl) => {
-    const w = confluenceWorld();
-    const failure = await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV, { CONFLUENCE_BASE_URL: baseUrl }), w.deps(new ConfluenceApi({}).fetch)).catch((e: Error) => e);
+    confluenceWorld();
+    const failure = await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV, { CONFLUENCE_BASE_URL: baseUrl }), new ConfluenceApi({}).fetch).catch((e: Error) => e);
     expect((failure as Error).message).toMatch(/plain https URL/);
     expect((failure as Error).message).not.toContain('hunter2');
   });
 
   it('the importer only reads the source: every request is a GET, no redirect is followed, nothing is sent in a body', async () => {
-    const w = gitlabWorld();
+    gitlabWorld();
     const api = new GitLabApi({ 'team/a': { 'a.md': md('A') } });
-    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(api.fetch));
-    const wc = confluenceWorld();
+    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), api.fetch);
+    confluenceWorld();
     const capi = new ConfluenceApi({ ENG: { id: '1', pages: { '100': { title: 'P', version: 1 } } } });
-    await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), wc.deps(capi.fetch));
+    await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), capi.fetch);
     for (const init of [...api.fake.inits, ...capi.fake.inits]) {
       expect(init.method ?? 'GET').toBe('GET');
       expect(init.body).toBeUndefined();
@@ -219,24 +251,30 @@ describe('credentials, https and read scopes', () => {
 });
 
 describe('each worker paces itself at rate / concurrency', () => {
-  it('workerRetry needs REQUESTS_PER_MINUTE and defaults the concurrency to 1', () => {
-    const ctx = { getRemainingTimeInMillis: () => 600_000 };
-    expect(() => workerRetry({}, ctx)).toThrow('missing required env var: REQUESTS_PER_MINUTE');
-    expect(workerRetry({ REQUESTS_PER_MINUTE: '200' }, ctx).intervalSeconds).toBeCloseTo(60 / 200);
-    expect(workerRetry({ REQUESTS_PER_MINUTE: '200', CONCURRENCY: '4' }, ctx).intervalSeconds).toBeCloseTo(60 / 50);
+  it('a call spaces its source requests by 60 / (rate / concurrency) seconds', async () => {
+    gitlabWorld();
+    const api = new GitLabApi({ 'team/a': { 'a.md': md('A'), 'b.md': md('B') } });
+    const times: number[] = [];
+    const timed = (async (input: string | URL | Request, init?: RequestInit) => {
+      times.push(performance.now());
+      return api.fetch(input, init);
+    }) as typeof fetch;
+    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), timed);
+    expect(times.length).toBeGreaterThan(1);
+    expect(times[1]! - times[0]!).toBeCloseTo((60 / (200 / 4)) * 1000, 0);
   });
 
-  it('a call spaces its source requests by 60 / (rate / concurrency) seconds', async () => {
+  it('a call without REQUESTS_PER_MINUTE fails before the secret is read', async () => {
     const w = gitlabWorld();
-    const api = new GitLabApi({ 'team/a': { 'a.md': md('A'), 'b.md': md('B') } });
-    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), { ...w.deps(api.fetch), retryOptions: { sleep: w.sleeps.sleep, jitter: () => 0, clock: () => 0 } });
-    expect(w.sleeps.waits[0]).toBeCloseTo(60 / (200 / 4));
+    const without = { ...env(GITLAB_ENV), REQUESTS_PER_MINUTE: undefined };
+    await expect(runGitLab(event('gitlab', 'team/a'), context(), without, new GitLabApi({}).fetch)).rejects.toThrow('missing required env var: REQUESTS_PER_MINUTE');
+    expect(w.secrets.read).toEqual([]);
   });
 
   it('a Retry-After longer than the time left before the margin is handed back as retry', async () => {
-    const w = gitlabWorld();
+    gitlabWorld();
     const limited = (async () => new Response('slow down', { status: 429, headers: { 'retry-after': '30' } })) as typeof fetch;
-    const out = await runGitLab(event('gitlab', 'team/a'), context(TIME_MARGIN_MS + 10_000), env(GITLAB_ENV), w.deps(limited));
+    const out = await runGitLab(event('gitlab', 'team/a'), context(TIME_MARGIN_MS + 10_000), env(GITLAB_ENV), limited);
     expect(out).toEqual({ status: 'retry', retryAfterSeconds: 30 });
   });
 });
@@ -247,9 +285,9 @@ describe('a scope that cannot be listed', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = gitlabWorld();
     const api = new GitLabApi({ 'team/a': { 'a.md': md('A') }, 'team/b': { 'a.md': md('A') } }, { failing: { 'team/a': 503 } });
-    expect(await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(api.fetch))).toEqual({ status: 'failed', error: 'ListingUnavailable' });
+    expect(await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), api.fetch)).toEqual({ status: 'failed', error: 'ListingUnavailable' });
     expect(errors.mock.calls.filter(([line]) => String(line).startsWith('RAG_INGEST_PROJECT_STALE '))).toHaveLength(1);
-    expect(await runGitLab(event('gitlab', 'team/b'), context(), env(GITLAB_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
+    expect(await runGitLab(event('gitlab', 'team/b'), context(), env(GITLAB_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
     expect(corpusKeys(w.s3).every((k) => k.startsWith('gitlab/team/b/'))).toBe(true);
   });
 });
@@ -257,7 +295,7 @@ describe('a scope that cannot be listed', () => {
 describe('RAG_INGEST_SCOPE_DONE', () => {
   it('1 line per call with the request counters (calls, http429, rateRemaining) and stateBytes', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
-    const w = gitlabWorld();
+    gitlabWorld();
     const api = new GitLabApi({ 'team/a': { 'a.md': md('A') } });
     // 1 request answers 429, then the policy retries it; every reply carries a RateLimit-Remaining header.
     let first = true;
@@ -266,7 +304,7 @@ describe('RAG_INGEST_SCOPE_DONE', () => {
       const reply = await api.fetch(input, init);
       return new Response(await reply.arrayBuffer(), { status: reply.status, headers: { ...Object.fromEntries(reply.headers), 'RateLimit-Remaining': '42' } });
     }) as typeof fetch;
-    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(fetchWith));
+    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), fetchWith);
     const lines = info.mock.calls.map(([l]) => String(l)).filter((l) => l.startsWith('RAG_INGEST_SCOPE_DONE '));
     expect(lines).toHaveLength(1);
     const payload = JSON.parse(lines[0]!.slice('RAG_INGEST_SCOPE_DONE '.length)) as Record<string, unknown>;
@@ -288,7 +326,7 @@ describe('3 projects, 2 runs through the handler entry point', () => {
     const w = gitlabWorld();
     const api = new GitLabApi(projects);
     for (const scope of Object.keys(projects)) {
-      expect(await runGitLab(event('gitlab', scope), context(), env(GITLAB_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
+      expect(await runGitLab(event('gitlab', scope), context(), env(GITLAB_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
     }
     expect(corpusKeys(w.s3)).toHaveLength(12); // 6 documents + 6 metadata files
     const [puts, deletes] = [w.s3.puts.length, w.s3.deletes.length];
@@ -297,7 +335,7 @@ describe('3 projects, 2 runs through the handler entry point', () => {
     const run2 = 'import#2026-12-04T03:00:00Z-bbbb';
     w.lock(run2);
     for (const scope of Object.keys(projects)) {
-      expect(await runGitLab(event('gitlab', scope, run2), context(), env(GITLAB_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
+      expect(await runGitLab(event('gitlab', scope, run2), context(), env(GITLAB_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
     }
     expect(w.s3.puts.length).toBe(puts); // 0 writes: not even a state file
     expect(w.s3.deletes.length).toBe(deletes);
@@ -313,7 +351,7 @@ describe('3 projects, 2 runs through the handler entry point', () => {
       buckets.add(command.input.Bucket);
       return (send as (c: unknown) => Promise<unknown>)(command);
     });
-    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(new GitLabApi(projects).fetch));
+    await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), new GitLabApi(projects).fetch);
     expect([...buckets]).toEqual(['corpus']);
     expect(w.dynamo.reads.length).toBeGreaterThan(0);
     expect(new Set(w.dynamo.reads.map((r) => r.TableName))).toEqual(new Set(['control']));
@@ -323,13 +361,13 @@ describe('3 projects, 2 runs through the handler entry point', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = gitlabWorld();
     const api = new GitLabApi(structuredClone(projects));
-    for (const scope of Object.keys(projects)) await runGitLab(event('gitlab', scope), context(), env(GITLAB_ENV), w.deps(api.fetch));
+    for (const scope of Object.keys(projects)) await runGitLab(event('gitlab', scope), context(), env(GITLAB_ENV), api.fetch);
     const before = w.s3.puts.length;
     api.projects['team/b']!['docs/faq.md'] = md('FAQ', 'changed');
     // The fake's compare answers 404, so the adapter falls back to a full listing: the blob id decides what is read.
     const run2 = 'import#2026-12-04T03:00:00Z-bbbb';
     w.lock(run2);
-    for (const scope of Object.keys(projects)) await runGitLab(event('gitlab', scope, run2), context(), env(GITLAB_ENV), w.deps(api.fetch));
+    for (const scope of Object.keys(projects)) await runGitLab(event('gitlab', scope, run2), context(), env(GITLAB_ENV), api.fetch);
     const written = w.s3.puts.slice(before).map((p) => p.Key).filter((k) => !k.startsWith('ingestion-state/'));
     expect(written.sort()).toEqual(['gitlab/team/b/docs/faq.md', 'gitlab/team/b/docs/faq.md.metadata.json']);
   });
@@ -338,14 +376,14 @@ describe('3 projects, 2 runs through the handler entry point', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const w = confluenceWorld();
     const api = new ConfluenceApi({ ENG: { id: '1', pages: { '100': { title: 'One', version: 1 }, '101': { title: 'Two', version: 3, labels: ['deprecated'] } } } });
-    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
+    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
     expect(corpusKeys(w.s3)).toEqual([
       'confluence/ENG/100.html', 'confluence/ENG/100.html.metadata.json', 'confluence/ENG/101.html', 'confluence/ENG/101.html.metadata.json',
     ]);
     const puts = w.s3.puts.length;
     const run2 = 'import#2026-12-04T03:00:00Z-bbbb';
     w.lock(run2);
-    expect(await runConfluence(event('confluence', 'ENG', run2), context(), env(CONFLUENCE_ENV), w.deps(api.fetch))).toEqual({ status: 'complete', partial: false });
+    expect(await runConfluence(event('confluence', 'ENG', run2), context(), env(CONFLUENCE_ENV), api.fetch)).toEqual({ status: 'complete', partial: false });
     expect(w.s3.puts.length).toBe(puts);
   });
 });
@@ -355,7 +393,7 @@ describe('the lock decides before any write', () => {
     const w = gitlabWorld();
     w.lock(OWNER, { draining: true, drainUntil: '2999-01-01T00:00:00Z' });
     const api = new GitLabApi({ 'team/a': { 'a.md': md('A') } });
-    await expect(runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(api.fetch))).rejects.toMatchObject({ name: 'LockLost' });
+    await expect(runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), api.fetch)).rejects.toMatchObject({ name: 'LockLost' });
     expect(w.s3.puts).toEqual([]);
     expect(w.s3.gets).toEqual([]);
     expect(api.urls).toEqual([]);
@@ -396,8 +434,8 @@ describe('no document text and no secret in any operational log or error', () =>
       String(input).includes('fail.md') && String(input).includes('/repository/files/') ? new Response(SENTINEL, { status: 500 }) : api.fetch(input, init)) as typeof fetch;
 
     const errors: string[] = [];
-    expect(await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), w.deps(echoing))).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
-    const refused = await runGitLab(event('gitlab', 'team/b'), context(), env(GITLAB_ENV), w.deps(echoing)).catch((e: unknown) => e);
+    expect(await runGitLab(event('gitlab', 'team/a'), context(), env(GITLAB_ENV), echoing)).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
+    const refused = await runGitLab(event('gitlab', 'team/b'), context(), env(GITLAB_ENV), echoing).catch((e: unknown) => e);
     expect((refused as Error).name).toBe('CorpusWriteRefused');
     errors.push(errorText(refused));
 
@@ -413,14 +451,14 @@ describe('no document text and no secret in any operational log or error', () =>
 
   it('Confluence: a read page, a failing read, and the credentials', async () => {
     const { lines } = capture();
-    const w = confluenceWorld();
+    confluenceWorld();
     const api = new ConfluenceApi({
       ENG: { id: '1', pages: { '100': { title: 'Ok', version: 1, html: `<p>${SENTINEL}</p>` }, '101': { title: 'Fail', version: 1, html: `<p>${SENTINEL}</p>` } } },
     });
     api.readFailures.set('101', 500);
     const echoing = (async (input: string | URL | Request, init?: RequestInit) =>
       String(input).includes('/pages/101') ? new Response(SENTINEL, { status: 500 }) : api.fetch(input, init)) as typeof fetch;
-    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), w.deps(echoing))).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
+    expect(await runConfluence(event('confluence', 'ENG'), context(), env(CONFLUENCE_ENV), echoing)).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
     expect(lines.some((l) => l.startsWith('RAG_INGEST_SCOPE_DONE '))).toBe(true);
     const everything = lines.join('\n');
     for (const secret of [SENTINEL, CONFLUENCE_EMAIL, CONFLUENCE_TOKEN, 'SECRET']) expect(everything).not.toContain(secret);
@@ -432,13 +470,5 @@ describe('no document text and no secret in any operational log or error', () =>
     const store = new CorpusStore(s3, 'corpus');
     const failure = await store.put('gitlab/g/p/a.md', new TextEncoder().encode(SENTINEL), { ifNoneMatch: true }).catch((e: Error) => e);
     expect((failure as Error).message).not.toContain(SENTINEL);
-  });
-});
-
-describe('the retry policy is made per call', () => {
-  it('each call gets its own policy and its own counters', () => {
-    const ctx = { getRemainingTimeInMillis: () => 600_000 };
-    expect(workerRetry({ REQUESTS_PER_MINUTE: '200' }, ctx)).not.toBe(workerRetry({ REQUESTS_PER_MINUTE: '200' }, ctx));
-    expect(workerRetry({ REQUESTS_PER_MINUTE: '200' }, ctx)).toBeInstanceOf(RetryPolicy);
   });
 });

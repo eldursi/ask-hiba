@@ -8,7 +8,7 @@ import { errorMessage, type NonAnswerCheckError } from '../../core/errors/errors
 import type { NonAnswerCheckDecision, NonAnswerCheck } from '../../modules/interfaces/non-answer-check.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 
-export interface BedrockNonAnswerCheckConfig {
+interface BedrockNonAnswerCheckConfig {
   readonly modelArn: string;
 }
 

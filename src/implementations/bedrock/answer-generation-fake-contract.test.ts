@@ -32,6 +32,7 @@ const converse = (client: { send(c: unknown): Promise<unknown> }, retrieved: Pas
     modelArn: MODEL,
     inputOutputGuardrail: { guardrailId: 'io-guard', guardrailVersion: '1' },
     retriever: async () => ({ ok: true, value: { passages: retrieved } }),
+    passagesToModel: 20,
   });
 
 const IMPLEMENTATIONS: ReadonlyArray<{

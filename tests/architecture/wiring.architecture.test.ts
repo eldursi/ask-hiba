@@ -40,11 +40,16 @@ describe('architecture: corpus → KB data source → ingestion wiring', () => {
     configured.ingestion.resourceCountIs('Custom::CDKBucketDeployment', 0);
   });
 
+  // The machines invoke the importers synchronously, so an importer has no dead-letter queue.
   it('wires the text importers without a DLQ', () => {
     for (const source of ['gitlab', 'confluence']) {
       dev.ingestion.hasResourceProperties('AWS::Lambda::Function', importerProperties(source));
     }
-    dev.ingestion.resourceCountIs('AWS::SQS::Queue', 0);
+    const sources = templates({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' }).ingestion;
+    const importers = Object.entries(sources.findResources('AWS::Lambda::Function'))
+      .filter(([id]) => /^(GitLab|Confluence)Import(Cleanup)?Fn/.test(id));
+    expect(importers).toHaveLength(4);
+    for (const [id, fn] of importers) expect((fn.Properties as { DeadLetterConfig?: unknown }).DeadLetterConfig, id).toBeUndefined();
   });
 
   // No source (dev seed path): no schedule, so no scheduled run that is sure to fail.

@@ -21,7 +21,7 @@
       "views": ["query", "ops"],
       "responsibility": "Limits requests per user and forwards the question to the Query API.",
       "citations": [
-        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "export async function createRouter(options: RagRouterOptions): Promise<express.Router> {", "role": "definition"}
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "export function createRouter(options: RagRouterOptions): express.Router {", "role": "definition"}
       ]
     },
     {
@@ -46,7 +46,7 @@
       "responsibility": "Checks the index age and the cost limit, opens the conversation, generates the answer, applies the Answer policy and writes the audit record.",
       "citations": [
         {"path": "infra/constructs/query-api-construct.ts", "anchor": "const queryFn = new NodejsFunction(this, 'QueryFn', {", "role": "definition"},
-        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal?: AbortSignal): Promise<QueryOutcome> {", "role": "definition"},
+        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal: AbortSignal): Promise<QueryOutcome> {", "role": "definition"},
         {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "definition"},
         {"path": "src/compose.ts", "anchor": "answerPolicy: new AnswerPolicy(", "role": "definition"}
       ]
@@ -360,7 +360,7 @@
       "payload": "question request",
       "detail": "The backend forwards the headers and the JSON body. It returns the upstream status and JSON body.",
       "citations": [
-        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await doFetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await fetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
         {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "res.status(outcome.status).type('application/json').send(outcome.body);", "role": "response"}
       ]
     },
@@ -503,8 +503,8 @@
       "detail": "Amazon S3 `PutObject` writes document and metadata bytes; `DeleteObject` removes obsolete objects. The scope worker wiring supplies this corpus store.",
       "citations": [
         {"path": "ingestion/aws/corpus-store.ts", "anchor": "const out = await this.s3.send(new PutObjectCommand({", "role": "call / write"},
-        {"path": "ingestion/aws/corpus-store.ts", "anchor": "await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, ...(condition ? { IfMatch: condition.ifMatch } : {}) }));", "role": "delete"},
-        {"path": "ingestion/handlers/run-import.ts", "anchor": "corpus: new CorpusStore(clients.s3, bucket),", "role": "wiring"}
+        {"path": "ingestion/aws/corpus-store.ts", "anchor": "await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: condition.ifMatch }));", "role": "delete"},
+        {"path": "ingestion/handlers/run-import.ts", "anchor": "corpus: new CorpusStore(s3, bucket),", "role": "wiring"}
       ]
     },
     {
@@ -624,7 +624,7 @@
       "payload": "feedback request",
       "detail": "The same forwarding function handles `/feedback`; the route registration includes both endpoints.",
       "citations": [
-        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await doFetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await fetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
         {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "for (const route of ['/query', '/feedback'] as const) {", "role": "route"}
       ]
     },

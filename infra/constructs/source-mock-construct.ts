@@ -21,8 +21,8 @@ export class SourceMock extends Construct {
   readonly gitlabSecret: ISecret;
   readonly confluenceSecret: ISecret;
 
-  /** Scenario switches (dev only): `latencyMs` per answer (at most 20 s), `retryAfterSeconds` 429 windows. */
-  constructor(scope: Construct, id: string, slowGitlab = false, switches: { latencyMs?: number; retryAfterSeconds?: number } = {}) {
+  /** Scenario switches (dev only): `slowGitlab`, `latencyMs` per answer (at most 20 s), `retryAfterSeconds` 429 windows. */
+  constructor(scope: Construct, id: string, switches: { slowGitlab: boolean; latencyMs: number | undefined; retryAfterSeconds: number | undefined }) {
     super(scope, id);
     const fn = new NodejsFunction(this, 'Fn', {
       runtime: Runtime.NODEJS_24_X,
@@ -30,7 +30,7 @@ export class SourceMock extends Construct {
       handler: 'handler',
       timeout: Duration.seconds(25),
       environment: {
-        ...(slowGitlab ? { MOCK_SLOW_GITLAB: 'true' } : {}),
+        ...(switches.slowGitlab ? { MOCK_SLOW_GITLAB: 'true' } : {}),
         ...(switches.latencyMs ? { MOCK_LATENCY_MS: String(Math.min(switches.latencyMs, 20_000)) } : {}),
         ...(switches.retryAfterSeconds ? { MOCK_RETRY_AFTER_SECONDS: String(switches.retryAfterSeconds) } : {}),
       },

@@ -13,7 +13,7 @@ import { capTurns, toSources } from './turn-caps.js';
 // id rule, kept for the ids it mints and accepts). Any other id starts a new session.
 const SESSION_ID = /^[0-9a-zA-Z._:-]{2,100}$/;
 
-export interface OpenConversation extends Session {
+interface OpenConversation extends Session {
   // The earlier answered turns, oldest first: what generation may show the model.
   readonly history: readonly Turn[];
   // `session-read-failed` when the read failed; else empty.
@@ -27,7 +27,6 @@ export class Conversation {
     private readonly store: ConversationStore,
     // How many of the latest turns the session keeps: setting conversationWindowTurns.
     private readonly windowTurns: number,
-    private readonly newId: () => string = randomUUID,
   ) {}
 
   // A well-formed id with stored turns continues. Anything else is a new session, restarted when the
@@ -41,7 +40,7 @@ export class Conversation {
       }
       if (!read.ok) steps.push({ step: 0, type: 'session-read-failed' });
     }
-    return { id: this.newId(), restarted: sessionId !== undefined, history: [], steps, turns: [] };
+    return { id: randomUUID(), restarted: sessionId !== undefined, history: [], steps, turns: [] };
   }
 
   // Saves the turn after the Answer policy: the answer text and its cited passages when answered, ''

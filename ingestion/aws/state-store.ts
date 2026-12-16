@@ -54,26 +54,16 @@ export class StateStore implements StateStorePort {
     }
   }
 
-  /** Delete the state file if it still has this ETag. */
-  async delete(source: string, scope: string, etag: string): Promise<void> {
-    try {
-      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.key(source, scope), IfMatch: etag }));
-    } catch (e) {
-      if (refusalStatus(e, true) !== null) throw new StateConflict(source, scope, { cause: e });
-      throw e;
-    }
-  }
-
   /**
    * Delete the state file if it still has this ETag (the cleanup's last step). `false` when S3 refused
    * the condition (412, 409, or the file is gone); any other error is thrown.
    */
   async deleteIfMatch(source: string, scope: string, etag: string): Promise<boolean> {
     try {
-      await this.delete(source, scope, etag);
+      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.key(source, scope), IfMatch: etag }));
       return true;
     } catch (e) {
-      if (e instanceof StateConflict) return false;
+      if (refusalStatus(e, true) !== null) return false;
       throw e;
     }
   }

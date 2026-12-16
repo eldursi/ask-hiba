@@ -20,7 +20,7 @@ describe('removed-scope cleanup functions', () => {
       const policy = JSON.stringify(Object.values(resources).filter((r) => r.Type === 'AWS::IAM::Policy'
         && JSON.stringify(r.Properties.Roles).includes(role)));
       expect(policy).toContain(`/${source}/*`);
-      // Lists both prefixes; reads, leases (PutObject) and deletes state files; only deletes corpus objects; nothing of the old checkpoint or listing objects.
+      // Lists both prefixes; reads, writes the owner mark of (PutObject) and deletes state files; only deletes corpus objects.
       expect(policy).toContain(`ingestion-state/${source}/*`);
       expect(policy).not.toContain('/scopes/');
       expect(policy).not.toContain('/listings/');
@@ -33,7 +33,7 @@ describe('removed-scope cleanup functions', () => {
       const objects = statements.filter((st) => [st.Action].flat().some((a) => a.startsWith('s3:') && a !== 's3:ListBucket'));
       const allActions = objects.flatMap((st) => [st.Action].flat()).sort();
       expect(new Set(allActions)).toEqual(new Set(['s3:GetObject', 's3:PutObject', 's3:DeleteObject']));
-      // Get and Put only on the state prefix; the corpus prefix is only deleted (lead, 2026-12-03: least privilege).
+      // Get and Put only on the state prefix; the corpus prefix is only deleted (least privilege).
       for (const st of objects) {
         const text = JSON.stringify(st.Resource);
         const actions = [st.Action].flat();
@@ -53,7 +53,7 @@ describe('removed-scope cleanup functions', () => {
       expect(policy).not.toContain('bedrock:');
       expect(policy).not.toContain('dynamodb:PutItem');
       expect(policy).not.toContain('dynamodb:Query');
-      // No exact-index rows remain to delete: cleanup only reads the source lock.
+      // Cleanup only reads the source lock: it writes and deletes no table item.
       expect(policy).not.toContain('dynamodb:DeleteItem');
     });
   }

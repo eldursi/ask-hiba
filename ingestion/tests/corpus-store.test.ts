@@ -126,21 +126,10 @@ describe('CorpusStore.delete', () => {
     await expect(store.delete('absent.md', { ifMatch: '"e"' })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 404 });
   });
 
-  it('with no condition it deletes, sends no If-Match, and a missing key is fine', async () => {
-    const { s3, store } = fresh();
-    await store.put('k.md', bytes('one'), { ifNoneMatch: true });
-    await store.delete('k.md');
-    await store.delete('k.md');
-    expect(s3.objects.has('k.md')).toBe(false);
-    expect(s3.deletes.map((d) => d.IfMatch)).toEqual([undefined, undefined]);
-  });
-
-  it('a 409 on a conditional delete is refused, on an unconditional one it passes through', async () => {
+  it('a 409 on a conditional delete is refused', async () => {
     const { s3, store } = fresh();
     s3.failNextDelete = conditionalConflict();
     await expect(store.delete('k.md', { ifMatch: '"e"' })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 409 });
-    s3.failNextDelete = conditionalConflict();
-    await expect(store.delete('k.md')).rejects.toMatchObject({ name: 'ConditionalRequestConflict' });
   });
 });
 

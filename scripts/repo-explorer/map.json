@@ -386,7 +386,7 @@
     "path": "src/implementations/dynamo/",
     "type": "folder",
     "summary": "Implementations on DynamoDB: conversation store, Spend stop and daily cap, feedback and the freshness check.",
-    "details": "It also holds the client factories and a clock helper for TTL values. The query Lambda reads and writes items by key only.",
+    "details": "It also holds the client factories and time helpers for TTL values. The query Lambda reads and writes items by key only.",
     "key": []
   },
   {
@@ -688,12 +688,11 @@
     "path": "src/implementations/serving/lambda-handler.ts",
     "type": "file",
     "summary": "Turns an API Gateway request into a call to the query or feedback handler.",
-    "details": "It runs the entry checks in order: the shared secret in secret-header mode, the browser origin, the content type and the JSON parse. It sets a request deadline that leaves 4 seconds for the audit write, builds the session binding from the user header and adds CORS headers. It logs audit-delivery-failed when an audit write fails.",
+    "details": "It runs the entry checks in order: the shared secret in secret-header mode, the browser origin, the content type and the JSON parse. It always sets a request deadline that leaves 4 seconds for the audit write, and the browser policy is required, builds the session binding from the user header and adds CORS headers. It logs audit-delivery-failed when an audit write fails.",
     "key": [
       "makeApiGatewayHandler",
       "makeFeedbackHandler",
       "REQUEST_ERROR_KINDS",
-      "QUERY_DEADLINE_AUDIT_RESERVE_MS",
       "AUDIT_DELIVERY_FAILED"
     ]
   },
@@ -899,7 +898,7 @@
     "path": "src/modules/router/router.ts",
     "type": "file",
     "summary": "The Router: runs one question through the whole answer pipeline and returns one outcome.",
-    "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the turn. run never throws: a passed deadline becomes a timeout error and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
+    "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the turn. run always takes an abort signal and never throws: a passed deadline becomes a timeout error and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
     "key": [
       "Router",
       "QueryOutcome",
@@ -941,7 +940,7 @@
     "path": "src/modules/serving/handler.ts",
     "type": "file",
     "summary": "Handles one /query request: runs the Router and builds the response and the audit record from the one outcome.",
-    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and runs the Router under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. An answered or failed routed request is refused if its audit write fails, while a rejected request is audited best effort.",
+    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the Router under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. An answered or failed routed request is refused if its audit write fails, while a rejected request is audited best effort.",
     "key": [
       "handleQuery",
       "auditRejected",
@@ -1477,6 +1476,15 @@
     "key": [
       "InvocationLoggingConstruct",
       "INVOCATION_LOG_GROUP_NAME"
+    ]
+  },
+  {
+    "path": "infra/constructs/leading-keys.ts",
+    "type": "file",
+    "summary": "Builds the DynamoDB condition that limits an IAM statement to items with given partition keys.",
+    "details": "The condition also requires a leading key to exist, so a key-less action such as Scan or PartiQL gets no access. The query API, cost control and ingestion constructs share it.",
+    "key": [
+      "leadingKeysCondition"
     ]
   },
   {
@@ -2111,8 +2119,7 @@
     "details": "An unchanged project costs 2 requests. A moved head on the same branch gives a delta from a compare; anything else (no cursor, changed branch, failed compare, too many paths) gives a complete tree walk. A failed request throws ListingUnavailable.",
     "key": [
       "GitLabScopeAdapter",
-      "COMPARE_MAX_PATHS",
-      "GitLabScopeSource"
+      "COMPARE_MAX_PATHS"
     ]
   },
   {
@@ -2161,7 +2168,7 @@
     "path": "ingestion/core/metadata.ts",
     "type": "file",
     "summary": "The metadata file shared by every source: typed attributes, size budget and the deprecated mark.",
-    "details": "The Knowledge Base caps custom metadata at 1 KB and 35 keys, so the budget is 921 bytes and 30 keys. fit trims a list attribute until the file fits, and markDeprecated sets deprecated true on a stored file.",
+    "details": "The Knowledge Base caps custom metadata at 1 KB and 35 keys, so the budget is 921 bytes, which always binds before the key limit. fit trims a list attribute until the file fits, and markDeprecated sets deprecated true on a stored file.",
     "key": [
       "serializeMetadata",
       "checkBudget",
@@ -2290,10 +2297,7 @@
     "summary": "Lambda that runs the cleanup by prefix for 1 source.",
     "details": "The event is source and owner. It checks the source lock, loads the allowlist, and calls cleanupByPrefix with the state store and corpus store. It answers done or more, plus the deferred scopes.",
     "key": [
-      "handler",
-      "run",
-      "handle",
-      "CleanupEvent"
+      "handler"
     ]
   },
   {
@@ -2314,9 +2318,7 @@
     "summary": "Lambda entry point of the Confluence importer.",
     "details": "It says how to build the Confluence adapter (read credentials, create the HTTP source) and hands each call to runImport. Step Functions calls it once per space call.",
     "key": [
-      "handler",
-      "run",
-      "buildConfluence"
+      "handler"
     ]
   },
   {
@@ -2337,9 +2339,7 @@
     "summary": "Lambda entry point of the GitLab importer.",
     "details": "It says how to build the GitLab adapter (read the token, create the HTTP source) and hands each call to runImport. Step Functions calls it once per project call.",
     "key": [
-      "handler",
-      "run",
-      "buildGitLab"
+      "handler"
     ]
   },
   {
@@ -2359,7 +2359,6 @@
     "summary": "Reads a required environment variable or integer and fails with its name.",
     "details": "A missing variable throws at the first call. It reads only the object it is given, not a global.",
     "key": [
-      "requiredEnv",
       "requiredInt"
     ]
   },
@@ -2370,10 +2369,7 @@
     "details": "It creates the S3, DynamoDB and Secrets Manager clients, the corpus and state stores and the retry policy (paced at the request rate divided by concurrency), then calls scopeCall. Each source handler only supplies how to build its adapter.",
     "key": [
       "runImport",
-      "workerRetry",
-      "BuildWiring",
-      "RunImportDeps",
-      "DEFAULT_REGION"
+      "BuildWiring"
     ]
   },
   {
@@ -2382,8 +2378,7 @@
     "summary": "Confluence Cloud REST v2 client: lists space pages and labels, reads 1 page.",
     "details": "It finds the space id, lists current pages by cursor without bodies, lists the space labels and the pages with a deprecated label, and reads 1 page as export_view HTML. A failed listing throws ListingUnavailable. It is read-only. Page reads keep the listing's deprecated flag and do not request embedded labels.",
     "key": [
-      "ConfluenceHttpSource",
-      "ConfluenceHttpSourceOptions"
+      "ConfluenceHttpSource"
     ]
   },
   {
@@ -2515,20 +2510,6 @@
     "key": []
   },
   {
-    "path": "ingestion/tests/engine.test.ts",
-    "type": "file",
-    "summary": "Tests the shared importer body runImport: it reads the region once and fails fast on a missing variable.",
-    "details": "It is a small suite on the wiring in handlers/run-import.ts.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/fake-s3.test.ts",
-    "type": "file",
-    "summary": "Tests that the fake S3 fails the way real S3 fails.",
-    "details": "It pins the error name, the HTTP status and the ETag (the MD5 of the bytes) to the SDK shapes, so other tests can trust the fake.",
-    "key": []
-  },
-  {
     "path": "ingestion/tests/finalise-index.test.ts",
     "type": "file",
     "summary": "Tests finalisation: the outcome table, safe release, the atomic commit and the metric.",
@@ -2564,13 +2545,6 @@
     "key": []
   },
   {
-    "path": "ingestion/tests/handler-wiring.test.ts",
-    "type": "file",
-    "summary": "Tests that the importer handlers read config and secrets and build the real adapter.",
-    "details": "It checks the builders return the allowlist and 1 scope adapter per scope over the HTTP client.",
-    "key": []
-  },
-  {
     "path": "ingestion/tests/import-handlers.test.ts",
     "type": "file",
     "summary": "Tests both importer Lambdas end to end over fake S3, a fake control table and a fake fetch.",
@@ -2582,13 +2556,6 @@
     "type": "file",
     "summary": "Tests the SQS consumer: 1 indexing request starts 1 index workflow run with a fixed name.",
     "details": "Duplicate cases use the real ExecutionAlreadyExists class from the SDK.",
-    "key": []
-  },
-  {
-    "path": "ingestion/tests/lambda-entry-points-import.test.ts",
-    "type": "file",
-    "summary": "Tests the cleanup Lambda body with the AWS clients replaced.",
-    "details": "The environment holds only the variables the cleanup construct sets, so a body that reads another variable fails.",
     "key": []
   },
   {
@@ -2758,6 +2725,15 @@
     "summary": "Runs the real scope run over fake stores, for the adapter tests.",
     "details": "It wires the real StateStore, CorpusStore and runScope to a fake S3 and an adapter under test, with a fixed start time and owner names.",
     "key": []
+  },
+  {
+    "path": "ingestion/tests/support/aws-world.ts",
+    "type": "file",
+    "summary": "Holds the fake AWS services that the mocked SDK clients of a handler test send to.",
+    "details": "A handler builds its own SDK clients, so a test replaces the client classes with vi.mock. Each mocked client sends its commands to the fake S3, DynamoDB or Secrets Manager that the test puts here.",
+    "key": [
+      "aws"
+    ]
   },
   {
     "path": "ingestion/tests/support/calls.ts",
@@ -3996,15 +3972,6 @@
     ]
   },
   {
-    "path": "tests/company-eval-set.test.ts",
-    "type": "file",
-    "summary": "Checks the shape of the company evaluation set, only when that file exists.",
-    "details": "The company copy creates eval/company/, so it is absent here. The test checks that its shape function accepts a good set and names each fault in a bad one. It runs with pnpm run check and in CI.",
-    "key": [
-      "accepts a good set and names each fault in a bad one"
-    ]
-  },
-  {
     "path": "tests/cost-widget.test.ts",
     "type": "file",
     "summary": "Checks the dashboard cost widgets for model cost per day and per answered question.",
@@ -4441,17 +4408,6 @@
     ]
   },
   {
-    "path": "tests/query-api-construct-required.test.ts",
-    "type": "file",
-    "summary": "Checks that the query API construct fails at synth when a required prop is missing.",
-    "details": "Omitting the freshness table or giving an unknown apiProtection mode fails, so the request path has no unchecked default. It runs with pnpm run check and in CI.",
-    "key": [
-      "constructs with an explicit freshness table",
-      "fails without a freshness table",
-      "fails synth on an unknown mode"
-    ]
-  },
-  {
     "path": "tests/query-guardrails.test.ts",
     "type": "file",
     "summary": "Checks that the query role may ApplyGuardrail on both guardrails it builds.",
@@ -4565,7 +4521,7 @@
     "path": "tests/support/asl-simulator.ts",
     "type": "file",
     "summary": "Interpreter that runs a synthesized Step Functions definition with mocked task results.",
-    "details": "It follows Next, Choice, Retry, Catch, Map and Parallel, so a test can assert the exact path of an execution. An unsupported field throws. Its own tests are in tests/asl-simulator.test.ts.",
+    "details": "It follows Next, Choice, Retry, Catch and Map, and reads JSONata states only, so a test can assert the exact path of an execution. An unsupported field throws. Its own tests are in tests/asl-simulator.test.ts.",
     "key": [
       "definitions",
       "simulate"
@@ -4589,6 +4545,15 @@
     "key": [
       "LIVE_DOCS",
       "readDoc"
+    ]
+  },
+  {
+    "path": "tests/support/query-test-values.ts",
+    "type": "file",
+    "summary": "Values that the query module tests share for the facts the Lambda edge always sets.",
+    "details": "It holds the test request deadline, so a test passes a deadline like the Lambda does.",
+    "key": [
+      "TEST_DEADLINE_MS"
     ]
   },
   {
@@ -4967,6 +4932,17 @@
     "type": "file",
     "summary": "ADR-0028 - Every Knowledge Base is a native CloudFormation resource.",
     "details": "Decision in plain words: Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource. Developers and reviewers read it; it overrides prose pages.",
+    "key": [
+      "Decision",
+      "Context",
+      "Consequences"
+    ]
+  },
+  {
+    "path": "docs/adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md",
+    "type": "file",
+    "summary": "ADR-0029 - Architecture test imports and comments change without an ADR.",
+    "details": "Decision in plain words: an architecture test's import lines and comments can change without an ADR when the rule it asserts and the values it checks stay the same. It also records the fixes the code audit made to the architecture tests.",
     "key": [
       "Decision",
       "Context",

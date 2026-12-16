@@ -1,6 +1,6 @@
 // The Confluence label read in phases, 1 request and 1 cursor each, and the
 // check that the parent id changes no stored byte.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { buildPageMetadata, pageText } from '../core/confluence-content.js';
 import { ConfluenceHttpSource } from '../sources/confluence-client.js';
@@ -13,8 +13,12 @@ function api(route: Route): FakeFetch {
   return fakeFetch(route);
 }
 
-const sourceFor = (fake: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource =>
-  new ConfluenceHttpSource({ baseUrl: BASE, email: 'e', apiToken: 't', spaces: ['ENG'], retry, fetch: fake.fetch });
+afterEach(() => vi.unstubAllGlobals());
+
+const sourceFor = (fake: FakeFetch, retry: RetryPolicy = noWaitRetry()): ConfluenceHttpSource => {
+  vi.stubGlobal('fetch', fake.fetch);
+  return new ConfluenceHttpSource({ baseUrl: BASE, email: 'e', apiToken: 't', retry });
+};
 
 const link = (path: string): Record<string, string> => ({ Link: `<${path}>; rel="next"` });
 const longWait = (): RetryPolicy => new RetryPolicy({ sleep: new SleepRecorder().sleep, sleepBudget: () => 100 });

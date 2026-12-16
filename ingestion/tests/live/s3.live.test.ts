@@ -60,11 +60,11 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
 
   it('2: If-None-Match fails with 412 on an existing object and succeeds after a delete marker', async () => {
     const k = key('none-match.md');
-    await store.put(k, bytes('one'), { ifNoneMatch: true });
+    const one = await store.put(k, bytes('one'), { ifNoneMatch: true });
     const raw = await rawFailure(rawPut(k, 'two', { IfNoneMatch: '*' }));
     expect(raw).toEqual({ name: 'PreconditionFailed', status: 412 });
     await expect(store.put(k, bytes('two'), { ifNoneMatch: true })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 412 });
-    await store.delete(k);
+    await store.delete(k, { ifMatch: one });
     expect(await store.head(k)).toBeNull();
     await store.put(k, bytes('three'), { ifNoneMatch: true });
     fact(2, `If-None-Match on an existing object: ${raw!.name} ${raw!.status}; after delete (delete marker) the put succeeded`);
@@ -76,7 +76,7 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     const second = await store.put(k, bytes('two'), { ifMatch: first });
     const stale = await rawFailure(rawPut(k, 'three', { IfMatch: first }));
     expect(stale).toEqual({ name: 'PreconditionFailed', status: 412 });
-    await store.delete(k);
+    await store.delete(k, { ifMatch: second });
     const onDeleted = await rawFailure(rawPut(k, 'four', { IfMatch: second }));
     expect(onDeleted).not.toBeNull();
     expect([404, 409]).toContain(onDeleted!.status);

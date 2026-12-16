@@ -29,7 +29,7 @@ import {
 } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';
 
-export interface LockTimes {
+interface LockTimes {
   /** Import ownership from the ImportSource start (12 h + 30 min queue handoff). */
   readonly importSeconds: number;
   /** Index ownership from the IndexSource start (24 h). */

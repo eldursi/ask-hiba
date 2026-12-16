@@ -23,7 +23,7 @@ const TRANSIENT_CANCELLATIONS: ReadonlySet<string> = new Set(['TransactionConfli
 const CONNECTION_CODES: ReadonlySet<string> = new Set(['ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'ECONNABORTED', 'EPIPE', 'ENOTFOUND', 'EAI_AGAIN']);
 
 /** The SDK's own error for a failed service call: it has `$fault` and `$metadata`. */
-export function isServiceError(error: unknown): boolean {
+function isServiceError(error: unknown): boolean {
   const e = asErrorLike(error);
   return typeof e.$fault === 'string' && typeof e.$metadata === 'object' && e.$metadata !== null;
 }

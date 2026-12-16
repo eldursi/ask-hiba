@@ -11,10 +11,6 @@ import type { Construct } from 'constructs';
 // Operational (non-audit) logs: a month is plenty for incident response; audit logs share the
 // confirmed one-month policy in their owning stack. DESTROY so a dev `cdk destroy` leaves nothing behind (prod stacks set
 // termination protection at the stack level; operational logs are not the audit record).
-export function opsLogGroup(
-  scope: Construct,
-  id: string,
-  retention: RetentionDays = RetentionDays.ONE_MONTH,
-): LogGroup {
-  return new LogGroup(scope, id, { retention, removalPolicy: RemovalPolicy.DESTROY });
+export function opsLogGroup(scope: Construct, id: string): LogGroup {
+  return new LogGroup(scope, id, { retention: RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY });
 }

@@ -4,29 +4,21 @@
 import { pyStrip, stableJson } from './formats.js';
 import { isoEpochSeconds } from './iso-date.js';
 
-// A Bedrock KB on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector (D-25). Over it, the
-// whole ingestion job fails, and a metadata file over 1 KB is skipped with no alarm (D-163). The
-// budget keeps a margin for what Bedrock adds per vector.
-export const KB_METADATA_CAP_BYTES = 1024;
-export const KB_METADATA_CAP_KEYS = 35;
+// A Bedrock KB on S3 Vectors skips a metadata file over 1 KB, with no alarm (D-163). The budget keeps a
+// margin for what Bedrock adds per vector. The 35-key cap of the KB never decides: at most 18 keys fit in
+// these bytes.
+const KB_METADATA_CAP_BYTES = 1024;
 export const METADATA_MAX_BYTES = Math.floor((KB_METADATA_CAP_BYTES * 9) / 10); // 921: 10% margin
-export const METADATA_MAX_KEYS = KB_METADATA_CAP_KEYS - 5; // 30
-// Hold-back reasons (stored in the sync state and logged in `RAG_INGEST_HELD_BACK`).
-export const METADATA_OVER_CAP = 'metadata-over-cap';
-export const METADATA_MALFORMED = 'metadata-malformed';
 
-export interface MetadataLimits {
-  readonly maxBytes: number;
-  readonly maxKeys: number;
-}
-export const METADATA_LIMITS: MetadataLimits = { maxBytes: METADATA_MAX_BYTES, maxKeys: METADATA_MAX_KEYS };
+/** Why a metadata file is held back (stored in the sync state and logged in `RAG_INGEST_HELD_BACK`). */
+type BudgetReason = 'metadata-malformed' | 'metadata-over-budget';
 
 /** An attribute value before typing. `null` and `undefined` mean "absent". */
-export type AttributeValue = string | number | boolean | readonly string[] | null | undefined;
+type AttributeValue = string | number | boolean | readonly string[] | null | undefined;
 export type Attributes = Readonly<Record<string, AttributeValue>>;
 
 /** Bedrock `MetadataAttributeValue`, wrapped in `{value: ...}` as the S3 connector requires. */
-export type TypedAttribute =
+type TypedAttribute =
   | { readonly value: { readonly type: 'STRING'; readonly stringValue: string } }
   | { readonly value: { readonly type: 'BOOLEAN'; readonly booleanValue: boolean } }
   | { readonly value: { readonly type: 'NUMBER'; readonly numberValue: number } }
@@ -71,38 +63,37 @@ const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typ
 
 /**
  * The hold-back reason for a metadata file, or null when it fits. Bytes are the UTF-8 bytes of the
- * exact text written; keys are counted in `metadataAttributes`. A file that is not a JSON object, or
- * whose `metadataAttributes` is not an object of typed values, is `METADATA_MALFORMED`.
+ * exact text written. A file that is not a JSON object, or whose `metadataAttributes` is not an object
+ * of typed values, is `metadata-malformed`.
  */
-export function checkBudget(text: string, limits: MetadataLimits = METADATA_LIMITS): string | null {
+export function checkBudget(text: string): BudgetReason | null {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return METADATA_MALFORMED;
+    return 'metadata-malformed';
   }
-  if (!isObject(raw)) return METADATA_MALFORMED;
+  if (!isObject(raw)) return 'metadata-malformed';
   const attributes = 'metadataAttributes' in raw ? raw.metadataAttributes : {};
   if (!isObject(attributes)
     || !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)) {
-    return METADATA_MALFORMED; // not the typed shape `serializeMetadata` writes
+    return 'metadata-malformed'; // not the typed shape `serializeMetadata` writes
   }
-  const keys = Object.keys(attributes).length;
-  if (Buffer.byteLength(text, 'utf8') > limits.maxBytes || keys > limits.maxKeys) return METADATA_OVER_CAP;
+  if (Buffer.byteLength(text, 'utf8') > METADATA_MAX_BYTES) return 'metadata-over-budget';
   return null;
 }
 
 /**
  * Serialize `attributes`, dropping items from the end of the list `attributes[listKey]` until the
- * file fits both limits; an empty list is absent. A file still over the budget without the list is
+ * file fits the budget; an empty list is absent. A file still over the budget without the list is
  * returned as is: `checkBudget` then holds the document back.
  */
-export function fit(attributes: Attributes, listKey: string, limits: MetadataLimits = METADATA_LIMITS): string {
+export function fit(attributes: Attributes, listKey: string): string {
   const list = attributes[listKey];
   const items = Array.isArray(list) ? [...(list as readonly string[])] : [];
   for (;;) {
     const text = serializeMetadata({ ...attributes, [listKey]: items.length > 0 ? items : null });
-    if (items.length === 0 || checkBudget(text, limits) === null) return text;
+    if (items.length === 0 || checkBudget(text) === null) return text;
     items.pop();
   }
 }

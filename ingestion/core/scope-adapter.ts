@@ -36,7 +36,7 @@ export type ListOutcome =
   | { readonly wait: number; readonly saved: ListingStage | null };
 
 /** 1 rendered document: the body and the metadata file text, both written as UTF-8. */
-export interface RenderedDoc {
+interface RenderedDoc {
   readonly body: string;
   readonly metadata: string;
 }

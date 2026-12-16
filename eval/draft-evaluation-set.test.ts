@@ -12,21 +12,15 @@ import { useSpawnTimeout } from '../tests/support/spawn-timeout.js';
 import {
   checkModelArn,
   checkOutPath,
-  createClient,
   CRITIC_SYSTEM,
-  critiquePrompt,
   DEFAULT_OUT,
-  DRAFT_SYSTEM,
   htmlText,
   loadPages,
   main,
   MODEL_ENV,
-  pagePrompt,
-  pairPrompt,
   parseReply,
   sample,
   seededRng,
-  type Candidate,
   type Page,
 } from './draft-evaluation-set.js';
 
@@ -279,30 +273,6 @@ describe('sampling', () => {
   });
 });
 
-describe('prompts', () => {
-  const PAGE: Page = { path: 'services/alpha.md', text: 'Owner: Team Red.', identifiers: ['/api/alpha (route)'] };
-
-  it('the system prompt asks for employee phrasing, no copying and JSON only', () => {
-    for (const phrase of ['employee', 'Never copy', 'JSON only', 'expectAnswerContains']) expect(DRAFT_SYSTEM).toContain(phrase);
-  });
-  it('a page prompt carries the path and text, and asks for an identifier case only when one exists', () => {
-    const prompt = pagePrompt(PAGE);
-    for (const part of ['path="services/alpha.md"', 'Owner: Team Red.', '/api/alpha (route)', '"factual"', '"exact-identifier"']) expect(prompt).toContain(part);
-    const plain = pagePrompt({ path: 'services/beta.md', text: 'Owner: Team Blue.', identifiers: [] });
-    expect(plain).toContain('"factual"');
-    expect(plain).not.toContain('"exact-identifier"');
-  });
-  it('a pair prompt needs both pages', () => {
-    const prompt = pairPrompt(PAGE, { path: 'services/beta.md', text: 'Owner: Team Blue.', identifiers: [] });
-    for (const part of ['path="services/alpha.md"', 'path="services/beta.md"', 'BOTH', '"comparison"', '"multi-part"']) expect(prompt).toContain(part);
-  });
-  it('a critique prompt names the 3 checks and the candidate', () => {
-    const c: Candidate = { kind: 'factual', category: 'factual', query: 'who owns alpha?', sources: ['services/alpha.md'], answer: 'Team Red', rationale: 'owner', verdict: '', reason: '' };
-    const prompt = critiquePrompt(c, [PAGE]);
-    for (const part of ['question: who owns alpha?\n', 'Team Red', 'path="services/alpha.md"', 'answerable', '1 clear answer', 'not trivial', '"keep"', '"drop"']) expect(prompt).toContain(part);
-  });
-});
-
 describe('parseReply', () => {
   it('accepts bare JSON and JSON in a fence', () => {
     expect(parseReply('{"a": 1}')).toEqual({ a: 1 });
@@ -313,16 +283,6 @@ describe('parseReply', () => {
     for (const bad of ['', 'Sure! Here it is:', 'Here: {"a": 1}', '{"a": 1} hope this helps', '{"a": 1', '```json\n{"a": 1}', '[1, 2]', 'null', '"text"', '```json\nnot json\n```']) {
       expect(parseReply(bad), bad).toBeNull();
     }
-  });
-});
-
-describe('client', () => {
-  it('retries throttling up to 5 attempts in all, adaptive', async () => {
-    const client = createClient('eu-west-1');
-    expect(await client.config.maxAttempts()).toBe(5);
-    const mode = client.config.retryMode;
-    expect(typeof mode === 'function' ? await mode() : mode).toBe('adaptive');
-    expect(await client.config.region()).toBe('eu-west-1');
   });
 });
 

@@ -166,7 +166,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     });
   });
 
-  // Plan section 1: a request sent near the 12 h timeout keeps the import ownership for the queue handoff.
+  // A request sent near the 12 h timeout keeps the import ownership for the queue handoff.
   it('near-timeout queue handoff: a request sent at 11 h 59 min keeps ownership for IndexSource; nothing releases it', () => {
     const r = simulate(DEF, handler(), { input: { source: 'gitlab' }, context: {
       Execution: { Name: 'exec-1', Id: EXECUTION, StartTime: '2026-11-19T00:00:59.000Z' }, State: { EnteredTime: '2026-11-19T11:59:59.000Z' },
@@ -204,7 +204,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     expect(Number(DEF.States.DrainBeforeRelease!.Seconds)).toBeGreaterThan(SYNC_TIMING.importerLambdaTimeout.toSeconds());
   });
 
-  // Owner order 2026-12-02 (approved design): without the draining flag a 960 s wait fences no importer call that
+  // Without the draining flag a 960 s wait fences no importer call that
   // starts late, so a failed MarkDraining keeps ownership; the next schedule recovers after expiry + drain.
   for (const error of ['DynamoDB.ConditionalCheckFailedException', 'DynamoDB.ThrottlingException', 'States.Timeout']) {
     it(`MarkDraining fails (${error}): no drain, no release, 1 email, ImportFailed`, () => {
@@ -234,7 +234,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     expect(request(r)).toMatchObject({ importComplete: true });
   });
 
-  // Plan section 5: the execution-history quota is the backstop. A terminated execution sends no request and
+  // The execution-history quota ends an execution that never stops. A terminated execution sends no request and
   // keeps its saved progress and ownership; the next schedule recovers after expiry and drain, and resumes.
   it('cleanup continuation surviving termination: no index request, no release, the same owner on every call', () => {
     const seen: TaskCall[] = [];
@@ -302,7 +302,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     }
   });
 
-  // Approved as a narrow exception (owner, 2026-12-02): partial freshness only when every other item completed.
+  // Partial freshness only when every other item completed: a narrow exception the owner approved.
   describe('unreadable items and incomplete imports', () => {
     const listing = { status: 'failed', error: 'ListingUnavailable' };
     const unread = { status: 'failed', error: 'DocumentReadFailed' };
@@ -373,7 +373,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   describe('structure', () => {
     const flatten = (def: AslDefinition): [string, AslState][] =>
       Object.entries(def.States).flatMap(([n, s]): [string, AslState][] =>
-        [[n, s], ...[...(s.Branches ?? []), ...(s.ItemProcessor ? [s.ItemProcessor] : [])].flatMap(flatten)]);
+        [[n, s], ...(s.ItemProcessor ? [s.ItemProcessor] : []).flatMap(flatten)]);
     const all = flatten(DEF);
     const lambdaTasks = all.filter(([, s]) => s.Type === 'Task' && String(s.Resource).includes(':lambda:'));
 
@@ -472,11 +472,6 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
     expect(statements.some((st) => [st.Action].flat().includes('bedrock:ListIngestionJobs'))).toBe(true);
     expect(statements.filter((st) => [st.Action].flat().some((a) => a.startsWith('dynamodb:'))).flatMap((st) => [st.Action].flat()).sort())
       .toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
-  });
-
-  it('no Lambda reads a source lock length any more: expiries are fixed from an execution start', () => {
-    const vars = Object.values(wired.findResources('AWS::Lambda::Function')).map((fn) => fn.Properties?.Environment?.Variables ?? {});
-    expect(vars.filter((v) => 'SOURCE_LOCK_SECONDS' in v)).toEqual([]);
   });
 
   // A batch is retried only when the importer refused it; reserved concurrency 1 makes a 2nd call a refusal.

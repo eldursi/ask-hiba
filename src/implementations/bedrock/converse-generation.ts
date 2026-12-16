@@ -48,10 +48,8 @@ export interface ConverseGenerationConfig {
   readonly inputOutputGuardrail: { readonly guardrailId: string; readonly guardrailVersion: string };
   // The model that rewrites a follow-up into a standalone question. Absent = `modelArn`.
   readonly rewriteModelArn?: string;
-  // With a reranker: how many passages Rerank keeps for the model. Absent = all that were retrieved.
-  readonly passagesToModel?: number;
-  // The per-request passage boundary. Absent = a random UUID; tests inject a fixed one.
-  readonly newBoundary?: () => string;
+  // With a reranker: how many passages Rerank keeps for the model.
+  readonly passagesToModel: number;
 }
 
 // The text Converse returns in place of an answer when the input-output guardrail blocks the
@@ -66,7 +64,7 @@ function emptyDraft(steps: Step[], retrievedSources: Draft['retrievedSources'] =
 }
 
 // The Rerank step: a client in eu-central-1 and the reranker model ARN from configuration.
-export interface Reranker {
+interface Reranker {
   readonly client: AwsSendClient;
   readonly modelArn: string;
 }
@@ -93,7 +91,7 @@ const REWRITE_SYSTEM_PROMPT =
 const REWRITE_MAX_TOKENS = 200;
 
 // One parsed Citation-marker answer: the text without markers and one end position per valid marker.
-export type ParsedMarkers =
+type ParsedMarkers =
   | { readonly kind: 'cited'; readonly text: string; readonly citations: readonly { endIndex: number; marker: number }[] }
   | { readonly kind: 'unknown-marker'; readonly markers: readonly number[] }
   | { readonly kind: 'no-marker' };
@@ -179,7 +177,7 @@ export class ConverseGeneration implements AnswerGeneration {
       // Prompt order: Retrieve order, or the reranker's order. Each entry keeps its Retrieve index.
       const ranked = !this.reranker || passages.length === 0
         ? passages.map((_, i) => i)
-        : await this.rerank(searchText, passages, this.config.passagesToModel ?? passages.length);
+        : await this.rerank(searchText, passages, this.config.passagesToModel);
       if (ranked.length === 0 && passages.length > 0) return err({ kind: 'retrieval/backend-unavailable', message: 'Rerank returned no results' });
       // Repeats are judged against the passages the prompt really holds (after Rerank).
       const earlier = earlierPassages(history, ranked.map((i) => passages[i]!));
@@ -193,7 +191,7 @@ export class ConverseGeneration implements AnswerGeneration {
         new ConverseCommand({
           modelId: this.config.modelArn,
           system: [{ text: SYSTEM_PROMPT }],
-          messages: [...historyMessages(history), { role: 'user', content: userContent(question, order.map((i) => all[i]!), (this.config.newBoundary ?? randomUUID)()) }],
+          messages: [...historyMessages(history), { role: 'user', content: userContent(question, order.map((i) => all[i]!), randomUUID()) }],
           ...this.inferenceConfig(),
           guardrailConfig: { guardrailIdentifier: guardrail.guardrailId, guardrailVersion: guardrail.guardrailVersion, trace: 'enabled' },
         }),

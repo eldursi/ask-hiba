@@ -30,9 +30,9 @@ export function guardrailProfileDestinations(sourceRegion: string): readonly str
   return documented;
 }
 
-// Resolver interface. Contract: GetInferenceProfile returns `type` and `models[].modelArn`; the
+// Resolver interface. Contract: GetInferenceProfile returns `models[].modelArn`; the
 // destination regions are the region segments of those model ARNs.
-export interface ResolvedInferenceProfile { readonly type: string; readonly modelArns: readonly string[]; }
+export interface ResolvedInferenceProfile { readonly modelArns: readonly string[]; }
 export type InferenceProfileResolver = (arn: string) => ResolvedInferenceProfile;
 
 export interface ModelUnderCheck {
@@ -105,11 +105,11 @@ export function modelRegionReport(results: readonly ModelRegionResult[]): string
 }
 
 export function parseGetInferenceProfile(json: string): ResolvedInferenceProfile {
-  const body = JSON.parse(json) as { type?: unknown; models?: unknown };
+  const body = JSON.parse(json) as { models?: unknown };
   if (!Array.isArray(body.models) || body.models.some((m) => typeof m?.modelArn !== 'string')) {
     throw new Error('GetInferenceProfile response has no models[].modelArn list');
   }
-  return { type: String(body.type), modelArns: body.models.map((m: { modelArn: string }) => m.modelArn) };
+  return { modelArns: body.models.map((m: { modelArn: string }) => m.modelArn) };
 }
 
 // Production implementation: the AWS CLI, as the other deploy scripts use (no Bedrock control-plane SDK

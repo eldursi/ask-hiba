@@ -11,13 +11,15 @@ describe('architecture: supported Lambda runtime baseline', () => {
     for (const source of ['gitlab', 'confluence']) {
       ingestionTemplate.hasResourceProperties('AWS::Lambda::Function', importerProperties(source));
     }
-    // No ingestion function is left on another runtime.
-    for (const fn of Object.values(ingestionTemplate.findResources('AWS::Lambda::Function'))) {
-      expect(fn.Properties.Runtime, 'every ingestion function runs Node.js 24').toBe('nodejs24.x');
+    // No function in either stack is left on another runtime: the query Lambda, the importers, the
+    // Budget watcher and the CDK-provided functions. The production synth has no sample-corpus seed.
+    for (const template of [ingestionTemplate, retrievalTemplate]) {
+      for (const [id, fn] of Object.entries(template.findResources('AWS::Lambda::Function'))) {
+        expect(fn.Properties.Runtime, `${id} runs Node.js 24`).toBe('nodejs24.x');
+      }
     }
     retrievalTemplate.hasResourceProperties('AWS::Lambda::Function', {
       Handler: 'index.handler',
-      Runtime: 'nodejs24.x',
       Environment: Match.objectLike({ Variables: Match.objectLike({ CONVERSATION_TABLE_NAME: Match.anyValue() }) }),
     });
   });

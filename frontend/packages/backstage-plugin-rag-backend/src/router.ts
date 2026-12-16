@@ -23,13 +23,11 @@ const USER_HEADER = 'x-rag-user';
 export type RagRouterConfig = Pick<RootConfigService, 'getString' | 'getOptionalString' | 'getOptionalNumber'>;
 
 /** Services and settings for {@link createRouter}. */
-export interface RagRouterOptions {
+interface RagRouterOptions {
   httpAuth: HttpAuthService;
   userInfo: UserInfoService;
   logger: LoggerService;
   config: RagRouterConfig;
-  /** The HTTP client for calls to the RAG API. Defaults to the global `fetch`. */
-  fetch?: typeof fetch;
 }
 
 type Route = '/query' | '/feedback';
@@ -142,7 +140,7 @@ function createQueryLimiter() {
  * Builds the `/query` and `/feedback` routes. Each route accepts only a Backstage user credential
  * and forwards the JSON body to the RAG API at `rag.apiBaseUrl`.
  */
-export async function createRouter(options: RagRouterOptions): Promise<express.Router> {
+export function createRouter(options: RagRouterOptions): express.Router {
   const { httpAuth, userInfo, logger, config } = options;
   const apiBaseUrl = config.getString('rag.apiBaseUrl').replace(/\/+$/, '');
   const timeoutMs = config.getOptionalNumber('rag.timeoutMs') ?? DEFAULT_TIMEOUT_MS;
@@ -152,7 +150,6 @@ export async function createRouter(options: RagRouterOptions): Promise<express.R
   }
   // For the API's secret-header mode. A Backstage secret: never logged.
   const sharedSecret = config.getOptionalString('rag.sharedSecret');
-  const doFetch = options.fetch ?? fetch;
   const limiter = createQueryLimiter();
 
   async function forward(route: Route, req: express.Request, res: express.Response): Promise<void> {
@@ -234,7 +231,7 @@ export async function createRouter(options: RagRouterOptions): Promise<express.R
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([deadline, clientGone]);
     try {
-      const response = await doFetch(`${apiBaseUrl}${route}`, {
+      const response = await fetch(`${apiBaseUrl}${route}`, {
         method: 'POST',
         headers,
         body: JSON.stringify(body ?? {}),

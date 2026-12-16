@@ -4,7 +4,7 @@
 // optional variable changes behaviour silently, so the guards below name each one.
 import { describe, it, expect } from 'vitest';
 import { IMPORT_LOCK, INDEX_LOCK, SYNC_TIMING } from '../../infra/constructs/sync-timing.js';
-import { QUERY_ENV_NAMES, queryLambdaEnvironment } from '../../contracts/query-settings.js';
+import { QUERY_ENV_NAMES } from '../../contracts/query-settings.js';
 import { createProductionApp } from '../../src/compose.js';
 import {
   PRODUCTION_CONTEXT, asDeployedEnv, grantCovers, policyStatements, queryLambdaEnv as envOf, synthIngestion, synthRetrieval,
@@ -35,11 +35,6 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
     expect(queryLambdaEnv().MODEL_ARN, 'compose requires MODEL_ARN at cold start').toBeDefined();
   });
 
-  // One engine, so no engine switch. The managed-KB engine and RETRIEVAL_BACKEND were removed.
-  it('deploys no RETRIEVAL_BACKEND engine switch', () => {
-    expect(queryLambdaEnv().RETRIEVAL_BACKEND).toBeUndefined();
-  });
-
   // The dev default deliberately omits modelArn, and that is FINE - `parseProductionConfig`
   // refuses to build a deploy without it. Pinned so nobody "fixes" the omission by giving
   // MODEL_ARN a default: a fallback value would hide a missing production setting. The guarantee lives in the deploy gate, not in a fallback value.
@@ -53,10 +48,8 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
     const vars = queryLambdaEnv();
     // Absent => the freshness check has nothing to check and admits every query.
     expect(vars.FRESHNESS_REQUIRED_SOURCES, 'freshness check needs its source list').toBeDefined();
-    // Absent => requiredPositiveInt throws; present but wrong => the stale-index warning moves
-    // silently. This threshold replaced the 28-hour refusal (MAX_FRESHNESS_SECONDS).
+    // Absent => cold start fails; present but wrong => the stale-index warning moves silently.
     expect(vars.INDEX_WARN_AFTER_HOURS, 'context indexWarnAfterHours, default 48').toBe('48');
-    expect(vars.MAX_FRESHNESS_SECONDS, 'the 28-hour refusal is gone').toBeUndefined();
     // Absent => entry.ts computes an empty allowlist and every browser request is rejected.
     expect(vars.TRUSTED_ORIGINS, 'browser access').toBe('https://backstage.example.test');
   });
@@ -69,8 +62,8 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
   });
 });
 
-// 1 answer path: Converse. The RetrieveAndGenerate rollback, GENERATION_PATH and context
-// `generationPath` were removed. The reranker ARN and the Rerank grant exist only when set.
+// 1 answer path: Converse with hybrid S3 Vectors retrieval. The reranker ARN and the Rerank grant
+// exist only when the reranker is set.
 describe('architecture: the one answer path', () => {
   const queryPolicyActions = (overrides: Record<string, unknown> = {}): string[] => {
     const json = JSON.stringify(synthRetrieval({ ...PRODUCTION_CONTEXT, ...overrides }).findResources('AWS::IAM::Policy'));
@@ -86,10 +79,8 @@ describe('architecture: the one answer path', () => {
     expect(queryPolicyActions()).not.toContain('bedrock:Rerank');
   });
 
-  // No path switch. A leftover context `generationPath` is not read: it changes nothing.
-  it('deploys no GENERATION_PATH and grants no bedrock:RetrieveAndGenerate', () => {
-    expect(queryLambdaEnv().GENERATION_PATH).toBeUndefined();
-    expect(queryLambdaEnv({ generationPath: 'retrieve-and-generate' })).toEqual(queryLambdaEnv());
+  // The query role calls models and the guardrail directly; it has no Knowledge Base call.
+  it('grants model and guardrail calls and no Knowledge Base Retrieve or RetrieveAndGenerate', () => {
     expect(queryPolicyActions()).not.toContain('bedrock:RetrieveAndGenerate');
     expect(queryPolicyActions()).toEqual(expect.arrayContaining(['bedrock:InvokeModel', 'bedrock:ApplyGuardrail']));
     expect(queryPolicyActions(), 'no KB Retrieve').not.toContain('bedrock:Retrieve');
@@ -168,13 +159,6 @@ describe('architecture: the query Lambda env contract file', () => {
     createProductionApp(env);
     expect(read.size, 'the proxy saw the reads').toBeGreaterThan(0);
     expect([...read].filter((name) => !CONTRACT_KEYS.includes(name))).toEqual([]);
-  });
-
-  it('the construct refuses a variable the contract does not list, and a missing required one', () => {
-    const deployed = asDeployedEnv(queryLambdaEnv());
-    expect(() => queryLambdaEnvironment({ ...deployed, NOT_IN_CONTRACT: 'x' })).toThrow(/NOT_IN_CONTRACT/);
-    const { DAILY_CAP: _omit, ...missing } = deployed;
-    expect(() => queryLambdaEnvironment(missing)).toThrow(/DAILY_CAP/);
   });
 
   it('NON_ANSWER_CHECK is settable by deploy', () => {

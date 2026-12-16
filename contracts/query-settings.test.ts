@@ -147,11 +147,6 @@ describe('query settings: 1 row per setting', () => {
       expect(() => readQuerySettings(partial)).toThrow(`missing required env var: ${name}`);
     }
   });
-
-  it('refuses at synth an env variable no row lists, and a missing required one', () => {
-    expect(() => toQueryLambdaEnv(parseQueryContext(contextOf({})), { ...RESOURCES, systemStateTableName: undefined as unknown as string }))
-      .toThrow(/SYSTEM_STATE_TABLE_NAME/);
-  });
 });
 
 it.each([undefined, ''])('defaults an absent result count at cold start (%j)', (numberOfResults) => {

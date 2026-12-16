@@ -35,8 +35,6 @@ export function priceKeyOf(modelArn: string): string | undefined {
 // A 12-digit AWS account ID. One definition for the deploy config, the deploy script and the Budget watcher.
 export const ACCOUNT_ID = /^\d{12}$/;
 
-// The dev daily question cap; its 1 definition is the `dailyCap` setting row (contracts/query-settings.ts).
-export { DEFAULT_DAILY_CAP } from '../contracts/query-settings.js';
 // The monthly budget without context `monthlyBudgetUsd`: a month at DEFAULT_DAILY_CAP by the
 // DEPLOYER.md rule (40 x 30 x 0.07 = 84). 100 % ACTUAL trips the Spend stop.
 export const DEFAULT_MONTHLY_BUDGET_USD = 84;

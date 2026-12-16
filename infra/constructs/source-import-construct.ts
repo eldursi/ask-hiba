@@ -71,7 +71,7 @@ export class SourceImportConstruct extends Construct {
     super(scope, id);
     const spec = SOURCE_IMPORTS[props.source];
 
-    const { fn } = addImportLambda(this, {
+    const fn = addImportLambda(this, {
       fnId: 'Fn', // with the construct id: GitLabImportFn, ConfluenceImportFn
       entryFile: spec.entryFile,
       environment: {

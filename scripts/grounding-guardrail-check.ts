@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { BedrockClient, GetGuardrailCommand, type GetGuardrailCommandOutput } from '@aws-sdk/client-bedrock';
 import { EU_GUARDRAIL_PROFILE_ID } from '../infra/model-region-check.js';
 
-export type GuardrailRead = Pick<GetGuardrailCommandOutput, 'version' | 'status' | 'contextualGroundingPolicy' | 'crossRegionDetails'>;
+type GuardrailRead = Pick<GetGuardrailCommandOutput, 'version' | 'status' | 'contextualGroundingPolicy' | 'crossRegionDetails'>;
 
 /** The problems of a GetGuardrail response for the grounding guardrail. Empty means ok. */
 export function groundingGuardrailProblems(response: GuardrailRead | undefined, expectedThreshold: number): string[] {

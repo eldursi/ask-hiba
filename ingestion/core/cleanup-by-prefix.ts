@@ -20,7 +20,7 @@ import { openScope, takeLease, type LeaseDeps, type Logger, type ScopeFile, type
 import { scopePrefix, type SourceName } from './state.js';
 
 /** The most keys 1 batch delete takes (S3 `DeleteObjects`). */
-export const CLEANUP_BATCH = 1000;
+const CLEANUP_BATCH = 1000;
 
 /** A removed scope overlaps a configured one: deleting its prefix could delete configured content. */
 export class CleanupUnsafe extends Error {

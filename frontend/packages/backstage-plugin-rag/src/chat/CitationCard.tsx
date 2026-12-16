@@ -3,7 +3,7 @@
 import type { CitationView } from './answer-view.js';
 
 /** Props of `<CitationCard>`. */
-export interface CitationCardProps {
+interface CitationCardProps {
   citation: CitationView;
 }
 

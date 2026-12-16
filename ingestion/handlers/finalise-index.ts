@@ -8,7 +8,7 @@
 //
 // A transient AWS error of the lock leaves the handler as `TransientAwsError`. A throttled Bedrock
 // inspection is not one: it keeps ownership (`retained`, `inspectionFailed`) for the next schedule.
-import type { Env } from '../core/config.js';
+import { required, type Env } from '../core/config.js';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';
 import { ENDED_JOB_STATUSES, bedrockHasActiveJob } from '../aws/inspection.js';
@@ -18,7 +18,6 @@ import { retryableAsTransient } from '../aws/transient.js';
 import { parseIndexRequest } from '../core/index-request.js';
 import { CommitSuperseded, INDEX_PREFIX, InspectionFailed, InvalidEvent, parseExecution } from '../core/source-record.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { requiredEnv } from './required-env.js';
 
 type Awaitable<T> = T | Promise<T>;
 
@@ -43,7 +42,7 @@ export interface FinaliseEvent {
   readonly statusError?: string;
 }
 
-export type FinaliseResult =
+type FinaliseResult =
   | { status: 'released' | 'retained'; reason: string; freshnessUpdated: false }
   | { status: 'superseded'; freshnessUpdated: false }
   | { status: 'indexed'; freshnessUpdated: true; metricPublished: boolean };
@@ -104,7 +103,7 @@ export async function finalise(
   };
 }
 
-export interface FinaliseClients {
+interface FinaliseClients {
   readonly dynamo: SendClient;
   readonly bedrock: SendClient;
   readonly cloudwatch: SendClient;
@@ -112,10 +111,10 @@ export interface FinaliseClients {
 
 /** The handler body over given clients, for tests; `handler` passes the real ones. */
 export async function handleFinalise(event: FinaliseEvent, env: Env, clients: FinaliseClients): Promise<FinaliseResult> {
-  const dataSources = JSON.parse(requiredEnv(env, INGESTION_ENV.DATA_SOURCES)) as Record<string, string>;
-  const knowledgeBaseId = requiredEnv(env, INGESTION_ENV.KNOWLEDGE_BASE_ID);
-  const lock = new DynamoSourceLock(clients.dynamo, requiredEnv(env, INGESTION_ENV.SYSTEM_STATE_TABLE_NAME), NO_ACQUIRE_TIMES);
-  const metric = { namespace: requiredEnv(env, INGESTION_ENV.METRIC_NAMESPACE), name: requiredEnv(env, INGESTION_ENV.METRIC_NAME) };
+  const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
+  const knowledgeBaseId = required(INGESTION_ENV.KNOWLEDGE_BASE_ID, env);
+  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), NO_ACQUIRE_TIMES);
+  const metric = { namespace: required(INGESTION_ENV.METRIC_NAMESPACE, env), name: required(INGESTION_ENV.METRIC_NAME, env) };
   return retryableAsTransient(() => finalise(event, lock, clients.cloudwatch, (source) => {
     if (!Object.hasOwn(dataSources, source)) throw new InvalidEvent(`source ${JSON.stringify(source)} is not configured`);
     return bedrockHasActiveJob(clients.bedrock, knowledgeBaseId, dataSources[source] as string);

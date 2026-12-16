@@ -5,7 +5,7 @@
 // everything, an inventory drops records of missing keys, export_view, a paused listing resumes, and the parent
 // id is not in the token.
 import { createHash } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConfluenceScopeAdapter, pageToken } from '../core/confluence-scope-adapter.js';
 import { ListingUnavailable } from '../core/errors.js';
 import { plan } from '../core/plan.js';
@@ -26,6 +26,8 @@ const page = (title: string, version = 1, extra: Partial<FakePage> = {}): FakePa
 const eng = (pages: Record<string, FakePage>): Record<string, FakeSpace> => ({ [SPACE]: { id: '99', pages } });
 const target: ConfluenceCursor = { spaceId: '99' };
 
+afterEach(() => vi.unstubAllGlobals());
+
 type Intercept = (url: URL, n: number) => Response | undefined;
 
 function make(spaces: Record<string, FakeSpace>, o: { pageSize?: number; retry?: RetryPolicy; intercept?: Intercept } = {}) {
@@ -34,8 +36,9 @@ function make(spaces: Record<string, FakeSpace>, o: { pageSize?: number; retry?:
   let n = 0;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
     o.intercept?.(new URL(String(input)), ++n) ?? api.fetch(input, init)) as typeof fetch;
-  const source = new ConfluenceHttpSource({ baseUrl: BASE, email: 'e', apiToken: 't', spaces: Object.keys(spaces), retry: o.retry ?? noWaitRetry(), fetch: fetchFn });
-  return { api, source, adapter: (space = SPACE) => new ConfluenceScopeAdapter(source, space) };
+  vi.stubGlobal('fetch', fetchFn);
+  const source = new ConfluenceHttpSource({ baseUrl: BASE, email: 'e', apiToken: 't', retry: o.retry ?? noWaitRetry() });
+  return { api, source, serve: () => vi.stubGlobal('fetch', fetchFn), adapter: (space = SPACE) => new ConfluenceScopeAdapter(source, space) };
 }
 
 const stateWith = (patch: Partial<ScopeState> = {}): ScopeState => ({ ...emptyState('confluence', SPACE), cursor: target, ...patch });
@@ -474,11 +477,12 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     });
 
     it('an inventory that omits the failing page drops its record; a failed listing keeps it', async () => {
-      const { api, adapter, bucket } = await failing();
+      const { api, adapter, bucket, serve } = await failing();
       for (const run of [1, 2, 3]) await bucket.run(adapter(), SPACE, run);
       const failedListing = make(eng({ '101': page('Alpha'), '102': page('Beta') }), { intercept: (url) => (/\/pages$/.test(url.pathname) ? errorResponse(503) : undefined) });
       expect(await bucket.run(failedListing.adapter(), SPACE, 4)).toEqual({ status: 'failed', error: 'ListingUnavailable' });
       expect(bucket.state(SPACE).heldBack['101.html']).toBeDefined();
+      serve(); // the client reads the global `fetch`: point it back at the healthy fake
       delete api.spaces.ENG!.pages['101'];
       expect(await bucket.run(adapter(), SPACE, 5)).toEqual({ status: 'complete', partial: false });
       const after = bucket.state(SPACE);

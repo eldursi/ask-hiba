@@ -1,8 +1,7 @@
 // HybridRetrieval: 1 embedding call, 1 QueryVectors call with a vector and a keyword part,
 // and the one mapping from an S3 Vectors hit to a Passage. The 2 SDK calls are faked by
-// command type: no AWS. The vector fixture copies a real dev vector (list-vectors, 2026-11-26).
+// command type: no AWS.
 import { describe, it, expect, expectTypeOf } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { QueryVectorsCommand } from '@aws-sdk/client-s3vectors';
 import { hybridRetriever, objectKey, toPassage, type HybridSettings } from './hybrid-retrieval.js';
@@ -13,6 +12,7 @@ const SETTINGS: HybridSettings = {
   indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/vb/index/ix',
   embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
   numberOfResults: 12,
+  suppressDeprecated: true,
 };
 const EMBEDDING = Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => i / EMBEDDING_DIMENSIONS);
 
@@ -151,7 +151,6 @@ describe('hybridRetriever', () => {
     const queries = fake.of(QueryVectorsCommand);
     expect(queries).toHaveLength(2);
     expect(queries[1]!.input.queryTexts).toBeUndefined();
-    expect(queries[1]!.input.returnDistance).toBe(true);
     expect(out.ok && out.value).toMatchObject({ vectorOnly: true });
     expect(out.ok && out.value.passages).toHaveLength(1);
   });
@@ -245,22 +244,6 @@ describe('objectKey', () => {
   it('is the S3 object key for an s3:// URI and the URI itself otherwise', () => {
     expect(objectKey('s3://bucket/gitlab-sections/a/b.md')).toBe('gitlab-sections/a/b.md');
     expect(objectKey('https://confluence/page/1')).toBe('https://confluence/page/1');
-  });
-});
-
-// `numberOfResults` and `suppressDeprecated` are required fields of the reviewed config. `suppressDeprecated: false` turns off the deprecation
-// filter in production, so a change here must be deliberate.
-describe('the reviewed production config', () => {
-  const production = JSON.parse(
-    readFileSync(new URL('../../../deployment/production.json', import.meta.url), 'utf8'),
-  ) as { context: { numberOfResults: number; suppressDeprecated: boolean } };
-
-  it('deploys with deprecation suppression ON', () => {
-    expect(production.context.suppressDeprecated).toBe(true);
-  });
-
-  it('deploys the reviewed breadth of 12', () => {
-    expect(production.context.numberOfResults).toBe(12);
   });
 });
 

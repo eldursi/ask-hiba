@@ -21,7 +21,7 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../../contracts/runtime-const
 
 // The retrieval step of the Converse path. `vectorOnly` marks a request that ran vector-only because the
 // full-text field was not ready.
-export interface Retrieved {
+interface Retrieved {
   readonly passages: Passage[];
   readonly vectorOnly?: true;
 }
@@ -32,8 +32,8 @@ export interface HybridSettings {
   // The KB's embedding model, passed from IngestionStack so the 2 cannot differ.
   readonly embeddingModelArn: string;
   readonly numberOfResults: number;
-  // Drop pages whose metadata file says deprecated. Default on.
-  readonly suppressDeprecated?: boolean;
+  // Drop pages whose metadata file says deprecated.
+  readonly suppressDeprecated: boolean;
 }
 
 const KB_METADATA_KEY = 'AMAZON_BEDROCK_METADATA';
@@ -41,7 +41,7 @@ const QUERY_TEXT_LIMIT = 1024; // S3 Vectors: "Query text length per queryTexts 
 
 // A full-text query on a field that is not ACTIVE is a ValidationException that names the field or its
 // state. [VERIFY: needs a query while the text field builds]: the exact message. The S3 Vectors API
-// reference does not state it, and the dev logs hold no such error (read 2026-12-03). Until then the match is
+// reference does not state it, and the dev logs hold no such error. Until then the match is
 // deliberately narrow.
 const TEXT_FIELD_NOT_READY = /BUILDING|not (yet )?active|text search configuration/i;
 
@@ -53,7 +53,7 @@ export function hybridRetriever(embedder: AwsSendClient, vectors: AwsSendClient,
         indexArn: settings.indexArn,
         topK: settings.numberOfResults,
         queryVector: { float32: queryVector },
-        ...(settings.suppressDeprecated === false ? {} : { filter: { deprecated: { $ne: true } } }),
+        ...(settings.suppressDeprecated ? { filter: { deprecated: { $ne: true } } } : {}),
         returnMetadata: true,
       };
       try {
@@ -65,7 +65,7 @@ export function hybridRetriever(embedder: AwsSendClient, vectors: AwsSendClient,
         return ok(retrieved(out));
       } catch (e) {
         if (!isTextFieldNotReady(e)) throw e;
-        const out = await search(vectors, { ...base, returnDistance: true });
+        const out = await search(vectors, base);
         return ok({ ...retrieved(out), vectorOnly: true });
       }
     } catch (e) {

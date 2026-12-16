@@ -11,7 +11,7 @@ const MAX_COMMENT_CHARS = 2000;
 // would fail the write as a 502 instead of a clean 400. A real traceId is about 36 characters.
 const MAX_TRACE_ID_CHARS = 256;
 
-export interface FeedbackResponse {
+interface FeedbackResponse {
   readonly status: number;
   readonly body: { ok: true } | { error: string };
 }

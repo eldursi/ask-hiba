@@ -23,7 +23,7 @@ import { readQuerySettings } from '../contracts/query-settings.js';
 
 // The production app. Building the SDK clients makes no network call; calls happen only when a
 // request arrives.
-export interface ProductionApp {
+interface ProductionApp {
   readonly router: Router;
   readonly auditLog: AuditLog;
   readonly feedback: Feedback; // the /feedback store

@@ -1,6 +1,6 @@
 // `RagClient` behaviour: results as values, the wire-shape guards in `toRagAnswer`, abort and
 // proxy-refusal kinds.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { RagClient } from '../../src/chat/client.js';
 import { ragErrorMessage } from '../../src/chat/errors.js';
 import { errorTitle, errorTone } from '../../src/chat/types.js';

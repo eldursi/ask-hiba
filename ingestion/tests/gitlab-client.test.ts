@@ -1,6 +1,6 @@
 // The GitLab client and the cases of its HTTP layer: `GitLabHttpSource` (ingestion/sources/gitlab-client.ts) against a fake GitLab REST API and the
 // error shapes the real `fetch` raises.
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ListingUnavailable, PermanentDocumentError } from '../core/errors.js';
 import { RetryPolicy, WaitRequired } from '../core/retry.js';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
@@ -11,10 +11,11 @@ import { GitLabApi, type GitLabApiOptions, type FileContent } from './support/gi
 
 const PROJECT = 'team/repo';
 
+afterEach(() => vi.unstubAllGlobals());
+
 function sourceFor(api: GitLabApi, retry: RetryPolicy = noWaitRetry()): GitLabHttpSource {
-  return new GitLabHttpSource({
-    baseUrl: 'https://gitlab.example.com', token: 'tok', retry, fetch: api.fetch,
-  });
+  vi.stubGlobal('fetch', api.fetch);
+  return new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 'tok', retry });
 }
 
 /** The files of 1 project from a full tree walk, and the files read. */
@@ -31,7 +32,7 @@ async function listing(
 describe('TestGitLabHttpSource', () => {
   it('requires https base url', () => {
     for (const baseUrl of ['http://gitlab.example.com', 'https://user:pw@gitlab.example.com']) {
-      expect(() => new GitLabHttpSource({ baseUrl, token: 't' }), baseUrl).toThrow(/plain https URL/);
+      expect(() => new GitLabHttpSource({ baseUrl, token: 't', retry: noWaitRetry() }), baseUrl).toThrow(/plain https URL/);
     }
   });
 
@@ -41,7 +42,7 @@ describe('TestGitLabHttpSource', () => {
   });
 
   it('malformed replies leave the file unread not empty', async () => {
-    for (const reply of [{ last_commit_id: 'c1' }, ['not', 'an', 'object'], { content: 5 }]) {
+    for (const reply of [{ last_commit_id: 'c1' }, { content: 'QUJD' }, ['not', 'an', 'object'], { content: 5 }]) {
       const { listed, docs } = await listing({ 'x.md': reply });
       expect(listed, JSON.stringify(reply)).toHaveLength(1);
       expect(docs, JSON.stringify(reply)).toEqual([null]);
@@ -127,7 +128,7 @@ describe('TestGitLabClientReads', () => {
     const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'b', ref: 'main', webUrl: '', commit: 'c' };
     const api = new GitLabApi({ [PROJECT]: { 'a.md': { blobId: 'b2', raw: new Uint8Array([0x23, 0xff, 0xfe]) } } });
     await expect(sourceFor(api).readFile(file)).rejects.toMatchObject({
-      name: 'PermanentDocumentError', reason: 'not UTF-8', version: 'b2',
+      name: 'PermanentDocumentError', version: 'b2',
     });
     expect(await sourceFor(api).readFile(file).catch((e: unknown) => e)).toBeInstanceOf(PermanentDocumentError);
   });
@@ -138,9 +139,8 @@ describe('TestGitLabClientReads', () => {
       calls += 1;
       return new Response('{"content": "QU', { status: 200 });
     }) as typeof fetch;
-    const source = new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: fetchFn,
-    });
+    vi.stubGlobal('fetch', fetchFn);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
     expect(await source.readFile({ repo: PROJECT, path: 'a.md', blobId: 'b', ref: 'main', webUrl: '', commit: 'c' })).toBeNull();
     expect(calls).toBe(1); // a JSON syntax error is not transient
   });
@@ -169,7 +169,8 @@ describe('TestGitLabClientHttp', () => {
       calls += 1;
       throw new TypeError('fetch failed', { cause: new Error('unexpected redirect') });
     }) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', fetch: fetchFn });
+    vi.stubGlobal('fetch', fetchFn);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(ListingUnavailable);
     expect(calls).toBe(1);
   });
@@ -198,7 +199,8 @@ describe('TestGitLabClientHttp', () => {
       if (error) throw error;
       return inner.fetch(input, init);
     }) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: fetchFn });
+    vi.stubGlobal('fetch', fetchFn);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
     expect(await source.readFile(file)).not.toBeNull();
     expect(errors).toEqual([]);
   });
@@ -213,22 +215,22 @@ describe('TestGitLabClientHttp', () => {
   it('the remaining request header of the last answer is kept', async () => {
     const retry = noWaitRetry();
     const fetchFn = (async () => jsonResponse({ default_branch: 'main', commit: { id: 's' } }, { 'ratelimit-remaining': '41' })) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry, fetch: fetchFn });
+    vi.stubGlobal('fetch', fetchFn);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry });
     await source.head(PROJECT);
     expect(retry.rateRemaining).toBe('41');
   });
 });
 
 describe('TestGitLabClientEdges', () => {
-  const route = (answers: Record<string, unknown>): GitLabHttpSource =>
-    new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com/', token: 't', retry: noWaitRetry(),
-      fetch: (async (input: string | URL | Request) => {
-        const url = String(input);
-        const key = Object.keys(answers).find((k) => url.includes(k))!;
-        return jsonResponse(answers[key]);
-      }) as typeof fetch,
-    });
+  const route = (answers: Record<string, unknown>): GitLabHttpSource => {
+    vi.stubGlobal('fetch', (async (input: string | URL | Request) => {
+      const url = String(input);
+      const key = Object.keys(answers).find((k) => url.includes(k))!;
+      return jsonResponse(answers[key]);
+    }) as typeof fetch);
+    return new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com/', token: 't', retry: noWaitRetry() });
+  };
   const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'listed', ref: 'main', webUrl: '', commit: '' };
 
   it('a project without a default branch name falls back to main and a missing web url is empty', async () => {
@@ -244,24 +246,29 @@ describe('TestGitLabClientEdges', () => {
   it('a tree page that is not a list is unavailable and an item without a path is dropped', async () => {
     const head = { branch: 'main', sha: 's', webUrl: '' };
     await expect(route({ '/tree': { not: 'a list' } }).listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(ListingUnavailable);
-    const [files, next] = await route({ '/tree': [{ type: 'blob' }, { type: 'tree', path: 'd.md' }, { type: 'blob', path: 'k.md' }] }).listTreePage(PROJECT, head, '1');
-    expect(files).toEqual([{ repo: PROJECT, path: 'k.md', blobId: '', ref: 'main', webUrl: '', commit: 's' }]);
+    const [files, next] = await route({ '/tree': [{ type: 'blob' }, { type: 'tree', path: 'd.md' }, { type: 'blob', path: 'k.md', id: 'k1' }] }).listTreePage(PROJECT, head, '1');
+    expect(files).toEqual([{ repo: PROJECT, path: 'k.md', blobId: 'k1', ref: 'main', webUrl: '', commit: 's' }]);
     expect(next).toBe('');
   });
 
-  it('a file answer without blob id and commit uses the listed blob id and the branch, and a url without a project url', async () => {
-    const doc = await route({ '/files/': { content: Buffer.from('# T\nbody').toString('base64') } }).readFile(file);
-    expect(doc).toMatchObject({ blobId: 'listed', commitSha: 'main', url: 'main/a.md', title: 'T' });
-    const web = await route({ '/files/': { content: '' } }).readFile({ ...file, webUrl: 'https://gitlab.example.com/team/repo', commit: 'c' });
+  it('a tree item without a blob id is unavailable, not a file with an empty id', async () => {
+    const head = { branch: 'main', sha: 's', webUrl: '' };
+    await expect(route({ '/tree': [{ type: 'blob', path: 'k.md' }] }).listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(ListingUnavailable);
+  });
+
+  it('a file answer without a blob id uses the listed blob id, and a url without a project url', async () => {
+    const doc = await route({ '/files/': { last_commit_id: 'c9', content: Buffer.from('# T\nbody').toString('base64') } }).readFile(file);
+    expect(doc).toMatchObject({ blobId: 'listed', commitSha: 'c9', url: 'main/a.md', title: 'T' });
+    const web = await route({ '/files/': { last_commit_id: 'c9', content: '' } }).readFile({ ...file, webUrl: 'https://gitlab.example.com/team/repo', commit: 'c' });
     expect(web).toMatchObject({ content: '', url: 'https://gitlab.example.com/team/repo/-/blob/main/a.md', title: 'a.md' });
   });
 
   it('a body of any size is read; only a body that is not UTF-8 is permanent', async () => {
     const big = Buffer.alloc(2 * 1024 * 1024, 0x61);
-    const doc = await route({ '/files/': { content: big.toString('base64') } }).readFile(file);
+    const doc = await route({ '/files/': { last_commit_id: 'c9', content: big.toString('base64') } }).readFile(file);
     expect(doc!.content).toHaveLength(2 * 1024 * 1024);
     const bad = Buffer.from([0x61, 0xff]).toString('base64');
-    await expect(route({ '/files/': { content: bad } }).readFile(file)).rejects.toMatchObject({ reason: 'not UTF-8', version: 'listed' });
+    await expect(route({ '/files/': { last_commit_id: 'c9', content: bad } }).readFile(file)).rejects.toMatchObject({ name: 'PermanentDocumentError', version: 'listed' });
   });
 
   it('commitDate reads committed_date of 1 commit, null when it fails, and passes a wait through (D-282)', async () => {
@@ -275,8 +282,9 @@ describe('TestGitLabClientEdges', () => {
     const noDate = route({ '/commits/': { id: 'c3' } });
     expect(await noDate.commitDate(PROJECT, 'c3')).toBeNull();
     const retryAfter = (async () => new Response('x', { status: 429, headers: { 'retry-after': '9' } })) as typeof fetch;
+    vi.stubGlobal('fetch', retryAfter);
     const waiting = new GitLabHttpSource({
-      baseUrl: 'https://gitlab.example.com', token: 't', fetch: retryAfter,
+      baseUrl: 'https://gitlab.example.com', token: 't',
       retry: new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 }),
     });
     await expect(waiting.commitDate(PROJECT, 'c4')).rejects.toBeInstanceOf(WaitRequired);
@@ -286,7 +294,8 @@ describe('TestGitLabClientEdges', () => {
     const api = new GitLabApi({ [PROJECT]: {} }, { failing: { [PROJECT]: 429 } });
     const waiting = (): RetryPolicy => new RetryPolicy({ sleep: async () => undefined, sleepBudget: () => 0 });
     const retryAfter = (async () => new Response('x', { status: 429, headers: { 'retry-after': '9' } })) as typeof fetch;
-    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: waiting(), fetch: retryAfter });
+    vi.stubGlobal('fetch', retryAfter);
+    const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: waiting() });
     const head = { branch: 'main', sha: 's', webUrl: '' };
     await expect(source.head(PROJECT)).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBeInstanceOf(WaitRequired);

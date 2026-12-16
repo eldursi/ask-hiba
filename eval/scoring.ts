@@ -18,7 +18,7 @@ import { citesSource } from './live-runner.mjs';
 /** In the fault test every wrong answer scored 0.75 or lower and every correct answer 1.0. */
 export const FAITHFULNESS_FAILS_AT = 0.75;
 
-export interface ScoredCase {
+interface ScoredCase {
   readonly id: string;
   readonly category: string;
   readonly query?: string;
@@ -36,12 +36,12 @@ export interface CaseResult {
 }
 
 /** What /query returned for one case. */
-export interface Observation {
+interface Observation {
   readonly citedUris: readonly string[];
   readonly refused: boolean | null;
 }
 
-export interface CategoryReport {
+interface CategoryReport {
   readonly passed: number;
   readonly total: number;
   /** unrounded; the CLI rounds for printing */
@@ -54,9 +54,9 @@ export interface CategoryReport {
   readonly relevance: number | null;
 }
 
-export type PassMarks = Readonly<Record<string, unknown>>;
+type PassMarks = Readonly<Record<string, unknown>>;
 
-export interface Report {
+interface Report {
   readonly categories: Record<string, CategoryReport>;
   readonly passed: boolean;
   readonly results: CaseResult[];

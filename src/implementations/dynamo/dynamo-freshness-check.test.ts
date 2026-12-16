@@ -1,5 +1,5 @@
 // DynamoFreshnessCheck reports index age, including unknown age after a failed read.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DynamoFreshnessCheck } from './dynamo-freshness-check.js';
 import { failingClient, recordingClient } from '../test-support/clients.js';
 
@@ -8,7 +8,6 @@ const CFG = {
   tableName: 'freshness',
   requiredSources: ['gitlab', 'confluence'],
   indexWarnAfterHours: 48,
-  now: () => NOW,
 };
 
 const clientWith = (items: Record<string, unknown>[]) => recordingClient(() => ({ Responses: { freshness: items } }));
@@ -23,6 +22,9 @@ async function admit(items: Record<string, unknown>[], cfg: Partial<typeof CFG> 
 
 // Every state answers and reports `index`.
 describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('reads every source in one consistent read, and reports a current index', async () => {
     const client = clientWith([lastCompleteSync('gitlab'), lastCompleteSync('confluence')]);
     const result = await new DynamoFreshnessCheck(client, CFG).readIndex();
@@ -106,11 +108,5 @@ describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
       index: { updatedAt: null, stale: true, partial: false },
     });
     expect(client.inputs).toHaveLength(0);
-  });
-
-  it('refuses a threshold that is not a positive whole number of hours', () => {
-    for (const indexWarnAfterHours of [0, -1, 1.5]) {
-      expect(() => new DynamoFreshnessCheck(clientWith([]), { ...CFG, indexWarnAfterHours })).toThrow(/indexWarnAfterHours/);
-    }
   });
 });

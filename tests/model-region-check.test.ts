@@ -17,11 +17,11 @@ const EU_PROFILE = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:inference-profile/eu.an
 const APP_PROFILE = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/a1b2c3d4e5f6`;
 const fm = (region: string, id = 'anthropic.claude-haiku-4-5-20251001-v1:0') => `arn:aws:bedrock:${region}::foundation-model/${id}`;
 
-function fakeResolver(profiles: Record<string, { type: string; regions: string[] }>): InferenceProfileResolver {
+function fakeResolver(profiles: Record<string, { regions: string[] }>): InferenceProfileResolver {
   return (arn) => {
     const p = profiles[arn];
     if (!p) throw new Error(`fake resolver: unknown ${arn}`);
-    return { type: p.type, modelArns: p.regions.map((r) => fm(r)) };
+    return { modelArns: p.regions.map((r) => fm(r)) };
   };
 }
 
@@ -33,34 +33,34 @@ describe('model Region check at deploy', () => {
   });
 
   it.each(['eu-west-2', 'eu-central-2'])('refuses %s by default: London and Zurich are not EU', (region) => {
-    const resolver = fakeResolver({ [APP_PROFILE]: { type: 'APPLICATION', regions: ['eu-west-1', region] } });
+    const resolver = fakeResolver({ [APP_PROFILE]: { regions: ['eu-west-1', region] } });
     expect(() => checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)).toThrow(new RegExp(region));
   });
 
   it('passes a profile whose destinations are all allowed, and reports them', () => {
-    const resolver = fakeResolver({ [EU_PROFILE]: { type: 'SYSTEM_DEFINED', regions: ['eu-west-1', 'eu-central-1', 'eu-west-3', 'eu-north-1'] } });
+    const resolver = fakeResolver({ [EU_PROFILE]: { regions: ['eu-west-1', 'eu-central-1', 'eu-west-3', 'eu-north-1'] } });
     expect(checkModelRegion([{ name: 'modelArn', arn: EU_PROFILE }], resolver)).toEqual([
       { name: 'modelArn', arn: EU_PROFILE, destinations: ['eu-central-1', 'eu-north-1', 'eu-west-1', 'eu-west-3'] },
     ]);
   });
 
   it('refuses a profile with any destination outside the allowed regions', () => {
-    const resolver = fakeResolver({ [EU_PROFILE]: { type: 'SYSTEM_DEFINED', regions: ['eu-west-1', 'us-east-1'] } });
+    const resolver = fakeResolver({ [EU_PROFILE]: { regions: ['eu-west-1', 'us-east-1'] } });
     expect(() => checkModelRegion([{ name: 'modelArn', arn: EU_PROFILE }], resolver)).toThrow(/modelArn.*us-east-1/);
   });
 
   it('refuses an application profile whose destinations include a non-allowed region', () => {
-    const resolver = fakeResolver({ [APP_PROFILE]: { type: 'APPLICATION', regions: ['eu-west-1', 'il-central-1'] } });
+    const resolver = fakeResolver({ [APP_PROFILE]: { regions: ['eu-west-1', 'il-central-1'] } });
     expect(() => checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)).toThrow(/il-central-1/);
   });
 
   it('passes an application profile whose destinations are all allowed', () => {
-    const resolver = fakeResolver({ [APP_PROFILE]: { type: 'APPLICATION', regions: ['eu-west-1', 'eu-central-1'] } });
+    const resolver = fakeResolver({ [APP_PROFILE]: { regions: ['eu-west-1', 'eu-central-1'] } });
     expect(checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)[0].destinations).toEqual(['eu-central-1', 'eu-west-1']);
   });
 
   it('refuses a profile that resolves to no models, since nothing was proven', () => {
-    const resolver: InferenceProfileResolver = () => ({ type: 'APPLICATION', modelArns: [] });
+    const resolver: InferenceProfileResolver = () => ({ modelArns: [] });
     expect(() => checkModelRegion([{ name: 'modelArn', arn: APP_PROFILE }], resolver)).toThrow(/no destination/);
   });
 
@@ -102,7 +102,7 @@ describe('model Region check at deploy', () => {
   });
 
   it('names every refused model at once', () => {
-    const resolver = fakeResolver({ [EU_PROFILE]: { type: 'SYSTEM_DEFINED', regions: ['us-east-1'] } });
+    const resolver = fakeResolver({ [EU_PROFILE]: { regions: ['us-east-1'] } });
     expect(() => checkModelRegion([
       { name: 'modelArn', arn: EU_PROFILE },
       { name: 'nonAnswerCheckModelArn', arn: fm('eu-north-1') },
@@ -111,9 +111,9 @@ describe('model Region check at deploy', () => {
 });
 
 describe('GetInferenceProfile response parsing (the production resolver contract)', () => {
-  it('reads type and models[].modelArn', () => {
+  it('reads models[].modelArn', () => {
     const json = JSON.stringify({ inferenceProfileArn: APP_PROFILE, type: 'APPLICATION', models: [{ modelArn: fm('eu-west-1') }, { modelArn: fm('eu-central-1') }] });
-    expect(parseGetInferenceProfile(json)).toEqual({ type: 'APPLICATION', modelArns: [fm('eu-west-1'), fm('eu-central-1')] });
+    expect(parseGetInferenceProfile(json)).toEqual({ modelArns: [fm('eu-west-1'), fm('eu-central-1')] });
   });
 
   it('refuses a response without a models list', () => {

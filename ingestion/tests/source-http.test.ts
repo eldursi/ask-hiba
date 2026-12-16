@@ -1,5 +1,5 @@
 // `validatedHttpsBase`, `getJson`, `quote` and `urlencode` (ingestion/sources/http.ts), the twin of http.py.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../core/retry.js';
 import { getJson, InvalidSettingError, quote, urlencode, validatedHttpsBase } from '../sources/http.js';
 import { fakeFetch, jsonResponse, noWaitRetry } from './support/fake-http.js';
@@ -32,10 +32,13 @@ describe('TestQuoting', () => {
 });
 
 describe('TestGetJson', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('returns the body and headers and keeps the rate limit header', async () => {
     const api = fakeFetch(() => jsonResponse({ a: 1 }, { 'x-ratelimit-remaining': '7', 'X-Next-Page': '2' }));
+    vi.stubGlobal('fetch', api.fetch);
     const retry = noWaitRetry();
-    const reply = await getJson('https://h/x', { K: 'v' }, retry, api.fetch);
+    const reply = await getJson('https://h/x', { K: 'v' }, retry);
     expect(reply.body).toEqual({ a: 1 });
     expect(reply.headers.get('x-next-page')).toBe('2');
     expect(retry.rateRemaining).toBe('7');
@@ -45,23 +48,27 @@ describe('TestGetJson', () => {
   it('an answer without the header clears the rate limit value', async () => {
     const retry = noWaitRetry();
     retry.rateRemaining = '5';
-    await getJson('https://h/x', {}, retry, fakeFetch(() => jsonResponse({})).fetch);
+    vi.stubGlobal('fetch', fakeFetch(() => jsonResponse({})).fetch);
+    await getJson('https://h/x', {}, retry);
     expect(retry.rateRemaining).toBeNull();
   });
 
   it('an error status throws HttpError with the headers after the retries', async () => {
     const api = fakeFetch(() => new Response('no', { status: 404, headers: { 'retry-after': '3' } }));
-    await expect(getJson('https://h/x', {}, noWaitRetry(), api.fetch)).rejects.toMatchObject({ name: 'HttpError', status: 404, url: 'https://h/x' });
+    vi.stubGlobal('fetch', api.fetch);
+    await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toMatchObject({ name: 'HttpError', status: 404, url: 'https://h/x' });
     expect(api.urls).toHaveLength(1);
     const down = fakeFetch(() => new Response('no', { status: 502 }));
-    await expect(getJson('https://h/x', {}, noWaitRetry(), down.fetch)).rejects.toBeInstanceOf(HttpError);
+    vi.stubGlobal('fetch', down.fetch);
+    await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toBeInstanceOf(HttpError);
     expect(down.urls).toHaveLength(4);
   });
 
   it('an answer that is not utf-8 or not json fails and is not retried', async () => {
     for (const body of [new Uint8Array([0x7b, 0xff, 0x7d]), 'not json']) {
       const api = fakeFetch(() => new Response(body, { status: 200 }));
-      await expect(getJson('https://h/x', {}, noWaitRetry(), api.fetch)).rejects.toThrow();
+      vi.stubGlobal('fetch', api.fetch);
+      await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toThrow();
       expect(api.urls).toHaveLength(1);
     }
   });

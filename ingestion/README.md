@@ -58,9 +58,9 @@ pnpm exec vitest run ingestion
 | `SYSTEM_STATE_TABLE_NAME` | Both | Required | The SystemStateTable, which holds the source lock. |
 | `REQUESTS_PER_MINUTE` | Both | Required | The request rate to the source. Each worker paces its requests at `REQUESTS_PER_MINUTE` / `CONCURRENCY`. |
 | `CONCURRENCY` | Both | `1` | The import concurrency setting of the source. |
-| `AWS_REGION` | Both | `eu-west-1` | The Region of the AWS clients (AGENTS.md rule 1). |
+| `AWS_REGION` | Both | Set by Lambda | The Region of the AWS clients. Lambda sets it; the stack runs in eu-west-1 (AGENTS.md rule 1). |
 | `GITLAB_TOKEN_SECRET_ARN` | GitLab | Required | The Secrets Manager secret that holds the GitLab token. |
-| `GITLAB_BASE_URL` | GitLab | `https://gitlab.com` | The GitLab base URL, HTTPS only. |
+| `GITLAB_BASE_URL` | GitLab | Required | The GitLab base URL, HTTPS only. |
 | `CONFLUENCE_BASE_URL` | Confluence | Required | The Confluence base URL, HTTPS only. |
 | `CONFLUENCE_SECRET_ARN` | Confluence | Required | The Secrets Manager secret that holds the Confluence credentials. |
 

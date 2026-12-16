@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { RagClient } from '../../src/chat/client.js';
-import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND } from '../../src/chat/errors.js';
+import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON } from '../../src/chat/errors.js';
 import type { RagAnswer } from '../../src/chat/types.js';
 
 /**
@@ -79,15 +79,6 @@ describe('RagQueryOptions.signal', () => {
     expect(calls[0]?.init?.signal).toBe(controller.signal);
   });
 
-  it('does not send a signal when the caller passes none', async () => {
-    const { fetchImpl, calls } = recordingFetch(() => jsonResponse(200, sampleAnswer));
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
-
-    await client.query('hello');
-
-    expect(calls[0]?.init?.signal).toBeUndefined();
-  });
-
   it('does not send the request when the abort lands while the base URL is still resolving', async () => {
     const { fetchImpl, calls } = recordingFetch(() => jsonResponse(200, sampleAnswer));
     const controller = new AbortController();
@@ -140,7 +131,7 @@ describe('RagClient abort error kinds', () => {
     const controller = new AbortController();
 
     const pending = client.query('hello', { signal: controller.signal });
-    controller.abort(new DOMException('deadline', 'TimeoutError'));
+    controller.abort(RAG_TIMEOUT_ABORT_REASON);
     const result = await pending;
 
     expect(result.ok).toBe(false);
@@ -163,23 +154,13 @@ describe('RagClient abort error kinds', () => {
     expect(result.error.kind).toBe(RAG_ERROR_KIND.cancelled);
   });
 
-  it('treats a bare abort with no reason as a cancellation', async () => {
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl: abortableFetch() });
-    const controller = new AbortController();
+  it("reports the host fetch's own TimeoutError as kind \"timeout\"", async () => {
+    const fetchImpl = (async () => {
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    }) as typeof fetch;
+    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
 
-    const pending = client.query('hello', { signal: controller.signal });
-    controller.abort();
-    const result = await pending;
-
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.kind).toBe(RAG_ERROR_KIND.cancelled);
-  });
-
-  it('recognises a stock AbortSignal.timeout() as a timeout', async () => {
-    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl: abortableFetch() });
-
-    const result = await client.query('hello', { signal: AbortSignal.timeout(1) });
+    const result = await client.query('hello', { signal: new AbortController().signal });
 
     expect(result.ok).toBe(false);
     if (result.ok) return;

@@ -113,14 +113,13 @@ describe('agentcoreJudge', () => {
       expect(c.evaluationInput.sessionSpans).toHaveLength(3);
     }
   });
-  it('returns the scores, labels and the faithfulness reason', async () => {
+  it('returns the scores and labels', async () => {
     const { client } = fakeClient({ scores: { 'Builtin.Faithfulness': [0.75, 'Generally Yes'], 'Builtin.Refusal': [1, 'Yes'] } });
     expect(await agentcoreJudge(client)(CASE, OBS)).toEqual({
       faithfulness: 0.75,
       correctness: 1,
       relevance: 0.5,
       refusal: 'Yes',
-      reason: 'Builtin.Faithfulness explained',
     });
   });
   it('correctness gets the expected answer with the spans session and trace ids', async () => {
@@ -154,16 +153,6 @@ describe('agentcoreJudge', () => {
     expect(new Set(sessions.slice(0, 4)).size).toBe(1);
     expect(new Set(sessions.slice(4)).size).toBe(1);
     expect(sessions[0]).not.toBe(sessions[4]);
-  });
-  it('sends an EvaluateCommand', async () => {
-    let seen: unknown;
-    await agentcoreJudge({
-      async send(c) {
-        seen ??= c;
-        return { evaluationResults: [{ value: 1, label: 'x' }] };
-      },
-    })(CASE, OBS);
-    expect(seen).toBeInstanceOf(EvaluateCommand);
   });
   it('a client error is a judge error', async () => {
     await expect(agentcoreJudge(fakeClient({ error: new Error('AccessDenied') }).client)(CASE, OBS)).rejects.toBeInstanceOf(JudgeError);

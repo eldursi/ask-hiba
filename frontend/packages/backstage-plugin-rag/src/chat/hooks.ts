@@ -1,30 +1,29 @@
 /** React hooks on top of `RagClient`: request state, the conversation thread and feedback. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { RagClient, RagQueryOptions } from './client.js';
+import type { RagClient } from './client.js';
 import { RAG_CANCEL_ABORT_REASON, RAG_QUERY_TIMEOUT_MS, RAG_TIMEOUT_ABORT_REASON } from './errors.js';
 import { NEW_CONVERSATION, addTurn, type RagConversation } from './conversation.js';
 import type { RagFeedbackInput, RagResult } from './types.js';
 
 /** What `useRagQuery` returns. */
-export interface UseRagQueryResult {
+interface UseRagQueryResult {
   /**
    * Asks one question. Resolves to the result it stored, or null when the result was dropped (a
    * newer question overtook it, or the tree unmounted).
    */
-  ask: (text: string, opts?: RagQueryOptions) => Promise<RagResult | null>;
+  ask: (text: string, sessionId?: string) => Promise<RagResult | null>;
   /** Stops the in-flight request, if any. The result comes back as `kind: 'cancelled'`. */
   cancel: () => void;
   loading: boolean;
-  result: RagResult | null;
 }
 
 /**
- * Drives a single `RagClient.query()` call and tracks its loading/result state.
+ * Drives a single `RagClient.query()` call and tracks its loading state.
  *
  * This hook is the only loading-state owner for `<RagChat>`, so the
  * three things that can go wrong with an in-flight request are handled once, here:
  *
- * 1. **It never comes back.** Every call carries a `timeoutMs` deadline, after which the request
+ * 1. **It never comes back.** Every call carries the `RAG_QUERY_TIMEOUT_MS` deadline, after which the request
  *    is aborted and reported as `kind: 'timeout'`, so a wedged backend cannot leave the UI
  *    in the loading state.
  * 2. **The tree unmounts while it is in flight.** The request is aborted on unmount, so the
@@ -33,12 +32,8 @@ export interface UseRagQueryResult {
  *    `loading === false` (`setLoading(true)` has not flushed yet), so the component-level guard
  *    cannot stop the second. A monotonic request id decides which response is allowed to land.
  */
-export function useRagQuery(
-  client: RagClient,
-  timeoutMs: number = RAG_QUERY_TIMEOUT_MS
-): UseRagQueryResult {
+export function useRagQuery(client: RagClient): UseRagQueryResult {
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<RagResult | null>(null);
 
   /** Monotonic: only the response whose id is still the latest may write state. */
   const latestRequestId = useRef(0);
@@ -58,7 +53,7 @@ export function useRagQuery(
   }, []);
 
   const ask = useCallback(
-    async (text: string, opts?: RagQueryOptions) => {
+    async (text: string, sessionId?: string) => {
       const requestId = latestRequestId.current + 1;
       latestRequestId.current = requestId;
 
@@ -72,16 +67,15 @@ export function useRagQuery(
       // Not `AbortSignal.any([controller.signal, AbortSignal.timeout(ms)])`: a composed signal does
       // not say which input fired, so a timeout and a Stop could not get different copy. It also
       // needs Safari 17.4+, and the Backstage host's browser floor is not ours to choose.
-      const timer = setTimeout(() => controller.abort(RAG_TIMEOUT_ABORT_REASON), timeoutMs);
+      const timer = setTimeout(() => controller.abort(RAG_TIMEOUT_ABORT_REASON), RAG_QUERY_TIMEOUT_MS);
 
       setLoading(true);
       try {
-        const next = await client.query(text, { ...opts, signal: controller.signal });
+        const next = await client.query(text, { sessionId, signal: controller.signal });
         // Drop the response if the tree is gone or a newer ask() has overtaken this one. The id
         // check matters even though the superseded request was aborted above: a host `fetchImpl`
         // need not honour abort, and then a stale answer would land on a fresh one.
         if (requestId !== latestRequestId.current) return null;
-        setResult(next);
         return next;
       } finally {
         clearTimeout(timer);
@@ -91,14 +85,14 @@ export function useRagQuery(
         if (requestId === latestRequestId.current) setLoading(false);
       }
     },
-    [client, timeoutMs]
+    [client]
   );
 
-  return { ask, cancel, loading, result };
+  return { ask, cancel, loading };
 }
 
 /** What `useRagConversation` returns. */
-export interface UseRagConversationResult {
+interface UseRagConversationResult {
   /**
    * Asks a question in this conversation: it sends back the session the last answer ended in.
    * Resolves to the result added to the thread, or null when it was dropped (overtaken or reset).
@@ -120,11 +114,8 @@ export interface UseRagConversationResult {
  * A reset bumps a generation counter, so an answer still in flight when the reader starts a new
  * conversation is dropped instead of landing in the new, empty thread.
  */
-export function useRagConversation(
-  client: RagClient,
-  timeoutMs: number = RAG_QUERY_TIMEOUT_MS
-): UseRagConversationResult {
-  const { ask: askOnce, cancel, loading } = useRagQuery(client, timeoutMs);
+export function useRagConversation(client: RagClient): UseRagConversationResult {
+  const { ask: askOnce, cancel, loading } = useRagQuery(client);
   const [conversation, setConversation] = useState<RagConversation>(NEW_CONVERSATION);
   /** The latest conversation, read at ask time: a quick second question still sees the newest session. */
   const latest = useRef<RagConversation>(NEW_CONVERSATION);
@@ -134,7 +125,7 @@ export function useRagConversation(
     async (text: string) => {
       const started = generation.current;
       const { sessionId } = latest.current;
-      const next = await askOnce(text, sessionId ? { sessionId } : undefined);
+      const next = await askOnce(text, sessionId);
       if (!next || started !== generation.current) return null;
       latest.current = addTurn(latest.current, text, next);
       setConversation(latest.current);
@@ -154,10 +145,10 @@ export function useRagConversation(
 }
 
 /** Where a feedback post is: not sent, in flight, sent or failed. */
-export type UseRagFeedbackState = 'idle' | 'sending' | 'sent' | 'error';
+type UseRagFeedbackState = 'idle' | 'sending' | 'sent' | 'error';
 
 /** What `useRagFeedback` returns: `submit` posts 1 feedback, `state` says where it is. */
-export interface UseRagFeedbackResult {
+interface UseRagFeedbackResult {
   submit: (input: RagFeedbackInput) => Promise<void>;
   state: UseRagFeedbackState;
 }

@@ -60,7 +60,7 @@ class Crashing implements CorpusPort {
     if (++this.puts >= this.afterPuts) throw new Error('Lambda stopped (test crash)');
     return etag;
   }
-  async delete(key: string, condition?: { ifMatch: string }) {
+  async delete(key: string, condition: { ifMatch: string }) {
     await this.inner.delete(key, condition);
     if (++this.deletes >= this.afterDeletes) throw new Error('Lambda stopped (test crash)');
   }

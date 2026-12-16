@@ -44,7 +44,7 @@ export function ragChatThemeVars(theme: Theme): Record<`--rag-chat-${string}`, s
  */
 export function ThemedRagChat({
   onNewConversationChange,
-}: Pick<RagChatProps, 'onNewConversationChange'> = {}): React.JSX.Element {
+}: Pick<RagChatProps, 'onNewConversationChange'>): React.JSX.Element {
   const theme = useTheme<Theme>();
   const client = useRagClient();
   const style = useMemo(() => ragChatThemeVars(theme) as CSSProperties, [theme]);

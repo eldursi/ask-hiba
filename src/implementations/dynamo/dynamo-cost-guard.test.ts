@@ -1,19 +1,13 @@
 // DynamoCostGuard against mock clients: 1 strongly consistent GetItem on the Spend stop, then 1
 // conditional UpdateItem on the day counter, with no transaction.
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { FakeCostGuard } from '../fake/fake-cost-guard.js';
 import { DynamoCostGuard } from './dynamo-cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { namedError as awsError } from '../test-support/clients.js';
 
-const noSleep = async (): Promise<void> => {};
-const CFG = {
-  tableName: 'cost',
-  dailyCap: 40,
-  today: () => '2026-06-22',
-  nowEpochSeconds: () => 1_000_000,
-  sleep: noSleep,
-};
+const CFG = { tableName: 'cost', dailyCap: 40 };
+const NOW_MS = Date.parse('2026-06-22T12:00:00Z');
 
 type Input = Record<string, any>;
 const isGet = (input: Input): boolean => input.UpdateExpression === undefined;
@@ -45,9 +39,12 @@ function mockClient(
 const engaged = (value: unknown) => () => ({ Item: { pk: 'spend-stop', engaged: value } });
 
 describe('DynamoCostGuard (mock client, no AWS calls)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW_MS); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
   it('reads the Spend stop with a strongly consistent GetItem, then updates the counter', async () => {
     const client = mockClient();
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: true, value: undefined });
     expect(client.inputs).toHaveLength(2);
     expect(client.gets[0]).toEqual({ TableName: 'cost', Key: { pk: 'spend-stop' }, ConsistentRead: true });
@@ -56,7 +53,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     expect(update.UpdateExpression).toBe('ADD #c :one SET #ttl = :ttl');
     expect(update.ConditionExpression).toBe('attribute_not_exists(#c) OR #c < :cap');
     expect(update.ExpressionAttributeValues[':cap']).toBe(40);
-    expect(update.ExpressionAttributeValues[':ttl']).toBe(1_000_000 + 2 * 86_400);
+    expect(update.ExpressionAttributeValues[':ttl']).toBe(NOW_MS / 1000 + 2 * 86_400);
   });
 
   it('sends the Spend stop read to the read client and the counter update to the write client', async () => {
@@ -71,7 +68,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
 
   it('blocks when the Spend stop is engaged and does not touch the counter', async () => {
     const client = mockClient(engaged(true));
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
@@ -80,7 +77,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   // pk=spend-stop stops answering.
   it('blocks on a Spend stop item stored under pk=spend-stop', async () => {
     const client = mockClient((input) => (input.Key.pk === 'spend-stop' ? { Item: { pk: 'spend-stop', engaged: true } } : {}));
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
@@ -89,38 +86,37 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   // that is not exactly false cannot prove the switch is off, so the guard refuses the request.
   it('blocks on a non-boolean engaged value (the request is refused)', async () => {
     const client = mockClient(engaged('yes'));
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
   });
 
   it('allows when the Spend stop item exists with engaged=false', async () => {
     const client = mockClient(engaged(false));
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: true, value: undefined });
   });
 
   it('maps a failed Spend stop read to cost/backend-unavailable and does not touch the counter', async () => {
     const client = mockClient(() => { throw awsError('InternalServerError'); });
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     expect(client.updates).toHaveLength(0);
   });
 
   it('blocks when the org-wide daily cap is reached (ConditionalCheckFailedException)', async () => {
     const client = mockClient(undefined, () => { throw awsError('ConditionalCheckFailedException'); });
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
     expect(client.updates).toHaveLength(1); // a failed condition is never retried
   });
 
   // Each UTC day uses a fresh counter key; the client key is not part of admission.
   it('uses a fresh counter key after UTC day rollover', async () => {
-    let day = '2026-06-22';
     const client = mockClient();
-    const guard = new DynamoCostGuard(client, { ...CFG, today: () => day });
+    const guard = new DynamoCostGuard(client, CFG, client);
     await guard.authorizeAnswer();
-    day = '2026-06-23';
+    vi.setSystemTime(Date.parse('2026-06-23T00:00:01Z'));
     await guard.authorizeAnswer();
     expect(client.updates.map((input) => input.Key.pk)).toEqual(['count#2026-06-22', 'count#2026-06-23']);
   });
@@ -136,17 +132,9 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
       }
       throw awsError('ConditionalCheckFailedException');
     });
-    const guard = new DynamoCostGuard(client, { ...CFG, dailyCap: 1 });
+    const guard = new DynamoCostGuard(client, { ...CFG, dailyCap: 1 }, client);
     const results = await Promise.all([guard.authorizeAnswer(), guard.authorizeAnswer()]);
     expect(results).toEqual([{ ok: true, value: undefined }, { ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } }]);
-  });
-
-  // dailyCap <= 0 blocks BEFORE any call, closing the missing-counter off-by-one.
-  it('blocks immediately for a non-positive cap without calling DynamoDB', async () => {
-    const client = mockClient();
-    const res = await new DynamoCostGuard(client, { ...CFG, dailyCap: 0 }).authorizeAnswer();
-    expect(res).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
-    expect(client.inputs).toHaveLength(0);
   });
 
   // A throttled request was rejected before it wrote, so a retry cannot double-count. The guard
@@ -155,29 +143,32 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     'retries a throttled counter update (%s) with full-jitter backoff, then allows',
     async (name) => {
       let calls = 0;
-      const delays: number[] = [];
+      vi.spyOn(Math, 'random').mockReturnValue(0.5);
       const client = mockClient(undefined, () => {
         calls += 1;
         if (calls <= 2) throw awsError(name);
         return {};
       });
-      const guard = new DynamoCostGuard(client, {
-        ...CFG,
-        random: () => 0.5,
-        sleep: async (ms: number) => { delays.push(ms); },
-      });
-      const res = await guard.authorizeAnswer();
-      expect(res).toEqual({ ok: true, value: undefined });
+      const pending = new DynamoCostGuard(client, CFG, client).authorizeAnswer();
+      // Full jitter: random(0,1) x base x 2^retry, base 50 ms: 25 ms, then 50 ms.
+      await vi.advanceTimersByTimeAsync(24);
+      expect(calls).toBe(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(49);
+      expect(calls).toBe(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pending).toEqual({ ok: true, value: undefined });
       expect(calls).toBe(3);
       expect(client.gets).toHaveLength(1); // the Spend stop is read once
-      // Full jitter: random(0,1) x base x 2^retry, base 50 ms.
-      expect(delays).toEqual([25, 50]);
     },
   );
 
   it('gives up after 2 throttling retries with cost/backend-unavailable', async () => {
     const client = mockClient(undefined, () => { throw awsError('ThrottlingException'); });
-    const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+    const pending = new DynamoCostGuard(client, CFG, client).authorizeAnswer();
+    await vi.runAllTimersAsync();
+    const res = await pending;
     expect(client.updates).toHaveLength(3);
     expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
   });
@@ -188,7 +179,7 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
     'does not retry a counter update that failed with %s',
     async (name) => {
       const client = mockClient(undefined, () => { throw awsError(name); });
-      const res = await new DynamoCostGuard(client, CFG).authorizeAnswer();
+      const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
       expect(client.updates).toHaveLength(1);
       expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     },

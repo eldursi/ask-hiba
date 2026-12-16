@@ -20,7 +20,7 @@ export const ragPlugin = createBackendPlugin({
         logger: coreServices.logger,
       },
       async init({ httpRouter, httpAuth, userInfo, config, logger }) {
-        httpRouter.use(await createRouter({ httpAuth, userInfo, logger, config }));
+        httpRouter.use(createRouter({ httpAuth, userInfo, logger, config }));
       },
     });
   },

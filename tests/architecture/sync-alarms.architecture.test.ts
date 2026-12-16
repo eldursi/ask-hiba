@@ -9,7 +9,7 @@ import { TIME_MARGIN_MS } from '../../ingestion/core/scope-worker.js';
 import { definitions, type AslDefinition } from '../support/asl-simulator.js';
 import { synthIngestion } from '../support/synth.js';
 
-// Both importers configured => both machines exist, each with 2 sources.
+// Both sources configured: both machines exist and serve both sources.
 const t = synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
 
 interface AlarmProps {
@@ -114,12 +114,13 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     const rolePolicies = Object.values(t.findResources('AWS::IAM::Policy'))
       .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId));
     expect(JSON.stringify(rolePolicies)).toContain('sqs:SendMessage');
-    const dlqAlarm = alarms().find((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateNumberOfMessagesVisible');
+    const dlqAlarm = alarms().find((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateNumberOfMessagesVisible'
+      && JSON.stringify(a.Dimensions).includes('"ImportSourceScheduleDlq'));
     expect(dlqAlarm, 'schedule DLQ must be alarmed').toBeDefined();
     expect(dlqAlarm?.AlarmActions && dlqAlarm.AlarmActions.length > 0).toBe(true);
   });
 
-  // 5. A held-back document (not UTF-8, over 1 MB) succeeds the run, so no failure metric moves.
+  // 5. A held-back document (for example, not UTF-8, or a metadata file over budget) succeeds the run, so no failure metric moves.
   it('alarms every held-back document through a metric filter on each importer log group', () => {
     expectLogEventAlarms(EXCLUDED_DOCUMENT_LOG_EVENT);
   });

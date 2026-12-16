@@ -99,27 +99,6 @@ describe('StateStore key and listStateFiles', () => {
   });
 });
 
-describe('StateStore.delete', () => {
-  it('deletes with the current ETag and refuses a stale one with StateConflict', async () => {
-    const { s3, store } = fresh();
-    const first = await store.write('gitlab', 'a/b', 'one', null);
-    const current = await store.write('gitlab', 'a/b', 'two', first);
-    await store.write('gitlab', 'c', 'other', null);
-    await expect(store.delete('gitlab', 'a/b', first)).rejects.toBeInstanceOf(StateConflict);
-    await store.delete('gitlab', 'a/b', current);
-    expect(await store.read('gitlab', 'a/b')).toEqual({ body: null });
-    expect((await store.read('gitlab', 'c')).body).toBe('other');
-    expect(s3.deletes.map((d) => d.IfMatch)).toEqual([first, current]);
-  });
-
-  it('a conditional delete of a missing file is StateConflict, and another error passes through', async () => {
-    await expect(fresh().store.delete('gitlab', 'p', '"e"')).rejects.toBeInstanceOf(StateConflict);
-    const { s3, store } = fresh();
-    s3.failNextDelete = preconditionFailed('SlowDown', 503);
-    await expect(store.delete('gitlab', 'p', '"e"')).rejects.toMatchObject({ name: 'SlowDown' });
-  });
-});
-
 // The cleanup's 2 calls. A bad key is reported, not thrown; a refused delete is `false`.
 describe('StateStore for the cleanup: listStateFiles and deleteIfMatch', () => {
   it('listStateFiles names each key that no scope writes and goes on', async () => {

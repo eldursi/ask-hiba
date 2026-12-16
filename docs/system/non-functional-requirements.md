@@ -128,7 +128,7 @@ Each limit sits on 1 hop of a question, and we list every hop after the requirem
 | NFR-SCALE-02 | `Implemented` | Query Lambda concurrency must be bounded, to limit the load on downstream services. | 20 reserved concurrent executions. |
 | NFR-SCALE-03 | `Implemented` | The system must cap the total org-wide question volume per day. | The cap counts per UTC day. Past it, every question gets HTTP 429 `cost/over-cap` until 00:00 UTC. The cap is 1 shared ceiling, not a share per User. |
 | NFR-SCALE-04 | `Implemented` | Request inputs must be bounded. | Question `text` has at most 4000 characters, and the grounding check sees at most the first 1,000. A feedback `comment` has at most 2000 characters, and a feedback `traceId` at most 256. |
-| NFR-SCALE-05 | `Implemented` | Per-vector metadata must fit the store's limits. | The binding limit is the Bedrock Knowledge Base on S3 Vectors: 1 KB of custom metadata and 35 keys per vector. The raw S3 Vectors limits are looser and do not apply. The importer holds a document back at 921 bytes and 30 keys, and the 2 metadata keys Bedrock adds (`AMAZON_BEDROCK_TEXT`, `AMAZON_BEDROCK_METADATA`) are `nonFilterable`. We have not measured this against a real corpus. |
+| NFR-SCALE-05 | `Implemented` | Per-vector metadata must fit the store's limits. | The binding limit is the Bedrock Knowledge Base on S3 Vectors: 1 KB of custom metadata and 35 keys per vector. The raw S3 Vectors limits are looser and do not apply. The importer holds a document back at 921 bytes, and the 2 metadata keys Bedrock adds (`AMAZON_BEDROCK_TEXT`, `AMAZON_BEDROCK_METADATA`) are `nonFilterable`. We have not measured this against a real corpus. |
 | NFR-SCALE-06 | `Unverified` | The system must sustain a stated corpus size, document count and QPS. | No target. The company corpus is about 960 GitLab projects and 127 Confluence spaces. ImportSource runs 1 child per project or space, `concurrency` at a time, with a default of 1 and a cap of 40 that the step-time check lowers. A first import that passes the 12 h timeout resumes from the state files. We have not measured throughput. |
 | NFR-SCALE-07 | `Implemented` | The index must suit a low-QPS profile, not high QPS. | The profile is an internal knowledge base of about 25 daily users, on the lowest running cost. S3 Vectors fits it. |
 
@@ -273,7 +273,7 @@ Where it lives:
 | NFR-REL-11 | `ScheduleDlq` in `infra/constructs/import-source-construct.ts`; `IndexSourceDlq` | `tests/architecture/sync-alarms.architecture.test.ts` |
 | NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-source-construct.ts`, `sync-timing.ts` | `tests/index-source-construct.test.ts` |
 | NFR-REL-13 | `src/compose.ts`, `ingestion/handlers/config.ts` | `src/compose.test.ts`, `tests/architecture/env-contract.architecture.test.ts` |
-| NFR-REL-14 | `IMPORT_MEMORY_MB`; `TIME_MARGIN_MS` in `ingestion/core/scope-worker.ts`; `BATCH_SIZE` in `ingestion/core/scope-run.ts`; `CLEANUP_TIME_MARGIN_MS` in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/import-lambda.ts`, `sync-timing.ts` |
+| NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/import-lambda.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` in `ingestion/core/scope-worker.ts`; `BATCH_SIZE` in `ingestion/core/scope-run.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/import-lambda.ts`, `sync-timing.ts` |
 
 ---
 
@@ -382,7 +382,7 @@ Where it lives:
 | NFR-MAINT-03 | 19 suites in `tests/architecture/`, named `*.architecture.test.ts`; `AGENTS.md` rule 9 | The files |
 | NFR-MAINT-04 | `pnpm run check`; `zensical build --strict`; `package.json`; `AGENTS.md` ("Workflow for a ticket") | The 2 commands |
 | NFR-MAINT-05 | `src/compose.ts` | `src/compose.test.ts` |
-| NFR-MAINT-06 | `ingestion/tests/support/`; the live suites in `ingestion/tests/live/` | `ingestion/AGENTS.md`, `ingestion/tests/fake-s3.test.ts` |
+| NFR-MAINT-06 | `ingestion/tests/support/`; the live suites in `ingestion/tests/live/` | `ingestion/AGENTS.md`, `ingestion/tests/live/s3.live.test.ts` |
 | NFR-MAINT-07 | `package.json`; ADR-0014 | ADR-0014 |
 | NFR-MAINT-08 | `.gitlab-ci.yml`; `README.md` (CI); [CI pipeline](../ci-pipeline.md) | None yet |
 | NFR-MAINT-09 | `docs/adr/`, `docs/decision-log.md` | `AGENTS.md` |

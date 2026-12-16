@@ -144,7 +144,7 @@ afterEach(async () => {
 
 async function startHost(config: Record<string, unknown>): Promise<Host> {
   const logs: LogLine[] = [];
-  const router = await createRouter({
+  const router = createRouter({
     httpAuth: fakeHttpAuth,
     userInfo: fakeUserInfo,
     logger: recordingLogger(logs),

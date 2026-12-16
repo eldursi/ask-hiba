@@ -57,7 +57,7 @@ function resolve(owner, citation) {
 }
 
 /** The data the Code path map tab embeds: the hand-written fields, the resolved citations and the layout worked out from the graph. */
-export function buildCodePathData() {
+function buildCodePathData() {
   const raw = readJson('code-path-map.json');
   const nodes = raw.nodes.map((n) => {
     const citations = n.citations.map((c) => resolve(n.id, c));

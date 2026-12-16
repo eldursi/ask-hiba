@@ -22,10 +22,10 @@ import type {
  * Where the API lives, resolved per request: Backstage's `discoveryApi.getBaseUrl('rag')` is a
  * promise because the frontend and backend need not share an origin.
  */
-export type RagApiBaseUrl = () => string | Promise<string>;
+type RagApiBaseUrl = () => string | Promise<string>;
 
 /** How `RagClient` finds the API and calls it. */
-export interface RagClientOptions {
+interface RagClientOptions {
   /** Resolves the base URL of the `/query` + `/feedback` API, e.g. `http://backstage/api/rag`. */
   apiBaseUrl: RagApiBaseUrl;
   /** The `fetch` to call: Backstage's `fetchApi.fetch`, which carries the user's sign-in. */
@@ -33,7 +33,7 @@ export interface RagClientOptions {
 }
 
 /** Options for any request: `/query` or `/feedback`. */
-export interface RagRequestOptions {
+interface RagRequestOptions {
   /**
    * Aborts the in-flight request. Passed straight to `fetch`, so the connection is actually torn
    * down rather than merely ignored - the difference between "the user stopped waiting" and "the
@@ -232,7 +232,6 @@ function toRagCitations(value: unknown): RagCitation[] {
 function toRagErrorKind(value: unknown): RagErrorKind {
   if (typeof value !== 'string') return 'unknown_error';
   if ((RAG_BACKEND_ERROR_KINDS as readonly string[]).includes(value)) return value as RagErrorKind;
-  if (value === 'network_error' || value === 'timeout' || value === 'cancelled') return value;
   return 'unknown_error';
 }
 
@@ -320,12 +319,9 @@ function abortKindOf(err: unknown, signal?: AbortSignal): RagClientErrorKind | n
   if (!signal?.aborted && errName !== 'AbortError' && errName !== 'TimeoutError') {
     return null;
   }
+  // A host `fetchImpl` such as Backstage's `fetchApi` can reject with its own TimeoutError.
   const isTimeout =
-    errName === 'TimeoutError' ||
-    signal?.reason === RAG_TIMEOUT_ABORT_REASON ||
-    err === RAG_TIMEOUT_ABORT_REASON ||
-    // `AbortSignal.timeout()` aborts with a TimeoutError DOMException as its reason.
-    nameOf(signal?.reason) === 'TimeoutError';
+    errName === 'TimeoutError' || signal?.reason === RAG_TIMEOUT_ABORT_REASON || err === RAG_TIMEOUT_ABORT_REASON;
   return isTimeout ? RAG_ERROR_KIND.timeout : RAG_ERROR_KIND.cancelled;
 }
 

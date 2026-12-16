@@ -13,7 +13,7 @@ import { GUARDRAIL_BLOCK_TEXT } from '../../src/modules/answering/answer-policy.
 const contract = JSON.parse(
   readFileSync(new URL('../../contracts/query-response.contract.json', import.meta.url), 'utf8'),
 ) as {
-  errorKinds: string[]; relatedLinkFields: string[]; indexFields: string[];
+  errorKinds: string[]; indexFields: string[];
   feedbackCategories: string[]; guardrailBlockText: string;
 };
 

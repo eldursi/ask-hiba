@@ -5,7 +5,7 @@
 //
 // Per case it scores Citation recall (the expected source is cited) or Refusal correctness, and
 // reports both per category against the pass marks. It also returns an observations document, which the
-// offline scorer (`score.ts`) re-scores, optionally adds the AgentCore judges to, and gates on in CI.
+// offline scorer (`score.ts`) re-scores, optionally adds the AgentCore judges to, and the CI gate reads.
 //
 // No file system, no process exit and no AWS SDK here: the CLI (`run_live_eval.mjs`) and the
 // scheduled runner Lambda (`infra/lambdas/eval-runner`) supply those.
@@ -97,6 +97,34 @@ export function cloudWatchAuditReader(filterLogEvents, logGroupName, { startTime
   };
 }
 
+const CATEGORIES = ['factual', 'exact-identifier', 'multi-hop', 'refusal'];
+
+// Stops a run on a set the runner and the scorer cannot read, before any request spends the daily
+// cap. The company set lives only in the company copy, so this is the only place its shape is checked.
+function assertEvaluationSet(cases) {
+  const problems = [];
+  if (!Array.isArray(cases) || cases.length === 0) {
+    problems.push('the set has no "cases" list, or it is empty');
+  } else {
+    const ids = new Set();
+    cases.forEach((c, i) => {
+      const id = typeof c?.id === 'string' && c.id ? c.id : `case ${i}`;
+      if (typeof c?.id !== 'string' || !c.id) problems.push(`${id}: no id`);
+      else if (ids.has(c.id)) problems.push(`${id}: the id is used twice`);
+      else ids.add(c.id);
+      if (!CATEGORIES.includes(c?.category)) problems.push(`${id}: category must be 1 of ${CATEGORIES.join(', ')}`);
+      if (typeof c?.query !== 'string' || !c.query.trim()) problems.push(`${id}: no query`);
+      if (c?.category === 'refusal') {
+        if (c.shouldRefuse !== true) problems.push(`${id}: a refusal case needs "shouldRefuse": true`);
+        if (c.expectSource !== undefined) problems.push(`${id}: a refusal case cites no source`);
+      } else if (typeof c?.expectSource !== 'string' || !c.expectSource) {
+        problems.push(`${id}: an answered case needs an expectSource`);
+      }
+    });
+  }
+  if (problems.length > 0) throw new Error(`The evaluation set is not valid:\n- ${problems.join('\n- ')}`);
+}
+
 /**
  * Runs the evaluation cases through /query. `passMarks` maps category -> minimum pass rate; a category
  * without a numeric pass mark is reported but does not gate. Returns the exit code the CLI uses:
@@ -111,6 +139,7 @@ export async function runLiveEval({
   log = console.log,
   timeoutMs = REQUEST_TIMEOUT_MS,
 }) {
+  assertEvaluationSet(cases);
   const observations = [];
   const byCat = {};
   let inconclusive = 0;
@@ -154,15 +183,15 @@ export async function runLiveEval({
     } else if (b.refused) {
       why = 'refused an answerable question';
     } else {
-      why = (b.citations || []).some((x) => citesSource(x.sourceUri, c.expectSource)) ? '' : `expected source ${c.expectSource} not cited`;
+      why = b.citations.some((x) => citesSource(x.sourceUri, c.expectSource)) ? '' : `expected source ${c.expectSource} not cited`;
     }
     observations.push({
       id: c.id,
       httpStatus: res.status,
       traceId: b.traceId ?? null,
       refused: b.refused === true,
-      answer: b.answer ?? '',
-      citations: (b.citations || []).map((x) => ({ sourceUri: x.sourceUri ?? null, snippet: x.snippet ?? '' })),
+      answer: b.answer,
+      citations: b.citations.map((x) => ({ sourceUri: x.sourceUri, snippet: x.snippet ?? '' })),
       auditRecord: null,
     });
     const ok = why === '';

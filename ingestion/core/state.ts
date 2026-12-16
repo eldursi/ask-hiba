@@ -2,7 +2,7 @@
 // Pure: no I/O.
 import { STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { StateCorruptError } from './errors.js';
-import { stableJson } from './formats.js';
+import { UTC_SECONDS_ISO, stableJson } from './formats.js';
 
 export type SourceName = 'gitlab' | 'confluence';
 export interface Lease { readonly invocation: string; readonly expiresAt: string }
@@ -14,8 +14,8 @@ export interface DocRecord { readonly v: string; readonly body: StoredObject; re
 export const HELD_BACK_REASONS = ['not-utf8', 'metadata-malformed', 'metadata-over-budget', 'unread-3-runs'] as const;
 export type HeldBackReason = (typeof HELD_BACK_REASONS)[number];
 export interface HeldBackRecord { readonly v: string; readonly reason: HeldBackReason; readonly at: string; readonly run: string }
-export interface FailureRecord { readonly v: string; readonly count: number; readonly run: string }
-export interface Unreadable { readonly reason: string; readonly since: string; readonly lastGoodSync: string | null }
+interface FailureRecord { readonly v: string; readonly count: number; readonly run: string }
+interface Unreadable { readonly reason: string; readonly since: string; readonly lastGoodSync: string | null }
 export type ListingKind = 'inventory' | 'delta';
 export type FoundFile = readonly [path: string, blobId: string];
 export type FoundPage = readonly [pageId: string, version: number, title: string];
@@ -46,7 +46,7 @@ export interface FetchingStage {
   readonly stage: 'fetching'; readonly kind: ListingKind; readonly target: Cursor
   readonly pending: readonly (GitlabRef | ConfluenceRef)[]
 }
-export type SavedListing = ListingStage | FetchingStage;
+type SavedListing = ListingStage | FetchingStage;
 
 export interface ScopeState {
   readonly source: SourceName
@@ -66,7 +66,6 @@ export const STATE_FIELDS = [
   'source', 'scope', 'lease', 'cursor', 'docs', 'heldBack', 'failures', 'unreadable', 'refetch', 'inFlight', 'listing',
 ] as const;
 
-const UTC_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
 
 // ---- keys: the 1 home for the key rules ----
 
@@ -138,7 +137,7 @@ function version(v: unknown, at: string): void {
 }
 
 function utc(v: unknown, at: string): void {
-  if (typeof v !== 'string' || !UTC_ISO.test(v)) bad(at, 'must be a UTC time in whole seconds with a Z');
+  if (typeof v !== 'string' || !UTC_SECONDS_ISO.test(v)) bad(at, 'must be a UTC time in whole seconds with a Z');
 }
 
 function relative(v: unknown, at: string): void {

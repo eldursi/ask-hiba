@@ -81,10 +81,10 @@ describe('TestLoadAllowlist', () => {
     expect(load()).toEqual(['a/b', 'a/bc']);
   });
 
-  it('default directory is the package root', () => {
+  it('the directory is the package root of the Lambda', () => {
     // In the Lambda package the files sit next to the bundle (LAMBDA_TASK_ROOT, /var/task).
     expect(bundleDir({ LAMBDA_TASK_ROOT: '/var/task' })).toBe('/var/task');
-    expect(bundleDir({})).toBe(process.cwd());
+    expect(() => bundleDir({})).toThrow('missing required env var: LAMBDA_TASK_ROOT');
   });
 
   // Added: only a missing file is "missing"; any other read error is not hidden behind that message.

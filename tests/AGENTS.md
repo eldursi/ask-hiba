@@ -44,7 +44,7 @@ Rules: see the root AGENTS.md.
 - Alarms: `architecture/alarm-names` pins the alarm logical ids and a runbook row per id (D-114, D-115);
   `architecture/observability` and `architecture/sync-alarms` check their properties.
 - Deploy tooling: `deployment-config`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
-  `production-deploy-guard`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`, `company-eval-set`.
+  `production-deploy-guard`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
 - Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide`, `doc-unsafe-commands`, `bruno-collection`,
   `repo-explorer` (the explorer map names every tracked file; the page equals its build).
 - Repo hygiene: `removed-features` (deleted features stay deleted), `no-python-ingestion`, `no-committed-credentials`, `no-nul-bytes`,

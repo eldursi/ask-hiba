@@ -43,7 +43,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Sync state | 1 state file per project or space at `ingestion-state/<source>/<scope>.json`, written only with an ETag condition; corpus writes are conditional too. Write order makes a half-written pair safe; recovery is by refetch. 1 Owner mark inside the file. Each importer can read and write only its own folder. | [D-275](#d-275), [ADR-0026](adr/0026-ingestion-state-one-file-per-scope.md), [D-175](#d-175) |
 | Removed Confluence pages | Each sync compares the full `status=current` listing with the stored state; a missing page gets a removal marker. No activity feed, no webhooks. | [D-211](#d-211) |
 | Release | 1 release, the MVP, open to all employees. No second stage and no Gate 2; the Evaluation measures quality and blocks nothing. | [D-213](#d-213) |
-| Evaluation set | The deployer drafts it from the company corpus on the company laptop, the owner approves each case, and it is saved in the company repo copy at `eval/company/evaluation_set.json` (with `pass_marks.json`); the runner and the scorer use it when it exists. The sample set stays here. | [D-214](#d-214), [D-226](#d-226) |
+| Evaluation set | The deployer drafts it from the company corpus on the company laptop, the owner approves each case, and it is saved in the company repo copy at `eval/company/evaluation_set.json` (with `pass_marks.json`); the runner and the scorer use it when it exists, and the runner checks its format at load. The sample set stays here. | [D-214](#d-214), [D-226](#d-226), [D-327](#d-327) |
 | Terms | `GLOSSARY.md` fixes each word and nothing else; implementation facts per term are in `docs/domain-model.md`. Plain words replace code and operations jargon. | [D-212](#d-212), [D-215](#d-215), [D-216](#d-216), [D-217](#d-217), [D-218](#d-218), [D-224](#d-224), [D-225](#d-225), [D-227](#d-227), [D-230](#d-230) |
 | Ingestion engine | GitLab and Confluence share 1 engine; a source is an adapter plus 1 `SOURCE_IMPORTS` entry. | [D-50](#d-50), [D-187](#d-187) |
 | Ingestion language | The 7 ingestion Lambdas run TypeScript on Node.js 24, in `ingestion/` (`core`, `sources`, `aws`, `handlers`). The state design and the dev check are in ADR-0026. | [D-274](#d-274), [ADR-0025](adr/0025-ingestion-runs-on-nodejs.md), [D-281](#d-281), [D-283](#d-283), [D-285](#d-285) |
@@ -52,7 +52,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Removed projects or spaces | Deleted by S3 prefix under an Owner mark. A scope whose Owner mark someone else holds fails the run with `CleanupDeferred`; no index request. | [D-278](#d-278) |
 | GitLab | Only `.md` files. The allowlists are bundled files. A truncated compare walks the tree. | [D-11](#d-11), [D-121](#d-121), [D-165](#d-165) |
 | Confluence | Pages are stored as rendered HTML. Bedrock keeps tables and loses code indentation; the owner accepts the loss. | [D-126](#d-126), [D-179](#d-179), [D-299](#d-299) |
-| Metadata | Bedrock caps a vector at 1 KB and 35 keys of custom metadata; the importer holds a document back at 921 bytes and 30 keys. Identifiers are a filterable `STRING_LIST`. Say "metadata file". | [D-25](#d-25), [D-44](#d-44), [D-166](#d-166), [D-183](#d-183) |
+| Metadata | Bedrock caps a vector at 1 KB and 35 keys of custom metadata; the importer holds a document back at 921 bytes, which always binds before the key limit. Identifiers are a filterable `STRING_LIST`. Say "metadata file". | [D-25](#d-25), [D-44](#d-44), [D-166](#d-166), [D-183](#d-183), [D-327](#d-327) |
 | Index and chunking | Cannot change in place: semantic chunking (512 tokens), the index settings and the non-filterable keys. | [D-22](#d-22), [D-128](#d-128) |
 | Corpus | Only employee-readable GitLab projects and Confluence spaces configured for import; no separate approval. Everyone with access to Backstage can read what is indexed. Production needs at least 1 text source. No Jira, no attachments. Images and video are out; attachments are future work. | [ADR-0010](adr/0010-index-only-employee-readable-corpus.md), [D-269](#d-269), [D-158](#d-158), [D-47](#d-47), [D-71](#d-71), [D-210](#d-210) |
 | Knowledge Base | Every Knowledge Base is a native CloudFormation resource ([ADR-0028](adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md)). | [D-109](#d-109), [D-127](#d-127) |
@@ -102,6 +102,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | [0026](adr/0026-ingestion-state-one-file-per-scope.md) | Ingestion state: 1 file per project or space, conditional writes, recovery by refetch. |
 | [0027](adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) | A stale or unreadable index still answers and says so. |
 | [0028](adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md) | Every Knowledge Base is a native CloudFormation resource. |
+| [0029](adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md) | An architecture test's import lines and comments change without an ADR when its rule and values stay the same. |
 
 ADRs 0001 to 0004, 0006, 0009, 0013, 0015 and 0023 are deleted; their numbers are not reused.
 
@@ -3282,3 +3283,17 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** The scheduled evaluation Lambda ships the question set and pass marks that `evalSetFiles` picks: the files in `eval/company/` when that folder holds them, otherwise the sample set. The manual evaluation run already used this rule. A reply with HTTP 200 whose `refused` field is not true or false counts as inconclusive, as it does in the live runner.
 - **Reason.** The code audit found that the scheduled run always shipped the sample files, so in the company copy it scored the sample questions instead of the company set. The scorer counted a malformed 200 reply as a failed case, while the live runner called it inconclusive.
 - **Consequences.** The company copy's nightly results now measure the company questions. `scripts/try-it.sh` stage 4 passes only when each call moves the question counter.
+
+<a id="d-327"></a>
+### D-327 Code removed because nothing needs it
+
+- **Decision.** The query API keeps no API Gateway access log, and the stack no longer sets the account-wide API Gateway logging role, so the stack leaves that account setting as it is. The query Lambda always runs a request under a deadline and always receives a browser policy: `handleQuery` and `Router.run` take a deadline and an abort signal as required values. The handlers of ingestion keep no option that only a test sets; the tests replace the SDK clients and the fetch function instead. The importer holds a document back at 921 bytes only, because 921 bytes always binds before 30 keys. The evaluation runner checks the format of the company question set when it loads it, and stops with the list of problems.
+- **Reason.** Nothing read the access log: no alarm, metric filter or runbook step used it, and the account role it needed is a setting for the whole account, which a stack should not own. The Lambda edge sets a deadline and a browser policy on every call, so the paths without them never ran in production. With the shortest typed keys, at most 18 keys fit in 921 bytes, so the key check never decided anything. A test file that checked the set's shape could not run in the repository, because `eval/company/` exists only in the company copy.
+- **Consequences.** The API Gateway stage has no access log setting and the template has no API Gateway account resource, role or access log group. The API Gateway metrics stay in CloudWatch and the audit log stays the record of each answered request. A failed run of the evaluation shows the format problems of the company set at the start.
+
+<a id="d-328"></a>
+### D-328 Architecture test upkeep
+
+- **Decision.** [ADR-0029](adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md) lets an architecture test's import lines and comments change without an ADR when the rule it asserts and the values it checks stay the same. The same ADR records the fixes the code audit found in the architecture tests.
+- **Reason.** 3 architecture tests passed with the thing they name removed, and several carried history comments and imports through re-exports that existed only for them.
+- **Consequences.** A change to what an architecture test asserts still needs an ADR. The re-exports in `infra/api-protection.ts` and `infra/config.ts` are gone; the tests import from `contracts/`.

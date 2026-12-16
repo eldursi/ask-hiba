@@ -13,7 +13,7 @@ import {
   TRANSIENT_ERROR_NAME, TransientAwsError, isAwsCallError, isTransientAwsError, retryableAsTransient,
 } from '../aws/transient.js';
 import { InvalidEvent, lastCompleteSyncItem, parseExecution, parseMoment } from '../core/source-record.js';
-import { requiredEnv, requiredInt } from '../handlers/required-env.js';
+import { requiredInt } from '../handlers/required-env.js';
 import { FakeMetrics, cancelled, conditionalFailure, quietLogs } from './support/fake-control.js';
 
 const meta = { $metadata: {} };
@@ -112,12 +112,6 @@ describe('TestEvents', () => {
 });
 
 describe('TestEnvironment', () => {
-  it('a required variable is read from the given environment', () => {
-    expect(requiredEnv({ A: 'x' }, 'A')).toBe('x');
-    expect(() => requiredEnv({}, 'A')).toThrow('missing required env var: A');
-    expect(() => requiredEnv({ A: '' }, 'A')).toThrow('missing required env var: A');
-  });
-
   it('a seconds variable is a whole number', () => {
     expect(requiredInt({ A: '960' }, 'A')).toBe(960);
     expect(requiredInt({ A: '0' }, 'A')).toBe(0);

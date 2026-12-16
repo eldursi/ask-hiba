@@ -204,6 +204,28 @@ describe('live eval: an outage is not an answer-quality result', () => {
   });
 });
 
+describe('live eval: a malformed evaluation set', () => {
+  it('stops with a message naming each fault, before any request is sent', async () => {
+    let requests = 0;
+    const run = runLiveEval({
+      baseUrl: 'https://api.test/',
+      cases: [
+        { id: 'f1', category: 'factual', query: 'q?' },
+        { id: 'f1', category: 'trivia', query: '' },
+        { id: 'r1', category: 'refusal', query: 'q?', expectSource: 'a.md' },
+      ],
+      passMarks: {},
+      fetchImpl: async () => {
+        requests += 1;
+        return Response.json({});
+      },
+      log: () => {},
+    });
+    await expect(run).rejects.toThrow(/f1: an answered case needs an expectSource[\s\S]*f1: the id is used twice[\s\S]*r1: a refusal case needs "shouldRefuse": true/);
+    expect(requests).toBe(0);
+  });
+});
+
 describe('live eval: a complete run still scores', () => {
   it('publishes a rate and exits 0 when every case answers correctly', async () => {
     await withStub(answerFor, async (baseUrl) => {

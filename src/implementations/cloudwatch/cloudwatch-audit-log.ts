@@ -8,7 +8,7 @@ import { errorMessage, errorName, type AuditLogError } from '../../core/errors/e
 import type { AuditLog, QueryAuditEvent } from '../../modules/interfaces/audit-log.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 
-export interface CloudWatchAuditLogConfig {
+interface CloudWatchAuditLogConfig {
   readonly logGroupName: string;
   // Every Lambda instance writes to this 1 stream (`AUDIT_LOG_STREAM`, set to `query` in infra).
   readonly logStreamName: string;
@@ -22,7 +22,7 @@ export class CloudWatchAuditLog implements AuditLog {
 
   async recordQuery(event: QueryAuditEvent): Promise<Result<void, AuditLogError>> {
     // The audit event is the log message; the audit timestamp drives the log event time.
-    const logEvents = [{ timestamp: this.eventMillis(event), message: JSON.stringify(event) }];
+    const logEvents = [{ timestamp: Date.parse(event.timestamp), message: JSON.stringify(event) }];
     const put = async (): Promise<{ rejectedLogEventsInfo?: unknown }> =>
       (await this.client.send(
         new PutLogEventsCommand({
@@ -74,11 +74,6 @@ export class CloudWatchAuditLog implements AuditLog {
     return ok(undefined);
   }
 
-  // CloudWatch wants epoch millis; fall back to now if the ISO timestamp is unparseable.
-  private eventMillis(event: QueryAuditEvent): number {
-    const parsed = Date.parse(event.timestamp);
-    return Number.isNaN(parsed) ? Date.now() : parsed;
-  }
 }
 
 function unavailable(e: unknown): Result<void, AuditLogError> {

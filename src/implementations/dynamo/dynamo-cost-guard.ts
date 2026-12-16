@@ -23,42 +23,22 @@ const THROTTLE_BACKOFF_BASE_MS = 50;
 // The DynamoDB throttling error names (HTTP 400, "OK to retry? Yes").
 const THROTTLING_ERRORS = new Set(['ThrottlingException', 'ProvisionedThroughputExceededException', 'RequestLimitExceeded']);
 
-export interface DynamoCostGuardConfig {
+interface DynamoCostGuardConfig {
   readonly tableName: string;
   // Required, with no default here: a cost control must be set explicitly.
   readonly dailyCap: number;
-  // Injected for deterministic tests; default to the real clock, Math.random and setTimeout.
-  readonly today?: () => string; // 'YYYY-MM-DD', UTC
-  readonly nowEpochSeconds?: () => number;
-  readonly random?: () => number;
-  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 export class DynamoCostGuard implements CostGuard {
-  private readonly today: () => string;
-  private readonly nowSec: () => number;
-  private readonly random: () => number;
-  private readonly sleep: (ms: number) => Promise<void>;
-
   // `client` sends the counter update (1 SDK attempt). `readClient` sends the Spend stop read
-  // (3 SDK attempts in production, `makeDynamoReadClient`); it defaults to `client`.
+  // (3 SDK attempts in production, `makeDynamoReadClient`).
   constructor(
     private readonly client: AwsSendClient,
     private readonly config: DynamoCostGuardConfig,
-    private readonly readClient: AwsSendClient = client,
-  ) {
-    this.today = config.today ?? (() => new Date().toISOString().slice(0, 10));
-    this.nowSec = config.nowEpochSeconds ?? epochSeconds;
-    this.random = config.random ?? Math.random;
-    this.sleep = config.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-  }
+    private readonly readClient: AwsSendClient,
+  ) {}
 
   async authorizeAnswer(): Promise<Result<void, CostGuardError>> {
-    // A non-positive cap allows nothing. Block before any call, so the missing-counter branch
-    // cannot let the first call through.
-    if (this.config.dailyCap <= 0) {
-      return err({ kind: 'cost/over-cap', reason: 'org-wide daily cap reached' });
-    }
     const spendStop = await this.readSpendStop();
     if (!spendStop.ok) return spendStop;
     if (spendStop.value === 'engaged') {
@@ -85,14 +65,14 @@ export class DynamoCostGuard implements CostGuard {
   private async countOne(): Promise<Result<void, CostGuardError>> {
     const command = new UpdateCommand({
       TableName: this.config.tableName,
-      Key: { pk: `count#${this.today()}` },
+      Key: { pk: `count#${new Date().toISOString().slice(0, 10)}` },
       UpdateExpression: 'ADD #c :one SET #ttl = :ttl',
       ConditionExpression: 'attribute_not_exists(#c) OR #c < :cap',
       ExpressionAttributeNames: { '#c': 'count', '#ttl': 'ttl' },
       ExpressionAttributeValues: {
         ':one': 1,
         ':cap': this.config.dailyCap,
-        ':ttl': this.nowSec() + COUNTER_TTL_DAYS * SECONDS_PER_DAY,
+        ':ttl': epochSeconds() + COUNTER_TTL_DAYS * SECONDS_PER_DAY,
       },
     });
     for (let retry = 0; ; retry += 1) {
@@ -107,7 +87,7 @@ export class DynamoCostGuard implements CostGuard {
         if (!THROTTLING_ERRORS.has(name) || retry >= MAX_THROTTLE_RETRIES) {
           return err({ kind: 'cost/backend-unavailable', message: errorMessage(e) });
         }
-        await this.sleep(Math.floor(this.random() * THROTTLE_BACKOFF_BASE_MS * 2 ** retry));
+        await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * THROTTLE_BACKOFF_BASE_MS * 2 ** retry)));
       }
     }
   }

@@ -24,7 +24,7 @@ import { scoreRun } from './scoring.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const JUDGES = ['agentcore'];
 
-export interface ScoreDeps {
+interface ScoreDeps {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly out?: (line: string) => void;
   readonly err?: (line: string) => void;

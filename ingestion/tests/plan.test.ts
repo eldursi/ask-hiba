@@ -1,7 +1,7 @@
 // The planner rules and the write order of 1 document. Pure functions, plain objects.
 import { describe, expect, it } from 'vitest';
 import { contentSha } from '../core/formats.js';
-import { METADATA_MAX_BYTES, METADATA_MAX_KEYS, fit, serializeMetadata, type Attributes } from '../core/metadata.js';
+import { METADATA_MAX_BYTES, fit, serializeMetadata, type Attributes } from '../core/metadata.js';
 import {
   classify, countFailure, finish, operationsFor, plan, recordChange, retryHeldBack,
   type Change, type ReadOutcome, type Run,
@@ -402,13 +402,6 @@ describe('rule 6: held back for the metadata budget', () => {
     expect(text.length).toBeLessThanOrEqual(METADATA_MAX_BYTES);
     expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(METADATA_MAX_BYTES);
     expect(classify('m.md', read('blob-1', 'b', text), state())).toMatchObject({ kind: 'hold', reason: 'metadata-over-budget' });
-  });
-
-  it('31 keys are held back', () => {
-    // 30 typed keys already pass 921 bytes (about 49 bytes each), so with the real limits the byte cap acts
-    // first; the key cap alone is pinned by checkBudget's own tests (metadata-module.test.ts).
-    const keys = (n: number): Attributes => Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, 1]));
-    expect(classify('m.md', read('v', 'b', meta(keys(METADATA_MAX_KEYS + 1))), state())).toMatchObject({ kind: 'hold', reason: 'metadata-over-budget' });
   });
 
   it('identifiers dropped by fit never hold a document back', () => {

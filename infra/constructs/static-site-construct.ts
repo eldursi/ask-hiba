@@ -19,9 +19,6 @@ export interface StaticSiteConstructProps {
 }
 
 export class StaticSiteConstruct extends Construct {
-  readonly distributionDomainName: string;
-  readonly url: string;
-
   constructor(scope: Construct, id: string, props: StaticSiteConstructProps) {
     super(scope, id);
 
@@ -50,8 +47,6 @@ export class StaticSiteConstruct extends Construct {
       prune: true,
     });
 
-    this.distributionDomainName = distribution.distributionDomainName;
-    this.url = `https://${distribution.distributionDomainName}/`;
-    new CfnOutput(this, 'Url', { value: this.url });
+    new CfnOutput(this, 'Url', { value: `https://${distribution.distributionDomainName}/` });
   }
 }

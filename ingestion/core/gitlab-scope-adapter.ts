@@ -24,16 +24,11 @@ import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
 import type { Cursor, FoundFile, GitlabCursor, GitlabRef, GitlabTreeListing, ListingStage, ScopeState } from './state.js';
 
-/** A compare of more paths than this walks the tree instead; it stays below `GITLAB_DIFF_FILES_LIMIT`. */
+/**
+ * A compare of more paths than this walks the tree instead. GitLab cuts a compare at 1000 changed files, so a
+ * compare near that limit may be partial.
+ */
 export const COMPARE_MAX_PATHS = 500;
-/** GitLab cuts a compare at this many changed files, so a compare at the limit may be partial. */
-export const GITLAB_DIFF_FILES_LIMIT = 1000;
-
-/** The GitLab client the adapter needs: the paged source of the old adapter plus the commit date. */
-export interface GitLabScopeSource extends GitLabSource {
-  /** The `committed_date` of a commit, or `null` when it could not be read after retries. May throw `WaitRequired`. */
-  commitDate(project: string, sha: string): Promise<string | null>;
-}
 
 const treeStage = (target: GitlabCursor, found: readonly FoundFile[], next: string): GitlabTreeListing =>
   ({ stage: 'listing', kind: 'inventory', target, phase: 'tree', next, found });
@@ -42,7 +37,7 @@ export class GitLabScopeAdapter implements ScopeAdapter {
   private head: ProjectHead | null = null;
   private readonly commitEpochs = new Map<string, number>();
 
-  constructor(private readonly source: GitLabScopeSource, private readonly project: string) {}
+  constructor(private readonly source: GitLabSource, private readonly project: string) {}
 
   async list(state: ScopeState, scope: string, resume: ListingStage | null, shouldStop: () => boolean): Promise<ListOutcome> {
     if (scope !== this.project) throw new RangeError(`this adapter reads ${this.project}, not ${scope}`);

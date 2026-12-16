@@ -2,7 +2,7 @@
 // config cannot drift silently.
 import { describe, it, expect } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
-import { API_PROTECTION_MODES } from '../../infra/api-protection.js';
+import { API_PROTECTION_MODES } from '../../contracts/query-settings.js';
 import { queryLambda, synthRetrieval as synth } from '../support/synth.js';
 
 describe('architecture: /query REST API edge', () => {

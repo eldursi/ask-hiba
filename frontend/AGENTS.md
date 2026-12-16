@@ -11,7 +11,7 @@ The chat code is in `packages/backstage-plugin-rag/src/chat/`.
 - `src/chat/client.ts` `RagClient` - calls `/query` and `/feedback`; it never rejects.
 - `src/chat/answer-view.ts` `toAnswerView`, `toErrorView` - every display decision.
   A new display field goes here, not in a component.
-- `src/chat/hooks.ts` `useRagQuery` - timeout, cancel and request state.
+- `src/chat/hooks.ts` `useRagQuery` - timeout, cancel and loading state.
   `useRagConversation` builds the thread on it: turns, the session id sent as `x-rag-session-id`, and
   "New conversation" (the model is `conversation.ts`).
 - `packages/backstage-plugin-rag/src/hooks/useRagClient.ts` - the base URL is `discoveryApi.getBaseUrl('rag')`.

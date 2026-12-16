@@ -171,7 +171,7 @@ export type RagResult =
   | { ok: false; status: number; error: RagError };
 
 /** Thumbs-up or thumbs-down. */
-export type FeedbackVerdict = 'up' | 'down';
+type FeedbackVerdict = 'up' | 'down';
 
 /**
  * The wire keys of the optional thumbs-down category. Pinned against the backend by

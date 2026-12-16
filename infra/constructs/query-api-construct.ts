@@ -1,10 +1,10 @@
 // QueryApiConstruct: the /query edge - 2 Bedrock guardrails (built by query-guardrails.ts), the query
 // Lambda (the composed app), and an API Gateway REST API. In the default mode `none` the API has no authentication: Backstage is the
 // intended route, not an enforced boundary. Built once, by RagRetrievalStack.
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration } from 'aws-cdk-lib';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Runtime, Tracing, ParamsAndSecretsLayerVersion, ParamsAndSecretsVersions } from 'aws-cdk-lib/aws-lambda';
-import { RestApi, CfnRestApi, JsonSchemaType, Model,EndpointType, LambdaIntegration, AuthorizationType, Cors, AccessLogFormat, LogGroupLogDestination, ResponseType } from 'aws-cdk-lib/aws-apigateway';
+import { RestApi, CfnRestApi, JsonSchemaType, Model,EndpointType, LambdaIntegration, AuthorizationType, Cors, ResponseType } from 'aws-cdk-lib/aws-apigateway';
 import { PolicyStatement, Effect } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
@@ -20,6 +20,7 @@ import { apiProtection } from '../api-protection.js';
 import { EU_INFERENCE_REGIONS } from '../config.js';
 import { createQueryGuardrails } from './query-guardrails.js';
 import { toQueryLambdaEnv, type QueryContext } from '../../contracts/query-settings.js';
+import { leadingKeysCondition } from './leading-keys.js';
 
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'implementations', 'serving', 'entry.ts');
 
@@ -53,18 +54,18 @@ export interface QueryApiConstructProps {
   readonly settings: QueryContext;
   // The source profiles that modelArn and nonAnswerCheckModelArn were copied from. Invoking an
   // application profile also needs bedrock:InvokeModel on its source.
-  readonly modelSourceArns?: readonly string[];
+  readonly modelSourceArns: readonly string[];
   readonly systemStateTable: ITable;
-  readonly freshnessSources?: readonly string[];
+  readonly freshnessSources: readonly string[];
   // /feedback verdict store (harvested into the evaluation set).
   readonly feedbackTable: ITable;
   // Converse-path follow-up conversations: GetItem the session, PutItem it back.
   readonly conversationTable: ITable;
   readonly auditLogGroup: ILogGroup;
   // The hybrid retriever's index ARN and the KB's embedding model from IngestionStack ->
-  // VECTOR_INDEX_ARN, EMBEDDING_MODEL_ARN. Both are required: synth fails without them.
-  readonly vectorIndexArn?: string;
-  readonly embeddingModelArn?: string;
+  // VECTOR_INDEX_ARN, EMBEDDING_MODEL_ARN.
+  readonly vectorIndexArn: string;
+  readonly embeddingModelArn: string;
   // Alarms on API 5xx and the query Lambda's errors, throttles and p95 duration publish here.
   readonly opsTopic: ITopic;
 }
@@ -78,16 +79,7 @@ export class QueryApiConstruct extends Construct {
 
   constructor(scope: Construct, id: string, props: QueryApiConstructProps) {
     super(scope, id);
-    const stack = Stack.of(this);
-    // Fail at synth, not at runtime. (Untyped callers and JS bypass the required props, so check the value too.)
-    if (!props.systemStateTable) throw new Error('QueryApiConstruct: systemStateTable is required');
-    const systemStateTable = props.systemStateTable;
-    const freshnessSources = props.freshnessSources ?? [];
-    // The hybrid retriever needs the index and the KB's embedding model.
-    if (!props.vectorIndexArn || !props.embeddingModelArn) {
-      throw new Error('QueryApiConstruct: vectorIndexArn and embeddingModelArn from IngestionStack are required');
-    }
-    const { vectorIndexArn, embeddingModelArn, settings } = props;
+    const { systemStateTable, freshnessSources, vectorIndexArn, embeddingModelArn, settings } = props;
 
     // Both guardrails, in this construct's scope so their logical IDs stay (infra/constructs/query-guardrails.ts).
     const guardrails = createQueryGuardrails(this, settings);
@@ -148,10 +140,7 @@ export class QueryApiConstruct extends Construct {
       if (keys.length === 0) continue;
       queryFn.addToRolePolicy(new PolicyStatement({
         actions, resources: [systemStateTable.tableArn],
-        conditions: {
-          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': keys },
-          Null: { 'dynamodb:LeadingKeys': 'false' },
-        },
+        conditions: leadingKeysCondition(keys, 'StringLike'),
       }));
     }
     props.auditLogGroup.grantWrite(queryFn); // CreateLogStream + PutLogEvents on the audit group
@@ -186,9 +175,9 @@ export class QueryApiConstruct extends Construct {
         resources: [
           ...guardrails.applyResources,
           ...EU_INFERENCE_REGIONS.map((region) => `arn:aws:bedrock:${region}::foundation-model/*`),
-          ...(settings.modelArn ? [settings.modelArn] : [`arn:aws:bedrock:${stack.region}:${stack.account}:inference-profile/*`]),
+          ...(settings.modelArn ? [settings.modelArn] : []),
           ...(settings.nonAnswerCheckModelArn ? [settings.nonAnswerCheckModelArn] : []),
-          ...(props.modelSourceArns ?? []),
+          ...props.modelSourceArns,
         ],
       }),
     );
@@ -212,23 +201,20 @@ export class QueryApiConstruct extends Construct {
     // header before any paid work. Neither mode sets a resource policy, so API Gateway itself
     // admits every request.
     const api = new RestApi(this, 'QueryApi', {
-      ...protection.restApi,
       // CloudWatch keys API metrics on ApiName, so the name stays: a rename changes its metrics.
       restApiName: 'rag-query-api-s3-vectors',
       // REGIONAL ends the caller's TLS in eu-west-1, inside the EU. The security policy is set
       // below on the L1 resource.
       endpointTypes: [EndpointType.REGIONAL],
-      // Stage throttle sized to the Lambda slots, before the paid Bedrock calls. X-Ray and access logs
-      // are on; access logs need the Region's API Gateway CloudWatch role (AWS::ApiGateway::Account).
+      // Stage throttle sized to the Lambda slots, before the paid Bedrock calls. X-Ray is on.
       deployOptions: {
         stageName: 'prod',
         throttlingRateLimit: STAGE_THROTTLE_RATE,
         throttlingBurstLimit: STAGE_THROTTLE_BURST,
         tracingEnabled: true,
-        accessLogDestination: new LogGroupLogDestination(opsLogGroup(this, 'ApiAccessLogs')),
-        accessLogFormat: AccessLogFormat.jsonWithStandardFields(),
       },
-      cloudWatchRole: true,
+      // The stack does not set the account-wide API Gateway logging role.
+      cloudWatchRole: false,
     });
     // `RestApiProps` has no security policy prop in this aws-cdk-lib, so the L1 escape hatch sets it.
     // AWS refuses an update from TLS_1_0 to the legacy TLS_1_2, so the enhanced policy with the same

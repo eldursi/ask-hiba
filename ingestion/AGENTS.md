@@ -15,7 +15,7 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
   - `gitlab-scope-adapter.ts`, `confluence-scope-adapter.ts` - 1 implementation per source (D-50, D-77).
   - `gitlab-content.ts`, `confluence-content.ts` - the rendered body and metadata file of that source; `state.ts` `documentKey` builds the object keys.
   - `gitlab-source.ts`, `confluence-source.ts` - the interfaces of the HTTP clients, so fakes replace the network.
-  - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes and 30 keys), `fit`, `serializeMetadata`.
+  - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
   - `errors.ts` - every error class, each with an explicit `name` (it reaches Step Functions and the ops email).
   - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `pyStrip`, `pySplitLines`),
@@ -73,7 +73,7 @@ A third source needs all of these, in 1 change:
 ## Tests
 - Run: `pnpm exec vitest run ingestion` (also part of `pnpm run check`). Coverage: `pnpm run test:coverage:ingestion` (it reports coverage for
   `core`, `sources`, `aws` and `handlers`; the target is 90 % lines and branches, and no threshold enforces it).
-- Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `fake-control.ts`
+- Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `aws-world.ts`, `fake-control.ts`
   (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `source-listings.ts` (whole listings for client tests only),
   `adapter-run.ts`, `calls.ts`, `docs.ts`.
   A test module never imports another test module.
@@ -82,8 +82,7 @@ A third source needs all of these, in 1 change:
   `scope-worker.test.ts`, `cleanup-by-prefix.test.ts`, `source-isolation.test.ts`.
 - Sources: `gitlab-scope-adapter.test.ts`, `confluence-scope-adapter.test.ts`, `confluence-label-phases.test.ts`,
   `gitlab-client.test.ts`, `confluence-client.test.ts`, `content.test.ts`, `confluence-content.test.ts`, `source-http.test.ts`, `retry.test.ts`.
-- Handlers: `import-handlers.test.ts`, `handler-wiring.test.ts`, `engine.test.ts` (the shared handler `runImport`), `cleanup-handler.test.ts`,
-  `lambda-entry-points-import.test.ts`.
+- Handlers: `import-handlers.test.ts` (including the shared handler `runImport`), `cleanup-handler.test.ts`.
 - Control path (D-265): `scheduled-ownership.test.ts`, `source-lock.test.ts`, `source-record.test.ts`, `accept-index-request.test.ts`,
   `finalise-index.test.ts`, `index-consumer.test.ts`, `control-adapters.test.ts`, `contract.test.ts`.
 - Metadata: `metadata-module.test.ts`, `metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),

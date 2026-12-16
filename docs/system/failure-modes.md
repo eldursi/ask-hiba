@@ -613,8 +613,8 @@ Where it lives:
 
 ### D5. Write (S3 objects, metadata files)
 
-**D5.1. A metadata file over the metadata cap.** The cap is 1 KB and 35 keys. A front-matter title has no length
-bound, so the importer checks the metadata file before it writes. Over 921 bytes or 30 keys, it holds back the document
+**D5.1. A metadata file over the metadata cap.** The cap is 1 KB. A front-matter title has no length
+bound, so the importer checks the metadata file before it writes. Over 921 bytes, it holds back the document
 with reason `metadata-over-budget`. The document is not indexed, and answers carry `index.partial: true`.
 `GitLabImportHeldBackAlarm` (or Confluence) fires.
 

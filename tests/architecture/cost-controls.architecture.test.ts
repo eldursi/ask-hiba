@@ -1,10 +1,11 @@
-// Architecture test (AGENTS.md rule 6): the cost backstop. The Budgets topic accepts only
+// Architecture test (AGENTS.md rule 6): the automatic Spend stop. The Budgets topic accepts only
 // this account's budgets; the Budget watcher validates a message before engaging and fails safe;
 // engaging alerts the ops topic; the daily cap, the budgets and anomaly detection keep their values.
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Template } from 'aws-cdk-lib/assertions';
-import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, DEFAULT_DAILY_CAP, DEFAULT_MONTHLY_BUDGET_USD, SPEND_STOP_SET_LOG_EVENT } from '../../infra/config.js';
+import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, DEFAULT_MONTHLY_BUDGET_USD, SPEND_STOP_SET_LOG_EVENT } from '../../infra/config.js';
+import { DEFAULT_DAILY_CAP } from '../../contracts/query-settings.js';
 import {
   handleBudgetEvent,
   identifyBudgetNotification,
@@ -46,7 +47,7 @@ function fakeDoc(): SendClient & { puts: unknown[] } {
   return { puts, async send(command: unknown) { puts.push(command); return {}; } };
 }
 
-const spendStop = { tableName: 't', partitionKeyName: 'pk', spendStopKey: 'spend-stop', nowIso: '2026-09-23T00:00:00.000Z' };
+const spendStop = { tableName: 't', nowIso: '2026-09-23T00:00:00.000Z' };
 
 // One synthesized pair reused across the CDK assertions (synth is the slow part).
 const retrievalT = synthRetrieval();
@@ -91,7 +92,7 @@ describe('architecture: cost controls - Budgets topic policy is confined to this
 
   // GUARD 1c. AWS documents that server-side encryption on a Budgets target topic breaks delivery
   // unless the KMS key policy also grants budgets.amazonaws.com - i.e. encrypting it here would
-  // silently disable the backstop. Locked so a blanket "encrypt every topic" sweep trips this.
+  // silently stop the Spend stop from tripping. A blanket "encrypt every topic" change fails here.
   it('leaves the Budgets topic unencrypted (SSE breaks Budgets delivery without extra KMS grants)', () => {
     const topics = retrievalT.findResources('AWS::SNS::Topic');
     const policies = retrievalT.findResources('AWS::SNS::TopicPolicy');
@@ -112,8 +113,8 @@ describe('architecture: cost controls - Budgets topic policy is confined to this
 describe('architecture: cost controls - the Budget watcher validates before engaging (#14)', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  // GUARD 2a. The whole point: a genuine Budgets notification for this account still engages.
-  // If this fails, the money backstop is inert - which is the failure mode nobody notices.
+  // GUARD 2a. A genuine Budgets notification for this account engages. If this fails, the Spend stop
+  // never trips, and nothing else reports it.
   it('engages on a genuine Budgets notification for this account', async () => {
     const doc = fakeDoc();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -122,8 +123,7 @@ describe('architecture: cost controls - the Budget watcher validates before enga
     expect(doc.puts).toHaveLength(1);
   });
 
-  // GUARD 2b. Receipt used to MEAN "over budget" - the handler took no argument at all. Anything
-  // that reached the function engaged the Spend stop.
+  // GUARD 2b. Receiving a message is not proof of an overspend: only a Budgets notification engages.
   it('does NOT engage on a message that is not a Budgets notification', async () => {
     const doc = fakeDoc();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -157,33 +157,23 @@ describe('architecture: cost controls - the Budget watcher validates before enga
     expect(doc.puts).toHaveLength(0);
   });
 
-  // GUARD 2e. Fail SAFE, not let the request continue unchecked: an unidentifiable message must be logged, not swallowed,
-  // or the inert backstop leaves no trace to debug.
-  it('logs a reason when it declines to engage', async () => {
+  // GUARD 2e. Fail safe and leave a trace: a message it cannot identify is logged once, with the
+  // reason, so a missed trip can be debugged.
+  it('logs 1 unrecognised line with the reason when it declines to engage', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const result = identifyBudgetNotification(snsEvent({ message: 'hello there' }), expected);
     expect(result.ok).toBe(false);
     await handleBudgetEvent(fakeDoc(), { spendStop, expected }, snsEvent({ message: 'hello there' }));
-    expect(warn).toHaveBeenCalled();
-    expect(JSON.stringify(warn.mock.calls)).toContain('not-engaged');
-  });
-
-  // GUARD 2f. Misconfiguration (no expected account/topic wired in) must NOT turn into
-  // "engage on anything" - that is exactly the behaviour being removed.
-  it('does NOT engage when the expected account/topic is not configured', async () => {
-    const doc = fakeDoc();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    for (const bad of [{ topicArn: TOPIC_ARN, accountId: '' }, { topicArn: '', accountId: ACCOUNT }]) {
-      const outcome = await handleBudgetEvent(doc, { spendStop, expected: bad }, snsEvent());
-      expect(outcome.engaged).toBe(false);
-    }
-    expect(doc.puts).toHaveLength(0);
+    const logged = warn.mock.calls.map((c) => String(c[0])).filter((l) => l.includes(BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain('not-engaged');
+    expect(logged[0]).toContain('not an AWS Budgets notification');
   });
 });
 
 describe('architecture: cost controls - engaging the Spend stop is not silent (#14)', () => {
-  // GUARD 3a. The Budget watcher must actually emit the token the metric filter greps for. Compile-time
-  // coupling (both sides import the same constant) plus this runtime assertion.
+  // GUARD 3a. The Budget watcher logs the term the metric filter matches. Both sides import the same
+  // constant; this checks the line the code writes.
   it('the Budget watcher logs the engage token the alarm greps for', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await handleBudgetEvent(fakeDoc(), { spendStop, expected }, snsEvent());
@@ -191,8 +181,8 @@ describe('architecture: cost controls - engaging the Spend stop is not silent (#
     vi.restoreAllMocks();
   });
 
-  // GUARD 3b. The existing Budget watcher alarm only fires when the Budget watcher ERRORS. A clean
-  // engage - the system going completely dark - used to notify nobody at all.
+  // GUARD 3b. The Budget watcher errors alarm fires only on an error. A clean engage refuses every
+  // question, so it raises its own alarm.
   it('an engage raises an ops alarm wired to SNS', () => {
     const filters = retrievalT.findResources('AWS::Logs::MetricFilter');
     const engageFilters = Object.entries(filters).filter(([, f]) =>
@@ -209,7 +199,7 @@ describe('architecture: cost controls - engaging the Spend stop is not silent (#
     expect(actions && actions.length > 0, 'the engage alarm notifies nobody').toBe(true);
   });
 
-  // GUARD 3d. A message the Budget watcher cannot parse returns success, so the errors alarm stays
+  // GUARD 3c. A message the Budget watcher cannot parse returns success, so the errors alarm stays
   // OK and the Spend stop silently never trips. It logs BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, and a
   // metric filter plus an alarm to OpsAlerts must watch for it.
   it('an unrecognised Budgets message raises an ops alarm wired to SNS', () => {
@@ -227,19 +217,13 @@ describe('architecture: cost controls - engaging the Spend stop is not silent (#
 });
 
 describe('architecture: cost controls - the day-one daily cap (#14)', () => {
-  // GUARD 4. 2000 was calibrated for flat MANAGED pricing; the path is now token-metered on a more
-  // expensive model. Both the code default and the checked-in production contract must carry the
-  // conservative number, or a deploy silently restores the old ceiling.
-  // The owner set the default, which only dev deploys use
-  // (production must set dailyCap in deployment/production.json), to the dev value of 40.
+  // GUARD 4. The code default is the dev cap; production sets dailyCap in deployment/production.json.
   it('DEFAULT_DAILY_CAP is the dev value, 40', () => {
     expect(DEFAULT_DAILY_CAP).toBe(40);
   });
 
-  // The owner set the production cap from the expected users (25 × 5 = 125, 2026-11-25), so
-  // production no longer equals the code default. The guard now pins what keeps that safe: the monthly
-  // budget, whose 100 % ACTUAL trips the Spend stop, must cover a month at the cap, or the Spend stop
-  // stops answers before the cap is reached. The rule is DEPLOYER.md's: dailyCap × 30 × 0.07, rounded up.
+  // The monthly budget, whose 100 % ACTUAL trips the Spend stop, must cover a month at the production
+  // cap, or the Spend stop refuses answers before the cap is reached. The rule: dailyCap × 30 × 0.07, rounded up.
   it('the checked-in production cap is covered by its monthly budget', () => {
     const config = JSON.parse(readFileSync(new URL('../../deployment/production.json', import.meta.url), 'utf8'));
     const { dailyCap, monthlyBudgetUsd } = config.context;

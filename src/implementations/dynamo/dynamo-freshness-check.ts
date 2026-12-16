@@ -4,31 +4,25 @@ import { errorMessage } from '../../core/errors/errors.js';
 import type { IndexRead, FreshnessCheck, IndexStatus } from '../../modules/interfaces/freshness-check.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 
-export interface DynamoFreshnessCheckConfig {
+interface DynamoFreshnessCheckConfig {
   readonly tableName: string;
   // Source names are CDK-derived from the enabled importer branches, never request input.
   readonly requiredSources: readonly string[];
   // An index older than this many hours is reported stale (CDK context `indexWarnAfterHours`).
   readonly indexWarnAfterHours: number;
-  readonly now?: () => number;
 }
 
 type FreshnessItem = Readonly<Record<string, unknown>>;
 
 export class DynamoFreshnessCheck implements FreshnessCheck {
   private readonly warnAfterMs: number;
-  private readonly now: () => number;
   private readonly sources: readonly string[];
 
   constructor(
     private readonly client: AwsSendClient,
     private readonly config: DynamoFreshnessCheckConfig,
   ) {
-    if (!Number.isInteger(config.indexWarnAfterHours) || config.indexWarnAfterHours <= 0) {
-      throw new Error('indexWarnAfterHours must be a positive integer');
-    }
     this.warnAfterMs = config.indexWarnAfterHours * 60 * 60 * 1_000;
-    this.now = config.now ?? Date.now;
     // A duplicate source in configuration must not create a duplicate BatchGet key.
     this.sources = [...new Set(config.requiredSources)];
   }
@@ -65,7 +59,7 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
   // makes the age unknown (null), and unknown reads as stale. The age counts from import capture,
   // not job completion, so an old snapshot that completes late cannot present itself as current.
   private indexStatus(byKey: ReadonlyMap<string, FreshnessItem>): IndexStatus {
-    const now = this.now();
+    const now = Date.now();
     let oldest: number | null = null;
     let unknown = false;
     let partial = false;

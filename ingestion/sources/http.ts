@@ -4,7 +4,7 @@
 import { HttpError, type RetryPolicy, WaitRequired } from '../core/retry.js';
 
 /** A request that has not answered in 30 s is a timeout, which the retry policy retries. */
-export const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 30_000;
 
 /** A setting that is not a plain https URL. */
 export class InvalidSettingError extends Error {
@@ -43,7 +43,7 @@ export function validatedHttpsBase(baseUrl: string, setting: string): URL {
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
 
-export interface JsonReply {
+interface JsonReply {
   readonly body: unknown;
   readonly headers: Headers;
 }
@@ -53,10 +53,9 @@ export async function getJson(
   url: string,
   headers: Readonly<Record<string, string>>,
   retry: RetryPolicy,
-  fetchFn: typeof fetch = fetch,
 ): Promise<JsonReply> {
   const once = async (): Promise<JsonReply> => {
-    const res = await fetchFn(url, {
+    const res = await fetch(url, {
       headers: { ...headers, Accept: 'application/json' },
       redirect: 'error',
       signal: AbortSignal.timeout(TIMEOUT_MS),

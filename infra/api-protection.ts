@@ -5,25 +5,19 @@
 //   - `secret-header`: the query Lambda accepts a request only when `x-rag-shared-secret` equals a
 //     Secrets Manager secret this mode creates; the Owner sets the value in AWS and in the
 //     Backstage backend plugin (`rag.sharedSecret`). It is the control for anonymous cap exhaustion.
-import type { RestApiProps } from 'aws-cdk-lib/aws-apigateway';
 import { Secret, type ISecret } from 'aws-cdk-lib/aws-secretsmanager';
 import type { Construct } from 'constructs';
-import { API_PROTECTION_MODES, type ApiProtectionMode } from '../contracts/query-settings.js';
+import type { ApiProtectionMode } from '../contracts/query-settings.js';
 
-export { API_PROTECTION_MODES, type ApiProtectionMode };
-
-// What a mode contributes. `restApi`: an authorizer, a resource policy or a private endpoint type
-// for the RestApi. `sharedSecret`: a secret the query Lambda must find in `x-rag-shared-secret`; the
+// What a mode contributes. `sharedSecret`: a secret the query Lambda must find in `x-rag-shared-secret`; the
 // construct wires its ARN, the read grant and the secrets extension (given the construct scope).
 export interface ApiProtection {
-  readonly restApi: Partial<RestApiProps>;
   readonly sharedSecret?: ISecret;
 }
 
 const MODES = {
-  none: () => ({ restApi: {} }), // no policy, no authorizer: public by owner decision
+  none: () => ({}), // no policy, no authorizer: public by owner decision
   'secret-header': (scope: Construct) => ({
-    restApi: {},
     // Logical id `ProxySecret`. CDK fills it with a random value; the Owner may keep that value
     // or replace it with put-secret-value, then sets the same value as `rag.sharedSecret` in Backstage.
     sharedSecret: new Secret(scope, 'ProxySecret', {

@@ -14,7 +14,7 @@ import { errorMessage, type GroundingError } from '../../core/errors/errors.js';
 import type { GroundingDecision, Grounding } from '../../modules/interfaces/grounding.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 
-export interface GuardrailsGroundingConfig {
+interface GuardrailsGroundingConfig {
   readonly guardrailIdentifier: string;
   readonly guardrailVersion: string;
 }

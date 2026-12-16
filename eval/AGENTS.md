@@ -24,7 +24,7 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
 - `company/evaluation_set.json` and `company/pass_marks.json`: the company set and its pass marks (D-226). They exist
   only in the company GitLab copy of this repo; the Deployer makes them with the owner (`../DEPLOYER.md`, section 5).
   When a company file exists, `run_live_eval.mjs` and `score.ts` use it instead of the sample file
-  (`evalSetFiles` in `live-runner.mjs`, the same rule in `score.ts`). `../tests/company-eval-set.test.ts` checks its shape.
+  (`evalSetFiles` in `live-runner.mjs`, the same rule in `score.ts`). `runLiveEval` checks the set's format and stops with the list of problems.
 - `live-runner.mjs`: `/query` per case, then the audit record by `traceId`. Each case uses 1 unit of the daily cap.
   An unreadable body, invalid JSON or a body without a string `answer`, boolean `refused` and `citations` array
   of entries with string `sourceUri` is inconclusive (exit 2), including HTTP 200. It records the case id and HTTP

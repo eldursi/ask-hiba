@@ -41,6 +41,7 @@ import {
   checkImportPayload, CONTROL_RETRY, DYNAMO_LOCK_RETRY, IMPORT_THROTTLE_RETRY, SEND_RETRY, SYNC_SCHEDULE_EXPRESSION,
   SYNC_TIMING, type SourceImportSettings, type SyncSource,
 } from './sync-timing.js';
+import { leadingKeysCondition } from './leading-keys.js';
 
 export interface ImportSourceProps {
   /** 1 entry per configured source. */
@@ -244,14 +245,10 @@ export class ImportSource extends Construct {
     this.stateMachine.addToRolePolicy(new PolicyStatement({
       actions: ['lambda:InvokeFunction'], resources: sources.flatMap((s) => [s.importFn.functionArn, s.cleanupFn.functionArn]),
     }));
-    // The ownership records only. ForAllValues is true for a request with no LeadingKeys; the Null condition
-    // keeps the grant closed for a key-less action.
+    // The ownership records only.
     this.stateMachine.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: {
-        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': sources.map((s) => `lock#${s.source}`) },
-        Null: { 'dynamodb:LeadingKeys': 'false' },
-      },
+      conditions: leadingKeysCondition(sources.map((s) => `lock#${s.source}`)),
     }));
     executionAlarms(this, this.stateMachine, topic, 'ImportSource');
 

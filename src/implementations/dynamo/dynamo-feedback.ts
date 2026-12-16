@@ -11,19 +11,15 @@ import { SECONDS_PER_DAY, epochSeconds } from './time.js';
 
 const RETENTION_SECONDS = 30 * SECONDS_PER_DAY;
 
-export interface DynamoFeedbackConfig {
+interface DynamoFeedbackConfig {
   readonly tableName: string;
-  readonly nowEpochSeconds?: () => number;
 }
 
 export class DynamoFeedback implements Feedback {
-  private readonly nowSec: () => number;
   constructor(
     private readonly client: AwsSendClient,
     private readonly config: DynamoFeedbackConfig,
-  ) {
-    this.nowSec = config.nowEpochSeconds ?? epochSeconds;
-  }
+  ) {}
 
   async record(event: FeedbackEvent): Promise<Result<void, FeedbackError>> {
     try {
@@ -34,7 +30,7 @@ export class DynamoFeedback implements Feedback {
             pk: event.traceId,
             verdict: event.verdict,
             timestamp: event.timestamp,
-            ttl: this.nowSec() + RETENTION_SECONDS,
+            ttl: epochSeconds() + RETENTION_SECONDS,
             ...(event.category ? { category: event.category } : {}),
             ...(event.comment ? { comment: event.comment } : {}),
           },

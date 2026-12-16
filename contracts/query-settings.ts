@@ -8,7 +8,7 @@
 // A row:
 // - `env`: the Lambda environment variable (absent: a synth-only setting of the query API);
 // - `context`: the CDK context key an operator sets (absent: the stacks set it, a resource);
-// - `presence`: `required` fails synth and cold start without it; `required-at-cold-start` may be absent
+// - `presence`: `required` is always set at synth (a default or a stack resource) and fails cold start without it; `required-at-cold-start` may be absent
 //   at synth (the dev default sets no model), but the Lambda cannot start without it; `optional` may be absent;
 // - `default`: the value at synth when the context key is unset (it is then written to the env);
 // - `coldStartDefault`: the value at cold start when the variable is absent or empty;
@@ -16,7 +16,7 @@
 // - `readBy`: the code that consumes the value.
 // Adding a setting: add a row here, then use its value (infra/AGENTS.md, "New env variable").
 
-export interface Codec<T> {
+interface Codec<T> {
   // `raw` is set: undefined, null and '' are "unset" and never reach `parse`.
   parse(raw: unknown, name: string): T;
   encode(value: T): string;
@@ -25,7 +25,7 @@ export interface Codec<T> {
 const numberOf = (raw: unknown): number => (typeof raw === 'number' ? raw : Number(String(raw).trim()));
 
 // An integer in [min, max].
-export function int(min: number, max?: number): Codec<number> {
+function int(min: number, max?: number): Codec<number> {
   return {
     parse(raw, name) {
       const n = numberOf(raw);
@@ -40,7 +40,7 @@ export function int(min: number, max?: number): Codec<number> {
 }
 
 // A number in [0, 1]: a generation temperature.
-export const zeroToOne: Codec<number> = {
+const zeroToOne: Codec<number> = {
   parse(raw, name) {
     const n = numberOf(raw);
     if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`${name} must be a number from 0 to 1 inclusive (got ${JSON.stringify(raw)})`);
@@ -52,7 +52,7 @@ export const zeroToOne: Codec<number> = {
 // A number in (0, 1]. Zero is refused: contextual grounding blocks content scoring below the
 // threshold, so 0 blocks nothing while the guardrail still reports BLOCK and enabled. Any floor above
 // 0 is a policy choice for the grounding gate, not for this codec.
-export const unit: Codec<number> = {
+const unit: Codec<number> = {
   parse(raw, name) {
     const n = numberOf(raw);
     if (!Number.isFinite(n) || n <= 0 || n > 1) {
@@ -64,7 +64,7 @@ export const unit: Codec<number> = {
 };
 
 // Explicit boolean spellings only, so a typo cannot flip a setting.
-export const bool: Codec<boolean> = {
+const bool: Codec<boolean> = {
   parse(raw, name) {
     if (raw === true || String(raw).trim().toLowerCase() === 'true') return true;
     if (raw === false || String(raw).trim().toLowerCase() === 'false') return false;
@@ -73,7 +73,7 @@ export const bool: Codec<boolean> = {
   encode: String,
 };
 
-export const onOff: Codec<boolean> = {
+const onOff: Codec<boolean> = {
   parse(raw, name) {
     if (raw === 'on') return true;
     if (raw === 'off') return false;
@@ -82,7 +82,7 @@ export const onOff: Codec<boolean> = {
   encode: (value) => (value ? 'on' : 'off'),
 };
 
-export function oneOf<const T extends string>(allowed: readonly T[]): Codec<T> {
+function oneOf<const T extends string>(allowed: readonly T[]): Codec<T> {
   return {
     parse(raw, name) {
       if (typeof raw === 'string' && (allowed as readonly string[]).includes(raw)) return raw as T;
@@ -95,7 +95,7 @@ export function oneOf<const T extends string>(allowed: readonly T[]): Codec<T> {
 // A non-empty string: a name, an id or an ARN. At synth it is often a CDK token, so the format
 // is checked where the value is known: `assertEuModelArn` (infra/config.ts) and the production
 // config (infra/deployment-config.ts).
-export const text: Codec<string> = {
+const text: Codec<string> = {
   parse(raw, name) {
     const value = String(raw).trim();
     if (!value) throw new Error(`${name} must be a non-empty string`);
@@ -105,14 +105,14 @@ export const text: Codec<string> = {
 };
 
 // A comma-separated list (or an array); blanks are dropped.
-export const csv: Codec<readonly string[]> = {
+const csv: Codec<readonly string[]> = {
   parse: (raw) => (Array.isArray(raw) ? raw : String(raw).split(',')).map((v) => String(v).trim()).filter(Boolean),
   encode: (value) => value.join(','),
 };
 
 // Browser origins: each a bare http(s) origin. Paths, credentials and wildcards would make a precise
 // CORS and admission policy impossible to reason about.
-export const origins: Codec<readonly string[]> = {
+const origins: Codec<readonly string[]> = {
   parse: (raw, name) => [...new Set(csv.parse(raw, name).map((entry) => {
     let url: URL;
     try { url = new URL(entry); } catch {
@@ -132,7 +132,7 @@ export const API_PROTECTION_MODES = ['none', 'secret-header'] as const;
 export type ApiProtectionMode = (typeof API_PROTECTION_MODES)[number];
 // Guardrail safeguard tier. `classic` stays the default until the owner calibrates the
 // grounding threshold on Standard; `standard` is opt-in through context.
-export const GUARDRAIL_TIERS = ['classic', 'standard'] as const;
+const GUARDRAIL_TIERS = ['classic', 'standard'] as const;
 export type GuardrailTier = (typeof GUARDRAIL_TIERS)[number];
 
 // The org-wide question cap per day when context `dailyCap` is unset; only dev deploys use it
@@ -141,12 +141,12 @@ export type GuardrailTier = (typeof GUARDRAIL_TIERS)[number];
 export const DEFAULT_DAILY_CAP = 40;
 // How many of the latest turns a follow-up session keeps and sends to the model when context
 // `conversationWindowTurns` is unset. Each extra turn adds its question and answer to 2 model calls.
-export const DEFAULT_CONVERSATION_WINDOW_TURNS = 6;
+const DEFAULT_CONVERSATION_WINDOW_TURNS = 6;
 // With a reranker: how many passages retrieval fetches for Rerank, and how many Rerank keeps for the
 // model. At most 100: the retriever reads 1 S3 Vectors result page (up to 100 results). 20 follows the
 // Anthropic contextual retrieval setup.
-export const DEFAULT_RERANK_CANDIDATES = 100;
-export const DEFAULT_PASSAGES_TO_MODEL = 20;
+const DEFAULT_RERANK_CANDIDATES = 100;
+const DEFAULT_PASSAGES_TO_MODEL = 20;
 
 type Presence = 'required' | 'required-at-cold-start' | 'optional';
 interface Row<T> {
@@ -242,7 +242,7 @@ export type QueryResources = {
   readonly [K in ResourceKeys]: Optional<ValueOf<K>, Rows[K]['presence'] extends 'optional' ? false : true>;
 };
 // The query Lambda's settings at cold start: a required or defaulted variable is always set.
-export type QuerySettings = {
+type QuerySettings = {
   readonly [K in EnvKeys]: Optional<ValueOf<K>, Rows[K]['presence'] extends 'optional' ? Has<K, 'coldStartDefault'> : true>;
 };
 
@@ -278,25 +278,11 @@ export function parseQueryContext(get: (contextKey: string) => unknown): QueryCo
 
 // The application environment variables, declared by the settings rows.
 export const QUERY_ENV_NAMES: readonly string[] = ROWS.flatMap(([, r]) => (r.env ? [r.env] : []));
-// Checks a raw env map: a variable no row lists, or a missing `required` one, fails synth.
-// Undefined values are left out, so an optional variable is absent rather than empty.
-export function queryLambdaEnvironment(values: Readonly<Record<string, string | undefined>>): Record<string, string> {
-  const unlisted = Object.keys(values).filter((name) => !QUERY_ENV_NAMES.includes(name));
-  if (unlisted.length) throw new Error(`query Lambda env vars not in contracts/query-settings.ts: ${unlisted.join(', ')}`);
-  const environment: Record<string, string> = {};
-  for (const [, r] of ROWS) {
-    if (!r.env) continue;
-    const value = values[r.env];
-    if (value !== undefined) environment[r.env] = value;
-    else if (r.presence === 'required') throw new Error(`query Lambda env var ${r.env} is required by contracts/query-settings.ts`);
-  }
-  return environment;
-}
 
 // Synth: the query Lambda environment from the settings and the stacks' resources.
 export function toQueryLambdaEnv(settings: QueryContext, resources: QueryResources): Record<string, string> {
   const values: Record<string, unknown> = { ...settings, ...resources };
-  const env: Record<string, string | undefined> = {};
+  const env: Record<string, string> = {};
   for (const [key, r] of ROWS) {
     const value = values[key];
     if (!r.env || value === undefined) continue;
@@ -304,7 +290,7 @@ export function toQueryLambdaEnv(settings: QueryContext, resources: QueryResourc
     if (r.omitDefault && r.default !== undefined && encoded === r.codec.encode(r.default)) continue;
     env[r.env] = encoded;
   }
-  return queryLambdaEnvironment(env);
+  return env;
 }
 
 // Cold start: the settings from the environment. A missing required variable is named; a bad value

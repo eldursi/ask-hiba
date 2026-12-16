@@ -12,12 +12,11 @@ const DEFAULT_EXTENSION_PORT = '2773';
 export function extensionSecret(
   secretId: string,
   env: NodeJS.ProcessEnv,
-  fetchFn: typeof fetch = fetch,
 ): () => Promise<string> {
   let value: Promise<string> | undefined;
   const read = async (): Promise<string> => {
     const port = env.PARAMETERS_SECRETS_EXTENSION_HTTP_PORT || DEFAULT_EXTENSION_PORT;
-    const res = await fetchFn(`http://localhost:${port}/secretsmanager/get?secretId=${encodeURIComponent(secretId)}`, {
+    const res = await fetch(`http://localhost:${port}/secretsmanager/get?secretId=${encodeURIComponent(secretId)}`, {
       headers: { 'X-Aws-Parameters-Secrets-Token': env.AWS_SESSION_TOKEN ?? '' },
     });
     if (!res.ok) throw new Error(`secrets extension returned HTTP ${res.status}`);

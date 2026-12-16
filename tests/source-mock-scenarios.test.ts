@@ -2,7 +2,7 @@
 // `MOCK_SCENARIO` environment variable. Each switch is checked on the raw answer and through the real clients
 // of ingestion/sources over a fake `fetch` that calls the handler.
 import { confluencePages, gitlabFiles } from '../ingestion/tests/support/source-listings.js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from '../infra/lambdas/source-mock/index.js';
 import { ConfluenceHttpSource } from '../ingestion/sources/confluence-client.js';
 import { GitLabHttpSource } from '../ingestion/sources/gitlab-client.js';
@@ -29,10 +29,10 @@ const fakeFetch = (async (input: string | URL | Request) => {
 }) as typeof fetch;
 const quick = () => new RetryPolicy({ sleep: async () => {}, jitter: () => 0 });
 const gitlabClient = () => new GitLabHttpSource({
-  baseUrl: `https://${HOST}/gitlab`, token: 'x', retry: quick(), fetch: fakeFetch,
+  baseUrl: `https://${HOST}/gitlab`, token: 'x', retry: quick(),
 });
 const confluenceClient = () => new ConfluenceHttpSource({
-  baseUrl: `https://${HOST}/confluence`, email: 'a@b.c', apiToken: 'x', spaces: ['ENG'], retry: quick(), fetch: fakeFetch,
+  baseUrl: `https://${HOST}/confluence`, email: 'a@b.c', apiToken: 'x', retry: quick(),
 });
 const readme = async (client: GitLabHttpSource) => {
   const head = await client.head('meridian/handbook');
@@ -40,7 +40,11 @@ const readme = async (client: GitLabHttpSource) => {
   return { head, files, file: files.find((f) => f.path === 'README.md') };
 };
 
-afterEach(() => vi.unstubAllEnvs());
+beforeEach(() => vi.stubGlobal('fetch', fakeFetch));
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
 
 describe('SourceMock scenario state', () => {
   it('without MOCK_SCENARIO keeps the static data', async () => {

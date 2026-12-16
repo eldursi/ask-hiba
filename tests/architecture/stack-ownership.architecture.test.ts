@@ -1,4 +1,4 @@
-// Architecture test: evidence resources live in RagIngestionStack, serving resources in
+// Architecture test: the corpus, its index and the sync live in RagIngestionStack, serving resources in
 // RagRetrievalStack, and neither drifts into the other. The sync machines' paths are pinned in
 // architecture/sync-machines (ImportSource), index-source-construct.test.ts (IndexSource) and architecture/source-record.
 import { describe, it, expect } from 'vitest';
@@ -35,8 +35,7 @@ describe('architecture: stack ownership', () => {
     expect(outputs.filter((key) => key.includes('KnowledgeBaseId'))).toEqual([]);
   });
 
-  // Verifies the KB is the classic VECTOR type on S3_VECTORS storage wired by ARNs - the
-  // The engine is provisioned natively (no custom-resource Lambda in this path).
+  // The KB is the classic VECTOR type on S3_VECTORS storage, wired by ARNs and declared natively.
   it('IngestionStack owns the S3 Vectors knowledge base', () => {
     template.hasResourceProperties('AWS::Bedrock::KnowledgeBase', {
       KnowledgeBaseConfiguration: Match.objectLike({ Type: 'VECTOR' }),
@@ -72,26 +71,26 @@ describe('architecture: stack ownership', () => {
     }
   });
 
-  // Verifies serving resources cannot drift into the evidence stack.
+  // Serving resources stay out of IngestionStack.
   it('IngestionStack has no serving API', () => {
     template.resourceCountIs('AWS::ApiGateway::RestApi', 0);
   });
 
-  // Verifies the evidence spine is present: corpus bucket, the system state table (source records, locks,
-  // the Spend stop and counters), importer Lambda. The table remains evidence-owned
-  // so the sync workflow can write verified last complete syncs without reversing the stack dependency.
-  it('IngestionStack owns the evidence spine', () => {
+  // IngestionStack owns the system state table (source records, locks, the Spend stop and counters) and
+  // the importers. The table lives here so the sync machines can write the last complete sync without
+  // RagIngestionStack depending on RagRetrievalStack.
+  it('IngestionStack owns the system state table, the importers and the sync queues', () => {
     template.resourceCountIs('AWS::DynamoDB::Table', 1);
     template.hasResourceProperties('AWS::DynamoDB::Table', {
       KeySchema: [{ AttributeName: 'pk', KeyType: 'HASH' }],
     });
-    // The importers have no dead-letter queue: the machines invoke them synchronously.
-    template.resourceCountIs('AWS::SQS::Queue', 0);
     template.hasResourceProperties('AWS::Lambda::Function', importerProperties('confluence'));
+    // With sources: the IndexSource request queue and its DLQ, and the DLQ of the ImportSource schedule.
+    const queues = Object.keys(configuredTemplate().findResources('AWS::SQS::Queue')).map((id) => id.replace(/[0-9A-F]{8}$/, ''));
+    expect(queues.sort()).toEqual(['ImportSourceScheduleDlq', 'IndexSourceDlq', 'IndexSourceRequests']);
   });
 
-  // Verifies the serving stack runs the s3-vectors engine: /query REST API present, a query
-  // Lambda, and the Converse call granted. The managed-KB engine was removed.
+  // The serving stack has the /query REST API, the query Lambda and the model-call grant.
   it('RetrievalStack serves /query on the s3-vectors engine', () => {
     retrievalTemplate.resourceCountIs('AWS::ApiGateway::RestApi', 1);
     retrievalTemplate.hasResourceProperties('AWS::Lambda::Function', {
@@ -134,8 +133,7 @@ describe('architecture: stack ownership', () => {
     });
   });
 
-  // Verifies evidence resources cannot drift into the serving stack: no bucket, no KB, no
-  // vector store, no data source.
+  // RetrievalStack holds no bucket, no KB, no vector store and no data source.
   it('RetrievalStack owns no evidence resources', () => {
     retrievalTemplate.resourceCountIs('AWS::S3::Bucket', 0);
     retrievalTemplate.resourceCountIs('AWS::Bedrock::KnowledgeBase', 0);

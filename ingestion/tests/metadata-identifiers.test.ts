@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_METADATA_IDENTIFIERS, buildMetadata, identifierKey, parseIdentifiers, type SourceDoc,
 } from '../core/gitlab-content.js';
-import { METADATA_MAX_BYTES, METADATA_MAX_KEYS, METADATA_OVER_CAP, checkBudget } from '../core/metadata.js';
+import { METADATA_MAX_BYTES, checkBudget } from '../core/metadata.js';
 
 const SHA = 'a'.repeat(40);
 // A realistic document near the budget before any identifier is added.
@@ -58,7 +58,6 @@ describe('IdentifiersAttribute', () => {
   it('the attribute costs 1 key', () => {
     const source = doc(Array.from({ length: 10 }, (_, i) => `jira-key:ABC-${i + 1}`).join(', '));
     expect(Object.keys(attrs(source)).length).toBe(Object.keys(attrs(doc())).length + 1);
-    expect(Object.keys(attrs(source)).length).toBeLessThanOrEqual(METADATA_MAX_KEYS);
   });
 });
 
@@ -84,6 +83,6 @@ describe('IdentifiersFitTheBudget', () => {
   it('a document over budget without identifiers is still held back', () => {
     const source = doc('jira-key:ABC-1', { title: 'T'.repeat(900) });
     expect(attrs(source)).not.toHaveProperty('identifiers');
-    expect(checkBudget(buildMetadata(source, 1793491200))).toBe(METADATA_OVER_CAP);
+    expect(checkBudget(buildMetadata(source, 1793491200))).toBe('metadata-over-budget');
   });
 });

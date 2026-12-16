@@ -473,7 +473,7 @@ The index lives in Amazon S3 Vectors, declared natively. A vector bucket and an 
 
 **The metadata budget.** A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many
 keys fails that document, and a file over 1 KB is skipped with no failure count. So the engine checks first. It holds back a document whose
-metadata file is over 921 bytes or 30 keys, or is not valid JSON. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) does not bind here.
+metadata file is over 921 bytes, or is not valid JSON. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) does not bind here.
 
 **Non-filterable keys.** The Knowledge Base writes `AMAZON_BEDROCK_TEXT` (the chunk body) and `AMAZON_BEDROCK_METADATA` into every vector. The index declares
 both, plus `url`, `title` and `commit`, as `nonFilterableMetadataKeys`. Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on
@@ -494,7 +494,7 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | Index | `CfnVectorBucket`, `CfnIndex`, `storageConfiguration.type = 'S3_VECTORS'` in `infra/constructs/s3-vectors-kb-construct.ts` |
-| Metadata budget | [D-25](../decision-log.md#d-25) as amended; `checkBudget` (`ingestion/core/metadata.ts`); `METADATA_MAX_BYTES`, `METADATA_MAX_KEYS` |
+| Metadata budget | [D-25](../decision-log.md#d-25) as amended; `checkBudget` (`ingestion/core/metadata.ts`); `METADATA_MAX_BYTES` |
 | Text search | `AwsCustomResource` `TextSearchConfig` calls `UpdateMetadataConfiguration`; `pnpm run deploy:review` refuses via `indexModeVerdict` in `scripts/deploy-production.ts` |
 | Managed Knowledge Base | [ADR-0028](../adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md), AGENTS.md rule 12 |
 
@@ -730,7 +730,7 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
    (`MAX_QUERY_CHARS`), with `400`. Each rejection goes to the audit log best effort as `outcome: 'rejected'`
    (`auditRejected`). So audit pressure cannot turn a 400 into a 500 (ADR-0019).
 5. `handleQuery` makes or echoes a `traceId`, starts the latency clock and calls `router.run` under the request
-   deadline. In mode `secret-header` it opens the caller's signed session id with `openSession`. A session id signed for
+   deadline, which the Lambda handler always sets. In mode `secret-header` it opens the caller's signed session id with `openSession`. A session id signed for
    another user starts a new session with status 200. In mode `none` the session id goes to generation as it is.
    An unknown or expired id starts a new session.
 6. The Router runs the answer path (stage 5). The run never throws. A deadline becomes `retrieval/timeout`. An
@@ -941,7 +941,7 @@ Where it lives:
 
 | What | Exact name |
 |---|---|
-| Rate pacing | `workerRetry` in `ingestion/handlers/run-import.ts` paces at `requestsPerMinute / concurrency`; `SOURCE_IMPORT_DEFAULTS`; retries in `ingestion/core/retry.ts` |
+| Rate pacing | the worker retry policy in `ingestion/handlers/run-import.ts` paces at `requestsPerMinute / concurrency`; `SOURCE_IMPORT_DEFAULTS`; retries in `ingestion/core/retry.ts` |
 | Concurrency cap | `MAX_IMPORT_CONCURRENCY` |
 | Allowlist estimate | `checkImportPayload` |
 

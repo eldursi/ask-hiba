@@ -1,6 +1,6 @@
 // DynamoConversationStore against a mock client: 1 item per session read by key only, the window
 // written whole with a refreshed 24-hour TTL, and the typed errors.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { DynamoConversationStore } from './dynamo-conversation-store.js';
 import type { RecordedTurn } from '../../modules/interfaces/conversation-store.js';
@@ -13,9 +13,13 @@ const turn = (turnNumber: number, question: string, answer = `${question} answer
 const WINDOW = [turn(3, 'third'), turn(4, 'fourth', ''), turn(5, 'fifth')];
 
 describe('DynamoConversationStore (mock client, no AWS calls)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000_000); });
+  afterEach(() => { vi.useRealTimers(); });
+
+
   it('saves the whole window in 1 item, with the last turn number and a TTL 24 hours after this write', async () => {
     const doc = client();
-    const store = new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3, nowEpochSeconds: () => 1_000_000 });
+    const store = new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 });
     const saved = await store.save('s-1', WINDOW);
     expect(saved).toEqual({ ok: true, value: undefined });
     const put = doc.commands[0] as PutCommand;
@@ -30,7 +34,7 @@ describe('DynamoConversationStore (mock client, no AWS calls)', () => {
 
   it('the first write of a new session needs the item to be absent', async () => {
     const doc = client();
-    await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3, nowEpochSeconds: () => 1_000_000 }).save('s-new', [turn(1, 'first')]);
+    await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).save('s-new', [turn(1, 'first')]);
     const put = doc.commands[0] as PutCommand;
     expect(put.input.ConditionExpression).toBe('attribute_not_exists(sessionId)');
     expect(put.input.ExpressionAttributeValues).toBeUndefined();
@@ -45,12 +49,12 @@ describe('DynamoConversationStore (mock client, no AWS calls)', () => {
       return {};
     });
   };
-  // A live item: its TTL is after every `nowEpochSeconds` used below (expired items are ignored).
+  // A live item: its TTL is far in the future (expired items are ignored).
 const storedAfterA = { sessionId: 's-1', turns: [turn(1, 'one'), turn(2, 'two'), turn(3, 'from A')], lastTurn: 3, ttl: 9_999_999_999 };
 
   it('a lost race re-reads and appends the turn after the stored ones, in order, with the next number', async () => {
     const doc = conflicting(storedAfterA, 1);
-    const store = new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3, nowEpochSeconds: () => 1_000_000 });
+    const store = new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 });
     const saved = await store.save('s-1', [turn(1, 'one'), turn(2, 'two'), turn(3, 'from B')]);
     expect(saved).toEqual({ ok: true, value: undefined });
     expect(doc.commands.map((c) => (c as object).constructor)).toEqual([PutCommand, GetCommand, PutCommand]);
@@ -83,7 +87,7 @@ const storedAfterA = { sessionId: 's-1', turns: [turn(1, 'one'), turn(2, 'two'),
 
   it('reads the window with 1 strongly consistent GetItem by key, oldest first, empty answers included', async () => {
     const doc = client({ sessionId: 's-1', turns: WINDOW, lastTurn: 5, ttl: 1_000_100 });
-    const read = await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3, nowEpochSeconds: () => 1_000_000 }).recent('s-1');
+    const read = await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).recent('s-1');
     const get = doc.commands[0] as GetCommand;
     expect(get).toBeInstanceOf(GetCommand);
     expect(get.input).toEqual({ TableName: 'conversations', Key: { sessionId: 's-1' }, ConsistentRead: true });
@@ -110,7 +114,7 @@ const storedAfterA = { sessionId: 's-1', turns: [turn(1, 'one'), turn(2, 'two'),
   describe('cited passages (sources)', () => {
     const src = { key: 'a.md', title: 'Alpha', sourceUri: 's3://c/a.md', modifiedAt: 1_700_000_000, text: 'Alpha text' };
     const live = (turns: unknown[]) => ({ sessionId: 's-1', turns, lastTurn: 2, ttl: 9_999_999_999 });
-    const store = (doc: ReturnType<typeof client>) => new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 20, nowEpochSeconds: () => 1_000_000 });
+    const store = (doc: ReturnType<typeof client>) => new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 20 });
 
     it('round trip: the item holds sources and a read returns them', async () => {
       const withSources = { ...turn(1, 'one'), sources: [src] };

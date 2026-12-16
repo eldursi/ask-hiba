@@ -8,85 +8,51 @@ import { SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
-import type { SendClient } from '../aws/send-client.js';
-import type { S3Sender } from '../aws/s3-conditional.js';
 import type { SecretsSender } from '../aws/secrets.js';
 import { StateStore } from '../aws/state-store.js';
 import { required, type Env } from '../core/config.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { RetryPolicy, type RetryOptions } from '../core/retry.js';
+import { RetryPolicy } from '../core/retry.js';
 import type { ScopeAdapter } from '../core/scope-adapter.js';
-import type { Logger } from '../core/scope-run.js';
-import { TIME_MARGIN_MS, scopeCall, type ImportEvent, type LambdaCall, type WorkerResult } from '../core/scope-worker.js';
+import type { ScopeRunResult } from '../core/scope-run.js';
+import { TIME_MARGIN_MS, scopeCall, type ImportEvent, type LambdaCall } from '../core/scope-worker.js';
 import type { SourceName } from '../core/state.js';
 
-/** The AWS clients of 1 call. */
-export interface Clients {
-  readonly s3: S3Sender;
-  readonly dynamo: SendClient;
-  readonly secrets: SecretsSender;
-}
-
 /** What a source's handler file builds: its allowlist and 1 adapter per scope. */
-export interface SourceWiring {
+interface SourceWiring {
   readonly allowlist: readonly string[];
   readonly adapterFor: (scope: string) => ScopeAdapter;
 }
 
-export type BuildWiring = (input: { env: Env; secrets: SecretsSender; retry: RetryPolicy; fetch?: typeof fetch }) => Promise<SourceWiring>;
-
-/** Replaced in tests. */
-export interface RunImportDeps {
-  readonly createClients?: (region: string) => Clients;
-  readonly fetch?: typeof fetch;
-  /** The pacing clock and sleep of the retry policy (`jitter`, `sleep`, `clock`). */
-  readonly retryOptions?: Pick<RetryOptions, 'sleep' | 'jitter' | 'clock'>;
-  readonly clock?: () => Date;
-  readonly log?: Logger;
-}
-
-/** AGENTS.md rule 1: EU only. The region is overridable, never silently another one. */
-export const DEFAULT_REGION = 'eu-west-1';
-
-function createClients(region: string): Clients {
-  return {
-    s3: new S3Client({ region }),
-    dynamo: DynamoDBDocumentClient.from(new DynamoDBClient({ region })),
-    secrets: new SecretsManagerClient({ region }),
-  };
-}
+export type BuildWiring = (input: { env: Env; secrets: SecretsSender; retry: RetryPolicy }) => Promise<SourceWiring>;
 
 /**
  * The rate-limited policy of 1 call. A `Retry-After` longer than the call can sleep before its time margin
  * becomes `WaitRequired`.
  */
-export function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>, options: RunImportDeps['retryOptions'] = {}): RetryPolicy {
+function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>): RetryPolicy {
   const rate = Number(required(INGESTION_ENV.REQUESTS_PER_MINUTE, env)) / Number(env[INGESTION_ENV.CONCURRENCY] || '1');
   return new RetryPolicy({
-    ...options,
     callsPerMinute: rate,
     sleepBudget: () => (context.getRemainingTimeInMillis() - TIME_MARGIN_MS) / 1000,
   });
 }
 
-export async function runImport(
-  event: ImportEvent, context: LambdaCall, env: Env, build: BuildWiring, deps: RunImportDeps = {},
-): Promise<WorkerResult> {
+export async function runImport(event: ImportEvent, context: LambdaCall, env: Env, build: BuildWiring): Promise<ScopeRunResult> {
   const source = required(INGESTION_ENV.SOURCE_NAME, env);
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const table = required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env);
-  const retry = workerRetry(env, context, deps.retryOptions);
-  const clients = (deps.createClients ?? createClients)(env.AWS_REGION || DEFAULT_REGION);
-  const wiring = await build({ env, secrets: clients.secrets, retry, fetch: deps.fetch });
+  const retry = workerRetry(env, context);
+  const s3 = new S3Client({});
+  const dynamo = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+  const wiring = await build({ env, secrets: new SecretsManagerClient({}), retry });
   return scopeCall(event, context, {
     source: source as SourceName,
     allowlist: wiring.allowlist,
     adapterFor: wiring.adapterFor,
-    lock: new DynamoSourceLock(clients.dynamo, table, NO_ACQUIRE_TIMES),
-    states: new StateStore(clients.s3, bucket),
-    corpus: new CorpusStore(clients.s3, bucket),
+    lock: new DynamoSourceLock(dynamo, table, NO_ACQUIRE_TIMES),
+    states: new StateStore(s3, bucket),
+    corpus: new CorpusStore(s3, bucket),
     stats: () => ({ calls: retry.calls, http429: retry.http429, rateRemaining: retry.rateRemaining }),
-    clock: deps.clock,
-    log: deps.log,
   });
 }

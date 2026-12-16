@@ -43,7 +43,7 @@ We also considered a measured comparison between engines. We did not run one, be
 
 1. The reranker is in eu-central-1. The Rerank call leaves eu-west-1 (EU only). A deploy without a reranker model gets results in hybrid-score order.
 2. No agentic multi-hop retrieval. Every path is single pass.
-3. Metadata cap: 1 KB and 35 keys per vector. The importer holds back a document whose metadata exceeds 921 bytes or 30 keys.
+3. Metadata cap: 1 KB and 35 keys per vector. The importer holds back a document whose metadata exceeds 921 bytes. At that size the 35-key limit cannot be reached.
 4. `eu.` inference profiles route across EU Regions. An inference profile is a Bedrock model address that can serve a request from several Regions. The data stays in the EU, not strictly in eu-west-1.
 5. No measured comparison happened. The owner spot check of about 30 real questions has not run. Dev holds the 11 GitLab sample pages and, when loaded by hand, the 10 Confluence sample pages.
 6. No fallback pipeline exists. If Bedrock Knowledge Bases fail to meet a need, no second pipeline is available.

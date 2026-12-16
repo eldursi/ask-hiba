@@ -14,18 +14,18 @@ import { openSession, signSession, sessionHash, type SessionBinding } from './se
 
 // Upper bound on a question (chars) on the unauthenticated endpoint: an unbounded body would flow
 // into a paid model call. Generous for real questions, well under the API Gateway 10 MB limit.
-export const MAX_QUERY_CHARS = 4000;
+const MAX_QUERY_CHARS = 4000;
 
 // What the transport knows about a /query request besides its body.
-export interface QueryFacts {
+interface QueryFacts {
   readonly sourceIp?: string; // for the audit record
   // Correlation id echoed back in the response and written into the audit log so a user-visible
   // answer can be tied to server logs. Supplied by the implementation (API Gateway request id); the
   // handler mints one if absent so every response still carries a traceId.
   readonly traceId?: string;
-  // Set only by the Lambda edge. It leaves time for the required audit write before the hard
-  // Lambda timeout; local callers intentionally run without a transport deadline.
-  readonly deadlineMs?: number;
+  // Set by the Lambda edge. It leaves time for the required audit write before the hard
+  // Lambda timeout.
+  readonly deadlineMs: number;
   // The conversation to continue: the `x-rag-session-id` header, trimmed. With a SessionBinding
   // (mode `secret-header`) it must be a token signed for this caller; otherwise the generation
   // engine decides whether it can continue it.
@@ -40,12 +40,12 @@ interface QueryRequest extends QueryFacts {
 }
 
 // Diagnostics on every /query response, answer or error.
-export interface ResponseDiagnostics {
+interface ResponseDiagnostics {
   readonly latencyMs: number; // server-measured routing time
   readonly traceId: string; // correlation id for support / log lookup
 }
 
-export interface AnswerBody extends ResponseDiagnostics {
+interface AnswerBody extends ResponseDiagnostics {
   readonly answer: string;
   readonly citations: Answer['citations'];
   readonly refused: boolean;
@@ -72,7 +72,7 @@ export interface ErrorBody extends ResponseDiagnostics {
 const UNKNOWN_INDEX: IndexStatus = { updatedAt: null, stale: true, partial: false };
 
 // A request refused before the answer path, because its body is not a valid question.
-export interface RejectedBody {
+interface RejectedBody {
   readonly error: string;
   readonly kind: 'request/malformed';
 }
@@ -105,9 +105,9 @@ function auditDetailForError(error: AppError): string {
 
 // One /query request as the serving module sees it: the fields for the response and audit record.
 // `routed` reached the answer path; `rejected` was refused at the edge before it.
-export type ServedQuery = RoutedQuery | RejectedQuery;
+type ServedQuery = RoutedQuery | RejectedQuery;
 
-export interface RoutedQuery {
+interface RoutedQuery {
   readonly kind: 'routed';
   readonly request: QueryRequest;
   readonly traceId: string;
@@ -128,7 +128,7 @@ interface ConversationTurn {
 
 // A request refused before the answer path: by the edge (bad secret, origin, content type or JSON)
 // or by `handleQuery` (missing or over-long text). It has no traceId.
-export interface RejectedQuery {
+interface RejectedQuery {
   readonly kind: 'rejected';
   readonly status: number;
   readonly note: string; // why it was refused; the request kind is not an AppError kind
@@ -255,7 +255,7 @@ export async function handleQuery(
   router: Router,
   auditLog: AuditLog,
   body: unknown,
-  facts: QueryFacts = {},
+  facts: QueryFacts,
 ): Promise<QueryResponse> {
   const text = questionText(body);
   if (!text.ok) {
@@ -272,17 +272,13 @@ export async function handleQuery(
   const traceId = req.traceId ?? randomUUID();
   const start = Date.now();
   let outcome: QueryOutcome;
-  if (req.deadlineMs === undefined) {
-    outcome = await router.run(question);
-  } else {
-    // Only the answer-producing work runs under the deadline; the audit write below runs outside it.
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(new Error('query request deadline exceeded')), req.deadlineMs);
-    try {
-      outcome = await withRequestDeadline(controller.signal, () => router.run(question, controller.signal));
-    } finally {
-      clearTimeout(timer);
-    }
+  // Only the answer-producing work runs under the deadline; the audit write below runs outside it.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('query request deadline exceeded')), req.deadlineMs);
+  try {
+    outcome = await withRequestDeadline(controller.signal, () => router.run(question, controller.signal));
+  } finally {
+    clearTimeout(timer);
   }
   const { session } = outcome;
   const conversation: ConversationTurn | undefined = session

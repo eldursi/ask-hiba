@@ -10,7 +10,7 @@ import { FeedbackControl } from './FeedbackControl.js';
 import { Icon } from './icons.js';
 
 /** Props of `<AnswerView>`. */
-export interface AnswerViewProps {
+interface AnswerViewProps {
   answer: RagAnswer;
   client: RagClient;
 }

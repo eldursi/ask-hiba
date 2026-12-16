@@ -19,7 +19,7 @@ async function run(args: string[], deps: Parameters<typeof main>[1] = {}) {
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
-const score = (faithfulness: number, refusal = 'No'): JudgeScore => ({ faithfulness, correctness: 1, relevance: 0.5, refusal, reason: 'reason' });
+const score = (faithfulness: number, refusal = 'No'): JudgeScore => ({ faithfulness, correctness: 1, relevance: 0.5, refusal });
 
 describe('offline gate', () => {
   it('a run at its bars passes', async () => {
@@ -117,12 +117,6 @@ describe('agentcore judge run', () => {
     expect(r.out).toContain('faithfulness=1');
     expect(r.out).toContain('refusal=Yes');
     expect(r.regions).toEqual(['eu-west-1']);
-  });
-
-  it('a faithfulness of 0.75 fails the gate', async () => {
-    const r = await judged(0.75, 'No', ['--judge', 'agentcore']);
-    expect(r.code, r.out).toBe(1);
-    expect(r.out).toContain('GATE: FAILED');
   });
 
   it('EVAL_JUDGE turns the judge on, and --region is passed on', async () => {

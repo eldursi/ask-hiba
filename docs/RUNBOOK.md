@@ -145,7 +145,7 @@ The kinds of request behave differently when the audit write fails, and this mat
 |---|---|---|
 | Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused (`handler.ts`, ADR-0019) | A real defect: every delivered answer has a record |
 | Rejected at the API entry: a disallowed origin, a wrong content type, a malformed body | The rejection as usual: best effort (`AUDIT_FAILURE_POLICY` of the serving module) | Nothing: the request may still have arrived |
-| Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway execution logs. |
+| Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XX`, `5XX`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
 | Refused by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
 
 - The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an
@@ -936,7 +936,7 @@ The log group keeps records for 1 month. The report has no schedule, export or d
 - A metadata file that is too large is excluded before it reaches Bedrock. The alarms
   `GitLabImportHeldBackAlarm` and `ConfluenceImportHeldBackAlarm` fire, and answers carry
   `index.partial: true`. The cause is usually a long URL or title. Fix it at the source. We shorten the
-  title or path, or remove that document from the configured scope. The cap is 1 KB and 35 keys per vector, and the importer holds a document back at 921 bytes and 30 keys.
+  title or path, or remove that document from the configured scope. The cap is 1 KB and 35 keys per vector, and the importer holds a document back at 921 bytes. That limit always binds before the 35-key limit.
   The rule is in `AGENTS.md` under "Cannot change in place", and `ingestion/tests/metadata-size-budget.test.ts` tests the margin.
 - Dev reset. Some settings of the Knowledge Base and the index can be set only once, and changing them means destroying and recreating the resources.
   Suppose we change the non-filterable keys of the S3 Vectors index

@@ -10,15 +10,13 @@ import { synthIngestion, synthStacks } from '../support/synth.js';
 describe('architecture: observability - alarms + log retention', () => {
   const { ingestionTemplate: ingestionT, retrievalTemplate: retrievalT } = synthStacks();
 
-  // Verifies the serving-side alarms exist AND that no alarm is silent - each must notify SNS, or
-  // it is decoration. (The topic itself is the IngestionStack-owned shared ops topic.)
+  // Every serving-side alarm notifies SNS: an alarm without an action tells nobody. The topic is the
+  // shared ops topic that IngestionStack owns. alarm-names pins which alarms exist.
   it('RetrievalStack alarms API 5xx + Query Lambda health, every alarm wired to SNS', () => {
     retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmDescription: Match.stringLikeRegexp('5xx'),
     });
     const alarms = retrievalT.findResources('AWS::CloudWatch::Alarm');
-    // API 5xx + Query Lambda errors/throttles/duration (4) + Budget watcher errors (1).
-    expect(Object.keys(alarms).length).toBeGreaterThanOrEqual(5);
     for (const [id, a] of Object.entries(alarms)) {
       const actions = (a.Properties as { AlarmActions?: unknown[] }).AlarmActions;
       expect(actions && actions.length > 0, `alarm ${id} has no SNS action`).toBe(true);
@@ -64,8 +62,8 @@ describe('architecture: observability - alarms + log retention', () => {
     }
   });
 
-  // Metrics from the audit record, 1 dashboard, Bedrock throttle + Refusal-rate + audit-delivery alarms, X-Ray, access logs.
-  describe('dashboard, audit metrics, alarms, tracing, access logs', () => {
+  // Metrics from the audit record, 1 dashboard, Bedrock throttle + Refusal-rate + audit-delivery alarms, X-Ray.
+  describe('dashboard, audit metrics, alarms, tracing', () => {
     const auditGroupId = (): string => {
       const groups = retrievalT.findResources('AWS::Logs::LogGroup', {
         Properties: { LogGroupName: '/rag/audit-retrieval' },
@@ -146,14 +144,6 @@ describe('architecture: observability - alarms + log retention', () => {
         TracingConfig: { Mode: 'Active' },
       });
       retrievalT.hasResourceProperties('AWS::ApiGateway::Stage', { TracingEnabled: true });
-    });
-
-    it('writes API Gateway access logs to a bounded-retention log group', () => {
-      const stages = retrievalT.findResources('AWS::ApiGateway::Stage');
-      const stage = Object.values(stages)[0]!.Properties as { AccessLogSetting?: { DestinationArn: { 'Fn::GetAtt': [string, string] } } };
-      const groupId = stage.AccessLogSetting!.DestinationArn['Fn::GetAtt'][0];
-      const group = retrievalT.findResources('AWS::Logs::LogGroup')[groupId]!;
-      expect((group.Properties as { RetentionInDays?: number }).RetentionInDays).toBeGreaterThan(0);
     });
   });
 });

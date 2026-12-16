@@ -9,14 +9,12 @@ import { PreconditionRefused } from '../core/errors.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
 
 /** The most keys 1 `DeleteObjects` call takes. */
-export const DELETE_MANY_LIMIT = 1000;
+const DELETE_MANY_LIMIT = 1000;
 
 /** A write: `{ifNoneMatch: true}` for a new object, `{ifMatch: etag}` for a changed one. */
-export type PutCondition = { ifNoneMatch: true } | { ifMatch: string };
-/** A delete: `{ifMatch: etag}`, or none (deleting a missing key is then fine). */
-export type DeleteCondition = { ifMatch: string };
-
-// The refusal class lives in core, so the scope run can recognise it without importing the SDK.
+type PutCondition = { ifNoneMatch: true } | { ifMatch: string };
+/** A delete: `{ifMatch: etag}`. */
+type DeleteCondition = { ifMatch: string };
 
 /** The corpus keys are `.md` (any case, as the GitLab filter), `.html` and `.json` (a metadata file) only. */
 function contentTypeFor(key: string): string {
@@ -86,13 +84,12 @@ export class CorpusStore {
     }
   }
 
-  /** Delete the object. With `ifMatch` a stale ETag, or a missing object, raises `PreconditionRefused`. */
-  async delete(key: string, condition?: DeleteCondition): Promise<void> {
+  /** Delete the object if it still has this ETag. A stale ETag, or a missing object, raises `PreconditionRefused`. */
+  async delete(key: string, condition: DeleteCondition): Promise<void> {
     try {
-      // S3 DeleteObject without a condition is idempotent: a missing key answers 204.
-      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, ...(condition ? { IfMatch: condition.ifMatch } : {}) }));
+      await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, IfMatch: condition.ifMatch }));
     } catch (e) {
-      const status = condition ? refusalStatus(e, true) : null;
+      const status = refusalStatus(e, true);
       if (status !== null) throw new PreconditionRefused(key, status, { cause: e });
       throw e;
     }

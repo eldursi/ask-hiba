@@ -30,6 +30,7 @@ import { dirname, join } from 'node:path';
 import { SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
 import { opsLogGroup } from './log-retention.js';
 import { logEventAlarm, opsAlarm } from './ops-alarm.js';
+import { leadingKeysCondition } from './leading-keys.js';
 
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', 'lambdas', 'budget-watcher', 'index.ts');
 
@@ -87,10 +88,7 @@ export class CostControlConstruct extends Construct {
     });
     watcher.addToRolePolicy(new PolicyStatement({
       actions: ['dynamodb:PutItem'], resources: [props.systemStateTable.tableArn],
-      conditions: {
-        'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': [SPEND_STOP_KEY] },
-        Null: { 'dynamodb:LeadingKeys': 'false' },
-      },
+      conditions: leadingKeysCondition([SPEND_STOP_KEY]),
     }));
     topic.addSubscription(new LambdaSubscription(watcher));
 

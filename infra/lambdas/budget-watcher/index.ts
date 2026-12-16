@@ -13,13 +13,11 @@
 import type { SendClient } from '../../../ingestion/aws/send-client.js';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
-import { ACCOUNT_ID, BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, SPEND_STOP_SET_LOG_EVENT } from '../../config.js';
+import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, SPEND_STOP_SET_LOG_EVENT } from '../../config.js';
 import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
 
 export interface SpendStopConfig {
   readonly tableName: string;
-  readonly partitionKeyName: string;
-  readonly spendStopKey: string;
   readonly nowIso: string; // injected for deterministic tests
 }
 
@@ -49,7 +47,7 @@ export async function setSpendStop(client: SendClient, config: SpendStopConfig):
     new PutCommand({
       TableName: config.tableName,
       Item: {
-        [config.partitionKeyName]: config.spendStopKey,
+        pk: SPEND_STOP_KEY,
         engaged: true,
         engagedAt: config.nowIso,
         engagedBy: 'budget-watcher',
@@ -71,9 +69,7 @@ function asString(value: unknown): string | undefined {
 // Identifies the budget a Budgets notification refers to, or undefined if the body is not
 // recognisably a Budgets notification for `accountId`.
 //
-// Two accepted shapes, in order:
-//   * JSON - some Budgets/EventBridge-forwarded payloads carry `budgetName` + an account field.
-//   * TEXT - what AWS Budgets delivers over SNS today:
+// AWS Budgets delivers text over SNS:
 //         AWS Budget Notification <date>
 //         AWS Account 123456789012
 //         You have exceeded the budgeted amount for budget: <name>.
@@ -84,36 +80,19 @@ function asString(value: unknown): string | undefined {
 // top of the file) - a missed trip is recoverable from the cost dashboards; a spurious trip is an
 // outage. The budget's own CloudWatch/Budgets alerting remains the backstop's backstop.
 function identifyBudgetMessage(message: string, accountId: string): string | undefined {
-  const json = ((): Record<string, unknown> | undefined => {
-    try {
-      return asObject(JSON.parse(message));
-    } catch {
-      return undefined;
-    }
-  })();
-  if (json) {
-    const account = asString(json.account) ?? asString(json.accountId) ?? asString(json.awsAccountId);
-    const name = asString(json.budgetName);
-    return name && account === accountId ? name : undefined;
-  }
   if (!/AWS\s+Budget\s+Notification/i.test(message)) return undefined;
   if (!message.includes(accountId)) return undefined;
-  const named = /budget:?\s+([^\n.]+)/i.exec(message);
-  return (named?.[1] ?? 'unnamed').trim();
+  return /budget:?\s+([^\n.]+)/i.exec(message)![1]!.trim();
 }
 
 // Returns ok:true ONLY when every record in the event is an SNS delivery from the expected topic
 // carrying a Budgets notification for the expected account. Anything else - a different topic, a
-// different account, a non-SNS invoke, a hand-rolled test publish, an unset expectation - is
-// ok:false with a reason for the logs.
+// different account, a non-SNS invoke, a hand-rolled test publish - is ok:false with a reason for the logs.
+// CostControlConstruct always sets the expected topic and account.
 export function identifyBudgetNotification(
   event: unknown,
   expected: BudgetNotificationExpectation,
 ): BudgetNotificationCheck {
-  // Misconfiguration must not turn into "engage on anything": that is the behaviour being removed.
-  if (!ACCOUNT_ID.test(expected.accountId)) return { ok: false, reason: 'expected account id is not configured' };
-  if (!expected.topicArn.startsWith('arn:aws:sns:')) return { ok: false, reason: 'expected topic ARN is not configured' };
-
   const records = asObject(event)?.Records;
   if (!Array.isArray(records) || records.length === 0) return { ok: false, reason: 'event carries no SNS Records' };
 
@@ -132,7 +111,7 @@ export function identifyBudgetNotification(
     }
     budgetName ??= name;
   }
-  return { ok: true, budgetName: budgetName ?? 'unnamed' };
+  return { ok: true, budgetName: budgetName! };
 }
 
 // Validate-then-engage. Exported (client-injected) so the decision is unit-testable without AWS.
@@ -160,25 +139,24 @@ export async function handleBudgetEvent(
   return { engaged: true, budgetName: check.budgetName };
 }
 
-const TABLE = process.env.SYSTEM_STATE_TABLE_NAME ?? '';
-const PK = 'pk'; // the system state table's partition key, as in DynamoCostGuard
-const BUDGET_TOPIC_ARN = process.env.BUDGET_TOPIC_ARN ?? '';
-const EXPECTED_ACCOUNT_ID = process.env.EXPECTED_ACCOUNT_ID ?? '';
+// The construct sets all 3; an empty value would weaken the sender check, so a missing one fails the call.
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} not set`);
+  return value;
+}
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 // SNS-triggered entry point. Thin wrapper: read env, delegate to the injectable core.
 export async function handler(event: unknown): Promise<void> {
-  if (!TABLE) throw new Error('SYSTEM_STATE_TABLE_NAME not set');
   await handleBudgetEvent(
     doc,
     {
       spendStop: {
-        tableName: TABLE,
-        partitionKeyName: PK,
-        spendStopKey: SPEND_STOP_KEY,
+        tableName: requiredEnv('SYSTEM_STATE_TABLE_NAME'),
         nowIso: new Date().toISOString(),
       },
-      expected: { topicArn: BUDGET_TOPIC_ARN, accountId: EXPECTED_ACCOUNT_ID },
+      expected: { topicArn: requiredEnv('BUDGET_TOPIC_ARN'), accountId: requiredEnv('EXPECTED_ACCOUNT_ID') },
     },
     event,
   );

@@ -1,13 +1,17 @@
 // The read result carries the blob id the adapter stores as the change token.
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import type { GitLabFile } from '../core/gitlab-source.js';
 import { noWaitRetry } from './support/fake-http.js';
 import { GitLabApi } from './support/gitlab-api.js';
 
 const PROJECT = 'team/repo';
-const sourceFor = (api: GitLabApi): GitLabHttpSource =>
-  new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry(), fetch: api.fetch });
+afterEach(() => vi.unstubAllGlobals());
+
+const sourceFor = (api: GitLabApi): GitLabHttpSource => {
+  vi.stubGlobal('fetch', api.fetch);
+  return new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
+};
 
 describe('GitLab readFile blob id', () => {
   it('returns the blob id of the bytes it read, not the listed one', async () => {

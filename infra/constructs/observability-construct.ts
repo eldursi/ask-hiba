@@ -42,8 +42,8 @@ export interface ObservabilityConstructProps {
   readonly api: RestApi;
   readonly opsTopic: ITopic;
   // The cost widgets appear only when every model in use has a price.
-  readonly modelCosts?: readonly ModelCost[];
-  readonly guardrails?: ReadonlyArray<{ readonly arn: string; readonly version: string }>;
+  readonly modelCosts: readonly ModelCost[];
+  readonly guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }>;
 }
 
 export class ObservabilityConstruct extends Construct {
@@ -204,12 +204,12 @@ function graph(title: string, left: IMetric[]): GraphWidget {
 // per-guardrail metric has no policy split, and the policies have different prices.
 function costWidgets(
   answered: IMetric,
-  modelCosts: readonly ModelCost[] | undefined,
-  guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }> | undefined,
+  modelCosts: readonly ModelCost[],
+  guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }>,
 ): GraphWidget[] {
   const day = Duration.days(1);
   const widgets: GraphWidget[] = [];
-  if (modelCosts && modelCosts.length > 0) {
+  if (modelCosts.length > 0) {
     const tokens: Record<string, IMetric> = {};
     const terms = modelCosts.map((m, i) => {
       const metric = (metricName: string) => new Metric({
@@ -232,7 +232,7 @@ function costWidgets(
       })]),
     );
   }
-  if (guardrails && guardrails.length > 0) {
+  if (guardrails.length > 0) {
     widgets.push(graph('Guardrail text units per day (count, not USD)', guardrails.map((g) => new Metric({
       namespace: 'AWS/Bedrock/Guardrails',
       metricName: 'TextUnitCount',

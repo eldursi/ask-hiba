@@ -21,6 +21,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { leadingKeysCondition } from './leading-keys.js';
 
 const HANDLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ingestion', 'handlers');
 
@@ -66,25 +67,21 @@ export function ingestionFunction(scope: Construct, id: string, props: Ingestion
 }
 
 export interface ImportLambdaProps {
-  // Reserved concurrency: the source's `concurrency` setting, a cost cap only. Default 1.
-  readonly reservedConcurrency?: number;
+  // Reserved concurrency: the source's `concurrency` setting, a cost cap only.
+  readonly reservedConcurrency: number;
   // The construct ID of the function; it fixes the logical IDs of the function and its log group.
   readonly fnId: string;
   // The entry file in `ingestion/handlers/`.
   readonly entryFile: string;
   readonly environment: Record<string, string>;
   // The allowlist file, as { file name: text } (see `IngestionFunctionProps`).
-  readonly bundledFiles?: Readonly<Record<string, string>>;
+  readonly bundledFiles: Readonly<Record<string, string>>;
   readonly opsTopic: ITopic;
   // What stopped working, e.g. "GitLab import failed". The helper appends how the alarm fires.
   readonly alarmDescription: string;
 }
 
-export interface ImportLambdaResult {
-  readonly fn: LambdaFunction;
-}
-
-const IMPORT_MEMORY_MB = 512;
+export const IMPORT_MEMORY_MB = 512;
 // The Lambda maximum. No in-Lambda time budget: a call stops at a checkpoint when TIME_MARGIN_MS is left,
 // and the Duration alarm warns at IMPORT_DURATION_ALARM. The source lock stays at least 10 times this
 // (tests/architecture/stack-ownership.architecture.test.ts).
@@ -97,15 +94,15 @@ export function allowlistJson(entries: readonly string[]): string {
   return JSON.stringify([...new Set(entries.map((e) => e.trim()).filter((e) => e.length > 0))]);
 }
 
-export function addImportLambda(scope: Construct, props: ImportLambdaProps): ImportLambdaResult {
+export function addImportLambda(scope: Construct, props: ImportLambdaProps): LambdaFunction {
   const fn = ingestionFunction(scope, props.fnId, {
     entryFile: props.entryFile,
-    ...(props.bundledFiles ? { bundledFiles: props.bundledFiles } : {}),
+    bundledFiles: props.bundledFiles,
     timeout: IMPORT_TIMEOUT,
     memorySize: IMPORT_MEMORY_MB,
     // A 2nd call while 1 runs is refused (Lambda.TooManyRequestsException) and never runs, so the
     // machines can retry it safely and a release waits for a running batch.
-    reservedConcurrentExecutions: props.reservedConcurrency ?? 1,
+    reservedConcurrentExecutions: props.reservedConcurrency,
     logGroup: opsLogGroup(scope, `${props.fnId}Logs`), // bounded retention
     environment: props.environment,
   });
@@ -127,7 +124,7 @@ export function addImportLambda(scope: Construct, props: ImportLambdaProps): Imp
     alarmDescription: `${props.alarmDescription.replace(' failed', '')} call ran over ${IMPORT_DURATION_ALARM.toSeconds()} s of its ${SYNC_TIMING.importerLambdaTimeout.toSeconds()} s timeout, past the worker stop point - the batch may time out next (D-266)`,
   });
 
-  return { fn };
+  return fn;
 }
 
 
@@ -160,13 +157,7 @@ export function grantSourceLock(
   controlTable: ITable,
   source: SyncSource,
 ): void {
-  // ForAllValues is TRUE for a request with no LeadingKeys at all. The actions always carry keys; the
-  // Null condition keeps the grant closed if a key-less action (Scan, PartiQL) is ever added.
-  const keys = (leading: string[]) => ({
-    'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': leading },
-    Null: { 'dynamodb:LeadingKeys': 'false' },
-  });
   fn.addToRolePolicy(new PolicyStatement({
-    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: keys([`lock#${source}`, `source#${source}`]),
+    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition([`lock#${source}`, `source#${source}`]),
   }));
 }

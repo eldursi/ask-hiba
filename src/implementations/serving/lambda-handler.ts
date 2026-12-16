@@ -30,7 +30,7 @@ export interface ApiGatewayProxyEvent {
   };
 }
 
-export interface ApiGatewayProxyResult {
+interface ApiGatewayProxyResult {
   readonly statusCode: number;
   readonly headers: Record<string, string>;
   readonly body: string;
@@ -52,7 +52,7 @@ type RequestErrorKind = (typeof REQUEST_ERROR_KINDS)[number];
 
 // secret-header mode: the source of the expected `SHARED_SECRET_HEADER` value (read once per cold
 // start by the wiring file).
-export type SharedSecret = () => Promise<string>;
+type SharedSecret = () => Promise<string>;
 
 // Constant-time comparison. Hashing first gives both sides the same length, so neither the
 // comparison nor a length check leaks how much of the secret a guess got right.
@@ -65,16 +65,15 @@ async function hasSharedSecret(event: ApiGatewayProxyEvent, sharedSecret: Shared
 
 // The hard Lambda timeout is 25 s. Keep 4 s for serialisation and the required audit write after
 // cancellation, rather than letting the runtime stop the process mid-request.
-export const QUERY_DEADLINE_AUDIT_RESERVE_MS = 4_000;
+const QUERY_DEADLINE_AUDIT_RESERVE_MS = 4_000;
 
-export interface BrowserRequestPolicy {
+interface BrowserRequestPolicy {
   // Origins allowed to call this API from a browser. An empty list disables direct browser access
   // and keeps originless server-to-server calls, including the Backstage backend proxy. It only
   // stops untrusted browser pages from starting paid work; it is not access control.
   readonly trustedOrigins: readonly string[];
 }
 
-const NO_BROWSER_ORIGINS: BrowserRequestPolicy = { trustedOrigins: [] };
 const JSON_HEADERS = { 'content-type': 'application/json' };
 
 // The marker the audit-delivery failure metric filter counts in the query Lambda's log group
@@ -136,9 +135,9 @@ async function apiEntryChecks(
 export function makeApiGatewayHandler(
   router: Router,
   auditLog: AuditLog,
-  browserPolicy: BrowserRequestPolicy = NO_BROWSER_ORIGINS,
+  browserPolicy: BrowserRequestPolicy,
   sharedSecret?: SharedSecret, // set only in secret-header mode
-): (event: ApiGatewayProxyEvent, context?: LambdaInvocationContext) => Promise<ApiGatewayProxyResult> {
+): (event: ApiGatewayProxyEvent, context: LambdaInvocationContext) => Promise<ApiGatewayProxyResult> {
   const reportedAuditLog = reportingDeliveryFailure(auditLog);
   return async (event, context) => {
     const sourceIp = event.requestContext?.identity?.sourceIp;
@@ -163,7 +162,7 @@ export function makeApiGatewayHandler(
       ...(sessionId ? { sessionId } : {}),
       ...(binding ? { binding } : {}),
       traceId: event.requestContext?.requestId, // handler mints one if API Gateway did not supply it
-      ...(context ? { deadlineMs: Math.max(1, context.getRemainingTimeInMillis() - QUERY_DEADLINE_AUDIT_RESERVE_MS) } : {}),
+      deadlineMs: Math.max(1, context.getRemainingTimeInMillis() - QUERY_DEADLINE_AUDIT_RESERVE_MS),
     });
     return json(response.status, response.body, origin, browserPolicy);
   };
@@ -173,7 +172,7 @@ export function makeApiGatewayHandler(
 // not audited. handleFeedback validates every field of the decoded body.
 export function makeFeedbackHandler(
   feedback: Feedback,
-  browserPolicy: BrowserRequestPolicy = NO_BROWSER_ORIGINS,
+  browserPolicy: BrowserRequestPolicy,
   sharedSecret?: SharedSecret, // set only in secret-header mode
 ): (event: ApiGatewayProxyEvent) => Promise<ApiGatewayProxyResult> {
   return async (event) => {
@@ -195,12 +194,7 @@ interface BodyError {
 // malformed body is a 400, not a 500. It must be a non-null object before fields are read:
 // JSON.parse of "null"/"1"/'"x"' yields a non-object, and `null.text` would throw.
 function parseJsonObjectBody(event: ApiGatewayProxyEvent): Result<object, BodyError> {
-  let raw: string;
-  try {
-    raw = event.body == null ? '' : event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
-  } catch {
-    return err({ message: 'invalid body encoding', note: 'invalid body encoding' });
-  }
+  const raw = event.body == null ? '' : event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
   let parsed: unknown;
   try {
     parsed = raw === '' ? {} : JSON.parse(raw);
@@ -230,8 +224,8 @@ function isJsonContentType(value: string | undefined): boolean {
 function json(
   statusCode: number,
   body: unknown,
-  origin?: string,
-  browserPolicy: BrowserRequestPolicy = NO_BROWSER_ORIGINS,
+  origin: string | undefined,
+  browserPolicy: BrowserRequestPolicy,
 ): ApiGatewayProxyResult {
   const corsHeaders: Record<string, string> = origin && browserPolicy.trustedOrigins.includes(origin)
     ? { 'access-control-allow-origin': origin, vary: 'Origin' }

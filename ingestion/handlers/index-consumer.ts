@@ -14,7 +14,7 @@ import type { SendClient } from '../aws/send-client.js';
 import { stableJson } from '../core/formats.js';
 import { RequestRejected, executionName } from '../core/index-request.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { requiredEnv } from './required-env.js';
+import { required } from '../core/config.js';
 
 export interface SqsEvent {
   readonly Records: ReadonlyArray<{ readonly messageId?: string; readonly body: string }>;
@@ -69,5 +69,5 @@ let sfnClient: SendClient | undefined;
 
 export const handler = (event: SqsEvent): Promise<void> => {
   sfnClient ??= stepFunctionsClient();
-  return handle(event, sfnClient, requiredEnv(process.env, INGESTION_ENV.STATE_MACHINE_ARN));
+  return handle(event, sfnClient, required(INGESTION_ENV.STATE_MACHINE_ARN, process.env));
 };

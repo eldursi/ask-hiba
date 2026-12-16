@@ -375,9 +375,8 @@ describe('errors of the scope state design', () => {
     expect(new StateCorruptError('x').name).toBe('StateCorruptError');
     expect(new ListingUnavailable('down').name).toBe('ListingUnavailable');
     expect(new ListingUnavailable('down').reason).toBe('down');
-    const permanent = new PermanentDocumentError('not-utf8', 'a/b', 'x.md', 'blob1');
+    const permanent = new PermanentDocumentError('a/b', 'x.md', 'blob1');
     expect(permanent.name).toBe('PermanentDocumentError');
-    expect([permanent.reason, permanent.scope, permanent.path, permanent.version]).toEqual(['not-utf8', 'a/b', 'x.md', 'blob1']);
-    expect(permanent.message).toBe('a/b/x.md: not-utf8');
+    expect([permanent.version, permanent.message]).toEqual(['blob1', 'a/b/x.md: not UTF-8']);
   });
 });

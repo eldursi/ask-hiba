@@ -17,21 +17,13 @@ export class ListingUnavailable extends Error {
   }
 }
 
-/** The hold-back reason of a body that is not valid UTF-8. */
-export const NOT_UTF8 = 'not UTF-8';
-
 /**
- * A document that fails the same way until it changes (not UTF-8). `version` is the real version identity
+ * A document that is not valid UTF-8 and stays so until it changes. `version` is the real version identity
  * of the bytes read, so the held-back record can name it.
  */
 export class PermanentDocumentError extends Error {
-  constructor(
-    readonly reason: string,
-    readonly scope: string,
-    readonly path: string,
-    readonly version: string,
-  ) {
-    super(`${scope}/${path}: ${reason}`);
+  constructor(scope: string, path: string, readonly version: string) {
+    super(`${scope}/${path}: not UTF-8`);
     this.name = 'PermanentDocumentError';
   }
 }

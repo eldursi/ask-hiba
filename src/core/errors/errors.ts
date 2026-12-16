@@ -38,7 +38,7 @@ export type AuditLogError = { kind: 'audit/backend-unavailable'; message: string
 // An unexpected exception anywhere below `handleQuery` (an implementation bug, an SDK response shaped
 // differently than its types claim). A separate kind so the on-call reader of the audit record
 // does not go looking at AWS for our bug.
-export type ServingError = { kind: 'serving/unexpected'; message: string };
+type ServingError = { kind: 'serving/unexpected'; message: string };
 
 // Best-effort strings from an unknown thrown value, without assuming Error.
 export const errorMessage = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);

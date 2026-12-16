@@ -1,4 +1,4 @@
-// Twin of test_gitlab_config.py: the project allowlist comes from the bundled allowed-projects.json. The
+// The project allowlist comes from the bundled allowed-projects.json. The
 // loader's failure cases (missing, empty, malformed file) are in allowlist.test.ts.
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gitlabConfig } from '../handlers/config.js';
 
-const ENV = { GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x' };
+const ENV = { GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x', GITLAB_BASE_URL: 'https://gitlab.example.com' };
 
 describe('TestGitlabConfigAllowlist', () => {
   let dir: string;
@@ -18,6 +18,7 @@ describe('TestGitlabConfigAllowlist', () => {
   it('projects come from the bundled file', () => {
     writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['team/a', 'team/b']));
     expect(gitlabConfig(ENV, dir).allowedProjects).toEqual(['team/a', 'team/b']);
+    expect(gitlabConfig(ENV, dir).gitlabBaseUrl).toBe('https://gitlab.example.com');
   });
 
   it('a missing required env var fails fast', () => {
@@ -26,12 +27,5 @@ describe('TestGitlabConfigAllowlist', () => {
       const env = Object.fromEntries(Object.entries(ENV).filter(([k]) => k !== name));
       expect(() => gitlabConfig(env, dir), name).toThrow(`missing required env var: ${name}`);
     }
-  });
-
-  // Added: the base URL defaults to gitlab.com and can be overridden.
-  it('the base url defaults to gitlab.com', () => {
-    writeFileSync(join(dir, 'allowed-projects.json'), JSON.stringify(['team/a']));
-    expect(gitlabConfig(ENV, dir).gitlabBaseUrl).toBe('https://gitlab.com');
-    expect(gitlabConfig({ ...ENV, GITLAB_BASE_URL: 'https://gitlab.example.com' }, dir).gitlabBaseUrl).toBe('https://gitlab.example.com');
   });
 });

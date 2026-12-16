@@ -52,4 +52,7 @@ export interface GitLabSource {
    * import is incomplete). Throws `PermanentDocumentError` when it is not UTF-8 or over 1 MB.
    */
   readFile(file: GitLabFile): Promise<SourceDoc | null>;
+
+  /** The `committed_date` of a commit, or `null` when it could not be read after retries. May throw `WaitRequired`. */
+  commitDate(project: string, sha: string): Promise<string | null>;
 }

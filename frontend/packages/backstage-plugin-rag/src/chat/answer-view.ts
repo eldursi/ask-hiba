@@ -29,7 +29,7 @@ export interface IndexView {
 }
 
 /** A refused question: a "not found" or a guardrail block, drawn apart from an answer. */
-export interface RefusalView {
+interface RefusalView {
   kind: 'refusal';
   title: string;
   body: string;
@@ -40,7 +40,7 @@ export interface RefusalView {
 }
 
 /** An answer with its sources. */
-export interface GroundedAnswerView {
+interface GroundedAnswerView {
   kind: 'answer';
   /** The answer Markdown as the backend sent it: drawn with `citationLinker`, and what "Copy answer" copies. */
   body: string;
@@ -50,7 +50,7 @@ export interface GroundedAnswerView {
 }
 
 /** What `<AnswerView>` draws for one `/query` answer. */
-export type AnswerViewModel = RefusalView | GroundedAnswerView;
+type AnswerViewModel = RefusalView | GroundedAnswerView;
 
 /** What the chat draws for a failed request: a cap, a pause, a fault, a timeout or a Stop. */
 export interface ErrorView {
@@ -140,7 +140,7 @@ export const FEEDBACK = {
 } as const;
 
 /** The link title of a `[n]` marker, which is also its screen-reader name: "Source n". */
-export function markerTitle(sourceNumber: number | string): string {
+function markerTitle(sourceNumber: number | string): string {
   return `Source ${sourceNumber}`;
 }
 
@@ -156,7 +156,7 @@ const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
  * The few fields of a Markdown syntax tree node (mdast, the tree react-markdown parses into) that
  * the citation linker reads and writes.
  */
-export interface MarkdownNode {
+interface MarkdownNode {
   type: string;
   value?: string;
   url?: string;
@@ -174,7 +174,7 @@ const NO_MARKERS_INSIDE = new Set(['link', 'linkReference', 'definition', 'code'
  * Splits one text into text and link nodes: each `[n]` whose source n has a web link becomes a
  * link to it, titled `markerTitle(n)`. Other text, and a marker with no link, stays text.
  */
-export function splitMarkers(text: string, hrefFor: (sourceNumber: number) => string | null): MarkdownNode[] {
+function splitMarkers(text: string, hrefFor: (sourceNumber: number) => string | null): MarkdownNode[] {
   const nodes: MarkdownNode[] = [];
   let textStart = 0;
   for (const match of text.matchAll(/\[(\d+)\]/g)) {
@@ -230,7 +230,7 @@ function ago(ms: number): string {
  * The index line and warnings, in words an employee reads. Undefined when the backend sent no
  * `index`: showing nothing is more honest than showing a guess.
  */
-export function toIndexView(index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined {
+function toIndexView(index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined {
   if (!index) return undefined;
   const updatedAt = index.updatedAt === null ? Number.NaN : Date.parse(index.updatedAt);
   const age = Number.isNaN(updatedAt)

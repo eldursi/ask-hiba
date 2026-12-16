@@ -17,7 +17,7 @@
 import { ListingUnavailable } from '../core/errors.js';
 import type { ConfluencePage } from '../core/confluence-content.js';
 import type { DeprecatedLabelPage, LabelPagesPage, ConfluenceSource, PageSummary } from '../core/confluence-source.js';
-import { RetryPolicy } from '../core/retry.js';
+import type { RetryPolicy } from '../core/retry.js';
 import { asObject, getJson, isReadError, MalformedResponse, quote, requiredText, urlencode, validatedHttpsBase } from './http.js';
 
 const PAGE_LIMIT = 250; // the v2 maximum per listing page
@@ -32,31 +32,24 @@ function requireResults(payload: unknown, what: string): unknown[] {
   return results;
 }
 
-export interface ConfluenceHttpSourceOptions {
+interface ConfluenceHttpSourceOptions {
   readonly baseUrl: string;
   readonly email: string;
   readonly apiToken: string;
-  readonly spaces: readonly string[];
   /** 1 policy per run: it holds the run's retry budget. */
-  readonly retry?: RetryPolicy;
-  readonly fetch?: typeof fetch;
+  readonly retry: RetryPolicy;
 }
 
 /** ConfluenceSource over the REST v2 API, read-only, for the allowlisted spaces (ADR-0010). */
 export class ConfluenceHttpSource implements ConfluenceSource {
   private readonly retry: RetryPolicy;
-  private readonly fetchFn: typeof fetch;
   private readonly base: string;
   private readonly origin: string;
   private readonly basePath: string; // "" for a site, "/ex/confluence/<cloudId>" for the gateway
   private readonly auth: string;
 
   constructor(options: ConfluenceHttpSourceOptions) {
-    this.retry = options.retry ?? new RetryPolicy();
-    this.fetchFn = options.fetch ?? fetch;
-    if (options.spaces.length === 0) {
-      throw new Error('Confluence import requires at least one allowlisted space (ADR-0010: closed by default)');
-    }
+    this.retry = options.retry;
     let base = options.baseUrl.replace(/\/+$/, '');
     // Tolerate a base URL configured with the /wiki suffix: the paths below add /wiki themselves.
     if (base.endsWith('/wiki')) base = base.slice(0, -'/wiki'.length);
@@ -69,7 +62,7 @@ export class ConfluenceHttpSource implements ConfluenceSource {
 
   private getJson(url: string) {
     // Transient errors (5xx, 429, timeouts, resets) are retried first.
-    return getJson(url, { Authorization: `Basic ${this.auth}` }, this.retry, this.fetchFn);
+    return getJson(url, { Authorization: `Basic ${this.auth}` }, this.retry);
   }
 
   /** A listing failure: `ListingUnavailable` after the retries; `WaitRequired` goes on to the worker. */

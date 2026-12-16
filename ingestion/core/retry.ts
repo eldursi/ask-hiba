@@ -18,15 +18,15 @@
 import { pyStrip } from './formats.js';
 import { httpDateMillis } from './http-date.js';
 
-export const ATTEMPTS = 4;
-export const BASE_WAIT_SECONDS = 1;
-export const MAX_WAIT_SECONDS = 20;
-export const MAX_RETRY_AFTER_SECONDS = 60;
-export const RUN_BUDGET_SECONDS = 180;
+const ATTEMPTS = 4;
+const BASE_WAIT_SECONDS = 1;
+const MAX_WAIT_SECONDS = 20;
+const MAX_RETRY_AFTER_SECONDS = 60;
+const RUN_BUDGET_SECONDS = 180;
 
 /** The `cause.code` values of a `fetch` failure that a retry can cure: a reset or broken connection, and every
  * timeout. */
-export const TRANSIENT_CAUSE_CODES: ReadonlySet<string> = new Set([
+const TRANSIENT_CAUSE_CODES: ReadonlySet<string> = new Set([
   'ECONNRESET', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT',
 ]);
 
@@ -126,7 +126,7 @@ export class RetryPolicy {
   }
 
   /** The wait after failed attempt `attempt` (1-based). */
-  waitFor(attempt: number, e: unknown): number {
+  private waitFor(attempt: number, e: unknown): number {
     const retryAfter = retryAfterOf(e);
     if (retryAfter !== null) return Math.min(retryAfter, MAX_RETRY_AFTER_SECONDS);
     return this.jitter() * Math.min(MAX_WAIT_SECONDS, BASE_WAIT_SECONDS * 2 ** (attempt - 1));

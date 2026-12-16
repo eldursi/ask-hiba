@@ -7,7 +7,7 @@ import { Icon } from './icons.js';
 import { FEEDBACK_CATEGORIES, feedbackCategoryLabel, type FeedbackCategory } from './types.js';
 
 /** Props of `<FeedbackControl>`: the client that posts `/feedback` and the answer's trace id. */
-export interface FeedbackControlProps {
+interface FeedbackControlProps {
   client: RagClient;
   traceId: string;
 }

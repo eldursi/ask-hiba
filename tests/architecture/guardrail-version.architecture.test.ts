@@ -53,10 +53,6 @@ describe('architecture: grounding threshold cuts a new guardrail version', () =>
     }
   });
 
-  // The default must be pinned too: an unset threshold still has to state the value it snapshots,
-  // otherwise a deploy that ADDS an explicit `groundingThreshold=0.7` (same value, now stated)
-  // would look like a change when it is not - and, worse, the first calibration off the default
-  // would have nothing to differ from.
   // A changed message or guardrail profile updates only the draft, so the description also carries a
   // fingerprint of them; otherwise the Lambda keeps calling the old snapshot.
   it('fingerprints the messages and the profile in the description, next to the literal threshold', () => {
@@ -77,6 +73,8 @@ describe('architecture: grounding threshold cuts a new guardrail version', () =>
     ]));
   });
 
+  // An unset threshold states the value it snapshots, so a deploy that adds an explicit
+  // `groundingThreshold=0.7` (the same value) synthesizes the same version.
   it('states the default threshold when none is configured', () => {
     const props = guardrailVersionProps(synthRetrieval());
     expect(props.Description as string).toContain('0.7');
@@ -226,7 +224,8 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
   });
 });
 
-// The output PII list drops NAME (team names double as first names), and the input-output
+// The output PII list leaves NAME, EMAIL, PHONE and USERNAME unmasked (employees ask who to contact,
+// and team names double as first names), and the input-output
 // version description carries a fingerprint of the list, so a changed list cuts a new version.
 describe('architecture: output PII list and its version fingerprint', () => {
   const ioVersionDescription = (context: Record<string, string> = {}): string => {

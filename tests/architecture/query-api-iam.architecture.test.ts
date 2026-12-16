@@ -1,31 +1,18 @@
 // Architecture test (D-313): the query role reads source status with BatchGetItem and the
 // Spend stop with GetItem, and updates the counter with UpdateItem, without transactions.
-// The contextual grounding filter must BLOCK.
+// The grounding filter settings are pinned in architecture/guardrail-version.
 import { describe, it, expect } from 'vitest';
 import { type Template } from 'aws-cdk-lib/assertions';
 import { EU_INFERENCE_REGIONS } from '../../infra/config.js';
-import { groundingGuardrailCalls, synthRetrieval } from '../support/synth.js';
+import { synthRetrieval } from '../support/synth.js';
 
 const template = (context: Record<string, unknown> = {}): Template => synthRetrieval(context);
 
 describe('architecture: /query IAM + Guardrail', () => {
-  // The cost guard is 1 strongly consistent GetItem plus 1 conditional UpdateItem.
-  // grantReadWriteData covers both; the transaction action is no longer needed (least privilege).
-  it('grants dynamodb:GetItem and dynamodb:UpdateItem, and no dynamodb:TransactWriteItems', () => {
-    const json = JSON.stringify(template().toJSON());
-    expect(json).toContain('dynamodb:GetItem');
-    expect(json).toContain('dynamodb:UpdateItem');
-    expect(json).not.toContain('dynamodb:TransactWriteItems');
-  });
-
-  // The contextual-grounding filter must be BLOCK (not the NONE default): BLOCK-only.
-  it('synthesizes the grounding guardrail GROUNDING filter with Action BLOCK, on create and update', () => {
-    const calls = groundingGuardrailCalls(template());
-    for (const call of [calls.create, calls.update]) {
-      expect(call.parameters.contextualGroundingPolicyConfig).toMatchObject({
-        filtersConfig: [{ type: 'GROUNDING', action: 'BLOCK', enabled: true }],
-      });
-    }
+  // The cost guard is 1 strongly consistent GetItem plus 1 conditional UpdateItem, so no stack
+  // grants the transaction action (least privilege). The last case pins the query role's actions.
+  it('grants no dynamodb:TransactWriteItems', () => {
+    expect(JSON.stringify(template().toJSON())).not.toContain('dynamodb:TransactWriteItems');
   });
 
   // The eu. profile routes to 6 EU Regions; the model grant names them, never `*`.

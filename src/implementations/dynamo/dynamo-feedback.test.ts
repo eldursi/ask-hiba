@@ -1,15 +1,15 @@
 // DynamoFeedback against a mock client: the 30-day TTL on raw feedback and the typed write error.
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DynamoFeedback } from './dynamo-feedback.js';
 import { failingClient, recordingClient as client } from '../test-support/clients.js';
 
 describe('DynamoFeedback (mock client, no AWS calls)', () => {
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1_000_000_000); });
+  afterEach(() => { vi.useRealTimers(); });
+
   it('sets a 30-day TTL when recording raw feedback', async () => {
     const doc = client();
-    const feedback = new DynamoFeedback(doc, {
-      tableName: 'feedback',
-      nowEpochSeconds: () => 1_000_000,
-    });
+    const feedback = new DynamoFeedback(doc, { tableName: 'feedback' });
 
     const result = await feedback.record({
       traceId: 'trace-1', verdict: 'down', comment: 'stale answer', timestamp: '2026-09-23T12:00:00Z',

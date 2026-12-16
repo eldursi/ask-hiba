@@ -28,7 +28,6 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constant
 // cannot share an index. The index dimension stays 1024 (Titan V2's default output dimension;
 // float32 is the only S3 Vectors type), so a replacement model must also output 1024 dimensions.
 const DEFAULT_EMBEDDING_MODEL_ID = 'amazon.titan-embed-text-v2:0';
-const EMBEDDING_DIMENSION = EMBEDDING_DIMENSIONS;
 
 // Non-filterable metadata keys. LIVE-CORRECTED at the first dev deploy (2026-07-28):
 // S3 Vectors caps *filterable* metadata at 2048 bytes PER VECTOR, and the Bedrock KB
@@ -41,7 +40,6 @@ const EMBEDDING_DIMENSION = EMBEDDING_DIMENSIONS;
 // Note: nonFilterableMetadataKeys is fixed at index creation - changing it REPLACES the index
 // (S3 Vectors allows ≤10 non-filterable keys).
 // Hybrid search: the KB's chunk-text key, made full-text searchable.
-const TEXT_SEARCH_KEY = TEXT_KEY;
 
 const NON_FILTERABLE_METADATA_KEYS = [
   'AMAZON_BEDROCK_TEXT',
@@ -56,9 +54,8 @@ export interface S3VectorsKbConstructProps {
   readonly corpusBucket: IBucket;
   readonly inclusionPrefixes: readonly string[];
   readonly removalPolicy: RemovalPolicy;
-  // Shared ops-alerts topic: when provided, a KB per-document ingestion-FAILURE metric filter raises
-  // an alarm here. Optional so the construct stays usable without ops wiring.
-  readonly opsTopic?: ITopic;
+  // Shared ops-alerts topic: the KB per-document ingestion-failure alarm publishes here.
+  readonly opsTopic: ITopic;
 }
 
 export class S3VectorsKbConstruct extends Construct {
@@ -89,7 +86,7 @@ export class S3VectorsKbConstruct extends Construct {
       // vectorBucketArn field for exactly this link.
       vectorBucketArn: vectorBucket.attrVectorBucketArn,
       dataType: 'float32',
-      dimension: EMBEDDING_DIMENSION,
+      dimension: EMBEDDING_DIMENSIONS,
       distanceMetric: 'cosine',
       metadataConfiguration: { nonFilterableMetadataKeys: [...NON_FILTERABLE_METADATA_KEYS] },
     });
@@ -110,8 +107,8 @@ export class S3VectorsKbConstruct extends Construct {
     const textSearch = {
       service: 'S3Vectors',
       action: 'updateMetadataConfiguration',
-      parameters: { indexArn: index.attrIndexArn, add: { textSearchConfigurations: [{ metadataKey: TEXT_SEARCH_KEY }] } },
-      physicalResourceId: PhysicalResourceId.of(`text-search-${TEXT_SEARCH_KEY}`),
+      parameters: { indexArn: index.attrIndexArn, add: { textSearchConfigurations: [{ metadataKey: TEXT_KEY }] } },
+      physicalResourceId: PhysicalResourceId.of(`text-search-${TEXT_KEY}`),
       // A second add while the field builds is a ConflictException: the field is being added already.
       ignoreErrorCodesMatching: 'ConflictException',
     };
@@ -207,7 +204,7 @@ export class S3VectorsKbConstruct extends Construct {
     // (the max-one-inclusion-prefix CFN constraint).
     const dataSourceIds: Record<string, string> = {};
     for (const prefix of props.inclusionPrefixes) {
-      const suffix = prefix.replace(/\W+/g, '') || 'root';
+      const suffix = prefix.replace(/\W+/g, '');
       const dataSource = new CfnDataSource(this, `CorpusDataSource-${suffix}`, {
         name: `${props.knowledgeBaseName}-s3-${suffix}-sem`,
         knowledgeBaseId: kb.attrKnowledgeBaseId,
@@ -255,25 +252,22 @@ export class S3VectorsKbConstruct extends Construct {
     delivery.addDependency(deliverySource);
     delivery.addDependency(deliveryDestination);
 
-    if (props.opsTopic) {
-      const failures = new MetricFilter(this, 'KbIngestionFailures', {
-        logGroup: kbLogGroup,
-        // LIVE-VERIFIED log shape (2026-07-29): the KB emits StartIngestionJob.StatusChanged events
-        // carrying `event.resource_statistics.number_of_resources_failed`. Alarm when it's > 0 - this
-        // catches the "job COMPLETE but N docs silently failed to embed" class (e.g. the live 8/10
-        // metadata-cap failure) that job-level status alone hides.
-        filterPattern: FilterPattern.numberValue('$.event.resource_statistics.number_of_resources_failed', '>', 0),
-        metricNamespace: 'RagIngestion',
-        metricName: 'KbDocumentIngestionFailures',
-        metricValue: '$.event.resource_statistics.number_of_resources_failed',
-      });
-      opsAlarm(this, 'KbIngestionFailureAlarm', {
-        topic: props.opsTopic,
-        metric: failures.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
-        threshold: 1,
-        alarmDescription: 'Bedrock KB reported one or more per-document ingestion FAILURES',
-      });
-    }
+    const failures = new MetricFilter(this, 'KbIngestionFailures', {
+      logGroup: kbLogGroup,
+      // Log shape checked on dev: the KB emits StartIngestionJob.StatusChanged events carrying
+      // `event.resource_statistics.number_of_resources_failed`. Alarm when it is above 0: this catches a
+      // job that completes while some documents failed to embed, which the job status alone hides.
+      filterPattern: FilterPattern.numberValue('$.event.resource_statistics.number_of_resources_failed', '>', 0),
+      metricNamespace: 'RagIngestion',
+      metricName: 'KbDocumentIngestionFailures',
+      metricValue: '$.event.resource_statistics.number_of_resources_failed',
+    });
+    opsAlarm(this, 'KbIngestionFailureAlarm', {
+      topic: props.opsTopic,
+      metric: failures.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
+      threshold: 1,
+      alarmDescription: 'Bedrock KB reported one or more per-document ingestion FAILURES',
+    });
 
     this.knowledgeBaseId = kb.attrKnowledgeBaseId;
     this.dataSourceIds = dataSourceIds;

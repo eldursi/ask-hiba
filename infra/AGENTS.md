@@ -118,7 +118,7 @@ Rules: see the root AGENTS.md.
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
   Pinned by `../tests/export-allowlist-synth.test.ts`; the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.
-- `addImportLambda` owns the importer timeout: `SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum.
+- `addImportLambda` owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
   The Task timeout is 960 s, above it, and the drain wait is 960 s.
 - All 7 ingestion Lambdas in a 2-source setup (2 importers, 2 cleanup, acceptance, finalisation, consumer) come from `ingestionFunction` (`constructs/import-lambda.ts`, ADR-0025): Node.js 24, entry =
   a file in `../ingestion/handlers/`, esbuild with the SDK bundled (`externalModules: []`) and `keepNames: true`, so

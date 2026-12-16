@@ -2,7 +2,7 @@
 // DOM or React.
 
 /** The fields of a keydown event the rule reads. A React or DOM `KeyboardEvent` fits. */
-export interface SubmitKeyInput {
+interface SubmitKeyInput {
   key: string;
   shiftKey: boolean;
   metaKey: boolean;

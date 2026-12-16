@@ -417,7 +417,7 @@ graph LR
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph TD
     subgraph ret["RagRetrievalStack - owns the judgment"]
-        APIGW["API Gateway REST, REGIONAL - public, throttle 3 per s burst 10 best effort, X-Ray, access logs"]
+        APIGW["API Gateway REST, REGIONAL - public, throttle 3 per s burst 10 best effort, X-Ray"]
         ENVC["contracts/query-settings.ts - the only source of QueryFn env vars"]
         QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency 20"]
     end
@@ -553,7 +553,7 @@ offline, opt-in, on the eval runner's output.
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph TD
     subgraph ret["RagRetrievalStack - owns the judgment"]
-        APIGW["API Gateway REST, REGIONAL - public, throttle 3 per s burst 10 best effort, X-Ray, access logs"]
+        APIGW["API Gateway REST, REGIONAL - public, throttle 3 per s burst 10 best effort, X-Ray"]
         MOD["application inference profile (CDK copy of modelArn), tagged project"]
         ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /rag/bedrock-invocations, 1 AwsCustomResource"]
         EVS["EvaluationScheduleConstruct - opt-in, context evalSchedule - scheduled run through /query"]
@@ -968,7 +968,7 @@ flowchart TD
     READ["read - must be UTF-8, no size cap"]
     QUAR["Held back - not written, logged - a stored older version gets deprecated true"]
     NORM["normalize text, parse front matter"]
-    META["metadata file - at most 921 bytes and 30 keys"]
+    META["metadata file - at most 921 bytes"]
     SHA["body SHA and metadata SHA"]
 
     HEAD --> CMPR --> SRC --> READ
