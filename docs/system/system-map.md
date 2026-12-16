@@ -8,6 +8,8 @@ sources, or it is an honest refusal. It runs serverless on AWS in `eu-west-1`.
 
 Paths in backticks are repo-relative code paths. Pages under `docs/` are links.
 
+Related maps: [Repo explorer](repo-explorer.html), [Repository map](repo-map.html) and [Docs home](../index.md).
+
 The [isometric repository map](repo-map.html) shows the question, sync, operations and feedback paths as a rotatable map with embedded code citations. Its traffic illustrates direction, not live activity. The page states the source revision it describes and opens offline in a browser.
 
 ## Read this first: access and status
@@ -46,19 +48,19 @@ keeps the index up to date. **Answering** takes a question and returns an answer
 flowchart TD
     subgraph P1["Ingestion"]
         SRC[GitLab · Confluence<br/>changed documents only]
-        BUCKET[(One engine · Corpus bucket + metadata files<br/>+ source record in SystemStateTable)]
-        KB[(Knowledge Base · S3 Vectors)]
+        BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents, metadata files<br/>and source records in the system state table<br/>Amazon DynamoDB)]
+        KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
     end
 
     subgraph P2["Answering"]
-        API[REST /query<br/>audit record · error to HTTP status]
-        ROUTER[freshness check · cost guard<br/>open Conversation · generate · Answer policy<br/>record the turn]
+        API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
+        ROUTER[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the turn]
     end
 
     SRC --> BUCKET --> KB --> ROUTER
     BUCKET -.freshness.-> ROUTER
     API -->|question| ROUTER
-    ROUTER -->|one QueryOutcome -<br/>answer or Refusal +<br/>index| API
+    ROUTER -->|one result:<br/>answer or refusal<br/>with index status| API
 ```
 
 | Part | Step | Its job | Main code |
@@ -87,21 +89,21 @@ A question travels from the Backstage chat to an answer in 6 steps. [code-tour.m
 flowchart TD
   subgraph QP["Question path"]
     FP["Backstage frontend plugin"] --> BP["Backstage backend plugin<br/>per-user limits"]
-    BP --> AG["API Gateway<br/>POST /query, POST /feedback"]
-    AG --> QL["Query Lambda<br/>freshness, cost guard,<br/>generate, answer policy, audit"]
+    BP --> AG["Query API<br/>Amazon API Gateway<br/>POST /query, POST /feedback"]
+    AG --> QL["Query Lambda<br/>AWS Lambda<br/>freshness, cost guard,<br/>generate, answer policy, audit"]
   end
-  QL -->|"embedding, Converse,<br/>ApplyGuardrail"| BR["Amazon Bedrock<br/>Rerank only if configured,<br/>in eu-central-1"]
-  QL -->|"QueryVectors, hybrid"| VI["S3 Vectors index"]
-  QL -->|"reads and writes<br/>the last 6 turns"| CT["Conversation table"]
-  QL -->|"reads source records, Spend stop<br/>updates the daily counter"| RD["SystemStateTable"]
-  QL -->|"writes"| WR["Audit log group"]
-  QL -->|"POST /feedback"| FT["Feedback table"]
+  QL -->|"embedding, answer generation,<br/>grounding check"| BR["Models<br/>Amazon Bedrock<br/>reranking only if configured,<br/>in eu-central-1"]
+  QL -->|"hybrid search"| VI["Vector index<br/>Amazon S3 Vectors"]
+  QL -->|"reads and writes<br/>the last 6 turns"| CT["Conversation table<br/>Amazon DynamoDB"]
+  QL -->|"reads source records, Spend stop<br/>updates the daily counter"| RD["System state table<br/>Amazon DynamoDB"]
+  QL -->|"writes"| WR["Audit log<br/>Amazon CloudWatch Logs"]
+  QL -->|"POST /feedback"| FT["Feedback table<br/>Amazon DynamoDB"]
   subgraph OP["Ops path"]
-    AL["CloudWatch alarms"] --> SNS["SNS OpsAlerts"]
-    BU["AWS Budgets"] --> CB["Budget watcher"]
-    CB --> KS["Spend stop item<br/>in SystemStateTable"]
+    AL["Alarms<br/>Amazon CloudWatch"] --> SNS["Ops alerts topic<br/>Amazon SNS"]
+    BU["Cost budgets<br/>AWS Budgets"] --> CB["Budget watcher<br/>AWS Lambda"]
+    CB --> KS["Spend stop item<br/>in the system state table<br/>Amazon DynamoDB"]
   end
-  FN["EventBridge Pipe FeedbackNotify<br/>1 email per report"]
+  FN["Feedback notifier<br/>Amazon EventBridge Pipes<br/>1 email per report"]
   KS -.-> QL
   FT -.->|"stream,<br/>thumbs-down only"| FN
   FN --> SNS
@@ -132,27 +134,27 @@ holds the state diagrams.
 flowchart TD
   GL["GitLab Markdown"] --> EXG
   CF["Confluence pages"] --> EXC
-  subgraph SG["Source gitlab"]
-    SCG["EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAG["ImportSource<br/>1 execution"]
-    EAG --> EXG["GitLab importer<br/>1 child per project"]
-    EAG --> CLG["Cleanup Lambda"]
+  subgraph SG["GitLab source"]
+    SCG["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAG["Import workflow<br/>AWS Step Functions<br/>1 execution"]
+    EAG --> EXG["GitLab importer<br/>AWS Lambda<br/>1 child per project"]
+    EAG --> CLG["Cleanup<br/>AWS Lambda"]
   end
-  subgraph SC["Source confluence"]
-    SCC["EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAC["ImportSource<br/>1 execution"]
-    EAC --> EXC["Confluence importer<br/>1 child per space"]
-    EAC --> CLC["Cleanup Lambda"]
+  subgraph SC["Confluence source"]
+    SCC["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAC["Import workflow<br/>AWS Step Functions<br/>1 execution"]
+    EAC --> EXC["Confluence importer<br/>AWS Lambda<br/>1 child per space"]
+    EAC --> CLC["Cleanup<br/>AWS Lambda"]
   end
-  EXG --> S3["S3 Corpus bucket"]
+  EXG --> S3["Corpus bucket<br/>Amazon S3"]
   EXC --> S3
-  EAG -->|"acquire, drain, release"| LOCK["SystemStateTable<br/>source lock, last complete sync"]
+  EAG -->|"acquire, drain, release"| LOCK["System state table<br/>Amazon DynamoDB<br/>source lock, last complete sync"]
   EAC -->|"acquire, drain, release"| LOCK
-  EAG -->|"index request"| Q["SQS queue"]
+  EAG -->|"index request"| Q["Index request queue<br/>Amazon SQS"]
   EAC -->|"index request"| Q
-  Q --> CO["Consumer Lambda"] --> IS["IndexSource<br/>1 run per request"]
+  Q --> CO["Queue consumer<br/>AWS Lambda"] --> IS["Index workflow<br/>AWS Step Functions<br/>1 run per request"]
   IS -->|"take over, commit, release"| LOCK
-  IS --> KB["Knowledge Base ingestion job<br/>S3 Vectors"]
+  IS --> KB["Knowledge Base ingestion job<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors"]
   S3 -.-> KB
-  EAG -.->|"failure email"| OPS["SNS OpsAlerts"]
+  EAG -.->|"failure email"| OPS["Ops alerts topic<br/>Amazon SNS"]
   EAC -.->|"failure email"| OPS
   IS -.->|"failure email"| OPS
 ```

@@ -59,6 +59,7 @@ nav:
   - Home: index.md
   - Understand it:
       - Repo explorer, interactive (start here): system/repo-explorer.html
+      - Repository map, isometric: system/repo-map.html
       - User journeys: system/journeys.md
       - "Journey 1: an employee asks": system/journey-employee.md
       - "Journey 2: a content owner edits": system/journey-content-owner.md
