@@ -49,7 +49,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
 
   // The edge keeps 4 s of the Lambda's remaining time for the audit write, so a hung answer path
   // ends in a typed 504 that is still audited.
-  it('answers 504 retrieval/timeout and audits it when the answer path outlasts the Lambda deadline', async () => {
+  it('answers 504 answering/timeout and audits it when the answer path outlasts the Lambda deadline', async () => {
     const audit = new FakeAuditLog();
     const hung = new Router({
       conversation: new Conversation(new FakeConversationStore(), 6),
@@ -61,8 +61,8 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     const handler = makeApiGatewayHandler(hung, audit, NO_ORIGINS);
     const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_005 });
     expect(res.statusCode).toBe(504);
-    expect(JSON.parse(res.body).kind).toBe('retrieval/timeout');
-    expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'retrieval/timeout' }));
+    expect(JSON.parse(res.body).kind).toBe('answering/timeout');
+    expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }));
   });
 
   it('rejects a malformed JSON body with 400', async () => {

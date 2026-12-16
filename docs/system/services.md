@@ -56,7 +56,7 @@ A setting chooses the tier of the input-output guardrail: `classic` (the default
 | Name | Resources | Detail |
 |---|---|---|
 | Grounding guardrail | `GroundingGuardrail` (an `AwsCustomResource`, name `rag-grounding-guardrail`) and `GuardrailVersion` (`CfnGuardrailVersion`) | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold: 0.6 in production, 0.7 code default (overridable), action: 'BLOCK', enabled: true }`. Called from `src/implementations/bedrock/guardrails-grounding.ts` |
-| Input-output guardrail | `InputOutputGuardrail` (name `rag-input-output-guardrail-s3-vectors`) and `InputOutputGuardrailVersion` | Masking uses `OUTPUT_PII_ENTITIES`. `ConverseGeneration` passes `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION`. [D-118](../decision-log.md#d-118) and [D-125](../decision-log.md#d-125) give the reasons for the masked types |
+| Input-output guardrail | `InputOutputGuardrail` (name `rag-input-output-guardrail`) and `InputOutputGuardrailVersion` | Masking uses `OUTPUT_PII_ENTITIES`. `ConverseGeneration` passes `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION`. [D-118](../decision-log.md#d-118) and [D-125](../decision-log.md#d-125) give the reasons for the masked types |
 | Tier setting | Context `guardrailTier` | `crossRegionConfig` with `eu.guardrail.v1:0` |
 
 Both guardrails live in `infra/constructs/query-guardrails.ts`.
@@ -114,7 +114,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 ### 7. AWS Lambda
 
-We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `SourceImportConstruct`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `addImportLambda` (`infra/constructs/import-lambda.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry the `Import` and `Index` names.
+We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `SourceImportConstruct`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `importerFunction` (`infra/constructs/ingestion-function.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry the `Import` and `Index` names.
 
 | Logical ID | Runtime | File | Purpose |
 |---|---|---|---|
@@ -142,7 +142,7 @@ In the default mode `none`, every method uses `AuthorizationType.NONE`, and the 
 | Item | Value |
 |---|---|
 | Construct | `QueryApi/QueryApi` in `infra/constructs/query-api-construct.ts` |
-| REST API name and stage | `rag-query-api-s3-vectors`, stage `prod` |
+| REST API name and stage | `rag-query-api`, stage `prod` |
 | Session header allowed on OPTIONS | `x-rag-session-id` |
 | Secret header | `x-rag-shared-secret` |
 | Access decisions | [ADR-0019](../adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md), [ADR-0020](../adr/0020-api-protection-modes-none-and-secret-header.md) |
@@ -181,14 +181,14 @@ No alarm covers a failed ImportSource or IndexSource run. A failed run sends its
 
 These alarms fire on the first event:
 
-- `ObservabilityCapReachedAlarm`, `ObservabilityPermanentRetrievalErrorsAlarm` and `ObservabilityGroundingUnavailableAlarm`
+- `ObservabilityCapReachedAlarm`, `ObservabilityPermanentFailuresAlarm` and `ObservabilityGroundingUnavailableAlarm`
   (`infra/constructs/observability-construct.ts`): metric filters on `/rag/audit-retrieval` for `errorKind`
-  `cost/over-cap`, `retrieval/permanent` and `grounding/backend-unavailable`, Sum >= 1 in 5 min.
+  `cost/over-cap`, `retrieval/permanent` or `generation/permanent`, and `grounding/backend-unavailable`, Sum >= 1 in 5 min.
 - `CostControlBudgetWatcherUnrecognisedAlarm` (`infra/constructs/cost-control-construct.ts`): the Budget watcher got a
   delivery it cannot read as a Budgets message (`RAG_BUDGET_WATCHER_UNRECOGNISED`).
-- Each importer has alarms on log events (`addLogEventAlarms` in `infra/constructs/import-lambda.ts`, through `logEventAlarm` in
+- Each importer has alarms on log events (`addImporterLogAlarms` in `infra/constructs/ingestion-function.ts`, through `logEventAlarm` in
   `ops-alarm.ts`). One covers an excluded document (`RAG_INGEST_HELD_BACK`) and one covers an unreadable project or space
-  (`RAG_INGEST_PROJECT_STALE`). From `addImportLambda`, `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` watch the `Duration` Maximum at 840 s, which is above the worker stop point at
+  (`RAG_INGEST_PROJECT_STALE`). From `importerFunction`, `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` watch the `Duration` Maximum at 840 s, which is above the worker stop point at
   780 s and below the 900 s timeout.
 
 ### 11. Amazon SNS

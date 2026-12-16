@@ -51,7 +51,7 @@ export class Router {
       // Return the typed timeout at once, without waiting for the transport to notice the abort,
       // so the reserved Lambda time remains for the audit write.
       const error: AppError = signal.aborted
-        ? { kind: 'retrieval/timeout', message: 'query request deadline exceeded' }
+        ? { kind: 'answering/timeout', message: 'answer deadline exceeded' }
         : { kind: 'serving/unexpected', message: errorMessage(reason) };
       return { result: err(error) };
     }

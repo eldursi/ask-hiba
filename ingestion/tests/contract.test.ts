@@ -5,7 +5,7 @@ import { NAME_LIMIT, REQUEST_KEYS, parseIndexRequest } from '../core/index-reque
 import { IMPORT_PREFIX, INDEX_PREFIX } from '../core/source-record.js';
 import { SYNC_PROTOCOL as PROTOCOL } from './support/fake-control.js';
 
-describe('TestContract', () => {
+describe('contract', () => {
   it('the indexing request has exactly the contract keys', () => {
     const request = PROTOCOL.indexRequest;
     expect(Object.keys(request.example).sort()).toEqual([...request.keys].sort());

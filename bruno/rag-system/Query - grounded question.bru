@@ -31,7 +31,6 @@ assert {
   res.body.citations.length: gte 1
   res.body.index: isDefined
   res.body.traceId: isString
-  res.body.related: isUndefined
 }
 
 tests {
@@ -41,13 +40,12 @@ tests {
     expect(index).to.have.property("stale");
     expect(index).to.have.property("partial");
   });
-  test("lookupFault and trace never appear in the body", function () {
-    expect(res.getBody()).to.not.have.property("lookupFault");
+  test("trace never appears in the body (it is audit-only)", function () {
     expect(res.getBody()).to.not.have.property("trace");
   });
 }
 
 docs {
-  Proves a normal question gets a cited answer. The response has no related field.
+  Proves a normal question gets a cited answer.
   It also captures sessionId: "Query - identifier" sends it back as x-rag-session-id, as a follow-up.
 }

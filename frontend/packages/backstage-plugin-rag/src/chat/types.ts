@@ -1,6 +1,6 @@
 /**
  * The `/query` and `/feedback` wire types the frontend reads. Every frontend package imports them
- * from here. The client keeps only the fields a surface draws or sends back.
+ * from here. The client keeps only the fields the Chat UI draws or sends back.
  */
 
 import type { RagClientErrorKind } from './errors.js';
@@ -49,9 +49,12 @@ export interface RagAnswer {
  */
 export const RAG_BACKEND_ERROR_KINDS = [
   'retrieval/backend-unavailable',
-  'retrieval/timeout',
-  'retrieval/invalid-query',
+  'retrieval/invalid-input',
   'retrieval/permanent',
+  'generation/backend-unavailable',
+  'generation/invalid-input',
+  'generation/permanent',
+  'answering/timeout',
   'cost/over-cap',
   'cost/spend-stop',
   'cost/backend-unavailable',

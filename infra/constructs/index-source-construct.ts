@@ -23,7 +23,7 @@ import {
 } from 'aws-cdk-lib/aws-stepfunctions';
 import { CallAwsService, LambdaInvoke } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
-import { ingestionFunction } from './import-lambda.js';
+import { ingestionFunction } from './ingestion-function.js';
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';

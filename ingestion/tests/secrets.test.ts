@@ -14,7 +14,7 @@ function secrets(value: string | undefined) {
   return { client, asked };
 }
 
-describe('TestGitLabToken', () => {
+describe('GitLab token', () => {
   it('a raw secret is the token', async () => {
     const { client, asked } = secrets('glpat-raw');
     expect(await readGitLabToken(client, 'arn:x')).toBe('glpat-raw');
@@ -32,7 +32,7 @@ describe('TestGitLabToken', () => {
   });
 });
 
-describe('TestConfluenceCredentials', () => {
+describe('Confluence credentials', () => {
   it('email and token are read', async () => {
     expect(await readConfluenceCredentials(secrets('{"email": "e@x", "token": "t"}').client, 'arn:x')).toEqual({ email: 'e@x', token: 't' });
   });

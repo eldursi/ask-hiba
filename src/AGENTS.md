@@ -42,7 +42,7 @@ Rules: see the root AGENTS.md.
 ## Replaceable parts
 - `AnswerGeneration` hides the answer engine: 1 production implementation, `ConverseGeneration`, and the fake `FakeAnswerGeneration`.
   Since D-203 it is a boundary interface with 1 production implementation (ADR-0012); a second engine is a new implementation behind it.
-- The hybrid retriever (`implementations/s3vectors/hybrid-retrieval.ts`) maps each vector to a Passage with its own `toPassage`. Every SDK error, Bedrock or S3 Vectors, goes through `toRetrievalError` (`implementations/retrieval-error-map.ts`).
+- The hybrid retriever (`implementations/s3vectors/hybrid-retrieval.ts`) maps each vector to a Passage with its own `toPassage`. Every SDK error, Bedrock or S3 Vectors, goes through `toRetrievalError` or `toGenerationError` (`implementations/sdk-error-map.ts`).
 - Every other interface has one production implementation and one fake.
 
 ## Tests that pin the rules

@@ -1,7 +1,7 @@
-// The one failure vocabulary every retrieval and generation path shares. `toRetrievalError` is a
-// pure classification; the split names the failure for the audit record and the Owner.
+// The one failure classification every retrieval and generation path shares. `toRetrievalError` and
+// `toGenerationError` are pure classifications; the split names the failure for the audit record and the Owner.
 import { describe, it, expect } from 'vitest';
-import { toRetrievalError } from './retrieval-error-map.js';
+import { toGenerationError, toRetrievalError } from './sdk-error-map.js';
 import type { RetrievalError } from '../core/errors/errors.js';
 import { namedError } from './test-support/clients.js';
 
@@ -9,13 +9,13 @@ const awsError = (name: string, message = 'boom'): Error => namedError(name, mes
 
 describe('the individual mappings', () => {
   it.each([
-    ['ValidationException', 'retrieval/invalid-query'],
+    ['ValidationException', 'retrieval/invalid-input'],
     ['AccessDeniedException', 'retrieval/permanent'],
     ['ResourceNotFoundException', 'retrieval/permanent'],
     ['NotFoundException', 'retrieval/permanent'],
     ['ServiceQuotaExceededException', 'retrieval/permanent'],
-    ['TimeoutError', 'retrieval/timeout'],
-    ['RequestTimeout', 'retrieval/timeout'],
+    ['TimeoutError', 'retrieval/backend-unavailable'],
+    ['RequestTimeout', 'retrieval/backend-unavailable'],
     ['ThrottlingException', 'retrieval/backend-unavailable'],
     ['InternalServerException', 'retrieval/backend-unavailable'],
     ['DependencyFailedException', 'retrieval/backend-unavailable'],
@@ -24,11 +24,16 @@ describe('the individual mappings', () => {
     expect(toRetrievalError(awsError(name)).kind).toBe(kind);
   });
 
-  it('matches a timeout by name shape, not an exact string', () => {
-    // The SDK is not consistent about which timeout name it raises, so the map tests the shape.
+  it('treats an SDK timeout as transient: only the answer deadline has its own kind', () => {
     for (const n of ['TimeoutError', 'RequestTimeoutException', 'ConnectionTimeoutError']) {
-      expect(toRetrievalError(awsError(n)).kind).toBe('retrieval/timeout');
+      expect(toRetrievalError(awsError(n)).kind).toBe('retrieval/backend-unavailable');
     }
+  });
+
+  it('gives a model-call failure a generation kind with the same classes', () => {
+    expect(toGenerationError(awsError('ThrottlingException')).kind).toBe('generation/backend-unavailable');
+    expect(toGenerationError(awsError('ValidationException')).kind).toBe('generation/invalid-input');
+    expect(toGenerationError(awsError('AccessDeniedException')).kind).toBe('generation/permanent');
   });
 
   it('classifies by name and does not read the message', () => {
@@ -42,7 +47,7 @@ describe('the individual mappings', () => {
 
 describe('a provider access or Legacy-model refusal', () => {
   // RetrieveAndGenerate reported a 404 "Access denied. This Model is marked by provider as Legacy"
-  // under a ValidationException name, and the map called it our query bug. It is config: the
+  // under a ValidationException name, and the map called it our request bug. It is config: the
   // model ARN must change, so it is permanent.
   const legacy =
     'Access denied. This Model is marked by provider as Legacy and you have not been actively using the model in the last 30 days.';
@@ -63,9 +68,9 @@ describe('a provider access or Legacy-model refusal', () => {
     }
   });
 
-  it('keeps a plain ValidationException as our query bug', () => {
-    expect(toRetrievalError(awsError('ValidationException', 'query too long')).kind).toBe(
-      'retrieval/invalid-query',
+  it('keeps a plain ValidationException as our request bug', () => {
+    expect(toRetrievalError(awsError('ValidationException', 'input too long')).kind).toBe(
+      'retrieval/invalid-input',
     );
   });
 });

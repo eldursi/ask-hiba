@@ -1,5 +1,5 @@
 // The ingestion Lambdas (ADR-0025): `ingestionFunction` builds all 6 as Node.js 24 `NodejsFunction`s from the
-// entry files in `ingestion/handlers/`. `addImportLambda` is the shared importer Lambda behind
+// entry files in `ingestion/handlers/`. `importerFunction` is the shared importer Lambda behind
 // SourceImportConstruct (source-import-construct.ts): its `concurrency` setting (default 1, limited by D-267), a
 // bounded-retention log group, and ops alarms on its `Errors`, its `Duration` (IMPORT_DURATION_ALARM, 840 s),
 // and 2 logged events (held-back document, unreadable project or space). The sync machines invoke it
@@ -16,7 +16,7 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
 import { INGESTION_METRIC_NAMESPACE, logEventAlarm, opsAlarm } from './ops-alarm.js';
-import { EXCLUDED_DOCUMENT_LOG_EVENT, LAST_COMPLETE_SYNC_PK_PREFIX, LISTING_FAILED_LOG_EVENT, LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
+import { HELD_BACK_LOG_TERM, LAST_COMPLETE_SYNC_PK_PREFIX, PROJECT_STALE_LOG_TERM, LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
 import { IMPORT_DURATION_ALARM, SYNC_TIMING } from './sync-timing.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -67,7 +67,7 @@ export function ingestionFunction(scope: Construct, id: string, props: Ingestion
   }
 }
 
-export interface ImportLambdaProps {
+export interface ImporterFunctionProps {
   // Reserved concurrency: the source's `concurrency` setting, a cost cap only.
   readonly reservedConcurrency: number;
   // The construct ID of the function; it fixes the logical IDs of the function and its log group.
@@ -95,7 +95,7 @@ export function allowlistJson(entries: readonly string[]): string {
   return JSON.stringify([...new Set(entries.map((e) => e.trim()).filter((e) => e.length > 0))]);
 }
 
-export function addImportLambda(scope: Construct, props: ImportLambdaProps): LambdaFunction {
+export function importerFunction(scope: Construct, props: ImporterFunctionProps): LambdaFunction {
   const fn = ingestionFunction(scope, props.fnId, {
     entryFile: props.entryFile,
     bundledFiles: props.bundledFiles,
@@ -131,21 +131,21 @@ export function addImportLambda(scope: Construct, props: ImportLambdaProps): Lam
 
 // The engine logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
 // the Errors alarm nor the freshness alarm moves: these filters count the lines and page ops.
-// EXCLUDED_DOCUMENT_LOG_EVENT: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
-// LISTING_FAILED_LOG_EVENT: a GitLab project or Confluence space could not be listed after retries; its documents are kept.
-export function addLogEventAlarms(scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void {
+// HELD_BACK_LOG_TERM: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
+// PROJECT_STALE_LOG_TERM: a GitLab project or Confluence space could not be listed after retries; its documents are kept.
+export function addImporterLogAlarms(scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void {
   const common = { topic: opsTopic, logGroup: fn.logGroup, metricNamespace: INGESTION_METRIC_NAMESPACE, period: Duration.minutes(5) };
   logEventAlarm(scope, 'HeldBack', {
     ...common,
-    event: EXCLUDED_DOCUMENT_LOG_EVENT,
+    event: HELD_BACK_LOG_TERM,
     metricName: `HeldBackDocuments-${source}`,
-    alarmDescription: `${source} import held back a document - see ${EXCLUDED_DOCUMENT_LOG_EVENT} in its log`,
+    alarmDescription: `${source} import held back a document - see ${HELD_BACK_LOG_TERM} in its log`,
   });
   logEventAlarm(scope, 'StaleProject', {
     ...common,
-    event: LISTING_FAILED_LOG_EVENT,
+    event: PROJECT_STALE_LOG_TERM,
     metricName: `StaleProjects-${source}`,
-    alarmDescription: `${source} import could not read a project or space - see ${LISTING_FAILED_LOG_EVENT} in its log for which`,
+    alarmDescription: `${source} import could not read a project or space - see ${PROJECT_STALE_LOG_TERM} in its log for which`,
   });
 }
 

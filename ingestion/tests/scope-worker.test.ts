@@ -9,7 +9,7 @@ import { ImportRequestInvalid, ListingUnavailable } from '../core/errors.js';
 import { serializeMetadata } from '../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import { LEASE_MARGIN_MS } from '../core/scope-run.js';
-import { BATCH_SIZE, IMPORT_BATCH_LOG_EVENT, TIME_MARGIN_MS } from '../../contracts/runtime-constants.js';
+import { BATCH_SIZE, SCOPE_DONE_LOG_TERM, TIME_MARGIN_MS } from '../../contracts/runtime-constants.js';
 import {
   scopeCall, type ImportEvent, type ScopeCallDeps,
 } from '../core/scope-worker.js';
@@ -284,7 +284,7 @@ describe('the last good sync is read only for a failed listing', () => {
 });
 
 describe('RAG_INGEST_SCOPE_DONE', () => {
-  const payload = (lines: string[]) => lines.filter((l) => l.startsWith(`${IMPORT_BATCH_LOG_EVENT} `)).map((l) => JSON.parse(l.slice(IMPORT_BATCH_LOG_EVENT.length + 1)) as Record<string, unknown>);
+  const payload = (lines: string[]) => lines.filter((l) => l.startsWith(`${SCOPE_DONE_LOG_TERM} `)).map((l) => JSON.parse(l.slice(SCOPE_DONE_LOG_TERM.length + 1)) as Record<string, unknown>);
 
   it('1 line per call with the request counters and the state size', async () => {
     const { info, deps } = setUp({

@@ -488,7 +488,7 @@ graph TD
         APIGW["API Gateway REST"]
         QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency 20"]
         AUD["CloudWatch Logs /rag/audit-retrieval"]
-        OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. CapReached, PermanentRetrievalErrors"]
+        OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. CapReached, PermanentFailures"]
     end
 
     AUD -->|"metric filters"| OBS

@@ -168,7 +168,7 @@ The folders of `src/implementations/`:
 | `serving/` | The API entry and the Lambda entry |
 | `secrets/` | `extension-secret.ts` reads the `secret-header` value through the Parameters and Secrets Lambda Extension |
 | `fake/`, `test-support/` | Test fakes and shared test helpers |
-| 3 shared files | `aws-client-config.ts` (region and retry budgets), `retrieval-error-map.ts` (maps each Bedrock and S3 Vectors SDK error to a `RetrievalError`), `request-deadline.ts` (makes the SDK clients obey the deadline) |
+| 3 shared files | `aws-client-config.ts` (region and retry budgets), `sdk-error-map.ts` (maps each Bedrock and S3 Vectors SDK error to a `RetrievalError` or a `GenerationError`), `request-deadline.ts` (makes the SDK clients obey the deadline) |
 
 Requests enter through the `handler` export in `src/implementations/serving/entry.ts`. It sends `/feedback` and `/query`
 to their handlers on the event's resource. The application builder is in the wiring file; the fake builder lives in test support. The wiring file builds the application and reads the environment through one
@@ -255,8 +255,8 @@ Where it lives:
 | Importers | `handlers/` holds `gitlab-import.ts`, `confluence-import.ts`, both on `run-import.ts` (`runImport`); `config.ts` |
 | Other handlers | `cleanup-removed-content.ts`, `accept-index-request.ts`, `finalise-index.ts` (`FinaliseResult`), `index-consumer.ts` |
 | Entry points | 6 exported `handler` functions; `SOURCE_IMPORTS` (`infra/constructs/source-import-construct.ts`) names the importer entry files; the 4 sync Lambdas have their own files |
-| Bundling | `ingestionFunction` (`infra/constructs/import-lambda.ts`), with `externalModules: []` |
-| Allowlists | [D-121](../decision-log.md#d-121); `addImportLambda` writes the file (`bundledFiles`, `allowlistJson`); context `gitlabProjects` and `confluenceSpaces`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) reads it |
+| Bundling | `ingestionFunction` (`infra/constructs/ingestion-function.ts`), with `externalModules: []` |
+| Allowlists | [D-121](../decision-log.md#d-121); `importerFunction` writes the file (`bundledFiles`, `allowlistJson`); context `gitlabProjects` and `confluenceSpaces`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) reads it |
 
 ### 3.3 `infra/`: AWS CDK (TypeScript, `cdk.json` → `pnpm exec tsx infra/app.ts`)
 
@@ -293,7 +293,7 @@ Where it lives:
 | App builder | `infra/app.ts` `buildApp()` |
 | Stack files | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts`, `infra/web-stack.ts` (`buildDocsStack`) |
 | Sources' fixed facts | `source-import-construct.ts`: `SOURCE_IMPORTS` (handler, allowlist file, the S3 keys it may touch) and `SourceImportConstruct` (1 importer Lambda with its grants and alarms) |
-| Importer builder | `import-lambda.ts`: `addImportLambda` (on `ingestionFunction`), `addLogEventAlarms`, `grantSourceLock` |
+| Importer builder | `ingestion-function.ts`: `importerFunction` (on `ingestionFunction`), `addImporterLogAlarms`, `grantSourceLock` |
 | Machines | `import-source-construct.ts` (`ImportSource`), `import-batch-steps.ts` (the child of the Map), `cleanup-source-construct.ts` (the cleanup Lambda), `index-source-construct.ts` (`IndexSource`) |
 | Shared sync parts | `sync-steps.ts`, `sync-timing.ts` |
 | Invocation logging | `invocation-logging-construct.ts` |
@@ -543,7 +543,7 @@ earlier time, and not to work out a page's age. The grounding source holds each 
 model saw.
 
 When a reranker model is set, the generation step reranks the passages before it calls Converse. The Rerank call goes to eu-central-1,
-the only EU Region that has it. A failed or empty Rerank ends the question with `retrieval/backend-unavailable`. `bedrock:Rerank` has no
+the only EU Region that has it. A failed or empty Rerank ends the question with a `retrieval/*` error; a failed Converse call ends it with a `generation/*` error. `bedrock:Rerank` has no
 resource type, so the grant is on `*`, and the stack writes that grant only when a reranker model is set.
 
 The hybrid grant is separate. It gives `s3vectors:QueryVectors` and `s3vectors:GetVectors` on the 1 index ARN.
@@ -733,7 +733,7 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
    deadline, which the Lambda handler always sets. In mode `secret-header` it opens the caller's signed session id with `openSession`. A session id signed for
    another user starts a new session with status 200. In mode `none` the session id goes to generation as it is.
    An unknown or expired id starts a new session.
-6. The Router runs the answer path (stage 5). The run never throws. A deadline becomes `retrieval/timeout`. An
+6. The Router runs the answer path (stage 5). The run never throws. A deadline becomes `answering/timeout`. An
    unexpected rejection becomes `serving/unexpected` (`src/modules/router/router.ts`).
 7. The cost guard runs before any lookup or model call. It makes 2 DynamoDB calls, with no transaction
    ([D-138](../decision-log.md#d-138)):
@@ -967,7 +967,7 @@ Where it lives:
 | Question path | `observability-construct.ts`, `query-api-construct.ts` |
 | Cost | `cost-control-construct.ts` |
 | Feedback | `feedback-notify-construct.ts` |
-| Importer | `import-lambda.ts` |
+| Importer | `ingestion-function.ts` |
 | Machines | `ops-alarm.ts` (`executionAlarms`) |
 | Schedule DLQ | `import-source-construct.ts` |
 | Request DLQ, queue age, freshness | `index-source-construct.ts` |

@@ -172,7 +172,7 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 - Message: the API's sentence. The backend plugin adds 2 of its own:
   - API unreachable or non-JSON (502): "Backstage could not reach HIBA. Try again in a few minutes."
   - No answer within `rag.timeoutMs` (504): "HIBA did not answer in time. Try again."
-- Tone `rejected` (`request/malformed`, `request/unsupported-media-type`, `request/disallowed-origin`, `retrieval/invalid-query`): title "Couldn't answer that". `request/forbidden` is tone `blocked` (section 3.11).
+- Tone `rejected` (`request/malformed`, `request/unsupported-media-type`, `request/disallowed-origin`, `retrieval/invalid-input`, `generation/invalid-input`): title "Couldn't answer that". `request/forbidden` is tone `blocked` (section 3.11).
 
 ### 3.10 Client timeout and Stop
 

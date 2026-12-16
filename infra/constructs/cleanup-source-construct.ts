@@ -6,7 +6,7 @@ import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { ALLOWLIST_FILES, LOCK_PK_PREFIX, SOURCE_PREFIXES, STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './import-lambda.js';
+import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './ingestion-function.js';
 import { opsLogGroup } from './log-retention.js';
 import { SYNC_TIMING } from './sync-timing.js';
 import { leadingKeysCondition } from './leading-keys.js';

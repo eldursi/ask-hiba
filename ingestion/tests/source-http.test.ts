@@ -4,7 +4,7 @@ import { HttpError } from '../core/retry.js';
 import { getJson, InvalidSettingError, quote, urlencode, validatedHttpsBase } from '../sources/http.js';
 import { fakeFetch, jsonResponse, noWaitRetry } from './support/fake-http.js';
 
-describe('TestValidatedHttpsBase', () => {
+describe('validated https base', () => {
   it('accepts a plain https url with a host and a path', () => {
     expect(validatedHttpsBase('https://api.atlassian.com/ex/confluence/x', 'S').pathname).toBe('/ex/confluence/x');
   });
@@ -17,7 +17,7 @@ describe('TestValidatedHttpsBase', () => {
   });
 });
 
-describe('TestQuoting', () => {
+describe('quoting', () => {
   it('quote percent-encodes like urllib quote', () => {
     expect(quote('team/repo')).toBe('team%2Frepo');
     expect(quote("a b#?!'()*~_.-")).toBe('a%20b%23%3F%21%27%28%29%2A~_.-');
@@ -31,7 +31,7 @@ describe('TestQuoting', () => {
   });
 });
 
-describe('TestGetJson', () => {
+describe('get json', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('returns the body and headers and keeps the rate limit header', async () => {

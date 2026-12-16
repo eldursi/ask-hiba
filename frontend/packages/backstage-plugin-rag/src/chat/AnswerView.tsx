@@ -112,7 +112,7 @@ function CopyButton({ text }: { text: string }): React.JSX.Element | null {
 
 /**
  * Draws a single `/query` answer from the `answer-view.ts` view-model. A refused answer gets a
- * visually and structurally distinct surface - never the normal answer with citations.
+ * visually and structurally distinct block - never the normal answer with citations.
  * What to show is decided in `toAnswerView`, not here.
  */
 export function AnswerView({ answer, client }: AnswerViewProps): React.JSX.Element {

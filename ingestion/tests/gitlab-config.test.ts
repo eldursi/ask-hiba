@@ -8,7 +8,7 @@ import { gitlabConfig } from '../handlers/config.js';
 
 const ENV = { GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x', GITLAB_BASE_URL: 'https://gitlab.example.com' };
 
-describe('TestGitlabConfigAllowlist', () => {
+describe('GitLab config allowlist', () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'gitlab-config-'));

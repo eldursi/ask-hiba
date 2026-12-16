@@ -104,15 +104,15 @@ describe('AnswerGeneration: the implementation and the fake return the same Draf
       if (!malformedResponse || !failing) return;
       it('a response carrying nothing usable is a backend failure', async () => {
         const res = await malformedResponse().generate({ text: 'q' }, []);
-        expect(!res.ok && res.error.kind).toBe('retrieval/backend-unavailable');
+        expect(!res.ok && res.error.kind).toBe('generation/backend-unavailable');
       });
 
       // One failure vocabulary across engines (AGENTS.md rule 4): SDK errors become typed values.
       for (const [name, kind] of [
-        ['ValidationException', 'retrieval/invalid-query'],
-        ['AccessDeniedException', 'retrieval/permanent'],
-        ['TimeoutError', 'retrieval/timeout'],
-        ['ThrottlingException', 'retrieval/backend-unavailable'],
+        ['ValidationException', 'generation/invalid-input'],
+        ['AccessDeniedException', 'generation/permanent'],
+        ['TimeoutError', 'generation/backend-unavailable'],
+        ['ThrottlingException', 'generation/backend-unavailable'],
       ] as const) {
         it(`maps a thrown ${name} to ${kind}`, async () => {
           const res = await failing(name).generate({ text: 'q' }, []);

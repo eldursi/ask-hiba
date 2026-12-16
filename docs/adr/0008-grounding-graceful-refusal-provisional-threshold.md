@@ -51,7 +51,7 @@ After grounding passes, `BedrockNonAnswerCheck` asks a model for 1 word, ANSWERE
 - A reply equal to the guardrail block text becomes the standard refusal text, because the frontend finds a guardrail block by text.
 - A grounding refusal, and an empty draft with no guardrail block, return the standard refusal text.
 - An empty draft marked as a guardrail block returns the guardrail block text.
-- An empty reply from the model itself is a backend failure (`retrieval/backend-unavailable`), not a refusal.
+- An empty reply from the model itself is a backend failure (`generation/backend-unavailable`), not a refusal.
 - The Conversation stores a refused turn with an empty answer and no sources.
 - The judge fails open: if it is down, the system returns the grounded answer.
 - The environment variable `NON_ANSWER_CHECK=off` turns the check off.

@@ -320,7 +320,7 @@ describe('Answer path - conversations', () => {
     const out = await router.run({ text: 'q', sessionId: 'sess-1' }, controller.signal);
     await Promise.race([done, new Promise((r) => setTimeout(r, 50))]);
 
-    expect(out.result.ok ? undefined : out.result.error.kind).toBe('retrieval/timeout');
+    expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
     expect(store.saved).toEqual([]);
   });
 

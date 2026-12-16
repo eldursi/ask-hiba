@@ -105,8 +105,8 @@ check('out-of-corpus /query is honestly refused', refused.body.refused === true,
   `refused=${refused.body.refused} status=${refused.status}${diagnose(refused) ? ` - ${diagnose(refused)}` : ''}`);
 
 // 3. Empty text -> 400. The query Lambda rejects it at the edge, before the cost guard.
-const noKey = await post(' ', false);
-check('empty text -> 400', noKey.status === 400, `status=${noKey.status}${diagnose(noKey) ? ` - ${diagnose(noKey)}` : ''}`);
+const emptyText = await post(' ', false);
+check('empty text -> 400', emptyText.status === 400, `status=${emptyText.status}${diagnose(emptyText) ? ` - ${diagnose(emptyText)}` : ''}`);
 
 // 4. Feedback capture: a verdict on the grounded answer's traceId is accepted (eval harvesting).
 if (typeof grounded.body.traceId === 'string') {

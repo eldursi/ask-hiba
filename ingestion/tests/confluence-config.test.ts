@@ -21,7 +21,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }));
 const writeSpaces = (spaces: string[]) => writeFileSync(join(dir, 'allowed-spaces.json'), JSON.stringify(spaces));
 const load = (env: Record<string, string>) => confluenceConfig(env, dir);
 
-describe('TestConfluenceConfigRequired', () => {
+describe('Confluence config required', () => {
   it('full env loads', () => {
     const cfg = load(FULL_ENV);
     expect(cfg.confluenceBaseUrl).toBe('https://x.atlassian.net');
@@ -35,7 +35,7 @@ describe('TestConfluenceConfigRequired', () => {
   });
 });
 
-describe('TestConfluenceSpaces', () => {
+describe('Confluence spaces', () => {
   it('spaces come from the bundled file', () => {
     writeSpaces(['ENG', 'DOCS', 'OPS']);
     expect(load(FULL_ENV).spaces).toEqual(['ENG', 'DOCS', 'OPS']);

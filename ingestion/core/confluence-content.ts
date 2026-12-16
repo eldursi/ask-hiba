@@ -2,7 +2,7 @@
 // Confluence's `export_view` HTML: macros are rendered on the server and links are absolute. It is
 // stored as is and parsed by the Bedrock default parser; nothing is converted (D-126). Identical input
 // gives identical text, because the content SHA gates rewrites.
-import { pyStripStart } from './formats.js';
+import { trimTextStart } from './formats.js';
 import { parseEpoch, serializeMetadata } from './metadata.js';
 
 /** 1 page as the client reads it: the rendered body plus what the metadata file needs. */
@@ -27,7 +27,7 @@ const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => HTM
 export function pageText(page: ConfluencePage): string {
   const title = escapeHtml(page.title);
   const heading = `<h1>${title}</h1>`;
-  const body = pyStripStart(page.bodyHtml).startsWith(heading) ? page.bodyHtml : `${heading}\n${page.bodyHtml}`;
+  const body = trimTextStart(page.bodyHtml).startsWith(heading) ? page.bodyHtml : `${heading}\n${page.bodyHtml}`;
   return `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${title}</title></head>\n<body>\n${body}\n</body></html>\n`;
 }
 

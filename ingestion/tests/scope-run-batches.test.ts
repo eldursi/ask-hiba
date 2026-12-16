@@ -1,6 +1,6 @@
 // Scope run B, batches, write order and recovery.
 // Covers: the gate, conditional writes, write order, recovery by refetch, bounded and resumable calls, a long
-// Retry-After, no document text in logs (engine level), and a third source. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so every write
+// Retry-After, no document text in logs (scope run level), and a third source. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so every write
 // carries its real `If-Match` or `If-None-Match` condition, and every refusal is the SDK's own error.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,11 +11,11 @@ import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
 import { contentSha } from '../core/formats.js';
 import { serializeMetadata } from '../core/metadata.js';
-import { BATCH_SIZE, EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, type SyncSource } from '../../contracts/runtime-constants.js';
+import { BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, type SyncSource } from '../../contracts/runtime-constants.js';
 import { WaitRequired } from '../core/retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import {
-  RECOVERED_LOG_EVENT, runScope,
+  RECOVERED_LOG_TERM, runScope,
   type CorpusPort, type RunScopeDeps, type ScopeRunResult,
 } from '../core/scope-run.js';
 import { LockLost } from '../core/source-record.js';
@@ -143,11 +143,11 @@ function recordStates(s3: FakeS3): ScopeState[] {
 }
 
 const doneLine = (c: Call): Record<string, unknown> => {
-  const lines = c.info.filter((l) => l.startsWith(`${IMPORT_BATCH_LOG_EVENT} `));
+  const lines = c.info.filter((l) => l.startsWith(`${SCOPE_DONE_LOG_TERM} `));
   expect(lines).toHaveLength(1);
-  return JSON.parse(lines[0]!.slice(IMPORT_BATCH_LOG_EVENT.length + 1)) as Record<string, unknown>;
+  return JSON.parse(lines[0]!.slice(SCOPE_DONE_LOG_TERM.length + 1)) as Record<string, unknown>;
 };
-const heldBackLines = (c: Call): string[] => c.errors.filter((l) => l.startsWith(`${EXCLUDED_DOCUMENT_LOG_EVENT} `));
+const heldBackLines = (c: Call): string[] => c.errors.filter((l) => l.startsWith(`${HELD_BACK_LOG_TERM} `));
 
 describe('write order inside 1 document and the gate', () => {
   it('a new document: the in-flight state write, then the body, then the metadata file, both If-None-Match', async () => {
@@ -306,7 +306,7 @@ describe('recovery after a crash', () => {
     const heads = s3.heads.length;
     const second = call(s3, adapter(), { invocation: 'call-2', now: LATER });
     expect(await go(second)).toEqual({ status: 'complete', partial: false });
-    expect(second.info.filter((l) => l.startsWith(RECOVERED_LOG_EVENT))).toHaveLength(1);
+    expect(second.info.filter((l) => l.startsWith(RECOVERED_LOG_TERM))).toHaveLength(1);
     expect(s3.heads.slice(heads)).toEqual([bodyKey('a.md'), metaKey('a.md')]);
     expect(corpusPuts(s3, mark).map((p) => [p.Key, p.IfNoneMatch])).toEqual([[metaKey('a.md'), '*']]);
     expect(s3.deletes).toEqual([]);
@@ -626,7 +626,7 @@ describe('the RAG_INGEST_SCOPE_DONE line with stateBytes', () => {
   });
 });
 
-describe('no document text in any log line or error message (engine level)', () => {
+describe('no document text in any log line or error message (scope run level)', () => {
   it('a run with an unread, a not-UTF-8, an over-budget and a refused document logs no document text', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'w.md', 'blob-w1', `# ${SENTINEL} old`, meta(`${SENTINEL} title`));
@@ -649,7 +649,7 @@ describe('no document text in any log line or error message (engine level)', () 
 });
 
 describe('a third source needs an adapter only', () => {
-  it('an invented source runs a whole call through the unchanged engine', async () => {
+  it('an invented source runs a whole call through the unchanged scope run', async () => {
     const s3 = new FakeS3();
     const source = 'notes' as SyncSource;
     const target = { spaceId: 'n-1' };

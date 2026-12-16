@@ -87,8 +87,11 @@ export interface QueryResponse {
 const ERROR_PRESENTATION = {
   'cost/over-cap': { status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
   'cost/spend-stop': { status: 429, message: 'HIBA has reached its spending limit and is not answering right now.' },
-  'retrieval/timeout': { status: 504, message: 'The search took too long and was stopped. Please try again.' },
-  'retrieval/invalid-query': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+  'answering/timeout': { status: 504, message: 'The answer took too long and was stopped. Try again.' },
+  'retrieval/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+  'generation/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+  'generation/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'generation/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
   'retrieval/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
   'retrieval/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
   'cost/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
@@ -275,7 +278,7 @@ export async function handleQuery(
   let outcome: QueryOutcome;
   // Only the answer-producing work runs under the deadline; the audit write below runs outside it.
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new Error('query request deadline exceeded')), req.deadlineMs);
+  const timer = setTimeout(() => controller.abort(new Error('answer deadline exceeded')), req.deadlineMs);
   try {
     outcome = await withRequestDeadline(controller.signal, () => router.run(question, controller.signal));
   } finally {

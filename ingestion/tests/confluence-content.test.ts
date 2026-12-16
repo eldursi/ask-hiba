@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPageMetadata, pageText } from '../core/confluence-content.js';
 import { confluencePage } from './support/docs.js';
 
-describe('TestPageText', () => {
+describe('page text', () => {
   it('page text is the rendered body under an escaped title heading', () => {
     // The export_view body is stored as is; the title heading is added (the body has none).
     const text = pageText(confluencePage(1, { title: `Deploy <prod> & roll "back" 'now'`, body: '<table><tr><td>a</td></tr></table>' }));
@@ -29,7 +29,7 @@ describe('TestPageText', () => {
 });
 
 // The page metadata file carries deprecated (always) and modified_at (from the version's createdAt).
-describe('TestPageFreshnessMetadata', () => {
+describe('page freshness metadata', () => {
   it('metadata file always carries deprecated false', () => {
     expect(buildPageMetadata(confluencePage(1))).toContain('"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}}');
   });

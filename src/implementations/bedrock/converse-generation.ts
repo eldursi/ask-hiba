@@ -9,7 +9,7 @@
 //      generates and cites has no hybrid search on S3 Vectors, and we send the passages to
 //      Converse as numbered text, not as document blocks with CitationsConfig, so Converse returns plain
 //      text. See docs/system/architecture.md, "Why our code checks citations".
-// The retrieved-sources list lists the passages sent to the model with their Retrieve score and `cited`, in
+// The retrieved-sources list lists the passages sent to the model with their retrieval score and `cited`, in
 // prompt order: the per-question list in the audit record. With a reranker, retrieval fetches many
 // candidates, so the list holds only the ones the model saw.
 //
@@ -27,11 +27,11 @@ import { ok, err, type Result } from '../../core/result/result.js';
 import { prependDraftSteps } from '../../core/prepend-draft-steps.js';
 import { passageHeader } from '../../core/passage-header.js';
 import type { Citation, Draft, Passage, Question, RetrievalInfo, Step } from '../../core/entities/entities.js';
-import type { RetrievalError } from '../../core/errors/errors.js';
+import type { GenerationError, RetrievalError } from '../../core/errors/errors.js';
 import type { AnswerGeneration } from '../../modules/interfaces/answer-generation.js';
 import type { Turn } from '../../modules/interfaces/conversation-store.js';
 import { MAX_HISTORY_PASSAGES } from '../../modules/conversation/turn-caps.js';
-import { toRetrievalError } from '../retrieval-error-map.js';
+import { toGenerationError, toRetrievalError } from '../sdk-error-map.js';
 import type { Retriever } from '../s3vectors/hybrid-retrieval.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../../contracts/runtime-constants.js';
@@ -129,7 +129,7 @@ export class ConverseGeneration implements AnswerGeneration {
     private readonly reranker?: Reranker,
   ) {}
 
-  async generate(question: Question, history: readonly Turn[]): Promise<Result<Draft, RetrievalError>> {
+  async generate(question: Question, history: readonly Turn[]): Promise<Result<Draft, RetrievalError | GenerationError>> {
     if (history.length === 0) return this.answer(question, question.text, []);
     const events: Step[] = [];
     const searchText = await this.rewrite(question.text, history, events);
@@ -158,31 +158,38 @@ export class ConverseGeneration implements AnswerGeneration {
     return question;
   }
 
-  // Retrieve (with `searchText`), optional Rerank, Converse. `question.text` stays the question the
+  // Search (with `searchText`), optional Rerank, Converse. `question.text` stays the question the
   // guardrail and the answer prompt see; `history` goes before it as earlier messages.
-  private async answer(question: Question, searchText: string, history: readonly Turn[]): Promise<Result<Draft, RetrievalError>> {
+  private async answer(question: Question, searchText: string, history: readonly Turn[]): Promise<Result<Draft, RetrievalError | GenerationError>> {
     const retrieved = await this.config.retriever({ ...question, text: searchText });
     if (!retrieved.ok) return retrieved;
     const { passages } = retrieved.value;
     const retrieval: RetrievalInfo = retrieved.value.vectorOnly ? { vectorOnly: true as const } : {};
-    const withRetrieval = (draft: Result<Draft, RetrievalError>): Result<Draft, RetrievalError> =>
+    const withRetrieval = (draft: Result<Draft, RetrievalError | GenerationError>): Result<Draft, RetrievalError | GenerationError> =>
       draft.ok ? ok({ ...draft.value, retrieval }) : draft;
 
+    // Prompt order: retrieval order, or the reranker's order. Each entry keeps its retrieval position.
+    // A Rerank failure is a retrieval failure: Rerank only orders what the search returned.
+    let ranked: number[];
     try {
-      // Prompt order: Retrieve order, or the reranker's order. Each entry keeps its Retrieve index.
-      const ranked = !this.reranker || passages.length === 0
+      ranked = !this.reranker || passages.length === 0
         ? passages.map((_, i) => i)
         : await this.rerank(searchText, passages, this.config.passagesToModel);
-      if (ranked.length === 0 && passages.length > 0) return err({ kind: 'retrieval/backend-unavailable', message: 'Rerank returned no results' });
-      // Repeats are judged against the passages the prompt really holds (after Rerank).
-      const earlier = earlierPassages(history, ranked.map((i) => passages[i]!));
-      // Nothing retrieved and nothing cited earlier: nothing to cite, so no model call.
-      if (passages.length === 0 && earlier.length === 0) return withRetrieval(ok(emptyDraft([{ step: 0, type: 'no-evidence' }], [])));
-      // The earlier passages sit after this turn's in `all`; `order` is the prompt order over `all`.
-      const all = [...passages, ...earlier];
-      const order = [...ranked, ...earlier.map((_, j) => passages.length + j)];
-      const guardrail = this.config.inputOutputGuardrail;
-      const out = (await this.model.send(
+    } catch (e) {
+      return err(toRetrievalError(e));
+    }
+    if (ranked.length === 0 && passages.length > 0) return err({ kind: 'retrieval/backend-unavailable', message: 'Rerank returned no results' });
+    // Repeats are judged against the passages the prompt really holds (after Rerank).
+    const earlier = earlierPassages(history, ranked.map((i) => passages[i]!));
+    // Nothing retrieved and nothing cited earlier: nothing to cite, so no model call.
+    if (passages.length === 0 && earlier.length === 0) return withRetrieval(ok(emptyDraft([{ step: 0, type: 'no-evidence' }], [])));
+    // The earlier passages sit after this turn's in `all`; `order` is the prompt order over `all`.
+    const all = [...passages, ...earlier];
+    const order = [...ranked, ...earlier.map((_, j) => passages.length + j)];
+    const guardrail = this.config.inputOutputGuardrail;
+    let out: ConverseCommandOutput;
+    try {
+      out = (await this.model.send(
         new ConverseCommand({
           modelId: this.config.modelArn,
           system: [{ text: SYSTEM_PROMPT }],
@@ -191,10 +198,10 @@ export class ConverseGeneration implements AnswerGeneration {
           guardrailConfig: { guardrailIdentifier: guardrail.guardrailId, guardrailVersion: guardrail.guardrailVersion, trace: 'enabled' },
         }),
       )) as ConverseCommandOutput;
-      return withRetrieval(this.toDraft(out, all, order, passages.length));
     } catch (e) {
-      return err(toRetrievalError(e));
+      return err(toGenerationError(e));
     }
+    return withRetrieval(this.toDraft(out, all, order, passages.length));
   }
 
   private inferenceConfig(): { inferenceConfig?: { temperature?: number; maxTokens?: number } } {
@@ -206,7 +213,7 @@ export class ConverseGeneration implements AnswerGeneration {
     return Object.keys(settings).length > 0 ? { inferenceConfig: settings } : {};
   }
 
-  // Bedrock Rerank over the retrieved texts; returns the best `keep` Retrieve indexes, most relevant first. A failed
+  // Bedrock Rerank over the retrieved texts; returns the best `keep` retrieval positions, most relevant first. A failed
   // or empty Rerank fails the query rather than answering on an unranked list.
   private async rerank(text: string, passages: readonly Passage[], keep: number): Promise<number[]> {
     const reranker = this.reranker!;
@@ -224,7 +231,7 @@ export class ConverseGeneration implements AnswerGeneration {
   }
 
   // `passages` holds this turn's passages first (`retrievedCount` of them), then the earlier ones.
-  private toDraft(out: ConverseCommandOutput, passages: readonly Passage[], order: readonly number[], retrievedCount: number): Result<Draft, RetrievalError> {
+  private toDraft(out: ConverseCommandOutput, passages: readonly Passage[], order: readonly number[], retrievedCount: number): Result<Draft, RetrievalError | GenerationError> {
     const raw = replyText(out);
     // An input block becomes the empty Draft with `guardrailBlocked`.
     // The trace's input assessment
@@ -238,7 +245,7 @@ export class ConverseGeneration implements AnswerGeneration {
     const guard: Step[] = intervened ? [{ step: 0, type: 'guardrail-intervened/output', detail: 'INTERVENED' }] : [];
     if (raw.trim() === '') {
       // Evidence but no answer at all: a malformed response, a backend failure.
-      return err({ kind: 'retrieval/backend-unavailable', message: 'Converse returned no answer text' });
+      return err({ kind: 'generation/backend-unavailable', message: 'Converse returned no answer text' });
     }
     const parsed = parseCitationMarkers(raw, order.length);
     if (parsed.kind === 'unknown-marker') {
@@ -247,7 +254,7 @@ export class ConverseGeneration implements AnswerGeneration {
     if (parsed.kind === 'no-marker') return ok(emptyDraft([...guard, { step: guard.length, type: 'no-evidence' }], listRetrieved(passages, thisTurn(order, retrievedCount), new Set())));
 
     // Evidence = the cited passages, in order of first citation; retrieved sources = the passages sent to the model.
-    const cited: number[] = []; // Retrieve indexes
+    const cited: number[] = []; // retrieval positions
     const citations: Citation[] = parsed.citations.map(({ endIndex, marker }) => {
       const retrieveIndex = order[marker - 1]!;
       if (!cited.includes(retrieveIndex)) cited.push(retrieveIndex);
@@ -330,7 +337,7 @@ function inputBlocked(out: ConverseCommandOutput): boolean {
   return input !== undefined && /"action":"BLOCKED"/.test(JSON.stringify(input));
 }
 
-// The passages the model saw, in prompt order; `cited` holds Retrieve indexes.
+// The passages the model saw, in prompt order; `cited` holds retrieval positions.
 function listRetrieved(passages: readonly Passage[], order: readonly number[], cited: ReadonlySet<number>): Draft['retrievedSources'] {
   return order.map((i) => {
     const p = passages[i]!;

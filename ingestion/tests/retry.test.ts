@@ -12,7 +12,7 @@ function failing(...errors: unknown[]): () => Promise<string> {
   };
 }
 
-describe('TestRetryPolicy', () => {
+describe('retry policy', () => {
   it('retry after accepts seconds and http dates without shortening', () => {
     const now = new Date(Date.UTC(2026, 11, 2, 12, 0));
     expect(retryAfterSeconds('900', now)).toBe(900);
@@ -127,7 +127,7 @@ describe('TestRetryPolicy', () => {
   });
 });
 
-describe('TestRequestRateLimit', () => {
+describe('request rate limit', () => {
   it('requests start at most 80 a minute and 429s are counted', async () => {
     let now = 0;
     const slept: number[] = [];

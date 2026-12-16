@@ -1,5 +1,5 @@
 // `RagClient`: calls `/query` and `/feedback` and turns every outcome into a value (`RagResult`).
-// It never rejects, and it validates the wire shape here so surfaces render without guards.
+// It never rejects, and it validates the wire shape here so the Chat UI renders without guards.
 // Pinned against the backend by `contracts/query-response.contract.json`.
 import {
   RAG_ERROR_KIND,
@@ -123,7 +123,7 @@ export class RagClient {
     } catch (err) {
       // An abort can land here too: the headers arrived, the body read did not finish - so the abort
       // check comes first and keeps its own copy.
-      if (isProxyRefusal(response.status) && !signal?.aborted) {
+      if (isBackendRefusal(response.status) && !signal?.aborted) {
         return { ok: false, status: response.status, error: toNotAllowedError(response.status) };
       }
       return {
@@ -161,7 +161,7 @@ export class RagClient {
       });
       return { ok: response.ok };
     } catch {
-      // Feedback has no error surface beyond ok/not-ok, so an abort needs no kind of its own
+      // Feedback has no error display beyond ok/not-ok, so an abort needs no kind of its own
       // here - a cancelled report is simply a report that did not land.
       return { ok: false };
     }
@@ -181,7 +181,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  *
  * The guarantee lives here, not as `?? []` at each render site: a caller that receives
  * `{ok: true}` can render every field without a guard (a missing `citations` would crash the
- * render, and neither app mounts an error boundary). Fields no surface uses are dropped, so a
+ * render, and neither app mounts an error boundary). Fields the Chat UI does not use are dropped, so a
  * backend change cannot leak an unvalidated value into the UI.
  */
 function toRagAnswer(body: unknown): RagAnswer | null {
@@ -246,7 +246,7 @@ function toRagError(body: unknown, status: number, retryAfter: string | null): R
     };
   }
   // Reached only when the response carried no `{error}` to relay.
-  if (isProxyRefusal(status)) return toNotAllowedError(status);
+  if (isBackendRefusal(status)) return toNotAllowedError(status);
   if (isBusy(status)) return { error: busyMessage(retryAfter), kind: 'request/rate-limited' };
   return { error: `Request failed with status ${status}`, kind: 'unknown_error' };
 }
@@ -273,19 +273,19 @@ function busyMessage(retryAfter: string | null): string {
 }
 
 /**
- * True for the statuses a proxy uses to refuse a request. In its default mode the API has no
- * authentication, so only a proxy in front of it, such as Backstage, sends these.
+ * True for the statuses the Backstage backend uses to refuse a request. In its default mode the API has no
+ * authentication, so only the Backstage backend, in front of it, sends these.
  */
-function isProxyRefusal(status: number): boolean {
+function isBackendRefusal(status: number): boolean {
   return status === 401 || status === 403;
 }
 
 /**
- * A 401 or 403 with no `{error}` to relay: a proxy refused the request.
+ * A 401 or 403 with no `{error}` to relay: the Backstage backend refused the request.
  *
- * Needed in two places because the proxy may answer with its own JSON (which parses but carries no
+ * Needed in two places because the Backstage backend may answer with its own JSON (which parses but carries no
  * `error`) or with a non-JSON body (which fails `response.json()`). Both are the same fact for the
- * reader. `error` holds the technical cause; the sentence a colleague reads comes from
+ * reader. `error` holds the technical cause; the sentence a user reads comes from
  * `ragErrorMessage`, which owns the copy for every client-produced kind.
  */
 function toNotAllowedError(status: number): RagError {

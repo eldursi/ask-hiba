@@ -2,14 +2,24 @@
 // `kind` exhaustively instead of catching exceptions. One union per interface keeps the failure
 // vocabulary local to the interface it belongs to.
 
+// Each failure is named after the step that failed: `retrieval/*` for the passage search and the
+// Rerank of its results, `generation/*` for the model call, `answering/*` for the whole answer path.
 export type RetrievalError =
-  // Transient: the same request may succeed on a retry.
+  // Transient: the same request may succeed on a retry (an SDK timeout counts as transient).
   | { kind: 'retrieval/backend-unavailable'; message: string }
-  | { kind: 'retrieval/timeout'; message: string }
-  // Permanent: a malformed query (our bug), or config/IAM (a denied, missing or Legacy model,
+  // Permanent: a malformed request (our bug), or config/IAM (a denied, missing or Legacy model,
   // a wrong KB id).
-  | { kind: 'retrieval/invalid-query'; message: string }
+  | { kind: 'retrieval/invalid-input'; message: string }
   | { kind: 'retrieval/permanent'; message: string };
+
+// The model call (Converse), with the same split as the retrieval kinds.
+export type GenerationError =
+  | { kind: 'generation/backend-unavailable'; message: string }
+  | { kind: 'generation/invalid-input'; message: string }
+  | { kind: 'generation/permanent'; message: string };
+
+// The deadline on the whole answer path, set by the Router, whichever step was running.
+export type AnsweringError = { kind: 'answering/timeout'; message: string };
 
 
 export type CostGuardError =
@@ -48,6 +58,8 @@ export const errorName = (e: unknown): string => (e as { name?: string } | null)
 // Answer policy consumes it and lets the request continue unchecked.
 export type AppError =
   | RetrievalError
+  | GenerationError
+  | AnsweringError
   | CostGuardError
   | GroundingError
   | AuditLogError
@@ -57,9 +69,12 @@ export type AppError =
 // The 2 compile-time checks below fail if this list and the union disagree in either direction.
 export const APP_ERROR_KINDS = [
   'retrieval/backend-unavailable',
-  'retrieval/timeout',
-  'retrieval/invalid-query',
+  'retrieval/invalid-input',
   'retrieval/permanent',
+  'generation/backend-unavailable',
+  'generation/invalid-input',
+  'generation/permanent',
+  'answering/timeout',
   'cost/over-cap',
   'cost/spend-stop',
   'cost/backend-unavailable',

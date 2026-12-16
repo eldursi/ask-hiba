@@ -273,7 +273,7 @@ describe('a bodiless 401 or 403 from a proxy tells the reader what to do about i
     if (!result.ok) {
       expect(result.status).toBe(403);
       expect(result.error.kind).toBe('not_allowed');
-      // The sentence a colleague actually reads.
+      // The sentence a user actually reads.
       expect(ragErrorMessage(result.error)).toContain('Backstage');
       // And a heading that does not claim a fault or a network problem.
       expect(errorTitle(result.error.kind)).toBe('Access refused');

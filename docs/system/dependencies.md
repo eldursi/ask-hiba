@@ -9,7 +9,7 @@ Before we change a package, we check the lock files. For a new dependency, we fo
 
 | Language | Where | Runtime |
 |---|---|---|
-| TypeScript | The query Lambda (`src/`), the ingestion Lambdas that import GitLab and Confluence pages into S3 and run the index steps (`ingestion/`, ADR-0025), the CDK stacks (`infra/`), the scripts (`scripts/`), the 2 Backstage plugins with the chat widget (`frontend/`) | Node.js 24 (`engines` in `package.json`; `Runtime.NODEJS_24_X` in `infra/constructs/query-api-construct.ts` and `infra/constructs/import-lambda.ts`) |
+| TypeScript | The query Lambda (`src/`), the ingestion Lambdas that import GitLab and Confluence pages into S3 and run the index steps (`ingestion/`, ADR-0025), the CDK stacks (`infra/`), the scripts (`scripts/`), the 2 Backstage plugins with the chat widget (`frontend/`) | Node.js 24 (`engines` in `package.json`; `Runtime.NODEJS_24_X` in `infra/constructs/query-api-construct.ts` and `infra/constructs/ingestion-function.ts`) |
 | Python | The docs builder (`requirements-docs.txt`), on Python 3.14. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13` in the synthesized template) | Python 3.14 (`.python-version`, used by pyenv and the CI image); the docs builder needs 3.11 or newer, and the toolchain check accepts any of those |
 
 ### Why these 2 languages
@@ -82,7 +82,7 @@ The toolchain table shows which tool we use for each concern, which version it r
 | Node (CI) | `node:24` image | `.gitlab-ci.yml` |
 | Node (frontend floor) | `engines.node >= 24` | `frontend/package.json` |
 | Node (Lambda runtime) | `Runtime.NODEJS_24_X` | `infra/constructs/query-api-construct.ts`, `cost-control-construct.ts`, `evaluation-schedule-construct.ts` |
-| Node (ingestion Lambda runtime) | `Runtime.NODEJS_24_X` | `infra/constructs/import-lambda.ts` (`ingestionFunction`) |
+| Node (ingestion Lambda runtime) | `Runtime.NODEJS_24_X` | `infra/constructs/ingestion-function.ts` (`ingestionFunction`) |
 | TypeScript | `^6.0.3` → **6.0.3**; `target ES2022`, `module/moduleResolution NodeNext`, `strict`, `noUnusedLocals/Parameters` | `package.json`, `tsconfig.json` |
 | Test runner | Vitest `^5.1.2` → **5.1.2**; globs `src/**/*.test.ts`, `contracts/**/*.test.ts`, `ingestion/**/*.test.ts`, `eval/**/*.test.ts`, `tests/**/*.test.ts` | `package.json`, `vitest.config.ts` |
 | Linter | ESLint 10 flat config + `typescript-eslint`; one real rule: `no-restricted-imports` banning AWS SDK/CDK inside `src/core/**`, `src/modules/**` and `ingestion/core/**` (AGENTS.md rule 3) | `eslint.config.mjs` |

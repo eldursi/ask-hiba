@@ -35,7 +35,7 @@ describe('the error kinds the backend plugin emits are in contracts/query-respon
   ].filter((kind): kind is string => kind !== undefined);
 
   it('the scan finds the 3 kinds it emits', () => {
-    expect([...new Set(emitted)].sort()).toEqual(['request/rate-limited', 'retrieval/timeout', 'serving/unexpected']);
+    expect([...new Set(emitted)].sort()).toEqual(['answering/timeout', 'request/rate-limited', 'serving/unexpected']);
   });
 
   it.each([...new Set(emitted)])('%s is a contract error kind', (kind) => {

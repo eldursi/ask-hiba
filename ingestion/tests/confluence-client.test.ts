@@ -56,7 +56,7 @@ async function sync(baseUrl: string, api = confluenceApi()) {
 
 const summary = (pageId: string): PageSummary => ({ space: 'ENG', pageId, version: 1, title: 'T', deprecated: false });
 
-describe('TestConfluenceClient', () => {
+describe('Confluence client', () => {
   it('both base url forms build correct request urls', async () => {
     for (const [base, apiRoot] of [
       ['https://acme.atlassian.net', 'https://acme.atlassian.net/wiki/api/v2'],
@@ -98,7 +98,7 @@ describe('TestConfluenceClient', () => {
   });
 });
 
-describe('TestConfluenceClientFailures', () => {
+describe('Confluence client failures', () => {
   it('a base url that is not https is refused', () => {
     expect(() => new ConfluenceHttpSource({ baseUrl: 'http://a.atlassian.net', email: 'e', apiToken: 't', retry: noWaitRetry() })).toThrow(/plain https URL/);
   });

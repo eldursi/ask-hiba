@@ -25,7 +25,7 @@ describe('ragErrorMessage', () => {
   });
 
   it('passes a backend error message through untouched', () => {
-    expect(ragErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-query' })).toBe('text is required');
+    expect(ragErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-input' })).toBe('text is required');
   });
 
   it('passes a real network failure through untouched', () => {

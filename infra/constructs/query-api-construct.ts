@@ -154,7 +154,7 @@ export class QueryApiConstruct extends Construct {
     sharedSecret?.grantRead(queryFn); // GetSecretValue on the shared secret only (secret-header mode)
 
     // Bedrock grants: ApplyGuardrail (grounding, and the in-call
-    // guardrail on Converse), and model invocation (Converse, the query embedding, the judge). The eu.
+    // guardrail on Converse), and model invocation (Converse, the query embedding, the non-answer check). The eu.
     // inference profile routes across EU Regions, so the foundation-model grant names the 6 EU Regions
     // (EU_INFERENCE_REGIONS). `bedrock:GetInferenceProfile` was added for the removed
     // rollback answer path (seen live in dev); Converse was proven live with it in place.
@@ -201,7 +201,7 @@ export class QueryApiConstruct extends Construct {
     // admits every request.
     const api = new RestApi(this, 'QueryApi', {
       // CloudWatch keys API metrics on ApiName, so the name stays: a rename changes its metrics.
-      restApiName: 'rag-query-api-s3-vectors',
+      restApiName: 'rag-query-api',
       // REGIONAL ends the caller's TLS in eu-west-1, inside the EU. The security policy is set
       // below on the L1 resource.
       endpointTypes: [EndpointType.REGIONAL],

@@ -34,7 +34,7 @@ const EXPECTED = [
   'ObservabilityBedrockThrottlesAlarm',
   'ObservabilityCapReachedAlarm',
   'ObservabilityGroundingUnavailableAlarm',
-  'ObservabilityPermanentRetrievalErrorsAlarm',
+  'ObservabilityPermanentFailuresAlarm',
   'ObservabilityRefusalRateAlarm',
   'QueryApiApi5xxAlarm',
   'QueryApiQueryFnDurationAlarm',

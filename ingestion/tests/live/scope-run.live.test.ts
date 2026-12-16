@@ -21,7 +21,7 @@ import { StateStore } from '../../aws/state-store.js';
 import { singlePutEtag } from '../../core/formats.js';
 import { serializeMetadata } from '../../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../../core/scope-adapter.js';
-import { RECOVERED_LOG_EVENT, runScope, type CorpusPort, type ScopeRunResult } from '../../core/scope-run.js';
+import { RECOVERED_LOG_TERM, runScope, type CorpusPort, type ScopeRunResult } from '../../core/scope-run.js';
 import { emptyState, parseState, serializeState, type Cursor, type ScopeState } from '../../core/state.js';
 import { FakeS3 } from '../support/fake-s3.js';
 import { deleteAllUnder, liveSender, type LiveSender } from './support/live-s3.js';
@@ -142,7 +142,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
 
     const second = call(scope, adapter(), { later: true });
     expect(await second.run()).toEqual({ status: 'complete', partial: false });
-    expect(second.info.filter((l) => l.startsWith(RECOVERED_LOG_EVENT))).toHaveLength(1);
+    expect(second.info.filter((l) => l.startsWith(RECOVERED_LOG_TERM))).toHaveLength(1);
     expect(deletesOf(second)).toBe(0);
     expect(corpusPutsOf(second).map((r) => [r.key, r.ifNoneMatch])).toEqual([[k.meta, '*']]); // the body was adopted, not rewritten
     const heads = second.sender.requests.filter((r) => r.command === 'HeadObjectCommand').map((r) => r.key);

@@ -21,8 +21,8 @@ export const RAG_ERROR_KIND = {
   /** The caller stopped it: a Stop press, an unmount, or a newer question superseding this one. */
   cancelled: 'cancelled',
   /**
-   * A 401 or 403 with no backend error body. Such a response comes from a proxy in front of the
-   * API, in practice Backstage. The API's own 403s carry a body, so this kind cannot shadow them.
+   * A 401 or 403 with no backend error body. Such a response comes from the Backstage backend in front of the
+   * API. The API's own 403s carry a body, so this kind cannot shadow them.
    */
   notAllowed: 'not_allowed',
 } as const;

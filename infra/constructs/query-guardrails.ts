@@ -1,8 +1,7 @@
 // The 2 Bedrock guardrails of the query path and their published versions: the contextual grounding
 // guardrail (BLOCK-only) and the input-output guardrail (question filters, answer PII masks).
 // A guardrail-policy change touches only this file. Not a Construct: the resources are created in the
-// caller's scope. The input-output guardrail keeps its original id, so its logical ID and the deployed
-// guardrail stay. The grounding guardrail is a new custom resource with a new name (D-291).
+// caller's scope. The grounding guardrail is a custom resource (D-291).
 import { createHash } from 'node:crypto';
 import { Stack } from 'aws-cdk-lib';
 import { CfnGuardrail, CfnGuardrailVersion } from 'aws-cdk-lib/aws-bedrock';
@@ -96,8 +95,6 @@ export function createQueryGuardrails(
   const blockedInputMessaging = 'This request cannot be processed.';
   const blockedOutputsMessaging = "I couldn't find a grounded answer in the docs.";
   const groundingPolicy = {
-    // A new name: names are unique per account, and CloudFormation creates this resource before it
-    // deletes the native guardrail that held the old name.
     name: 'rag-grounding-guardrail',
     blockedInputMessaging,
     blockedOutputsMessaging,
@@ -165,7 +162,7 @@ export function createQueryGuardrails(
   // stays the single check in the Answer policy. Versioned like the grounding guardrail.
   const ioGuardrail = new CfnGuardrail(scope, 'InputOutputGuardrail', {
     ...crossRegionConfig,
-    name: 'rag-input-output-guardrail-s3-vectors',
+    name: 'rag-input-output-guardrail',
     blockedInputMessaging: IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
     blockedOutputsMessaging: 'This answer cannot be shown.',
     contentPolicyConfig: {

@@ -1,6 +1,6 @@
 # Merge this file into the destination Backstage app's production configuration. It is not a
 # runnable configuration: every replace-me value is deliberately non-routable. Never copy the
-# `dangerously-allow-unauthenticated` credential mode into a trial host.
+# `dangerously-allow-unauthenticated` credential mode into a production host.
 #
 # Default route: the browser calls the rag backend plugin (@internal/plugin-rag-backend)
 # at /api/rag with the user's Backstage sign-in, and the backend plugin forwards to the RAG API.

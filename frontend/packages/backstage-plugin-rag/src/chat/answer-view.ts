@@ -296,7 +296,7 @@ export function toAnswerView(answer: RagAnswer, now: number = Date.now()): Answe
 
 /**
  * What kind of problem this is, from the reader's point of view. Exhaustive on purpose: a new
- * kind is a compile error here, so someone decides what a colleague reads for it.
+ * kind is a compile error here, so someone decides what a user reads for it.
  */
 type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
 
@@ -315,7 +315,8 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
       return 'paused';
     // The request itself could not be answered as asked - rephrasing or a different question is
     // the next move, which is not the same advice as "try again later".
-    case 'retrieval/invalid-query':
+    case 'retrieval/invalid-input':
+    case 'generation/invalid-input':
     // Rejected at the edge: a malformed body or an unsupported content type is this client's own
     // bug, and a disallowed origin is a deployment that has not been told about this page.
     case 'request/malformed':
@@ -335,8 +336,10 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
       return 'blocked';
     // Everything else is ours to fix, and the user can only be told that it is being seen.
     case 'retrieval/backend-unavailable':
-    case 'retrieval/timeout':
     case 'retrieval/permanent':
+    case 'generation/backend-unavailable':
+    case 'generation/permanent':
+    case 'answering/timeout':
     case 'cost/backend-unavailable':
     case 'grounding/backend-unavailable':
     case 'audit/backend-unavailable':
@@ -351,7 +354,7 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
 export const BUSY_TITLE = 'HIBA is busy';
 
 /**
- * The heading a colleague reads above the message: it says which kind of problem this is before
+ * The heading a user reads above the message: it says which kind of problem this is before
  * they read the backend's own sentence.
  */
 export function errorTitle(kind: RagErrorKind): string {

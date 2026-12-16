@@ -1,7 +1,7 @@
 // GitLab content: Markdown normalization, front matter, identifiers, object keys and the metadata file.
 // Everything here is deterministic: identical input gives identical text, so the SHA write gate
 // sees only real content changes.
-import { pySplitLines, pyStrip, pyStripEnd } from './formats.js';
+import { splitTextLines, trimText, trimTextEnd } from './formats.js';
 import { fit } from './metadata.js';
 
 // A metadata `stringListValue` holds 1 to 10 items (Bedrock MetadataAttributeValue).
@@ -38,8 +38,8 @@ const unifyLineEnds = (text: string): string => text.replace(/\r\n?/g, '\n');
  * change and cause a re-embed.
  */
 export function normalize(text: string): string {
-  // After the per-line strip, only newlines can trail; the outer pyStripEnd drops them in linear time.
-  const body = pyStripEnd(unifyLineEnds(text).split('\n').map(pyStripEnd).join('\n'));
+  // After the per-line strip, only newlines can trail; the outer trimTextEnd drops them in linear time.
+  const body = trimTextEnd(unifyLineEnds(text).split('\n').map(trimTextEnd).join('\n'));
   return body ? `${body}\n` : '';
 }
 
@@ -51,14 +51,14 @@ export function normalize(text: string): string {
 export function parseFrontMatter(markdown: string): { meta: ReadonlyMap<string, string>; body: string } {
   const text = unifyLineEnds(markdown.startsWith('﻿') ? markdown.slice(1) : markdown);
   const lines = text.split('\n');
-  if (pyStrip(lines[0]!) !== '---') return { meta: new Map(), body: text };
-  const close = lines.findIndex((line, i) => i > 0 && pyStrip(line) === '---');
+  if (trimText(lines[0]!) !== '---') return { meta: new Map(), body: text };
+  const close = lines.findIndex((line, i) => i > 0 && trimText(line) === '---');
   if (close === -1) return { meta: new Map(), body: text };
   const meta = new Map<string, string>();
   for (const line of lines.slice(1, close)) {
     const colon = line.indexOf(':');
-    if (!pyStrip(line) || colon === -1) continue;
-    meta.set(pyStrip(line.slice(0, colon)), pyStrip(line.slice(colon + 1)));
+    if (!trimText(line) || colon === -1) continue;
+    meta.set(trimText(line.slice(0, colon)), trimText(line.slice(colon + 1)));
   }
   return { meta, body: lines.slice(close + 1).join('\n') };
 }
@@ -72,10 +72,10 @@ export function parseIdentifiers(value: string): readonly Identifier[] {
   const out: Identifier[] = [];
   const seen = new Set<string>();
   for (const raw of value.split(',')) {
-    const token = pyStrip(raw);
+    const token = trimText(raw);
     const colon = token.indexOf(':');
     if (!token || colon === -1) continue;
-    const identifier = { kind: pyStrip(token.slice(0, colon)), value: pyStrip(token.slice(colon + 1)) };
+    const identifier = { kind: trimText(token.slice(0, colon)), value: trimText(token.slice(colon + 1)) };
     if (!IDENTIFIER_KINDS.has(identifier.kind) || !identifier.value || seen.has(identifierKey(identifier))) continue;
     seen.add(identifierKey(identifier));
     out.push(identifier);
@@ -96,8 +96,8 @@ export const inScope = (path: string): boolean => path.toLowerCase().endsWith('.
 export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: string): string {
   const title = meta.get('title');
   if (title) return title;
-  for (const line of pySplitLines(body)) {
-    if (line.startsWith('# ')) return pyStrip(line.slice(2));
+  for (const line of splitTextLines(body)) {
+    if (line.startsWith('# ')) return trimText(line.slice(2));
   }
   return path.split('/').pop()!;
 }
@@ -105,7 +105,7 @@ export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: 
 // Front-matter values that mean "this document is deprecated" (case-insensitive).
 const DEPRECATED_TRUE = new Set(['true', 'yes', '1', 'deprecated']);
 const lowerKeys = (meta: ReadonlyMap<string, string>): ReadonlyMap<string, string> =>
-  new Map([...meta].map(([k, v]) => [k.toLowerCase(), pyStrip(v)]));
+  new Map([...meta].map(([k, v]) => [k.toLowerCase(), trimText(v)]));
 
 /**
  * True when the document declares deprecation (`deprecated: true` or `status: deprecated`). Written on

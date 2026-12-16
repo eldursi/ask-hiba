@@ -1,6 +1,6 @@
 // ObservabilityConstruct: metrics derived from the /query audit record, 1 dashboard, and the alarms
 // the query-API construct does not own (Bedrock throttles, refusal rate, audit-delivery failures, and
-// the first `cost/over-cap` or `retrieval/permanent` record). Each metric filter reads a JSON field
+// the first `cost/over-cap`, `retrieval/permanent` or `generation/permanent` record). Each metric filter reads a JSON field
 // that `handler.ts` writes, so a metric and the audit trail cannot disagree.
 import { Duration } from 'aws-cdk-lib';
 import {
@@ -94,7 +94,7 @@ export class ObservabilityConstruct extends Construct {
     const contextUsage = fromAudit('ContextUsagePercent', FilterPattern.exists(field('contextUsagePercent')), field('contextUsagePercent'));
     // The error kinds that stop every question, read from `errorKind` in the audit record.
     const capReached = fromAudit('CapReached', errorKindIs('cost/over-cap'));
-    const permanentRetrievalErrors = fromAudit('PermanentRetrievalErrors', errorKindIs('retrieval/permanent'));
+    const permanentFailures = fromAudit('PermanentFailures', FilterPattern.any(errorKindIs('retrieval/permanent'), errorKindIs('generation/permanent')));
     // The grounding check itself failed (guardrail missing, no GROUNDING filter ran, ApplyGuardrail error).
     // The API error alarm needs 5 errors per period, so a quiet system would see this late.
     const groundingUnavailable = fromAudit('GroundingUnavailable', errorKindIs('grounding/backend-unavailable'));
@@ -180,11 +180,11 @@ export class ObservabilityConstruct extends Construct {
       threshold: STOP_EVERY_QUESTION_ALARM_THRESHOLD,
       alarmDescription: 'cost/over-cap: the org-wide daily question cap is reached; every user gets 429 until 00:00 UTC',
     });
-    opsAlarm(this, 'PermanentRetrievalErrorsAlarm', {
+    opsAlarm(this, 'PermanentFailuresAlarm', {
       topic,
-      metric: permanentRetrievalErrors,
+      metric: permanentFailures,
       threshold: STOP_EVERY_QUESTION_ALARM_THRESHOLD,
-      alarmDescription: 'retrieval/permanent: Bedrock refuses every question (Legacy or revoked model, or a wrong KB id); every user gets 502',
+      alarmDescription: 'retrieval/permanent or generation/permanent: Bedrock refuses every question (Legacy or revoked model, a missing vector index, or denied access); every user gets 502',
     });
     opsAlarm(this, 'GroundingUnavailableAlarm', {
       topic,

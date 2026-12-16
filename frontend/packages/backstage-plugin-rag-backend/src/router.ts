@@ -57,7 +57,7 @@ const UNREACHABLE: Outcome = {
 };
 const TIMED_OUT: Outcome = {
   status: 504,
-  body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'retrieval/timeout' }),
+  body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'answering/timeout' }),
 };
 
 // Limits on /query (owner decision). The API's Lambda holds 20 answers at once; without

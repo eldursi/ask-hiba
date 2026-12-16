@@ -180,11 +180,12 @@
     "path": "src/core/errors/errors.ts",
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
-    "details": "Each interface has its own error union, such as RetrievalError and CostGuardError. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
+    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
     "key": [
       "AppError",
       "APP_ERROR_KINDS",
       "RetrievalError",
+      "GenerationError",
       "errorMessage",
       "errorName"
     ]
@@ -598,19 +599,20 @@
     ]
   },
   {
-    "path": "src/implementations/retrieval-error-map.test.ts",
+    "path": "src/implementations/sdk-error-map.test.ts",
     "type": "file",
-    "summary": "Tests how SDK errors map to retrieval errors.",
-    "details": "The tests check timeouts, access denied, a Legacy model refusal, a plain validation error and unknown errors. The map reads the error name and does not trust the message, except for the Legacy refusal.",
+    "summary": "Tests how SDK errors map to retrieval and generation errors.",
+    "details": "The tests check timeouts (a transient failure), access denied, a Legacy model refusal, a plain validation error and unknown errors. The map reads the error name and does not trust the message, except for the Legacy refusal.",
     "key": []
   },
   {
-    "path": "src/implementations/retrieval-error-map.ts",
+    "path": "src/implementations/sdk-error-map.ts",
     "type": "file",
-    "summary": "Maps any SDK error to one of the 4 retrieval error kinds.",
-    "details": "The generator and the hybrid retriever both use it. Access denied, a missing resource, quota and a Legacy model are permanent. A validation error is an invalid query. A timeout is a timeout, and everything else is a backend that is unavailable.",
+    "summary": "Maps any SDK error to a retrieval error kind or a generation error kind.",
+    "details": "The generator and the hybrid retriever both use it: Rerank and the search give retrieval kinds, the model call gives generation kinds. Access denied, a missing resource, quota and a Legacy model are permanent. A validation error is invalid input. Everything else, timeouts included, is a backend that is unavailable.",
     "key": [
-      "toRetrievalError"
+      "toRetrievalError",
+      "toGenerationError"
     ]
   },
   {
@@ -1359,9 +1361,9 @@
     "path": "infra/production-deploy-guard.ts",
     "type": "file",
     "summary": "Stops a production CDK run that does not come through the reviewed CI path.",
-    "details": "productionContextIsAllowed lets the entry point accept a production context only in the expected CI setting. It blocks a raw cdk run with env=prod from a laptop.",
+    "details": "isProductionContext lets the entry point accept a production context only in the expected CI setting. It blocks a raw cdk run with env=prod from a laptop.",
     "key": [
-      "productionContextIsAllowed"
+      "isProductionContext"
     ]
   },
   {
@@ -1448,15 +1450,15 @@
     ]
   },
   {
-    "path": "infra/constructs/import-lambda.ts",
+    "path": "infra/constructs/ingestion-function.ts",
     "type": "file",
     "summary": "Helpers that create the ingestion Lambdas and their log groups, alarms and lock permissions.",
-    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. addImportLambda creates an importer with reserved concurrency, a 15 minute timeout and alarms on errors, duration and logged events. Allowlists ship as bundled files, not environment variables.",
+    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. importerFunction creates an importer with reserved concurrency, a 15 minute timeout and alarms on errors, duration and logged events. Allowlists ship as bundled files, not environment variables.",
     "key": [
       "ingestionFunction",
-      "addImportLambda",
+      "importerFunction",
       "allowlistJson",
-      "addLogEventAlarms",
+      "addImporterLogAlarms",
       "grantSourceLock"
     ]
   },
@@ -1520,7 +1522,7 @@
     "path": "infra/constructs/observability-construct.ts",
     "type": "file",
     "summary": "Metrics, the CloudWatch dashboard and alarms derived from the query audit log.",
-    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, refusal rate, audit delivery failures and the first over-cap or permanent retrieval error, and draws cost widgets from the unit prices.",
+    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, refusal rate, audit delivery failures and the first over-cap or permanent retrieval or generation error, and draws cost widgets from the unit prices.",
     "key": [
       "ObservabilityConstruct",
       "QUERY_METRICS_NAMESPACE"
@@ -2112,7 +2114,7 @@
       "contentSha",
       "utcIso",
       "singlePutEtag",
-      "pyStrip"
+      "trimText"
     ]
   },
   {

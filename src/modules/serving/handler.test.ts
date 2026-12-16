@@ -49,9 +49,9 @@ describe('handleQuery (on fakes)', () => {
     const res = await handleQuery(router, audit, { text: 'how does billing work?' }, { traceId: 'deadline-trace', deadlineMs: 1 });
 
     expect(res.status).toBe(504);
-    expect('kind' in res.body && res.body.kind).toBe('retrieval/timeout');
+    expect('kind' in res.body && res.body.kind).toBe('answering/timeout');
     expect(audit.events).toContainEqual(expect.objectContaining({
-      traceId: 'deadline-trace', outcome: 'error', errorKind: 'retrieval/timeout', status: 504,
+      traceId: 'deadline-trace', outcome: 'error', errorKind: 'answering/timeout', status: 504,
     }));
   });
 
@@ -413,7 +413,7 @@ describe('handleQuery does not leak internal detail to the caller', () => {
       new Router({
         conversation: new Conversation(new FakeConversationStore(), 6),
         freshnessCheck: new FakeFreshnessCheck(),
-        generation: { generate: async () => err({ kind: 'retrieval/backend-unavailable', message: AWS }) },
+        generation: { generate: async () => err({ kind: 'generation/backend-unavailable', message: AWS }) },
         costGuard: new FakeCostGuard(),
         answerPolicy: new AnswerPolicy(new FakeGrounding()),
       }),
@@ -510,8 +510,8 @@ describe('handleQuery survives an unexpected failure below it', () => {
     const res = await handleQuery(never, audit, REQ, { ...FACTS, deadlineMs: 5 });
 
     expect(res.status).toBe(504);
-    expect(errorBody(res).kind).toBe('retrieval/timeout');
-    expect(audit.events[0]).toMatchObject({ errorKind: 'retrieval/timeout' });
+    expect(errorBody(res).kind).toBe('answering/timeout');
+    expect(audit.events[0]).toMatchObject({ errorKind: 'answering/timeout' });
   });
 });
 
@@ -806,9 +806,12 @@ describe('handleQuery error presentations', () => {
   const backendMessage = 'Something went wrong on our side and the question was not answered. Please try again shortly.';
   const cases = {
     'retrieval/backend-unavailable': { error: { kind: 'retrieval/backend-unavailable', message: detail }, status: 502, message: backendMessage },
-    'retrieval/timeout': { error: { kind: 'retrieval/timeout', message: detail }, status: 504, message: 'The search took too long and was stopped. Please try again.' },
-    'retrieval/invalid-query': { error: { kind: 'retrieval/invalid-query', message: detail }, status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+    'answering/timeout': { error: { kind: 'answering/timeout', message: detail }, status: 504, message: 'The answer took too long and was stopped. Try again.' },
+    'retrieval/invalid-input': { error: { kind: 'retrieval/invalid-input', message: detail }, status: 502, message: 'That question could not be processed. Try rephrasing it.' },
     'retrieval/permanent': { error: { kind: 'retrieval/permanent', message: detail }, status: 502, message: backendMessage },
+    'generation/backend-unavailable': { error: { kind: 'generation/backend-unavailable', message: detail }, status: 502, message: backendMessage },
+    'generation/invalid-input': { error: { kind: 'generation/invalid-input', message: detail }, status: 502, message: 'That question could not be processed. Try rephrasing it.' },
+    'generation/permanent': { error: { kind: 'generation/permanent', message: detail }, status: 502, message: backendMessage },
     'cost/over-cap': { error: { kind: 'cost/over-cap', reason: detail }, status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
     'cost/spend-stop': { error: { kind: 'cost/spend-stop', reason: detail }, status: 429, message: 'HIBA has reached its spending limit and is not answering right now.' },
     'cost/backend-unavailable': { error: { kind: 'cost/backend-unavailable', message: detail }, status: 502, message: backendMessage },

@@ -273,7 +273,7 @@ Where it lives:
 | NFR-REL-11 | `ScheduleDlq` in `infra/constructs/import-source-construct.ts`; `IndexSourceDlq` | `tests/architecture/sync-alarms.architecture.test.ts` |
 | NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-source-construct.ts`, `sync-timing.ts` | `tests/index-source-construct.test.ts` |
 | NFR-REL-13 | `src/compose.ts`, `ingestion/handlers/config.ts` | `src/compose.test.ts`, `tests/architecture/env-contract.architecture.test.ts` |
-| NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/import-lambda.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/import-lambda.ts`, `sync-timing.ts` |
+| NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/ingestion-function.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/ingestion-function.ts`, `sync-timing.ts` |
 
 ---
 
@@ -345,7 +345,7 @@ Where it lives:
 |---|---|---|
 | NFR-OBS-01 | `src/modules/serving/handler.ts`, `lambda-handler.ts` | `handler.test.ts`, `lambda-handler.test.ts`, `scripts/quick-check.mjs` |
 | NFR-OBS-02 | `infra/constructs/query-api-construct.ts`, `cost-control-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
-| NFR-OBS-03 | `import-lambda.ts`, `ops-alarm.ts`, `import-source-construct.ts`, `s3-vectors-kb-construct.ts`; alarm names and first actions in the [RUNBOOK](../RUNBOOK.md) | `tests/architecture/sync-alarms.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
+| NFR-OBS-03 | `ingestion-function.ts`, `ops-alarm.ts`, `import-source-construct.ts`, `s3-vectors-kb-construct.ts`; alarm names and first actions in the [RUNBOOK](../RUNBOOK.md) | `tests/architecture/sync-alarms.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
 | NFR-OBS-04 | `addAlarmAction`, `addOkAction`; `infra/constructs/ops-alarm.ts`, `infra/ingestion-stack.ts`, `index-source-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
 | NFR-OBS-05 | `EmailSubscription` in `infra/ingestion-stack.ts`; `infra/deployment-config.ts` | `deployment/production.json` (`opsAlertEmail`) |
 | NFR-OBS-06 | `infra/constructs/log-retention.ts` | `tests/architecture/observability.architecture.test.ts` ("every explicit log group carries bounded retention") |

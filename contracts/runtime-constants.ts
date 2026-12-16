@@ -47,11 +47,11 @@ export const LAST_COMPLETE_SYNC_PK_PREFIX: string = sourceRecord.lastCompleteSyn
 // The log terms that metric filters count. The code writes each term at the start of a log line (ingestion)
 // or as the `event` field of a JSON line (the query Lambda); the alarms in infra filter on it.
 // A document was skipped (not UTF-8, or metadata over the budget, or malformed).
-export const EXCLUDED_DOCUMENT_LOG_EVENT = 'RAG_INGEST_HELD_BACK';
+export const HELD_BACK_LOG_TERM = 'RAG_INGEST_HELD_BACK';
 // A GitLab project or Confluence space could not be listed after retries; its documents are kept.
-export const LISTING_FAILED_LOG_EVENT = 'RAG_INGEST_PROJECT_STALE';
+export const PROJECT_STALE_LOG_TERM = 'RAG_INGEST_PROJECT_STALE';
 // 1 line per importer call (the scope worker). It has no alarm: the metric filters read it for rates.
-export const IMPORT_BATCH_LOG_EVENT = 'RAG_INGEST_SCOPE_DONE';
+export const SCOPE_DONE_LOG_TERM = 'RAG_INGEST_SCOPE_DONE';
 // An audit write failed at the query edge.
 export const AUDIT_DELIVERY_FAILED = 'audit-delivery-failed';
 

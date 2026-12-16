@@ -51,7 +51,7 @@ Each request that passes the cost guard spends 1 question of the org-wide Daily 
 
 | seq | Request | What it proves | Spends a question |
 | --- | --- | --- | --- |
-| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId` and the `index` fields. The body has no `related`, `lookupFault` or `trace` field. It captures `sessionId` for request 3. | yes |
+| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId` and the `index` fields. The body has no `trace` field: the guardrail trace is audit-only. It captures `sessionId` for request 3. | yes |
 | 2 | `Query - out of corpus` | A question the docs cannot answer gets status 200, `refused: true` and no citations. | yes |
 | 3 | `Query - identifier` | A question with an error code gets status 200. Hybrid search finds the identifier; there is no exact lookup (ADR-0024). It is a follow-up: it sends request 1's `sessionId` in the `x-rag-session-id` header. | yes |
 | 4 | `Query - empty text` | A body with empty text gets 400 `request/malformed` at the API entry. | no |

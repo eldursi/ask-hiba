@@ -33,7 +33,7 @@ beforeEach(() => {
   quietLogs();
 });
 
-describe('TestContract', () => {
+describe('contract', () => {
   it('the last complete sync item matches the contract example', () => {
     const { example } = SOURCE_RECORD.lastCompleteSync;
     const { commit } = example;
@@ -63,7 +63,7 @@ describe('TestContract', () => {
   });
 });
 
-describe('TestCommitThroughTheEngine', () => {
+describe('commit through the scope run', () => {
   it('a held back document sets partial and the next clean commit clears it', async () => {
     const table = new FakeControlTable();
     await (await locked(table, 'exec-1')).commit('gitlab', 'exec-1', exported({ heldBack: true }), 'job-1', LATER);
@@ -102,7 +102,7 @@ describe('TestCommitThroughTheEngine', () => {
   });
 });
 
-describe('TestCommitRefusesAnotherOwner', () => {
+describe('commit refuses another owner', () => {
   it('a lock owned by another run refuses and writes nothing', async () => {
     const table = new FakeControlTable();
     table.items.set('lock#gitlab', { pk: 'lock#gitlab', lockOwner: 'exec-2', lockExpiresAt: 'x', acquiredAt: 'x' });
@@ -182,7 +182,7 @@ describe('TestCommitRefusesAnotherOwner', () => {
   });
 });
 
-describe('TestLocks', () => {
+describe('locks', () => {
   it('commit by the ingest owner writes the last complete sync and removes the lock in 1 transaction', async () => {
     const table = new FakeControlTable();
     await seedLock(table, 'gitlab', 'index#run-1');

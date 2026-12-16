@@ -6,7 +6,7 @@ import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
 import { BATCH_SIZE, TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';
 
 export const SYNC_TIMING = {
-  /** The Lambda maximum. `addImportLambda` sets it on both importers. */
+  /** The Lambda maximum. `importerFunction` sets it on both importers. */
   importerLambdaTimeout: Duration.minutes(15),
   /** Above the Lambda timeout, so a Task timeout never leaves an importer call running. */
   importBatchTaskTimeout: Duration.seconds(960),

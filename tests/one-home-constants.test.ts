@@ -18,11 +18,11 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['infra/lambdas/budget-watcher/index.ts', "'spend-stop'"],
   ['infra/constructs/cost-control-construct.ts', "'spend-stop'"],
   // The source union: home SyncSource in contracts/runtime-constants.ts
-  ['infra/constructs/import-lambda.ts', "'gitlab' | 'confluence'"],
+  ['infra/constructs/ingestion-function.ts', "'gitlab' | 'confluence'"],
   ['ingestion/core/state.ts', "'gitlab' | 'confluence'"],
   // The log terms of the metric filters and the key prefixes of the source record: home contracts/runtime-constants.ts
-  ['infra/constructs/import-lambda.ts', "'RAG_INGEST_HELD_BACK'"],
-  ['infra/constructs/import-lambda.ts', "'RAG_INGEST_PROJECT_STALE'"],
+  ['infra/constructs/ingestion-function.ts', "'RAG_INGEST_HELD_BACK'"],
+  ['infra/constructs/ingestion-function.ts', "'RAG_INGEST_PROJECT_STALE'"],
   ['infra/constructs/observability-construct.ts', "'audit-delivery-failed'"],
   ['src/implementations/serving/lambda-handler.ts', "'audit-delivery-failed'"],
   ['infra/constructs/index-source-construct.ts', '`lock#'],

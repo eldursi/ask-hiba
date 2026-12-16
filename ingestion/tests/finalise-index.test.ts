@@ -73,7 +73,7 @@ beforeEach(async () => {
   await setUp();
 });
 
-describe('TestOutcomeTable', () => {
+describe('outcome table', () => {
   it('a definitive start rejection with no source job releases', async () => {
     for (const error of ['BedrockAgent.ValidationException', 'BedrockAgent.ConflictException']) {
       await setUp();
@@ -187,7 +187,7 @@ describe('TestOutcomeTable', () => {
   });
 });
 
-describe('TestReleaseNeverTouchesAnotherOwner', () => {
+describe('release never touches another owner', () => {
   it('a release after another import recovered leaves that import alone', async () => {
     table.items.delete('lock#gitlab');
     await importRun('run-2', new Date(START.getTime() + DAY));
@@ -198,7 +198,7 @@ describe('TestReleaseNeverTouchesAnotherOwner', () => {
   });
 });
 
-describe('TestCommit', () => {
+describe('commit', () => {
   it('metric failure does not invalidate the committed indexing result', async () => {
     const out = await run({ job: CLEAN }, { metric: new FakeMetrics(Object.assign(new Error('metric unavailable'), { code: 'ECONNRESET' })) });
     expect(out).toEqual({ status: 'indexed', freshnessUpdated: true, metricPublished: false });
@@ -240,7 +240,7 @@ const ENV = {
   METRIC_NAMESPACE: METRIC.namespace, METRIC_NAME: METRIC.name,
 };
 
-describe('TestHandler', () => {
+describe('handler', () => {
   const event = (outcome: Outcome): FinaliseEvent => ({ request: REQUEST, execution: INDEX_RUN, ...outcome });
 
   it('a clean job commits through the handler body', async () => {

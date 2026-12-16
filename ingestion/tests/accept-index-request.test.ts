@@ -41,7 +41,7 @@ beforeEach(() => {
   quietLogs();
 });
 
-describe('TestIndexRequest', () => {
+describe('index request', () => {
   it('the contract example is a valid request', () => {
     expect(parseIndexRequest(REQUEST)).toEqual(REQUEST);
   });
@@ -69,7 +69,7 @@ describe('TestIndexRequest', () => {
   });
 });
 
-describe('TestAccept', () => {
+describe('accept', () => {
   it('valid request transfers only its import ownership', async () => {
     const table = new FakeControlTable();
     await imported(table);
@@ -124,7 +124,7 @@ describe('TestAccept', () => {
   });
 });
 
-describe('TestAcquire', () => {
+describe('acquire', () => {
   it('an unconfigured source is refused before any write', async () => {
     const table = new FakeControlTable();
     await expect(acquire({ source: 'jira', execution: execution('run-2', NOW, 'ImportSource') }, DATA_SOURCES, lockOf(table), () => 'x', () => false, NOW))
@@ -169,7 +169,7 @@ describe('TestAcquire', () => {
 
 const ACTIVE = ['IN_PROGRESS', 'STARTING', 'STOPPING'];
 
-describe('TestInspections', () => {
+describe('inspections', () => {
   // The inspections read every page and turn only service and connection errors into InspectionFailed.
   it('an active job on any page is found', async () => {
     let client = new FakeBedrock();
@@ -254,7 +254,7 @@ const ENV = {
   IMPORT_OWNERSHIP_SECONDS: '45000', INDEX_OWNERSHIP_SECONDS: '86400', DRAIN_SECONDS: '960',
 };
 
-describe('TestHandler', () => {
+describe('handler', () => {
   function clients(table = new FakeControlTable(), sfn = new FakeSfn(), bedrock = new FakeBedrock()) {
     return { dynamo: table, sfn, bedrock };
   }

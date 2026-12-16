@@ -6,11 +6,11 @@ import { UTC_SECONDS_ISO, utcIso } from './formats.js';
 import { DRAINING_ATTR, EXPIRES_ATTR, IMPORT_PREFIX, LockLost, OWNER_ATTR } from './source-record.js';
 
 /** The lock record as stored; its attribute names are in `source-record.ts`. */
-export type LockItem = Readonly<Record<string, unknown>>;
+export type LockRecord = Readonly<Record<string, unknown>>;
 
 /** The strongly consistent read of the lock record, or `{}` when the source is free. */
 export interface LockHolderPort {
-  holder(source: string): Promise<LockItem>;
+  holder(source: string): Promise<LockRecord>;
 }
 
 /** What the importer handler needs: the owner check and the last good sync of a source. */

@@ -18,7 +18,7 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
   - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
   - `errors.ts` - every error class, each with an explicit `name` (it reaches Step Functions and the ops email).
-  - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `pyStrip`, `pySplitLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
+  - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `trimText`, `splitTextLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
     `config.ts` (`required`, `requiredInt`, the allowlist parser), `index-request.ts` (the 5-key request),
     `source-record.ts` and `source-lock-port.ts` (the source lock, D-265).
 - `sources/` - the HTTP clients on the built-in `fetch`: `gitlab-client.ts`, `confluence-client.ts`, `http.ts`.

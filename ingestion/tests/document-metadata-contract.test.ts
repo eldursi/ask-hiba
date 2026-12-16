@@ -19,7 +19,7 @@ const CONFLUENCE = attributes(buildPageMetadata({
 }));
 const WRITERS = [['gitlab', GITLAB], ['confluence', CONFLUENCE]] as const;
 
-describe('DocumentMetadataContractTest', () => {
+describe('document metadata contract', () => {
   it('both importers write every always written key', () => {
     for (const [name, written] of WRITERS) {
       for (const key of contract.alwaysWritten) expect(written, `${name} ${key}`).toHaveProperty(key);

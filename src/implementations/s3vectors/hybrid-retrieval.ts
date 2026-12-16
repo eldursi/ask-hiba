@@ -15,7 +15,7 @@ import { ok, err } from '../../core/result/result.js';
 import type { Result } from '../../core/result/result.js';
 import type { Passage, Question } from '../../core/entities/entities.js';
 import { errorMessage, errorName, type RetrievalError } from '../../core/errors/errors.js';
-import { toRetrievalError } from '../retrieval-error-map.js';
+import { toRetrievalError } from '../sdk-error-map.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../../contracts/runtime-constants.js';
 

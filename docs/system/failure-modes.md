@@ -101,7 +101,7 @@ flowchart TD
 | Backstage backend ([Q2.4](#q2-api-gateway)) | 18 questions in flight in total | 429 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
 | Backstage backend ([Q2.2](#q2-api-gateway)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
 | Backstage backend | The API cannot be reached | 502 | `serving/unexpected` | Something went wrong | Backstage could not reach HIBA. Try again in a few minutes. |
-| Backstage backend | The plugin's own deadline passes | 504 | `retrieval/timeout` | Something went wrong | HIBA did not answer in time. Try again. |
+| Backstage backend | The plugin's own deadline passes | 504 | `answering/timeout` | Something went wrong | HIBA did not answer in time. Try again. |
 | Refusal in front of the API ([Q1.2](#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) | Access refused | HIBA refused this request. If you use Backstage, sign in again. |
 | API Gateway ([Q2.1](#q2-api-gateway)) | Stage throttle (3 per second, burst 10) | 429 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
 | API Gateway ([Q2.2](#q2-api-gateway)) | Lambda throttled (20 slots), called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) | Something went wrong | Request failed with status 500 |
@@ -113,9 +113,9 @@ flowchart TD
 | Cost guard ([Q5.2](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Spend stop set | 429 | `cost/spend-stop` | Paused: spending limit | HIBA has reached its spending limit and is not answering right now. |
 | Cost guard ([Q5.1](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Daily cap reached | 429 | `cost/over-cap` | Daily limit reached | HIBA has reached its daily question limit. It resets tomorrow. |
 | Cost guard ([Q5.3](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | The SystemStateTable call fails | 502 | `cost/backend-unavailable` | Something went wrong | Our-side text |
-| Generation ([Q7.3](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The request deadline passes | 504 | `retrieval/timeout` | Something went wrong | The search took too long and was stopped. Please try again. |
-| Generation ([Q7](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Malformed request | 502 | `retrieval/invalid-query` | Couldn't answer that | That question could not be processed. Try rephrasing it. |
-| Generation ([Q7.1, Q7.2](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Legacy model, wrong Knowledge Base, throttle | 502 | `retrieval/permanent` or `retrieval/backend-unavailable` | Something went wrong | Our-side text |
+| Generation ([Q7.3](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The request deadline passes | 504 | `answering/timeout` | Something went wrong | The answer took too long and was stopped. Try again. |
+| Generation ([Q7](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Malformed request | 502 | `retrieval/invalid-input` or `generation/invalid-input` | Couldn't answer that | That question could not be processed. Try rephrasing it. |
+| Generation ([Q7.1, Q7.2](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Legacy model, wrong Knowledge Base, throttle | 502 | `retrieval/*` (search, Rerank) or `generation/*` (model call), `permanent` or `backend-unavailable` | Something went wrong | Our-side text |
 | Generation ([Q7.6](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The guardrail blocks the question | 200, `refused: true` | none | Outside what I can answer | I can't help with this request. |
 | Answer policy ([Q7.4](#q7-generation-srcimplementationsbedrockconverse-generationts), [Q8.3](#q8-answer-policy-srcmodulesansweringanswer-policyts)) | No evidence, not grounded, or a non-answer | 200, `refused: true` | none | Couldn't find an answer | I couldn't find an answer to this in the docs. (a non-answer shows the model's own reply) |
 | Answer policy ([Q8.1](#q8-answer-policy-srcmodulesansweringanswer-policyts)) | The grounding guardrail fails | 502 | `grounding/backend-unavailable` | Something went wrong | Our-side text |
@@ -138,7 +138,7 @@ Where it lives:
 | Backstage text | `USER_BUSY`, `USER_RATE`, `ALL_BUSY`, `STILL_BUSY`, `UNREACHABLE`, `TIMED_OUT` in `backstage-plugin-rag-backend/src/router.ts` |
 | UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts`; refusal titles in `toAnswerView` (`answer-view.ts`) |
 | Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `answer-view.ts` |
-| Client-set kinds | `toRagError`, `isProxyRefusal` and `isBusy` in `client.ts` |
+| Client-set kinds | `toRagError`, `isBackendRefusal` and `isBusy` in `client.ts` |
 
 ### Known issues in the error copy
 
@@ -555,7 +555,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | D3.1 | `ingestion/sources/http.ts`; `GitLabHttpSource.head` in `gitlab-client.ts`; `confluence-client.ts`; `ALL_UNREADABLE` in `import-source-construct.ts` |
-| D3.2 | `ingestion/core/scope-run.ts`; `addLogEventAlarms` in `import-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
+| D3.2 | `ingestion/core/scope-run.ts`; `addImporterLogAlarms` in `ingestion-function.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
 | D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
 | D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run-batches.test.ts`, `scope-worker.test.ts` |
@@ -694,7 +694,7 @@ transient `GetJob` error waits for the next poll. Users see the same as in D1.2.
 fires at the timeout.
 
 **D6.4. The vector index or Knowledge Base is deleted or replaced.** The sync then fails at `StartIngestionJob`.
-`/query` maps the error to `retrieval/permanent` or `retrieval/invalid-query` (inferred). Index settings cannot change
+`/query` maps the error to `retrieval/permanent` or `retrieval/invalid-input` (inferred). Index settings cannot change
 in place. Deleting the Knowledge Base breaks ingestion only: the retriever calls the embedding model and S3 Vectors
 directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502.
 `QueryApiApi5xxAlarm` fires, and the email "RAG sync: index failed" goes out.
@@ -726,7 +726,7 @@ Where it lives:
 | D6.2 | `plan.test.ts`, rule 2 (a removal marker removes the vectors) |
 | D6.2a, D6.2b | `DYNAMO_LOCK_RETRY` (D6.2b); `index-source-construct.test.ts` |
 | D6.3 | `index-source-construct.ts` |
-| D6.4 | `src/implementations/retrieval-error-map.ts`; D-22 (index settings cannot change in place) |
+| D6.4 | `src/implementations/sdk-error-map.ts`; D-22 (index settings cannot change in place) |
 | D6.5 | `StartIngestionJob` in `index-source-construct.ts`; AWS docs: [StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html) |
 | D6.6 | `KbIngestionFailures` in `s3-vectors-kb-construct.ts` |
 | Accepted risk | D-265 (Bedrock can show an earlier job after a takeover) |
@@ -791,7 +791,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | Q1.1 | `RAG_QUERY_TIMEOUT_MS` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `ragErrorMessage` in `answer-view.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
-| Q1.2 | `isProxyRefusal`, `toNotAllowedError` and `isBusy` in `client.ts`; `client.test.ts` |
+| Q1.2 | `isBackendRefusal`, `toNotAllowedError` and `isBusy` in `client.ts`; `client.test.ts` |
 
 ### Q2. API Gateway
 
@@ -999,20 +999,20 @@ Where it lives:
 ### Q7. Generation (`src/implementations/bedrock/converse-generation.ts`)
 
 **Q7.1. The model goes Legacy or loses access.** Bedrock refuses the call, and the error map returns
-`retrieval/permanent`. Every question that reaches the model call gets 502 `retrieval/permanent` (a question with no passages is refused before it). LIVE: Bedrock refused Sonnet 4.5 as Legacy. The
-model probe of the pre-deploy checks catches this at deploy (P2). At run time, `ObservabilityPermanentRetrievalErrorsAlarm`
-pages OpsAlerts. It needs 1 audit record with `errorKind = retrieval/permanent` in 5 min.
+`generation/permanent`. Every question that reaches the model call gets 502 `generation/permanent` (a question with no passages is refused before it). LIVE: Bedrock refused Sonnet 4.5 as Legacy. The
+model probe of the pre-deploy checks catches this at deploy (P2). At run time, `ObservabilityPermanentFailuresAlarm`
+pages OpsAlerts. It needs 1 audit record with `errorKind` `retrieval/permanent` or `generation/permanent` in 5 min.
 
 Probe: a unit test covers the error map. Re-run `./scripts/deploy-dev.sh --checks` on a schedule.
 
 **Q7.2. Bedrock throttles `Converse`.** The call makes 1 attempt, with no retry. The quota is shared with the other
-project in the account. Users get 502 `retrieval/backend-unavailable`. `ObservabilityBedrockThrottlesAlarm` fires.
+project in the account. Users get 502 `generation/backend-unavailable`. `ObservabilityBedrockThrottlesAlarm` fires.
 
 Probe: R1 with `--context dailyCap=200` (costs model tokens). Gap (test missing, Medium): live proof of
 the throttle metric.
 
 **Q7.3. Generation passes the request deadline.** The deadline is the remaining time minus 4 s. The Router returns a
-typed timeout, and users get 504 `retrieval/timeout`. The request is audited, and the allowance is spent.
+typed timeout, and users get 504 `answering/timeout`. The request is audited, and the allowance is spent.
 `QueryApiQueryFnDurationAlarm` fires at p95 over 20 s.
 
 Probe: ask a long compound question with a large `generationMaxTokens` (inferred trigger).
@@ -1024,7 +1024,7 @@ fires at 50 % or more, with 5 or more questions per hour.
 Probe: ask a question that the corpus cannot answer. Gap: see O3.
 
 **Q7.5. Converse returns no answer text.** Converse returns no answer text for the retrieved passages. Users get 502
-`retrieval/backend-unavailable`. `QueryApiApi5xxAlarm` fires.
+`generation/backend-unavailable`. `QueryApiApi5xxAlarm` fires.
 
 Probe: no trigger.
 
@@ -1057,7 +1057,7 @@ Probe: ask a question in dev.
 **Q7.9. Rerank fails (with a reranker only).** Rerank in eu-central-1 fails or returns nothing. `ConverseGeneration`
 then returns an error for the question (rerank step), and it does not skip Rerank silently. An empty rerank result gives 502
 `retrieval/backend-unavailable`. A thrown error goes through `toRetrievalError`: access errors give 502 `retrieval/permanent`, a
-validation error gives 502 `retrieval/invalid-query`, and a timeout gives 504 `retrieval/timeout`. `QueryApiApi5xxAlarm` fires.
+validation error gives 502 `retrieval/invalid-input`, and an SDK timeout gives 502 `retrieval/backend-unavailable`. `QueryApiApi5xxAlarm` fires.
 
 Probe: no safe trigger.
 
@@ -1080,7 +1080,7 @@ narrowly until a live check.
 **Q7.16. The embedding or `QueryVectors` fails.** The question embedding (`InvokeModel` on `EMBEDDING_MODEL_ARN`) or
 `QueryVectors` fails for another reason. The error goes through `toRetrievalError`, and a missing index
 (`NotFoundException`) is `retrieval/permanent`. Users get 502 `retrieval/backend-unavailable`,
-`retrieval/permanent` or `retrieval/invalid-query` (a validation error), or 504 `retrieval/timeout`. `QueryApiApi5xxAlarm` fires, and `ObservabilityPermanentRetrievalErrorsAlarm` fires on a
+`retrieval/permanent` or `retrieval/invalid-input` (a validation error). `QueryApiApi5xxAlarm` fires, and `ObservabilityPermanentFailuresAlarm` fires on a
 permanent error.
 
 Probe: no safe trigger. Rollback: redeploy the previous commit. Gap (code, Medium): if the `s3vectors:QueryVectors`
@@ -1117,8 +1117,8 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q7.1 | `retrieval-error-map.ts`; `PermanentRetrievalErrorsAlarm` in `observability-construct.ts`; `retrieval-error-map.test.ts` |
-| Q7.2 | `MAX_ATTEMPTS_PER_APPLICATION_EXECUTION` in `aws-client-config.ts`; `retrieval-error-map.ts`; `BEDROCK_THROTTLE_ALARM_THRESHOLD` in `observability-construct.ts` |
+| Q7.1 | `sdk-error-map.ts`; `PermanentFailuresAlarm` in `observability-construct.ts`; `sdk-error-map.test.ts` |
+| Q7.2 | `MAX_ATTEMPTS_PER_APPLICATION_EXECUTION` in `aws-client-config.ts`; `sdk-error-map.ts`; `BEDROCK_THROTTLE_ALARM_THRESHOLD` in `observability-construct.ts` |
 | Q7.3 | `QUERY_DEADLINE_AUDIT_RESERVE_MS` in `lambda-handler.ts`; `Router.run` in `router.ts`; `QueryFnDurationAlarm` in `query-api-construct.ts` |
 | Q7.4 | `toDraft` and `emptyDraft` in `converse-generation.ts`; `toAnswerView` in `answer-view.ts`; `REFUSAL_RATE_MIN_QUERIES` and `REFUSAL_RATE_ALARM_PERCENT` in `observability-construct.ts` |
 | Q7.5 | `toDraft` in `converse-generation.ts` |
@@ -1127,7 +1127,7 @@ Where it lives:
 | Q7.8 | `parseCitationMarkers`; D-209 (a bracketed number glued to a word that names no passage is text); `converse-generation.test.ts` |
 | Q7.9, Q7.10 | `converse-generation.test.ts` |
 | Q7.15 | `hybridRetriever` and `isTextFieldNotReady` in `hybrid-retrieval.ts`; the `QueryVectors` [API reference](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) |
-| Q7.16 | `toRetrievalError` in `retrieval-error-map.ts`; `hybrid-retrieval.test.ts`, `hybrid-retrieval-wiring.test.ts` |
+| Q7.16 | `toRetrievalError` in `sdk-error-map.ts`; `hybrid-retrieval.test.ts`, `hybrid-retrieval-wiring.test.ts` |
 | Q7.17 | `conversation.ts`, `converse-generation.ts`, `DynamoConversationStore`; `conversation.test.ts`, `router.test.ts`, `converse-generation.test.ts`, `dynamo-conversation-store.test.ts` |
 | Q7.18 | `dynamo-conversation-store.ts`; D-234 |
 | Q7.14 | `handleQuery` and `openSession` in `handler.ts`; `handler.test.ts` |
@@ -1559,10 +1559,10 @@ The order is an inference from live facts, the daily cap (Q5.1), and the public 
 | 1 | **The daily allowance runs out.** Any caller, or failed retries, use up the org-wide daily cap. Mitigated by secret-header mode, when enabled: anonymous callers then get 403 before the cost guard. | 429 `cost/over-cap`, "Daily limit reached", until 00:00 UTC | `ObservabilityCapReachedAlarm` | R2 or R1 | Q5.1, Q5.5, S2 |
 | 2 | **Alerts reach nobody.** If the ops email subscription is pending, every alarm on this page is silent. The dev subscription is confirmed; a new account starts pending. | Nothing until users report | none | R12 | O1 |
 | 3 | **The GitLab token is wrong, expired or has the wrong scope.** The GitLab import fails and ends in `ImportFailed` with 1 email; Confluence still refreshes. | GitLab answers go stale after 48 h | `GitLabImportStaleProjectAlarm` and the email | R4 | D3.1, P6 |
-| 4 | **The model goes Legacy or loses access.** | 502 `retrieval/permanent`, "Something went wrong", on every question | `ObservabilityPermanentRetrievalErrorsAlarm` on the first one | `./scripts/deploy-dev.sh --checks`, and R13 after 1 failed question | Q7.1, O3 |
+| 4 | **The model goes Legacy or loses access.** | 502 `generation/permanent`, "Something went wrong", on every question | `ObservabilityPermanentFailuresAlarm` on the first one | `./scripts/deploy-dev.sh --checks`, and R13 after 1 failed question | Q7.1, O3 |
 | 5 | **One oversized metadata file.** A long front-matter title holds the document back, so it is not indexed. | `index.partial: true` | `GitLabImportHeldBackAlarm` | R11 | D5.1 |
 | 6 | **The URL leaks.** Non-employees read the corpus; mitigated by secret-header mode, when enabled. | Nothing | none | `curl` from outside without `Origin` | S1 |
-| 7 | **Bedrock throttles under shared account quota.** One attempt, no retry. | 502 `retrieval/backend-unavailable`, "Something went wrong" | `ObservabilityBedrockThrottlesAlarm` | R1 with a raised cap | Q7.2 |
+| 7 | **Bedrock throttles under shared account quota.** One attempt, no retry. | 502 `generation/backend-unavailable`, "Something went wrong" | `ObservabilityBedrockThrottlesAlarm` | R1 with a raised cap | Q7.2 |
 | 8 | **The cost tag is not active.** The monthly budget never trips. | Nothing | Pre-deploy check 8 | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | C1 |
 | 9 | **A deploy to a new account fails.** The approval prompt with no TTY, or the concurrency floor. | Nothing (deploy-time) | none | R14 and a non-interactive `--deploy` | P1, P4 |
 | 10 | **The grounding threshold is wrong for the corpus.** Wrong refusals, and the refusal alarm rarely has enough traffic to fire. | 200 refusals, "Couldn't find an answer" | `ObservabilityRefusalRateAlarm` | The Evaluation set through `/query` | Q8.6, O3 |

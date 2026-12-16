@@ -5,7 +5,7 @@
 import { App, Tags } from 'aws-cdk-lib';
 import { buildIngestionStack } from './ingestion-stack.js';
 import { buildRetrievalStack } from './retrieval-stack.js';
-import { productionContextIsAllowed } from './production-deploy-guard.js';
+import { isProductionContext } from './production-deploy-guard.js';
 import { buildDocsStack, DOCS_SITE_PATH } from './web-stack.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ export function buildApp(context?: Record<string, unknown>, outdir?: string): Ap
   const app = new App({ context, ...(outdir ? { outdir } : {}) });
   // Production keeps data on stack replacement (RETAIN) and turns on termination protection; dev
   // stays DESTROY for cheap teardown.
-  const isProd = productionContextIsAllowed(app.node.tryGetContext('env'));
+  const isProd = isProductionContext(app.node.tryGetContext('env'));
   // The cost-allocation tag on every resource: the budgets filter on it (see COST_TAG_FILTER).
   Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE);
   const ingestion = buildIngestionStack(app, isProd);

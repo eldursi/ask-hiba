@@ -110,8 +110,8 @@ function synthesizedTemplatesSha256(config: DeploymentConfig): string {
 // `project` cost-allocation tag both budgets match no spend, so the monthly stop cannot fire. AWS lists
 // the tag only after tagged resources exist, so a first deploy only warns. `status` is undefined when
 // the read failed (for example a role that may not read Billing data): that proves nothing, so it warns.
-interface CostTagVerdict { readonly level: 'pass' | 'warn' | 'fail'; readonly message: string; }
-export function costTagVerdict(status: string | undefined, stacksExist: boolean): CostTagVerdict {
+interface Verdict { readonly level: 'pass' | 'warn' | 'fail'; readonly message: string; }
+export function costTagVerdict(status: string | undefined, stacksExist: boolean): Verdict {
   const where = `Billing, Cost allocation tags, User-defined (the management account in an Organization)`;
   if (status === 'Active') return { level: 'pass', message: `cost-allocation tag ${COST_TAG_KEY} is Active` };
   if (status === undefined) {
@@ -170,7 +170,7 @@ export async function reportGroundingGuardrail(config: DeploymentConfig): Promis
 // rejected. CloudFormation has no index-mode property and AWS CLI 2.36 hides the field, so the
 // mode is read with the SDK. `mode` is undefined when no index could be read. On a first deploy the
 // stack creates the index in a new vector bucket, which defaults to ENHANCED, so that only warns.
-export function indexModeVerdict(mode: string | undefined, exists: boolean): CostTagVerdict {
+export function indexModeVerdict(mode: string | undefined, exists: boolean): Verdict {
   if (mode === 'ENHANCED') return { level: 'pass', message: 'vector index mode is ENHANCED (hybrid search can run)' };
   if (mode === undefined && !exists) {
     return { level: 'warn', message: 'vector index mode: no index yet (first deploy); a new vector bucket defaults to ENHANCED. Run deploy:review again after the deploy' };

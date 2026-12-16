@@ -101,7 +101,7 @@ Rules: see the root AGENTS.md.
 - Each importer's reserved concurrency is its `concurrency` setting (default 1), a cost cap only. The account needs a Lambda concurrency limit of at
   least 122 at the default `concurrency`; the minimum grows with it (`../DEPLOYER.md`, section 2, check 8).
 - Alarms are defined in 9 files in `constructs/`: `observability-construct.ts`, `feedback-notify-construct.ts`,
-  `query-api-construct.ts`, `cost-control-construct.ts`, `import-lambda.ts`, `import-source-construct.ts`,
+  `query-api-construct.ts`, `cost-control-construct.ts`, `ingestion-function.ts`, `import-source-construct.ts`,
   `index-source-construct.ts`, `ops-alarm.ts` (`executionAlarms`, 2 per sync machine), `s3-vectors-kb-construct.ts`.
   Full table: `../docs/RUNBOOK.md`, the alarm table. A new or renamed alarm updates
   `../tests/architecture/alarm-names.architecture.test.ts` and its `../docs/RUNBOOK.md` row (D-114, D-115).
@@ -109,18 +109,18 @@ Rules: see the root AGENTS.md.
 - An alarm whose subject is silence must set `TreatMissingData.BREACHING` (`constructs/ops-alarm.ts`).
 - A new alarm on a literal log term: use `logEventAlarm` (`constructs/ops-alarm.ts`), which makes the metric filter
   and the first-event alarm. Every alarm id needs a row in `../docs/RUNBOOK.md` (`../tests/architecture/alarm-names.architecture.test.ts`).
-- First-event alarms: `CapReachedAlarm` and `PermanentRetrievalErrorsAlarm`
+- First-event alarms: `CapReachedAlarm` and `PermanentFailuresAlarm`
   (`constructs/observability-construct.ts`) and `BudgetWatcherUnrecognisedAlarm` (`constructs/cost-control-construct.ts`).
   `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` are threshold alarms (`Duration` Maximum at 840 s, `IMPORT_DURATION_ALARM`): above the
   worker stop point (900 s minus `TIME_MARGIN_MS` 120 s, in `../contracts/runtime-constants.ts`) and below the 900 s timeout (D-266).
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
-  GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `addImportLambda` (or `ingestionFunction`):
+  GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
   Pinned by `../tests/export-allowlist-synth.test.ts`; the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.
-- `addImportLambda` owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
+- `importerFunction` owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
   The Task timeout is 960 s, above it, and the drain wait is 960 s.
-- All 7 ingestion Lambdas in a 2-source setup (2 importers, 2 cleanup, acceptance, finalisation, consumer) come from `ingestionFunction` (`constructs/import-lambda.ts`, ADR-0025): Node.js 24, entry =
+- All 7 ingestion Lambdas in a 2-source setup (2 importers, 2 cleanup, acceptance, finalisation, consumer) come from `ingestionFunction` (`constructs/ingestion-function.ts`, ADR-0025): Node.js 24, entry =
   a file in `../ingestion/handlers/`, esbuild with the SDK bundled (`externalModules: []`) and `keepNames: true`, so
   error names such as `LockLost` and `TransientAwsError` survive in alarms and emails. The handler string is always
   `index.handler`; find a function in a template by its construct id or env, not by handler. `CONTROL_RETRY`

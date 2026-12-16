@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bundleDir, loadAllowlist } from '../aws/allowlist.js';
 
-describe('TestLoadAllowlist', () => {
+describe('load allowlist', () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'allowlist-'));

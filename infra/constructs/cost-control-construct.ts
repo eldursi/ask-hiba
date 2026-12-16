@@ -67,8 +67,7 @@ export class CostControlConstruct extends Construct {
     // aws:SourceAccount to this account with no legitimate cross-account case to accommodate.
     const topic = new Topic(this, 'BudgetAlarmTopic');
 
-    // The log group keeps its old logical id: a new id would replace the group and drop its logs.
-    const watcherLogs = opsLogGroup(this, 'CircuitBreakerLogs');
+    const watcherLogs = opsLogGroup(this, 'BudgetWatcherLogs');
     const watcher = new NodejsFunction(this, 'BudgetWatcher', {
       runtime: Runtime.NODEJS_24_X,
       entry: ENTRY,

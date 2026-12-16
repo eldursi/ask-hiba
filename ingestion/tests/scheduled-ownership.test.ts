@@ -69,7 +69,7 @@ function schedule({ status = 'FAILED', active = false, name = 'scheduled-2', sou
   return lock.acquireImport(source, execution(name, NOW), () => status, () => active, NOW);
 }
 
-describe('TestAcquireImport', () => {
+describe('acquire import', () => {
   it('absent record acquires fixed import and handoff ownership', async () => {
     expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), never, never, NOW)).toBe(true);
     expect(held()).toEqual({
@@ -135,7 +135,7 @@ describe('TestAcquireImport', () => {
   });
 });
 
-describe('TestUncertainStartScheduledRecovery', () => {
+describe('uncertain start scheduled recovery', () => {
   // After the index execution ends, 1 complete Bedrock inspection decides. No expiry of the 24-hour index
   // ownership is required.
   it('terminated index with no active job recovers before its ownership expires', async () => {
@@ -189,7 +189,7 @@ describe('TestUncertainStartScheduledRecovery', () => {
   });
 });
 
-describe('TestKnownIndexJob', () => {
+describe('known index job', () => {
   // RecordIndexJob saves the job id, so the check reads that 1 job; it lists the data source's active
   // jobs only when no id was saved.
   async function inspected(active = false): Promise<[boolean, Array<string | undefined>]> {
@@ -222,7 +222,7 @@ describe('TestKnownIndexJob', () => {
   });
 });
 
-describe('TestExecutionNotYetVisible', () => {
+describe('execution not yet visible', () => {
   // DescribeExecution is eventually consistent, so ExecutionDoesNotExist can describe an execution that has
   // just started. It proves an end only after the record's expiry: every execution ends by then.
   it('an index execution describe cannot find keeps the source until its expiry', async () => {
@@ -249,7 +249,7 @@ describe('TestExecutionNotYetVisible', () => {
   });
 });
 
-describe('TestImportHandoffAndDrain', () => {
+describe('import handoff and drain', () => {
   it('a successful import keeps its queue handoff allowance', async () => {
     await imported('old', at(-(11 * HOUR + 50 * MINUTE))); // expires at 12:40
     expect(await schedule({ status: 'SUCCEEDED' })).toBe(false);
@@ -304,7 +304,7 @@ describe('TestImportHandoffAndDrain', () => {
   });
 });
 
-describe('TestAcquisitionRace', () => {
+describe('acquisition race', () => {
   it('a concurrent recovery wins over a stale inspection', async () => {
     await indexed();
     const inspection = async (): Promise<boolean> => {
@@ -340,7 +340,7 @@ describe('TestAcquisitionRace', () => {
   });
 });
 
-describe('TestIndexAcceptance', () => {
+describe('index acceptance', () => {
   // Acceptance moves the same record to `index#<run>`, records the IndexSource execution, and fixes the
   // expiry at that execution's start + 24 h.
   it('near timeout handoff is accepted within the queue allowance', async () => {

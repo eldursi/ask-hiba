@@ -182,7 +182,24 @@ describe('ConverseGeneration: the request', () => {
       },
     };
     const res = await new ConverseGeneration(client, CONFIG).generate({ text: 'q' }, []);
-    expect(!res.ok && res.error.kind).toBe('retrieval/backend-unavailable');
+    expect(!res.ok && res.error.kind).toBe('generation/backend-unavailable');
+  });
+
+  it('names a failure after the step that failed: Rerank is retrieval, Converse is generation, a deadline is answering', async () => {
+    const throttled = (target: typeof RerankCommand | typeof ConverseCommand) => ({
+      async send(command: unknown): Promise<unknown> {
+        if (command instanceof target) throw Object.assign(new Error('slow down'), { name: 'ThrottlingException' });
+        if (command instanceof RerankCommand) return { results: [{ index: 0, relevanceScore: 1 }] };
+        return { output: { message: { role: 'assistant', content: [{ text: 'Alpha. [1]' }] } } };
+      },
+    });
+    const reranker = (client: ReturnType<typeof throttled>) => ({ client, modelArn: RERANKER });
+    const rerankDown = throttled(RerankCommand);
+    const modelDown = throttled(ConverseCommand);
+    const viaRerank = await new ConverseGeneration(rerankDown, CONFIG, reranker(rerankDown)).generate({ text: 'q' }, []);
+    const viaModel = await new ConverseGeneration(modelDown, CONFIG, reranker(modelDown)).generate({ text: 'q' }, []);
+    expect(!viaRerank.ok && viaRerank.error.kind).toBe('retrieval/backend-unavailable');
+    expect(!viaModel.ok && viaModel.error.kind).toBe('generation/backend-unavailable');
   });
 });
 

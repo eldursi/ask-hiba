@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_DURATION_ALARM } from '../../infra/constructs/sync-timing.js';
 import {
-  EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, LISTING_FAILED_LOG_EVENT, TIME_MARGIN_MS,
+  HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, PROJECT_STALE_LOG_TERM, TIME_MARGIN_MS,
 } from '../../contracts/runtime-constants.js';
 import { definitions, type AslDefinition } from '../support/asl-simulator.js';
 import { synthIngestion } from '../support/synth.js';
@@ -123,12 +123,12 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
 
   // 5. A held-back document (for example, not UTF-8, or a metadata file over budget) succeeds the run, so no failure metric moves.
   it('alarms every held-back document through a metric filter on each importer log group', () => {
-    expectLogEventAlarms(EXCLUDED_DOCUMENT_LOG_EVENT);
+    expectLogEventAlarms(HELD_BACK_LOG_TERM);
   });
 
   // ADR-0025: the filters match the literal terms the Node.js code logs. A renamed constant must not silence them.
   it('the metric filter terms are the literal lines the ingestion code logs', () => {
-    expect([EXCLUDED_DOCUMENT_LOG_EVENT, LISTING_FAILED_LOG_EVENT, IMPORT_BATCH_LOG_EVENT])
+    expect([HELD_BACK_LOG_TERM, PROJECT_STALE_LOG_TERM, SCOPE_DONE_LOG_TERM])
       .toEqual(['RAG_INGEST_HELD_BACK', 'RAG_INGEST_PROJECT_STALE', 'RAG_INGEST_SCOPE_DONE']);
     const patterns = Object.values(t.findResources('AWS::Logs::MetricFilter')).map((r) => r.Properties.FilterPattern as string);
     expect(patterns).toContain('"RAG_INGEST_HELD_BACK"');
@@ -140,7 +140,7 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   // 6. A project or space that cannot be listed is kept and marked stale, and the run still
   // completes, so no failure metric moves.
   it('alarms every stale project or space through a metric filter on each importer log group', () => {
-    expectLogEventAlarms(LISTING_FAILED_LOG_EVENT);
+    expectLogEventAlarms(PROJECT_STALE_LOG_TERM);
   });
 
   // 7. No in-Lambda time budget, so the Duration Maximum at 840 s, 60 s before the importer timeout, is the

@@ -14,13 +14,13 @@ beforeEach(() => {
   quietLogs();
 });
 
-describe('TestTheConditionsMatchTheContract', () => {
+describe('the conditions match the contract', () => {
   it('the release condition is the contract one', () => {
     expect(RELEASE_CONDITION).toBe(SOURCE_RECORD.lock.conditions.release);
   });
 });
 
-describe('TestRelease', () => {
+describe('release', () => {
   it('release clears the lock', async () => {
     const table = new FakeControlTable();
     await seedLock(table, 'gitlab', 'nightly-1', NOW);
@@ -54,7 +54,7 @@ describe('TestRelease', () => {
   });
 });
 
-describe('TestHolder', () => {
+describe('holder', () => {
   // Added: holder and lastSnapshot read strongly consistent.
   it('holder and last snapshot read the current items', async () => {
     const table = new FakeControlTable();

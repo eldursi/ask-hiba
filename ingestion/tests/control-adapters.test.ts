@@ -26,7 +26,7 @@ beforeEach(() => {
   quietLogs();
 });
 
-describe('TestTransientErrors', () => {
+describe('transient errors', () => {
   it('throttling, 5xx, timeout and connection errors are transient', () => {
     const transient: unknown[] = [
       new BedrockThrottling({ message: 'slow', ...meta }),
@@ -74,7 +74,7 @@ describe('TestTransientErrors', () => {
   });
 });
 
-describe('TestFreshnessMetric', () => {
+describe('freshness metric', () => {
   it('a metric is 1 count per source', async () => {
     const cloudwatch = new FakeMetrics();
     expect(await publishFreshness(cloudwatch, 'RagIngestion/Sync', 'LastCompleteSyncUpdated', 'gitlab')).toBe(true);
@@ -89,7 +89,7 @@ describe('TestFreshnessMetric', () => {
   });
 });
 
-describe('TestEvents', () => {
+describe('events', () => {
   it('an execution needs an id a name and a start time', () => {
     const run = { Id: 'arn', Name: 'n', StartTime: '2026-12-02T12:00:00.123Z' };
     expect(parseExecution(run)).toEqual(run);
@@ -112,7 +112,7 @@ describe('TestEvents', () => {
   });
 });
 
-describe('TestEnvironment', () => {
+describe('environment', () => {
   it('a seconds variable is a whole number', () => {
     expect(requiredInt('A', { A: '960' })).toBe(960);
     expect(requiredInt('A', { A: '0' })).toBe(0);
@@ -120,7 +120,7 @@ describe('TestEnvironment', () => {
   });
 });
 
-describe('TestClients', () => {
+describe('clients', () => {
   it('each client answers send', () => {
     for (const make of [dynamoDocumentClient, stepFunctionsClient, bedrockAgentClient, cloudWatchClient]) {
       expect(typeof make().send).toBe('function');

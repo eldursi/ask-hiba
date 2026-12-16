@@ -9,7 +9,7 @@
 // - The lease is taken lazily, in the first state write. An unchanged scope costs 1 state read and
 //   0 writes. Every normal exit clears the lease in its last state write.
 import {
-  BATCH_SIZE, EXCLUDED_DOCUMENT_LOG_EVENT, IMPORT_BATCH_LOG_EVENT, LISTING_FAILED_LOG_EVENT, type SyncSource,
+  BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, PROJECT_STALE_LOG_TERM, type SyncSource,
 } from '../../contracts/runtime-constants.js';
 import { CorpusWriteRefused, ListingUnavailable, PreconditionRefused, ScopeOwned } from './errors.js';
 import { contentSha, singlePutEtag, stableJson, utcIso } from './formats.js';
@@ -28,7 +28,7 @@ import {
 
 // The log terms of the importer's metric filters live in contracts/runtime-constants.ts; each such line starts with its term.
 /** A call that moved in-flight keys to `refetch`. No alarm. */
-export const RECOVERED_LOG_EVENT = 'RAG_INGEST_RECOVERED';
+export const RECOVERED_LOG_TERM = 'RAG_INGEST_RECOVERED';
 
 /** A lease ends this long after the Lambda's own deadline, so no call outlives its lease. */
 export const LEASE_MARGIN_MS = 60_000;
@@ -189,7 +189,7 @@ export async function takeLease(deps: LeaseDeps, file: ScopeFile): Promise<numbe
   const bytes = await write(deps, file, next);
   file.leased = true;
   if (inFlight.length > 0) {
-    deps.log.info(`${RECOVERED_LOG_EVENT} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, refetch: inFlight })}`);
+    deps.log.info(`${RECOVERED_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, refetch: inFlight })}`);
   }
   return bytes;
 }
@@ -223,7 +223,7 @@ async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUna
   const now = utcIso(deps.clock());
   const old = file.state.unreadable;
   const lastGoodSync = old ? old.lastGoodSync : await deps.lastGoodSync();
-  deps.log.error(`${LISTING_FAILED_LOG_EVENT} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, reason: error.reason, lastGoodSync })}`);
+  deps.log.error(`${PROJECT_STALE_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, reason: error.reason, lastGoodSync })}`);
   const state: ScopeState = { ...file.state, unreadable: { reason: error.reason, since: old ? old.since : now, lastGoodSync } };
   return exit(deps, file, state, { status: 'failed', error: 'ListingUnavailable' });
 }
@@ -363,7 +363,7 @@ async function apply(deps: RunScopeDeps, scope: string, key: string, ops: readon
 function heldBackLine(deps: RunScopeDeps, file: ScopeFile, key: string, reason: string): void {
   file.counts.heldBack += 1;
   const scope = file.scope;
-  deps.log.error(`${EXCLUDED_DOCUMENT_LOG_EVENT} ${JSON.stringify({ source: deps.source, projectOrSpace: scope, path: key, reason })}`);
+  deps.log.error(`${HELD_BACK_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: scope, path: key, reason })}`);
 }
 
 /**
@@ -431,7 +431,7 @@ async function writeBatch(
 
 /** Log the 1 `RAG_INGEST_SCOPE_DONE` line of the call (with `stateBytes`) and return the result. */
 function done(deps: RunScopeDeps, scope: string, result: ScopeRunResult, stateBytes: number, counts: DocCounts = noCounts()): ScopeRunResult {
-  deps.log.info(`${IMPORT_BATCH_LOG_EVENT} ${JSON.stringify({ source: deps.source, projectOrSpace: scope, ...result, ...counts, ...deps.stats?.(), stateBytes })}`);
+  deps.log.info(`${SCOPE_DONE_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: scope, ...result, ...counts, ...deps.stats?.(), stateBytes })}`);
   return result;
 }
 

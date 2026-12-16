@@ -115,14 +115,18 @@ describe('architecture: observability - alarms + log retention', () => {
 
     // At a cap of 40 questions a day the 5-per-5-min 5xx alarm rarely fires, so the two
     // error kinds that stop every question page on the first occurrence. `CapReached`: the
-    // org-wide allowance is spent and every user gets 429 until 00:00 UTC. `PermanentRetrievalErrors`:
-    // a Legacy or revoked model or a wrong KB id makes every question a 502. `GroundingUnavailable`: the
+    // org-wide allowance is spent and every user gets 429 until 00:00 UTC. `PermanentFailures`:
+    // a Legacy or revoked model or a missing vector index makes every question a 502. `GroundingUnavailable`: the
     // grounding check itself fails (guardrail missing, no GROUNDING filter ran, ApplyGuardrail errors).
-    it('alarms on the first cost/over-cap, retrieval/permanent and grounding/backend-unavailable audit record', () => {
+    it('alarms on the first cost/over-cap, retrieval/permanent or generation/permanent, and grounding/backend-unavailable audit record', () => {
       const filters = filtersOn({ Ref: auditGroupId() });
-      for (const [metricName, errorKind] of [['CapReached', 'cost/over-cap'], ['PermanentRetrievalErrors', 'retrieval/permanent'], ['GroundingUnavailable', 'grounding/backend-unavailable']] as const) {
+      for (const [metricName, errorKind, pattern] of [
+        ['CapReached', 'cost/over-cap', '{ $.errorKind = "cost/over-cap" }'],
+        ['PermanentFailures', 'permanent', '{ ($.errorKind = "retrieval/permanent") || ($.errorKind = "generation/permanent") }'],
+        ['GroundingUnavailable', 'grounding/backend-unavailable', '{ $.errorKind = "grounding/backend-unavailable" }'],
+      ] as const) {
         const filter = filters.find((f) => f.MetricTransformations[0]!.MetricName === metricName);
-        expect(filter?.FilterPattern, metricName).toBe(`{ $.errorKind = "${errorKind}" }`);
+        expect(filter?.FilterPattern, metricName).toBe(pattern);
         retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
           MetricName: metricName,
           Namespace: 'RagSystem/Query',

@@ -4,7 +4,7 @@
  * must not be able to bypass GitLab's reviewed-artifact and manual-approval
  * flow from a developer laptop.
  */
-export function productionContextIsAllowed(
+export function isProductionContext(
   environment: unknown,
   gitlabCi: string | undefined = process.env.GITLAB_CI,
 ): boolean {

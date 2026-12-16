@@ -13,7 +13,7 @@ import { Construct } from 'constructs';
 import { CleanupSource } from './cleanup-source-construct.js';
 import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, CONFLUENCE_PREFIX, GITLAB_PREFIX, STATE_ROOT } from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { addLogEventAlarms, addImportLambda, allowlistJson, grantSourceLock } from './import-lambda.js';
+import { addImporterLogAlarms, importerFunction, allowlistJson, grantSourceLock } from './ingestion-function.js';
 import type { SourceImportSettings } from './sync-timing.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
@@ -71,7 +71,7 @@ export class SourceImportConstruct extends Construct {
     super(scope, id);
     const spec = SOURCE_IMPORTS[props.source];
 
-    const fn = addImportLambda(this, {
+    const fn = importerFunction(this, {
       fnId: 'Fn', // with the construct id: GitLabImportFn, ConfluenceImportFn
       entryFile: spec.entryFile,
       environment: {
@@ -96,6 +96,6 @@ export class SourceImportConstruct extends Construct {
     for (const pattern of spec.objectKeyPatterns) props.corpusBucket.grantReadWrite(fn, pattern);
     props.secret.grantRead(fn);
     grantSourceLock(fn, props.controlTable, props.source);
-    addLogEventAlarms(this, fn, props.opsTopic, props.source);
+    addImporterLogAlarms(this, fn, props.opsTopic, props.source);
   }
 }

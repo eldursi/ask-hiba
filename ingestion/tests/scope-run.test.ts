@@ -7,7 +7,7 @@ import { StateStore } from '../aws/state-store.js';
 import { ListingUnavailable, ScopeOwned, StateCorruptError } from '../core/errors.js';
 import type { ListOutcome, Ref, ScopeAdapter } from '../core/scope-adapter.js';
 import {
-  LEASE_MARGIN_MS, RECOVERED_LOG_EVENT, openScope, releaseLease, saveState, startScope, takeLease,
+  LEASE_MARGIN_MS, RECOVERED_LOG_TERM, openScope, releaseLease, saveState, startScope, takeLease,
   type ScopeRunDeps, type Started, type StateStorePort, type StoredState,
 } from '../core/scope-run.js';
 import { LockLost } from '../core/source-record.js';
@@ -16,7 +16,7 @@ import {
   type DocRecord, type GitlabCursor, type ListingStage, type ScopeState,
 } from '../core/state.js';
 import { FakeS3, conditionalConflict, md5Etag, preconditionFailed } from './support/fake-s3.js';
-import { LISTING_FAILED_LOG_EVENT, type SyncSource } from '../../contracts/runtime-constants.js';
+import { PROJECT_STALE_LOG_TERM, type SyncSource } from '../../contracts/runtime-constants.js';
 
 const SCOPE = 'g/p';
 const KEY = stateKey('gitlab', SCOPE);
@@ -279,7 +279,7 @@ describe('the ETag chain fences a scope', () => {
     const b = call(s3, () => moved, { invocation: 'call-B' });
     expect(resultOf(await run(b))).toEqual({ status: 'complete', partial: false });
     expect(b.adapter.lists[0].resume).toEqual(stage('a-2'));
-    expect(b.info.filter((l) => l.startsWith(RECOVERED_LOG_EVENT))).toEqual([]);
+    expect(b.info.filter((l) => l.startsWith(RECOVERED_LOG_TERM))).toEqual([]);
     expect(s3.puts).toHaveLength(4);
   });
 
@@ -386,7 +386,7 @@ describe('listing outcomes', () => {
       ...before, unreadable: { reason: 'HTTP 503 after retries', since: '2026-12-03T03:00:00Z', lastGoodSync: LAST_SYNC },
     });
     expect(c.errors).toEqual([
-      `${LISTING_FAILED_LOG_EVENT} ${JSON.stringify({ source: 'gitlab', projectOrSpace: SCOPE, reason: 'HTTP 503 after retries', lastGoodSync: LAST_SYNC })}`,
+      `${PROJECT_STALE_LOG_TERM} ${JSON.stringify({ source: 'gitlab', projectOrSpace: SCOPE, reason: 'HTTP 503 after retries', lastGoodSync: LAST_SYNC })}`,
     ]);
   });
 
@@ -423,7 +423,7 @@ describe('recovery in the lease write', () => {
     await run(c);
     expect(c.states.writes[0].state).toMatchObject({ lease: lease('call-1', EXPIRES), inFlight: [], refetch: ['z.md', 'a.md', 'b.md'] });
     expect(c.adapter.lists[0].state).toMatchObject({ inFlight: [], refetch: ['z.md', 'a.md', 'b.md'] });
-    expect(c.info).toEqual([`${RECOVERED_LOG_EVENT} ${JSON.stringify({ source: 'gitlab', projectOrSpace: SCOPE, refetch: ['a.md', 'b.md', 'z.md'] })}`]);
+    expect(c.info).toEqual([`${RECOVERED_LOG_TERM} ${JSON.stringify({ source: 'gitlab', projectOrSpace: SCOPE, refetch: ['a.md', 'b.md', 'z.md'] })}`]);
   });
 
   it('a lease write with no in-flight keys logs nothing', async () => {

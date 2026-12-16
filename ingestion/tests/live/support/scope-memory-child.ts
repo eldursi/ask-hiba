@@ -8,7 +8,7 @@ import { CorpusStore } from '../../../aws/corpus-store.js';
 import { StateStore } from '../../../aws/state-store.js';
 import { serializeMetadata } from '../../../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../../../core/scope-adapter.js';
-import { IMPORT_BATCH_LOG_EVENT } from '../../../../contracts/runtime-constants.js';
+import { SCOPE_DONE_LOG_TERM } from '../../../../contracts/runtime-constants.js';
 import { runScope } from '../../../core/scope-run.js';
 import type { Cursor, GitlabCursor } from '../../../core/state.js';
 import { liveSender } from './live-s3.js';
@@ -43,8 +43,8 @@ async function call(name: string, adapter: ScopeAdapter, invocation: string) {
     lastGoodSync: async () => null, log: { info: (l) => lines.push(l), error: (l) => lines.push(l) },
   }, { scope, owner: 'import#live-test-memory' });
   const ms = Math.round(performance.now() - started);
-  const done = lines.find((l) => l.startsWith(IMPORT_BATCH_LOG_EVENT))!;
-  const { stateBytes } = JSON.parse(done.slice(IMPORT_BATCH_LOG_EVENT.length)) as { stateBytes: number };
+  const done = lines.find((l) => l.startsWith(SCOPE_DONE_LOG_TERM))!;
+  const { stateBytes } = JSON.parse(done.slice(SCOPE_DONE_LOG_TERM.length)) as { stateBytes: number };
   peakHeap = Math.max(peakHeap, process.memoryUsage().heapUsed);
   await setImmediate();
   return { name, result, ms, stateBytes, stateWrites: s3.requests.filter((r) => r.command === 'PutObjectCommand' && r.key!.startsWith('ingestion-state/')).length };

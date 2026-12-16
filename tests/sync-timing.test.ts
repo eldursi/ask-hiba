@@ -27,7 +27,7 @@ describe('sync timing', () => {
     expect(SYNC_TIMING.importBatchTaskTimeout.toSeconds()).toBeGreaterThan(SYNC_TIMING.importerLambdaTimeout.toSeconds());
   });
 
-  // Plan section 1: fixed expiries, never extended.
+  // Fixed expiries, never extended.
   it('import ownership: start + 12 h + 30 min (45,000 s); index ownership: start + 24 h', () => {
     expect(IMPORT_LOCK.toSeconds()).toBe(45_000);
     expect(IMPORT_LOCK.toSeconds()).toBe(SYNC_TIMING.importTimeout.toSeconds() + SYNC_TIMING.queueHandoff.toSeconds());
@@ -70,7 +70,7 @@ describe('sync timing', () => {
     expect(CONTROL_RETRY.errors).not.toContain('ClientError');
   });
 
-  // Plan section 5: a transient GetIngestionJob error is retried by the next poll, not at once.
+  // A transient GetIngestionJob error is retried by the next poll, not at once.
   it('GetIngestionJob: 30 s timeout; its transient errors have no retrier of their own', () => {
     expect(SYNC_TIMING.getJobTimeout.toSeconds()).toBe(30);
     expect(SYNC_TIMING.pollInterval.toSeconds()).toBe(60);
@@ -78,12 +78,12 @@ describe('sync timing', () => {
     expect(TRANSIENT_INDEX_READ_ERRORS).not.toContain('States.ALL');
   });
 
-  it('each ImportSource schedule runs at 03:00 and 12:00 UTC (KB-8)', () => {
+  it('each ImportSource schedule runs at 03:00 and 12:00 UTC', () => {
     expect(SYNC_SCHEDULE_HOURS_UTC).toEqual([3, 12]);
     expect(SYNC_SCHEDULE_EXPRESSION).toBe('cron(0 3,12 * * ? *)');
   });
 
-  it('a healthy run is under 4 h', () => {
+  it('the healthy-run limit is 4 hours', () => {
     expect(HEALTHY_RUN_HOURS).toBe(4);
   });
 

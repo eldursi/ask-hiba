@@ -1,7 +1,7 @@
 // Lambda contexts and lock stubs for the worker tests.
 import { TIME_MARGIN_MS } from '../../../contracts/runtime-constants.js';
 import type { LambdaCall } from '../../core/scope-worker.js';
-import type { LockHolderPort, LockItem } from '../../core/source-lock-port.js';
+import type { LockHolderPort, LockRecord } from '../../core/source-lock-port.js';
 
 /** `checksLeft` time-margin checks pass before the call runs out of time. */
 export class Call implements LambdaCall {
@@ -26,10 +26,10 @@ export const fixedContext = (remainingMs: number, awsRequestId = 'worker-1'): La
 export class HeldLock implements LockHolderPort {
   constructor(private readonly owner: string, private readonly draining = false) {}
 
-  async holder(): Promise<LockItem> {
+  async holder(): Promise<LockRecord> {
     return { lockExpiresAt: '2999-01-01T00:00:00Z', lockOwner: this.owner, ...(this.draining ? { draining: true } : {}) };
   }
 }
 
 /** A lock whose record is `item` as it is now. */
-export const lockOf = (item: LockItem): LockHolderPort => ({ holder: async () => item });
+export const lockOf = (item: LockRecord): LockHolderPort => ({ holder: async () => item });

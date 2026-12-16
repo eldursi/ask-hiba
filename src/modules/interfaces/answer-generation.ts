@@ -1,7 +1,7 @@
 // AnswerGeneration: the AWS-free interface every answer-generation engine sits behind.
 import type { Result } from '../../core/result/result.js';
 import type { Draft, Question } from '../../core/entities/entities.js';
-import type { RetrievalError } from '../../core/errors/errors.js';
+import type { GenerationError, RetrievalError } from '../../core/errors/errors.js';
 import type { Turn } from './conversation-store.js';
 
 // A boundary interface: 1 production implementation, wired in `compose.ts`:
@@ -14,7 +14,7 @@ import type { Turn } from './conversation-store.js';
 //   - An answer with zero supporting passages -> ok(Draft) with `text: ''`, empty Evidence and a
 //     `no-evidence` step. Refusal-eligible, not an error: the service worked and found
 //     nothing citable. Implementations must drop the text; the Answer policy then refuses on empty text.
-//   - Neither an answer nor any passages -> err('retrieval/backend-unavailable'). A response that
+//   - Neither an answer nor any passages -> err('generation/backend-unavailable'). A response that
 //     carries nothing at all is malformed, and that is a backend failure.
 // The difference is a 502 ("we are broken") against an honest refusal ("we found nothing to stand
 // behind").
@@ -26,5 +26,5 @@ import type { Turn } from './conversation-store.js';
 // The Router opens the Conversation and records the turn after the Answer policy; generation never
 // touches the conversation store.
 export interface AnswerGeneration {
-  generate(question: Question, history: readonly Turn[]): Promise<Result<Draft, RetrievalError>>;
+  generate(question: Question, history: readonly Turn[]): Promise<Result<Draft, RetrievalError | GenerationError>>;
 }

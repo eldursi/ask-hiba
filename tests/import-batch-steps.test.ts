@@ -19,7 +19,7 @@ describe('ImportBatch child', () => {
       .toEqual(['ImportBatch', 'ImportComplete?', 'ReturnImportResult', 'ReturnUnsafeWrites', 'WaitForRetryAfter']);
   });
 
-  it('continues beyond eight successful batches and returns the completed import', () => {
+  it('keeps starting batches while the importer reports more, then returns the completed import', () => {
     let calls = 0;
     const result = run(() => ({ Payload: ++calls <= 9 ? { status: 'more' } : { status: 'complete', partial: false } }));
     expect(calls).toBe(10);

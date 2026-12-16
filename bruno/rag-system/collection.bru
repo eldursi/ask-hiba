@@ -16,12 +16,12 @@ docs {
   5. Status codes: 200 answer or refusal, 400 request/malformed, 403 disallowed browser origin or
      (mode secret-header) a missing or wrong secret (request/forbidden),
      415 wrong content type, 429 cost/over-cap or cost/spend-stop,
-     504 retrieval/timeout, 502 other backend failure.
+     504 answering/timeout, 502 other backend failure.
   6. A refusal is a 200 with refused true. Every answer carries traceId and index.
-     There is no related field; trace never appears in the body (it is audit-only).
+     trace never appears in the body (it is audit-only).
   7. Contract: contracts/query-response.contract.json.
   8. Run "Query - grounded question" first: it captures traceId for the feedback request.
-  10. Follow-up questions: an answer can carry sessionId. Send it back in the x-rag-session-id header
+  9. Follow-up questions: an answer can carry sessionId. Send it back in the x-rag-session-id header
       to continue the conversation. In mode secret-header it is a token signed for the x-rag-user that asked.
       "Query - identifier" sends the sessionId captured by "Query - grounded question".
 }

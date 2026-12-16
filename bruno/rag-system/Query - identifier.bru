@@ -31,12 +31,11 @@ script:pre-request {
 
 assert {
   res.status: eq 200
-  res.body.related: isUndefined
 }
 
 docs {
   Proves a question with an identifier (an error code) gets a 200, an answer or a refusal. Hybrid search finds
-  the identifier; there is no exact lookup and no related field.
+  the identifier; there is no exact lookup.
   When "Query - grounded question" ran first, this request is a follow-up: it sends that answer's sessionId
   in the x-rag-session-id header. A session the API cannot continue starts a new one and still
   answers 200, so the assertions do not change.

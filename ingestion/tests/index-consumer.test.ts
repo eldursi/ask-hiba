@@ -20,7 +20,7 @@ beforeEach(() => {
   quietLogs();
 });
 
-describe('TestSyncConsumer', () => {
+describe('sync consumer', () => {
   it('a request starts 1 run named after source and export with the request as input', async () => {
     const sfn = sfnWith();
     await handle(message(REQUEST), sfn, ARN);

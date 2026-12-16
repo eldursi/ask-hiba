@@ -1,7 +1,7 @@
 // Twin of test_content.py. GitLab content: normalization, front matter, identifiers, keys and the
 // metadata file. Also `titleFor` and `inScope`, from gitlab_client.py.
 import { describe, expect, it } from 'vitest';
-import { contentSha, pyStrip, pyStripEnd } from '../core/formats.js';
+import { contentSha, trimText, trimTextEnd } from '../core/formats.js';
 import { metadataKey } from '../core/state.js';
 import {
   buildMetadata, cleanMarkdown, inScope, normalize, parseFrontMatter, parseIdentifiers, titleFor,
@@ -11,7 +11,7 @@ import {
 const sourceDoc = (content: string): SourceDoc =>
   ({ path: 'p.md', repo: 'r', commitSha: 'sha', content, url: 'http://u', title: 'Title' });
 
-describe('TestNormalizeAndSha', () => {
+describe('normalize and SHA', () => {
   it('crlf and trailing whitespace do not change sha', () => {
     // I1: cosmetic differences give the SAME body SHA, or the KB re-embeds for nothing.
     const a = cleanMarkdown('# Title\r\nhello world  \r\n\r\n\r\n');
@@ -28,7 +28,7 @@ describe('TestNormalizeAndSha', () => {
   });
 });
 
-describe('TestFrontMatter', () => {
+describe('front matter', () => {
   it('parses title and strips block from body', () => {
     const { meta, body } = parseFrontMatter('---\ntitle: Deploy Runbook\n---\n# Deploy\nsteps');
     expect(meta.get('title')).toBe('Deploy Runbook');
@@ -78,7 +78,7 @@ describe('TestFrontMatter', () => {
   });
 });
 
-describe('TestIdentifiers', () => {
+describe('identifiers', () => {
   it('parses known kinds and drops unknown', () => {
     expect(parseIdentifiers('service-repo:payments, route:/checkout, bogus:thing'))
       .toEqual([{ kind: 'service-repo', value: 'payments' }, { kind: 'route', value: '/checkout' }]);
@@ -90,7 +90,7 @@ describe('TestIdentifiers', () => {
   });
 });
 
-describe('TestKeysAndMetadata', () => {
+describe('keys and metadata', () => {
   it('metadata file key is the object key plus .metadata.json', () => {
     expect(metadataKey('gitlab/a.md')).toBe('gitlab/a.md.metadata.json');
   });
@@ -102,7 +102,7 @@ describe('TestKeysAndMetadata', () => {
 });
 
 // From gitlab_client.py: the title and the files the importer reads.
-describe('TestTitleAndScope', () => {
+describe('title and scope', () => {
   it('the title is the front matter title then the first heading then the file name', () => {
     expect(titleFor(new Map([['title', 'Front']]), '# Heading', 'docs/a.md')).toBe('Front');
     expect(titleFor(new Map(), 'intro\r\n# Heading  \nmore', 'docs/a.md')).toBe('Heading');
@@ -130,7 +130,7 @@ describe('FreshnessMetadata', () => {
   });
 });
 
-// The whitespace and line-break sets of `pyStrip`, `pyStripEnd` and `pySplitLines` (`ingestion/core/formats.ts`).
+// The whitespace and line-break sets of `trimText`, `trimTextEnd` and `splitTextLines` (`ingestion/core/formats.ts`).
 // JS trim() differs: it also trims U+FEFF and keeps U+001C to U+001F and U+0085.
 describe('whitespace rules', () => {
   it('normalize strips trailing whitespace per line, and keeps U+FEFF', () => {
@@ -181,11 +181,11 @@ describe('Linear-time trailing strip', () => {
     it(`normalize finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
       expect(elapsedMs(() => normalize(text))).toBeLessThan(200);
     });
-    it(`pyStrip finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
-      expect(elapsedMs(() => pyStrip(text))).toBeLessThan(200);
+    it(`trimText finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
+      expect(elapsedMs(() => trimText(text))).toBeLessThan(200);
     });
-    it(`pyStripEnd finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
-      expect(elapsedMs(() => pyStripEnd(text))).toBeLessThan(200);
+    it(`trimTextEnd finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
+      expect(elapsedMs(() => trimTextEnd(text))).toBeLessThan(200);
     });
   }
 });

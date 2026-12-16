@@ -29,7 +29,7 @@ async function listing(
   return { listed, docs: await Promise.all(listed.map((f) => source.readFile(f))) };
 }
 
-describe('TestGitLabHttpSource', () => {
+describe('GitLab HTTP source', () => {
   it('requires https base url', () => {
     for (const baseUrl of ['http://gitlab.example.com', 'https://user:pw@gitlab.example.com']) {
       expect(() => new GitLabHttpSource({ baseUrl, token: 't', retry: noWaitRetry() }), baseUrl).toThrow(/plain https URL/);
@@ -66,7 +66,7 @@ describe('TestGitLabHttpSource', () => {
   });
 });
 
-describe('TestGitLabClientReads', () => {
+describe('GitLab client reads', () => {
   it('head reads the project then its default branch', async () => {
     const api = new GitLabApi({ [PROJECT]: { 'a.md': '# a' } }, { branch: 'trunk' });
     const head = await sourceFor(api).head(PROJECT);
@@ -146,7 +146,7 @@ describe('TestGitLabClientReads', () => {
   });
 });
 
-describe('TestGitLabClientHttp', () => {
+describe('GitLab client HTTP', () => {
   const file: GitLabFile = { repo: PROJECT, path: 'a.md', blobId: 'b', ref: 'main', webUrl: '', commit: 'c' };
 
   it('every request has a 30 s timeout, refuses redirects and sends the token', async () => {
@@ -222,7 +222,7 @@ describe('TestGitLabClientHttp', () => {
   });
 });
 
-describe('TestGitLabClientEdges', () => {
+describe('GitLab client edges', () => {
   const route = (answers: Record<string, unknown>): GitLabHttpSource => {
     vi.stubGlobal('fetch', (async (input: string | URL | Request) => {
       const url = String(input);

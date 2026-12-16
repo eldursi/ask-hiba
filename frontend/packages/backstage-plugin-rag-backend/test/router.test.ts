@@ -432,7 +432,7 @@ describe('failures of the plugin itself use contract kinds', () => {
     expect(await res.json()).toEqual(UNREACHABLE);
   });
 
-  it('no answer within rag.timeoutMs: 504 retrieval/timeout', async () => {
+  it('no answer within rag.timeoutMs: 504 answering/timeout', async () => {
     const { host } = await withApi(() => 'hang', { 'rag.timeoutMs': 100 });
 
     const res = await post(host, '/query', { text: QUESTION }, {
@@ -442,7 +442,7 @@ describe('failures of the plugin itself use contract kinds', () => {
     expect(res.status).toBe(504);
     expect(await res.json()).toEqual({
       error: 'HIBA did not answer in time. Try again.',
-      kind: 'retrieval/timeout',
+      kind: 'answering/timeout',
     });
   });
 

@@ -11,7 +11,7 @@ const GOLDEN =
   + '"modified_at":{"value":{"numberValue":123,"type":"NUMBER"}},'
   + '"title":{"value":{"stringValue":"Doc","type":"STRING"}}}}';
 
-describe('TestContentSha', () => {
+describe('content SHA', () => {
   it('differs for different input', () => {
     expect(contentSha('hello')).not.toBe(contentSha('hello!'));
   });
@@ -24,7 +24,7 @@ describe('TestContentSha', () => {
 
 // The metadata SHA gates re-embedding, so identical metadata must serialize to identical bytes:
 // keys sorted at every level, no spaces, insertion order ignored.
-describe('TestMetadataBytes', () => {
+describe('metadata bytes', () => {
   it('matches the golden bytes in any insertion order', () => {
     expect(serializeMetadata({ title: 'Doc', deprecated: false, modified_at: 123 })).toBe(GOLDEN);
     expect(serializeMetadata({ modified_at: 123, title: 'Doc', deprecated: false })).toBe(GOLDEN);
@@ -71,7 +71,7 @@ describe('TestMetadataBytes', () => {
   });
 });
 
-describe('TestStableJson', () => {
+describe('stable json', () => {
   it('sorts keys at every level and keeps array order', () => {
     expect(stableJson({ b: [3, { d: 1, c: 2 }], a: 'x' })).toBe('{"a":"x","b":[3,{"c":2,"d":1}]}');
   });
@@ -86,7 +86,7 @@ describe('TestStableJson', () => {
 });
 
 // The lock conditions and the last complete sync compare these strings, so string order must be time order.
-describe('TestUtcIso', () => {
+describe('UTC ISO', () => {
   it('any zone becomes whole seconds utc with a z', () => {
     expect(utcIso(new Date('2026-09-23T14:00:00+02:00'))).toBe('2026-09-23T12:00:00Z');
   });

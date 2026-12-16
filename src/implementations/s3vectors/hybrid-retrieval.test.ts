@@ -159,7 +159,7 @@ describe('hybridRetriever', () => {
     const fake = fakeClients({ queryError: () => named('ValidationException', 'topK must be at most 100') });
     const out = await hybridRetriever(fake.client, fake.client, SETTINGS)(QUESTION);
     expect(fake.of(QueryVectorsCommand)).toHaveLength(1);
-    expect(out).toEqual({ ok: false, error: { kind: 'retrieval/invalid-query', message: 'topK must be at most 100' } });
+    expect(out).toEqual({ ok: false, error: { kind: 'retrieval/invalid-input', message: 'topK must be at most 100' } });
   });
 
   it('maps a missing index to a permanent error, and a throttle to a transient one', async () => {
