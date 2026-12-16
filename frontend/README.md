@@ -28,4 +28,4 @@ To check your work, run `pnpm run lint && pnpm run typecheck && pnpm run test &&
 The backend's error body is `{ error, kind }`, not `{ message, kind }`. `toRagError` in
 `src/chat/client.ts` reads `kind` *only* when `body.error` is a string. Otherwise it falls back to
 `unknown_error` → "Something went wrong" (or, for a 429, 502, 503 or 504, to `request/rate-limited`
-→ "Ask the docs is busy"; for a 401 or 403, to "Access refused"). A stub that sends `message` makes a correct client look broken.
+→ "HIBA is busy"; for a 401 or 403, to "Access refused"). A stub that sends `message` makes a correct client look broken.

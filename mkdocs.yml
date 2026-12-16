@@ -1,5 +1,5 @@
-site_name: Ask the docs
-site_description: Architecture, deploy and operations guides, and ADRs for Ask the docs.
+site_name: HIBA
+site_description: Architecture, deploy and operations guides, and ADRs for HIBA.
 docs_dir: docs
 use_directory_urls: false
 
@@ -82,7 +82,7 @@ nav:
   - Deploy:
       - Deployer guide, company account: deployer-guide.md
       - Dev account from a laptop: deploy-dev-from-a-laptop.md
-      - Ask the docs from an AI coding tool (test gateway): connect-ai-coding-tool.md
+      - Use HIBA from an AI coding tool (test gateway): connect-ai-coding-tool.md
       - Release checks after a deploy: release-checks.md
       - Sources and tokens: 13_connecting_data_sources.md
       - Checks before access opens: manual-cdk-deployment.md

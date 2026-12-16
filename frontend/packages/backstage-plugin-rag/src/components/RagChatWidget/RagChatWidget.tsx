@@ -1,4 +1,4 @@
-// The floating "Ask the docs" widget: a Fab fixed bottom-right that opens a right-hand,
+// The floating "HIBA" widget: a Fab fixed bottom-right that opens a right-hand,
 // modal panel with the themed `<RagChat>`. The host mounts it once at the app root, next to
 // `<SignalsDisplay />`, so it is on every page.
 import { useCallback, useId, useRef, useState } from 'react';

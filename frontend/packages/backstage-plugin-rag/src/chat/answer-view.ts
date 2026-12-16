@@ -83,10 +83,10 @@ export const EMPTY_STATE = {
 
 /** The floating widget: its open button, panel title, and header buttons. */
 export const WIDGET = {
-  open: 'Ask the docs',
-  title: 'Ask the docs',
+  open: 'HIBA',
+  title: 'HIBA',
   newConversation: 'New conversation',
-  close: 'Close Ask the docs',
+  close: 'Close HIBA',
 } as const;
 
 /** Under the question box. */

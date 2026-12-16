@@ -1,4 +1,6 @@
-# Ask the docs
+# HIBA
+
+HIBA is short for Home of Intelligent Business Answers.
 
 This site documents an internal question-answering system over the GitLab Markdown and Confluence pages configured for import. It runs on Amazon Bedrock in AWS `eu-west-1`.
 

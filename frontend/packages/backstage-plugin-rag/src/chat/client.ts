@@ -289,7 +289,7 @@ function isProxyRefusal(status: number): boolean {
  * `ragErrorMessage`, which owns the copy for every client-produced kind.
  */
 function toNotAllowedError(status: number): RagError {
-  return { error: `refused before it reached Ask the docs (HTTP ${status})`, kind: RAG_ERROR_KIND.notAllowed };
+  return { error: `refused before it reached HIBA (HTTP ${status})`, kind: RAG_ERROR_KIND.notAllowed };
 }
 
 function toNetworkError(err: unknown, fallbackMessage = 'Network error'): RagError {

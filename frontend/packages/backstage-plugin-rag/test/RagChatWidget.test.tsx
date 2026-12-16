@@ -1,4 +1,4 @@
-// The floating "Ask the docs" widget: a Fab that opens a right-hand panel with `<RagChat>`.
+// The floating "HIBA" widget: a Fab that opens a right-hand panel with `<RagChat>`.
 // Everything below the Backstage API fakes is real: the widget, the theme bridge, `useRagClient`,
 // `RagClient` and `<RagChat>`. Chat behaviour (answers, refusals, errors, the thread) is pinned
 // once, in `test/chat/RagChat.test.tsx`; this file pins what the plugin adds.
@@ -22,8 +22,8 @@ function mountWidget(respond: (call: FetchCall) => Response | Promise<Response>)
 
 async function openPanel() {
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Ask the docs' }));
-  return { user, panel: await screen.findByRole('dialog', { name: 'Ask the docs' }) };
+  await user.click(screen.getByRole('button', { name: 'HIBA' }));
+  return { user, panel: await screen.findByRole('dialog', { name: 'HIBA' }) };
 }
 
 /** Opens the panel, asks a question and waits for the answer area to settle. */
@@ -39,7 +39,7 @@ async function ask(respond: (call: FetchCall) => Response | Promise<Response>) {
 describe('RagChatWidget: open and close', () => {
   it('shows a closed Fab that names its panel and opens it on click', async () => {
     mountWidget(() => json(404, {}));
-    const fab = screen.getByRole('button', { name: 'Ask the docs' });
+    const fab = screen.getByRole('button', { name: 'HIBA' });
     expect(fab.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('dialog')).toBeNull();
 
@@ -47,7 +47,7 @@ describe('RagChatWidget: open and close', () => {
 
     expect(fab.getAttribute('aria-expanded')).toBe('true');
     expect(fab.getAttribute('aria-controls')).toBe(panel.id);
-    expect(within(panel).getByRole('heading', { name: 'Ask the docs' })).toBeTruthy();
+    expect(within(panel).getByRole('heading', { name: 'HIBA' })).toBeTruthy();
   });
 
   it('moves focus to the question field when the panel opens', async () => {
@@ -64,7 +64,7 @@ describe('RagChatWidget: open and close', () => {
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    const fab = screen.getByRole('button', { name: 'Ask the docs' });
+    const fab = screen.getByRole('button', { name: 'HIBA' });
     expect(fab.getAttribute('aria-expanded')).toBe('false');
     await waitFor(() => expect(document.activeElement).toBe(fab));
   });
@@ -73,7 +73,7 @@ describe('RagChatWidget: open and close', () => {
     const { user, panel } = await ask(() => json(200, fixture));
     expect(within(panel).getByText('Release runbook')).toBeTruthy();
 
-    await user.click(within(panel).getByRole('button', { name: 'Close Ask the docs' }));
+    await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
     const reopened = (await openPanel()).panel;
@@ -93,7 +93,7 @@ describe('RagChatWidget: Backstage refusals', () => {
     const alert = within(panel).getByRole('alert');
     expect(within(alert).getByText('Access refused')).toBeTruthy();
     // The owner-approved text.
-    expect(alert.textContent).toContain('Ask the docs refused this request. If you use Backstage, sign in again.');
+    expect(alert.textContent).toContain('HIBA refused this request. If you use Backstage, sign in again.');
   });
 });
 
@@ -115,7 +115,7 @@ describe('RagChatWidget: New conversation', () => {
     // 1 button, in the header before the close button (the thread has no text button).
     const [newConversation, ...others] = within(panel).getAllByRole('button', { name: 'New conversation' });
     expect(others).toHaveLength(0);
-    const close = within(panel).getByRole('button', { name: 'Close Ask the docs' });
+    const close = within(panel).getByRole('button', { name: 'Close HIBA' });
     expect(newConversation!.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(newConversation!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(panel.querySelector('.rag-chat')?.contains(newConversation!)).toBe(false);

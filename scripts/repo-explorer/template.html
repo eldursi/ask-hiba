@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ask the docs: system explorer</title>
+<title>HIBA: system explorer</title>
 <style>
 :root{
   --bg:#ffffff; --panel:#ffffff; --ink:#14213d; --ink2:#3d4a66; --line:#c9d3e6; --soft:#f3f7ff;
@@ -185,7 +185,7 @@ details summary{cursor:pointer;font-weight:700}
 </head>
 <body>
 <header class="top"><div class="top-inner">
-  <div class="brand">Ask the docs <span>· system explorer</span></div>
+  <div class="brand">HIBA <span>· system explorer</span></div>
   <nav class="tabs" role="tablist" id="tabs"></nav>
   <button class="iconbtn" id="themeBtn" title="Switch light and dark">◐ Theme</button>
 </div></header>
@@ -193,8 +193,8 @@ details summary{cursor:pointer;font-weight:700}
 
 <!-- START -->
 <section class="view" id="v-start">
-  <h1>Ask the docs, in one page</h1>
-  <p class="lead">Ask the docs answers employees' questions from the GitLab Markdown files and Confluence pages that we configure for import. Every answer cites its sources, or the system gives an honest refusal. It runs serverless on AWS in <code>eu-west-1</code> (Ireland), and the chat lives inside Backstage, the company developer portal.</p>
+  <h1>HIBA, in one page</h1>
+  <p class="lead">HIBA answers employees' questions from the GitLab Markdown files and Confluence pages that we configure for import. Every answer cites its sources, or the system gives an honest refusal. It runs serverless on AWS in <code>eu-west-1</code> (Ireland), and the chat lives inside Backstage, the company developer portal.</p>
   <p class="muted">This page has 3 kinds of view. The flow views (<b>Ask a question</b>, <b>Sync</b>, <b>Ops and alarms</b>) play 1 request through the system, 1 step at a time. <b>People and journeys</b> follows the 4 roles. <b>Repo map</b> explains every folder and every file in the repository.</p>
 
   <h2>How it works in 4 sentences</h2>
@@ -239,9 +239,9 @@ details summary{cursor:pointer;font-weight:700}
   <div class="chatwrap">
     <div>
       <div class="bs-frame">
-        <div class="bs-bar">◼ <b>Backstage</b> · Home › Ask the docs</div>
+        <div class="bs-bar">◼ <b>Backstage</b> · Home › HIBA</div>
         <div class="chat">
-          <div class="chat-head"><span>Ask the docs</span><button class="nc" id="newConv" title="New conversation">⊞</button> <button class="nc" title="Close Ask the docs">✕</button></div>
+          <div class="chat-head"><span>HIBA</span><button class="nc" id="newConv" title="New conversation">⊞</button> <button class="nc" title="Close HIBA">✕</button></div>
           <div class="thread" id="thread"></div>
           <div class="composer"><input id="qInput" aria-label="Ask a question"><button class="btn" id="sendBtn">Send</button></div><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:0 12px 8px;font-size:11px;color:var(--ink2)"><span>Enter to send, Shift+Enter for a new line</span><span>Answers can be wrong: check the source.</span></div>
         </div>
@@ -453,7 +453,7 @@ content-type: application/json
 const S={
  ui:{n:['ui'],title:'The employee sends a question',what:'The chat widget in Backstage sends the text of the question to the Backstage backend. On a follow-up it also sends the session id of the last answer. While it waits it shows 3 moving dots, and the Send button becomes Stop.',data:'{"text":"How do I rotate the payments API key?"}',code:'`frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `conversation.ts` `addTurn`',stops:'`RagClient` returns an error value and never throws. The question goes back into the box so the employee can send it again.'},
  be:{n:['be'],e:['ui>be'],title:'The Backstage backend adds identity and limits',what:'The backend plugin forwards the body. It adds a SHA-256 hash of the user (a one-way fingerprint, so the user name never leaves Backstage), the session id on a follow-up, and the shared secret when the API runs in `secret-header` mode. It also applies limits: 1 question in flight per user, a burst of 5 then 10 per minute per user, and 18 in flight in total.',data:REQ,code:'`frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`, `createQueryLimiter`',stops:'Over a limit: 429. API unreachable: 502. No answer in 35 seconds: 504.'},
- apigw:{n:['apigw'],e:['be>apigw'],title:'API Gateway receives the request',what:'A public REST API on API Gateway. In the default mode `none` it checks nothing. The stage throttles to 3 requests per second with a burst of 10, which protects the cost cap from a flood.',code:'`infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`; `infra/api-protection.ts` `MODES`',stops:'Over the throttle: 429, which the chat shows as "Ask the docs is busy".'},
+ apigw:{n:['apigw'],e:['be>apigw'],title:'API Gateway receives the request',what:'A public REST API on API Gateway. In the default mode `none` it checks nothing. The stage throttles to 3 requests per second with a burst of 10, which protects the cost cap from a flood.',code:'`infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`; `infra/api-protection.ts` `MODES`',stops:'Over the throttle: 429, which the chat shows as "HIBA is busy".'},
  entry:{n:['entry'],e:['apigw>entry'],title:'The Lambda checks the request',what:'The query Lambda starts. It checks the shared secret first (only in `secret-header` mode), then the browser origin, the content type and the body. A question can be at most 4,000 characters.',code:'`src/implementations/serving/entry.ts` `handler`; `lambda-handler.ts` `makeApiGatewayHandler`; `src/modules/serving/handler.ts` `MAX_QUERY_CHARS`',stops:'Wrong secret or origin: 403. Bad body: 400. Not JSON: 415. A rejected request is audited on a best-effort basis.'},
  serve:{n:['serve'],e:['entry>serve'],title:'Serving starts the pipeline under a deadline',what:'Serving runs the answer path under a time limit, so a slow model call cannot hold the Lambda. At the end it builds 2 views of the 1 outcome: the HTTP response and the audit record. In `secret-header` mode it also opens the signed session id and signs the new one for the same user.',code:'`src/modules/serving/handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `session-binding.ts` `openSession`',stops:'`ERROR_PRESENTATION` maps each typed error into 429, 504 or 502.'},
  fresh:{n:['router','state'],e:['serve>router','router>state'],title:'Freshness check',what:'The Router reads SystemStateTable: when was the last complete sync of each source? An old index still answers, but the answer carries a warning. A failed status read reports unknown age and records the error in the audit log.',data:'BatchGetItem (1 call)\n  pk=source#gitlab      → snapshotCapturedAt 2026-12-14T03:41Z, partial false\n  pk=source#confluence  → snapshotCapturedAt 2026-12-14T04:02Z, partial false\nindex age = now − the oldest last complete sync = 6 h',code:'`src/modules/router/router.ts` `Router.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `readIndex`',stops:'A stale or unreadable index does not stop answering.'},
@@ -484,16 +484,16 @@ const Q_SCEN=[
   result:{kind:'refused',title:'Outside what I can answer',text:'I can\'t help with this request.',age:'Docs last refreshed 6 hours ago'}},
  {id:'cap',label:'Daily limit reached',tag:'429',q:'How do I request a new laptop?',intro:'The organisation has used all its questions for today. The cost guard refuses before any model call, so the question costs nothing.',
   steps:[S.ui,S.be,S.apigw,S.entry,S.serve,S.fresh,clone(S.cost,{stop:true,stopNode:'router',data:'UpdateItem pk=count#2026-12-14 (add 1 while under the cap)\n→ ConditionalCheckFailed: the count is already 40',title:'Cost guard: the daily cap is used up',stops:'429 with error kind `cost/over-cap`. The cap resets at 00:00 UTC.'}),S.audit,clone(S.reply,{title:'The chat shows the limit',what:'The widget maps the 429 and its error kind to a plain message.',data:'429 Too Many Requests'})],
-  result:{kind:'err',title:'Daily limit reached',text:'Ask the docs has reached its daily question limit. It resets tomorrow.'}},
+  result:{kind:'err',title:'Daily limit reached',text:'HIBA has reached its daily question limit. It resets tomorrow.'}},
  {id:'spend',label:'Spend stop on',tag:'429',q:'What is our on-call policy?',intro:'The monthly budget ran out, and the Budget watcher set the Spend stop. Every question is refused until a person clears it.',
   steps:[S.ui,S.be,S.apigw,S.entry,S.serve,S.fresh,clone(S.cost,{stop:true,stopNode:'router',data:'GetItem pk=spend-stop, ConsistentRead → {"pk":"spend-stop","engaged":true}',title:'Cost guard: the Spend stop is set',stops:'429 with error kind `cost/spend-stop`. It does not use a unit of the cap.'}),S.audit,clone(S.reply,{title:'The chat shows the pause',data:'429 Too Many Requests'})],
-  result:{kind:'err',title:'Paused: spending limit',text:'Ask the docs has reached its spending limit and is not answering right now.'}},
+  result:{kind:'err',title:'Paused: spending limit',text:'HIBA has reached its spending limit and is not answering right now.'}},
  {id:'stale',label:'Old index, answer with warning',tag:'200',q:'How do I rotate the payments API key?',intro:'The last complete sync is older than 48 hours. The system still answers, and the chat shows a warning.',
   steps:[S.ui,S.be,S.apigw,S.entry,S.serve,clone(S.fresh,{data:'pk=source#gitlab → snapshotCapturedAt 2026-12-11T03:40Z\nindex age = 78 h, over the 48 h limit → stale: true (the answer continues)',title:'Freshness check: the index is old'}),S.cost,S.embed,S.search,S.llm,S.policy,S.judge,S.save,S.audit,S.reply],
   result:{kind:'answer',text:'Rotate the key with the `rotate-key` job in the payments pipeline [1].',srcs:[['Key rotation runbook','updated 9 Dec 2026']],age:'Docs last refreshed 3 days ago',warn:'These docs may be out of date. Recent edits could be missing.'}},
  {id:'busy',label:'Too many requests',tag:'429',q:'What is the VPN address?',intro:'API Gateway throttles at 3 requests per second (burst 10). The request never reaches the Lambda.',
-  steps:[S.ui,S.be,clone(S.apigw,{stop:true,stopNode:'apigw',title:'API Gateway throttles the request',stops:'429, shown as "Ask the docs is busy". The question does not use the cap.'}),clone(S.reply,{n:['ui'],e:[],title:'The chat shows the message',data:'429 Too Many Requests'})],
-  result:{kind:'err',title:'Ask the docs is busy',text:'Ask the docs is busy. Try again in a few seconds.'}},
+  steps:[S.ui,S.be,clone(S.apigw,{stop:true,stopNode:'apigw',title:'API Gateway throttles the request',stops:'429, shown as "HIBA is busy". The question does not use the cap.'}),clone(S.reply,{n:['ui'],e:[],title:'The chat shows the message',data:'429 Too Many Requests'})],
+  result:{kind:'err',title:'HIBA is busy',text:'HIBA is busy. Try again in a few seconds.'}},
 ];
 </script>
 <script>
@@ -632,7 +632,7 @@ const ROLES=[
 document.getElementById('roles').innerHTML=ROLES.map(([n,c,d])=>`<div class="card tint-${c}"><div class="who">${n}</div><div>${d}</div></div>`).join('');
 const JOURNEYS=[
  {t:'Employee: ask a question',c:'purple',steps:[
-  ['Opens "Ask the docs" in Backstage and types a question.','The frontend plugin sends `{text}` to the backend plugin, which adds a hashed user id and calls `POST /query`. Play it in the Ask a question view.'],
+  ['Opens "HIBA" in Backstage and types a question.','The frontend plugin sends `{text}` to the backend plugin, which adds a hashed user id and calls `POST /query`. Play it in the Ask a question view.'],
   ['Waits while 3 dots move; can press Stop.','The Lambda runs freshness, cost guard, retrieval, Converse and the Answer policy. The backend gives up after 35 seconds.'],
   ['Reads the answer and selects a citation number or a source chip.','Each `[n]` points to a passage; the chip opens the GitLab or Confluence page. The index age shows on the right under the answer.'],
   ['Asks a follow-up.','The widget sends the session id. The Lambda loads the last 6 turns and rewrites the question to stand on its own.'],

@@ -201,10 +201,10 @@ describe('toErrorView', () => {
   });
 
   it('a busy service reads as temporary and keeps the backend sentence', () => {
-    expect(toErrorView(err('request/rate-limited', 'Ask the docs is busy. Try again in a few seconds.'))).toEqual({
+    expect(toErrorView(err('request/rate-limited', 'HIBA is busy. Try again in a few seconds.'))).toEqual({
       tone: 'paused',
-      title: 'Ask the docs is busy',
-      message: 'Ask the docs is busy. Try again in a few seconds.',
+      title: 'HIBA is busy',
+      message: 'HIBA is busy. Try again in a few seconds.',
     });
   });
 
@@ -218,7 +218,7 @@ describe('toErrorView', () => {
       expect(toErrorView(err(kind))).toMatchObject({
         tone: 'blocked',
         title: 'Access refused',
-        message: 'Ask the docs refused this request. If you use Backstage, sign in again.',
+        message: 'HIBA refused this request. If you use Backstage, sign in again.',
       });
     }
   });

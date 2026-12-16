@@ -2,7 +2,7 @@
   "name": "@internal/plugin-rag",
   "version": "0.1.0",
   "private": true,
-  "description": "Backstage frontend plugin: the 'Ask the docs' floating widget. Renders <RagChat> (src/chat/) in the host's Material-UI theme and calls the RAG API through the rag backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
+  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Renders <RagChat> (src/chat/) in the host's Material-UI theme and calls the RAG API through the rag backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
   "backstage": {
     "role": "frontend-plugin"
   },

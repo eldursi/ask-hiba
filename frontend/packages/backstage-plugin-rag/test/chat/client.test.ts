@@ -368,8 +368,8 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     if (!result.ok) {
       expect(result.status).toBe(status);
       expect(result.error.kind).toBe('request/rate-limited');
-      expect(errorTitle(result.error.kind)).toBe('Ask the docs is busy');
-      expect(ragErrorMessage(result.error)).toBe('Ask the docs is busy. Try again in a few seconds.');
+      expect(errorTitle(result.error.kind)).toBe('HIBA is busy');
+      expect(ragErrorMessage(result.error)).toBe('HIBA is busy. Try again in a few seconds.');
     }
   });
 
@@ -386,7 +386,7 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     const result = await client.query('hello');
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(ragErrorMessage(result.error)).toBe('Ask the docs is busy. Try again in 5 seconds.');
+    if (!result.ok) expect(ragErrorMessage(result.error)).toBe('HIBA is busy. Try again in 5 seconds.');
   });
 
   it('keeps the backend sentence when the body has a contract error', async () => {

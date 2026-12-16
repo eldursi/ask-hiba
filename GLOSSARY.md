@@ -1,6 +1,6 @@
 # Glossary
 
-**Ask the docs** answers employees' Questions from the GitLab and Confluence pages configured for import. It finds the relevant passages first and then writes an Answer from them (retrieval-augmented generation, RAG).
+**HIBA** (Home of Intelligent Business Answers) answers employees' Questions from the GitLab and Confluence pages configured for import. It finds the relevant passages first and then writes an Answer from them (retrieval-augmented generation, RAG).
 
 This page fixes what each word means, and nothing else. How each term is built: [`docs/04_domain_model.md`][domain-model]. Why: the [decision log][decision-log] and [`docs/adr/`][adr-folder].
 
@@ -8,9 +8,9 @@ This page fixes what each word means, and nothing else. How each term is built: 
 
 ### The product
 
-**Ask the docs**:
+**HIBA**:
 The name of the system, as Users see it. Docs may say "the system" for short.
-_Avoid_: RAG system, the bot, docs service, assistant
+_Avoid_: Ask the docs (former name), RAG system, the bot, docs service, assistant
 
 ### People and roles
 
@@ -222,7 +222,7 @@ The honest reply "I couldn't find an answer to this in the docs", given when the
 _Avoid_: fallback, error, no-answer
 
 **Agentic loop**:
-An answer path where a model decides by itself to search again, 1 or more times, before it answers. Ask the docs has none.
+An answer path where a model decides by itself to search again, 1 or more times, before it answers. HIBA has none.
 _Avoid_: multi-hop search, agent loop
 
 **Conversation**:

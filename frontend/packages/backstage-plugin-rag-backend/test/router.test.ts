@@ -358,7 +358,7 @@ describe('a throttled Lambda behind API Gateway', () => {
     expect(res.status).toBe(503);
     expect(res.headers.get('retry-after')).toBe('5');
     expect(await res.json()).toEqual({
-      error: 'Ask the docs is busy. Try again in a few seconds.',
+      error: 'HIBA is busy. Try again in a few seconds.',
       kind: 'request/rate-limited',
     });
     expect(api.seen).toHaveLength(2);
@@ -404,7 +404,7 @@ describe('a throttled Lambda behind API Gateway', () => {
 
 describe('failures of the plugin itself use contract kinds', () => {
   const UNREACHABLE = {
-    error: 'Backstage could not reach Ask the docs. Try again in a few minutes.',
+    error: 'Backstage could not reach HIBA. Try again in a few minutes.',
     kind: 'serving/unexpected',
   };
 
@@ -441,7 +441,7 @@ describe('failures of the plugin itself use contract kinds', () => {
 
     expect(res.status).toBe(504);
     expect(await res.json()).toEqual({
-      error: 'Ask the docs did not answer in time. Try again.',
+      error: 'HIBA did not answer in time. Try again.',
       kind: 'retrieval/timeout',
     });
   });

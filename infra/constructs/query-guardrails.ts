@@ -31,7 +31,7 @@ const OUTPUT_PII_ENTITIES = [
   'UK_NATIONAL_INSURANCE_NUMBER',
 ] as const;
 // NAME is not masked: team names double as first names and came back as `{NAME}`.
-// EMAIL, PHONE and USERNAME are not masked: employees ask the docs who to contact.
+// EMAIL, PHONE and USERNAME are not masked: employees ask HIBA who to contact.
 //
 // The version description names the tier and a short fingerprint of the policy: the PII
 // list and each content filter as `TYPE=STRENGTH`. `Description` is the only property

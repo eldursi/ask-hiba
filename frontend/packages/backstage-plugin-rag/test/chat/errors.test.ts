@@ -20,7 +20,7 @@ describe('ragErrorMessage', () => {
   // The owner-approved text for a refused request.
   it('asks the reader to sign in again on a refused request', () => {
     const message = ragErrorMessage({ error: 'refused (HTTP 401)', kind: RAG_ERROR_KIND.notAllowed });
-    expect(message).toBe('Ask the docs refused this request. If you use Backstage, sign in again.');
+    expect(message).toBe('HIBA refused this request. If you use Backstage, sign in again.');
   });
 
   it('passes a backend error message through untouched', () => {

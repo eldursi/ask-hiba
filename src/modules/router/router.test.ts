@@ -120,8 +120,8 @@ describe('Answer path (at handleQuery, on fakes)', () => {
   });
 
   it.each([
-    { guard: new FakeCostGuard(0), kind: 'cost/over-cap', status: 429, detail: 'org-wide daily cap reached', message: 'Ask the docs has reached its daily question limit. It resets tomorrow.' },
-    { guard: new FakeCostGuard(2000, true), kind: 'cost/spend-stop', status: 429, detail: 'Spend stop set', message: 'Ask the docs has reached its spending limit and is not answering right now.' },
+    { guard: new FakeCostGuard(0), kind: 'cost/over-cap', status: 429, detail: 'org-wide daily cap reached', message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
+    { guard: new FakeCostGuard(2000, true), kind: 'cost/spend-stop', status: 429, detail: 'Spend stop set', message: 'HIBA has reached its spending limit and is not answering right now.' },
     { guard: { async authorizeAnswer() { return err({ kind: 'cost/backend-unavailable' as const, message: 'admission outcome unknown' }); } }, kind: 'cost/backend-unavailable', status: 502, detail: 'admission outcome unknown', message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
   ])('pins $kind and stops before opening the conversation', async ({ guard, kind, status, detail, message }) => {
     const store = new FakeConversationStore();

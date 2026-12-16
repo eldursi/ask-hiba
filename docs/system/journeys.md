@@ -60,6 +60,6 @@ flowchart TD
 
 | Journey | Who | Starts at | What the page shows | Read it to learn |
 |---|---|---|---|---|
-| [1. An employee asks a question](journey-employee.md) | Employee | The Backstage chat "Ask the docs" | How to ask, read citations, give feedback and respond to common outcomes. | What an employee sees, and why |
+| [1. An employee asks a question](journey-employee.md) | Employee | The Backstage chat "HIBA" | How to ask, read citations, give feedback and respond to common outcomes. | What an employee sees, and why |
 | [2. A content owner publishes, changes or removes a page](journey-content-owner.md) | Content owner | A saved page. There is no webhook: the sync reads the source twice a day | How changes reach answers, what happens when a sync fails, and how to withdraw content urgently. | When a change becomes answerable |
 | [3. The deployer and the owner](journey-deployer-owner.md) | Deployer and owner | The owner's decisions. The deployer puts them in 1 file and deploys | How a source, the cap, the budget and the model are set, then validated and deployed: production through GitLab CI, dev from a laptop. | Which settings exist, and which checks run before a deploy |

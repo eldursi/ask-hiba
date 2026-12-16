@@ -1,4 +1,6 @@
-# Ask the docs
+# HIBA
+
+HIBA is short for Home of Intelligent Business Answers.
 
 Internal, org-wide question answering over the GitLab Markdown and Confluence pages configured for import, on AWS
 **eu-west-1**.
@@ -13,7 +15,7 @@ Internal, org-wide question answering over the GitLab Markdown and Confluence pa
 > What it means, and the `secret-header` option, are in the
 > [system map, "Read this first"](docs/system/system-map.md#read-this-first-access-and-status). The decisions are ADR-0019 and ADR-0020.
 
-> **Dev-only MCP route.** The company MCP gateway does not exist yet. A dev test gateway lets Claude Code, Cursor or Kiro ask the docs.
+> **Dev-only MCP route.** The company MCP gateway does not exist yet. A dev test gateway lets Claude Code, Cursor or Kiro ask HIBA.
 > It has no sign-in. See [`docs/connect-ai-coding-tool.md`](docs/connect-ai-coding-tool.md).
 
 ## Start here

@@ -129,7 +129,7 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
 }
 
 /** The heading of a busy service; `client.ts` builds its fallback sentence from it. */
-export const BUSY_TITLE = 'Ask the docs is busy';
+export const BUSY_TITLE = 'HIBA is busy';
 
 /**
  * The heading a colleague reads above the message: it says which kind of problem this is before

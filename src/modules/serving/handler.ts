@@ -84,8 +84,8 @@ export interface QueryResponse {
 
 // Every error kind has one caller-safe status and message. Internal detail stays in the audit record.
 const ERROR_PRESENTATION = {
-  'cost/over-cap': { status: 429, message: 'Ask the docs has reached its daily question limit. It resets tomorrow.' },
-  'cost/spend-stop': { status: 429, message: 'Ask the docs has reached its spending limit and is not answering right now.' },
+  'cost/over-cap': { status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
+  'cost/spend-stop': { status: 429, message: 'HIBA has reached its spending limit and is not answering right now.' },
   'retrieval/timeout': { status: 504, message: 'The search took too long and was stopped. Please try again.' },
   'retrieval/invalid-query': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
   'retrieval/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },

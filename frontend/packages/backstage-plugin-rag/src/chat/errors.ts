@@ -66,7 +66,7 @@ export function ragErrorMessage(error: RagError): string {
     // and the API's own shared-secret refusal, whose body says only "forbidden".
     case RAG_ERROR_KIND.notAllowed:
     case 'request/forbidden':
-      return 'Ask the docs refused this request. If you use Backstage, sign in again.';
+      return 'HIBA refused this request. If you use Backstage, sign in again.';
     default:
       return error.error;
   }

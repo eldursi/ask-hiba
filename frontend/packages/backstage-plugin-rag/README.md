@@ -1,8 +1,8 @@
-# Ask the docs for Backstage
+# HIBA for Backstage
 
 > **Start page for the company account: `DEPLOYER.md` (repo root).** This page is for the Backstage install of both plugins. `DEPLOYER.md` section 4 says when to use it.
 
-This guide is for the person who installs "Ask the docs" in the company Backstage app. "Ask the docs" lets people ask a question and get an answer with sources from the company documents.
+This guide is for the person who installs "HIBA" in the company Backstage app. "HIBA" lets people ask a question and get an answer with sources from the company documents.
 
 The guide covers 2 private packages. Neither package is on a package registry. There are 2 ways to install them:
 
@@ -11,7 +11,7 @@ The guide covers 2 private packages. Neither package is on a package registry. T
 
 | Package | Role | What it does |
 |---|---|---|
-| `@internal/plugin-rag` | frontend plugin | A floating "Ask the docs" widget on every page. |
+| `@internal/plugin-rag` | frontend plugin | A floating "HIBA" widget on every page. |
 | `@internal/plugin-rag-backend` | backend plugin | Receives the question at `/api/rag`, checks the Backstage sign-in, and calls the RAG API. RAG means retrieval-augmented generation: the system finds the right passages first, then writes the answer from them. |
 
 The browser never calls the RAG API itself. Instead, the backend plugin forwards the question and adds a hashed user id (a scrambled id that hides the real name) in the `x-rag-user` header. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
@@ -141,7 +141,7 @@ With mode `none`, the API needs no shared secret from Backstage, so Backstage st
 
 Do this test in the real Backstage, after you sign in.
 
-1. Open any page. Select the "Ask the docs" button at the bottom right.
+1. Open any page. Select the "HIBA" button at the bottom right.
 2. Ask: `How do I roll back a deployment?`
 3. Expect an answer with at least 1 numbered citation (a link to a source), and an index line "Docs last refreshed ...".
 
@@ -157,10 +157,10 @@ With no source connected, the API answers from the sample corpus once it is inde
 | What you see | Cause | Fix |
 |---|---|---|
 | 401 or 403, "Access refused" | No Backstage user sign-in, or a service-only credential. | Sign in as a user. Check the backend auth setup. |
-| 502, "Backstage could not reach Ask the docs" | The backend cannot reach the API, or the API sent a body that is not JSON. | Check `rag.apiBaseUrl` (including `/prod`) and the network path from the backend. |
-| 504, "Ask the docs did not answer in time" | No answer within `rag.timeoutMs`. | Try again. Raise `rag.timeoutMs` only if it repeats. |
+| 502, "Backstage could not reach HIBA" | The backend cannot reach the API, or the API sent a body that is not JSON. | Check `rag.apiBaseUrl` (including `/prod`) and the network path from the backend. |
+| 504, "HIBA did not answer in time" | No answer within `rag.timeoutMs`. | Try again. Raise `rag.timeoutMs` only if it repeats. |
 | 429, "Daily limit reached" | The Daily question cap is reached. | Wait for the next UTC day, or ask the Owner. |
 | 429, "Paused: spending limit" | The Owner, or the Budget watcher at 100 % of the monthly budget, set the Spend stop. It stays on until the Owner clears it. | Ask the Owner. |
-| 429 with `Retry-After: 5`, title "Ask the docs is busy", then "You already have a question in progress", "You asked many questions in a short time" or "Ask the docs is busy. Try again in a few seconds." (kind `request/rate-limited`) | The backend plugin limits `/query`: 1 question in flight per user, 10 per minute per user (burst 5), 18 in flight in total. The counts live in memory in each backend process, so with R replicas a user can have R questions in flight. | Wait 5 seconds and ask again. `/feedback` is not limited. |
-| 503 with `Retry-After: 5`, title "Ask the docs is busy" (kind `request/rate-limited`) | The API Gateway answered twice with its own 500 for a throttled query Lambda (all 20 instances busy). The backend plugin retried once after 1 to 2 s. | Wait 5 seconds and ask again. If it repeats, tell the Owner: the `QueryApiQueryFnThrottlesAlarm` shows it. |
+| 429 with `Retry-After: 5`, title "HIBA is busy", then "You already have a question in progress", "You asked many questions in a short time" or "HIBA is busy. Try again in a few seconds." (kind `request/rate-limited`) | The backend plugin limits `/query`: 1 question in flight per user, 10 per minute per user (burst 5), 18 in flight in total. The counts live in memory in each backend process, so with R replicas a user can have R questions in flight. | Wait 5 seconds and ask again. `/feedback` is not limited. |
+| 503 with `Retry-After: 5`, title "HIBA is busy" (kind `request/rate-limited`) | The API Gateway answered twice with its own 500 for a throttled query Lambda (all 20 instances busy). The backend plugin retried once after 1 to 2 s. | Wait 5 seconds and ask again. If it repeats, tell the Owner: the `QueryApiQueryFnThrottlesAlarm` shows it. |
 | 403, "Access refused", API kind `request/forbidden` | The API runs in secret-header mode and the backend sent no secret or a different one. | Set `rag.sharedSecret` to the current `ProxySecret` value. |

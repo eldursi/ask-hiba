@@ -3,9 +3,9 @@ name: ask-dunelm-docs
 description: Asks Dunelm's internal engineering docs (indexed GitLab and Confluence pages) a question and returns a cited answer. Use when the user asks how an internal Dunelm service, process or runbook works, or where something is documented. Not for public or third-party library docs.
 ---
 
-# Ask the docs
+# HIBA
 
-Ask the docs answers questions from indexed internal documentation. Each answer is **cited**: it comes with the
+HIBA answers questions from indexed internal documentation. Each answer is **cited**: it comes with the
 pages it was built from. The citations are the evidence; the answer is only as good as they are.
 
 Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending in `/prod/`
@@ -45,7 +45,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
      when the answer seems obvious: the user checks the source, not the tone.
    - `refused: true`: tell the user the docs do not cover this question, in those words. A refusal is a
      correct result: the docs hold no evidence for an answer. Exception: when `answer` is
-     "I can't help with this request.", a safety filter blocked it; say the question is outside what Ask the docs answers.
+     "I can't help with this request.", a safety filter blocked it; say the question is outside what HIBA answers.
    - `index.stale: true` or `index.partial: true`: add 1 line saying the docs index may be out of date or incomplete.
    - Anything you add from your own knowledge goes after the cited answer, under the label "Not from the docs:".
 

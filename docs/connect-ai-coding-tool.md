@@ -1,4 +1,4 @@
-# Ask the docs from an AI coding tool (test gateway)
+# Use HIBA from an AI coding tool (test gateway)
 
 Until the platform team sets up the company MCP gateway, you can reach the docs assistant from an AI
 coding tool (Claude Code, Cursor, Kiro) through this test gateway. The steps are in [Connect](#connect).

@@ -1,5 +1,5 @@
 /**
- * Backstage backend plugin for "Ask the docs". Install it with
+ * Backstage backend plugin for "HIBA". Install it with
  * `backend.add(import('@internal/plugin-rag-backend'))`.
  *
  * @packageDocumentation

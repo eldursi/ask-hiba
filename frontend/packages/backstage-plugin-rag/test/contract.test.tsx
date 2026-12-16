@@ -34,8 +34,8 @@ async function renderAnswer(body: unknown): Promise<HTMLElement> {
   setUpBackstage({ respond: () => json(200, body) });
   renderInTheme(<RagChatWidget />);
   const user = userEvent.setup();
-  await user.click(screen.getByRole('button', { name: 'Ask the docs' }));
-  const panel = await screen.findByRole('dialog', { name: 'Ask the docs' });
+  await user.click(screen.getByRole('button', { name: 'HIBA' }));
+  const panel = await screen.findByRole('dialog', { name: 'HIBA' });
   await user.type(within(panel).getByRole('textbox', { name: /ask a question/i }), 'q');
   await user.keyboard('{Enter}');
   await waitFor(() => expect(panel.querySelector('.rag-chat__answer')).not.toBeNull());

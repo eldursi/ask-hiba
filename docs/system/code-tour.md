@@ -114,7 +114,7 @@ The wiring for all of this is in 1 file, and it is the only wiring file that nam
 
 ## Worked example: from a sample document to a cited answer
 
-This section follows 1 real document of the repository and 1 real question through the code, first through the sync and then through the answer path. The document describes `checkout-api`, a fictional payments service of the sample corpus, which is the set of invented company pages that dev deploys and the Evaluation set use. `checkout-api` is not part of the API of Ask the docs.
+This section follows 1 real document of the repository and 1 real question through the code, first through the sync and then through the answer path. The document describes `checkout-api`, a fictional payments service of the sample corpus, which is the set of invented company pages that dev deploys and the Evaluation set use. `checkout-api` is not part of the API of HIBA.
 
 **Names:** the document is `sample-corpus/services/checkout-api.md`, and its metadata file is `sample-corpus/services/checkout-api.md.metadata.json`.
 

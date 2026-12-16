@@ -1,8 +1,8 @@
 # Writing style
 
 These rules apply to ADRs and to the documents in `docs/`. They do not apply to the decision log or the
-`AGENTS.md` files: those keep their current form. The rules come
-from the ADRs of the Next e-commerce wiki, which the owner chose as the model (D-295).
+`AGENTS.md` files: those keep their current form. The owner chose
+these rules (D-295).
 
 ## Sentences
 
@@ -20,7 +20,7 @@ from the ADRs of the Next e-commerce wiki, which the owner chose as the model (D
 
 ## Flow
 
-Write for a reader who follows the argument from start to end, the way the Next e-commerce wiki pages read.
+Write for a reader who follows the argument from start to end.
 
 - Write in the team voice: "We run ingestion twice a day", "We chose S3 Vectors because ...".
 - Carry the argument with connectors: "Then", "Additionally", "Although", "Therefore", "In order to",

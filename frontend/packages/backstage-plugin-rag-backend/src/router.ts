@@ -49,13 +49,13 @@ interface Outcome {
 const UNREACHABLE: Outcome = {
   status: 502,
   body: JSON.stringify({
-    error: 'Backstage could not reach Ask the docs. Try again in a few minutes.',
+    error: 'Backstage could not reach HIBA. Try again in a few minutes.',
     kind: 'serving/unexpected',
   }),
 };
 const TIMED_OUT: Outcome = {
   status: 504,
-  body: JSON.stringify({ error: 'Ask the docs did not answer in time. Try again.', kind: 'retrieval/timeout' }),
+  body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'retrieval/timeout' }),
 };
 
 // Limits on /query (owner decision). The API's Lambda holds 20 answers at once; without
@@ -70,12 +70,12 @@ const RETRY_AFTER_SECONDS = '5';
 // the total comes back after 30 s.
 const LAMBDA_MAY_RUN_MS = 30_000;
 
-// "Busy, try again in a few seconds": the client titles it "Ask the docs is busy".
+// "Busy, try again in a few seconds": the client titles it "HIBA is busy".
 const BUSY_KIND = 'request/rate-limited';
 function busy(status: number, error: string): Outcome {
   return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
 }
-const BUSY_TEXT = 'Ask the docs is busy. Try again in a few seconds.';
+const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
 const USER_BUSY = busy(429, 'You already have a question in progress. Wait for its answer, then ask again.');
 const USER_RATE = busy(429, 'You asked many questions in a short time. Wait a few seconds, then ask again.');
 const ALL_BUSY = busy(429, BUSY_TEXT);

@@ -8,7 +8,7 @@ import { createComponentExtension, createPlugin } from '@backstage/core-plugin-a
 export const ragPlugin = createPlugin({ id: 'rag' });
 
 /**
- * The floating "Ask the docs" widget: a button bottom-right that opens a side panel. Not routable.
+ * The floating "HIBA" widget: a button bottom-right that opens a side panel. Not routable.
  * Mount it once, outside the route tree, next to `<SignalsDisplay />`:
  *
  * ```tsx

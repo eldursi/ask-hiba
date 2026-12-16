@@ -29,11 +29,11 @@ The dev-only test MCP gateway sits in front of API Gateway. It turns any API 4xx
 %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 30}}}%%
 flowchart TD
   R(["Reader asks a question in Backstage"]) --> B["Backstage backend: a limit is hit?"]
-  B -- yes --> B1["429 Ask the docs is busy"]
+  B -- yes --> B1["429 HIBA is busy"]
   B -- no --> G["API Gateway: stage throttle hit?"]
-  G -- yes --> G1["429 Ask the docs is busy"]
+  G -- yes --> G1["429 HIBA is busy"]
   G -- no --> L["Query Lambda: all 20 slots busy?"]
-  L -- yes --> L1["API Gateway 500. Backstage retries once, then 503 Ask the docs is busy"]
+  L -- yes --> L1["API Gateway 500. Backstage retries once, then 503 HIBA is busy"]
   L -- no --> IN(["The query Lambda runs: next diagram"])
   classDef busy stroke:#b7791f,stroke-width:3px
   classDef ok stroke:#2f855a,stroke-width:3px
@@ -102,22 +102,22 @@ flowchart TD
 
 | Where it stops (row) | Trigger | HTTP | `kind` | UI title | UI text |
 |---|---|---|---|---|---|
-| Backstage backend ([Q2.4](#q2-api-gateway)) | The user already has 1 question in flight | 429 | `request/rate-limited` | Ask the docs is busy | You already have a question in progress. Wait for its answer, then ask again. |
-| Backstage backend ([Q2.4](#q2-api-gateway)) | The user's bucket is empty (10 per minute, burst 5) | 429 | `request/rate-limited` | Ask the docs is busy | You asked many questions in a short time. Wait a few seconds, then ask again. |
-| Backstage backend ([Q2.4](#q2-api-gateway)) | 18 questions in flight in total | 429 | `request/rate-limited` | Ask the docs is busy | Ask the docs is busy. Try again in a few seconds. |
-| Backstage backend ([Q2.2](#q2-api-gateway)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` | Ask the docs is busy | Ask the docs is busy. Try again in a few seconds. |
-| Backstage backend | The API cannot be reached | 502 | `serving/unexpected` | Something went wrong | Backstage could not reach Ask the docs. Try again in a few minutes. |
-| Backstage backend | The plugin's own deadline passes | 504 | `retrieval/timeout` | Something went wrong | Ask the docs did not answer in time. Try again. |
-| Refusal in front of the API ([Q1.2](#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) | Access refused | Ask the docs refused this request. If you use Backstage, sign in again. |
-| API Gateway ([Q2.1](#q2-api-gateway)) | Stage throttle (3 per second, burst 10) | 429 | `request/rate-limited` | Ask the docs is busy | Ask the docs is busy. Try again in a few seconds. |
+| Backstage backend ([Q2.4](#q2-api-gateway)) | The user already has 1 question in flight | 429 | `request/rate-limited` | HIBA is busy | You already have a question in progress. Wait for its answer, then ask again. |
+| Backstage backend ([Q2.4](#q2-api-gateway)) | The user's bucket is empty (10 per minute, burst 5) | 429 | `request/rate-limited` | HIBA is busy | You asked many questions in a short time. Wait a few seconds, then ask again. |
+| Backstage backend ([Q2.4](#q2-api-gateway)) | 18 questions in flight in total | 429 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
+| Backstage backend ([Q2.2](#q2-api-gateway)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
+| Backstage backend | The API cannot be reached | 502 | `serving/unexpected` | Something went wrong | Backstage could not reach HIBA. Try again in a few minutes. |
+| Backstage backend | The plugin's own deadline passes | 504 | `retrieval/timeout` | Something went wrong | HIBA did not answer in time. Try again. |
+| Refusal in front of the API ([Q1.2](#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) | Access refused | HIBA refused this request. If you use Backstage, sign in again. |
+| API Gateway ([Q2.1](#q2-api-gateway)) | Stage throttle (3 per second, burst 10) | 429 | `request/rate-limited` | HIBA is busy | HIBA is busy. Try again in a few seconds. |
 | API Gateway ([Q2.2](#q2-api-gateway)) | Lambda throttled (20 slots), called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) | Something went wrong | Request failed with status 500 |
-| API Gateway ([Q3.7](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | A setting is wrong at cold start | 502 `{"message"}` | `request/rate-limited` (client) | Ask the docs is busy ([known issue 1](#known-issues-in-the-error-copy)) | Ask the docs is busy. Try again in a few seconds. |
-| API entry ([Q3.0](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` | Access refused | Ask the docs refused this request. If you use Backstage, sign in again. |
+| API Gateway ([Q3.7](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | A setting is wrong at cold start | 502 `{"message"}` | `request/rate-limited` (client) | HIBA is busy ([known issue 1](#known-issues-in-the-error-copy)) | HIBA is busy. Try again in a few seconds. |
+| API entry ([Q3.0](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` | Access refused | HIBA refused this request. If you use Backstage, sign in again. |
 | API entry ([Q3.1](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` | Couldn't answer that | `browser origin is not allowed` |
 | API entry ([Q3.2](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Content type is not JSON | 415 | `request/unsupported-media-type` | Couldn't answer that | `content-type must be application/json` |
 | API entry ([Q3.3 to Q3.4](#q3-api-entry-srcimplementationsservinglambda-handlerts)) | Bad JSON, empty or over-long text | 400 | `request/malformed` | Couldn't answer that | The API entry's sentence, for example "text exceeds 4000 characters" |
-| Cost guard ([Q5.2](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Spend stop set | 429 | `cost/spend-stop` | Paused: spending limit | Ask the docs has reached its spending limit and is not answering right now. |
-| Cost guard ([Q5.1](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Daily cap reached | 429 | `cost/over-cap` | Daily limit reached | Ask the docs has reached its daily question limit. It resets tomorrow. |
+| Cost guard ([Q5.2](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Spend stop set | 429 | `cost/spend-stop` | Paused: spending limit | HIBA has reached its spending limit and is not answering right now. |
+| Cost guard ([Q5.1](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | Daily cap reached | 429 | `cost/over-cap` | Daily limit reached | HIBA has reached its daily question limit. It resets tomorrow. |
 | Cost guard ([Q5.3](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | The SystemStateTable call fails | 502 | `cost/backend-unavailable` | Something went wrong | Our-side text |
 | Generation ([Q7.3](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The request deadline passes | 504 | `retrieval/timeout` | Something went wrong | The search took too long and was stopped. Please try again. |
 | Generation ([Q7](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Malformed request | 502 | `retrieval/invalid-query` | Couldn't answer that | That question could not be processed. Try rephrasing it. |
@@ -153,7 +153,7 @@ exists.
 
 1. **A configuration error reads as "busy".** A failure at cold start gives an API Gateway 502 whose body has no
    `error` field. The client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`, so a permanent
-   misconfiguration (Q3.7, P5) shows "Ask the docs is busy" to a direct caller. The Backstage route shows the same
+   misconfiguration (Q3.7, P5) shows "HIBA is busy" to a direct caller. The Backstage route shows the same
    text, because the Backstage backend passes a JSON body and its status through unchanged. The gateway's
    `{"message": ...}` 502 therefore reaches the client, which maps it to "busy". Only a non-JSON body becomes
    `serving/unexpected`.
@@ -806,9 +806,9 @@ The 4 limits in front of the Lambda:
 
 | Layer | Limit | Status | `kind` | UI title | Audited? |
 |---|---|---|---|---|---|
-| Backstage backend | 1 in flight per user; 10 per minute per user (burst 5); 18 in flight in total, per backend process | 429, `Retry-After: 5` | `request/rate-limited` | Ask the docs is busy | no |
-| Backstage backend | A second gateway 500 after 1 retry | 503, `Retry-After: 5` | `request/rate-limited` | Ask the docs is busy | no |
-| API Gateway stage | 3 requests per second, burst 10 | 429, `Retry-After: 5` | `request/rate-limited` | Ask the docs is busy | no |
+| Backstage backend | 1 in flight per user; 10 per minute per user (burst 5); 18 in flight in total, per backend process | 429, `Retry-After: 5` | `request/rate-limited` | HIBA is busy | no |
+| Backstage backend | A second gateway 500 after 1 retry | 503, `Retry-After: 5` | `request/rate-limited` | HIBA is busy | no |
+| API Gateway stage | 3 requests per second, burst 10 | 429, `Retry-After: 5` | `request/rate-limited` | HIBA is busy | no |
 | Lambda reserved concurrency | 20 at once | 500 `{"message": "Internal server error"}` | none; the client sets `unknown_error` | Something went wrong | no |
 
 **Q2.1. The stage throttle rejects the excess.** The stage allows 3 requests per second, burst 10, which is below the 20
@@ -817,8 +817,8 @@ check, 40 parallel requests passed a burst of 20, and 17 got 500 from a Lambda t
 slots. The Backstage backend retries that gateway 500 once, then returns 503 with `Retry-After: 5`.
 
 The caller gets 429 with `Retry-After: 5` and the contract body
-`{"error":"Ask the docs is busy. Try again in a few seconds.","kind":"request/rate-limited"}`. The chat UI title is
-"Ask the docs is busy". The response has no CORS headers, so a browser that calls the API directly sees a CORS error
+`{"error":"HIBA is busy. Try again in a few seconds.","kind":"request/rate-limited"}`. The chat UI title is
+"HIBA is busy". The response has no CORS headers, so a browser that calls the API directly sees a CORS error
 instead. That route needs `allowedOrigins`, which is empty in dev and production. No audit record is written, and
 feedback shares the stage bucket. Only the API 4xx graph on the dashboard shows the throttle, and no alarm fires.
 
@@ -845,7 +845,7 @@ Probe: `curl` from any network without an `Origin` header. Gap: see S1.
 - the user's bucket (10 per minute, burst 5) is empty;
 - 18 questions are in flight in total.
 
-That user gets 429 with `Retry-After: 5` and kind `request/rate-limited`, titled "Ask the docs is busy". The RAG API
+That user gets 429 with `Retry-After: 5` and kind `request/rate-limited`, titled "HIBA is busy". The RAG API
 is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the
 numbers. A closed question frees its user at once, but it keeps its place in the total of 18 for 30 s, because the
 Lambda keeps running (its timeout is 25 s). The backend retries an API Gateway 500 for a throttled Lambda once, and a
@@ -902,7 +902,7 @@ Probe: no safe trigger.
 
 **Q3.7. Configuration is wrong at cold start.** A required variable is missing, for example `MODEL_ARN`.
 `createProductionApp` then throws during module init. Every request gets an API Gateway 502 with no `kind` and no
-audit record. The chat UI reads it as "Ask the docs is busy" ([known issue 1](#known-issues-in-the-error-copy)). A
+audit record. The chat UI reads it as "HIBA is busy" ([known issue 1](#known-issues-in-the-error-copy)). A
 deploy with no source is allowed. `QueryApiQueryFnErrorsAlarm` and `QueryApiApi5xxAlarm` fire at 5 per 5 min, and
 `pnpm run quick-check` fails.
 
@@ -958,7 +958,7 @@ flowchart TD
 
 **Q5.1. The daily counter reaches the cap.** The condition of the counter `UpdateItem` fails. The cap is the `dailyCap`
 setting. The dev cap is in [Where it runs](system-map.md#where-it-runs). The day is the UTC day. Every user gets 429
-`cost/over-cap` until 00:00 UTC. The title is "Daily limit reached". The text is "Ask the docs has reached its daily
+`cost/over-cap` until 00:00 UTC. The title is "Daily limit reached". The text is "HIBA has reached its daily
 question limit. It resets tomorrow." LIVE (dev, with `dailyCap` 10; the default is 40): 429 at 10. `ObservabilityCapReachedAlarm`
 pages OpsAlerts on 1 audit record with `errorKind = cost/over-cap` in 5 min.
 
@@ -967,7 +967,7 @@ Probe: R2 (DynamoDB conditional failure on a seeded counter), or R1. Gap (design
 
 **Q5.2. The Spend stop is set.** The strongly consistent `GetItem` finds `engaged` present and not exactly `false`. An
 absent item or field, or exactly `false`, means off. The counter is not touched. Every user gets 429
-`cost/spend-stop` with the title "Paused: spending limit". The text is "Ask the docs has reached its spending limit and
+`cost/spend-stop` with the title "Paused: spending limit". The text is "HIBA has reached its spending limit and
 is not answering right now." `CostControlSpendStopSetAlarm` fires when the Budget watcher set the item (C2). Nothing
 fires when a person sets it.
 

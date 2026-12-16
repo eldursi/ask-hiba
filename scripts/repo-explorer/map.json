@@ -2819,7 +2819,7 @@
   {
     "path": "frontend/",
     "type": "folder",
-    "summary": "The chat user interface workspace: 2 Backstage plugins that put the Ask the docs chat inside Backstage.",
+    "summary": "The chat user interface workspace: 2 Backstage plugins that put the HIBA chat inside Backstage.",
     "details": "This folder is its own pnpm workspace (a set of packages that share one install). It holds the browser plugin that draws the chat and the server plugin that forwards questions to the RAG API. The chat runs only inside Backstage.",
     "key": []
   },
@@ -2997,7 +2997,7 @@
   {
     "path": "frontend/packages/backstage-plugin-rag/",
     "type": "folder",
-    "summary": "The Backstage browser plugin: a floating Ask the docs button and chat panel.",
+    "summary": "The Backstage browser plugin: a floating HIBA button and chat panel.",
     "details": "Backstage hosts it on every page. It sends questions through the server plugin at /api/rag and draws answers, sources and feedback buttons.",
     "key": []
   },
@@ -3202,7 +3202,7 @@
   {
     "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget/RagChatWidget.tsx",
     "type": "file",
-    "summary": "The floating Ask the docs button and the right-hand panel.",
+    "summary": "The floating HIBA button and the right-hand panel.",
     "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once a turn exists, a close button and the chat. The panel stays mounted when closed.",
     "key": [
       "RagChatWidget"
@@ -5303,7 +5303,7 @@
   {
     "path": "docs/connect-ai-coding-tool.md",
     "type": "file",
-    "summary": "Guide to ask the docs from an AI coding tool such as Claude Code, Cursor or Kiro through a test gateway.",
+    "summary": "Guide to ask HIBA from an AI coding tool such as Claude Code, Cursor or Kiro through a test gateway.",
     "details": "Gives connect steps, limits and how a developer deploys and removes the test gateway. Developers and test users read it.",
     "key": [
       "Connect",

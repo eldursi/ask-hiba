@@ -1,4 +1,4 @@
-# Ask the docs in Backstage: UX design
+# HIBA in Backstage: UX design
 
 This page describes the built behaviour. Section 5 lists what is not built or not checked in a host.
 
@@ -17,7 +17,7 @@ The view-model (`toAnswerView` and `toErrorView` in `src/chat/answer-view.ts`) t
 - The host mounts `RagChatWidget` in `packages/app/src/App.tsx`, right after `<SignalsDisplay />`.
 - A MUI v4 `Fab` sits fixed at the bottom right, 24 px from both edges.
 - The Fab opens a right-anchored MUI `Drawer` (variant `temporary`, so it is modal).
-- The panel header holds the title "Ask the docs", a "New conversation" `IconButton` (shown once a turn exists) and a close `IconButton`.
+- The panel header holds the title "HIBA", a "New conversation" `IconButton` (shown once a turn exists) and a close `IconButton`.
 - The panel body holds `<RagChat>` as a chat thread (D-271): the thread scrolls, and the question box is pinned at the bottom.
 - The Drawer uses `keepMounted`. If the reader closes the panel, the answer stays, and so does any request that is still running.
 - No global keyboard shortcut opens the panel.
@@ -26,7 +26,7 @@ On a desktop screen (600 px and wider), the panel is 420 px wide on the right. T
 
 ```
 +---------------------------------------------+---------------------+
-| Backstage sidebar | page content (dimmed)   | Ask the docs  [+][x]|
+| Backstage sidebar | page content (dimmed)   | HIBA  [+][x]|
 |                   |                         |---------------------|
 |                   |                         |  [question 1 bubble]|
 |                   |                         | answer text [1] [2] |
@@ -44,7 +44,7 @@ On a 390 px screen (below the MUI `sm` breakpoint, 600 px), the panel is `100vw`
 
 ```
 +----------------------------+
-| Ask the docs         [+][x]|
+| HIBA         [+][x]|
 |----------------------------|
 | thread: questions, answers |
 | (thread scrolls)           |
@@ -159,10 +159,10 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 
 ### 3.8 Service busy
 
-- Busy: kind `request/rate-limited` has tone `paused` too, but the title "Ask the docs is busy". It comes from
+- Busy: kind `request/rate-limited` has tone `paused` too, but the title "HIBA is busy". It comes from
   a limit of the backend plugin (429 with `Retry-After: 5`), a second gateway 500 (503), the API
   Gateway stage throttle (429), or any 429, 502, 503 or 504 whose JSON body has no `error` field. Message: the
-  sentence sent, or "Ask the docs is busy. Try again in N seconds." from `Retry-After` (else "a few seconds").
+  sentence sent, or "HIBA is busy. Try again in N seconds." from `Retry-After` (else "a few seconds").
   These 429s are not the daily cap.
 - `ErrorView.index` adds the index line and warnings when the error body has `index`.
 
@@ -170,8 +170,8 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 
 - Driven by: `toErrorView(error)`, tone `broken`. Title: "Something went wrong".
 - Message: the API's sentence. The backend plugin adds 2 of its own:
-  - API unreachable or non-JSON (502): "Backstage could not reach Ask the docs. Try again in a few minutes."
-  - No answer within `rag.timeoutMs` (504): "Ask the docs did not answer in time. Try again."
+  - API unreachable or non-JSON (502): "Backstage could not reach HIBA. Try again in a few minutes."
+  - No answer within `rag.timeoutMs` (504): "HIBA did not answer in time. Try again."
 - Tone `rejected` (`request/malformed`, `request/unsupported-media-type`, `request/disallowed-origin`, `retrieval/invalid-query`): title "Couldn't answer that". `request/forbidden` is tone `blocked` (section 3.11).
 
 ### 3.10 Client timeout and Stop
@@ -186,7 +186,7 @@ Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tok
 - A 401 or 403 with no `{error: string}` body maps here. Backstage's own 401 body fits this case.
 - The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/types.ts`).
 - Title: "Access refused".
-- Message: "Ask the docs refused this request. If you use Backstage, sign in again." (`ragErrorMessage`, D-223).
+- Message: "HIBA refused this request. If you use Backstage, sign in again." (`ragErrorMessage`, D-223).
 
 ### 3.12 Feedback
 
@@ -213,8 +213,8 @@ Keys:
 
 Roles and labels:
 
-- Fab: `aria-label="Ask the docs"`, `aria-expanded`, `aria-controls` set to the panel id.
-- Close button: `aria-label="Close Ask the docs"`.
+- Fab: `aria-label="HIBA"`, `aria-expanded`, `aria-controls` set to the panel id.
+- Close button: `aria-label="Close HIBA"`.
 - Panel: `role="dialog"`, `aria-modal="true"`, `aria-labelledby` set to the title id.
 - Result region: no `aria-live`. The pending bubble announces "Thinking…" (`role="status"`). A visually hidden status line outside the thread then announces "Answer ready" or "No answer found"; an error box reads itself (`role="alert"`).
 - Error box and feedback failure: `role="alert"`. Index warnings, the copy result and the feedback confirmation: `role="status"`. The refusal box has no role: the status line already says "No answer found".

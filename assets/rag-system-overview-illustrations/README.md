@@ -1,6 +1,6 @@
 # Overview illustrations
 
-These illustrations explain 3 concepts in Ask the docs. They use hand-drawn scenes with the Xiaohei character and English annotations.
+These illustrations explain 3 concepts in HIBA. They use hand-drawn scenes with the Xiaohei character and English annotations.
 
 ## Keep the Corpus current
 

@@ -250,7 +250,7 @@ export class QueryApiConstruct extends Construct {
       responseHeaders: { 'Retry-After': "'5'" },
       templates: {
         'application/json': JSON.stringify({
-          error: 'Ask the docs is busy. Try again in a few seconds.',
+          error: 'HIBA is busy. Try again in a few seconds.',
           kind: 'request/rate-limited' satisfies (typeof GATEWAY_ERROR_KINDS)[number],
         }),
       },

@@ -3049,11 +3049,11 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Kept.** The judge and its fail-open rule. `REFUSAL_TEXT` for grounding refusals and empty answers. `GUARDRAIL_BLOCK_TEXT` for a guardrail block. A refused turn is stored with an empty answer and no sources, so the next follow-up never sends the non-answer to the model as history.
 
 <a id="d-295"></a>
-### D-295 🟢 ADRs and docs follow the Next wiki argument flow *(2026-12-10, owner decision)*
+### D-295 🟢 ADRs and docs follow a fixed argument flow *(2026-12-10, owner decision)*
 
 - **Decision.** New and rewritten ADRs use the layout in [`adr/template.md`](adr/template.md). Each ADR has 4 top fields: Status, Date, Decision and Decided by. The Decision field is 1 sentence in the present tense. It states the rule in force, so agents can read it without reading the page. Then the body opens with Context and walks from the problem to the decision: the current position, the case that breaks it, and the cost. Then come Decision and Consequences. Options that were not chosen get 1 or 2 sentences each: "We considered X. We did not choose it because Y."
 - **Writing rules.** Active voice, present tense for decisions. No idioms, no metaphors and no hedges; "knock-on consequences" and "design smell" are allowed. Define each term on first use. No sentence-length limit. Few cross-references: explain the point in the page itself. No commit ids, and no dates of events such as "removed on" a day; the only date on a page is an ADR's Date field. ADRs are written greenfield: as if decided from the start, with no history of an earlier design, switch or migration, and with the real reason for the choice.
-- **Reason.** The owner reviewed the Next e-commerce Azure DevOps wiki ADRs and chose their argument flow. Dense lines of ADR and D- ids make the text hard to read.
+- **Reason.** The owner chose this argument flow. Dense lines of ADR and D- ids make the text hard to read.
 - **Change.** `AGENTS.md` now describes this layout and no longer says that each ADR states its rule first. The Decision field and the Decision section change together. No existing ADR is rewritten yet.
 
 <a id="d-296"></a>
@@ -3228,3 +3228,9 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** `docs/system/repo-map.html` is a self-contained offline map of the question, sync, operations and feedback paths. It embeds the source branch, revision, responsibilities, payloads and code excerpts. Numbered buildings and connections resolve to the source register. Static wiring has no traffic pulses; animation illustrates direction rather than measured activity. The page supports camera rotation, path filters and reduced motion. `assets/rag-system-overview-illustrations/` holds 3 English-annotated scenes for document updates, retrieval with citations and grounding. The README links both guides; the system map links the isometric view.
 - **Reason.** Readers can inspect a connection and its source without network access. The illustrations introduce concepts, while the map preserves exact code evidence. These guides add views alongside the existing explorer and system map. The map describes its pinned source revision; it does not claim to reflect a live deployment.
 - **Validation.** `pnpm run check` passes with 2,317 tests passed and 19 skipped, including CDK synth. The map's 103 embedded excerpts match their pinned source revision. Layout checks cover 288 combinations of angle, path filter and viewport size; browser inspection covers 90°, 180°, 270°, 45° and 135°, paused traffic and 3 citation selections.
+
+### D-320 The product is named HIBA
+
+- **Decision.** The product "Ask the docs" is named HIBA, short for "Home of Intelligent Business Answers". User-visible text uses the new name: documentation, the Backstage widget labels and error messages, the query response messages and the glossary. Code identifiers, package names, file names, URLs, CDK construct ids, stack names, AWS resource names and kebab or camel forms such as `ask-the-docs` and `ask_the_docs` keep the old form.
+- **Reason.** The owner chose the name. Renaming a deployed resource replaces it, and the rename gives users nothing there.
+- **Consequences.** Earlier entries in this log keep the old name as history. `GLOSSARY.md` lists "Ask the docs" as a former name in the _Avoid_ list.

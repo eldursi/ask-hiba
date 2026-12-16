@@ -1,6 +1,6 @@
 # Journey 1: An employee asks a question
 
-An employee uses the "Ask the docs" chat in Backstage to ask about indexed documents.
+An employee uses the "HIBA" chat in Backstage to ask about indexed documents.
 
 ## Ask and read the answer
 
@@ -45,7 +45,7 @@ Scroll horizontally or open the image to read the diagram.
 |---|---|---|
 | "Couldn't find an answer" | No supported answer. | Check the source pages or ask another question. |
 | "Outside what I can answer" | A guardrail blocked the request. | Ask a different question. |
-| "Ask the docs is busy" | A request limit or service capacity stopped the question. | Wait a few seconds and try again. |
+| "HIBA is busy" | A request limit or service capacity stopped the question. | Wait a few seconds and try again. |
 | "Daily limit reached" | The daily question cap is used up. | Try again after the cap resets at 00:00 UTC. |
 | "Paused: spending limit" | The Spend stop is on. | Wait for the Owner to clear it. |
 | "Access refused" | The API or a proxy refused the request. | Sign in again if you use Backstage. Contact the service owner if it continues. |
