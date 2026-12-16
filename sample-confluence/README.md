@@ -4,7 +4,7 @@
 the Bedrock default parser reads Confluence `export_view` HTML before any real space is synced.
 
 The page bodies are hand-written in the style of `export_view`. They were not captured from a live
-Confluence site, so they prove our pipeline and Bedrock's parsing, not Confluence's exact output.
+Confluence site, so they test our import and Bedrock's parsing, not Confluence's exact output.
 
 ## Files
 

@@ -3,7 +3,7 @@
 <!--
 Copy this file to `docs/adr/NNNN-short-slug.md`. Replace every line in angle brackets.
 The title states the decision, for example "Ingestion runs on Node.js", not "Ingestion runtime".
-Delete these comments before you publish. Writing rules: D-295.
+Delete these comments before you publish. Writing rules: `docs/writing-style.md`, section ADRs.
 -->
 
 - **Status:** <proposed | accepted | superseded>
@@ -52,3 +52,13 @@ Say what evidence would make us revisit the decision.
 - <What changes, and what it costs.>
 - <What gets harder.>
 - <We revisit this decision if ... >
+
+## Where it lives
+
+<!--
+Optional. A table of the names behind the decision: settings, files, tests and the decision-log entries that hold its detail.
+-->
+
+| What | Where |
+| --- | --- |
+| <the thing> | <its name, path or entry> |

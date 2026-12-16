@@ -7,9 +7,9 @@
 
 ## Context
 
-Chunking is the step where the Knowledge Base splits each document into pieces and embeds each piece as one vector. Our Knowledge Base has 2 data sources, one for each indexed prefix: `gitlab/` and `confluence/`.
+Chunking is the step where the Knowledge Base splits each document into pieces and embeds each piece as 1 vector. Our Knowledge Base has 2 data sources, 1 for each indexed prefix: `gitlab/` and `confluence/`.
 
-Bedrock offers several chunking strategies, and one of them is fixed-size chunking (`FIXED_SIZE`), which splits at a fixed count of 512 tokens with 20 % overlap. Because it counts tokens and ignores meaning, a split can fall in the middle of a thought. Our documentation, however, is already divided into sections by meaning, so chunks that follow those sections keep the evidence for each answer together.
+Bedrock offers several chunking strategies, and 1 of them is fixed-size chunking (`FIXED_SIZE`), which splits at a fixed count of 512 tokens with 20 % overlap. Because it counts tokens and ignores meaning, a split can fall in the middle of a thought. Our documentation, however, is already divided into sections by meaning, so chunks that follow those sections keep the evidence for each answer together.
 
 The choice also has to be right before the first deploy, because chunking cannot change in place. In CloudFormation, changing the chunking configuration requires a replacement of the data source, and the fixed Knowledge Base name then fails with a 409 if the replacement keeps the old data source name. Every later change to chunking therefore replaces both data sources.
 
@@ -39,7 +39,7 @@ Deleting a data source deletes its vectors but not the vector store. In producti
 
 Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings `[VERIFY: needs the bill after the first full ingestion]`.
 
-Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements. At the time of the check, the real GitLab source returned HTTP 401.
+Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements.
 
 | Measurement | Value |
 | --- | --- |
@@ -50,7 +50,7 @@ Adjacent chunks of 1 document can repeat text. We checked this on the dev index 
 
 We revisit this decision if retrieval quality shows that repeated text between chunks hurts answers, because that would make an overlap Lambda worth its cost.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

@@ -1,7 +1,7 @@
-# System architecture
+# Architecture reference
 
 This page is for developers who change the code. It explains how the system is built and why, section by section.
-Read [code-tour.md](code-tour.md) first. It follows 1 question through the code. This page then gives the whole shape.
+Read the [code tour](code-tour.md) first. It follows 1 question through the code. This page then gives the whole shape.
 It is also the owner page for 2 topics: the sync design ([The ingestion path, end to end](#the-ingestion-path-end-to-end))
 and the [API protection modes](#api-protection-modes).
 
@@ -14,15 +14,14 @@ How to read the citations:
   proves is marked `[VERIFY]`.
 - This page describes the repository, not an AWS account. What runs in dev now is in 1 place:
   [Where it runs](system-map.md#status-and-where-it-runs).
-- Diagrams live in [diagrams.md](diagrams.md). Languages and dependencies are in [dependencies.md](dependencies.md).
-  Decisions are in `docs/adr/` and the [decision log](../decision-log.md).
+- [Diagrams](diagrams.md) show the system. [Languages and dependencies](dependencies.md) lists the packages.
+  The [decision log](../decision-log.md) lists every decision and ADR.
 
 ---
 
 ## 1. What the system is
 
-The system is an internal question-answering service. It answers from the configured GitLab Markdown and Confluence pages
-(rendered HTML), and it runs on AWS in `eu-west-1`. It has no Jira source, and it does not import Confluence attachments.
+The [system map](system-map.md) says what the system is. This section keeps only what this page adds: the checks and their limits.
 
 A user posts a question to 1 HTTP endpoint, `POST /query`, and gets an answer with numbered citations. When the
 corpus cannot support an answer, the user gets a refusal instead. The design refuses rather than guesses.
@@ -52,7 +51,9 @@ Where it lives:
 
 4 styles shape the code. Each one has proof in the tree.
 
-**a. Hexagonal (interfaces and implementations), strictly enforced.** The code has 8 interface files, and every one of them is AWS-free: each uses only the domain types and the
+#### a. Hexagonal (interfaces and implementations), strictly enforced
+
+The code has 8 interface files, and every one of them is AWS-free: each uses only the domain types and the
 `Result` type. All AWS SDK use stays in the implementations. 2 checks enforce the rule, an ESLint
 `no-restricted-imports` rule and an architecture test.
 
@@ -67,18 +68,24 @@ The words this page uses for that shape:
 - **Swappable:** you can replace 1 implementation with another without a change to callers. This is real only when an
   interface has 2 production implementations, and a fake never counts.
 
-**b. 1 wiring file.** Only 1 file names concrete implementations. It wires the query Lambda and returns the router,
+#### b. 1 wiring file
+
+Only 1 file names concrete implementations. It wires the query Lambda and returns the router,
 the audit log and the feedback object, plus the trusted browser origins and, in mode `secret-header`, the shared secret.
-The same file declares the shape of that object. A second function builds a simplified router on fakes, without the
-conversation module and the Non-answer check, so the main query path runs with no AWS.
+The same file declares the shape of that object. The tests build their own router on fakes (`createFakeRouter` in `tests/support/fake-router.ts`), without the
+Non-answer check, so the main query path runs with no AWS.
 
 The feedback email has no code in `src/`. An EventBridge Pipe reads the `FeedbackTable` stream.
 
-**c. Errors are values, not exceptions.** Every interface returns a `Promise` of a `Result`, and the errors are
+#### c. Errors are values, not exceptions
+
+Every interface returns a `Promise` of a `Result`, and the errors are
 discriminated unions. Nothing throws across a module boundary. The serving layer maps the whole union to HTTP status
 codes and ends with an `assertNever` default arm. So a new error kind is a compile error, not a silent 500.
 
-**d. 2 application stacks with a one-way dependency.** The ingestion stack owns the corpus, and the retrieval stack
+#### d. 2 application stacks with a one-way dependency
+
+The ingestion stack owns the corpus, and the retrieval stack
 owns the answers. The retrieval stack imports 5 values only:
 
 1. SystemStateTable (the source records, the source locks, the Spend stop and the counters);
@@ -90,7 +97,7 @@ owns the answers. The retrieval stack imports 5 values only:
 It never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval. The query
 Lambda reads SystemStateTable to report the index age. A missing, stale or partial
 last complete sync answers and warns through `index`. A failed status read also answers, reports an unknown index age
-and records the raw failure in the audit record. The index age never refuses a question.
+and records the raw failure in the audit record. The index age never refuses a question ([ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md)).
 
 A third stack, `RagDocsStack`, exists only with `--context docsStack=true`. It serves this site and needs the built
 `site/` folder. There is no chat UI stack.
@@ -125,7 +132,7 @@ Each folder also has its own `AGENTS.md`.
 
 ```
 src/           core/ (result, entities, errors, assert) · modules/ (router, answering, conversation, serving, interfaces)
-               implementations/ (bedrock, s3vectors, dynamo, cloudwatch, serving, secrets, fake, test-support) · compose.ts (wiring file, fake and production wiring)
+               implementations/ (bedrock, s3vectors, dynamo, cloudwatch, serving, secrets, fake, test-support) · compose.ts (the production wiring file)
 infra/         app.ts, ingestion-stack.ts, retrieval-stack.ts, web-stack.ts, constructs/, lambdas/
                (budget-watcher, eval-runner)
 ingestion/     core/ (sync rules, no AWS) · sources/ (HTTP clients) · aws/ (S3, DynamoDB, Step Functions)
@@ -193,10 +200,7 @@ explains the loop, so read it first.
 `core/` holds the sync rules:
 
 - The pure planner decides removals, refs to fetch, held-back skips and due retries, and the write order of 1 document.
-- The scope run takes the owner mark, recovers the keys of a dead call, and works in batches of 25 documents. In each batch it
-  reads, writes the corpus objects and writes the state file.
-- The scope worker is 1 importer call for 1 project or space. It checks the event and the source lock, then runs the scope run.
-  It returns `more`, `retry`, `complete` or `failed`.
+- The scope run is the shared import loop, and the scope worker is 1 importer call for 1 project or space. [Stage 1](#stage-1-ingestion-ours-typescript) holds the rules of the loop, and [The ingestion path, end to end](#the-ingestion-path-end-to-end) holds the resume steps.
 - The state module holds the state file: its types, its strict parser, its serialiser and its key.
 - The scope adapter is the port between a source and the scope run, with 2 operations, `list` and `read`. A GitLab adapter and a
   Confluence adapter implement it, and a content module for each source holds the object keys, the rendered body and the metadata file.
@@ -224,7 +228,9 @@ the transient-error test.
 The infrastructure names the entry file of each importer and builds each Lambda with esbuild. The AWS SDK is bundled in the asset,
 and `keepNames: true` keeps the error class names, which reach Step Functions.
 
-**Allowlists are bundled files.** Lambda environment variables hold 4 KB in total, and 960 GitLab project paths are about 47 KB.
+#### Allowlists are bundled files
+
+Lambda environment variables hold 4 KB in total, and 960 GitLab project paths are about 47 KB.
 So the stack writes the allowlist into the package root as a JSON file, `allowed-projects.json` for GitLab or
 `allowed-spaces.json` for Confluence. The lists come from the CDK context. On each invocation `runImport` reads the file, and a missing,
 empty or malformed file raises. The file is part of the asset hash, so a changed list redeploys the function.
@@ -328,7 +334,7 @@ router file. For each request it does 6 things:
    place in the total of 18 for 30 s.
 6. It retries an API Gateway 500 for a throttled Lambda once, after 1 to 2 s. A second 500 returns 503.
 
-A pack check packs both plugins and checks that each imports only what it declares or ships. A real Backstage
+A pack check packs both plugins and checks that each imports only what it declares or provides. A real Backstage
 host still needs signed-in and signed-out integration proof.
 
 Where it lives:
@@ -404,7 +410,7 @@ The scope run keeps 5 rules:
 Next to each document body, the importer writes a **metadata file** at `<object-key>.metadata.json`. It holds the
 Bedrock `metadataAttributes` envelope, and 2 keys matter later:
 
-- `deprecated` is on every indexed document, so a `notEquals` filter is safe.
+- `deprecated` is on every indexed document, so the retriever's `$ne` filter on it is safe.
 - `modified_at` (epoch seconds) is the freshness signal.
 
 The bytes use sorted keys and fixed separators. So identical metadata always gives identical bytes, and the I1 hash
@@ -490,7 +496,7 @@ Where it lives:
 | Index | `CfnVectorBucket`, `CfnIndex`, `storageConfiguration.type = 'S3_VECTORS'` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | Metadata budget | [D-25](../decision-log.md#d-25) as amended; `checkBudget` (`ingestion/core/metadata.ts`); `METADATA_MAX_BYTES`, `METADATA_MAX_KEYS` |
 | Text search | `AwsCustomResource` `TextSearchConfig` calls `UpdateMetadataConfiguration`; `pnpm run deploy:review` refuses via `indexModeVerdict` in `scripts/deploy-production.ts` |
-| Managed Knowledge Base | ADR-0011, AGENTS.md rule 12 |
+| Managed Knowledge Base | [ADR-0028](../adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md), AGENTS.md rule 12 |
 
 ### Stage 5: Retrieval
 
@@ -524,8 +530,7 @@ Where it lives:
 
 ### Stage 6: Reranking
 
-Reranking is on in a deploy that sets a reranker model and off without one. No Bedrock reranker exists in `eu-west-1`, an accepted
-handicap of the chosen engine. Retrieval is not vector-only, because it fuses keyword and vector rankings (stage 5).
+Reranking is on in a deploy that sets a reranker model and off without one. No Bedrock reranker exists in `eu-west-1`. We accept that. Retrieval is not vector-only, because it fuses keyword and vector rankings (stage 5).
 
 With a reranker, retrieval fetches 100 candidates by default, and Rerank keeps 20 by default, never more than the candidates. Without one,
 retrieval returns 12 by default. The audit record lists the passages sent to the model, in prompt order.
@@ -560,7 +565,9 @@ The generation step calls Converse on the configured model. Its system prompt nu
 marker, gives an empty Draft, so the Answer policy refuses. The marker parser reads no marker inside inline or fenced code, and it keeps a
 bracketed number that names no passage (`rows[0]`) as text.
 
-**Why our code checks citations.** No Bedrock feature checks citations on this answer path, so our code does:
+#### Why our code checks citations
+
+No Bedrock feature checks citations on this answer path, so our code does:
 
 - `RetrieveAndGenerate` returns citations itself, but it offers no hybrid search on S3 Vectors, so this system does not use it.
 - Converse has its own citations option (`CitationsConfig` on a document content block; the
@@ -569,7 +576,9 @@ bracketed number that names no passage (`rows[0]`) as text.
   text. A dev spike found that native citations add 66 % tokens per question for the same answer quality.
 - Bedrock Guardrails grounding scores support. It does not check that a citation number names a retrieved passage.
 
-**Follow-ups.** `ConversationTable` holds 1 item per session (pk `sessionId`) with the last turns, 6 by default. Each save sets `ttl` to 24 h
+#### Follow-ups
+
+`ConversationTable` holds 1 item per session (pk `sessionId`) with the last turns, 6 by default. Each save sets `ttl` to 24 h
 after the turn. A read treats an expired (`ttl <= now`), missing or invalid `ttl` as no history, so the session restarts with a new id.
 The DynamoDB TTL deletes the item later. The conversation store reads and writes by key only (`GetItem`, `PutItem`). A follow-up goes through 4 steps:
 
@@ -577,35 +586,28 @@ The DynamoDB TTL deletes the item later. The conversation store reads and writes
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check
    model if set, else on the main model. The guardrail and the answer get the original question.
 3. The Router records the turn after the Answer policy. An answered turn stores the answer text and its cited passages, capped.
-   A refusal, a blocked turn or a gate error stores an empty answer and no passages, and an empty answer never goes to the model again.
+   A refusal, a blocked turn or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again.
    On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt after this turn's passages (newest turn
    first, no repeats) and removes `[n]` markers from earlier answers. The model can cite them, and the Answer policy grounds exactly what is cited,
    so it is unchanged. `retrievedSources` lists this turn's passages only.
 4. A store fault lets the answer continue, either as a new session or as an answer with `sessionSaveFailed` on the audit record.
 
-**The model is configuration.** `MODEL_ARN` is the ARN of the stack's tagged application inference profile, and the stack copies it from the
+#### The model is configuration
+
+`MODEL_ARN` is the ARN of the stack's tagged application inference profile, and the stack copies it from the
 `eu.` profile in context `modelArn`. Because of that copy, model spend carries `project=rag-system`. If `MODEL_ARN` is missing, the Lambda
 fails at cold start. The profile routes across EU Regions, so the role has a foundation-model grant in each of the 6 Regions of `EU_INFERENCE_REGIONS`, with a wildcard on model names. The role also keeps
-`bedrock:GetInferenceProfile`, and whether Converse needs it is `[VERIFY]`. The AWS example policy grants inference with `bedrock:InvokeModel*`
-on the profile and the foundation models, and lists `GetInferenceProfile` with the profile-management actions ("Prerequisites for inference
-profiles", https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html). Proof needs a dev deploy without the grant.
+`bedrock:GetInferenceProfile`. Whether Converse needs it is not known `[VERIFY]`: a dev deploy without the grant would show it. The AWS prerequisites page for inference profiles is in the References at the end of this page.
 The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. The main and Non-answer check models come from context, and the one model ID in code is the default embedding model in the Knowledge Base construct.
 
-**The input-output guardrail.** A guardrail is a Bedrock filter that checks text. The answer path sends a second guardrail inside the Converse
-call, and only the question is guard content, not the passages. The guardrail does 2 things:
+#### The input-output guardrail
 
-- It blocks prompt attacks and 5 kinds of harmful content in the question. Violence, insults and misconduct filter at MEDIUM, and sexual,
-  hate and prompt attacks at HIGH. It has no denied topics and no grounding filter.
-- It masks 6 types of personal data in the answer. It does not mask names, emails, phones or usernames, because team names are also first
-  names and the corpus is employee-readable.
+A guardrail is a Bedrock filter that checks text. The answer path sends a second guardrail inside the Converse
+call, and only the question is guard content, not the passages. It blocks harmful questions and masks personal data in the answer. [AWS services used](services.md#2-amazon-bedrock-guardrails) lists its filters, their strengths and the masked types.
 
 An input block returns an empty Draft with the step `guardrail-intervened/input` and `Evidence.guardrailBlocked`, and the Answer policy then
 refuses with the guardrail block text. An output intervention (a masked answer) adds the step `guardrail-intervened/output`. With references,
 the answer goes on to grounding. With none, the step `no-evidence` follows and the Answer policy refuses.
-
-A context setting chooses the tier of the input-output guardrail: `classic` by default, or `standard`. `standard` routes it through the EU
-guardrail profile `eu.guardrail.v1:0`. The grounding guardrail is always Standard through that profile. An `AwsCustomResource` creates it,
-because CloudFormation has no tier setting for the contextual-grounding filter.
 
 Where it lives:
 
@@ -652,42 +654,18 @@ Where it lives:
 | Grounding guardrail | `AwsCustomResource` `GroundingGuardrail`, name `rag-grounding-guardrail`, Standard tier, EU guardrail profile, [D-291](../decision-log.md#d-291); threshold D-292, D-293; `createQueryGuardrails` in `infra/constructs/query-guardrails.ts` |
 | Non-answer check | `src/implementations/bedrock/bedrock-non-answer-check.ts`; text of a non-answer reply D-294 |
 
-## 5. Runtime topology: what runs where
+<a id="5-runtime-topology-what-runs-where"></a>
 
-Every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (it runs in the host's Node.js backend) or a browser, and there is no container. This section lists every
-runtime part, then tells the 2 stories end to end: 1 question, and 1 sync. The AWS picture of both paths
-is in [diagrams.md](diagrams.md).
+## 5. The question and the sync at run time
 
-| Where | What | Files |
-|---|---|---|
-| Browser | The Backstage chat widget inside the host portal | `frontend/packages/backstage-plugin-rag/` |
-| Backstage backend (host) | `@internal/plugin-rag-backend`: signs in the user, adds headers, limits `/query` | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` |
-| API Gateway (REST) | `POST /query` and `POST /feedback`, stage `prod`, REGIONAL, TLS 1.2 or 1.3, throttle 3 requests a second with burst 10 | `infra/constructs/query-api-construct.ts` |
-| Test MCP gateway (dev only) | An AgentCore Gateway in front of `POST /query`, with no sign-in. Only with `--context mcpGateway=true` ([D-207](../decision-log.md#d-207)) | `infra/constructs/mcp-gateway-construct.ts` |
-| Lambda, Node 24 | `QueryFn`: the composed application. 25 s, 512 MB, reserved concurrency 20 | `infra/constructs/query-api-construct.ts` |
-| Lambda, Node 24 | The Budget watcher: sets the Spend stop | `infra/lambdas/budget-watcher/index.ts` |
-| EventBridge Pipe | `FeedbackNotify`: the `FeedbackTable` stream to `OpsAlerts`, 1 email per thumbs-down, no cap | `infra/constructs/feedback-notify-construct.ts` |
-| Lambda, Node 24, opt-in | `eval-runner`: a scheduled Evaluation run through `/query` | `infra/constructs/evaluation-schedule-construct.ts` |
-| Lambda, Node 24 | 1 importer and 1 cleanup Lambda per source, 900 s each | `infra/constructs/source-import-construct.ts`, `cleanup-source-construct.ts` |
-| Lambda, Node 24 | The acceptance Lambda, `FinaliseResult` and the queue consumer, 30 s each | `infra/constructs/index-source-construct.ts` |
-| Step Functions, Standard | ImportSource and IndexSource (see [The ingestion path, end to end](#the-ingestion-path-end-to-end)) | `infra/constructs/import-source-construct.ts`, `index-source-construct.ts` |
-| SQS, Standard | The index request queue and its DLQ | `infra/constructs/index-source-construct.ts` |
-| EventBridge Scheduler | 1 schedule per source, 03:00 and 12:00 UTC | `infra/constructs/import-source-construct.ts` |
-| DynamoDB | SystemStateTable, CDK id `FreshnessTable` (ingestion); `FeedbackTable`, `ConversationTable` (retrieval). All on-demand (ADR-0024) | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` |
-| S3 | The Corpus bucket (versioned; old versions expire after 30 days), the vector bucket and index, the docs-site bucket (opt-in) | `infra/ingestion-stack.ts`, `s3-vectors-kb-construct.ts`, `static-site-construct.ts` |
-| CloudWatch Logs | `/rag/audit-retrieval` (1 month); `/rag/bedrock-invocations` (opt-in, 30 days, KMS) | `infra/retrieval-stack.ts`, `invocation-logging-construct.ts` |
-| CloudWatch dashboard | Audit metrics, `AWS/Bedrock` throttles, cost widgets, 1 saved query of refused questions | `infra/constructs/observability-construct.ts` |
-| SNS | `OpsAlerts` (made by ingestion, imported by retrieval) and 1 internal Budgets topic | `infra/ingestion-stack.ts`, `cost-control-construct.ts` |
-| AWS Budgets, Cost Anomaly Detection | Monthly and daily budgets filtered to `user:project$rag-system`; 1 anomaly subscription at 10 USD | `infra/constructs/cost-control-construct.ts` |
-| Bedrock | The Knowledge Base, 2 data sources, 2 guardrails, the embedding model, the `eu.` model profile, optional Rerank in eu-central-1 | `s3-vectors-kb-construct.ts`, `query-guardrails.ts`, `query-api-construct.ts` |
-| Laptop | `scripts/deploy-dev.sh`, `scripts/quick-check.mjs`, `pnpm run check`, the eval scripts | `package.json` |
+Every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (it runs in the host's Node.js backend) or a browser, and there is no container. This section tells the 2 stories end to end: 1 question, and 1 sync. [AWS services used](services.md) lists every resource with its console name, and the AWS picture of both paths is in [diagrams](diagrams.md).
 
 A laptop deploys dev only. Production deploys only through CI, behind a manual approval that shows `cdk diff`.
 
 ### API protection modes
 
 This subsection is the owner page for who can call the API. The context setting `apiProtection` selects 1 of 2 modes, and an unknown mode
-fails synth. Neither mode has SSO or per-user authorization. Setup steps are in `DEPLOYER.md`.
+fails synth. Neither mode has SSO or per-user authorization. Setup steps are in [deployer guide](../deployer-guide.md).
 
 **Mode `none`** is the default, an owner-accepted risk. Production also runs in mode `none`, because the production deployment file
 does not set the mode. In this mode:
@@ -793,7 +771,7 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
 </div>
 
 This subsection is the owner text for the sync design. It tells what happens from the schedule to the last complete
-sync, then what can go wrong, then the limits. The state diagrams are in [diagrams.md](diagrams.md) section 6. The
+sync, then what can go wrong, then the limits. The state diagrams are in [diagrams, section 6](diagrams.md#6-sync-machines-state-by-state). The
 design rests on [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) and
 [D-265](../decision-log.md#d-265).
 
@@ -837,7 +815,7 @@ waits for the other source. So a GitLab failure does not stop Confluence. The ho
    (`ReturnUnsafeWrites`). A child never fails. Only `Lambda.TooManyRequestsException` is retried (6 times, 30 s
    doubling, at most 300 s), because a refused call never ran.
 5. `ImportSafe?` checks the results first. Any child that returned `unsafe` goes to the failure path, and cleanup
-   does not run. How each run ends is in [failure-modes.md](failure-modes.md#how-1-source-run-ends).
+   does not run. How each run ends is in [failure modes](failure-modes.md#how-1-source-run-ends).
 6. `CleanupRemovedContent` calls the source's cleanup Lambda. It lists `ingestion-state/<source>/`, finds the scopes that left
    the allowlist, and deletes each scope's documents by prefix and then its state file, under an owner mark
    (`ingestion/core/cleanup-by-prefix.ts`). It returns `done` or `more`, and `deferred`: the number of removed scopes that it
@@ -910,7 +888,7 @@ The consumer is `ingestion/handlers/index-consumer.ts`.
      effort. A failure logs `RAG_SYNC_METRIC_FAILED` and changes nothing else.
    - When a newer import is already recorded, the run releases the lock (`superseded`).
    - A clean job after an incomplete import releases the lock (`importIncomplete`). The last complete sync does not move.
-   - Other outcomes release or keep the lock and send an email ([failure-modes.md](failure-modes.md#how-1-source-run-ends)).
+   - Other outcomes release or keep the lock and send an email ([failure modes](failure-modes.md#how-1-source-run-ends)).
 6. `Done` ends a successful run: `indexed`, `superseded` or `importIncomplete`. Every other ending sends 1 email,
    "RAG sync: index failed", and ends in the Fail state `IndexFailed`.
 
@@ -939,7 +917,7 @@ Recovery is 1 conditional write that names the exact lock it inspected. A concur
 
 #### Limits and trade-offs
 
-The limits below shape the design. [failure-modes.md](failure-modes.md) holds the failure cases, the alarms and the next-import times.
+The limits below shape the design. The [failure modes](failure-modes.md) page holds the failure cases, the alarms and the next-import times.
 
 - **The rate limit is shared by the concurrent imports of a source.** Each importer call paces at the source's calls a minute divided
   by the concurrency. The defaults are 200 calls a minute for GitLab and 300 for Confluence. More concurrency does not raise the
@@ -1027,11 +1005,11 @@ Where it lives:
 
 ## 7. Extension points
 
-This section lists the interfaces, the settings and the fixed points. [code-tour.md](code-tour.md), "Where to change
+This section lists the interfaces, the settings and the fixed points. The [code tour](code-tour.md), "Where to change
 what", has the fuller table with the test that pins each change.
 
 **Interfaces.** `AnswerGeneration` has 1 production implementation and a fake. The retriever inside it is a function, not an interface.
-A second engine is 1 new class and a switch in the wiring file, and `modules/` and `core/` do not change. Every other boundary interface
+A second generation path is 1 new class and a switch in the wiring file, and `modules/` and `core/` do not change. Every other boundary interface
 also has 1 production implementation and 1 fake. A replacement is 1 new file plus 1 line in the wiring file. That file wires
 `CostGuard`, `FreshnessCheck`, `Grounding`, `NonAnswerCheck`, `AuditLog`, `Feedback` and `ConversationStore`.
 
@@ -1079,10 +1057,16 @@ Where it lives:
 
 | What | Exact name |
 |---|---|
-| Wiring | `src/compose.ts`; engine in `src/implementations/bedrock/` |
+| Wiring | `src/compose.ts`; generation in `src/implementations/bedrock/` |
 | Retriever | `Retriever`, `hybridRetriever` |
 | Settings | `readQuerySettings`; `contracts/query-settings.ts` ([D-104](../decision-log.md#d-104)); `toQueryLambdaEnv` |
 | Env test | `tests/architecture/env-contract.architecture.test.ts` |
 | CDK | `SyncBranch` in `sync-steps.ts`; `{source, importFn, cleanupFn, projectsOrSpaces, settings}` in `infra/ingestion-stack.ts`; `SOURCE_IMPORTS`; `INDEXED_PREFIXES` in `infra/config.ts`; `StaticSiteConstruct` |
 | Source isolation | `ingestion/tests/source-isolation.test.ts`; `runImport` |
 | Router | [D-212](../decision-log.md#d-212) |
+
+## References
+
+- [Prerequisites for inference profiles](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html): the AWS example policy grants inference with `bedrock:InvokeModel*` on the profile and the foundation models, and lists `GetInferenceProfile` with the profile-management actions.
+
+All pages: [docs home](../index.md).

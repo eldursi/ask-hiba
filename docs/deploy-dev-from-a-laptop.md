@@ -1,12 +1,12 @@
 # Deploy to a dev account from a laptop
 
-> **Company account: start at `DEPLOYER.md` (repo root).** This page is for a laptop deploy to a dev account only. Never use it for the company account.
+> This page is for a laptop deploy to a dev account only. Never use it for the company account: that starts at the [deployer guide](deployer-guide.md). All other pages start at the [docs home](index.md).
 
 A developer, or a coding agent, deploys HIBA to a dev AWS account from a laptop, and this page walks through it.
 We give the copy-and-paste path first. The test steps follow, then the first-time setup of a new account, and the background comes last.
 
 Run every command from the repo root, in 1 zsh terminal. Every step ends with a **Worked when** line that a command can check.
-If a check fails, stop at that step. A guided option exists: run `scripts/try-it.sh` (see `scripts/README-try-it.md`).
+If a check fails, stop at that step. A guided option exists: run `scripts/try-it.sh` (see `scripts/README-try-it.md`, in the repository, not on this site).
 
 Pick your case:
 
@@ -19,11 +19,12 @@ Pick your case:
 
 Use this section when both stacks exist, for example after you pull new code.
 
-**Each deploy replaces the whole configuration.** CDK does not remember the `--context` values of the last deploy.
+Each deploy replaces the whole configuration. CDK does not remember the `--context` values of the last deploy.
 A value that you leave out goes back to its default.
+The script adds only `env`, `modelArn`, the alert email from `OPS_ALERT_EMAIL` and the non-answer check model, so a command without the rest of `$CTX` drops the other source, `anomalyMonitorArn` and the other settings.
 A deploy without the source settings, for example, deletes the 2 sync machines (ImportSource and IndexSource). Pass the same settings every time.
 
-1. Sign in. The session lasts some hours; sign in again when a command says the credentials expired.
+1. Sign in. When a command says the credentials expired, sign in again.
 
    ```bash
    aws login
@@ -51,7 +52,7 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
 3. Write down your settings once, as a zsh array. Use the values that the account had at its last deploy.
    Pick 1 of the 3 variants. Each sets `groundingThreshold=0.6`, the production value; without it, the stack uses the default 0.7.
 
-   **Mock sources.** The mock replaces GitLab and Confluence with 2 small fake sources. It needs no token and no
+   Mock sources. The mock replaces GitLab and Confluence with 2 small fake sources. It needs no token and no
    `confluenceBaseUrl`. The allowlist must name the mock project and space. The mock cannot combine with
    `syncSchedulesEnabled=true`, so you start each sync by hand.
 
@@ -69,8 +70,8 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
    Optional mock switches: add `--context sourceMockSlowGitlab=true`, `--context sourceMockLatencyMs=<ms>` (maximum 20000),
    or `--context sourceMockRetryAfterSeconds=<s>` to the array.
 
-   **Real sources.** Use only projects and spaces that every employee can read. Put each token into its secret first:
-   see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret). Do not paste a token in the terminal.
+   Real sources. Use only projects and spaces that every employee can read. Put each token into its secret first, as
+   [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes. Do not paste a token in the terminal.
 
    ```bash
    CTX=(
@@ -79,11 +80,11 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
      --context groundingThreshold=0.6
      --context gitlabProjects=<group/project,group/project>      # leave out if no GitLab source
      --context confluenceSpaces=<KEY,KEY>                        # leave out if no Confluence source
-     --context confluenceBaseUrl=https://<site>.atlassian.net    # only with confluenceSpaces
+     --context confluenceBaseUrl=https://api.atlassian.com/ex/confluence/<cloudId>   # only with confluenceSpaces; a classic token uses https://<site>.atlassian.net
    )
    ```
 
-   **No source.** Keep only the `anomalyMonitorArn` and `groundingThreshold` lines. The deploy uploads the sample corpus (see
+   No source. Keep only the `anomalyMonitorArn` and `groundingThreshold` lines. The deploy uploads the sample corpus (see
    [What a no-source deploy gives you](#what-a-no-source-deploy-gives-you)).
 
    - `anomalyMonitorArn`: an account holds 1 AWS-services Cost Anomaly monitor, and the stack subscribes to the
@@ -137,7 +138,7 @@ It appears when the change replaces a `RagIngestionStack` resource that `RagRetr
 Deploying the stacks in another order does not help, because `RagRetrievalStack` depends on
 `RagIngestionStack` and the ingestion stack always deploys first.
 
-Dev only. In the company account, stop and report (`DEPLOYER.md`, section 6).
+Dev only. In the company account, stop and report (section 6 of the [deployer guide](deployer-guide.md)).
 
 1. Check the Spend stop. A replaced SystemStateTable starts without it:
 
@@ -303,7 +304,7 @@ Any other result means a real fault. The common ones are these:
 ### A sync
 
 A sync needs a source. ImportSource reads 1 source and sends an index request to a queue. The queue starts IndexSource,
-which runs as `<source>-<run name>`. The page on connecting data sources describes the flow and the real-source details.
+which runs as `<source>-<run name>`. [Sources and tokens](sources-and-tokens.md#how-the-sync-flows) describes the flow and the real-source details.
 
 1. Start ImportSource for GitLab with a named run.
 
@@ -346,10 +347,10 @@ A step marked HUMAN ONLY needs a person with AWS admin rights. Report any point 
 
 | Role | Does | Does not |
 |---|---|---|
-| **Developer** (the developer machine, with dev AWS access) | Implements the tickets, runs measurements, pushes the code. | Deploy to the new account. |
-| **Deployer** (this guide, dev account only) | Configures and deploys to a dev account from a fresh clone. The company account starts at `DEPLOYER.md`. | Edit code, tests, infrastructure, scripts or docs. |
+| **Developer** (the developer machine, with dev AWS access) | Implements the tickets, runs measurements, pushes the code, and deploys to a dev account. | Deploy to a new account that a Deployer sets up. |
+| **Deployer** (this guide, dev account only) | Configures and deploys to a dev account from a fresh clone. The company account starts at the [deployer guide](deployer-guide.md). | Edit code, tests, infrastructure, scripts or docs. |
 
-The deployer **stops and reports** when a step fails and the fix needs a code change. The report holds the step
+The deployer stops and reports when a step fails and the fix needs a code change. The report holds the step
 number, the command and its full output, and the developer makes the fix.
 
 The deployer also stops and reports when the guide leaves it to guess, to ask, or to read code. Each
@@ -357,14 +358,14 @@ such point becomes a fix in this guide.
 
 ### Deployer-editable settings
 
-The deployer edits **no file in the repository**. Instead, it sets the values below as environment variables or as
+The deployer edits no file in the repository. Instead, it sets the values below as environment variables or as
 `--context key=value` arguments to `./scripts/deploy-dev.sh`, and nothing else is edited.
 
 | Setting | Where it goes | Value | Where to get it |
 |---|---|---|---|
 | `expectedAccountId` | `EXPECTED_ACCOUNT_ID`, or `--context expectedAccountId=...` | The 12-digit id of the new account. | The person with AWS admin rights. |
 | `opsAlertEmail` | `OPS_ALERT_EMAIL`, or `--context opsAlertEmail=...` | The address that receives alarms. | The person with AWS admin rights. |
-| Model profile id | `MODEL_PROFILE_ID` | Leave unset. The script default is the `eu.` profile of Claude Haiku 4.5. | Do not change it unless the builder says so. |
+| Model profile id | `MODEL_PROFILE_ID` | Leave unset. The script default is the `eu.` profile of Claude Haiku 4.5. | Do not change it unless the Developer says so. |
 | Model ARN | `MODEL_ARN` | Leave unset. The script reads the `eu.` profile ARN from Bedrock; CDK makes the tagged copy. | Nothing to do (Step 7). |
 | `dailyCap` | `--context dailyCap=N` | Daily limit of questions; every question counts. Default 40. | Leave unset unless the person with AWS admin rights gives a number. |
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
@@ -385,24 +386,19 @@ The settings below are optional and belong after this guide. Set each one only w
 - `guardrailTier=standard`: the input-output guardrail uses the Standard tier and the EU guardrail profile
   `eu.guardrail.v1:0`, so its check can run in another EU Region. Unset means `classic`. The grounding
   guardrail is always Standard through that profile, whatever this value is.
-- `embeddingModelArn=<foundation-model ARN in eu-west-1>`: the model that turns text into vectors
-  Unset means Titan Text Embeddings V2. **Cannot change in place:** a change later replaces the
+- `embeddingModelArn=<foundation-model ARN in eu-west-1>`: the model that turns text into vectors.
+  Unset means Titan Text Embeddings V2. Cannot change in place: a change later replaces the
   Knowledge Base and every document must be indexed again. The model must output 1024 dimensions.
 
 The first deploy of a new account sets no `gitlabProjects`, `confluenceSpaces`, `env=prod` or other context value.
 Sources must be employee-readable. The setting `apiProtection` stays at its default `none` for this guide, because the quick check sends no
 secret header. Production deploys run only in GitLab CI.
 
-**DEPLOYER-FILL: account conventions.** Required tags, name prefixes, KMS keys, log retention and
-permissions boundary for this account. The CDK bootstrap qualifier. For the company account,
-`DEPLOYER.md` section 2 answers these. For a dev account, assume none apply, and report any that you meet.
+Account conventions for a dev account:
 
-**DEPLOYER-FILL: alert destination.** Whether alarms go to one email address, a list, or an existing
-SNS topic or chat channel. For the company account, `DEPLOYER.md` section 2 answers this. For a dev
-account, use one email address from the person with AWS admin rights.
-
-**DEPLOYER-FILL: CI.** How other repos deploy to this account. This guide does not use CI. For the
-company account, `DEPLOYER.md` section 2 and section 4 cover CI.
+- **DEPLOYER-FILL: account conventions.** Tags, name prefixes, KMS keys, log retention, the permissions boundary and the CDK bootstrap qualifier: none apply to a dev account. Report any that you meet. For the company account, section 2 of the [deployer guide](deployer-guide.md) answers these.
+- **DEPLOYER-FILL: alert destination.** 1 email address from the person with AWS admin rights. The company account answers this in section 2 of the [deployer guide](deployer-guide.md).
+- **DEPLOYER-FILL: CI.** This guide does not use CI. The company account uses CI as sections 2 and 4 of the [deployer guide](deployer-guide.md) describe.
 
 ### What a no-source deploy gives you
 
@@ -676,6 +672,7 @@ point where you had to guess, ask a question or read code. Write "none" if there
 - Deploy only `RagIngestionStack` and `RagRetrievalStack`. The script names them. Never use `--all`.
   The optional docs stack is the 1 exception, and it also goes through the script (see "Publish the docs site").
 - Use a dev or sandbox account. Do not index company data in it.
+- The dev account can hold another project's stacks (`IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`). Deploy or destroy only the `Rag*` stacks, and never touch the others.
 - Everything deploys to eu-west-1. The code refuses any other region.
 
 ### Why `deploy-dev.sh` is the only laptop path
@@ -702,7 +699,7 @@ If the account, the region, the stack list or the diff is not what you expect, s
 
 ### What it costs
 
-The guards (budgets, Daily question cap, Spend stop) are described in [RUNBOOK.md](RUNBOOK.md), "Cost cap".
+The guards are described in the [runbook](RUNBOOK.md): the [Spend stop](RUNBOOK.md#spend-stop-blocks-all-query-spend) holds the budgets, and [Cost cap](RUNBOOK.md#cost-cap) holds the Daily question cap.
 The monthly budget works only after Step 14. Until the tag is active, nothing sets the Spend stop.
 
 ### Tear down
@@ -712,19 +709,19 @@ S3 Vectors index first, then run it again. Never destroy a stack that holds real
 
 ### After this guide
 
-- **Backstage.** Install the 2 Backstage plugins with
-  the README at `frontend/packages/backstage-plugin-rag/README.md` (outside `docs/`, so not a link). Set `rag.apiBaseUrl` to the
+- Backstage. Install the 2 Backstage plugins with
+  the README at `frontend/packages/backstage-plugin-rag/README.md`. Set `rag.apiBaseUrl` to the
   `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in
   `frontend/`, then `pnpm run test && pnpm run pack:check`.
-- **Optional: the secret header.** Do this only when the person with AWS admin rights asks for it. The
+- Optional: the secret header. Do this only when the person with AWS admin rights asks for it. The
   steps, the 403 effect on the quick check and the rotation are in [RUNBOOK.md](RUNBOOK.md), "API protection secret".
-- **Sources and tokens.** The Owner decides which employee-readable sources to connect.
+- Sources and tokens. The Owner decides which employee-readable sources to connect.
   Tokens go into Secrets Manager only, through a file, never as a command argument:
   see [sources-and-tokens.md](sources-and-tokens.md), "Put a token into its secret".
   [Deploy](#deploy), Step 3, has the deploy settings. With real sources the 2 sync machines exist; a GitLab project also turns the sample corpus off.
   Their schedules stay off until `--context syncSchedulesEnabled=true`; set it only after a manual sync with real tokens completes.
-- **Production.** Follow `DEPLOYER.md`.
-- **Access.** A green deploy is not a decision to open access. The checks before access opens are in
+- Production. Follow the [deployer guide](deployer-guide.md).
+- Access. A green deploy is not a decision to open access. The checks before access opens are in
   [checks-before-access.md](checks-before-access.md), "Checks before access opens".
 
 ### Test MCP gateway (optional)
@@ -737,7 +734,7 @@ A test MCP gateway lets an AI agent (Claude Code, Cursor, Kiro) ask HIBA through
 4. Remove it: deploy again with `$CTX` and without the flag.
 
 To connect a tool, see [Use HIBA from an AI coding tool](connect-ai-coding-tool.md).
-Anyone with the URL can ask (no sign-in), the same as the API URL today. A production build refuses the flag.
+Anyone with the URL can ask (no sign-in), the same as the API URL. A production build refuses the flag.
 
 ### Publish the docs site (S3 and CloudFront)
 
@@ -788,3 +785,5 @@ The prose above keeps names to a minimum. These are the exact references.
 | Stacks and what each holds | [services.md](system/services.md) |
 | Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
 | Quick check lines test | `tests/deploy-guide.test.ts` |
+
+All pages: [docs home](index.md).

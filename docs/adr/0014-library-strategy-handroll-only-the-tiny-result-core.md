@@ -1,4 +1,4 @@
-# ADR-0014 - Libraries earn their place; hand-write only the small Result core
+# ADR-0014 - A library is added only when it removes more code than it adds; only `Result` is hand-written
 
 - **Status:** accepted
 - **Date:** 2026-12-03
@@ -37,7 +37,7 @@ Each new dependency needs the owner's approval and must pass the same test. Agen
 
 We revisit this decision if a future ADR reopens an agentic loop, or if a library would remove more code than it adds.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

@@ -1,24 +1,24 @@
 # HIBA for Backstage
 
-> **Start page for the company account: `DEPLOYER.md` (repo root).** This page is for the Backstage install of both plugins. `DEPLOYER.md` section 4 says when to use it.
+> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `DEPLOYER.md` section 4 says when to use it.
 
 This guide is for the person who installs "HIBA" in the company Backstage app. "HIBA" lets people ask a question and get an answer with sources from the company documents.
 
 The guide covers 2 private packages. Neither package is on a package registry. There are 2 ways to install them:
 
-- **From 2 tarballs** (sections 1 and 2). A tarball is a single `.tgz` file that holds the package.
-- **By copying the source into the Backstage repository** (section 2b). Backstage keeps plugins in the host repository by convention.
+- From 2 tarballs (sections 1 and 2). A tarball is a single `.tgz` file that holds the package.
+- By copying the source into the Backstage repository (section 2b). Backstage keeps plugins in the host repository by convention.
 
 | Package | Role | What it does |
 |---|---|---|
 | `@internal/plugin-rag` | frontend plugin | A floating "HIBA" widget on every page. |
-| `@internal/plugin-rag-backend` | backend plugin | Receives the question at `/api/rag`, checks the Backstage sign-in, and calls the RAG API. RAG means retrieval-augmented generation: the system finds the right passages first, then writes the answer from them. |
+| `@internal/plugin-rag-backend` | backend plugin | Receives the question at `/api/rag`, checks the Backstage sign-in, and calls the HIBA API. |
 
-The browser never calls the RAG API itself. Instead, the backend plugin forwards the question and adds a hashed user id (a scrambled id that hides the real name) in the `x-rag-user` header. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
+The browser never calls the HIBA API itself. Instead, the backend plugin forwards the question and adds a hashed user id (a scrambled id that hides the real name) in the `x-rag-user` header. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
 
 Backstage is the intended route to the API, but the API does not enforce it as a barrier (ADR-0019).
 
-> **Compatibility.** The values below come from `package.json` of this package.
+> Compatibility: the values below come from `package.json` of this package.
 >
 > - Backstage packages: `@backstage/core-plugin-api` `^1.12.6` (frontend) and `@backstage/backend-plugin-api` `^1.9.1` (backend).
 > - Legacy frontend system only. The plugin has no `createFrontendPlugin` entry, so a host on the new frontend system cannot use the install steps below.
@@ -26,7 +26,7 @@ Backstage is the intended route to the API, but the API does not enforce it as a
 
 ## 1. Build the 2 tarballs
 
-Run these steps in the RAG repository, in the `frontend/` folder.
+Run these steps in the HIBA repository, in the `frontend/` folder.
 
 1. `pnpm install --frozen-lockfile`
 2. `pnpm run typecheck && pnpm run test && pnpm run pack:check`
@@ -105,7 +105,7 @@ backend.add(import('@internal/plugin-rag-backend'));
 rag:
   # The QueryApiEndpoint output of RagRetrievalStack, with the /prod stage.
   apiBaseUrl: https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod
-  # Optional. Milliseconds to wait for the RAG API. Default 35000 (`DEFAULT_TIMEOUT_MS` in src/router.ts).
+  # Optional. Milliseconds to wait for the HIBA API. Default 35000 (`DEFAULT_TIMEOUT_MS` in src/router.ts).
   # A value below 1 stops the backend at start.
   # timeoutMs: 35000
   # Only when the API runs in secret-header mode (see below). A Backstage secret.
@@ -116,7 +116,7 @@ The backend reads `rag.apiBaseUrl`. The browser never sees it.
 
 ### The API's secret-header mode (optional)
 
-We can deploy the RAG API with `apiProtection: secret-header` (ADR-0020). In this mode the API refuses a request that lacks the header `x-rag-shared-secret`, and it answers 403 `request/forbidden`. Do these 2 steps:
+We can deploy the HIBA API with `apiProtection: secret-header` (ADR-0020). In this mode the API refuses a request that lacks the header `x-rag-shared-secret`, and it answers 403 `request/forbidden`. Do these 2 steps:
 
 1. In AWS, set the secret. `RagRetrievalStack` creates it, and its logical ID contains `ProxySecret`.
    You can keep the random value that CDK generated. Or you can set your own value through a file.
@@ -133,9 +133,9 @@ We can deploy the RAG API with `apiProtection: secret-header` (ADR-0020). In thi
 
 The query Lambda (the AWS function that answers questions) reads the secret once each time it starts from cold. So a running (warm) Lambda keeps the old value after you change the secret. Expect 403 errors until both sides hold the same value.
 
-AWS states no exact maximum life for a warm Lambda, but Lambda ends each one "every few hours", even under constant use (AWS docs: Understanding the Lambda execution environment lifecycle, https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html, read 2026-12-03). So plan a change of the secret as a short outage of the chat.
+AWS states no exact maximum life for a warm Lambda, but Lambda ends each one "every few hours", even under constant use (AWS docs: Understanding the Lambda execution environment lifecycle, https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html). So plan a change of the secret as a short outage of the chat.
 
-With mode `none`, the API needs no shared secret from Backstage, so Backstage stores no RAG secret. (The source tokens for GitLab and Confluence live in Secrets Manager on the AWS side.) Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` at `false`. The file `app-config.rag.example.yaml` in the frontend tarball shows the same keys.
+With mode `none`, the API needs no shared secret from Backstage, so Backstage stores no HIBA secret. (The source tokens for GitLab and Confluence live in Secrets Manager on the AWS side.) Keep `backend.auth.dangerouslyDisableDefaultAuthPolicy` at `false`. The file `app-config.rag.example.yaml` in the frontend tarball shows the same keys.
 
 ## 4. Quick check
 

@@ -1,15 +1,15 @@
 # Source import (`ingestion/`)
 
 The importers copy GitLab Markdown and Confluence page text into the Corpus bucket, and the Knowledge Base's
-S3 connector indexes them. There is no chunking, embedding or vector store here: that is managed.
-One shared scope run serves every source, and each source adds only its adapter. The code is TypeScript on Node.js.
+S3 connector indexes them. Bedrock does the chunking and embedding and writes the vectors into our S3 Vectors index. This folder does none of that.
+1 shared scope run serves every source, and each source adds only its adapter. The code is TypeScript on Node.js.
 
 Where to start:
 
 - `AGENTS.md` in this folder: what lives here, the entry points, the rules and the tests that pin them.
 - The sync rules: `core/plan.ts` and `core/scope-run.ts`.
 - The adapters, 1 per source: `core/gitlab-scope-adapter.ts` and `core/confluence-scope-adapter.ts`.
-- The architecture map: `docs/system/architecture.md` §3.2.
+- The architecture map: the section "3.2 `ingestion/`: acquisition" of `docs/system/architecture.md`.
 - The decisions:
     - the shared scope run: D-50
     - 1 adapter per source: D-77
@@ -17,37 +17,14 @@ Where to start:
     - the state design: ADR-0026
 
 ## What a run does
-The 2 sync machines coordinate import and indexing. The importer checks the event `source` against `SOURCE_NAME`.
 
-1. ImportSource runs 1 execution per source, and the execution runs `AcquireImport`. The acceptance Lambda either
-   owns `lock#<source>` as `import#<run>`, or answers `acquired: false`, and then the execution skips. A running
-   previous execution, or an active source indexing job, causes the skip.
-2. ImportSource starts 1 child execution per project or space, with bounded concurrency. Each child calls the
-   importer until the project or space completes or fails. Inside the importer:
-    - The adapter lists the scope. For GitLab, it compares the stored head with the current head.
-    - An unreadable project or space keeps its documents.
-    - The scope run writes changed bytes, removes documents that a finished inventory no longer lists, and keeps
-      unread documents.
-    - The scope run keeps 1 state file per scope and checks ownership (owner, expiry, draining) before each batch
-      of writes.
-    - The call takes an owner mark in the state file before its first write. A later call recovers the in-flight
-      keys of a dead call by fetching them again.
-    - `RAG_INGEST_SCOPE_DONE` records the call's outcome and request counts.
-3. ImportSource cleans up removed projects and spaces. A complete or safe import sends the 5-key index request to SQS
-   and keeps ownership. An unsafe or failed import marks draining, drains 960 s, releases, emails and ends in
-   `ImportFailed`.
-4. IndexSource moves ownership to `index#<run>`, starts the Knowledge Base job, polls, and `FinaliseResult` commits a
-   complete import or releases ownership when the outcome is known.
+ImportSource runs 1 execution per source, twice a day, and a child execution imports each project or space through the importer. A complete or safe import sends 1 index request to SQS, and IndexSource starts the Knowledge Base job and commits the result. Each importer call stops at its time margin and saves progress, so the next call resumes from the state file. There is no webhook.
 
-Each importer call stops at its time margin and saves progress. A call that dies leaves its owner mark until it expires;
-the next call fetches its in-flight documents again.
-
-ImportSource runs twice a day for each source, and there is no webhook.
+[ADR-0022](../docs/adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the steps, the ownership rules and the failure handling.
 
 Details:
 
-- The 2 sync machines: ADR-0022 and D-265.
-- The skip rules: ADR-0022.
+- The 2 sync machines and the skip rules: ADR-0022 and D-265.
 - The GitLab head comparison and the schedule without a webhook: D-77.
 - Unreadable projects and spaces keep their documents: D-74.
 - The write, remove and keep rules of the scope run: D-61.
@@ -87,7 +64,7 @@ pnpm exec vitest run ingestion
 | `CONFLUENCE_BASE_URL` | Confluence | Required | The Confluence base URL, HTTPS only. |
 | `CONFLUENCE_SECRET_ARN` | Confluence | Required | The Secrets Manager secret that holds the Confluence credentials. |
 
-The allowlists are **files, not env vars**, because Lambda env vars are capped at 4 KB in total. GitLab reads
+The allowlists are files, not env vars, because Lambda env vars are capped at 4 KB in total. GitLab reads
 `allowed-projects.json` and Confluence reads `allowed-spaces.json`. Each is a JSON array of strings in the package
 root, written at synth time from the CDK context `gitlabProjects` and `confluenceSpaces`. A missing, empty or
 malformed file raises at cold start: the import is closed by default. The reader is `loadAllowlist` in

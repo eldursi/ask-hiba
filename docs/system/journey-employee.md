@@ -48,9 +48,9 @@ Scroll horizontally or open the image to read the diagram.
 | "HIBA is busy" | A request limit or service capacity stopped the question. | Wait a few seconds and try again. |
 | "Daily limit reached" | The daily question cap is used up. | Try again after the cap resets at 00:00 UTC. |
 | "Paused: spending limit" | The Spend stop is on. | Wait for the Owner to clear it. |
-| "Access refused" | The API or a proxy refused the request. | Sign in again if you use Backstage. Contact the service owner if it continues. |
+| "Access refused" | The API or a proxy refused the request. | Sign in again if you use Backstage. Contact the owner if it continues. |
 | "Request stopped" | You selected Stop, or no response arrived within 35 seconds. | Try again if needed. |
-| "Something went wrong" | The request failed, for example because of a network or backend fault. | Try again shortly. Contact the service owner if it continues. |
+| "Something went wrong" | The request failed, for example because of a network or backend fault. | Try again shortly. Contact the owner if it continues. |
 
 [Failure modes](failure-modes.md) lists each cause and the status code behind each message.
 
@@ -60,11 +60,11 @@ Besides a refusal, the chat can show a freshness warning, which does not block a
   Answers leave that document out.
 - The sync could not read a whole GitLab project or Confluence space. Answers use its older text.
 
-The warning clears after a later sync resolves the cause. A project or space that was temporarily unreadable, and a document that could not be read, recover without an edit. A cause such as oversized metadata needs a fix at the source. Tell the service owner if the warning stays. Both warnings can appear together.
+The warning clears after a later sync resolves the cause. A project or space that was temporarily unreadable, and a document that could not be read, recover without an edit. A cause such as oversized metadata needs a fix at the source. Tell the owner if the warning stays. Both warnings can appear together.
 
 ## How a question uses the daily cap
 
-The daily cap limits how many questions the system answers each day. A cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
+The daily cap limits how many questions the system accepts each day. A cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
 
 ## Related pages
 

@@ -21,7 +21,7 @@ A status has no qualifier. A limit or a missing proof goes in the target or evid
 
 Other pages own several topics, so this page does not repeat them. Sync design is in [architecture](architecture.md) and [diagrams](diagrams.md).
 The source lock is in the [domain model](../domain-model.md), and the reason for the cost cap is in [alternatives and cost](alternatives-and-cost.md).
-The values to set are in `DEPLOYER.md`, the alarm names and first actions are in the [RUNBOOK](../RUNBOOK.md), and the API protection modes are in [architecture](architecture.md).
+The values to set are in [deployer guide](../deployer-guide.md), the alarm names and first actions are in the [RUNBOOK](../RUNBOOK.md), and the API protection modes are in [architecture](architecture.md).
 
 ---
 
@@ -34,14 +34,14 @@ We measure quality with an Evaluation, which scores each category of question ag
 | NFR-QUAL-01 | `Partial` | The system must meet a pass mark for each Evaluation category, or the Evaluation reports a failure. | The marks are 0.8 for `factual`, 0.9 for `exact-identifier`, 0.6 for `multi-hop` and 1.0 for `refusal`. The file that holds them calls them placeholders until the Owner calibrates them on a real Evaluation set. |
 | NFR-QUAL-02 | `Planned` | The end-to-end pass rate against a deployed `/query` must meet an overall floor. | No target: no overall floor exists. The live runner checks each category against the pass marks and exits 2 on an inconclusive run. |
 | NFR-QUAL-03 | `Partial` | Contextual grounding must block answers below a grounding threshold. | The code default is 0.7 (`groundingThreshold` in `contracts/query-settings.ts`), on the `GROUNDING` filter with action `BLOCK`. Production sets 0.6 in `deployment/production.json`. A dev deploy gets 0.6 only when it passes `--context groundingThreshold=0.6`; otherwise it gets 0.7. ADR-0008 marks 0.7 as uncalibrated: a refusal can vary on borderline questions. |
-| NFR-QUAL-04 | `Implemented` | Refusal of out-of-corpus questions must be deterministic across repeated runs. | `eval:live` passes 9 of 9, the refusal category passes 2 of 2 across runs, and the revenue question refuses 3 of 3. The Non-answer check does the refusing. |
-| NFR-QUAL-05 | `Partial` | An operator must be able to tune the retrieval breadth (top-k) without a code change. | The default is 12 and the roadmap target is 20 to 40. The move to 20 to 40 is not built. |
+| NFR-QUAL-04 | `Implemented` | Refusal of out-of-corpus questions must be deterministic across repeated runs. | In a dev run of an earlier 9-case set, `eval:live` passed 9 of 9. The refusal category passed 2 of 2 across runs, and the revenue question refused 3 of 3. [VERIFY: which run gave 9 of 9; the set now holds 28 cases.] The Non-answer check does the refusing. |
+| NFR-QUAL-05 | `Partial` | The Deployer must be able to tune the retrieval breadth (top-k) without a code change. | The default is 12 and the roadmap target is 20 to 40. The move to 20 to 40 is not built. |
 | NFR-QUAL-06 | `Partial` | The system must measure context precision, context recall, faithfulness and answer relevancy. | No target: the metrics are named, but no numbers exist. The AgentCore built-in Eval judges score faithfulness, correctness and relevance, uncalibrated. No scorer measures context precision or recall. |
 | NFR-QUAL-07 | `Planned` | The system must measure abstention: refusal precision and recall on out-of-corpus questions. | No target. Not built. |
 | NFR-QUAL-08 | `Not built (owner decision)` | A retrieval-score floor that decides whether a Question can be answered. | No floor, by decision. The scores overlap: in-corpus top-1 runs from 0.588 to 0.882, out-of-corpus from 0.516 to 0.631, and "Q3 revenue" scored 0.631, above an in-corpus question at 0.588. The Non-answer check replaced the floor. |
 | NFR-QUAL-09 | `Planned` | The Evaluation must measure answer quality on an Evaluation set from the real Corpus. A low score blocks no release. | No numeric pass mark: the marks of NFR-QUAL-01 are placeholders. The Deployer drafts the real-corpus set. |
 
-Two quality limits are accepted. eu-west-1 has no Bedrock reranker, and this engine has no managed multi-hop.
+2 quality limits are accepted. eu-west-1 has no Bedrock reranker, and the answer path has no multi-hop retrieval (owner decision, no agentic loop).
 The answer path can rerank in eu-central-1 when a reranker model is configured, but no reranker is set by default.
 Hybrid search, which combines BM25 and vector search on the S3 Vectors index, is the default.
 
@@ -57,7 +57,7 @@ Where it lives:
 | NFR-QUAL-06 | `eval/agentcore-judges.ts` | [Roadmap](../quality-roadmap.md) R5 |
 | NFR-QUAL-07 | Not built | [Roadmap](../quality-roadmap.md) R5 |
 | NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../quality-roadmap.md) R1 |
-| NFR-QUAL-09 | `DEPLOYER.md` section 5, check 8 | [D-213](../decision-log.md#d-213), [D-226](../decision-log.md#d-226) |
+| NFR-QUAL-09 | [deployer guide](../deployer-guide.md) section 5, check 8 | [D-213](../decision-log.md#d-213), [D-226](../decision-log.md#d-226) |
 | Accepted limits | `rerankerModelArn` | [D-289](../decision-log.md#d-289), ADR-0017 |
 
 ---
@@ -93,15 +93,14 @@ A stale, partial or unreadable index still answers. A failed status read reports
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
 | NFR-FRESH-01 | `Implemented` | Source content must sync at least twice a day, so 1 missed run cannot push the index past the 48-hour stale warning. | 1 EventBridge Scheduler schedule per source starts ImportSource twice a day ([times](architecture.md#the-ingestion-path-end-to-end)). The freshness alarm fires after 22 h without a new Last complete sync. ImportSource and IndexSource are the only sync owners, and the importers have no schedule of their own. |
-| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../domain-model.md). ImportSource times out at 12 h and IndexSource at 24 h. The lock expiry is fixed and never renewed: 45,000 s from the import start and 86,400 s from the IndexSource start. IndexSource polls every 60 s. A running owner always causes a skip, and nothing stops an execution or a job. Redrive is denied on both machines. A failed GitLab import does not stop the Confluence sync. An unsafe import marks the lock draining and waits 960 s before it releases. Any other failure releases the lock at once. |
+| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../domain-model.md), and a running owner always causes a skip. A failed GitLab import does not stop the Confluence sync. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the lock expiry, the timeouts and the recovery rules. |
+| NFR-FRESH-03 | `Planned` | A freshness SLO must exist: the most staleness allowed between a source edit and its retrieval. | No target. The domain model asks for delete and rename canary tests per source, a freshness SLO and a stale-source denylist, but names no number. Not built. |
 | NFR-FRESH-04 | `Implemented` | A Last complete sync must come only from a run that read its source completely. | The index request carries `importComplete`. When it is false, `FinaliseResult` releases the lock and keeps the old Last complete sync, and the freshness alarm fires when the source gets too old. A document held back after 3 failed reads does not make the import incomplete. That run records a Last complete sync, marked partial, and the held-back alarm fires. |
 | NFR-FRESH-05 | `Implemented` | A stale, partial or unreadable index must still answer and say so. A failed status read must report an unknown index age and record the raw failure in the audit record. | Every answer and refusal carries `index: { updatedAt, stale, partial }`. `stale` is true when the oldest Last complete sync is `null` or older than `indexWarnAfterHours` hours (default 48). The UI shows the index age. |
-| NFR-FRESH-03 | `Planned` | A freshness SLO must exist: the most staleness allowed between a source edit and its retrieval. | No target. The domain model asks for delete and rename canary tests per source, a freshness SLO and a stale-source denylist, but names no number. Not built. |
 | NFR-FRESH-06 | `Partial` | Answers must show the freshness of each cited source. | Every citation in the API should carry `modifiedAt`. Today the field is optional: a citation has it only when the source carried a date. The citation card shows no date; the reader sees the index age instead. |
 | NFR-FRESH-07 | `Not built (owner decision)` | A guarantee of how fast a deleted document stops being cited. | No guarantee, and a documented limit. Re-parsing, re-embedding and delete speed are Knowledge Base behaviour, outside this system's control. |
 
-An unsafe import is one of 4 cases: a child call that may still write, a removed project or space that cleanup had to skip (`CleanupDeferred`), a failed Map Run, or a cleanup error.
-The owner accepts one risk of the lock design: after a takeover, Bedrock can show an earlier job, and that job can overlap later import writes.
+The owner accepts 1 risk of the lock design: after a takeover, Bedrock can show an earlier job, and that job can overlap later import writes.
 The dev mock acceptance of the lock design passed ([where it runs](system-map.md#status-and-where-it-runs)).
 
 Where it lives:
@@ -110,9 +109,9 @@ Where it lives:
 |---|---|---|
 | NFR-FRESH-01 | `indexWarnAfterHours`; `infra/constructs/sync-timing.ts`, `import-source-construct.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
 | NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/tests/source-lock.test.ts`, `ingestion/tests/scheduled-ownership.test.ts`, `ingestion/tests/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
+| NFR-FRESH-03 | Not built | [Domain model](../domain-model.md) (I1 commentary) |
 | NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
 | NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
-| NFR-FRESH-03 | Not built | [Domain model](../domain-model.md) (I1 commentary) |
 | NFR-FRESH-06 | `ingestion/core/metadata.ts`, `answer-policy.ts`, `src/chat/types.ts` in the plugin | The `modifiedAt` field in the wire type |
 | NFR-FRESH-07 | Not built | [Domain model](../domain-model.md) (I1) |
 
@@ -120,8 +119,8 @@ Where it lives:
 
 ## 4. Throughput, scale and limits (`NFR-SCALE`)
 
-The target is an internal knowledge base of about 100 users, on the lowest running cost.
-Each limit sits on one hop of a question, and we list every hop after the requirements.
+The target is an internal knowledge base of about 25 daily users, on the lowest running cost.
+Each limit sits on 1 hop of a question, and we list every hop after the requirements.
 
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
@@ -130,8 +129,8 @@ Each limit sits on one hop of a question, and we list every hop after the requir
 | NFR-SCALE-03 | `Implemented` | The system must cap the total org-wide question volume per day. | The cap counts per UTC day. Past it, every question gets HTTP 429 `cost/over-cap` until 00:00 UTC. The cap is 1 shared ceiling, not a share per User. |
 | NFR-SCALE-04 | `Implemented` | Request inputs must be bounded. | Question `text` has at most 4000 characters, and the grounding check sees at most the first 1,000. A feedback `comment` has at most 2000 characters, and a feedback `traceId` at most 256. |
 | NFR-SCALE-05 | `Implemented` | Per-vector metadata must fit the store's limits. | The binding limit is the Bedrock Knowledge Base on S3 Vectors: 1 KB of custom metadata and 35 keys per vector. The raw S3 Vectors limits are looser and do not apply. The importer holds a document back at 921 bytes and 30 keys, and the 2 metadata keys Bedrock adds (`AMAZON_BEDROCK_TEXT`, `AMAZON_BEDROCK_METADATA`) are `nonFilterable`. We have not measured this against a real corpus. |
-| NFR-SCALE-06 | `Unverified` | The system must sustain a stated corpus size, document count and QPS. | No target. The company corpus is about 960 GitLab projects and 127 Confluence spaces. ImportSource runs 1 child per project or space, `concurrency` at a time, with a default of 1 and a maximum of 40. A first import that passes the 12 h timeout resumes from the state files. We have not measured throughput. |
-| NFR-SCALE-07 | `Implemented` | The index must suit a low-QPS profile, not high QPS. | The profile is an internal knowledge base of about 100 users, on the lowest running cost. S3 Vectors fits it. |
+| NFR-SCALE-06 | `Unverified` | The system must sustain a stated corpus size, document count and QPS. | No target. The company corpus is about 960 GitLab projects and 127 Confluence spaces. ImportSource runs 1 child per project or space, `concurrency` at a time, with a default of 1 and a cap of 40 that the step-time check lowers. A first import that passes the 12 h timeout resumes from the state files. We have not measured throughput. |
+| NFR-SCALE-07 | `Implemented` | The index must suit a low-QPS profile, not high QPS. | The profile is an internal knowledge base of about 25 daily users, on the lowest running cost. S3 Vectors fits it. |
 
 Where it lives:
 
@@ -139,7 +138,7 @@ Where it lives:
 |---|---|---|
 | NFR-SCALE-01 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` in `infra/constructs/query-api-construct.ts`; the Backstage backend total in `router.ts` | `tests/architecture/query-api.architecture.test.ts` |
 | NFR-SCALE-02 | `QUERY_RESERVED_CONCURRENCY = 20` in `query-api-construct.ts` | The same file |
-| NFR-SCALE-03 | Context `dailyCap`; `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts`; `deployment/production.json` (`dailyCap`); values in `DEPLOYER.md`, "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/query-api.architecture.test.ts`; cost guard tests on FR-OPS-01 |
+| NFR-SCALE-03 | Context `dailyCap`; `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts`; `deployment/production.json` (`dailyCap`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/query-api.architecture.test.ts`; cost guard tests on FR-OPS-01 |
 | NFR-SCALE-04 | `MAX_QUERY_CHARS` in `src/modules/serving/handler.ts` (`handleQuery`); `MAX_COMMENT_CHARS`, `MAX_TRACE_ID_CHARS` in `feedback-handler.ts` | `handler.test.ts`, `feedback-handler.test.ts` |
 | NFR-SCALE-05 | `checkBudget` in `ingestion/core/metadata.ts`; `s3-vectors-kb-construct.ts`; read D-25 before you add a metadata key | `ingestion/tests/metadata-size-budget.test.ts`, `ingestion/tests/plan.test.ts`; [D-163](../decision-log.md#d-163) |
 | NFR-SCALE-06 | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/core/scope-worker.ts`; [failure-modes](failure-modes.md) D3.10 | No throughput is measured |
@@ -170,13 +169,13 @@ The monthly budget is not a step in the request. It acts later: at 100 % it sets
 | API Gateway stage | 3 requests/s, burst 10 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` (`infra/constructs/query-api-construct.ts`) |
 | API Gateway integration | 29 s | API Gateway default; [failure-modes.md](failure-modes.md) Q1.1 |
 | Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/handler.ts`) |
-| Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: `DEPLOYER.md`, "The file, filled" | `deployment/production.json` |
-| AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100% of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
+| Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [deployer guide](../deployer-guide.md), "The file, filled" | `deployment/production.json` |
+| AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
 | Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 TPM and 10,000 RPM. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s | AWS quotas, read live in Service Quotas |
 | Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable (live dev Service Quotas `L-26C560CE`, `L-DE641971`). `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)) | The only answer path calls both on every question |
 
 
-At 20 slots and about 5 s an answer, the Lambda serves about 3 to 4 questions/s. This is inferred; no load test exists (KB-2).
+At 20 slots and about 5 s an answer, the Lambda serves about 3 to 4 questions/s. This is inferred; no load test exists.
 
 ### Sync path at company size
 
@@ -185,10 +184,10 @@ Each source runs in its own ImportSource execution, so the sources run at the sa
 
 ```mermaid
 flowchart TD
-  SG["GitLab schedule<br/>twice a day"] --> EG["ImportSource execution, gitlab<br/>12 h backstop<br/>1 Standard child per project"]
-  SC["Confluence schedule<br/>twice a day"] --> EC["ImportSource execution, confluence<br/>12 h backstop<br/>1 Standard child per space"]
-  EG --> GB["First import: 960 projects<br/>200 calls/min per source<br/>concurrency 1 to 40, default 1<br/>state file per project"]
-  EC --> CB["First import: 127 spaces<br/>300 calls/min per source<br/>concurrency 1 to 40, default 1<br/>state file per space"]
+  SG["GitLab schedule<br/>twice a day"] --> EG["ImportSource execution, gitlab<br/>12 h timeout<br/>1 Standard child per project"]
+  SC["Confluence schedule<br/>twice a day"] --> EC["ImportSource execution, confluence<br/>12 h timeout<br/>1 Standard child per space"]
+  EG --> GB["First import: 960 projects<br/>200 calls/min per source<br/>concurrency default 1, cap 40<br/>state file per project"]
+  EC --> CB["First import: 127 spaces<br/>300 calls/min per source<br/>concurrency default 1, cap 40<br/>state file per space"]
   GB --> RG["Index request<br/>SQS, consumer Lambda"]
   CB --> RC["Index request<br/>SQS, consumer Lambda"]
   RG --> IG["IndexSource run, 1 per request<br/>poll every 60 s"]
@@ -201,10 +200,10 @@ flowchart TD
 |---|---|---|
 | 200 and 300 calls/min | Defaults of `requestsPerMinute` for GitLab and Confluence; context `sourceImport.<source>` overrides them. This is the rate of the whole source: each worker gets `requestsPerMinute / concurrency`, so a higher `concurrency` does not raise the source rate | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/handlers/run-import.ts` |
 | No round cap, no deadline | The context `sourceImport.<source>` holds only `requestsPerMinute` and `concurrency`. The 12 h ImportSource timeout ends a long import (D-265) | Same file |
-| `concurrency` 1 (maximum 40) | Child executions that run at the same time per source | Same file |
-| 60 s poll; 12 h and 24 h backstops | `pollInterval`, `importTimeout`, `indexTimeout` | `infra/constructs/sync-timing.ts` |
-| 1 ingestion job at a time | Bedrock allows 1 active ingestion job across the Knowledge Base. IndexSource retries a capacity refusal 3 times, 300 s apart | `INDEX_CAPACITY_RETRY` in `sync-timing.ts` |
-| 300,000 tokens/min | Titan V2 quota L-DE641971, not adjustable | AWS quota, read live (scalability review row KB-8) |
+| `concurrency` default 1 | Child executions that run at the same time per source. The cap is 40, but synth refuses a value whose step of 25 documents takes over 60 s: at the default rates that is more than 4 for GitLab or more than 12 for Confluence. A higher `concurrency` needs a higher `requestsPerMinute` | `sourceImportSettings` in `infra/constructs/sync-timing.ts` |
+| 60 s poll; 12 h and 24 h timeouts | `pollInterval`, `importTimeout`, `indexTimeout` | `infra/constructs/sync-timing.ts` |
+| 1 ingestion job at a time | Bedrock runs 1 ingestion job at a time for each Knowledge Base. IndexSource retries a capacity refusal 3 times, 300 s apart | `INDEX_CAPACITY_RETRY` in `sync-timing.ts` |
+| 300,000 tokens/min | Titan V2 quota L-DE641971, not adjustable | AWS quota, read live |
 
 These are settings, not measured times. At steady state, a project or space with no change needs 1 importer call.
 
@@ -221,13 +220,13 @@ The cost cap is org-wide. A monthly budget sets the Spend stop. Our estimates wa
 | NFR-COST-06 | `Implemented` | An unchanged document must never be embedded again. | Invariant I1: we write only on a real content change. The ingestion planner enforces it. |
 | NFR-COST-09 | `Unverified` | The cost per ingested document or per GB indexed must be known. | No target. Not measured. |
 | NFR-COST-10 | `Planned` | Estimates must be checked against the first real bill before budget approval. | Required, not done. The `project` cost tag is active in dev, and the company account still needs it. The first real bill is open. |
-| NFR-COST-11 | `Partial` | Cost alerts must reach the Owner before the monthly stop. | A daily budget (code default 20 USD) and a Cost Anomaly Detection subscription (10 USD or more) alert `OpsAlerts`. An unrecognised Budgets message also alerts. AWS updates Budgets data up to 3 times a day, 8 to 12 hours apart. A newly active tag can take up to 48 hours to reach the budgets. Tagged spend has not reached the budgets yet. |
+| NFR-COST-11 | `Partial` | Cost alerts must reach the Owner before the monthly stop. | A daily budget (code default 20 USD) and a Cost Anomaly Detection subscription (10 USD or more) alert `OpsAlerts`. An unrecognised Budgets message also alerts. AWS updates Budgets data up to 3 times a day, 8 to 12 hours apart. A new tag key can take up to 24 hours to appear on the Cost allocation tags page, and Cost Explorer shows its activation up to 24 hours later. Tagged spend has not reached the budgets yet. |
 
 Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-COST-04 | `infra/constructs/cost-control-construct.ts` (`DEFAULT_MONTHLY_BUDGET_USD` = 84); `deployment/production.json` (`monthlyBudgetUsd`); values in `DEPLOYER.md`, "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/budget-watcher.test.ts` |
+| NFR-COST-04 | `DEFAULT_MONTHLY_BUDGET_USD` = 84 in `infra/config.ts`; the budgets in `infra/constructs/cost-control-construct.ts`; `deployment/production.json` (`monthlyBudgetUsd`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/budget-watcher.test.ts` |
 | NFR-COST-05 | `dynamo-cost-guard.ts` | ADR-0005, ADR-0007, `AGENTS.md` rule 6 |
 | NFR-COST-06 | `ingestion/core/plan.ts` | `ingestion/tests/plan.test.ts` |
 | NFR-COST-09 | Not measured | None |
@@ -255,7 +254,7 @@ We state no uptime figure. The 2 owner decisions on availability and recovery co
 | NFR-REL-11 | `Implemented` | Failed starts of a run must be kept for inspection and retry. | The sync schedule DLQ keeps messages 14 days and has an alarm on visible messages. The index request queue has its own DLQ with an alarm. The importers run synchronously and have no DLQ. |
 | NFR-REL-12 | `Implemented` | Ingestion job starts must be safe to retry and must tolerate throttling. | Each run uses a fixed `ClientToken`, the SHA-256 of the execution name. A start retries 3 times, 300 s apart and with no backoff, on `BedrockAgent.ConflictException`, `ServiceQuotaExceededException` and `ThrottlingException`. Any other start error goes to `FinaliseResult`, which never starts a second job. |
 | NFR-REL-13 | `Implemented` | Misconfiguration must fail at cold start, not as a runtime 502. | Missing environment variables and non-positive integers throw at compose time. A missing `MODEL_ARN` fails the cold start; no ARN is made up. |
-| NFR-REL-14 | `Implemented` | Ingestion Lambdas must have a time limit, and a call must stop before the Lambda timeout. | The GitLab and Confluence importers run at most 15 min with 512 MB. The importer Task timeout is 960 s. ImportSource has a 12 h backstop and IndexSource a 24 h backstop. An importer call stops 120 s before its timeout and saves the state file after every batch of 25 documents. The cleanup Lambda stops 60 s before its timeout and deletes up to 1,000 keys a request. |
+| NFR-REL-14 | `Implemented` | Ingestion Lambdas must have a time limit, and a call must stop before the Lambda timeout. | The GitLab and Confluence importers run at most 15 min with 512 MB. The importer Task timeout is 960 s. ImportSource has a 12 h timeout and IndexSource a 24 h timeout. An importer call stops 120 s before its timeout and saves the state file after every batch of 25 documents. The cleanup Lambda stops 60 s before its timeout and deletes up to 1,000 keys a request. |
 
 Where it lives:
 
@@ -326,7 +325,7 @@ Where it lives:
 
 ## 8. Observability (`NFR-OBS`)
 
-Each response carries a trace id that leads to its logs. Alarms cover the serving path and ingestion, and one shared topic sends the alerts.
+Each response carries a trace id that leads to its logs. Alarms cover the serving path and ingestion, and 1 shared topic sends the alerts.
 
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
@@ -350,7 +349,7 @@ Where it lives:
 | NFR-OBS-04 | `addAlarmAction`, `addOkAction`; `infra/constructs/ops-alarm.ts`, `infra/ingestion-stack.ts`, `index-source-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
 | NFR-OBS-05 | `EmailSubscription` in `infra/ingestion-stack.ts`; `infra/deployment-config.ts` | `deployment/production.json` (`opsAlertEmail`) |
 | NFR-OBS-06 | `infra/constructs/log-retention.ts` | `tests/architecture/observability.architecture.test.ts` ("every explicit log group carries bounded retention") |
-| NFR-OBS-07 | `answer-policy.ts` carries `steps`, the Draft's first; `handler.ts` writes them on refusals and answers; D-221, D-297 | `answer-policy.test.ts`, `handler.test.ts` |
+| NFR-OBS-07 | `answer-policy.ts` puts the Draft's steps before its own; `handler.ts` writes them on refusals and answers; D-221, D-297 | `answer-policy.test.ts`, `handler.test.ts` |
 | NFR-OBS-08 | `src/modules/serving/handler.ts` | `handler.test.ts` |
 | NFR-OBS-09 | `infra/constructs/observability-construct.ts` (`Dashboard`) | `tests/architecture/observability.architecture.test.ts` |
 
@@ -370,7 +369,7 @@ The architecture rules run as tests, and the whole application can run on fakes 
 | NFR-MAINT-06 | `Implemented` | Ingestion tests must run with no AWS calls and no extra test packages. | The tests use vitest and in-memory fakes. The live suites are opt-in and skip without their variable. |
 | NFR-MAINT-07 | `Implemented` | A dependency must be added only when it removes more code than it adds or does platform work. No framework is banned by name. | The library strategy of ADR-0014. The dependencies are CDK, vitest, tsx, the AWS SDK clients and a few build and lint tools (`esbuild`, `eslint`, `typescript`, `jsonata`) and `htmlparser2`, the HTML parser of the draft evaluation set. |
 | NFR-MAINT-08 | `Partial` | Continuous integration must run the green checkpoint on every change. | The CI configuration runs the checks in 5 `validate` jobs. The pipeline has not run in GitLab, and GitHub does not run it. |
-| NFR-MAINT-09 | `Implemented` | Decisions must be recorded as ADRs or numbered `D-#` log entries, in step with the prose docs and the glossary. | 17 ADRs and a numbered decision log. An ADR wins over prose. |
+| NFR-MAINT-09 | `Implemented` | Decisions must be recorded as ADRs or numbered `D-#` log entries, in step with the prose docs and the glossary. | The ADRs in `docs/adr/` and a numbered decision log. An ADR wins over prose. |
 | NFR-MAINT-10 | `Implemented` | The API response and the source record must each have 1 contract file that both sides test against. | The files are `contracts/query-response.contract.json` and `contracts/source-record.contract.json`. |
 | NFR-MAINT-11 | `Partial` | The docs must build with no broken links and state the numbers the code uses. Current guides hold no live account id or URL, give no reader a dangerous command, and use plain words. | The rules are `AGENTS.md` rule 10 and the owner rule of plain language. No automatic check covers plain language. |
 
@@ -394,7 +393,7 @@ Where it lives:
 
 ## 10. Operational constraints (`NFR-OPS`)
 
-This section lists what the system refuses to do, such as deploy outside the EU or deploy production from a laptop, and the checks and documents that guide operators. The status column shows which rules a test or script enforces.
+This section lists what the system refuses to do, such as deploy outside the EU or deploy production from a laptop, and the checks and documents that guide the Owner and the Deployer. The status column shows which rules a test or script enforces.
 
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
@@ -408,7 +407,7 @@ This section lists what the system refuses to do, such as deploy outside the EU 
 | NFR-OPS-09 | `Implemented` | A change to a create-once Knowledge Base or index setting must need a maintenance window (empty the index, destroy, redeploy), and the runbook must write the procedure. | An operational constraint. |
 | NFR-OPS-10 | `Implemented` | A runbook must give each alarm its meaning and first action, and a failure-mode list must say what can fail and what catches it. | The runbook has 1 row per pinned alarm id. |
 | NFR-OPS-11 | `Implemented` | A new machine, a target account and a deployment must each have a check. | The toolchain check prints 1 PASS or FAIL line per tool. The dev deploy script with `--checks` checks the account read-only. The quick check checks a deployment. |
-| NFR-OPS-12 | `Partial` | A person or agent with no context must be able to deploy to the company account from `DEPLOYER.md`. A dev account uses `docs/deploy-dev-from-a-laptop.md`. Steps that only the person with AWS admin rights can do are marked. | The owner goal. No deploy by the deployer agent in the company account yet. |
+| NFR-OPS-12 | `Partial` | A person or agent with no context must be able to deploy to the company account from [deployer guide](../deployer-guide.md). A dev account uses `docs/deploy-dev-from-a-laptop.md`. Steps that only the person with AWS admin rights can do are marked. | The owner goal. No deploy by the deployer agent in the company account yet. |
 
 Where it lives:
 
@@ -424,17 +423,19 @@ Where it lives:
 | NFR-OPS-09 | `docs/RUNBOOK.md` "Known operational caveats"; [D-22](../decision-log.md#d-22) | D-22 |
 | NFR-OPS-10 | `docs/RUNBOOK.md`, `docs/system/failure-modes.md`; [failure-modes.md](failure-modes.md) | `tests/architecture/alarm-names.architecture.test.ts`, `tests/doc-drift.test.ts` |
 | NFR-OPS-11 | `./scripts/toolchain-check.sh`, `./scripts/deploy-dev.sh --checks`, `pnpm run quick-check`; `scripts/toolchain-check.sh`, `scripts/deploy-dev.sh`, `scripts/quick-check.mjs` | `tests/toolchain-check-script.test.ts`, `tests/deploy-checks-cli.test.ts`, `tests/quick-check-script.test.ts` |
-| NFR-OPS-12 | `DEPLOYER.md`, `docs/deploy-dev-from-a-laptop.md` | `tests/deploy-guide.test.ts` |
+| NFR-OPS-12 | [deployer guide](../deployer-guide.md), `docs/deploy-dev-from-a-laptop.md` | `tests/deploy-guide.test.ts` |
 
 ---
 
 ## 11. Where non-functional targets are missing
 
-Six gaps remain. Each item names the rows it affects, what closes it, and who closes it.
+6 gaps remain. Each item names the rows it affects, what closes it, and who closes it.
 
-1. **No latency target.** No p50 or p95 budget exists. No uptime SLO and no RPO or RTO is an owner decision, not a gap. Rows: `NFR-LAT-05`. Closes with: a stated latency budget. Owner: Owner.
-2. **The cost ceiling is not checked against a bill.** The production budget comes from an estimate of 0.07 USD a question. Rows: `NFR-COST-04`, `NFR-COST-10`. Closes with: the first real bill. Owner: Owner.
-3. **Every quality pass mark is provisional.** The pass marks, the production grounding threshold of 0.6 and the live Evaluation floor are placeholders or missing. Rows: `NFR-QUAL-01`, `NFR-QUAL-02`, `NFR-QUAL-03`. Closes with: the real-corpus Evaluation set (`DEPLOYER.md` section 5, check 8) and measured baselines. Owner: Owner.
-4. **The personal-data rule is only partly enforced.** This repo defines no Owner role for the audit logs, and sends the full Question text unchanged to `/rag/audit-retrieval`. Rows: `NFR-SEC-15`. Closes with: an Owner role for the audit logs; the owner decided there is no recertification period ([data-flow inventory](data-flow-inventory.md)). Owner: Owner.
-5. **Alarms reach a person only when 1 value is set.** `opsAlertEmail` is a placeholder in the checked-in file, so nobody hears about a failure until a real address confirms the AWS email. Rows: `NFR-OBS-05`. Closes with: a real `opsAlertEmail` and a confirmed subscription. Owner: Deployer.
-6. **No CI has run.** The pipeline in `.gitlab-ci.yml` has not run in GitLab, and `eval:live` is not a blocking job. Rows: `NFR-MAINT-08`, `FR-EVAL-07`. Closes with: a first GitLab pipeline run. Owner: Owner.
+1. No latency target. No p50 or p95 budget exists. No uptime SLO and no RPO or RTO is an owner decision, not a gap. Rows: `NFR-LAT-05`. Closes with: a stated latency budget. Owner: Owner.
+2. The cost ceiling is not checked against a bill. The production budget comes from an estimate of 0.07 USD a question. Rows: `NFR-COST-04`, `NFR-COST-10`. Closes with: the first real bill. Owner: Owner.
+3. Every quality pass mark is provisional. The pass marks, the production grounding threshold of 0.6 and the live Evaluation floor are placeholders or missing. Rows: `NFR-QUAL-01`, `NFR-QUAL-02`, `NFR-QUAL-03`. Closes with: the real-corpus Evaluation set ([deployer guide](../deployer-guide.md) section 5, check 8) and measured baselines. Owner: Owner.
+4. The personal-data rule is only partly enforced. This repo defines no Owner role for the audit logs, and sends the full Question text unchanged to `/rag/audit-retrieval`. Rows: `NFR-SEC-15`. Closes with: an Owner role for the audit logs; the owner decided there is no recertification period ([data-flow inventory](data-flow-inventory.md)). Owner: Owner.
+5. Alarms reach a person only when 1 value is set. `opsAlertEmail` is a placeholder in the checked-in file, so nobody hears about a failure until a real address confirms the AWS email. Rows: `NFR-OBS-05`. Closes with: a real `opsAlertEmail` and a confirmed subscription. Owner: Deployer.
+6. No CI has run. The pipeline in `.gitlab-ci.yml` has not run in GitLab, and `eval:live` is not a blocking job. Rows: `NFR-MAINT-08`, `FR-EVAL-07`. Closes with: a first GitLab pipeline run. Owner: Owner.
+
+All pages: [docs home](../index.md).

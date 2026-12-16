@@ -11,8 +11,8 @@ scores describe what users get (D-83). Rules: see the root AGENTS.md.
 - **Refusal correctness**: does an out-of-corpus Question refuse (our `refused` flag)? The flag misses an inline
   "I don't have that" answer, so the refusal score is a lower bound.
 - **Eval judges** (optional, `--judge agentcore`, D-155): 4 AgentCore built-in judges per answered case.
-  Faithfulness gates the case (0.75 or lower fails). Correctness (against `expectAnswerContains`) and relevance are
-  reported per case and per category, and gate only where `pass_marks.json` has a `judge` pass mark, for example
+  Faithfulness fails the case at 0.75 or lower. Correctness (against `expectAnswerContains`) and relevance are
+  reported per case and per category, and fail a case only where `pass_marks.json` has a `judge` pass mark, for example
   `"judge": {"correctness": 0.8, "relevance": 0.8}`. None is set: pass marks are owner inputs (D-226). The Refusal
   label is information only.
 
@@ -91,5 +91,5 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
   throttle (body `kind` `request/rate-limited`, D-143), not a regression; the runner names which from the `kind`.
 - In API protection mode `secret-header` the runner sends no header and gets 403 (ADR-0020). Run it against a `none` deployment.
 - The `exact-identifier` label measures hybrid search on Identifier questions. There is no exact lookup (ADR-0024).
-  Read the overall rate until the owner curates the set (D-226).
+  Until the owner approves a company set, read the overall rate, not the per-category marks (D-226).
 - Without `--judge` the scorer needs no AWS (the CI `eval-gate` job relies on it). An Eval judge error makes the run inconclusive (exit 2).

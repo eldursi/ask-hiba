@@ -1,18 +1,17 @@
 # System map
 
-This page is the short orientation for anyone new to the system: a developer, the deployer or a reviewer. It says what
-the system is, names its parts and gives the current status. Each part links to the page that explains it in full.
+This page is the first of the 4 Start here pages. It says what HIBA is, names its parts, shows the 3 paths through them and gives the current status. Each part links to the page that explains it in full.
 
 The system answers employees' questions from the GitLab Markdown and Confluence pages configured for import. Each answer has cited
 sources, or it is a refusal. It runs serverless on AWS in `eu-west-1`.
 
 Paths in backticks are repo-relative code paths. Pages under `docs/` are links.
 
-The [repo explorer](repo-explorer.html) plays each flow step by step and explains every file, and its [Code path map tab](repo-explorer.html#code-path-map) draws the same paths as a rotatable picture with code excerpts. It opens offline in a browser. The [docs home](../index.md) gives the reading path for each role.
+<a id="read-this-first-access-and-status"></a>
 
-## Read this first: access and status
+## Access
 
-**The API has no authentication by default.** The API has 2 protection modes, and the default mode is an owner-accepted
+The API has no authentication by default. The API has 2 protection modes, and the default mode is an owner-accepted
 risk. The production settings file does not set the mode, so production also runs in the default mode. In that mode
 anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue
 that conversation. We accept the risk only because the corpus holds employee-readable content only.
@@ -28,9 +27,7 @@ page explains both modes, and the deployer guide describes the setup.
 | Why employee-readable content only | [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
 | The shared secret header mode | [ADR-0020](../adr/0020-api-protection-modes-none-and-secret-header.md) |
 | Both modes explained | [architecture.md, API protection modes](architecture.md#api-protection-modes) |
-| Setup | `DEPLOYER.md` |
-
-**Status.** The current status is in [Status and where it runs](#status-and-where-it-runs), after the 3 paths.
+| Setup | [deployer guide](../deployer-guide.md) |
 
 ## The 2 parts
 
@@ -46,7 +43,7 @@ keeps the index up to date. **Answering** takes a question and returns an answer
 flowchart TD
     subgraph P1["Ingestion"]
         SRC[GitLab · Confluence<br/>changed documents only]
-        BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents, metadata files<br/>and source records in the system state table<br/>Amazon DynamoDB)]
+        BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
         KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
     end
 
@@ -115,7 +112,7 @@ For the detail, read the [RAG stages](architecture.md#4-the-rag-pipeline-stage-b
 The sync copies the configured pages into S3 and then indexes them. It exists only when at least 1 source is
 configured. It runs in dev on the source mock and not yet in production. Each source runs on its own, in these steps:
 
-1. A schedule starts 1 ImportSource execution per source at 03:00 and 12:00 UTC. The schedules are off until the deployer sets `syncSchedulesEnabled` to `true`, which the deployer does after a manual sync with real tokens. A person starts the sync by hand until then.
+1. A schedule starts 1 ImportSource run per source at 03:00 and 12:00 UTC. The schedules stay off until the deployer turns them on after a manual sync with real tokens. Until then a person starts the sync by hand.
 2. ImportSource takes the source lock, or skips this run.
 3. It runs 1 child per project or space. Each child calls the importer until the project or space is done.
 4. The cleanup Lambda removes the documents of projects and spaces that left the allowlist.
@@ -159,7 +156,7 @@ flowchart TD
 
 ### Path 3: Ops
 
-The ops path tells the Owner when something breaks, and it stops spend at the money limit.
+The ops path tells the Owner when something breaks, and it sets the Spend stop when the monthly budget is used up.
 
 - CloudWatch alarms publish to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm and its first action.
 - When the monthly budget reaches 100 %, it starts the Budget watcher, which sets the Spend stop.
@@ -173,7 +170,7 @@ The ops path tells the Owner when something breaks, and it stops spend at the mo
 | Ops topic | SNS topic `OpsAlerts` |
 | Feedback pipe | `FeedbackNotify` |
 | Evaluation schedule setting | context `evalSchedule` |
-| Why the Spend stop, and the values | [Alternatives and cost](alternatives-and-cost.md), `DEPLOYER.md` |
+| Why the Spend stop, and the values | [Alternatives and cost](alternatives-and-cost.md), [deployer guide](../deployer-guide.md) |
 
 For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md), the
 [CloudWatch alarms](architecture.md#cloudwatch-alarms) and the [cost control diagrams](diagrams.md#7-cost-control).
@@ -183,7 +180,7 @@ For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.m
 The 2 stacks run in the dev account. Production is not deployed, and the GitLab CI pipeline has not run. The production settings file still holds placeholder values. This section is the only dev status: other pages link here and do not repeat it.
 
 In dev we deployed both stacks. The feedback email pipe is
-deployed, and only the 3 DynamoDB tables exist. Dev imports from the source mock, not from a real GitLab or Confluence,
+deployed. Dev has exactly 3 DynamoDB tables: the system state, conversation and feedback tables. Dev imports from the source mock, not from a real GitLab or Confluence,
 and both schedules are `DISABLED`. A person starts each sync by hand.
 
 Answers take 1 path in dev, the Bedrock Converse call. Retrieval is hybrid, with no reranker. We proved in dev that a
@@ -206,17 +203,11 @@ default, and a plain redeploy keeps 40. The production cap is 125.
 
 | What | Exact name |
 |---|---|
-| Feedback email pipe, its dev test | `FeedbackNotify` ([D-270](../decision-log.md#d-270)) |
-| The 3 DynamoDB tables, the proven checks | [D-268](../decision-log.md#d-268) |
 | Source mock settings | context `sourceMock=true`, `gitlabProjects=meridian/handbook`, `confluenceSpaces=ENG` |
-| Converse as the only answer path | [D-203](../decision-log.md#d-203) |
-| Hybrid retrieval | [D-235](../decision-log.md#d-235) |
-| Follow-up in context with a citation | [D-205](../decision-log.md#d-205) |
-| ImportSource and IndexSource design | [D-265](../decision-log.md#d-265) |
-| State file per project or space | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
-| Dev check result, alarm email, ops topic policy | [D-285](../decision-log.md#d-285) |
 | Daily cap default | `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` |
 | Production cap | `deployment/production.json` |
+| State file per project or space | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
+
 
 
 ## Stacks
@@ -247,12 +238,15 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Exact identifiers | No exact lookup. Hybrid search finds identifiers in the page text (ADR-0024). | The exact index added only optional links and much consistency work. |
 | Operational storage | 3 DynamoDB tables: SystemStateTable, `ConversationTable`, `FeedbackTable` (ADR-0024). | The operational records use independent keys; the 2 data tables keep their own lifetimes. |
 | Cost | Org-wide daily cap, Spend stop, Budget watcher on the monthly budget (ADR-0005, ADR-0007). | No per-team cost logic (AGENTS.md rule 6). |
-| Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0018). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive and takes up to 24 h. |
+| Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0018). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive; [AWS services used](services.md#16-aws-budgets) explains how to activate the tag and how long it takes. |
 | Grounding | 1 `AnswerPolicy` on every answer. The in-call guardrail does no grounding. | 1 grounding check (AGENTS.md rule 5). |
+| Index age | A stale, never-synced or unreadable index still answers and says so (ADR-0027). | 1 failing component does not stop every answer. |
 | Access control | API mode `none` by default; no document-level ACL (ADR-0010, ADR-0019). | Corpus is employee-readable only. |
 | Knowledge Base resources | Every Bedrock Knowledge Base is a native CloudFormation resource. | No custom resource for a Knowledge Base (AGENTS.md rule 12). |
 
-**AWS facts the design relies on.** A Bedrock Knowledge Base on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector,
+### AWS facts the design relies on
+
+A Bedrock Knowledge Base on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector,
 not the raw S3 Vectors 2 KB and 50 keys. It has no `startsWith` or `stringContains` filter. Amazon Rerank and Cohere
 Rerank do not list eu-west-1. Titan Text Embeddings V2 is supported for Knowledge Base embeddings in eu-west-1. The `eu.` inference
 profiles route only across EU Regions. `ApplyGuardrail` contextual grounding needs the source, the query and the
@@ -260,26 +254,26 @@ content to check. Model calls are metered by token; the budget still needs a rea
 
 ## Risks and open items
 
-- **Access.** The default mode `none` applies, as stated at the top of this page.
-- **Data governance.** The audit log keeps the raw question and the source IP. Deletion is by automatic expiry, and
+- Access: the default mode `none` applies, as the Access section says.
+- Data governance: the audit log keeps the raw question and the source IP. Deletion is by automatic expiry, and
   only the Owner's AWS role reads the audit logs, feedback table and Corpus bucket. A project or space stays
   indexed while it is configured for import. The [data-flow inventory](data-flow-inventory.md) lists the remaining
   constraints.
-- **Accuracy on the real corpus is unproven.** The Evaluation set has 28 starter cases over the sample corpus. The
+- Accuracy on the real corpus is unproven: the Evaluation set has 28 starter cases over the sample corpus. The
   Deployer builds the real-corpus Evaluation set after the first sync, and the owner then sets the pass marks. The
-  reranker runs only when `rerankerModelArn` is set. Then it takes 100 candidates (`rerankCandidates`) and sends the top 20 to the model (`passagesToModel`). The production settings file sets no `rerankerModelArn`.
-- **Cost.** Model token rates are estimates until the first real bill. The `project` cost tag is active in dev; whether it is active in the company account is still open.
-- **Production.** The destination account needs model access, configured sources, a protected GitLab CI run,
+  reranker runs only when `rerankerModelArn` is set. Then it takes 100 candidates and sends the top 20 to the model. The production settings file sets no `rerankerModelArn`.
+- Cost: model token rates are estimates until the first real bill. The `project` cost tag is active in dev; whether it is active in the company account is still open.
+- Production: the destination account needs model access, configured sources, a protected GitLab CI run,
   Backstage-host proof and the operational drills. We must prove the live Knowledge Base lifecycle again there.
-- **Company scale is unproven.** Confluence spaces, permissions and delete behaviour, and a first GitLab import of about 960 projects through ImportSource and IndexSource, run only on the source mock so far. The owner has still to give the number of GitLab projects, Confluence spaces and documents.
-- **Lock-in and black-box tuning.** The managed service owns chunking, embedding and indexing. The Corpus bucket and
+- Company scale is unproven: Confluence spaces, permissions and delete behaviour, and a first GitLab import of about 960 projects through ImportSource and IndexSource, run only on the source mock so far. The owner has still to give the number of GitLab projects, Confluence spaces and documents.
+- Lock-in and black-box tuning: the managed service owns chunking, embedding and indexing. The Corpus bucket and
   the generation interface reduce the lock-in, and the guardrails and the steps in the audit record give control
   around the box.
 
 | What | Exact name |
 |---|---|
 | Data governance decisions | [D-236](../decision-log.md#d-236), [D-269](../decision-log.md#d-269) |
-| Real-corpus Evaluation set | `DEPLOYER.md` section 5, check 8; [D-226](../decision-log.md#d-226) |
+| Real-corpus Evaluation set | [deployer guide](../deployer-guide.md) section 5, check 8; [D-226](../decision-log.md#d-226) |
 | Reranker decision; its settings `rerankerModelArn`, `rerankCandidates` and `passagesToModel` | [D-289](../decision-log.md#d-289), `contracts/query-settings.ts`. The production settings file sets no reranker |
 | Token rate estimates | Open: Cost Explorer evidence of tagged model spend |
 | Live Knowledge Base lifecycle in production | Open: a verified dev deploy in a new account |
@@ -296,7 +290,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Find the file for a change, or understand the sync | [Architecture reference](architecture.md) |
 | See every diagram | [Diagrams](diagrams.md) |
 | Name things correctly | [Glossary](../glossary.md) |
-| Know why a choice was made | [Decision log](../decision-log.md), `docs/adr/` (ADRs override prose) |
+| Know why a choice was made | [Decision log](../decision-log.md), which lists every ADR |
 | Deploy or change settings | [Deployer guide](../deployer-guide.md), `infra/AGENTS.md`, [CI pipeline](../ci-pipeline.md) |
 | Act on an alarm | [Runbook](../RUNBOOK.md) |
 | Check personal data and retention | [Personal data and retention](data-flow-inventory.md) |
@@ -305,7 +299,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Call the API by hand | `bruno/README.md` (in the repository, not on this site) |
 | Ask HIBA from an AI coding tool (dev only) | [Use HIBA from an AI coding tool](../connect-ai-coding-tool.md) |
 | Pick the next ticket | The owner gives it; [Risks and open items](#risks-and-open-items) lists what is still open |
-| Find any document | The [home page](../index.md) |
+| Find any document | The "All documentation" table on the [docs home](../index.md) |
 
 ## References
 
@@ -314,3 +308,7 @@ content to check. Model calls are metered by token; the budget still needs a rea
 - [CloudFormation Bedrock KnowledgeBase StorageConfiguration](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-bedrock-knowledgebase-storageconfiguration.html)
 - [Reranking Regions](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html); [KB supported models and Regions](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html); [inference profiles](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html)
 - [Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)
+
+## Next
+
+The next Start here page is the [repo explorer](repo-explorer.html), which plays each flow step by step and explains every file. The [docs home](../index.md) gives the reading path for each role.

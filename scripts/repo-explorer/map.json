@@ -741,7 +741,7 @@
   {
     "path": "src/modules/answering/answer-policy.ts",
     "type": "file",
-    "summary": "The Answer policy: the one gate every answer passes before it reaches the user.",
+    "summary": "The Answer policy: the 1 check every answer passes before it reaches the user.",
     "details": "finalise refuses an empty answer or one with no resolvable citation, then runs the grounding check, then the non-answer check. It returns a Refusal with a fixed text when a check fails, and otherwise adds citation markers to the text. The Router calls it after generation.",
     "key": [
       "AnswerPolicy",
@@ -1011,7 +1011,7 @@
     "path": "AGENTS.md",
     "type": "file",
     "summary": "The main rules file for developers and coding agents: roles, rules, commands and where to look.",
-    "details": "Describes the 2 roles (developer and deployer), how to pick a ticket, 12 rules such as EU only and one answer gate, and the check commands. Claude Code and Codex both read it, and CLAUDE.md includes it.",
+    "details": "Describes the 2 roles (developer and deployer), how to pick a ticket, 12 rules such as EU only and 1 answer check, and the check commands. Claude Code and Codex both read it, and CLAUDE.md includes it.",
     "key": []
   },
   {
@@ -1039,7 +1039,7 @@
     "path": "README.md",
     "type": "file",
     "summary": "Project overview: what the system does, the repository layout and how to get started.",
-    "details": "Explains that employees ask questions in Backstage and get a cited answer or a refusal. Its Start here list gives the reading path (repo explorer, system map, code tour, domain model, glossary), then a branch per role. It has a table of the top-level folders and a Developer setup section with the toolchain check, the install and the checks.",
+    "details": "Explains that employees ask questions in Backstage and get a cited answer or a refusal. Its Start here list names 4 pages for every new reader: the system map, the repo explorer, the code tour and the glossary. The docs home gives the reading path for each role. It has a table of the top-level folders and a Developer setup section with the toolchain check, the install and the checks.",
     "key": []
   },
   {
@@ -1239,7 +1239,7 @@
   {
     "path": "deployment/README.md",
     "type": "file",
-    "summary": "Guide to the production settings file: optional keys and how the CI gate works.",
+    "summary": "Guide to the production settings file: optional keys and how the CI check works.",
     "details": "Complements DEPLOYER.md. It lists each context key, which are required, and how the validate, review and production commands check the file before they call CDK.",
     "key": []
   },
@@ -1799,14 +1799,14 @@
     "key": []
   },
   {
-    "path": "skills/ask-dunelm-docs/",
+    "path": "skills/ask-hiba/",
     "type": "folder",
-    "summary": "The ask-dunelm-docs skill.",
+    "summary": "The ask-hiba skill.",
     "details": "Contains only its SKILL.md.",
     "key": []
   },
   {
-    "path": "skills/ask-dunelm-docs/SKILL.md",
+    "path": "skills/ask-hiba/SKILL.md",
     "type": "file",
     "summary": "Skill that tells a coding agent how to ask the internal docs API and read the cited answer.",
     "details": "Gives the curl call to POST /query, a table of what each HTTP status means and how to present the answer and its sources. The API address comes from the environment variable ASK_THE_DOCS_URL. It works only when the API runs in mode none.",
@@ -2637,7 +2637,7 @@
     "path": "ingestion/tests/scope-run-batches.test.ts",
     "type": "file",
     "summary": "Tests the scope run batches: write order, conditional writes, the adopt rule and crash recovery.",
-    "details": "It uses the real stores over a fake S3. Cases cover the SHA gate, a held-back new version of a stored document, recovery by refetch and bounded resumable calls.",
+    "details": "It uses the real stores over a fake S3. Cases cover the SHA check, a held-back new version of a stored document, recovery by refetch and bounded resumable calls.",
     "key": []
   },
   {
@@ -3565,14 +3565,14 @@
   {
     "path": "eval/fixtures/",
     "type": "folder",
-    "summary": "Small fixed inputs for the scorer tests and the CI evaluation gate.",
+    "summary": "Small fixed inputs for the scorer tests and the CI evaluation check.",
     "details": "The files hold sample cases, matching pass marks and 2 runs, one at and one below the pass marks. They are not owner inputs.",
     "key": []
   },
   {
     "path": "eval/fixtures/evaluation_set.json",
     "type": "file",
-    "summary": "A small fixture evaluation set for the scorer tests and the CI gate.",
+    "summary": "A small fixture evaluation set for the scorer tests and the CI evaluation check.",
     "details": "It holds factual and refusal cases with a fixture note. It is not the real evaluation set.",
     "key": []
   },
@@ -3587,7 +3587,7 @@
     "path": "eval/fixtures/observations-below-pass-mark.json",
     "type": "file",
     "summary": "A fixture run with one refusal case answered, so refusal falls below its pass mark.",
-    "details": "The CI eval-gate job expects this run to fail with exit 1, which proves the gate can fail.",
+    "details": "The CI eval-gate job expects this run to fail with exit 1, which proves the check can fail.",
     "key": []
   },
   {
@@ -3641,7 +3641,7 @@
   {
     "path": "eval/score.test.ts",
     "type": "file",
-    "summary": "Tests the exit codes and usage errors of the offline gate.",
+    "summary": "Tests the exit codes and usage errors of the offline scoring command.",
     "details": "It checks a run at its bars, a run below a bar, an unanswered case, that no AWS client is created without the judge option and the errors for bad flags. It runs with pnpm run check.",
     "key": [
       "a run at its bars passes",
@@ -3653,7 +3653,7 @@
   {
     "path": "eval/score.ts",
     "type": "file",
-    "summary": "Offline gate command that scores a saved run against the evaluation set and pass marks.",
+    "summary": "Offline scoring command that scores a saved run against the evaluation set and pass marks.",
     "details": "It exits 0 at the pass marks, 1 below one and 2 when inconclusive. It makes no AWS call unless --judge agentcore is set. The CI eval-gate job runs it with the fixtures.",
     "key": [
       "main",
@@ -3664,11 +3664,11 @@
     "path": "eval/scoring.test.ts",
     "type": "file",
     "summary": "Unit tests for the scoring rules.",
-    "details": "It covers the citation rule, case scoring, the faithfulness gate, per-category totals with unrounded judge comparisons and whole-run scoring including inconclusive runs. It runs with pnpm run check.",
+    "details": "It covers the citation rule, case scoring, the faithfulness check, per-category totals with unrounded judge comparisons and whole-run scoring including inconclusive runs. It runs with pnpm run check.",
     "key": [
       "citation rule",
       "scoreCase",
-      "faithfulness gate",
+      "faithfulness check",
       "aggregate",
       "scoreRun"
     ]
@@ -3676,8 +3676,8 @@
   {
     "path": "eval/scoring.ts",
     "type": "file",
-    "summary": "The scoring rules: citation recall, refusal correctness, the faithfulness gate and per-category totals.",
-    "details": "It has no AWS call, so it is fully testable. A case fails when its faithfulness is 0.75 or lower. Correctness and relevance gate only where a pass mark exists.",
+    "summary": "The scoring rules: citation recall, refusal correctness, the faithfulness check and per-category totals.",
+    "details": "It has no AWS call, so it is fully testable. A case fails when its faithfulness is 0.75 or lower. Correctness and relevance count only where a pass mark exists.",
     "key": [
       "scoreCase",
       "aggregate",
@@ -4042,8 +4042,8 @@
   {
     "path": "tests/deploy-production.test.ts",
     "type": "file",
-    "summary": "Tests every refusal of the production deploy gate script.",
-    "details": "The gate refuses outside CI and refuses a review artifact from another revision, configuration or account. The AWS-dependent checks cannot run here, so their order is pinned by reading the script source. It runs with pnpm run check and in CI.",
+    "summary": "Tests every refusal of the production deploy script.",
+    "details": "The script refuses outside CI and refuses a review artifact from another revision, configuration or account. The AWS-dependent checks cannot run here, so their order is pinned by reading the script source. It runs with pnpm run check and in CI.",
     "key": [
       "refuses before touching config or AWS",
       "accepts an artifact for this revision",
@@ -4778,8 +4778,8 @@
   {
     "path": "docs/adr/0007-cost-control-mechanism-query-count-cap.md",
     "type": "file",
-    "summary": "ADR-0007 - Cost control: a daily question cap, a kill switch and a monthly budget.",
-    "details": "Decision in plain words: 3 independent layers control cost: a daily question cap, a kill switch and a monthly budget. The system makes no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0007 - Cost control: a daily question cap, a Spend stop and a monthly budget.",
+    "details": "Decision in plain words: 3 independent layers control cost: a daily question cap, a Spend stop and a monthly budget. The system makes no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4789,8 +4789,8 @@
   {
     "path": "docs/adr/0008-grounding-graceful-refusal-provisional-threshold.md",
     "type": "file",
-    "summary": "ADR-0008 - Every answer passes 1 grounding gate and a refusal is a normal reply.",
-    "details": "Decision in plain words: Every answer passes 1 grounding gate (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the gate, threshold, non-answer check and guardrail. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0008 - Every answer passes 1 grounding check and a refusal is a normal reply.",
+    "details": "Decision in plain words: Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4822,7 +4822,7 @@
   {
     "path": "docs/adr/0012-split-adapter-rule-boundary-vs-real-seam.md",
     "type": "file",
-    "summary": "ADR-0012 - Split the adapter rule: boundary ports and real seams.",
+    "summary": "ADR-0012 - A port has 1 production adapter and 1 fake; a real seam needs 2 production adapters.",
     "details": "Decision in plain words: The adapter rule splits into 2 checks: boundary ports and real seams (places where a different implementation can plug in). Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4833,7 +4833,7 @@
   {
     "path": "docs/adr/0014-library-strategy-handroll-only-the-tiny-result-core.md",
     "type": "file",
-    "summary": "ADR-0014 - Libraries earn their place; hand-write only the small Result core.",
+    "summary": "ADR-0014 - A library is added only when it removes more code than it adds; only Result is hand-written.",
     "details": "Decision in plain words: A library is added only when it removes more code than it adds or does work the platform already does, and the owner is asked first. Only the small Result type is hand-written. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4921,7 +4921,7 @@
   {
     "path": "docs/adr/0024-three-dynamodb-tables.md",
     "type": "file",
-    "summary": "ADR-0024 - Three DynamoDB tables.",
+    "summary": "ADR-0024 - The application keeps its data in 3 DynamoDB tables.",
     "details": "Decision in plain words: The application uses 3 DynamoDB tables, each keeping its resource identity. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4945,6 +4945,28 @@
     "type": "file",
     "summary": "ADR-0026 - Ingestion keeps the state of each project or space in 1 file.",
     "details": "Decision in plain words: Ingestion keeps everything it remembers about one GitLab project or Confluence space in 1 state file, and every write to that file and the corpus is conditional. Developers and reviewers read it; it overrides prose pages.",
+    "key": [
+      "Decision",
+      "Context",
+      "Consequences"
+    ]
+  },
+  {
+    "path": "docs/adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md",
+    "type": "file",
+    "summary": "ADR-0027 - A stale or unreadable index still answers and says so.",
+    "details": "Decision in plain words: The index status read never stops an answer. Every answer and refusal carries the age of the index, and a failed status read reports an unknown age. Developers and reviewers read it; it overrides prose pages.",
+    "key": [
+      "Decision",
+      "Context",
+      "Consequences"
+    ]
+  },
+  {
+    "path": "docs/adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md",
+    "type": "file",
+    "summary": "ADR-0028 - Every Knowledge Base is a native CloudFormation resource.",
+    "details": "Decision in plain words: Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -5301,11 +5323,11 @@
   {
     "path": "docs/ci-pipeline.md",
     "type": "file",
-    "summary": "Reference for the GitLab CI pipeline: each job, the gates on production jobs and the CI variables.",
+    "summary": "Reference for the GitLab CI pipeline: each job, the checks on production jobs and the CI variables.",
     "details": "CI (continuous integration) means checks that run automatically on every change. The deployer reads it to set variables and the developer to run the same checks locally.",
     "key": [
       "Job graph",
-      "Gates on the production jobs",
+      "Rules for the production jobs",
       "What the deployer must set"
     ]
   },

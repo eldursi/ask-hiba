@@ -34,8 +34,8 @@ The API has no WAF, which is AWS's web application firewall. A rate-based rule c
 
 We also set an audit policy with 2 rules:
 
-- **Answered requests fail closed.** The audit record is written before the answer returns. If the write fails, the caller gets an error and no answer. This covers every request that reaches the pipeline, also one that ends in a typed error such as the cost cap.
-- **Rejected requests log best effort.** A request the edge rejects, for example one with a malformed body, gets an audit record with outcome `rejected`. If that write fails, the original rejection still returns.
+- Answered requests: the audit record is written before the answer returns. If the write fails, the caller gets an error and no answer. This covers every request that reaches the pipeline, also one that ends in a typed error such as the cost cap.
+- Rejected requests: a request that the API entry rejects, for example one with a malformed body, gets an audit record with outcome `rejected`. If that write fails, the original rejection still returns.
 
 Both kinds of record carry the source IP, the timestamp and the outcome. The record keeps only a SHA-256 hash of a session id, so an audit reader cannot continue a conversation.
 
@@ -53,7 +53,7 @@ An answer fails when its audit write fails. Adding a control later does not chan
 
 We revisit this decision if the owner stops accepting that anyone with the URL can read the corpus, or if SSO is decided.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

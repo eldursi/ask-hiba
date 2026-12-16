@@ -7,7 +7,7 @@ page names no AWS account id and no live API URL: the probes read them from the 
 
 ## Find the first action
 
-The [runbook](../RUNBOOK.md) opens with a box, "Alarm fired? Start here", that sends each symptom to its first action: an alarm, an urgent removal, a Spend stop, a sync email and a user-reported error. For a user-reported error or refusal, find the response in [What each failure returns](#what-each-failure-returns), then follow its failure row. For a source that does not sync, check the [document path](#document-path) and the source alarms.
+The [runbook](../RUNBOOK.md) opens with a list that sends each symptom to its first action: an alarm, an urgent removal, a Spend stop, a sync email and a user-reported error. For a user-reported error or refusal, find the response in [What each failure returns](#what-each-failure-returns), then follow its failure row. For a source that does not sync, check the [document path](#document-path) and the source alarms.
 
 ## Error overview
 
@@ -115,7 +115,7 @@ flowchart TD
 | Cost guard ([Q5.3](#q5-cost-guard-srcimplementationsdynamodynamo-cost-guardts)) | The SystemStateTable call fails | 502 | `cost/backend-unavailable` | Something went wrong | Our-side text |
 | Generation ([Q7.3](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The request deadline passes | 504 | `retrieval/timeout` | Something went wrong | The search took too long and was stopped. Please try again. |
 | Generation ([Q7](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Malformed request | 502 | `retrieval/invalid-query` | Couldn't answer that | That question could not be processed. Try rephrasing it. |
-| Generation ([Q7.1, Q7.2](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Legacy model, wrong KB, throttle | 502 | `retrieval/permanent` or `retrieval/backend-unavailable` | Something went wrong | Our-side text |
+| Generation ([Q7.1, Q7.2](#q7-generation-srcimplementationsbedrockconverse-generationts)) | Legacy model, wrong Knowledge Base, throttle | 502 | `retrieval/permanent` or `retrieval/backend-unavailable` | Something went wrong | Our-side text |
 | Generation ([Q7.6](#q7-generation-srcimplementationsbedrockconverse-generationts)) | The guardrail blocks the question | 200, `refused: true` | none | Outside what I can answer | I can't help with this request. |
 | Answer policy ([Q7.4](#q7-generation-srcimplementationsbedrockconverse-generationts), [Q8.3](#q8-answer-policy-srcmodulesansweringanswer-policyts)) | No evidence, not grounded, or a non-answer | 200, `refused: true` | none | Couldn't find an answer | I couldn't find an answer to this in the docs. (a non-answer shows the model's own reply) |
 | Answer policy ([Q8.1](#q8-answer-policy-srcmodulesansweringanswer-policyts)) | The grounding guardrail fails | 502 | `grounding/backend-unavailable` | Something went wrong | Our-side text |
@@ -126,7 +126,7 @@ flowchart TD
 
 - **Our-side text** is "Something went wrong on our side and the question was not answered. Please try again shortly."
 - **(client)** marks a kind that the browser client sets, because the body has no `error` field.
-- **D-294** explains the non-answer row: a non-answer shows the model's own reply.
+- A non-answer shows the model's own reply (D-294).
 
 Where it lives:
 
@@ -142,8 +142,7 @@ Where it lives:
 
 ### Known issues in the error copy
 
-This issue is the behaviour of the code, and this page documents it as it is. No code change and no ticket
-exists.
+The code behaves as described below. No ticket exists to change it.
 
 1. **A configuration error reads as "busy".** A failure at cold start gives an API Gateway 502 whose body has no
    `error` field. The client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`, so a permanent
@@ -191,7 +190,7 @@ run follows each index request. The states of each machine are in
 [diagrams, section 6](diagrams.md#6-sync-machines-state-by-state), and the full story is in
 [architecture](architecture.md#the-ingestion-path-end-to-end).
 
-This section describes the design that runs on dev, not on production. Its dev mock acceptance passed all 12 checks.
+Production has not run this design yet. On dev it runs against the source mock, and the dev mock acceptance passed all 12 checks. In the dev test with the source mock, GitLab failed and Confluence succeeded, because each source runs in its own ImportSource execution.
 We have not observed a failed Map run or a timed-out task live. The AWS console shows the same names as this page.
 
 Where it lives: [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) records the queue-driven
@@ -385,7 +384,7 @@ Where it lives:
 | D1.1 | `CfnSchedule` and `ScheduleDlq` in `import-source-construct.ts` |
 | D1.2 | `IMPORT_LOCK` and `INDEX_LOCK` in `sync-timing.ts`; `executionAlarms` in `ops-alarm.ts` |
 | D1.4 | `sync-alarms.architecture.test.ts`, `sync-machines.architecture.test.ts` |
-| D1.5 | the `SyncNoRedrive` policy; `sync-machines.architecture.test.ts`; `DEPLOYER.md`, section 5, check 5 |
+| D1.5 | the `SyncNoRedrive` policy; `sync-machines.architecture.test.ts`; the [deployer guide](../deployer-guide.md), section 5, check 5 |
 
 ### D2. Source lock
 
@@ -428,7 +427,7 @@ Probe: unit tests cover it. R5 shows the skip of a held lock.
 
 **D2.5. `MarkDraining` fails.** The machine then does not wait and does not release. It sends 1 email and ends in
 `ImportFailed`. The email names the original error and says that `MarkDraining` failed. The source lock stays held
-until its expiry plus 960 s, which is about 12 h 46 min from the run's start. Without the `draining` flag, a wait
+until its expiry plus 960 s (see "When the next import can run"). Without the `draining` flag, a wait
 cannot stop a call that starts late, so the machine keeps the lock. Runs inside that window skip the source. Later,
 `IndexSourceSourceFreshnessAlarm<source>` fires.
 
@@ -989,7 +988,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | The call order | `authorizeAnswer` in `src/implementations/dynamo/dynamo-cost-guard.ts`; D-138 |
-| Q5.1 | `countOne` and `today` of `DynamoCostGuard` in `dynamo-cost-guard.ts`; `DEPLOYER.md`, "The file, filled" (cap values); `observability-construct.ts` |
+| Q5.1 | `countOne` and `today` of `DynamoCostGuard` in `dynamo-cost-guard.ts`; the [deployer guide](../deployer-guide.md), "The file, filled" (cap values); `observability-construct.ts` |
 | Q5.2 | `readSpendStop` in `dynamo-cost-guard.ts` |
 | Q5.3 | `MAX_ATTEMPTS_FOR_DYNAMO_READS` in `aws-client-config.ts`; `countOne` in `dynamo-cost-guard.ts`; D-138 |
 | Q5.4 | `makeApiGatewayHandler` in `lambda-handler.ts`; `authorizeAnswer`; `dynamo-cost-guard.test.ts`; ADR-0007 |
@@ -1180,7 +1179,7 @@ Where it lives:
 | Q8.3 | `GUARD_CONTENT_MAX_CHARS` and `clamp` in `guardrails-grounding.ts`; `guardrails-grounding.test.ts` |
 | Q8.4 | `QUERY_MAX_CHARS` in `guardrails-grounding.ts` |
 | Q8.5 | `AnswerPolicy.finalise` in `answer-policy.ts`; `NO_ANSWER` verdict in `src/implementations/bedrock/bedrock-non-answer-check.ts`; `answer-policy.test.ts`, `handler.test.ts` |
-| Q8.6 | `groundingThreshold` (default 0.7) in `contracts/query-settings.ts` and (0.6) in `deployment/production.json`; ADR-0008; `DEPLOYER.md` section 5, check 8; D-226 |
+| Q8.6 | `groundingThreshold` (default 0.7) in `contracts/query-settings.ts` and (0.6) in `deployment/production.json`; ADR-0008; the [deployer guide](../deployer-guide.md), section 5, check 8; D-226 |
 
 ### Q9. Audit (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`)
 
@@ -1232,7 +1231,7 @@ These failures happen when a deployer runs the pre-deploy checks or the CDK depl
 P6 and P8 let a broken system look healthy.
 
 **P1. `cdk deploy` waits at the IAM approval prompt with no TTY.** The deploy script passes `any-change` unless `--yes`
-is given, so an agent deployer hangs or stops. LIVE: attempt 1 stopped there. The new-account guide says to add `--yes`
+is given, so an agent deployer hangs or stops. LIVE: a dev deploy without `--yes` stopped there. The new-account guide says to add `--yes`
 after a person reads the Step 10 diff. Nothing detects the wait.
 
 Probe: `./scripts/deploy-dev.sh --deploy` from a non-interactive shell. Gap (test missing): live proof in a new
@@ -1251,13 +1250,14 @@ Probe: `./scripts/deploy-dev.sh --checks` without `anomalyMonitorArn`. Gap (Low)
 
 **P4. Reserved concurrency 20 can exceed a new account's unreserved concurrency floor.** The default account quota is
 1,000, and Lambda always keeps 100 unreserved: a function can reserve at most the unreserved value minus 100. An
-account can hold less than the default: dev holds 400 (live dev, `GetAccountSettings`). That "new accounts start at
-10" is not in the AWS docs read. [VERIFY: run R14 in the production account.] An account with too little unreserved
-concurrency fails to create the retrieval stack (inferred). The pre-deploy checks do not check it.
+account can hold less than the default: dev holds 400 (live dev, `GetAccountSettings`). AWS says only that new accounts
+have reduced Lambda concurrency and does not publish a starting value. [VERIFY: run R14 in the production account.] An account with too little unreserved
+concurrency fails to create the retrieval stack (inferred). The dev pre-deploy checks do not check it. Check 8 of section 2 in the
+[deployer guide](../deployer-guide.md) checks it by hand for production.
 
 Probe: R14 (account concurrency). Gap (pre-deploy check missing, Medium).
 
-**P5. No source is configured.** This is the dev default. Answers come only from what a KB ingestion job loaded: the
+**P5. No source is configured.** This is the dev default. Answers come only from what a Knowledge Base ingestion job loaded: the
 sample corpus after the guide's manual job. Every response says `updatedAt: null` and `stale: true`. The quick check
 and the `index` fields show it.
 
@@ -1271,7 +1271,7 @@ So the deploy looks healthy, and the first scheduled run fails with 401 or 403 (
 Probe: R4. Gap (pre-deploy check missing, Medium): a token check in the pre-deploy checks.
 
 **P7. A change to a setting that cannot change in place.** A change to chunking, index dimension, metric or
-`nonFilterableMetadataKeys` replaces the data source or index. The fixed KB name then fails with 409. The result is a
+`nonFilterableMetadataKeys` replaces the data source or index. The fixed Knowledge Base name then fails with 409. The result is a
 failed deploy or an empty index. `cdk diff` in preview mode shows the replacement.
 
 Probe: `./scripts/deploy-dev.sh` (preview) after the change. Gap: process.
@@ -1303,12 +1303,12 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| P1 | `APPROVAL` in `scripts/deploy-dev.sh`; `docs/deploy-dev-from-a-laptop.md`, Step 11 |
+| P1 | `APPROVAL` in `scripts/deploy-dev.sh`; [Deploy to a dev account from a laptop](../deploy-dev-from-a-laptop.md), Step 11 |
 | P2 | `pre_deploy_checks` (model checks) in `deploy-dev.sh` |
 | P3 | `pre_deploy_checks` (`get-anomaly-monitors` check) in `deploy-dev.sh`; `AnomalySubscription` in `infra/constructs/cost-control-construct.ts` |
 | P4 | `QUERY_RESERVED_CONCURRENCY` in `query-api-construct.ts`; AWS docs, [Understanding Lambda Event Function scaling](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html) |
 | P5 | D-206 |
-| P6 | `GitlabToken` in `infra/ingestion-stack.ts`; `docs/sources-and-tokens.md` |
+| P6 | `GitlabToken` in `infra/ingestion-stack.ts`; [Sources and tokens](../sources-and-tokens.md) |
 | P7 | `AGENTS.md`, "Cannot change in place"; D-22 |
 | P8 | the header comment of `.gitlab-ci.yml` |
 | P9 | `.pnpm-setup` in `.gitlab-ci.yml`; `tests/toolchain-pnpm.test.ts` |
@@ -1376,7 +1376,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | C1 | `COST_TAG_FILTER` in `infra/config.ts`; `costFilters` in `cost-control-construct.ts`; `pre_deploy_checks`, check 8, in `deploy-dev.sh` |
-| C2 | `MonthlyBudget` and `SpendStopSetAlarm` in `cost-control-construct.ts`; `docs/RUNBOOK.md`, the Spend stop section |
+| C2 | `MonthlyBudget` and `SpendStopSetAlarm` in `cost-control-construct.ts`; the [runbook](../RUNBOOK.md#spend-stop-blocks-all-query-spend), the Spend stop section |
 | C3 | `identifyBudgetMessage` and `handleBudgetEvent` in `infra/lambdas/budget-watcher/index.ts`; `logEventAlarm` `BudgetWatcherUnrecognised` in `cost-control-construct.ts`; `tests/budget-watcher.test.ts` |
 | C4 | ADR-0007; the header comment of `cost-control-construct.ts` |
 | C6 | `BedrockThrottlesAlarm` in `observability-construct.ts` |
@@ -1480,7 +1480,7 @@ Where it lives:
 
 ## Operations
 
-These failures hide other failures, or leave a control on after its cause is gone.
+These failures hide other failures, or leave a control on after its cause is gone. O4 is not used.
 
 **O1. The ops email subscription is not confirmed.** The subscription is the `opsAlertEmail` setting. Every alarm,
 every email state and every budget alert then goes to nobody. The email states are ImportSource's `NotifyFailure` and
@@ -1546,7 +1546,7 @@ Where it lives:
 | O1 | `opsAlertEmail` in `infra/ingestion-stack.ts` |
 | O2 | `TreatMissingData.BREACHING` and `SourceFreshnessAlarm-<source>` in `index-source-construct.ts` |
 | O3 | `ERROR_ALARM_THRESHOLD` in `query-api-construct.ts`; `REFUSAL_RATE_MIN_QUERIES` in `observability-construct.ts` |
-| O5 | `docs/RUNBOOK.md`, the Spend stop section |
+| O5 | the [runbook](../RUNBOOK.md#spend-stop-blocks-all-query-spend), the Spend stop section |
 | O7 | AWS docs, [Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) |
 | O8 | `infra/constructs/feedback-notify-construct.ts`; D-270 (the design and the live result) |
 
@@ -1566,3 +1566,5 @@ The order is an inference from live facts, the daily cap (Q5.1), and the public 
 | 8 | **The cost tag is not active.** The monthly budget never trips. | Nothing | Pre-deploy check 8 | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | C1 |
 | 9 | **A deploy to a new account fails.** The approval prompt with no TTY, or the concurrency floor. | Nothing (deploy-time) | none | R14 and a non-interactive `--deploy` | P1, P4 |
 | 10 | **The grounding threshold is wrong for the corpus.** Wrong refusals, and the refusal alarm rarely has enough traffic to fire. | 200 refusals, "Couldn't find an answer" | `ObservabilityRefusalRateAlarm` | The Evaluation set through `/query` | Q8.6, O3 |
+
+All pages: [docs home](../index.md).

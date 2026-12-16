@@ -1,9 +1,9 @@
 # GitLab CI pipeline
 
-> **Start page for the company account: `DEPLOYER.md` (repo root).** This page is the reference for each CI job, the production rules and the CI variables. The deploy steps are in `DEPLOYER.md` section 4.
+> The deploy steps are in the [deployer guide](deployer-guide.md), section 4. This page describes each CI job, the production rules and the CI variables.
 
 CI (continuous integration) is a set of automatic checks that run on every change, and this page describes our GitLab CI pipeline.
-The pipeline has **not run yet**. The repo remote is GitHub. The company GitLab project is named by the owner (`DEPLOYER.md`, owner answer 9).
+The pipeline has not run yet. The repo remote is GitHub. The owner names the company GitLab project (owner answer 9 in the [deployer guide](deployer-guide.md)).
 This page states what the pipeline file defines. Only a real run can prove that the pipeline works.
 
 Where it lives: the pipeline is `.gitlab-ci.yml` at the repo root.
@@ -36,26 +36,27 @@ The image tags follow the version pins.
 Node is pinned by `.nvmrc` (24) and Python by `.python-version` (3.14, the CI image). The docs builder itself needs Python 3.11 or newer, and the toolchain check accepts any of those.
 
 Where it lives: `tests/toolchain-pnpm.test.ts` and `tests/toolchain-version.test.ts` enforce the pins.
-`tests/doc-drift.test.ts` requires `docs/RUNBOOK.md` to name every `validate` job, and `tests/ci-dependency-audit.test.ts` pins the `dependency-audit` job.
+`tests/doc-drift.test.ts` requires this page to name every `validate` job, and `tests/ci-dependency-audit.test.ts` pins the `dependency-audit` job.
 
-## Gates on the production jobs
+<a id="gates-on-the-production-jobs"></a>
+## Rules for the production jobs
 
-Each rule below must pass before a production job can run. These 6 rules protect the 2 production jobs.
+Each of these 6 rules must pass before a production job can run.
 
-1. **`DEPLOYMENT_ENABLED`.** Both jobs exist only when `$DEPLOYMENT_ENABLED == "true"`. Otherwise the rule is `when: never`.
-2. **Not on merge requests.** A merge request is a proposed change that waits for review. Both rules
+1. `DEPLOYMENT_ENABLED`. Both jobs exist only when `$DEPLOYMENT_ENABLED == "true"`. Otherwise the rule is `when: never`.
+2. Not on merge requests. A merge request is a proposed change that waits for review. Both rules
    also require `$CI_PIPELINE_SOURCE != "merge_request_event"`.
-3. **Manual approval.** Each job is `when: manual` with `allow_failure: false`. A person must click it, and the pipeline waits.
-4. **Protected variable.** `DEPLOYMENT_ENABLED` must be a **protected** CI/CD variable, so only protected branches see it. This is a GitLab setting. The YAML cannot enforce it.
-5. **Protected environment.** `deployment:production` uses `environment: production`. Protect that environment in GitLab.
-6. **Review artifact.** The review job saves its result in a file called the review artifact.
+3. Manual approval. Each job is `when: manual` with `allow_failure: false`. A person must click it, and the pipeline waits.
+4. Protected variable. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, so only protected branches see it. This is a GitLab setting. The YAML cannot enforce it.
+5. Protected environment. `deployment:production` uses `environment: production`. Protect that environment in GitLab.
+6. Review artifact. The review job saves its result in a file called the review artifact.
    `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that
    `deployment:review` recorded. It also refuses to run outside GitLab CI. The artifact holds a SHA-256
    hash of the synthesized CloudFormation templates (the `*.template.json` files that `cdk synth` writes).
    The deploy job synthesizes again and stops with "the synthesized templates differ from the reviewed
    templates" if the hash differs. Then run the review job again.
 
-Open item: `deploy-production.ts` does not check `CI_COMMIT_REF_PROTECTED == "true"`. Rule 4 (the protected variable) covers this check.
+`deploy-production.ts` does not read `CI_COMMIT_REF_PROTECTED`. Rule 4 keeps the deploy jobs off unprotected branches.
 
 ## What the deployer must set
 
@@ -63,10 +64,10 @@ The deployer sets the items in the table.
 
 | Item | Where | Notes |
 |------|-------|-------|
-| `DEPLOYMENT_ENABLED=true` | Settings > CI/CD > Variables, **protected** | Without it, no production job exists. |
-| AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: `DEPLOYER.md`, section 2, check 7. |
+| `DEPLOYMENT_ENABLED=true` | Settings > CI/CD > Variables, protected | Without it, no production job exists. |
+| AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: [deployer guide](deployer-guide.md), section 2, check 7. |
 | `EVAL_OBSERVATIONS` | Variable (optional) | Path of an observations file from a live run. Unset: `eval-gate` checks only that the check can fail. |
-| `deployment/production.json` | In the repo | Must hold reviewed, non-placeholder facts. `DEPLOYER.md`, section 3, says how to fill it. |
+| `deployment/production.json` | In the repo | Must hold reviewed, non-placeholder facts. The [deployer guide](deployer-guide.md), section 3, says how to fill it. `deployment/README.md` (in the repository, not on this site) lists the optional keys. |
 | Runner | GitLab project | Docker executor with network access to `docker.io`, `registry.npmjs.org`, `awscli.amazonaws.com`, `deb.debian.org` (the deploy jobs run `apt-get`), and `pypi.org` with `files.pythonhosted.org` (the `documentation` job runs `pip install`). |
 
 The project URL in the `.gitlab-ci.yml` header is a comment. It does not route anywhere, and GitLab ignores it. The deployer does not edit it.
@@ -87,11 +88,20 @@ The `eval-gate` job runs `pnpm run eval:score` from the repository root against 
 When `EVAL_OBSERVATIONS` is set, the job also scores that run (the variable holds a path from the repository root), and a below-mark score fails the validate stage and blocks deployment review.
 With the variable unset, evaluation scores block nothing (D-213). The variable is the only way a score blocks the pipeline.
 
+`deploy:validate` makes no AWS call and runs locally or in CI. The job `deployment:review` runs `deploy:review`:
+
+```bash
+pnpm run deploy:validate --config deployment/production.json
+pnpm run deploy:review --config deployment/production.json --review-output deployment-review.json
+```
+
+The `deploy:review` command checks the live STS account before `cdk diff`. It then records the revision, the configuration hash and a hash of the synthesized templates. The deploy command accepts only that same revision, hash, account and the same 2 stacks.
+
 For the `dependency-audit` job, run `pnpm audit --prod --audit-level=high` in the repository root and again in `frontend/`.
 
 For the frontend job, run `cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
 
-Do not run `deploy:production` locally. Do not set `GITLAB_CI` yourself.
+The production command, `pnpm run deploy:production --config deployment/production.json --review-input deployment-review.json`, runs only inside the protected manual GitLab job. Do not run it locally, and do not set `GITLAB_CI` yourself: that makes it run `cdk deploy` with approval prompts off, and without the job nothing approves it.
 
 ## What only a real run proves
 
@@ -102,3 +112,5 @@ A local check cannot prove these points. Each one needs a real pipeline run.
 - `pnpm run check` and `cdk synth` pass on a clean runner, and the `frontend` build order holds.
 - The protected variable, protected environment and manual approval behave as described.
 - The AWS identity assumes the intended role and `deploy:review` sees the right account.
+
+All pages: [docs home](index.md). The checks that follow a deploy are in the [release checks](release-checks.md) and the [operations runbook](RUNBOOK.md).

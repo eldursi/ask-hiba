@@ -20,7 +20,7 @@ The chat code is in `packages/backstage-plugin-rag/src/chat/`.
 
 ## Shared contracts
 - `../contracts/query-response.contract.json` - the wire contract with `../src/`. Change it only
-  together with the backend architecture test and a decision-log entry.
+  together with the backend architecture test that pins it; that test changes only with an ADR (root `AGENTS.md` rule 9).
 
 ## Tests that pin the rules
 - `packages/backstage-plugin-rag/test/chat/contract.test.ts` - the client half of the contract.

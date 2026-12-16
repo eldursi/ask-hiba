@@ -38,7 +38,7 @@ The HTTP client for the source APIs refuses redirects. So no access token follow
 
 We revisit this decision if Dunelm changes its main language, or if ingestion needs a library that exists only for another language.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

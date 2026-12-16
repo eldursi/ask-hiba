@@ -95,7 +95,7 @@ A third source needs all of these, in 1 change:
 
 ## Gotchas
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format
-  version number: a strict parser fails closed on any other shape. To reset 1 scope, follow the "Reset 1 scope" section of `../docs/RUNBOOK.md`.
+  version number: a strict parser rejects any other shape. To reset 1 scope, follow the "Reset 1 scope" procedure in `../docs/RUNBOOK.md` (under "Sync failure emails").
 - The project and space lists are bundled JSON files, not env vars: Lambda env vars hold 4 KB in total (D-121).
   A list change needs a redeploy.
 - `RAG_INGEST_SCOPE_DONE` has `source`, `projectOrSpace`, the result fields (`status`, plus `partial`, `retryAfterSeconds` or `error`),

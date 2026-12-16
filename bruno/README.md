@@ -43,15 +43,15 @@ The API has 2 protection modes. We choose the mode with `apiProtection` (ADR-002
 - `secret-header`: the API accepts a request only when it carries the header `x-rag-shared-secret`
   with the right value. Otherwise it answers 403 with `kind: request/forbidden`.
 
-By default the collection sends `x-rag-shared-secret: {{sharedSecret}}` on every request, and the request `Query - wrong shared secret` overrides it with a wrong value on purpose, and the environment variable `sharedSecret` is empty in `dev` and `template`. In mode `none` the API ignores the header, so you change nothing. In mode `secret-header`, set `sharedSecret` to the secret value in the Bruno app and mark it as a secret variable, so that Bruno keeps it out of the file. Do not write the value into any file in this repo.
+By default the collection sends `x-rag-shared-secret: {{sharedSecret}}` on every request. The request `Query - wrong shared secret` overrides it with a wrong value on purpose. The environment variable `sharedSecret` is empty in `dev` and `template`. In mode `none` the API ignores the header, so you change nothing. In mode `secret-header`, set `sharedSecret` to the secret value in the Bruno app and mark it as a secret variable, so that Bruno keeps it out of the file. Do not write the value into any file in this repo.
 
 ## What each request proves
 
-Each request that reaches answer generation spends 1 question of the org-wide Daily question cap (values: `DEPLOYER.md`, "The file, filled"). A request rejected for a wrong secret or the Spend stop spends none.
+Each request that passes the cost guard spends 1 question of the org-wide Daily question cap (values: the deployer guide, "The file, filled"). A request rejected for a wrong secret or the Spend stop spends none.
 
 | seq | Request | What it proves | Spends a question |
 | --- | --- | --- | --- |
-| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId` and the `index` fields. `related`, `lookupFault` and `trace` are not in the body. It captures `sessionId` for request 3. | yes |
+| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId` and the `index` fields. The body has no `related`, `lookupFault` or `trace` field. It captures `sessionId` for request 3. | yes |
 | 2 | `Query - out of corpus` | A question the docs cannot answer gets status 200, `refused: true` and no citations. | yes |
 | 3 | `Query - identifier` | A question with an error code gets status 200. Hybrid search finds the identifier; there is no exact lookup (ADR-0024). It is a follow-up: it sends request 1's `sessionId` in the `x-rag-session-id` header. | yes |
 | 4 | `Query - empty text` | A body with empty text gets 400 `request/malformed` at the API entry. | no |
@@ -62,11 +62,13 @@ Each request that reaches answer generation spends 1 question of the org-wide Da
 
 Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on purpose, so it answers 400 and spends none, even if the API is in mode `none`.
 
+The seq column has no 6.
+
 ## The session header (`x-rag-session-id`)
 
 An answer can carry `sessionId`. When you send it back in the header `x-rag-session-id` with the next question, the answer keeps the earlier turn in mind. Request 3 does this with the value that request 1 captured.
 
-In mode `secret-header` the value is a token signed for the `x-rag-user` that asked. The collection sends no `x-rag-user`, so Bruno's own token keeps working for Bruno. A value that the API cannot continue starts a new conversation and still answers 200. The Converse path returns a `sessionId` and keeps the turns in `ConversationTable`. When request 1 returned no `sessionId` (for example a 429), request 3 sends no header.
+In mode `secret-header` the value is a token signed for the `x-rag-user` that asked. The collection sends no `x-rag-user`, so Bruno's own token keeps working for Bruno. A value that the API cannot continue starts a new conversation and still answers 200. The API returns a `sessionId` and keeps the turns in `ConversationTable`. When request 1 returned no `sessionId` (for example a 429), request 3 sends no header.
 
 ## What a refusal can mean
 
@@ -80,10 +82,11 @@ The body never says why. These causes look the same:
 - The input guardrail blocked the question as a prompt attack or harmful content. The audit
   record keeps the step `guardrail-intervened/input`. The body does not carry it.
 - The answer was very long. The grounding check reads only the first 5,000 characters of an
-  answer. If the answer is longer, the service refuses instead of shipping an unchecked tail. The audit
+  answer. If the answer is longer, the service refuses instead of returning an answer that the check did not read. The audit
   record keeps the step `grounding:input-truncated`.
 
 ## Fields that are not in the body
 
-- `related`: there is no exact lookup and no related links (ADR-0024).
 - `steps` (the reason for a refusal, and on any request the guardrail and session steps) goes to the audit record only. It never appears in the body.
+
+All pages: the documentation home is `docs/index.md`.

@@ -1,12 +1,11 @@
 ---
-name: ask-dunelm-docs
-description: Asks Dunelm's internal engineering docs (indexed GitLab and Confluence pages) a question and returns a cited answer. Use when the user asks how an internal Dunelm service, process or runbook works, or where something is documented. Not for public or third-party library docs.
+name: ask-hiba
+description: Asks HIBA, which answers from the indexed internal GitLab and Confluence pages, a question and returns a cited answer. Use when the user asks how an internal service, process or runbook works, or where something is documented. Not for public or third-party library docs.
 ---
 
 # HIBA
 
-HIBA answers questions from indexed internal documentation. Each answer is **cited**: it comes with the
-pages it was built from. The citations are the evidence; the answer is only as good as they are.
+HIBA answers questions from indexed internal documentation. Each answer comes with the pages it was built from.
 
 Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending in `/prod/`
 (`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`). The deployer gives you the value; it is not in the repo. Every question spends 1 of a shared daily allowance, so ask each question once.
@@ -14,7 +13,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
 
 ## Steps
 
-1. **Ask.** Send the user's question as written, in 4,000 characters or fewer:
+1. Ask. Send the user's question as written, in 4,000 characters or fewer:
 
    ```bash
    BASE="${ASK_THE_DOCS_URL:?Set ASK_THE_DOCS_URL to the API base URL}"
@@ -27,7 +26,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
 
    Done when you have the HTTP status and the JSON body.
 
-2. **Read the status.** Error bodies carry `error` (a sentence for the user) and `kind`. Done when you have taken the row's action.
+2. Read the status. Error bodies carry `error` (a sentence for the user) and `kind`. Done when you have taken the row's action.
 
    | Status | Meaning | Action |
    | --- | --- | --- |
@@ -36,13 +35,12 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
    | 403 | The API needs a shared secret (`secret-header` mode) | Tell the user this skill cannot call it, and stop |
    | 429, `kind` `request/rate-limited` | The service is busy | Wait 5 seconds and ask once more |
    | 429, `kind` `cost/over-cap` or `cost/spend-stop` | Daily question limit reached, or spending stopped | Show the `error` text to the user and stop |
-   | 503 | Service unavailable | Show the `error` text and stop |
    | 502, 504 | Service error or timeout | Ask once more; if it fails again, show the `error` and the `traceId` |
 
-3. **Report.** From a 200 body:
+3. Report. From a 200 body:
    - `refused: false`: give the `answer`, then list each cited page once, as `title` with its `sourceUri` link
      (several citations can point to the same page, and a citation can lack either field). Show the sources even
-     when the answer seems obvious: the user checks the source, not the tone.
+     when the answer seems obvious.
    - `refused: true`: tell the user the docs do not cover this question, in those words. A refusal is a
      correct result: the docs hold no evidence for an answer. Exception: when `answer` is
      "I can't help with this request.", a safety filter blocked it; say the question is outside what HIBA answers.

@@ -1,25 +1,25 @@
 # Deployer guide: deploy HIBA to the company AWS account
 
-> **Who reads this page**
+> This page is for the Deployer of the company account. Read it from top to bottom, and open the pages it links at each step.
 >
-> - Deployer for the company account: this page, from top to bottom, and the pages it links at each step.
-> - Developer with a dev account: [docs/deploy-dev-from-a-laptop.md][dev-guide]. Never use it for the company account.
-> - Owner: [docs/RUNBOOK.md][runbook]. Developer: [AGENTS.md][agents].
+> - A Developer with a dev account uses [Deploy to a dev account from a laptop][dev-guide]. Never use that page for the company account.
+> - The Owner uses the [operations runbook][runbook]. The Developer uses [AGENTS.md][agents].
+> - All other pages start at the [docs home][home].
 
-> **API access: read before you deploy.** The default API mode is `none`, which the owner has accepted.
-> In this mode the API has no authentication, so anyone who learns its URL can read every indexed page.
+> The API has no authentication in its default mode, `none`, which the owner accepted.
+> Anyone who learns its URL can read every indexed page.
 > Backstage is the intended route, but it is not an enforced boundary. The alternative is `secret-header`:
 > the API then accepts only requests that carry the shared secret that the Backstage backend plugin sends.
 > Owner question 1 in section 2 decides the mode.
 
-You are the **deployer**. You configure and deploy. You do not change code. Ask the owner the
+You configure and deploy. You do not change code. Ask the owner the
 questions in section 2 in 1 message, before anything else. Section 8 says when to stop and report.
 
 ---
 
 ## 1. What you are deploying
 
-This section describes what the deploy creates and where it runs. We deploy to **eu-west-1** only, and the
+This section describes what the deploy creates and where it runs. We deploy to eu-west-1 only, and the
 production deploy runs only in GitLab CI (the GitLab pipeline), never from a laptop.
 
 We deploy exactly 2 stacks, `RagIngestionStack` and `RagRetrievalStack`, and the deploy job refuses any
@@ -28,8 +28,8 @@ other list. A stack is a group of AWS resources that is created and updated toge
 from the stack output `QueryApiEndpoint...` (section 5).
 
 The answer path is Converse with hybrid search, which searches the vector index with keywords and
-vectors together. The index must be in mode `ENHANCED`; a vector bucket created on or after
-30 September 2026 starts in that mode. 2 custom resources appear in the diff, each with its Lambda function, as additions: `TextSearchConfig` turns on the keyword search on the index,
+vectors together. The index must be in mode `ENHANCED`, and a new vector bucket starts in that mode.
+2 custom resources appear in the diff, each with its Lambda function, as additions: `TextSearchConfig` turns on the keyword search on the index,
 and `GroundingGuardrail` creates the grounding guardrail on the Standard tier. CloudFormation cannot set the keyword search or the grounding tier yet.
 
 ### Where the AWS commands run
@@ -86,9 +86,7 @@ Send this list to the owner in 1 message. Each answer fills the setting named in
 
 Also tell the owner, in the same message, what comes after the deploy: once a sync has completed, you
 draft candidates from up to 30 pages and 5 page pairs, then send them to the owner to approve 1 by 1
-(section 5, check 8). The owner sets the pass marks after the first run. The evaluation decision says
-that scores block nothing, but the current CI configuration can block review when supplied scores fail
-(section 5, check 8).
+(section 5, check 8). The owner sets the pass marks after the first run. Scores block nothing unless someone sets the CI variable `EVAL_OBSERVATIONS`, so leave it unset.
 
 Do not ask anything else. Every other value on this page follows from a rule.
 
@@ -223,7 +221,7 @@ Do each check below. Write down every value: section 3 uses them.
      importer (default 1, at most 40; section 3, `sourceImport`).
    - AWS keeps 100 instances unreserved. So the account limit must be at least 20 + the gitlab `concurrency` +
      the confluence `concurrency` + 100. With the defaults, that is 122.
-   - A new account can start with 10.
+   - A new AWS account can have a lower quota than the default 1,000, and AWS raises it with use. AWS does not publish the starting value, so read it with the check below.
    - Check: `aws lambda get-account-settings --region eu-west-1 --query "AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]" --output text`
    - Worked when: the second number is at least the sum above (before the first deploy). With the defaults, it is 122.
    - If it is lower, the person with AWS admin rights requests a quota increase (Service Quotas, AWS Lambda, "Concurrent
@@ -269,8 +267,8 @@ Replace each `<…>` by the rule below the block.
 - `expectedAccountId` and `<ACCOUNT_ID>`: owner answer 7, confirmed in section 2, check 1.
 - `modelArn`: the `eu.` profile ARN from section 2, check 3, or the company's tagged application
   inference profile ARN from the same item.
-- `dailyCap`: owner answer 5. `deployment/production.json` holds 125, which is about 25 daily users × 5,
-  with `monthlyBudgetUsd` 263. The code default without a value is 40. If the user count changes, use daily users × 5.
+- `dailyCap`: owner answer 5. `deployment/production.json` holds 125, which is about 25 daily users x 5,
+  with `monthlyBudgetUsd` 263. The code default without a value is 40. If the user count changes, use daily users x 5.
 - `allowedOrigins`: always `[]`.
 - `gitlabProjects`: owner answer 2. Full project paths only.
 - `gitlabBaseUrl`: the root address of the GitLab that holds those projects. Take it from a
@@ -295,8 +293,8 @@ Replace each `<…>` by the rule below the block.
   |---|---|---|
   | `gitlabProjects` + `gitlabBaseUrl` | Fill both, or keep both at their empty values: an empty list and the placeholder URL `https://gitlab.example.invalid/replace-me`. Always keep both keys in the file. A list with a placeholder URL, or a real URL with an empty list, fails the review. | GitLab is not a source (the keys stay in the file) |
   | `confluenceSpaces` + `confluenceBaseUrl` | The same rule as the GitLab pair. The placeholder URL is `https://example.atlassian.net`. | Confluence is not a source (the keys stay in the file) |
-  | `monthlyBudgetUsd` | At least `dailyCap` × 30 × 0.07, rounded up | The result is 84 or less (the default is 84) |
-  | `dailyBudgetUsd` | `dailyCap` × 0.07, rounded up | The result is 20 or less (the default is 20) |
+  | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less (the default is 84) |
+  | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less (the default is 20) |
 - `organizationManagementAccount`, `anomalyMonitorArn`: add them only as section 2, check 6 says.
 - `conversationWindowTurns`: leave it out. The default is 6: a follow-up keeps and sends the latest 6 turns.
   Set a value from 1 to 20 only if an Owner asks. A larger window costs more per follow-up question.
@@ -305,15 +303,9 @@ Replace each `<…>` by the rule below the block.
   ends. The Owner accepted this risk. Do not change the rule.
 - `syncSchedulesEnabled`: leave it out for the first deploy. Add `true` only after a manual sync with the real
   tokens completes (section 5, check 2). Until then the sync schedules of the configured sources stay off.
-- `sourceImport`: leave it out unless an Owner gives other numbers. It holds 2 values per source (`gitlab`,
-  `confluence`): `requestsPerMinute` (default 200 and 300) and `concurrency` (default 1, at most 40).
-  **`requestsPerMinute` must be at least 50 x `concurrency` for GitLab, because the rate rule budgets 2 requests
-  per file: the file and its commit (a commit read is cached only within 1 call). For Confluence it must be at least 25 x `concurrency`.**
-  At the default rates, GitLab `concurrency` is at most 4 (200 a minute) and Confluence at most 12 (300 a minute).
-  **Every default is provisional and unmeasured:** no real-size run exists yet.
-  Example: `"sourceImport": {"gitlab": {"concurrency": 3}}`. Synth refuses a value outside its limits, with an
-  error that names the setting (for example `context sourceImport.gitlab.concurrency`).
-  A higher `concurrency` raises the account minimum in section 2, check 8. See `deployment/README.md`.
+- `sourceImport`: leave it out unless an Owner gives other numbers. Example: `"sourceImport": {"gitlab": {"concurrency": 3}}`.
+  The keys, the defaults and the rate rule are in `deployment/README.md` (in the repository, not on this site). Nobody has measured these defaults on a real-size run.
+  Synth refuses a value outside its limits, with an error that names the setting. A higher `concurrency` raises the account minimum in section 2, check 8.
 - The grounding guardrail always uses the Standard tier. `guardrailTier` controls only the input-output
   guardrail. After the deploy, the job reads the published grounding version and fails if it is not Standard,
   READY and numbered, or if its filter or threshold differs from `groundingThreshold`.
@@ -338,7 +330,7 @@ No check proves that a host, path, space key or token is real. Only the first sy
 (section 5, check 2).
 
 Long `gitlabProjects` or `confluenceSpaces` lists (hundreds of entries) need no other step. Their
-size limits are in [docs/sources-and-tokens.md][sources], "Long project and space lists".
+size limits are in [Sources and tokens][sources], "Long project and space lists".
 
 ---
 
@@ -353,7 +345,7 @@ flowchart TD
   A["Steps 1 to 3: push, merge,<br/>5 validation jobs green"] --> B["Step 4: run deployment:review"]
   B --> C["Steps 5 and 6: read the diff,<br/>get a written yes within 1 day"]
   C --> D["Step 7: run deployment:production"]
-  D --> E["Steps 9 and 10: Deployer steps<br/>email, tokens, cost tag"]
+  D --> E["Steps 9 to 11: Deployer steps<br/>email, tokens, cost tag, Owner role"]
   D -.->|"fails"| F["Step 8: read the first<br/>CREATE_FAILED event"]
 ```
 
@@ -426,57 +418,34 @@ flowchart TD
    3. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot
       delete it. Stop and report (section 8) with all outputs. The person with AWS admin rights deletes the
       failed stack and the resources it kept, for example the Knowledge Base `rag-s3v-kb` or the log group
-      `/rag/audit-retrieval`, by [docs/checks-before-access.md][manual-cdk], "After a failed first production
+      `/rag/audit-retrieval`, by [Checks before access opens][manual-cdk], "After a failed first production
       deploy". Do not touch a stack that shows `CREATE_COMPLETE`.
    4. If section 6 names the cause, fix `deployment/production.json` as it says, then start again at step 2.
       If the file does not change, start again at step 4.
    5. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then do
-      step 10 first. Activation can take up to 48 hours.
+      step 10 first. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
 
 9. **AWS admin rights only: confirm the email, fill the tokens and, in `secret-header` mode, the shared secret.**
    - AWS sends a "Subscription Confirmation" email to `opsAlertEmail`. The person with AWS admin rights clicks the link.
      Worked when this prints an ARN, not `PendingConfirmation`:
      `aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text`
    - CDK created both token secrets with a random placeholder value. The person with AWS admin rights replaces the
-     value of each configured source with the real token. The secret of an unused source stays a placeholder.
-   - The input is hidden, and the token goes through a file that only the owner can read. It never
-     appears as a command argument.
-   - Run the block in `bash`. CloudShell uses `bash`. In `zsh`, the default shell on macOS, `read -p` fails
-     and no token is stored:
-
-     ```bash
-     GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
-       --query "StackResources[?contains(LogicalResourceId,'GitlabToken')].PhysicalResourceId" --output text)
-     umask 077
-     read -rs -p 'GitLab token (input hidden): ' TOKEN && echo && \
-       (set -o noclobber; printf '{"token":"%s"}' "$TOKEN" > gl.json ) && unset TOKEN && \
-       aws secretsmanager put-secret-value --region eu-west-1 --secret-id "$GITLAB_SECRET" --secret-string file://gl.json && \
-     rm -P gl.json
-
-     CONF_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
-       --query "StackResources[?contains(LogicalResourceId,'ConfluenceToken')].PhysicalResourceId" --output text)
-     read -rs -p 'Confluence API token (input hidden): ' TOKEN && echo && \
-       (set -o noclobber; printf '{"email":"svc@you.co","token":"%s"}' "$TOKEN" > cf.json ) && unset TOKEN && \
-       aws secretsmanager put-secret-value --region eu-west-1 --secret-id "$CONF_SECRET" --secret-string file://cf.json && \
-     rm -P cf.json
-     ```
-
-     Replace `svc@you.co` with the email of the Confluence service account. The shell refuses to overwrite
-     an existing token file. If a command fails, stop, unset `TOKEN` and inspect any existing file before
-     removing it and retrying. On Linux and in CloudShell use `shred -u` instead of `rm -P`.
+     value of each configured source with the real token, as [Put a token into its secret][token-procedure] describes. The secret of an unused source stays a placeholder.
+     The procedure hides the input and passes the token through a file that only the owner can read, so the token never appears as a command argument.
+     The Confluence secret also holds the email of the Confluence service account.
    - Worked when: each `put-secret-value` call prints a `VersionId`.
    - Until the tokens are in, no configured source can sync: a sync fails with an error about the empty credentials or with HTTP 401, and sends 1 email, "RAG sync: import failed".
      That is expected.
-   - **`secret-header` mode only.** The Backstage owner (owner answer 10) follows
-     `frontend/packages/backstage-plugin-rag/README.md`, "The API's secret-header mode". Nobody
+   - In `secret-header` mode, the Backstage owner (owner answer 10) follows
+     `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site), "The API's secret-header mode". Nobody
      prints the value.
 
 10. **AWS admin rights only: activate the cost tag.** The budgets count only spend that carries the tag
     `project`. A person who can sign in to the management account (owner answer 7) does this step
-    there. In a standalone account, the person with AWS admin rights does it. **Do this step before Users get access.** Without
+    there. In a standalone account, the person with AWS admin rights does it. Do this step before Users get access. Without
     it the budget sees $0 and the monthly Spend stop never starts.
-    1. Wait until the stacks exist. AWS shows a tag key to Billing up to 24 hours after the first
-       resource with that tag exists.
+    1. Wait until the stacks exist. A new tag key can take up to 24 hours to appear on the Cost allocation tags page
+       after the first resource with that tag exists.
     2. Run:
 
        ```bash
@@ -487,7 +456,7 @@ flowchart TD
     3. Read `Errors` in the output. `"Errors": []` means the request worked. An entry with
        `TagKeysNotFoundException` means Billing does not know the key `project` yet. Wait some hours
        and run step 2 again, within the 24 hours.
-    4. Activation then takes up to 24 more hours.
+    4. Activation takes effect at once. Cost Explorer shows the change after up to 24 more hours.
     5. Before the first deploy, the pre-deploy checks show a `WARN` for the inactive tag. After the stacks
        exist, they show a `FAIL` until the tag is Active. `pnpm run deploy:review` uses the same
        rule, except that a stack in `ROLLBACK_COMPLETE` does not count as existing: it refuses to write the review while the tag is inactive and the stacks exist. If the CI
@@ -496,14 +465,40 @@ flowchart TD
     - Worked when this prints `Active`:
       `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --query "CostAllocationTags[0].Status" --output text`
 
+11. **AWS admin rights only: create the Owner's AWS role.** Only this role reads the audit logs, the feedback table and
+    the corpus bucket, and only this role holds `logs:Unmask` ([personal data and retention][data-flow]). The repository does not define
+    the role, so the person with AWS admin rights creates it in IAM, in the account `<ACCOUNT_ID>`, and reports its ARN to the Owner.
+    1. Ask the Owner which sign-in (for example an IAM Identity Center group) may assume the role. The role trusts only that sign-in.
+    2. Give the role these rights. They cover the read-only commands of the [runbook][runbook] and nothing else. [VERIFY: the repository holds no policy for this role, and we did not check each action against the IAM reference.]
+
+       | Right | Resource | Why |
+       |---|---|---|
+       | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents` | The log group `/rag/audit-retrieval` | Audit records, the weekly report and the Non-answer check review |
+       | `logs:GetQueryResults` | `*` (this action takes no log group) | Reading the result of a query |
+       | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
+       | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:Unmask` | The log group `/rag/bedrock-invocations`, only when `invocationLogging` is `on` | Reading the invocation logs without the mask. `logs:Unmask` works only together with the read rights on the same log group |
+       | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` | Reading the thumbs-down reports, also the missed ones that the runbook finds by `verdict` and `timestamp` |
+       | `dynamodb:GetItem` | `SystemStateTable` | Reading the Spend stop and the source locks |
+       | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
+       | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `RagIngestionStack`, `RagRetrievalStack` | Finding the names of the buckets, tables and machines |
+       | `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` | The 2 sync machines, their executions and their Map runs | Checking whether a sync is running |
+       | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
+       | `scheduler:ListSchedules`, `scheduler:GetSchedule` | The sync schedules | Reading the state of a schedule |
+
+       The runbook also holds actions that change the system: start a sync, set the Spend stop, delete objects, stop the feedback emails and disable a schedule. This role does not hold them. The runbook is written for the Owner, but the repository does not say which role runs these actions. [VERIFY]
+
+    3. Attach the managed policy `SyncNoRedrive` to the role (section 5, check 5).
+    - Worked when: the Owner confirms that they can assume the role and run a query on `/rag/audit-retrieval`.
+
 ---
 
-## 5. Prove it works
+## 5. Checks after the deploy
 
-Run these checks after section 4. Each answered `/query` call spends 1 question of the Daily question cap.
+Run these checks after section 4. Each `/query` call that passes the cost guard spends 1 question of the Daily question cap, also when it ends in a refusal.
 In mode `secret-header`, the live Evaluation runner cannot send the secret. Complete check 8's setup and
 report that the live run remains open.
-Find the query function in `RagRetrievalStack` before setting the names that later checks reuse:
+The full list of checks that must pass before Users get access is on [Checks before access opens][manual-cdk].
+First set 2 names that the later checks use: the query function and the API URL. Find the query function in `RagRetrievalStack`:
 
 ```bash
 aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
@@ -620,7 +615,7 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
      - A freshness alarm (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`)
        before the first completed sync of its source. If it stays in `ALARM` more than 4 hours after check 2
        ended, follow section 6.
-   - Any other alarm in `ALARM`: read its row in [docs/RUNBOOK.md][runbook], "Alarms & audit", then stop and report.
+   - Any other alarm in `ALARM`: read its row in [operations runbook][runbook], "Alarms & audit", then stop and report.
 
 5. **Redrive is denied.** The stack creates the managed policy `SyncNoRedrive`. It denies
    `states:RedriveExecution` on both sync machines. A redrive resets the machine
@@ -629,28 +624,16 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
    - Find it: `aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack --query "StackResources[?contains(LogicalResourceId,'SyncNoRedrive')].PhysicalResourceId" --output text`
    - Worked when: the person with AWS admin rights confirms that the policy is attached to those roles.
 
-6. **The API accepts only TLS 1.2 or newer.**
-
-   ```bash
-   API_ID=$(echo "$RAG_BASE_URL" | sed -E 's#https://([^.]+)\..*#\1#')
-   aws apigateway get-rest-api --region eu-west-1 --rest-api-id "$API_ID" \
-     --query '{types:endpointConfiguration.types,policy:securityPolicy,status:apiStatus}'
-   curl -sS -o /dev/null --tlsv1.1 --tls-max 1.1 "${RAG_BASE_URL}query"
-   ```
-
-   - Worked when: `types` is `["REGIONAL"]`, `policy` is `SecurityPolicy_TLS13_1_2_2021_06`, `status` is
-     `AVAILABLE`, and the `curl` call fails at the TLS handshake (no HTTP status).
+6. **The API accepts only TLS 1.2 or newer.** Run checks API-2 and API-4 of the [release checks][release-checks]. Worked when both give their expected result.
 
 7. **A thumbs-down report sends 1 email.** In Backstage, a User clicks thumbs-down, optionally picks a category or
    writes a comment, and clicks "Send report". The thumbs-down alone sends nothing.
-   - Worked when: 1 email arrives at `opsAlertEmail` within about 1 minute. Its subject is "AWS Notification Message",
-     and its body is JSON with `"report": "thumbs-down"`.
+   - Worked when: 1 email arrives at `opsAlertEmail` within about 1 minute. [Feedback emails][runbook-feedback] in the runbook describes its subject and body.
 
 8. **The Evaluation over the company pages.** Do this check after check 2 shows `"status":"indexed"` for a source. It
    builds the Evaluation set: questions from the company pages with known good answers, each approved
-   by the owner. The evaluation decision says that its scores must block nothing. The current CI `eval-gate`
-   can fail when `EVAL_OBSERVATIONS` is set, which can block deployment review. Report this conflict; do not assume
-   the pipeline enforces that decision. Mode `none` only: in mode
+   by the owner. The evaluation decision says that its scores must block nothing. Scores block nothing unless
+   someone sets the CI variable `EVAL_OBSERVATIONS`, so leave it unset. Mode `none` only: in mode
    `secret-header` the runner sends no secret and gets 403. Then do steps 1 to 4, skip step 5, and report that.
    Each case asks 1 question of the Daily question cap. You need `pnpm install` done, `bedrock:InvokeModel` on the
    draft profile and on its model in each EU Region that the profile routes to, and `logs:FilterLogEvents`
@@ -736,8 +719,8 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
 Optional, mode `none` only: the Bruno collection, by `bruno/README.md`, "Against
 production".
 
-Then run the release checks in [docs/release-checks.md][release-checks]. It lists the must-pass check ids
-(IAM-1, API-2 to API-4, FB-3 and META-1).
+Then run the [release checks][release-checks]. They list the must-pass check ids
+(IAM-1, API-2 to API-4, FB-3 and META-1). Last, go through [Checks before access opens][manual-cdk] with the Owner.
 
 Report every command and its output.
 
@@ -756,7 +739,7 @@ before it and a random suffix after it.
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then section 4, step 2. |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Section 4, step 9. |
 | `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
-| A freshness alarm stays in `ALARM` more than 4 hours after section 5, check 2 ended | That source has no verified last complete sync. The run skipped it (`"acquired":false`), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in [docs/RUNBOOK.md][runbook], "Alarms & audit". If the fix is not a token or a value in `deployment/production.json`, stop and report. |
+| A freshness alarm stays in `ALARM` more than 4 hours after section 5, check 2 ended | That source has no verified last complete sync. The run skipped it (`"acquired":false`), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in [operations runbook][runbook], "Alarms & audit". If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | Section 4, step 9 |
 | `ImportBatch` times out for the same project or space on every run (`Task timed out after 900.00 seconds`; `GitLabImportDurationAlarm` fired first) | A large project or space normally does not time out: the importer stops at the time margin, returns `more`, and the next call continues. A hard timeout means 1 operation ran past that margin. The call then ends without a `RAG_INGEST_SCOPE_DONE` line. The catch marks the child `unsafe`, the run waits 960 s, releases the source and sends the email "RAG sync: import failed". | None. The importer saves its progress after each batch in the state file of that project or space (`ingestion-state/<source>/<URL-encoded project or space>.json`), and the next run continues from there. If the same project or space times out 3 runs in a row, stop and report. Include the Lambda `REPORT` lines (they show the duration) and the Step Functions execution history (it shows which call timed out). |
 | A deploy to existing stacks fails with `Cannot update export RagIngestionStack:ExportsOutputRef... as it is in use by RagRetrievalStack`, and `RagIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `RagIngestionStack` resource that `RagRetrievalStack` reads, for example SystemStateTable (CDK id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report (section 8). Do not delete a stack, because that loses the API URL, and a replaced SystemStateTable loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
@@ -766,7 +749,7 @@ before it and a random suffix after it.
 | `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
 | The TLS policy update is refused, or `apiStatus` stays `UPDATING` after 30 minutes (`aws apigateway get-rest-api`) | API Gateway is still applying the change, or it refused the policy | Wait 30 minutes and read again. If it stays, stop and report the full output and the CloudFormation event (section 8). Do not delete the API. |
 | `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report (section 8). The owner changes the index mode; the S3 Vectors `UpdateIndexMode` API changes it in place. No re-ingest is needed. Then run section 4, step 4 again. |
-| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the Pipe error log and the row in [docs/RUNBOOK.md][runbook]. A permission error means a role or topic policy fault: stop and report, because code would need to change. |
+| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the Pipe error log and the row in [operations runbook][runbook]. A permission error means a role or topic policy fault: stop and report, because code would need to change. |
 | `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
 | No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | Check the subscription of `OpsAlerts` is confirmed (section 4, step 9). Check the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first: `PIPE=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack --query "StackResourceSummaries[?ResourceType=='AWS::Pipes::Pipe'].PhysicalResourceId" --output text)`, then `aws pipes describe-pipe --region eu-west-1 --name "$PIPE" --query CurrentState`. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`. If both are clear and the subscription is confirmed, stop and report. |
 
@@ -774,18 +757,19 @@ before it and a random suffix after it.
 
 ## 7. Where the details live
 
-- **Cursor and MCP:** Cursor is the intended coding client, but its connection has not been tested.
+- [Use HIBA from an AI coding tool][ai-tool]: Cursor is the intended coding client, but its connection has not been tested.
   The test gateway is development-only and exists only when a developer deploys it. Production builds refuse it.
   A company gateway needs client identity, access controls and approval before use.
-  See `docs/connect-ai-coding-tool.md`.
-- **Agent skill:** `skills/ask-dunelm-docs/SKILL.md` reads the API URL from `ASK_THE_DOCS_URL` and works only in mode
+- Agent skill: `skills/ask-hiba/SKILL.md` reads the API URL from `ASK_THE_DOCS_URL` and works only in mode
   `none`. It has no default URL: a User sets `ASK_THE_DOCS_URL` to the URL of the API to ask.
-- `frontend/packages/backstage-plugin-rag/README.md`: the Backstage install and the shared secret (section 4, step 9).
-- [docs/checks-before-access.md][manual-cdk]: the checks before access opens, and the cleanup after a failed first deploy, for the person with AWS admin rights.
-- [docs/sources-and-tokens.md][sources]: each source, its token and its settings.
-- `deployment/README.md`: the optional keys of `production.json` and the CI check.
-- [docs/RUNBOOK.md][runbook]: each alarm and its first action, after the handover.
-- `docs/decision-log.md` and `docs/adr/`: the decisions behind the rules on this page.
+- `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site): the Backstage install and the shared secret (section 4, step 9).
+- [Checks before access opens][manual-cdk]: the list of checks before access opens, and the cleanup after a failed first deploy, for the person with AWS admin rights.
+- [Sources and tokens][sources]: each source, its token and its settings.
+- `deployment/README.md` (in the repository, not on this site): the optional keys of `production.json`.
+- [GitLab CI pipeline][ci-pipeline]: each CI job, the rules of the production jobs and the CI check.
+- [Operations runbook][runbook]: each alarm and its first action, after the handover.
+- [Owner checklist][owner-checklist]: the Owner's open decisions, and the review of the Non-answer check 1 month after go-live.
+- The [decision log][decision-log] and the ADRs hold the decisions behind the rules on this page:
   - ADR-0019 and ADR-0020: API mode `none` and API mode `secret-header`.
   - ADR-0010 and D-269: everyone with Backstage access can read what is indexed.
   - D-213: evaluation scores block nothing.
@@ -793,6 +777,7 @@ before it and a random suffix after it.
   - D-270 and D-271: the thumbs-down email and its trigger.
   - D-273: the conversation window and the budget rule.
   - D-291: the Standard tier of the grounding guardrail and its read-back.
+  - D-298: the Non-answer check and its review.
 
 ---
 
@@ -811,47 +796,19 @@ actions this guide lists. Stop and report when anything else would need to chang
 Report: the section and step number, the exact command, and its full output. Do not guess. Do not
 work around a refusal.
 
----
-
-## 9. After go-live: review the Non-answer check
-
-The Non-answer check is the model call that reads an answer after the grounding check and refuses it when the answer
-only says that the documents hold no answer. The owner kept it and wants to see its use after 1 month of real use,
-then decides whether to reopen the decision (D-298). You count its calls and its refusals and report the numbers.
-The owner decides; do not judge the numbers.
-
-1. Ask the owner for the go-live date, the day Users got access. Do the count 1 month after it. The log group
-   `/rag/audit-retrieval` keeps records for 1 month, so do not wait longer than that.
-2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` (eu-west-1), with the time range
-   from the go-live date to now.
-
-   ```
-   filter outcome = 'answered' or (outcome = 'refused' and @message like /"type":"non-answer-check"/)
-   | fields strcontains(@message, '"type":"non-answer-check"') as refusedByCheck
-   | stats count(*) as checkCalls, sum(refusedByCheck) as checkRefusals
-   ```
-
-3. Report to the owner the 2 numbers, `checkCalls` and `checkRefusals`, and the time range.
-   - Worked when: the query returns 1 row with both numbers.
-   - The check runs on every answered record and on every record it refused, so those 2 together are its calls.
-     A record it refused has a step of `"type":"non-answer-check"` in the field `steps`. An answered record whose
-     check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call; the
-     pattern above does not count it as a refusal.
-   - The result holds counts only, no question text.
-   - A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes
-     the counts: report the range you used.
-   - [VERIFY] The query has not run against a deployed log group. If it returns an error or a row of 0, report the
-     exact output and stop.
-
-The fields come from the audit record (`outcome`, `steps`) and the step type written by the check. The saved query
-"RAG unanswered questions (run for 7 days)" uses the same match on `"type":"non-answer-check"`
-(see "Weekly report" in [docs/RUNBOOK.md][runbook]).
-
 <!-- Link targets for the reference-style links above. The docs site (docs/deployer-guide.md) redefines them from docs/. -->
 [dev-guide]: docs/deploy-dev-from-a-laptop.md
 [runbook]: docs/RUNBOOK.md
 [runbook-withdrawn]: docs/RUNBOOK.md#withdrawn-content
+[runbook-feedback]: docs/RUNBOOK.md#feedback-emails
 [agents]: AGENTS.md
 [manual-cdk]: docs/checks-before-access.md
 [sources]: docs/sources-and-tokens.md
+[token-procedure]: docs/sources-and-tokens.md#put-a-token-into-its-secret
 [release-checks]: docs/release-checks.md
+[ci-pipeline]: docs/ci-pipeline.md
+[owner-checklist]: docs/owner-checklist.md
+[ai-tool]: docs/connect-ai-coding-tool.md
+[decision-log]: docs/decision-log.md
+[data-flow]: docs/system/data-flow-inventory.md
+[home]: docs/index.md

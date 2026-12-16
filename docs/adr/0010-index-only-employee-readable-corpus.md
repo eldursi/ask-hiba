@@ -9,20 +9,20 @@
 
 We answer questions from a corpus of GitLab Markdown and Confluence pages, and everyone with access to Backstage, the portal that hosts the chat, can read what is indexed.
 
-Source systems restrict content. A Confluence space, a GitLab project or an S3 prefix can be readable by a single team. If such content enters the corpus, any employee can read it through an answer, because retrieval does not know who asks. Access control per document would need identity-aware retrieval, which means copying source permissions, filtering documents by user and splitting retrieval by team. We do not have these.
+Source systems restrict content. A Confluence space or a GitLab project can be readable by a single team. If such content enters the corpus, any employee can read it through an answer, because retrieval does not know who asks. Access control per document would need identity-aware retrieval, which means copying source permissions, filtering documents by user and splitting retrieval by team. We do not have these.
 
-An importer reads every page that its service account can read in the configured scope. The service account therefore bounds what enters the corpus. The planner also holds back a readable document whose metadata is malformed or over budget.
+An importer reads every page that its service account can read in the configured scope. The service account therefore bounds what enters the corpus.
 
 ## Decision
 
-Every indexed document must be readable by all employees, on purpose. A restricted Confluence space, GitLab project or S3 prefix goes 1 of 2 ways:
+Every indexed document must be readable by all employees, on purpose. A restricted Confluence space or GitLab project goes 1 of 2 ways:
 
 1. its owner makes it readable by all employees at the source, before ingestion; or
 2. we leave it out of ingestion.
 
 The corpus holds the employee-readable GitLab projects and Confluence spaces that are configured for import. No written approval per project or space is needed.
 
-The service account of each source has the read rights of an ordinary employee, and no more. This rule is the only control on what enters the corpus. The source owner confirms it in writing before we enable the source. How often an owner must confirm it again is an open owner decision.
+The service account of each source has the read rights of an ordinary employee, and no more. This rule is the only control on what enters the corpus.
 
 We do not copy source permissions, we do not filter documents by user and we do not split retrieval by team. Jira is out of scope.
 
@@ -39,7 +39,7 @@ We considered a code check of the GitLab project visibility. We did not build it
 - Correctness of the corpus depends on the service-account rights, which no code checks.
 - We revisit this decision if the owner wants restricted content in the corpus.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

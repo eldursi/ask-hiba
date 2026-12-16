@@ -23,6 +23,7 @@ The table gives each reason, and the Proof column names the code that shows it.
 | TypeScript | **Layering is enforced.** A lint rule blocks AWS SDK imports in `src/core` and `src/modules`. An architecture test blocks the modules from importing implementations (AGENTS.md rule 3). Both checks need the code and the rule in 1 language. | `no-restricted-imports` in `eslint.config.mjs`; `tests/architecture/no-aws-in-core.architecture.test.ts` |
 | TypeScript | **CDK is TypeScript first.** Other languages reach CDK through a translation layer (jsii). The CDK tests synthesize the stacks in the same run as the Lambda tests. | `tests/architecture/` |
 | TypeScript | **Backstage plugins are TypeScript.** Backstage is a TypeScript and React platform. | `frontend/packages/backstage-plugin-rag*` |
+| Python | **The docs builder is Python.** Zensical, which builds this site, is a Python package. | `requirements-docs.txt` |
 
 ### The cost of 2 languages
 
@@ -92,7 +93,7 @@ The toolchain table shows which tool we use for each concern, which version it r
 
 ---
 
-## Backend / infra — runtime dependencies (`package.json` → `dependencies`)
+## Backend and infra: runtime dependencies (`package.json` → `dependencies`)
 
 The runtime dependencies are 14 packages. The 13 AWS SDK packages resolve to 3.1185.0, and `htmlparser2` resolves to 12.0.0.
 The Node Lambdas **bundle** these packages instead of using the runtime's built-in SDK. We do this on purpose, so that the
@@ -115,7 +116,7 @@ functions run the pinned SDK version and not the runtime's. The setting is `bund
 | `@aws-sdk/client-s3vectors` | `^3.1185.0` | 3.1185.0 | `QueryVectors` for hybrid search (`src/implementations/s3vectors/{client,hybrid-retrieval}.ts`); `GetIndex` for the index-mode check of `deploy:review` (`scripts/deploy-production.ts` `indexModeVerdict`). |
 | `htmlparser2` | `^12.0.0` | 12.0.0 | HTML parsing for the draft evaluation set (`eval/draft-evaluation-set.ts`) |
 
-## Backend / infra — dev dependencies
+## Backend and infra: dev dependencies
 
 | Package | Range | Resolved | Why it's here |
 |---|---|---|---|
@@ -143,7 +144,7 @@ dev-deps `typescript ^6.0.3` (→ 6.0.3), `vitest ^5.1.2` (→ 5.1.2), `eslint ^
 
 ### Backstage frontend plugin (`frontend/packages/backstage-plugin-rag`)
 `@internal/plugin-rag` is the chat widget. It holds the API client, the contract types for `/query` and `/feedback`, and the `<RagChat>` component in its `src/chat/` folder.
-It calls the backend plugin, not the RAG API.
+It calls the backend plugin, not the HIBA API.
 
 | Package | Range | Resolved | Why |
 |---|---|---|---|
@@ -158,7 +159,7 @@ It calls the backend plugin, not the RAG API.
 
 ### Backstage backend plugin (`frontend/packages/backstage-plugin-rag-backend`)
 `@internal/plugin-rag-backend` serves `POST /query` and `POST /feedback` behind Backstage sign-in. It
-forwards to the RAG API with a hashed `x-rag-user` and, when configured, the shared secret.
+forwards to the HIBA API with a hashed `x-rag-user` and, when configured, the shared secret.
 The header logic is in `frontend/packages/backstage-plugin-rag-backend/src/router.ts`.
 
 | Package | Range | Why |
@@ -169,7 +170,7 @@ The header logic is in `frontend/packages/backstage-plugin-rag-backend/src/route
 
 ---
 
-## Python — docs toolchain (`requirements-docs.txt`)
+## Python: docs toolchain (`requirements-docs.txt`)
 
 | Package | Pin | Why |
 |---|---|---|
@@ -194,7 +195,7 @@ We copy 2 third-party assets into the repo, because the docs must render offline
 
 ## Risk notes
 
-These notes are the reviewer's judgement (INFERRED). High means a change can lose data or break production. Medium means a version mismatch can break a build. Low means upkeep only.
+We rate each risk. High means a change can lose data or break production. Medium means a version mismatch can break a build. Low means upkeep only.
 
 ### 1. S3 Vectors is L1-only (High)
 
@@ -210,7 +211,7 @@ Where it lives: `infra/constructs/s3-vectors-kb-construct.ts` (`CfnVectorBucket`
 The plugin uses the legacy v4 line of Material-UI (`@material-ui/core 4.12.4` and `@material-ui/icons 4.11.3`), because the targeted Backstage version forces this choice.
 That part of the frontend uses an unmaintained UI toolkit.
 
-Mitigation: review row FE-10 (replace after FE-4).
+Mitigation: replace Material-UI v4 when the Backstage host moves to its new UI library.
 
 ### 3. Node 24 for build and run (Low)
 
@@ -252,4 +253,6 @@ The `AnswerView` component renders the model's answer with `react-markdown` (`10
 `frontend/**/src` has no `rehype-raw`, no `dangerouslySetInnerHTML` and no `skipHtml` override.
 Adding `rehype-raw` would turn a malicious corpus document into script in a colleague's browser: a stored XSS from a 1-line dependency change.
 
-Mitigation: review notes. No test covers this.
+No test covers this. A reviewer must reject `rehype-raw`, `dangerouslySetInnerHTML` and `skipHtml={false}` in the chat code.
+
+All pages: [docs home](../index.md).

@@ -15,7 +15,7 @@ Rules: see the root AGENTS.md.
   always created; D-270).
 - `constructs/mcp-gateway-construct.ts` - the dev-only test MCP gateway (AgentCore Gateway in front of `POST /query`),
   created only with context `mcpGateway=true`; a production build throws (D-207).
-- `constructs/` - one construct per concern. `lambdas/` - the Budget watcher, the opt-in scheduled answer-quality run
+- `constructs/` - 1 construct per concern. `lambdas/` - the Budget watcher, the opt-in scheduled answer-quality run
   (`eval-runner`, context `evalSchedule`). Every KB is native CloudFormation (rule 12). The Bedrock custom
   resources: `InvocationLoggingConstruct` (context `invocationLogging=on`), because CloudFormation has no type for
   that setting, and `GroundingGuardrail` (`constructs/query-guardrails.ts`, D-291), because CloudFormation cannot set
@@ -36,7 +36,7 @@ Rules: see the root AGENTS.md.
   - `deploy-dev.sh` - dev pre-deploy checks, diff and deploy (the only laptop deploy path).
   - `deploy-production.ts` - `validate`, `review`, `deploy` (deploy runs in GitLab CI only).
   - `grounding-guardrail-check.ts` - the read-back of the published grounding guardrail that `deploy-production.ts` runs.
-  - `quick-check.mjs` - 7-check quick check of a deployed API (`pnpm run quick-check`).
+  - `quick-check.mjs` - the quick check of a deployed API: 4 cases, 7 checks (`pnpm run quick-check`).
   - `try-it.sh` - 8-stage manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`README-try-it.md`).
   - `lint-mermaid.mjs` - Mermaid lint in `pnpm run check`. `vendor-fonts.mjs` - downloads the docs fonts.
   - `block-non-dev-deploy.sh` - Claude Code hook that blocks deploy commands other than `deploy-dev.sh`.
@@ -46,7 +46,7 @@ Rules: see the root AGENTS.md.
 - Synth: `pnpm run synth` (repo root) runs `app.ts`. Tests call `buildApp(context)`.
 - Dev deploy (repo root): `./scripts/deploy-dev.sh` (preview), `--checks`, `--deploy`.
 - Production: `pnpm run deploy:validate`, `deploy:review`, `deploy:production` (see `../DEPLOYER.md` and
-  `../deployment/README.md`). The GitLab CI jobs and their gates: `../docs/ci-pipeline.md`. The pipeline file `.gitlab-ci.yml` exists but has not run, because the remote of this repository is GitHub.
+  `../deployment/README.md`). The GitLab CI jobs and their checks: `../docs/ci-pipeline.md`. The pipeline file `.gitlab-ci.yml` exists but has not run, because the remote of this repository is GitHub.
 
 ## Links between stacks
 - Ingestion to retrieval: `RetrievalStackProps` takes SystemStateTable (CDK id `FreshnessTable`, ADR-0024) and the sources, the ops topic,
@@ -85,8 +85,7 @@ Rules: see the root AGENTS.md.
 - There is 1 answer path, Converse, with hybrid retrieval (D-235). The query role holds no `bedrock:Retrieve`.
 - `scripts/deploy-production.ts` review refuses a production vector index that is not `ENHANCED` (`indexModeVerdict`);
   a first deploy only warns, because a new vector bucket defaults to `ENHANCED`.
-- Ownership expiry is fixed, never renewed: `IMPORT_LOCK` (import timeout 12 h + 30 min queue handoff = 45,000 s) and
-  `INDEX_LOCK` (24 h, 86,400 s from the IndexSource start) in `constructs/sync-timing.ts` (ADR-0022, D-265).
+- Ownership expiry is fixed, never renewed: `IMPORT_LOCK` and `INDEX_LOCK` in `constructs/sync-timing.ts` hold the values (ADR-0022, D-265).
   The Lambdas read them as `IMPORT_OWNERSHIP_SECONDS` and `INDEX_OWNERSHIP_SECONDS`.
 - Every sync timeout, retrier, ownership number, the schedule hours and the freshness window live in `SYNC_TIMING` and its
   neighbours in `constructs/sync-timing.ts`. `constructs/sync-steps.ts` holds the shared parts (`notify`, the index

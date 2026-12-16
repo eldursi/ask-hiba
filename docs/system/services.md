@@ -8,9 +8,7 @@ The regional stacks deploy to **`eu-west-1`** (AGENTS.md rule 1). EU inference p
 calls to other EU Regions, and the optional reranker runs in `eu-central-1`. CloudFront and AWS Budgets are
 global services that the regional stacks use.
 
-> **Current-state boundary.** This inventory is read from the current CDK/runtime source. It does
-> not prove that any named resource exists in an AWS account. What runs in dev now is in
-> [Where it runs](system-map.md#status-and-where-it-runs).
+This page lists what the CDK code declares, not what exists in an AWS account. The [system map](system-map.md#status-and-where-it-runs) says what runs in dev.
 
 ## Stacks
 
@@ -51,7 +49,7 @@ A guardrail is a Bedrock filter that checks text. We use 2 of them, and each doe
 
 The grounding guardrail checks the finished answer against the retrieved sources. It has 1 contextual grounding filter that blocks an answer when its grounding score falls below a threshold of 0.6 in production (the code default is 0.7, and a setting overrides it). It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it. The system uses this guardrail only after the answer, through `ApplyGuardrail`, and runs 1 grounding check per answer. No retrieval call attaches it in the same call.
 
-The input-output guardrail checks the question and masks personal data in the answer. On the question, it checks for prompt attacks at HIGH strength and for 5 kinds of harmful content with the action BLOCK. Sexual and hate content use HIGH, and violence, insults and misconduct use MEDIUM. On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames. It has no grounding filter. The answer generation step sends it in each answer `Converse` call, with only the question as guard content.
+The input-output guardrail checks the question and masks personal data in the answer. On the question, it checks for prompt attacks at HIGH strength and for 5 kinds of harmful content with the action BLOCK. Sexual and hate content use HIGH, and violence, insults and misconduct use MEDIUM. On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. It has no grounding filter. The answer generation step sends it in each answer `Converse` call, with only the question as guard content.
 
 A setting chooses the tier of the input-output guardrail: `classic` (the default) or `standard`. The `standard` tier adds the EU guardrail profile to it. The grounding guardrail always uses that profile, so the query role always has `bedrock:ApplyGuardrail` on it in each EU destination Region. Each version description names the tier and a fingerprint of its policy, so a policy change cuts a new version.
 
@@ -139,7 +137,7 @@ The query Lambda sits behind 1 `RestApi` with 2 routes, `POST /query` and `POST 
 
 CORS is off by default. When `allowedOrigins` contains exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, and the Lambda independently enforces the same origin list. The OPTIONS route allows the header that carries the session id for follow-up questions, and wildcard origins are rejected.
 
-In the default mode `none`, the API has no access control. This is an owner-accepted risk. There is no resource policy, no IP allowlist, no Cognito, no authorizer and no WAF, and every method uses `AuthorizationType.NONE`. Backstage is the intended route, not an enforced boundary. The optional `apiProtection` mode `secret-header` adds a check in the Lambda, not in API Gateway. A request without the right shared-secret header gets 403 `request/forbidden`.
+In the default mode `none`, every method uses `AuthorizationType.NONE`, and the API has no resource policy, authorizer or WAF. The mode `secret-header` adds a check in the Lambda, not in API Gateway. The [architecture reference](architecture.md#api-protection-modes) explains both modes and the accepted risk.
 
 | Item | Value |
 |---|---|
@@ -188,11 +186,10 @@ These alarms fire on the first event:
   `cost/over-cap`, `retrieval/permanent` and `grounding/backend-unavailable`, Sum >= 1 in 5 min.
 - `CostControlBudgetWatcherUnrecognisedAlarm` (`infra/constructs/cost-control-construct.ts`): the Budget watcher got a
   delivery it cannot read as a Budgets message (`RAG_BUDGET_WATCHER_UNRECOGNISED`).
-
 - Each importer has alarms on log events (`addLogEventAlarms` in `infra/constructs/import-lambda.ts`, through `logEventAlarm` in
-`ops-alarm.ts`). One covers an excluded document (`RAG_INGEST_HELD_BACK`) and one covers an unreadable project or space
-(`RAG_INGEST_PROJECT_STALE`). From `addImportLambda`, `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` watch the `Duration` Maximum at 840 s, which is above the worker stop point at
-780 s and below the 900 s timeout.
+  `ops-alarm.ts`). One covers an excluded document (`RAG_INGEST_HELD_BACK`) and one covers an unreadable project or space
+  (`RAG_INGEST_PROJECT_STALE`). From `addImportLambda`, `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` watch the `Duration` Maximum at 840 s, which is above the worker stop point at
+  780 s and below the 900 s timeout.
 
 ### 11. Amazon SNS
 
@@ -244,7 +241,7 @@ IndexSource runs once per index request, started by the consumer Lambda. The mac
 
 A redrive resets the machine timeout. A managed policy therefore denies `states:RedriveExecution` on both machines' executions and on the Map children, and the deployer attaches it to the Owner's roles.
 
-We added 1 IAM policy resource that goes beyond "no new infrastructure": it allows `states:DescribeExecution` only on the 2 machines' executions, for the acceptance Lambda. The owner accepted this deviation. It runs in dev on the source mock, and its live acceptance checks passed in dev ([where it runs](system-map.md#status-and-where-it-runs)).
+The acceptance Lambda has 1 extra IAM policy. It allows `states:DescribeExecution` only on the executions of the 2 machines, so the Lambda can check whether a lock holder ended. The [system map](system-map.md#status-and-where-it-runs) says what runs in dev.
 
 | Item | Names and files |
 |---|---|
@@ -268,7 +265,7 @@ Secrets Manager holds the source tokens and, in one access mode, the shared API 
 
 ### 16. AWS Budgets
 
-Two budgets watch the monthly and the daily cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the money backstop: when actual spend passes 100 % of its limit, the notification goes to the budget SNS topic, then to the Budget watcher Lambda, which writes the Spend stop item in DynamoDB. The default limit is **84 USD**. The actual spend above 50 % and 80 % and the forecasted spend above 100 % go to OpsAlerts.
+Two budgets watch the monthly and the daily cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the last cost limit: when actual spend passes 100 % of its limit, the notification goes to the budget SNS topic, then to the Budget watcher Lambda, which writes the Spend stop item in DynamoDB. The default limit is **84 USD**. The actual spend above 50 % and 80 % and the forecasted spend above 100 % go to OpsAlerts.
 
 The daily budget has a default limit of **20 USD**. When actual spend passes 100 % of it, the alert goes to OpsAlerts only. It alerts and never sets the Spend stop.
 
@@ -276,17 +273,11 @@ For Cost Anomaly Detection, the monitor watches AWS services, or the project tag
 
 Both budgets are scoped to this project, not to the account. They carry a cost filter on the tag `project=rag-system`, and the stamp that applies the tag covers every resource in every stack. The filter is fixed in code, and no context key turns it off. Without it, the budget would tie the Spend stop to every other project in the account. Two architecture tests assert the filter: one on both budgets, and one on the 2 stacks.
 
-> **The filter depends on a manual Billing-console step, and it fails *silently*.** You must
-> **activate `project` as a cost-allocation tag** (**Billing → Cost allocation tags → User-defined**). Until you
-> do, the filter matches **no spend at all**. As a result the budget never reaches 100 %, the Budget
-> watcher never fires, and the money backstop is **inert rather than wrong-but-loud**. Activation
-> applies only to usage recorded *after* you switch it on. It does not backfill. It can take up
-> to **48 h** to take effect (24 h to appear, then 24 h to activate). Verify with a tag-scoped Cost Explorer query before relying on the
-> Budget watcher.
+The filter needs the `project` cost-allocation tag to be active in the Billing console (Billing, Cost allocation tags, User-defined). Until then the filter matches no spend, the budget never reaches 100 % and the Budget watcher never sets the Spend stop. Activation applies only to usage recorded after it, and does not backfill. A new tag key can take up to 24 hours to appear on the Cost allocation tags page, and Cost Explorer shows the activation after up to 24 more hours. A standalone account activates the tag itself. In an AWS Organizations account, only the management account can; a member account cannot. Check with a tag-scoped Cost Explorer query before you rely on the Budget watcher.
 
 | Item | Names and files |
 |---|---|
-| Monthly budget | `CostControl/MonthlyBudget` (`CfnBudget`), `budgetType: COST`, `timeUnit: MONTHLY`, context `monthlyBudgetUsd`, `DEFAULT_MONTHLY_BUDGET_USD`; production value in `DEPLOYER.md`, "The file, filled" |
+| Monthly budget | `CostControl/MonthlyBudget` (`CfnBudget`), `budgetType: COST`, `timeUnit: MONTHLY`, context `monthlyBudgetUsd`, `DEFAULT_MONTHLY_BUDGET_USD`; production value in [deployer guide](../deployer-guide.md), "The file, filled" |
 | Daily budget | `CostControl/DailyBudget`, `timeUnit: DAILY`, context `dailyBudgetUsd` |
 | Anomaly detection | `CostControl/AnomalyMonitor` (`CfnAnomalyMonitor`), context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`CfnAnomalySubscription`, `IMMEDIATE`) |
 | Notification | `ACTUAL > 100 %` |
@@ -295,7 +286,7 @@ Both budgets are scoped to this project, not to the account. They carry a cost f
 | Tests | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
 | Source and procedure | `infra/constructs/cost-control-construct.ts`; [ADR-0018](../adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md); `docs/deploy-dev-from-a-laptop.md` Step 14 |
 
-### 17. Amazon CloudFront + AWS Certificate-free default domain
+### 17. Amazon CloudFront
 
 CloudFront serves the docs site, and only `RagDocsStack` uses it. The distribution reads the private bucket through origin access control (OAC), with no public bucket and no OAI. Viewers are redirected to HTTPS, and the default root object is `index.html`. Each deploy uploads the site and invalidates `/*`, and the distribution domain is a stack output.
 
@@ -369,7 +360,7 @@ The system uses 3 model roles: an embedding model, an optional reranker and a ge
 | *(context `rerankerModelArn`, no default)* | **Reranker**, only when set. A foundation-model ARN in eu-central-1 | `src/implementations/bedrock/converse-generation.ts`, `infra/model-region-check.ts` |
 | `eu.anthropic.claude-haiku-4-5-20251001-v1:0` | **Generation.** The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it (AGENTS.md rule 2). The deploy helper passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system` ([D-107](../decision-log.md#d-107)). It runs `Converse`, the Non-answer check and the rewrite | `scripts/deploy-dev.sh` |
 
-No reranking model is used unless `rerankerModelArn` is set. The accuracy levers in code are hybrid search, the `deprecated` metadata filter and `numberOfResults`. Hybrid search is the only retriever (D-235).
+No reranking model is used unless `rerankerModelArn` is set. The settings that change accuracy are hybrid search, the `deprecated` metadata filter and `numberOfResults`. Hybrid search is the only retriever (D-235).
 
 > Strings such as `arn:aws:bedrock:eu-west-1::inference-profile/eu.anthropic.claude-haiku`,
 > `eu.test`, `eu.x` and `eu.test-model` appear in `src/implementations/bedrock/*.test.ts`. These are **test
@@ -383,9 +374,9 @@ The system talks to 2 source systems, to Backstage as the host of the chat, and 
 
 | Integration | Purpose | Credentials |
 |---|---|---|
-| **GitLab** (gitlab.com or self-managed via `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`, SHA-gated idempotent writes. When a document leaves the source, the importer deletes its object and its metadata file. Client on the built-in `fetch` (`ingestion/sources/gitlab-client.ts`) | Group or project access token (bot user), scope `read_api` (`read_repository` cannot call `/projects` or `/repository/tree`), in the Secrets Manager secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN` |
+| **GitLab** (gitlab.com or self-managed via `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`, writes only changed content (SHA check). When a document leaves the source, the importer deletes its object and its metadata file. Client on the built-in `fetch` (`ingestion/sources/gitlab-client.ts`) | Group or project access token (bot user), scope `read_api` (`read_repository` cannot call `/projects` or `/repository/tree`), in the Secrets Manager secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN` |
 | **Atlassian Confluence Cloud** | Twice-daily import of allowlisted spaces: pages as rendered HTML → `confluence/` (indexed) | Basic auth JSON `{"email","token"}` in the Secrets Manager secret `ConfluenceToken`; the Lambda reads `CONFLUENCE_SECRET_ARN` |
-| **Backstage** | Hosts 2 plugins. `@internal/plugin-rag` (frontend): the "HIBA" widget. `@internal/plugin-rag-backend` (backend): needs a Backstage sign-in, then forwards to the RAG API with a hashed `x-rag-user` and, for a follow-up, `x-rag-session-id`. The API does not enforce this route | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000), `rag.sharedSecret` (optional, a Backstage secret; sent as `x-rag-shared-secret` for the API's secret-header mode). See the plugin README |
+| **Backstage** | Hosts 2 plugins. `@internal/plugin-rag` (frontend): the "HIBA" widget. `@internal/plugin-rag-backend` (backend): needs a Backstage sign-in, then forwards to the HIBA API with a hashed `x-rag-user` and, for a follow-up, `x-rag-session-id`. The API does not enforce this route | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000), `rag.sharedSecret` (optional, a Backstage secret; sent as `x-rag-shared-secret` for the API's secret-header mode). See the plugin README |
 | **Google Fonts** (build time only) | `scripts/vendor-fonts.mjs` fetches the css2 stylesheet and the woff2 files once and vendors them into `docs/stylesheets/fonts/`. The published site makes **no** runtime request to Google | none |
 
 ---
@@ -423,7 +414,7 @@ This section lists names only. We reproduce no values, tokens, ARNs or account i
 (ADR-0007, noted in `infra/lambdas/budget-watcher/index.ts`). CDK bootstrap creates its own
 version parameter, which is infrastructure, not app config.
 
-**CDK context keys** (`--context k=v`, re-supplied on every deploy; parsed in `infra/config.ts`)
+**CDK context keys** (`--context k=v`, re-supplied on every deploy)
 `env`, `modelArn`, `nonAnswerCheckModelArn`, `dailyCap`, `groundingThreshold`, `gitlabProjects`,
 `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `numberOfResults`, `suppressDeprecated`,
 `generationMaxTokens`, `generationTemperature`,
@@ -495,7 +486,7 @@ no tag can partition them.
 | **IAM** | One account, one set of principals | An over-broad deploy role in either project can reach the other's resources |
 
 Separate AWS accounts are the only real fix for these. We scope the tag filter deliberately to the
-**money backstop** only.
+monthly budget only.
 
 ---
 
@@ -506,6 +497,8 @@ The system has **no OpenSearch Serverless**, **no Aurora/pgvector**, **no
 Pinecone/Neptune/RDS vector database** and **no reranking model by default** (the answer
 path calls Bedrock Rerank only when `rerankerModelArn` is set). It has **no Cognito or SSO on `/query`** and no IP
 allowlist (ADR-0019). It has **no WAF** and **no KMS CMK by default**
-(S3-managed encryption; a CMK for the audit log is planned). The opt-in invocation logging
+(S3-managed encryption). The opt-in invocation logging
 (context `invocationLogging=on`) creates 1 KMS key for its log group. **No
 VPC/PrivateLink**.
+
+All pages: [docs home](../index.md).

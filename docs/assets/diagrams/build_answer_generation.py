@@ -11,7 +11,7 @@ from poster import GREEN, MUTED, Poster
 W, H = 1900, 1150
 p = Poster(W, H)
 p.header("Answer Generation: One Question to One Grounded Answer",
-         "Backstage plugin, API Gateway, 1 query Lambda run: fixed steps, 1 search, 1 answer gate",
+         "Backstage plugin, API Gateway, 1 query Lambda run: fixed steps, 1 search, 1 answer check",
          "Steps in router order (src/modules/router/router.ts). No Knowledge Base call on the question path (D-235).",
          execution_key=False)
 
@@ -36,7 +36,7 @@ p.arrow([(156, 300), (180, 300), (180, 267), (203, 267)], "control", "POST /quer
 p.arrow([(227, 289), (227, 396)], "control")
 p.arrow([(227, 518), (227, 548)], "control")
 p.pill(205, 690, 272, "No agent loop (D-142)")
-p.text(212, 750, ["1 question: 1 search and 1 answer,", "then 1 grounding gate. No retry loop."], size=12, color=MUTED, gap=15)
+p.text(212, 750, ["1 question: 1 search and 1 answer,", "then 1 grounding check. No retry loop."], size=12, color=MUTED, gap=15)
 p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control", "1 run per question", at=(370, 650))
 
 # The router steps.
@@ -48,7 +48,7 @@ A = [(245, 62, ["1  API entry checks", "secret-header mode: x-rag-shared-secret;
 B = [(245, 108, ["5  Generate (ConverseGeneration)", "follow-up: Converse rewrites the question",
                  "InvokeModel: the question embedding", "S3 Vectors QueryVectors: hybrid, top k 12",
                  "optional Rerank in eu-central-1", "Converse with the input-output guardrail"]),
-     (367, 78, ["6  Answer policy: AnswerPolicy.finalise", "the 1 grounding gate: ApplyGuardrail on",
+     (367, 78, ["6  Answer policy: AnswerPolicy.finalise", "the 1 grounding check: ApplyGuardrail on",
                 "source, query and answer; optional", "Non-answer check (Converse)"]),
      (459, 47, ["7  Record the turn", "ConversationTable: put the turn"]),
      (520, 62, ["8  Audit record", "CloudWatch Logs /rag/audit-retrieval,", "30 days; a failed write returns 502"])]
@@ -94,7 +94,7 @@ NOTES = (240, ["Models are configuration:", "context modelArn,", "nonAnswerCheck
         (452, ["Grounding needs all 3 inputs:", "source, query and answer."])
 for y, lines in NOTES:
     p.text(1590, y + 14, lines, size=12, color=MUTED, gap=15)
-p.pill(1580, 540, 280, "1 answer gate: finalise")
+p.pill(1580, 540, 280, "1 answer check: finalise")
 
 p.icon("AmazonDynamoDB", 1264, 622, 40)
 p.text(1314, 648, "Amazon DynamoDB tables", size=15, weight="bold")
@@ -122,4 +122,4 @@ p.arrow([(1050, 582), (1050, 590)], "control")
 
 p.save("answer-generation", "Answer generation on AWS: the Backstage plugin calls API Gateway; 1 query Lambda run checks "
        "freshness, the cost guard, and the conversation, then searches S3 Vectors, calls Converse "
-       "with a guardrail, passes the 1 grounding gate and writes the audit record")
+       "with a guardrail, passes the 1 grounding check and writes the audit record")

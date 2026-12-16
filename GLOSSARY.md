@@ -2,7 +2,7 @@
 
 **HIBA** (Home of Intelligent Business Answers) answers employees' Questions from the GitLab and Confluence pages configured for import. It finds the relevant passages first and then writes an Answer from them (retrieval-augmented generation, RAG).
 
-This page fixes what each word means, and nothing else. How each term is built: [`docs/domain-model.md`][domain-model]. Why: the [decision log][decision-log] and [`docs/adr/`][adr-folder].
+This page fixes what each word means, and nothing else. How each term is built: the [domain model][domain-model]. Why: the [decision log][decision-log], which lists every ADR.
 
 ## Language
 
@@ -78,15 +78,14 @@ The rule that a GitLab project or Confluence space may enter the Corpus only if 
 
 **Sync**:
 1 refresh of the Corpus: an Import, then an Ingestion job (the index run). A Sync touches only documents that are new, changed or removed.
-_Avoid_: incremental sync, sync run, refresh (exception: the chat's reader-facing freshness lines say "refreshed", D-243)
+_Avoid_: incremental sync, sync run, refresh (exception: the chat's reader-facing freshness lines say "refreshed")
 
 **Import**:
 The step that copies changed documents from a Source into the Corpus bucket.
 _Avoid_: export, scope export
 
 **Index request**:
-The SQS message a usable import sends last, after all its writes (`indexRequest` in the sync contract). It
-starts the Ingestion job of that Source (ADR-0022). Any Source sends the same versioned message.
+The SQS message that a usable import sends last, after all its writes. It starts the Ingestion job of that Source.
 _Avoid_: ingestion request, manifest, completion record, trigger
 
 **Ingestion job**:
@@ -94,7 +93,7 @@ The step where the Knowledge Base reads the Corpus bucket and updates the index.
 _Avoid_: indexing run, ingest
 
 **Sync machine**:
-1 of the 2 workflows that run a Sync: ImportSource runs the Import of 1 Source, IndexSource runs 1 Ingestion job per Index request. The CDK construct ids are `ImportSource` and `IndexSource` (D-266), so the AWS console and alarm names use the same words.
+1 of the 2 workflows that run a Sync: the import workflow (ImportSource) runs the Import of 1 Source, and the index workflow (IndexSource) runs 1 Ingestion job per Index request. The AWS console and the alarm names use the words ImportSource and IndexSource.
 _Avoid_: sync workflow, pipeline
 
 **Sync State**:
@@ -102,7 +101,7 @@ The record of what 1 Source looked like at its last Import, so the next Import a
 _Avoid_: manifest, catalogue, database
 
 **State file**:
-The 1 JSON file per project or space in the Corpus bucket (`ingestion-state/<source>/<project or space>.json`). It holds the cursor, the Version identity, SHA-256 and ETag of each stored object, the held-back and failure records, a paused listing, the Owner mark and the keys of the batch that is writing now. It holds paths, ids and hashes, never document text. The next importer call resumes from it. In the code a project or space is a "scope".
+The 1 JSON file per project or space in the Corpus bucket. It holds the cursor, the Version identity, SHA-256 and ETag of each stored object, the held-back and failure records, a paused listing, the Owner mark and the keys of the batch that is writing now. It holds paths, ids and hashes, never document text. The next importer call resumes from it. In the code a project or space is a "scope".
 _Avoid_: checkpoint, claim, manifest
 
 **Owner mark**:
@@ -115,7 +114,7 @@ _Avoid_: etag (the ETag is the S3 object's own value), revision number
 
 **Removal marker**:
 The name for the deletion of a document's S3 object and metadata file by the scope run, when the Source no longer lists the document. No marker object exists. Old indexed passages can still appear in answers until a Knowledge Base ingestion job of that source ends `COMPLETE`.
-For urgent removal, use the withdrawal procedure in `docs/RUNBOOK.md`.
+For urgent removal, use the [withdrawal procedure][runbook-withdrawn].
 _Avoid_: tombstone, soft delete, deletion flag
 
 **Held-back document**:
@@ -131,7 +130,7 @@ The time when the system last captured 1 Source completely and indexed it with n
 _Avoid_: source watermark, watermark, last sync time, last run timestamp
 
 **Source lock**:
-A sign that 1 run puts on 1 Source, so that no other run works on that Source at the same time. It has a fixed expiry. The next schedule takes over only after the holder run ended and the recovery is safe (ADR-0022).
+A record in the system state table that names the 1 run that may work on 1 Source, so that no other run works on that Source at the same time. It has a fixed expiry. The next schedule takes over only after the holder run ended and the recovery is safe.
 _Avoid_: lease, hold, mutex, single-flight
 
 **Skip**:
@@ -139,7 +138,7 @@ A run leaves 1 Source alone because another run has its Source lock, or because 
 _Avoid_: conflict, locked failure
 
 **Run**:
-1 start of 1 Sync machine: an ImportSource run (1 Source) or an IndexSource run.
+1 start of 1 Sync machine: an import workflow run (1 Source) or an index workflow run.
 _Avoid_: execution (except in AWS Step Functions text), sync run, job (an Ingestion job is a Knowledge Base step)
 
 **Index age**:
@@ -195,7 +194,7 @@ _Avoid_: exact index, exact match, related link (retired terms, ADR-0024)
 ### Answering
 
 **Question**:
-What a user asks the system, with optional filters.
+What a User asks the system: the text and, for a follow-up, the session id of the Conversation.
 _Avoid_: query (except in technical names such as `POST /query`), request (for the Question; an HTTP request is fine), prompt (for the Question; the model prompt is fine), tier, lane, route (for the path a Question takes; an API route is fine)
 
 **Answer**:
@@ -218,7 +217,7 @@ The check after Grounding that the reply really answers the Question. A reply su
 _Avoid_: answerability judge, answerability check, judge
 
 **Refusal**:
-The reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A judged non-answer shows the model's own reply instead, still counted as refused (D-294). A guardrail block shows "I can't help with this request."
+The reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A judged non-answer shows the model's own reply instead, still counted as refused. A guardrail block shows "I can't help with this request."
 _Avoid_: fallback, error, no-answer
 
 **Agentic loop**:
@@ -280,7 +279,7 @@ The most Questions that the whole organisation can ask in 1 day. Each Question t
 _Avoid_: reservation, quota, query budget, credit
 
 **Quick check**:
-A few real Questions asked by hand after a deploy, to see that answers and cost look right. It does not replace an Evaluation.
+A short script that a person runs after a deploy. It asks a few real Questions to see that answers and refusals look right. It does not replace an Evaluation.
 _Avoid_: smoke test, sanity check
 
 **Evaluation set**:
@@ -288,17 +287,17 @@ Questions from the real Corpus with known good Answers.
 _Avoid_: golden set, test cases
 
 **Evaluation**:
-A run of the Evaluation set against the system, with each Answer scored. It measures quality. CI runs no live Evaluation. The `eval-gate` CI job always checks that the scorer fails on a below-pass-mark fixture. When `EVAL_OBSERVATIONS` supplies real scores, a score below a pass mark fails the job, and that blocks the deployment review.
+A run of the Evaluation set against the system, with each Answer scored. It measures quality.
 _Avoid_: eval harness, eval (bare), launch gate, Gate 2, general-use gate
 
 **Pass mark**:
-The lowest score that 1 category of the Evaluation set should reach.
+The lowest score that 1 category of the Evaluation set must reach.
 _Avoid_: bar, threshold, gate
 
 **Eval judge**:
 A model that scores an Answer during an Evaluation.
 _Avoid_: judge (bare), grader
 
-[adr-folder]: docs/adr/
+[runbook-withdrawn]: docs/RUNBOOK.md#withdrawn-content
 [decision-log]: docs/decision-log.md
 [domain-model]: docs/domain-model.md

@@ -1,8 +1,8 @@
-# Code tour: one question through the code
+# Code tour: 1 question through the code
 
-This page follows 1 question from the employee's browser to the audit record. Each step explains what happens in plain words, and then lists the file and the symbol (a function, class or constant name) that does the work. We name symbols and not line numbers, because a symbol stays correct after a refactor and a line number does not ([architecture.md](architecture.md) explains this rule). If a symbol is not found, the code moved. Search for it and trust the code.
+This page follows 1 question from the employee's browser to the audit record. Each step explains what happens in plain words, and then lists the file and the symbol (a function, class or constant name) that does the work. We name symbols and not line numbers, because a symbol stays correct after a refactor and a line number does not (the [architecture reference](architecture.md) explains this rule). If a symbol is not found, the code moved. Search for it and trust the code.
 
-The sync is not on this path. For it, read [The ingestion path, end to end](architecture.md#the-ingestion-path-end-to-end), or follow 1 sample page through the sync in the [worked example](#worked-example-from-a-sample-document-to-a-cited-answer) below. For the languages the code uses, why we chose them and every dependency, read [dependencies.md](dependencies.md). The full list of interfaces and the words for them is in [architecture.md](architecture.md), section 2 and section 7.
+The sync is not on this path; the [worked example](#worked-example-from-a-sample-document-to-a-cited-answer) below follows 1 sample page through it.
 
 Words used below:
 
@@ -74,7 +74,7 @@ The cost guard makes 1 strongly consistent read to check the Spend stop, and the
 
 **Code:** `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer`
 
-**Names:** the Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap` (values: `DEPLOYER.md`, "The file, filled").
+**Names:** the Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap` (values: [deployer guide](../deployer-guide.md), "The file, filled").
 
 **If it stops:** Over the daily cap, or Spend stop set: 429.
 
@@ -96,7 +96,7 @@ The answer policy resolves the citations, runs the 1 grounding check, and then r
 
 **Names:** the class is `AnswerPolicy`.
 
-**If it stops:** No support: 200 with `refused: true`, a graceful refusal.
+**If it stops:** No support: 200 with `refused: true`, a Refusal.
 
 ### 10. Audit
 
@@ -209,7 +209,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 ### The response: 1 answer and 1 Refusal
 
-The 2 bodies below are illustrative output, not a recorded answer. They show the real field names of the response. The `snippet` is the full passage text, shortened here. A response also carries `sessionId` when the engine keeps sessions.
+The 2 bodies below are illustrative output, not a recorded answer. They show the real field names of the response. The `snippet` is the full passage text, shortened here. Every answer and Refusal also carries `sessionId`, which the chat sends back for a follow-up.
 
 Illustrative output, not a recorded answer, for "what service serves /api/payments?":
 
@@ -217,6 +217,7 @@ Illustrative output, not a recorded answer, for "what service serves /api/paymen
 {
   "latencyMs": 4200,
   "traceId": "<API Gateway request id>",
+  "sessionId": "<session id>",
   "answer": "The checkout-api service serves the public route /api/payments, behind the API gateway. [1]",
   "citations": [
     {
@@ -227,7 +228,7 @@ Illustrative output, not a recorded answer, for "what service serves /api/paymen
     }
   ],
   "refused": false,
-  "contextUsagePercent": 100,
+  "contextUsagePercent": 8,
   "index": { "updatedAt": "<last complete sync, ISO 8601>", "stale": false, "partial": false }
 }
 ```
@@ -240,6 +241,7 @@ Illustrative output, not a recorded answer, for "what was Meridian's Q3 revenue 
 {
   "latencyMs": 3100,
   "traceId": "<API Gateway request id>",
+  "sessionId": "<session id>",
   "answer": "I couldn't find an answer to this in the docs.",
   "citations": [],
   "refused": true,
@@ -258,7 +260,7 @@ This section describes 3 extension points: 1 interface, 1 settings file and 1 fi
 
 ### AnswerGeneration: how an answer is generated
 
-The interface has 1 method. It takes the question and the history, and it returns a Draft with the text, the Evidence and the retrieved sources. It has 2 implementations. The production one retrieves the passages, runs an optional Rerank in eu-central-1, and then calls `Converse`. It turns the `[n]` markers outside code into citations, and an unknown marker gives an empty Draft, so the answer policy refuses. The retrieval step is a function, and the hybrid retriever is the only one. The other implementation is a fake that serves as the test double. The implementation and the fake pass 1 shared test.
+The interface has 1 method. It takes the question and the history, and it returns a Draft with the text, the Evidence and the retrieved sources. It has 1 production implementation and 1 fake for tests. The production one retrieves the passages, runs an optional Rerank in eu-central-1, and then calls `Converse`. It turns the `[n]` markers outside code into citations, and an unknown marker gives an empty Draft, so the answer policy refuses. The retrieval step is a function, and the hybrid retriever is the only one. The fake serves as the test double, and the implementation and the fake pass 1 shared test.
 
 | What | Where it lives |
 |---|---|
@@ -286,7 +288,7 @@ Every setting of the query Lambda has 1 row in 1 file. A row holds the environme
 
 ### The input-output guardrail: a second filter inside the call
 
-A guardrail is a Bedrock filter that checks text. The system has 2 guardrails. The grounding guardrail is called by the answer policy, and it is the only grounding check. The input-output guardrail is sent inside the `Converse` call, and only the question is guard content. It blocks prompt attacks and harmful questions, and it masks 6 types of personal data in the answer. It does not mask names, emails, phones or usernames.
+A guardrail is a Bedrock filter that checks text. The system has 2 guardrails: the grounding guardrail, which the answer policy calls after generation, and the input-output guardrail, which is sent inside the `Converse` call with only the question as guard content. [AWS services used](services.md#2-amazon-bedrock-guardrails) lists the filters and the masked types.
 
 On an input block, generation returns an empty Draft that carries a block flag. The answer policy then refuses with a fixed text, "I can't help with this request.", and not the usual refusal text. An input block records the step `guardrail-intervened/input`. An output intervention records `guardrail-intervened/output`. A cited, masked answer goes on to the grounding check, and the answer policy keeps that step in the audit record, whether it answers or refuses. An output intervention that blocks the answer carries no citation marker, so the answer policy refuses it before grounding.
 
@@ -319,3 +321,7 @@ On an input block, generation returns an empty Draft that carries a block flag. 
 | Change how follow-up questions keep their session | `src/modules/serving/session-binding.ts`; `SESSION_HEADER` and `USER_HEADER` in `contracts/http-headers.ts`, read in `src/implementations/serving/lambda-handler.ts`; `src/modules/conversation/conversation.ts` (the window and what is stored), the rewrite in `src/implementations/bedrock/converse-generation.ts` and `TTL_SECONDS` in `src/implementations/dynamo/dynamo-conversation-store.ts`; the client in `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` | `src/modules/router/router.test.ts`, `src/modules/serving/handler.test.ts`, `src/implementations/serving/lambda-handler.test.ts`, `src/modules/conversation/conversation.test.ts`, `src/implementations/bedrock/converse-generation.test.ts`, `src/implementations/dynamo/dynamo-conversation-store.test.ts` |
 | Change the configured projects or spaces | `gitlabProjects` and `confluenceSpaces` in `deployment/production.json`, then a redeploy; CDK writes them into the importer package (`allowlistJson`, `bundledFiles` in `infra/constructs/import-lambda.ts`) | `tests/export-allowlist-synth.test.ts`, `ingestion/tests/allowlist.test.ts` |
 | Add or rename an alarm | 1 of the 9 alarm files in `infra/constructs/` (AGENTS.md, "Alarms"), plus a row in `docs/RUNBOOK.md` | `tests/architecture/alarm-names.architecture.test.ts` |
+
+## Next
+
+The last Start here page is the [glossary](../glossary.md). Developers then read the [domain model](../domain-model.md). The [docs home](../index.md) has every reading path, and the [architecture reference](architecture.md) and [dependencies](dependencies.md) go deeper on the code and its packages.

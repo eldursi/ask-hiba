@@ -18,7 +18,7 @@ Record finished work in the commit and `docs/decision-log.md`.
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Repo explorer for people** (the flows step by step, every file explained, and a "Code path map" tab with the paths as a rotatable picture with code excerpts, `repo-explorer.html#code-path-map`) → `docs/system/repo-explorer.html`. One script builds the whole page, `node scripts/repo-explorer/build.mjs`, from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, and each code path citation is a file and an anchor string in `code-path-map.json`, so run the script after a code change that moves a cited line. **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (the flows step by step, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, or when a cited line moves, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
 - **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/domain-model.md`).
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →
@@ -56,7 +56,7 @@ Record finished work in the commit and `docs/decision-log.md`.
    from `src/`: a value both sides share (a header name, a table key) lives in `contracts/`.
 4. **Errors are values.** Fallible interfaces return `Result`; errors are discriminated unions in `src/core/errors/errors.ts`.
    The freshness check returns `IndexRead`: a failed status read answers with an unknown index age and records `indexReadError` in the audit log.
-5. **One answer gate.** Every answer path ends in `AnswerPolicy.finalise`, the only grounding check
+5. **1 answer check.** Every answer path ends in `AnswerPolicy.finalise`, the only grounding check
    (D-49). Contextual grounding needs all 3 inputs: source, query, answer. No answer path runs an
    agentic loop: an owner decision on cost and control. It reopens only with evidence and a new ADR (D-142).
 6. **Cost.** The cost cap is org-wide; the budget keeps its `user:project$rag-system` filter, and no per-team
@@ -65,11 +65,11 @@ Record finished work in the commit and `docs/decision-log.md`.
    (default `DEFAULT_DAILY_CAP`, `contracts/query-settings.ts`).
 7. **Corpus.** Index only employee-readable GitLab projects and Confluence spaces configured for import (`gitlabProjects`,
    `confluenceSpaces`); everyone with Backstage access can read what is indexed (D-269). Ingestion writes only changed
-   content (SHA gate) and deletes removed documents. All sources share one scope run,
+   content (SHA check) and deletes removed documents. All sources share one scope run,
    `ingestion/core/scope-run.ts`; a new source is an adapter (D-50). No document-level ACL, no Jira source.
 8. **Access.** The intended route is Backstage via its backend plugin. Context `apiProtection` (`infra/api-protection.ts`)
    has 2 modes:
-   - `none` (default, owner-accepted risk, ADR-0019, re-confirmed 2026-11-27): no authentication. Anyone with the
+   - `none` (default, owner-accepted risk, ADR-0019): no authentication. Anyone with the
      URL can read the corpus, and whoever holds a session id can continue that conversation.
    - `secret-header` (ADR-0020): the API accepts only requests with the shared `x-rag-shared-secret`, and a
      follow-up session is bound to `x-rag-user` (`src/modules/serving/session-binding.ts`, D-122).
@@ -79,10 +79,10 @@ Record finished work in the commit and `docs/decision-log.md`.
    rules and change only with an ADR.
 10. **Fact-check.** Ground each change in command output, an ADR or official docs. Mark an unproven
     claim `[VERIFY]`. An empty grep result is a question: check the pattern and the file set.
-11. **Libraries earn their place.** Add a library or framework when it removes more code than it adds, and ask the
+11. **A library must remove more code than it adds.** Add a library or framework when it removes more code than it adds, and ask the
     owner first (D-151).
 12. **No custom-resource KB.** Declare every Bedrock KB as a native CloudFormation resource (D-109). A future Managed KB
-    uses `AWS::Bedrock::KnowledgeBase` with `Type: MANAGED` (ADR-0011 amendment).
+    uses `AWS::Bedrock::KnowledgeBase` with `Type: MANAGED` (ADR-0028).
 
 ## Cannot change in place (replacement, not configuration)
 - KB chunking settings, and the vector index dimension, metric and `nonFilterableMetadataKeys`:
@@ -122,3 +122,7 @@ Gotchas:
 - `RagDocsStack` needs `--context docsStack=true` (D-51). There is no chat-app stack; the chat runs only inside Backstage.
 - Deploys: a laptop deploys dev only, via `./scripts/deploy-dev.sh` (preview without `--deploy`).
   Production runs only in GitLab CI behind the reviewed diff.
+
+All pages: [docs home][home].
+
+[home]: docs/index.md

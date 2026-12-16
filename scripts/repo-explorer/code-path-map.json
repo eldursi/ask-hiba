@@ -120,7 +120,7 @@
       "layer": "Ingestion",
       "lane": 2,
       "views": ["sync"],
-      "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedule can be disabled.",
+      "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedules stay off until the deployer turns them on after a manual sync.",
       "citations": [
         {"path": "infra/constructs/import-source-construct.ts", "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {", "role": "definition"}
       ]
@@ -218,7 +218,7 @@
       "layer": "Managed",
       "lane": 1,
       "views": ["sync"],
-      "responsibility": "Amazon Bedrock Knowledge Base, declared as a managed vector Knowledge Base with Amazon S3 source prefixes and Amazon S3 Vectors storage.",
+      "responsibility": "Amazon Bedrock Knowledge Base of type `VECTOR`, with 2 Amazon S3 data sources and Amazon S3 Vectors storage.",
       "citations": [
         {"path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "const kb = new CfnKnowledgeBase(this, 'KnowledgeBase', {", "role": "definition"}
       ]
@@ -372,7 +372,7 @@
       "wiring": false,
       "views": ["query"],
       "payload": "invoke Lambda",
-      "detail": "Amazon API Gateway Lambda proxy integration, declared in the infrastructure. It represents a request dispatched at runtime, not a startup callback.",
+      "detail": "Amazon API Gateway Lambda proxy integration, declared in the infrastructure.",
       "citations": [
         {"path": "infra/constructs/query-api-construct.ts", "anchor": "queryResource.addMethod('POST', new LambdaIntegration(queryFn), {", "role": "call / write"}
       ]
@@ -459,7 +459,7 @@
       "wiring": false,
       "views": ["sync"],
       "payload": "source name",
-      "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. Whether the schedule is enabled is configuration; the map does not claim it is currently enabled.",
+      "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. The schedules stay off until the deployer turns them on after a manual sync.",
       "citations": [
         {"path": "infra/constructs/import-source-construct.ts", "anchor": "target: {", "role": "call / write"}
       ]
@@ -829,7 +829,7 @@
       "wiring": true,
       "views": ["ops"],
       "payload": "wiring · email",
-      "detail": "An Amazon SNS `EmailSubscription` is optional and AWS requires the recipient to confirm it. The map does not claim that a live subscription is confirmed.",
+      "detail": "An Amazon SNS `EmailSubscription` is optional, and AWS requires the recipient to confirm it.",
       "citations": [
         {"path": "infra/ingestion-stack.ts", "anchor": "this.opsTopic.addSubscription(new EmailSubscription(opsAlertEmail));", "role": "wiring"}
       ]

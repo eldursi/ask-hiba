@@ -9,7 +9,7 @@
 
 A CDK stack is 1 unit of deployment: CloudFormation deploys, changes and removes its resources together.
 
-The index changes often: the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in 1 stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing one part would remove the other with it.
+The index changes often: the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in 1 stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing 1 part would remove the other with it.
 
 A sync also has a time limit to respect. An ingestion job is the Knowledge Base's run that indexes new or changed documents, and it can run longer than 5 minutes. In addition, a Knowledge Base accepts 1 job at a time, so parallel `StartIngestionJob` calls return `ConflictException`.
 
@@ -40,7 +40,7 @@ The system state table lives in the ingestion stack, and the retrieval stack rea
 
 The sync workflows are Standard, not Express. Express stops after 5 minutes, and an ingestion job can run longer. Ingestion jobs never run in parallel on 1 Knowledge Base.
 
-We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving. We considered a third data stack. We did not choose it because it is not needed yet. We considered a single stack. We did not choose it because it ties the deployment of the index to the deployment of serving.
+We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving. We considered a third data stack. We did not choose it because nothing needs it. We considered a single stack. We did not choose it because it ties the deployment of the index to the deployment of serving.
 
 ## Consequences
 
@@ -50,7 +50,7 @@ We considered putting the Knowledge Base in the retrieval stack. We did not choo
 - Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the 24-hour `IndexSource` timeout.
 - We revisit this decision if a third data stack becomes necessary.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

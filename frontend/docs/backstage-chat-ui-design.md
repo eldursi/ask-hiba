@@ -4,7 +4,7 @@ This page describes the built behaviour. Section 5 lists what is not built or no
 
 ## 1. Purpose and scope
 
-This document says how the RAG chat looks and behaves inside the company Backstage app. RAG means retrieval-augmented generation: the system finds passages in company documents, then writes an answer from them.
+This document says how the HIBA chat looks and behaves inside the company Backstage app.
 
 The chat appears in 1 place, the global widget `RagChatWidget`. It is a floating button and a slide-in panel on every page, and the panel shows `<RagChat>` from the plugin's `src/chat/` folder. There is no full page (D-242).
 
@@ -151,7 +151,7 @@ The answer view has no related links. The API response has no `related` field (A
 
 Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tokens and a bold title.
 
-### 3.7 Daily cap reached, or service paused
+### 3.7 Daily cap reached, or Spend stop set
 
 - Daily cap: `toErrorView(error)`, tone `budget` (`cost/over-cap`, HTTP 429). Title: "Daily limit reached".
 - Spend stop: tone `paused` (`cost/spend-stop`, HTTP 429). Title: "Paused: spending limit". It stays on until an Owner resets it.
@@ -224,7 +224,7 @@ Roles and labels:
 ## 5. Not built or not checked
 
 1. Backstage themes other than the MUI v4 defaults are not checked for contrast in a host.
-2. Cap and pause are not faults, but they use the red `error-*` box.
+2. The daily cap and the Spend stop are not faults, but they use the red `error-*` box.
 3. Timeout race: the client stops waiting at `RAG_QUERY_TIMEOUT_MS` and the backend plugin at `rag.timeoutMs`.
    Both default to 35 s, so the reader usually sees "Request stopped" and not the 504 sentence.
 4. A browser network failure (`network_error`) shows the raw cause, for example "Failed to fetch".

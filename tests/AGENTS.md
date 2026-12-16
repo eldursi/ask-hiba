@@ -3,7 +3,7 @@
 Rules: see the root AGENTS.md.
 
 ## What lives here
-- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR or a decision-log entry (rule 9).
+- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR (rule 9).
 - `*.test.ts` - repo guards: CDK synth checks, deploy scripts, docs that must match the code, toolchain, contracts.
 - Unit tests do not live here: they sit next to their code in `../src/` (`../vitest.config.ts` includes both).
   The ingestion tests are in `../ingestion/tests/`; the frontend tests are in `../frontend/packages/*/test/`.
@@ -29,7 +29,7 @@ Rules: see the root AGENTS.md.
 ## Where each rule is pinned
 - Layering (rule 3): `architecture/no-aws-in-core` (also: `infra/` and `scripts/` import only types from `src/`), `architecture/interface-fake-coverage`.
 - EU only (rule 1): `architecture/region`; model Region check: `model-region-check*.test.ts`, `model-config.test.ts`.
-- Answer gate (rule 5): `architecture/guardrail-version`, `architecture/query-api-iam`.
+- Answer check (rule 5): `architecture/guardrail-version`, `architecture/query-api-iam`.
 - Query Lambda env (D-104): `architecture/env-contract`, `../contracts/query-settings.test.ts`, `no-env-reads-in-src`; hybrid search: `hybrid-retrieval-wiring`, `hybrid-search-index`.
 - Wire contract: `architecture/query-response-contract` (backend half), `wire-contract-frontend`, `serving-route-contract`.
 - Cost (rule 6): `architecture/cost-controls`, `budget-watcher`, `silent-limits` (stage throttle, concurrency).

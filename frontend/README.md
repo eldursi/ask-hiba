@@ -1,6 +1,6 @@
 # Frontend
 
-This folder is its own pnpm workspace (a set of packages that share one install). It holds the 2 Backstage plugins in `packages/`.
+This folder is its own pnpm workspace (a set of packages that share 1 install). It holds the 2 Backstage plugins in `packages/`.
 `pnpm-workspace.yaml` lists `packages/*`, and `pnpm-lock.yaml` is the 1 lock file for both.
 The rules and entry points are in `frontend/AGENTS.md`.
 

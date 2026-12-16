@@ -1,9 +1,9 @@
 # Release checks
 
-We run these
-checks on each deploy, after the checks in `DEPLOYER.md` section 5. We run them in the dev account first and then in
+We run these checks on each deploy, after the checks in section 5 of the [deployer guide](deployer-guide.md), first in the dev account and then in
 production. Each check says what to run, what you expect, and what to do if it fails. The
 [system map](system/system-map.md#status-and-where-it-runs) says which checks already passed in dev.
+The list of everything that must pass before Users get access is on [Checks before access opens](checks-before-access.md).
 
 The checks cover these parts of the system:
 
@@ -14,9 +14,9 @@ The checks cover these parts of the system:
 | Feedback emails | A thumbs-down sends 1 email to `OpsAlerts` |
 | Identifiers in the metadata file | The `STRING_LIST` attribute `identifiers` |
 | CI install and template hash | pnpm through Corepack; a hash check before the deploy |
-| Regression | The `DEPLOYER.md` checks and the alarm list |
+| Regression | The deployer guide checks and the alarm list |
 
-Set these names first. They match `DEPLOYER.md` section 5.
+Set these names first. They match section 5 of the [deployer guide](deployer-guide.md).
 
 ```bash
 RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
@@ -28,11 +28,11 @@ API_HOST="${RAG_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_H
 
 ## Checks
 
-Each check below has an id, which is the prefix of its heading. The must-pass checks are IAM-1, API-2 to API-4, FB-3 and META-1.
+Each check below has an id, which is the prefix of its heading. META-4 is not used. The must-pass checks are IAM-1, API-2 to API-4, FB-3 and META-1.
 
 ### IAM-1: a question answers with a citation
 
-**Run:** `curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"`
+**Run:** The question of check 3 in section 5 of the [deployer guide](deployer-guide.md): `curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"`
 
 **Expected:** `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`: the Deployer asks the same question in Backstage.
 
@@ -52,11 +52,13 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** No events.
 
-**If it fails:** An `InvokeModel` event on the embedding model is a defect: the role allows `foundation-model/*` in eu-west-1, and the dev query log had no `AccessDenied` event in a 30-day window across 62 audited requests (live dev: `GetRolePolicy`, `FilterLogEvents`). Stop and report with the event.
+**If it fails:** An `InvokeModel` event on the embedding model is a defect: the role allows `foundation-model/*` in eu-west-1. Stop and report with the event.
+
+**Tested:** the dev query log had no `AccessDenied` event in a 30-day window across 62 audited requests.
 
 ### API-1: the diff does not replace the REST API
 
-**Run:** Before the deploy, from the repo: `pnpm exec cdk diff RagRetrievalStack`
+**Run:** Before the deploy. In dev, run `pnpm exec cdk diff RagRetrievalStack`. In production, read the diff in the `deployment:review` job log.
 
 **Expected:** `RestApi` is not shown as `[-/+]` or "replace". A change to `EndpointConfiguration`, `SecurityPolicy` or `EndpointAccessMode` shows as `[~]` (updated).
 
@@ -68,7 +70,7 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** `types` is `["REGIONAL"]`, `policy` is `SecurityPolicy_TLS13_1_2_2021_06`, `mode` is `BASIC`, `status` is `AVAILABLE`.
 
-**If it fails:** `status` is `UPDATING` after 30 min, or the update is refused: `DEPLOYER.md` section 6.
+**If it fails:** `status` is `UPDATING` after 30 min, or the update is refused: section 6 of the [deployer guide](deployer-guide.md).
 
 ### API-3: the API URL stays the same
 
@@ -76,13 +78,15 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** Same API id, so the URL is unchanged. The URL holds only the API id, the Region and the stage (AWS docs: Invoke REST APIs in API Gateway, https://docs.aws.amazon.com/apigateway/latest/developerguide/how-to-call-api.html).
 
-**If it fails:** A different URL: set the new one as `rag.apiBaseUrl` in the Backstage `app-config.yaml` (see the Backstage plugin README, `frontend/packages/backstage-plugin-rag/README.md`) and report both values.
+**If it fails:** A different URL: set the new one as `rag.apiBaseUrl` in the Backstage `app-config.yaml` (see the Backstage plugin README, `frontend/packages/backstage-plugin-rag/README.md`, in the repository, not on this site) and report both values.
 
 ### API-4: TLS 1.1 is refused
 
 **Run:** `curl -sS -o /dev/null --tlsv1.1 --tls-max 1.1 "${RAG_BASE_URL}query"`, then `curl -sS -o /dev/null -w '%{http_code}\n' --tlsv1.2 -X POST -H 'Content-Type: application/json' -d '{"text":" "}' "${RAG_BASE_URL}query"`
 
-**Expected:** The first command fails at the handshake (a `curl` TLS error, no HTTP status). The second prints `400` in mode `none` (empty text, so no daily-cap unit is used). In mode `secret-header` it prints `403`, because the command sends no secret and the secret check runs first; the `403` also proves the API is reachable over TLS 1.2. A local `curl` build without TLS 1.1 also fails the first command: use `openssl s_client -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' -servername "${API_HOST}" -connect "${API_HOST}:443" </dev/null` as a second check. Expected: "no peer certificate available" and "SSL handshake has read 7 bytes" (the server's refusal). OpenSSL 3 and 4 need `-cipher 'DEFAULT@SECLEVEL=0'`: without it they print "no protocols available" and send nothing to the server, so that output proves nothing (tested on the dev API with OpenSSL 3.6.4, OpenSSL 4.0.3 and LibreSSL 3.3.6; TLS 1.2 connects).
+**Expected:** The first command fails at the handshake (a `curl` TLS error, no HTTP status). The second prints `400` in mode `none` (empty text, so no daily-cap unit is used). In mode `secret-header` it prints `403`, because the command sends no secret and the secret check runs first; the `403` also proves the API is reachable over TLS 1.2. A local `curl` build without TLS 1.1 also fails the first command: use `openssl s_client -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' -servername "${API_HOST}" -connect "${API_HOST}:443" </dev/null` as a second check. Expected: "no peer certificate available" and "SSL handshake has read 7 bytes" (the server's refusal). OpenSSL 3 and 4 need `-cipher 'DEFAULT@SECLEVEL=0'`: without it they print "no protocols available" and send nothing to the server, so that output proves nothing.
+
+**Tested:** on the dev API with OpenSSL 3.6.4, OpenSSL 4.0.3 and LibreSSL 3.3.6. TLS 1.2 connects.
 
 **If it fails:** The first command gets an answer: the old policy is still live, so repeat API-2. The second fails: stop and report with the `curl -v` output.
 
@@ -90,13 +94,13 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Run:** A User asks 1 question in Backstage.
 
-**Expected:** Backstage shows an answer with at least 1 citation. The Backstage backend log shows no header-name error. Header case does not matter: the query Lambda finds each header case-insensitively (code: `src/implementations/serving/lambda-handler.ts:216`), and API Gateway runs no header check of its own (no `requestParameters` in `infra/`).
+**Expected:** Backstage shows an answer with at least 1 citation. The Backstage backend log shows no header-name error. Header case does not matter: the query Lambda finds each header case-insensitively (code: `header()` in `src/implementations/serving/lambda-handler.ts`), and API Gateway runs no header check of its own (no `requestParameters` in `infra/`).
 
 **If it fails:** A `403` in mode `secret-header` points to a secret value that differs between Backstage and `ProxySecret`, not to header case. Stop and report with the backend log.
 
 ### FB-1: the diff keeps the feedback table and its stream
 
-**Run:** Before the deploy: `pnpm exec cdk diff RagIngestionStack RagRetrievalStack`. Find `FeedbackTable` (in `RagRetrievalStack`, `infra/retrieval-stack.ts`).
+**Run:** Before the deploy. In dev, run `pnpm exec cdk diff RagIngestionStack RagRetrievalStack`. In production, read the diff in the `deployment:review` job log. Find `FeedbackTable` (in `RagRetrievalStack`, `infra/retrieval-stack.ts`).
 
 **Expected:** `FeedbackTable` is not `[-/+]`. It has a `StreamSpecification`.
 
@@ -108,15 +112,15 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** 1 `email` subscription with an ARN (not `PendingConfirmation`).
 
-**If it fails:** `PendingConfirmation`: the Deployer confirms the email (`DEPLOYER.md` section 4, step 9). No email arrives until then.
+**If it fails:** `PendingConfirmation`: the Deployer confirms the email (section 4, step 9 of the [deployer guide](deployer-guide.md)). No email arrives until then.
 
 ### FB-3: a thumbs-down sends 1 email
 
 **Run:** `TRACE=<traceId from an answered /query>`, then `curl -sS -X POST -H 'Content-Type: application/json' -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${RAG_BASE_URL}feedback"`. Or run the Bruno collection in `bruno/rag-system` (`bru run --env dev`): request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1
 
-**Expected:** In mode `none`, HTTP 200 or another 2xx. In mode `secret-header` this command prints `403`, because it sends no secret; the Bruno request sends it. In about 1 minute, 1 email arrives (seen in dev). The subject is always "AWS Notification Message". The body is JSON with `"report": "thumbs-down"`, `traceId`, `timestamp`, `category` and `comment`; a missing `category` or `comment` is `""`. It shows no IP address and no question. Valid `category` keys: `not-factually-correct`, `outdated`, `missing-source`, `other` (`FEEDBACK_CATEGORIES`, `src/modules/interfaces/feedback.ts`). A 400 names the bad field.
+**Expected:** In mode `none`, HTTP 200 or another 2xx. In mode `secret-header` this command prints `403`, because it sends no secret; the Bruno request sends it. In about 1 minute, 1 email arrives (seen in dev). [Feedback emails](RUNBOOK.md#feedback-emails) in the runbook describes its subject and body. Valid `category` keys: `not-factually-correct`, `outdated`, `missing-source`, `other` (`FEEDBACK_CATEGORIES`, `src/modules/interfaces/feedback.ts`). A 400 names the bad field.
 
-**If it fails:** No email after 10 min: `DEPLOYER.md` section 6.
+**If it fails:** No email after 10 min: section 6 of the [deployer guide](deployer-guide.md).
 
 ### FB-4: a repeated thumbs-down sends a second email
 
@@ -124,7 +128,7 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** A second email arrives, because the Pipe has 1 filter (`verdict = down`) and no repeat check (D-270).
 
-**If it fails:** No second email: read the Pipe state and the DLQ (FB-5), then `docs/RUNBOOK.md` section "Feedback emails".
+**If it fails:** No second email: read the Pipe state and the DLQ (FB-5), then [Feedback emails](RUNBOOK.md#feedback-emails) in the runbook.
 
 ### FB-5: the feedback alarm and queue are clear
 
@@ -132,15 +136,15 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** The alarm is `OK` (or `INSUFFICIENT_DATA` before the first call). The queue has `0` messages. Live alarm names are `<stack>-<logical id>-<suffix>`, so the command uses a prefix.
 
-**If it fails:** `ALARM`: `docs/RUNBOOK.md` row `FeedbackNotifyDlqAlarm`, and `DEPLOYER.md` section 6.
+**If it fails:** `ALARM`: the `FeedbackNotifyDlqAlarm` row in the [runbook](RUNBOOK.md#alarms-audit), and section 6 of the [deployer guide](deployer-guide.md).
 
 ### META-1: no Knowledge Base document failed
 
-**Run:** After the next sync (`DEPLOYER.md` section 5, check 2): `aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagIngestionStack-S3VectorsKbKbIngestionFailureAlarm --query 'MetricAlarms[].StateValue' --output text`, then `aws bedrock-agent get-ingestion-job --region eu-west-1 --knowledge-base-id <KB_ID> --data-source-id <DS_ID> --ingestion-job-id <JOB_ID> --query 'ingestionJob.statistics'`
+**Run:** After the next sync (check 2 in section 5 of the [deployer guide](deployer-guide.md)): `aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagIngestionStack-S3VectorsKbKbIngestionFailureAlarm --query 'MetricAlarms[].StateValue' --output text`, then `aws bedrock-agent get-ingestion-job --region eu-west-1 --knowledge-base-id <KB_ID> --data-source-id <DS_ID> --ingestion-job-id <JOB_ID> --query 'ingestionJob.statistics'`
 
-**Expected:** The alarm is `OK`. `numberOfDocumentsFailed` is `0`. The key is exact (AWS docs: IngestionJobStatistics, https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_IngestionJobStatistics.html; live dev: `GetIngestionJob` on both data sources returns `numberOfDocumentsFailed`).
+**Expected:** The alarm is `OK`. `numberOfDocumentsFailed` is `0`. The key is exact (AWS docs: IngestionJobStatistics, https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_IngestionJobStatistics.html). In dev, `GetIngestionJob` on both data sources returns `numberOfDocumentsFailed`.
 
-**If it fails:** `KbIngestionFailure` in `ALARM`, or failed documents above 0: `DEPLOYER.md` section 6. One cause is that the Knowledge Base refuses the `STRING_LIST` attribute.
+**If it fails:** `KbIngestionFailure` in `ALARM`, or failed documents above 0: section 6 of the [deployer guide](deployer-guide.md). One cause is that the Knowledge Base refuses the `STRING_LIST` attribute.
 
 ### META-2: the vector index has the expected mode
 
@@ -148,7 +152,7 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** `"indexMode":"ENHANCED"`. AWS CLI 2.36.43 hides `indexMode` in its normal output, so read the raw reply with `--debug`.
 
-**If it fails:** Any other mode, or a changed dimension or metric: stop and report. The dimension and the metric cannot change in place (`AGENTS.md`). The mode changes in place with the S3 Vectors `UpdateIndexMode` API (`DEPLOYER.md` section 6). It needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before 30 September 2026 (S3 Vectors API reference).
+**If it fails:** Any other mode, or a changed dimension or metric: stop and report. The dimension and the metric cannot change in place (`AGENTS.md`). The mode changes in place with the S3 Vectors `UpdateIndexMode` API (section 6 of the [deployer guide](deployer-guide.md)). It needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before 30 September 2026 (S3 Vectors API reference).
 
 ### META-3: the metadata file holds the identifiers
 
@@ -157,14 +161,6 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 **Expected:** The JSON has `identifiers` with a list of `kind#value` strings, at most 10. A document with no identifiers has no `identifiers` key.
 
 **If it fails:** No `identifiers` key on a document that declares them: the last sync did not rewrite it. Run a sync again, then stop and report.
-
-### META-4: unused number
-
-**Run:** Nothing on a deploy.
-
-**Expected:** Nothing. This check number is unused.
-
-**If it fails:** None.
 
 ### CI-1: the pipeline installs pnpm through Corepack
 
@@ -180,7 +176,7 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 **Expected:** The file has `templatesSha256`: 64 hex characters.
 
-**If it fails:** No such key: the job ran an old revision. Run `DEPLOYER.md` section 4, step 4 again.
+**If it fails:** No such key: the job ran an old revision. Run section 4, step 4 of the [deployer guide](deployer-guide.md) again.
 
 ### CI-3: the deploy job passes the hash check
 
@@ -192,11 +188,11 @@ Each check below has an id, which is the prefix of its heading. The must-pass ch
 
 ### REG-1: the deployer guide checks still pass
 
-**Run:** `DEPLOYER.md` section 5, checks 1 to 10. Checks 8 and 10 run in mode `none` only; in mode `secret-header` the runner gets 403, so report that those runs remain open.
+**Run:** After a later deploy, the checks of section 5 in the [deployer guide](deployer-guide.md) that the change can affect. Checks 8 and 10 run in mode `none` only; in mode `secret-header` the runner gets 403, so report that those runs remain open. On a first production deploy, section 5 has just run, so skip REG-1.
 
 **Expected:** Each check shows its "Worked when" result.
 
-**If it fails:** Follow `DEPLOYER.md` section 6. Report any result that page does not describe.
+**If it fails:** Follow section 6 of the [deployer guide](deployer-guide.md). Report any result that page does not describe.
 
 ### REG-2: the alarm count matches the reviewed diff
 
@@ -217,8 +213,10 @@ flowchart LR
 ```
 
 1. Run API-1 and FB-1 in dev. Stop if either shows a replace.
-2. Deploy to dev (`docs/deploy-dev-from-a-laptop.md`).
+2. Deploy to dev ([Deploy to a dev account from a laptop](deploy-dev-from-a-laptop.md)).
 3. Wait about 15 min for the TLS policy. Run every check above.
 4. Record the commands and the full output in the release ticket.
-5. Deploy to production through GitLab CI (`DEPLOYER.md` section 4). Run the checks again. CI-1 to CI-3
+5. Deploy to production through GitLab CI (section 4 of the [deployer guide](deployer-guide.md)). Run the checks again. CI-1 to CI-3
    run in the pipeline itself.
+
+All pages: [docs home](index.md).

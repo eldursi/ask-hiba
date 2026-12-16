@@ -43,10 +43,10 @@ describe('the documented verification surfaces are the jobs CI actually defines'
     return jobs;
   };
 
-  it('names every validate job in the runbook, so none can be quietly dropped from the list', () => {
-    const handoff = readDoc('docs/RUNBOOK.md');
+  it('names every validate job in the CI pipeline page, so none can be quietly dropped from the list', () => {
+    const handoff = readDoc('docs/ci-pipeline.md');
     const undocumented = validateJobs().filter((job) => !handoff.includes(job));
 
-    expect(undocumented, 'Add each job to "CI verification jobs" in docs/RUNBOOK.md.').toEqual([]);
+    expect(undocumented, 'Add each job to the job table in docs/ci-pipeline.md.').toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ Rules: see the root AGENTS.md.
 - `core/` - entities, the `AppError` unions (`errors/errors.ts`), `Result`. It imports from no other folder.
 - `modules/interfaces/` - the interfaces the modules call. AWS-free.
 - `modules/router/` - the answer path: `Router.run` returns one `QueryOutcome`.
-- `modules/answering/` - `AnswerPolicy.finalise`, the only answer gate (rule 5).
+- `modules/answering/` - `AnswerPolicy.finalise`, the only answer check (rule 5).
 - `modules/conversation/` - `Conversation`: the Router opens it before generation and records the turn after the Answer policy.
 - `modules/serving/` - `handleQuery` and `handleFeedback`: the response and the audit record are 2 projections of one outcome.
 - `implementations/` - AWS code: `bedrock/`, `s3vectors/` (the hybrid retriever), `dynamo/`, `cloudwatch/`, and `serving/` (the HTTP API entry).
@@ -70,10 +70,10 @@ Rules: see the root AGENTS.md.
   then 1 conditional counter `UpdateItem` (`pk=count#<date>`), both in SystemStateTable (`SYSTEM_STATE_TABLE_NAME`); no transaction (D-138). `ERROR_PRESENTATION` (`modules/serving/handler.ts`) maps
   `cost/over-cap` and `cost/spend-stop` to 429.
 - The query Lambda times out at 25 s; the API entry keeps `QUERY_DEADLINE_AUDIT_RESERVE_MS` (4 s) for the audit write.
-- Conversations: the API entry carries `x-rag-session-id` to `handleQuery`. In mode `secret-header` the session is bound to `x-rag-user`
+- Conversations: the API entry carries `x-rag-session-id` to `handleQuery`; ADR-0024 holds the expiry and cap rules. In mode `secret-header` the session is bound to `x-rag-user`
   (`modules/serving/session-binding.ts`, D-122): the answer returns a signed token, and a token signed for someone else starts a new session.
-  `Conversation` (`modules/conversation/`) keeps the sessions in `ConversationTable` and stores a turn only after the Answer policy: a refused turn
-  is stored with an empty answer and no sources. An answered turn stores its cited passages (`sources`); every cap is in `modules/conversation/turn-caps.ts` and
-  `capTurns` runs in `Conversation.record` and in the store's conflict retry (D-290). A follow-up prompt adds up to 5 of them after this turn's passages; the audit `retrievedSources` lists this turn's only. `ConverseGeneration` rewrites a follow-up into a standalone question for retrieval only.
-  A session fault never errors: a read fault starts a new session; a save fault sets `sessionSaveFailed`. Overlapping follow-ups: `save` is conditional on `lastTurn`; on a conflict it re-reads, appends the turn under the next number and retries once (D-234). The audit record keeps
+  `Conversation` (`modules/conversation/`) stores a turn only after the Answer policy, and `capTurns` (`modules/conversation/turn-caps.ts`) runs in `Conversation.record` and in the store's conflict retry (D-290).
+  A follow-up prompt adds up to 5 cited passages from earlier turns after this turn's passages; the audit `retrievedSources` lists this turn's only.
+  `save` is conditional on `lastTurn`; on a conflict it re-reads, appends the turn under the next number and retries once (D-234).
+  A session fault never errors: a read fault starts a new session; a save fault sets `sessionSaveFailed`. The audit record keeps
   `sessionHash` (SHA-256 of the id, never the raw id), `sessionRestarted`, `sessionOwnerMismatch` and `hybridFallback`.

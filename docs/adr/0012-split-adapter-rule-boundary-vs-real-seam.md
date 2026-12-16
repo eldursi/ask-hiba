@@ -1,4 +1,4 @@
-# ADR-0012 - Split the adapter rule: boundary ports and real seams
+# ADR-0012 - A port has 1 production adapter and 1 fake; a real seam needs 2 production adapters
 
 - **Status:** accepted
 - **Date:** 2026-12-03
@@ -8,28 +8,28 @@
 ## Context
 
 A port is a code interface that hides 1 outside system. An adapter connects a port to that system. A fake is a test
-double, not a production adapter. A seam is a place where one implementation can be replaced by another.
+double, not a production adapter. A seam is a place where 1 implementation can be replaced by another.
 
 We keep AWS and SaaS products out of the core and the modules of the query code. Each such dependency sits behind a port
-with no AWS types, so the core stays testable. A single rule, "every port has 2 or more adapters", mixes 2 separate
-concerns: keeping AWS out of the core, and real substitution in production.
+with no AWS types, so the core stays testable. Two separate concerns follow from that: keeping AWS out of the core, and
+real substitution in production.
 
-The rule breaks when a fake counts as the second adapter. Answer generation shows this: it has 1 production
-adapter, the Converse adapter, and 1 fake. That is "1 real adapter plus a fake", which only looks like a seam. A fitness
-test that counts the fake then reports a seam that does not exist, and a reader plans a substitution that no production
+A fake looks like a second adapter. Answer generation shows this: it has 1 production adapter, the Converse adapter, and
+1 fake. That is "1 real adapter plus a fake", which only looks like a seam. If a test counts the fake, the architecture
+claims a substitution point that production code does not have, and a reader plans a substitution that no production
 code supports.
 
 The cost is a wrong picture of the architecture. The test passes, and the code claims flexibility it does not have.
 
 ## Decision
 
-We split the rule into 2 checks.
+We apply 2 separate checks.
 
-1. **Boundary port.** Every dependency of the core or the modules on AWS or a SaaS product sits behind an interface
+1. Boundary port: every dependency of the core or the modules on AWS or a SaaS product sits behind an interface
    with no AWS types. The port has exactly 1 production adapter and 1 fake. This keeps AWS out of the core and keeps the
    code testable.
-2. **Real seam.** A port is a real seam only if it has 2 or more production adapters. A fake never counts.
-   No port is a real seam.
+2. Real seam: a port is a real seam only if it has 2 or more production adapters. A fake never counts.
+   In `src/`, no port is a real seam.
 
 8 ports are boundary ports (listed at the end): answer generation, cost guard, audit log, freshness check, grounding, non-answer check,
 feedback and conversation store. Each hides DynamoDB, Bedrock or CloudWatch. Answer generation has 1 production
@@ -53,13 +53,13 @@ concern with the seam concern, and it reports seams that production code does no
 A fake never makes a port a real seam, so the fitness test does not report false seams. Every boundary port needs 1
 production adapter and 1 fake, and the architecture test fails when a fake is missing.
 
-No port is a real seam today, so no port promises substitution in production. A second production adapter turns a
-boundary port into a real seam. Ingestion has this for sources: 2 scope adapters on 1 engine.
+In `src/`, no port is a real seam, so no port promises substitution in production. A second production adapter turns a
+boundary port into a real seam. Ingestion has this for sources: the scope adapter port has 2 production adapters, GitLab and Confluence, on 1 engine.
 
 We revisit this decision if the fitness test cannot tell a fake from a production adapter, or if a port gains 2
 production adapters and needs its own check.
 
-### Where it lives
+## Where it lives
 
 | What | Where |
 | --- | --- |

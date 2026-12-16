@@ -135,7 +135,7 @@ graph TD
         SB["serving/session-binding.ts - binds a session to x-rag-user"]
         RTR["router/router.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
-        CNV["conversation/conversation.ts - open, record after the gate"]
+        CNV["conversation/conversation.ts - open, record after the Answer policy"]
     end
 
     ENTRY --> CMP
@@ -167,7 +167,7 @@ graph LR
         FBH["serving/feedback-handler.ts - /feedback, checks the body"]
         RTR["router/router.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
-        CNV["conversation/conversation.ts - open, record after the gate"]
+        CNV["conversation/conversation.ts - open, record after the Answer policy"]
     end
 
     subgraph interfaces["Interfaces - src/modules/interfaces, no AWS"]
@@ -810,22 +810,11 @@ query Lambda run calls.
 
 Every Question takes the same answer path: index age read, cost guard, generate, Answer policy, and one `QueryOutcome`. The serving module then projects that outcome twice. First it writes the audit record, and if that write fails, the request is refused. Then it builds the response. A stale index still answers and says so in the `index` field. A failed status read also answers with an unknown index age and records the raw failure in the audit record.
 
-Key behaviours:
+### How the question path behaves
 
-- **Two guardrails, one grounding check.** A guardrail is a Bedrock filter that checks text.
-  The input-output guardrail runs inside the generation call, and only the question is guard content.
-  It blocks prompt attacks and harmful questions, and it masks 6 types of personal data in the answer. It does not mask names,
-  emails, phones or usernames, which is an owner choice to get fewer false masks.
-  It does no grounding. The grounding check (is the answer supported by the sources?) runs once, in the
-  Answer policy, so every answer path passes the same check.
-- **Converse with hybrid search, the 1 answer path.** The implementation embeds the question
-  and queries the vector index with a vector part and a keyword part. It then runs an optional Rerank
-  in eu-central-1, then Converse.
-- **Follow-up questions.** A follow-up question sends the session id of the last answer in a request header.
-  The Conversation module reads the last 6 turns from the conversation table, and the generation step rewrites the question for retrieval.
-  A session expires logically 24 h after its last turn, and an expired, missing or invalid `ttl` gives no history and a new session id.
-  In mode `secret-header` the session id is signed for the signed-in User, and a session id
-  signed for anyone else starts a new Conversation. The audit record keeps only a SHA-256 hash of the id.
+- The input-output guardrail runs inside the generation call, and the grounding check runs once, in the Answer policy, so every answer path passes the same check. [Stages 7 and 8 of the architecture reference](architecture.md#stage-7-generation) describe both.
+- Generation embeds the question, queries the vector index with a vector part and a keyword part, runs an optional Rerank in eu-central-1, then calls Converse. [Stage 5](architecture.md#stage-5-retrieval) describes retrieval.
+- A follow-up question sends the session id of the last answer in a request header, and the Conversation module reads the last 6 turns. [Follow-ups](architecture.md#follow-ups) describes how a session expires and how it is bound to a user.
 
 <div role="region" aria-label="The runtime sequence of one question, from the API to the reply. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
   <a href="../assets/slides/question-path.png"><img src="../assets/slides/question-path.png" alt="The runtime sequence of one question, from the API to the reply" style="width: 1200px; max-width: none;"></a>
@@ -948,7 +937,7 @@ sequenceDiagram
     opt Non-answer check wired
         R->>B: does the answer answer the Question - on a fault the answer continues, with a step -
     end
-    R->>CT: PutItem - record the turn after the gate, a refused turn with an empty answer, a fault sets sessionSaveFailed
+    R->>CT: PutItem - record the turn after the Answer policy, a refused turn with an empty answer, a fault sets sessionSaveFailed
     R-->>L: one QueryOutcome - result, index, retrievedSources
     L->>A: toAuditRecord - outcome, status, citedUris, retrievedSources, steps, latencyMs, sessionHash, hybridFallback, sessionSaveFailed
     alt audit write fails
@@ -1169,7 +1158,7 @@ that the next scheduled `AcquireImport` makes 1 Bedrock read and then recovers t
 - The per-state event counts match live dev histories: Pass, Choice, Wait and
   Succeed 2; Fail 1; Task 2 + 3 per attempt; Distributed Map 6.
 - Redrive is denied on both machines and on the Map children.
-- This design is deployed to dev, not to production. Its dev mock acceptance passed all 12 checks. A failed Map run and a timed-out task are not observed live.
+- The [system map](system-map.md#status-and-where-it-runs) says what runs in dev. A failed Map run and a timed-out task are not observed live.
 
 ---
 
@@ -1283,6 +1272,6 @@ The sections above explain the design in plain words. This table holds the exact
 | 4. Question to answer | The grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
 | 5. Data flow | The job starts with `StartIngestionJob`. |
 | 6. Sync machines | Constructs: `infra/constructs/import-source-construct.ts`, `infra/constructs/import-batch-steps.ts` and `infra/constructs/index-source-construct.ts`. Metric `LastCompleteSyncUpdated`, log line `RAG_SYNC_METRIC_FAILED`, alarm `SourceFreshnessAlarm-n`. Bedrock reads are `GetIngestionJob` and `ListIngestionJobs`. The index request fails with `LockLost`. The lock moves from `import#<importId>` to `index#<name>`. The consumer run name is `<source>-<import id>`. Event counts come from `GetExecutionHistory`. The redrive denial is `SyncNoRedrive`. The dev mock acceptance is D-265. |
-| 7. Cost control | The cap is context `dailyCap` (values: `DEPLOYER.md`, "The file, filled"). The org-wide decision is ADR-0005. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0018). Alarms: `CapReachedAlarm`, `BudgetWatcherUnrecognisedAlarm`, `BudgetWatcherErrorsAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
-| 8. Deploy-time checks | AGENTS.md rules 1 and 2. The 3 exceptions are `AwsCustomResource`. The full-text one is `TextSearchConfig` (`UpdateMetadataConfiguration`, `infra/constructs/s3-vectors-kb-construct.ts`). The logging resource is in `infra/constructs/invocation-logging-construct.ts`, and `GroundingGuardrail` is in `infra/constructs/query-guardrails.ts`. The managed type is `Type: MANAGED` (ADR-0011). The review command is `pnpm run deploy:review`, with `indexModeVerdict` in `scripts/deploy-production.ts`. The dev checks run with `scripts/deploy-dev.sh --checks`. |
+| 7. Cost control | The cap is context `dailyCap` (values: [deployer guide](../deployer-guide.md), "The file, filled"). The org-wide decision is ADR-0005. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0018). Alarms: `CapReachedAlarm`, `BudgetWatcherUnrecognisedAlarm`, `BudgetWatcherErrorsAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
+| 8. Deploy-time checks | AGENTS.md rules 1 and 2. The 3 exceptions are `AwsCustomResource`. The full-text one is `TextSearchConfig` (`UpdateMetadataConfiguration`, `infra/constructs/s3-vectors-kb-construct.ts`). The logging resource is in `infra/constructs/invocation-logging-construct.ts`, and `GroundingGuardrail` is in `infra/constructs/query-guardrails.ts`. The managed type is `Type: MANAGED` (ADR-0028). The review command is `pnpm run deploy:review`, with `indexModeVerdict` in `scripts/deploy-production.ts`. The dev checks run with `scripts/deploy-dev.sh --checks`. |
 | Notes for developers | `assertEuModelArn` and `EU_INFERENCE_REGIONS` are in `infra/config.ts`. The ARN settings are `modelArn` and `nonAnswerCheckModelArn` (AGENTS.md rule 2). The lint script is `scripts/lint-mermaid.mjs`. |

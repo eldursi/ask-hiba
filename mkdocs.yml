@@ -56,36 +56,36 @@ extra_javascript:
   - javascripts/mermaid-init.js
 
 nav:
-  - Start here: index.md
-  - Start:
-      - System map, what runs now: system/system-map.md
-      - Repo explorer, interactive flows, code path map and files: system/repo-explorer.html
-      - Code tour, 1 question through the code: system/code-tour.md
+  - Home: index.md
+  - Start here:
+      - System map: system/system-map.md
+      - Repo explorer: system/repo-explorer.html
+      - Code tour: system/code-tour.md
       - Glossary: glossary.md
   - Use HIBA:
-      - "Ask a question, employees": system/journey-employee.md
-      - "Publish, change or remove a page, content owners": system/journey-content-owner.md
-      - Use HIBA from an AI coding tool, test gateway: connect-ai-coding-tool.md
+      - Ask a question: system/journey-employee.md
+      - Publish, change or remove a page: system/journey-content-owner.md
+      - Use HIBA from an AI coding tool: connect-ai-coding-tool.md
   - How it works:
-      - Architecture reference, file by file: system/architecture.md
-      - Diagrams, from the code: system/diagrams.md
-      - Domain model and invariants: domain-model.md
+      - Architecture reference: system/architecture.md
+      - Diagrams: system/diagrams.md
+      - Domain model: domain-model.md
       - AWS services used: system/services.md
-      - Packages and why: system/dependencies.md
-      - Functional requirements: system/functional-requirements.md
-      - Non-functional requirements: system/non-functional-requirements.md
+      - Languages and dependencies: system/dependencies.md
   - Deploy:
-      - Deployer guide, company account: deployer-guide.md
+      - Deployer guide: deployer-guide.md
       - Sources and tokens: sources-and-tokens.md
       - Checks before access opens: checks-before-access.md
-      - Release checks after a deploy: release-checks.md
+      - Release checks: release-checks.md
       - GitLab CI pipeline: ci-pipeline.md
       - Dev account from a laptop: deploy-dev-from-a-laptop.md
   - Operate:
-      - Runbook, each alarm and first action: RUNBOOK.md
+      - Runbook: RUNBOOK.md
       - Failure modes: system/failure-modes.md
       - Personal data and retention: system/data-flow-inventory.md
   - Decide:
+      - Functional requirements: system/functional-requirements.md
+      - Non-functional requirements: system/non-functional-requirements.md
       - Owner checklist: owner-checklist.md
       - Alternatives and cost: system/alternatives-and-cost.md
       - Open ideas for answer quality: quality-roadmap.md
@@ -93,12 +93,12 @@ nav:
       - ADRs:
           - ADR template: adr/template.md
           - 0005 Org-wide cost cap only: adr/0005-org-wide-cost-cap-only-no-per-team-breakdown.md
-          - 0007 Cost control, cap and budgets: adr/0007-cost-control-mechanism-query-count-cap.md
-          - 0008 Grounding with a graceful refusal: adr/0008-grounding-graceful-refusal-provisional-threshold.md
+          - 0007 Daily cap, Spend stop and monthly budget: adr/0007-cost-control-mechanism-query-count-cap.md
+          - 0008 Grounding check and refusal: adr/0008-grounding-graceful-refusal-provisional-threshold.md
           - 0010 Index only employee-readable content: adr/0010-index-only-employee-readable-corpus.md
           - 0011 AWS claims need a check: adr/0011-aws-claims-require-implementation-verification.md
-          - 0012 Boundary ports and real seams: adr/0012-split-adapter-rule-boundary-vs-real-seam.md
-          - 0014 Libraries, hand-write only Result: adr/0014-library-strategy-handroll-only-the-tiny-result-core.md
+          - 0012 Ports, adapters and real seams: adr/0012-split-adapter-rule-boundary-vs-real-seam.md
+          - 0014 A library must remove more code than it adds: adr/0014-library-strategy-handroll-only-the-tiny-result-core.md
           - 0016 Split into 2 stacks: adr/0016-split-ragstack-into-ingestion-and-retrieval-stacks.md
           - 0017 S3 Vectors, 2-stack target: adr/0017-owner-selects-s3-vectors-two-stack-target.md
           - 0018 Budgets scoped to the cost tag: adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md
@@ -106,11 +106,13 @@ nav:
           - 0020 API protection modes: adr/0020-api-protection-modes-none-and-secret-header.md
           - 0021 Semantic chunking: adr/0021-semantic-chunking-on-both-kb-data-sources.md
           - 0022 Queue-driven ingestion: adr/0022-queue-driven-ingestion-after-each-source-export.md
-          - 0024 Three DynamoDB tables: adr/0024-three-dynamodb-tables.md
+          - 0024 3 DynamoDB tables: adr/0024-three-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
+          - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
+          - 0028 Every Knowledge Base is native CloudFormation: adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md
   - Contribute:
-      - Rules for developers and agents, AGENTS.md: agent-rules.md
+      - Rules for developers and agents: agent-rules.md
       - Writing style: writing-style.md
 
 validation:

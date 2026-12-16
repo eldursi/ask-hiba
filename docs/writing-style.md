@@ -2,11 +2,11 @@
 
 These rules apply to ADRs and to the documents in `docs/`. They do not apply to the decision log or the
 `AGENTS.md` files: those keep their current form. The owner chose
-these rules (D-295).
+these rules.
 
 ## Sentences
 
-- Use the active voice and the team voice ("we").
+- Use the active voice.
 - State facts and decisions in the present tense: "Ingestion runs on Node.js", not "Ingestion will run
   on Node.js". Use the past tense only for events, such as a release or a test result.
 - Say literally what happens. Do not use idioms or metaphors, such as "ships", "gate" for a check,
@@ -41,6 +41,7 @@ Write for a reader who follows the argument from start to end.
 - Keep cross-references few, and keep them out of the prose (see Flow). 1 link to the page that holds
   the detail is enough.
 - Write steps as a numbered list and options as a bulleted list.
+- Write headings in sentence case. A heading says what its section contains, as in "The 3 cost limits". It is not a slogan or a tagline.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids. Git holds the history of a change.
 - Do not record when something happened, such as "removed on 2026-12-04" or "until December 2026".
@@ -54,23 +55,40 @@ The system is greenfield. Write every ADR as if the decision was made from the s
 what the system did before, a switch from an old design, or a migration. Give the real reason for the
 choice, such as a company standard, not a comparison with an earlier version.
 
-1. **Title.** The title states the decision as a rule.
-2. **Top fields.** Status, Date, Decision and Decided by. The Decision field is 1 sentence in the
+1. Title: the title states the decision as a rule.
+2. Top fields: Status, Date, Decision and Decided by. The Decision field is 1 sentence in the
    present tense. It states the rule in force, with no reasoning and no references.
-3. **Context.** Walk the reader from the problem to the decision:
+3. Context: walk the reader from the problem to the decision:
    1. the current position, or the default
    2. the case that breaks it, with a concrete example
    3. the cost of the problem
-4. **Decision.** The full rule, then where it does not apply. Name each option that was not chosen in
+4. Decision: the full rule, then where it does not apply. Name each option that was not chosen in
    1 or 2 sentences: "We considered X. We did not choose it because Y."
-5. **Consequences.** Every consequence, including the negative ones, and what would make us revisit
+5. Consequences: every consequence, including the negative ones, and what would make us revisit
    the decision.
 
 When a decision changes, rewrite the ADR. Change the Decision field and the Decision section together.
 Do not add amendment lines.
+
+## Avoid
+
+These words and patterns read as machine-written text. Do not use them in documents, in ADRs or in the replies and summaries that go with them.
+
+- Slogans and tagline headings, such as "Ask, sync, operate."
+- Rhetorical questions. State the point.
+- Bold run-in labels at the start of a paragraph or a list item. Use a heading, or open with a plain sentence.
+- Em dashes. Use a full stop, a comma, a colon or brackets. Do not use a hyphen as a dash either.
+- "Not X, but Y" and "not just X, it is Y". Say Y.
+- Groups of 3 for rhythm, such as "fast, simple and reliable". List what is true, however many items that is.
+- Stock words: robust, seamless, comprehensive, powerful, leverage, harness, crucial, vital, pivotal, essential and "key" as filler. Give the number, the consequence or the trade-off instead.
+- Metaphors that the first rule already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
+- Filler openers and recaps: "It is important to note", "Overall", "In conclusion", and a closing paragraph that repeats the page.
+- The words that `GLOSSARY.md` lists under _Avoid_, such as "operator" for the Owner or the Deployer and "KB" in prose. Use the glossary term.
 
 ## Rewriting an existing page
 
 A rewrite changes the wording and the order, not the facts. Every number, path, code term and setting
 stays, unless it is wrong today. Keep the scope of each fact: a result seen in 1 test stays a test
 result ("scored 0.11 in a dev test"), not a general rule. Do not widen or narrow a claim. If a fact is wrong today, fix it and say so in the commit message.
+
+All pages: [docs home](index.md).
