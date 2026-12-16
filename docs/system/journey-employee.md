@@ -1,4 +1,4 @@
-# Journey 1: An employee asks a question
+# Ask a question
 
 An employee uses the "HIBA" chat in Backstage to ask about indexed documents.
 
@@ -68,8 +68,8 @@ The daily cap limits how many questions the system answers each day. A cited ans
 
 ## Related pages
 
-- [User journeys](journeys.md): how the 3 journeys connect.
-- [Content-owner journey](journey-content-owner.md): when source changes reach the index.
+- [Docs home](../index.md): the reading path for each role.
+- [Publish, change or remove a page](journey-content-owner.md): when source changes reach the index.
 - [Code tour](code-tour.md): 1 question followed through the code.
 - [Architecture reference](architecture.md): request processing, limits, and source code.
 - [Failure modes](failure-modes.md): failure conditions and the controls that detect them.

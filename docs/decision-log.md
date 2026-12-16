@@ -1,7 +1,7 @@
-# Decision log - RAG System
+# Decision log - HIBA
 
 This log records settled choices below the ADR bar, and amendments to ADRs. The ADRs in
-[`docs/adr/`](#adrs) hold the hard-to-reverse decisions. Check here before you re-argue a choice.
+the [ADR table](#adrs) hold the hard-to-reverse decisions. Check here before you re-argue a choice.
 
 - **Status:** 🟢 settled · 🟡 settled, with a condition · 🔴 open.
 - **Order:** the [current decisions](#current-decisions) table first, then [every entry by number](#entries).
@@ -17,6 +17,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Topic | Rule today | Entry |
 |---|---|---|
 | Visual guides | The offline isometric repository map embeds code citations for the question, sync, operations and feedback paths. The overview illustrations explain document updates, retrieval and grounding. | [D-319](#d-319) |
+| Product name | The product is HIBA, short for Home of Intelligent Business Answers. User-visible text uses it; code identifiers, file names and AWS resource names keep the old form. | [D-320](#d-320) |
 | Region | All stacks deploy to eu-west-1. Model calls use `eu.` inference profiles; the query role can call foundation models in 6 EU Regions, and the deploy check refuses any other model destination. | [D-45](#d-45), [D-164](#d-164), [D-204](#d-204) |
 | Models | Model ARNs are CDK context, never code. CDK creates the tagged application inference profile copy. Haiku 4.5 answers and judges; no model comparison now. | [D-45](#d-45), [D-107](#d-107), [D-288](#d-288) |
 | Answer path | 1 path: Converse generation with hybrid search on S3 Vectors, the only retriever. With `rerankerModelArn`: 100 candidates, Rerank, top 20 to the model, each with its page edit date. Each passage in the prompt sits inside a random boundary per request. No semantic mode, no `RetrieveAndGenerate` rollback, no `degraded` field. | [D-180](#d-180), [D-203](#d-203), [D-235](#d-235), [D-289](#d-289), [D-303](#d-303) |
@@ -69,9 +70,9 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 | Repo layout | 1 top-level folder per deployable unit or shared input; no folder moves. 1 home per rule and per test double. A name that 2 sides share lives in `contracts/`, or a test compares the copies. | [D-181](#d-181), [D-182](#d-182), [D-195](#d-195), [D-302](#d-302) |
 | Toolchain and CI | pnpm, pinned; CI installs it with Corepack and a pinned hash. Production deploys only from GitLab CI. CI has 5 validate jobs; `dependency-audit` fails on a high or critical advisory in production dependencies, except 1 accepted react-router advisory. Every dependency is its newest release that is at least 7 days old. | [D-46](#d-46), [D-168](#d-168), [D-103](#d-103), [D-305](#d-305) |
 | Tests | Shared helpers in `tests/support/`. 1 test home per fact; no doc-wording tests; `removed-features.test.ts` guards deleted features. | [D-201](#d-201), [D-195](#d-195) |
-| Docs homes | Architecture in 3 pages (map, code reference, diagrams); 1 page per deploy topic. 5 repeated facts have 1 home each; other pages link. | [D-202](#d-202), [D-237](#d-237) |
+| Docs homes | Architecture in 3 written pages (system map, architecture reference, diagrams), plus 2 interactive views (repo explorer, code path map) with distinct names; 1 page per deploy topic. 5 repeated facts have 1 home each; other pages link. | [D-202](#d-202), [D-237](#d-237), [D-321](#d-321) |
 | Withdrawal procedure | Delete the page at its source, or remove a project or space only when another of that source remains. For urgent removal, also delete its S3 objects and metadata files, start a sync by hand, confirm that the ingestion job ended `COMPLETE`, and ask about the withdrawn text. Removing a source's final project or space remains unsupported. Use the Spend stop to stop every answer in an emergency. Existing section anchors remain. | [D-311](#d-311), [D-313](#d-313) |
-| Docs | 1 reading path, no grey diagram backgrounds. No research notes and no archive: the docs describe the system as it is, and git holds the history. This log opens with this table. | [D-161](#d-161), [D-306](#d-306), [D-200](#d-200) |
+| Docs | 1 reading path: the README "Start here" list gives 4 pages for everyone (system map, repo explorer, code tour, glossary), and the docs home table adds the pages for each role. The nav follows it, and no other page publishes its own order. No grey diagram backgrounds. No research notes and no archive: the docs describe the system as it is, and git holds the history. This log opens with this table. | [D-161](#d-161), [D-306](#d-306), [D-200](#d-200) |
 | ADR writing | ADRs use `adr/template.md`: a 1-sentence Decision field on top, then Context, Decision and Consequences. Present tense, active voice, no idioms or hedges, few cross-references. | [D-295](#d-295) |
 | Query API transport | The query API is always created `REGIONAL` with the enhanced TLS 1.2 or 1.3 policy. No context switches it, and no pre-deploy check reads a live API. | [D-296](#d-296) |
 | Confluence deprecation | The complete label listing supplies the deprecated flag through the page token into metadata; embedded labels do not decide whether a page is citable. | [D-316](#d-316) |
@@ -3229,8 +3230,16 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Reason.** Readers can inspect a connection and its source without network access. The illustrations introduce concepts, while the map preserves exact code evidence. These guides add views alongside the existing explorer and system map. The map describes its pinned source revision; it does not claim to reflect a live deployment.
 - **Validation.** `pnpm run check` passes with 2,317 tests passed and 19 skipped, including CDK synth. The map's 103 embedded excerpts match their pinned source revision. Layout checks cover 288 combinations of angle, path filter and viewport size; browser inspection covers 90°, 180°, 270°, 45° and 135°, paused traffic and 3 citation selections.
 
+<a id="d-320"></a>
 ### D-320 The product is named HIBA
 
 - **Decision.** The product "Ask the docs" is named HIBA, short for "Home of Intelligent Business Answers". User-visible text uses the new name: documentation, the Backstage widget labels and error messages, the query response messages and the glossary. Code identifiers, package names, file names, URLs, CDK construct ids, stack names, AWS resource names and kebab or camel forms such as `ask-the-docs` and `ask_the_docs` keep the old form.
 - **Reason.** The owner chose the name. Renaming a deployed resource replaces it, and the rename gives users nothing there.
 - **Consequences.** Earlier entries in this log keep the old name as history. `GLOSSARY.md` lists "Ask the docs" as a former name in the _Avoid_ list.
+
+<a id="d-321"></a>
+### D-321 Docs reading order and map names
+
+- **Decision.** The README "Start here" list and the `docs/index.md` role table are the only reading paths. Everyone starts with the system map, the repo explorer, the code tour and the glossary; the role table adds pages. The navigation follows that order. The 3 views of the system have distinct names: "System map" (written overview and status), "Repo explorer" (interactive flows and every file; its tabs are Overview, Ask a question, Sync, Ops and alarms, People and journeys, Files) and "Code path map" (rotatable picture with code excerpts, `docs/system/repo-map.html`).
+- **Reason.** Four pages published different reading orders, and 4 names for 3 views made readers unable to tell them apart. 
+- **Consequences.** The user journeys index and the deployer journey page are removed, because `docs/index.md` and `DEPLOYER.md` hold their content. Four docs files are renamed to plain names: `domain-model.md`, `sources-and-tokens.md`, `checks-before-access.md` and `quality-roadmap.md`. Earlier entries keep the old names as history.

@@ -1,13 +1,13 @@
-# RAG quality roadmap
+# Open ideas for answer quality
 
-This page lists ideas to improve retrieval and answer quality, and the owner and the developer read it.
+This page lists ideas to improve retrieval and answer quality, and the owner and the developer read it. The 2 built items first are the measurement behind the current design.
 We run a customer-managed classic `VECTOR` Knowledge Base on S3 Vectors (Titan V2), with a `QueryVectors` search and a `Converse` call to an `eu.` Claude profile, in eu-west-1.
-The list starts with the highest return, and each item gives its effort and whether it fits the S3 Vectors limits (ADR-0017).
+Each idea gives its effort and whether it fits the S3 Vectors limits (ADR-0017).
 This is a roadmap, not a commitment. An item becomes a ticket when someone picks it up.
 
 The answer path does not use Bedrock's native query decomposition, because we do not use the `RetrieveAndGenerate` path (D-203).
-Hybrid search is built, because S3 Vectors has full-text search. One lever stays blocked: an **in-region reranker**, which is not in eu-west-1.
-Hierarchical (parent-child) chunking is not a lever either, because AWS advises against it on an S3 vector bucket
+Hybrid search is built, because S3 Vectors has full-text search. One idea stays blocked: an **in-region reranker**, which is not in eu-west-1.
+Hierarchical (parent-child) chunking is not an option either, because AWS advises against it on an S3 vector bucket
 ([How content chunking works](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html)).
 Chunking is `SEMANTIC` (ADR-0021).
 
@@ -31,7 +31,7 @@ Hybrid is the only retriever, and there is no `RetrieveAndGenerate` fallback.
 
 Where it lives: `src/implementations/s3vectors/hybrid-retrieval.ts`. The only retriever is D-235, and the missing fallback is D-203.
 
-## Open levers - small effort, S3-Vectors-compatible
+## Open ideas: small effort, compatible with S3 Vectors
 
 ### R2. Query decomposition  ·  effort M  ·  removed, not rebuilt
 Bedrock's native `QUERY_DECOMPOSITION` exists only in `RetrieveAndGenerate`, which we do not use, and we never measured it.
@@ -72,7 +72,7 @@ A cheap Haiku LLM-as-judge reads the (Question, context, draft answer) and retur
 We then route unsupported answers to the canonical refusal.
 It extends R1's one-word Non-answer check, and it overlaps with R5's generation metrics.
 
-## Lower / ongoing
+## Lower priority and ongoing
 - **R7. Metadata-filter hardening (S):** S3 Vectors KBs support only `equals/greaterThan/lessThan/in/notIn`
   (no `startsWith`/`stringContains`).
   The only filter is `deprecated != true` (`$ne`), and `modified_at` is read, not filtered.
@@ -90,7 +90,7 @@ It extends R1's one-word Non-answer check, and it overlaps with R5's generation 
 - **Hybrid search is built, so it is not blocked.** The Knowledge Base setting `overrideSearchType: HYBRID`
   is not supported on S3 Vectors, so the code calls `QueryVectors` itself.
 
-## Bottom line
+## Order of work
 **R2 + R3** are small-effort and S3-Vectors-compatible. No ticket measures them: the owner chose the reranker settings without a measurement (D-289). **R5** (eval) is the
 calibration backbone that R1 depends on. Hybrid search is built and on
 by default.

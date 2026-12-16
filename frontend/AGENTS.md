@@ -1,8 +1,9 @@
-# frontend/ - the RAG chat UI
+# frontend/ - the HIBA chat UI
 
 Own pnpm workspace (`pnpm-workspace.yaml` here) with the 2 Backstage plugins. Rules: see the root AGENTS.md.
 The packages and the commands: `README.md`. The reasons for the layout:
-`docs/why-the-frontend-is-shaped-this-way.md`. Install guide for both Backstage plugins:
+`docs/why-the-frontend-is-shaped-this-way.md`. The layout, states and keyboard behaviour of the chat:
+`docs/backstage-chat-ui-design.md`. Install guide for both Backstage plugins:
 `packages/backstage-plugin-rag/README.md`.
 
 ## Entry points

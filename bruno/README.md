@@ -1,6 +1,6 @@
-# Bruno collection: rag-system query API
+# Bruno collection: HIBA query API
 
-Bruno is a desktop app and command line tool that sends HTTP requests and checks the replies. This collection calls the rag-system API and checks that each reply has the expected status and body. It has 8 requests.
+Bruno is a desktop app and command line tool that sends HTTP requests and checks the replies. This collection calls the HIBA API and checks that each reply has the expected status and body. It has 8 requests.
 
 ## Run it in the Bruno app
 

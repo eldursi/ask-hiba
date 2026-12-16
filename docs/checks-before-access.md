@@ -10,6 +10,7 @@ The sections below describe what we check before Users get access, which risks w
 ## Checks before access opens
 
 Before Users get access, we prove each of these points and keep the proof: the date, the person and the command output.
+The [release checks](release-checks.md) hold the commands that prove the IAM, API, feedback, metadata and CI points.
 
 - A browser origin that is not trusted causes no Question work and no feedback write.
 - A logged-out Backstage session is denied. A logged-in session reaches the Backstage backend.

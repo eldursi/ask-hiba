@@ -65,7 +65,7 @@ const REAL_ACCOUNT_ID = /\b(?!111122223333\b|123456789012\b|111111111111\b)\d{12
 const LIVE_ENDPOINT = /\b[a-z0-9]{10}\.execute-api\.|\b[a-z0-9]{14}\.cloudfront\.net/;
 
 describe('current docs carry no real account id or endpoint', () => {
-  const files = ['README.md', 'docs/deploy-dev-from-a-laptop.md', 'docs/13_connecting_data_sources.md'];
+  const files = ['README.md', 'docs/deploy-dev-from-a-laptop.md', 'docs/sources-and-tokens.md'];
   for (const file of files) {
     it(`${file} has no real account id or live endpoint`, () => {
       const text = read(file);

@@ -1,4 +1,4 @@
-# Journey 2: A content owner publishes, changes or removes a page
+# Publish, change or remove a page
 
 The system reads the GitLab Markdown files and Confluence pages configured for import. The Content owner writes the source page.
 The Owner receives sync alerts. The system does not notify the Content owner when a page is indexed.
@@ -80,7 +80,7 @@ The [urgent removal procedure](../RUNBOOK.md#withdrawn-content) gives the comman
 
 ## Related pages
 
-- [User journeys](journeys.md): the other reader journeys.
-- [Connect data sources](../13_connecting_data_sources.md): source setup.
+- [Ask a question](journey-employee.md): what an employee sees when a change reaches the index.
+- [Connect data sources](../sources-and-tokens.md): source setup.
 - [System architecture](architecture.md#the-ingestion-path-end-to-end): the sync path and code entry points.
 - [Runbook: withdrawn content](../RUNBOOK.md#withdrawn-content): the complete removal procedure.

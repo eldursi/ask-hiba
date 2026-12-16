@@ -1,6 +1,6 @@
 # Use HIBA from an AI coding tool (test gateway)
 
-Until the platform team sets up the company MCP gateway, you can reach the docs assistant from an AI
+Until the platform team sets up the company MCP gateway, you can reach HIBA from an AI
 coding tool (Claude Code, Cursor, Kiro) through this test gateway. The steps are in [Connect](#connect).
 
 MCP (Model Context Protocol) is a standard way for AI tools to call outside tools. The test gateway is a
@@ -79,7 +79,7 @@ Where it lives:
 | What | Where |
 |---|---|
 | API mode `none` | [ADR-0019](adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md) |
-| Daily cap (dev value) and the dev source mock | [where it runs](system/system-map.md#where-it-runs) |
+| Daily cap (dev value) and the dev source mock | [where it runs](system/system-map.md#status-and-where-it-runs) |
 
 ## Deploy and remove (developer)
 

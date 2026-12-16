@@ -57,42 +57,39 @@ extra_javascript:
 
 nav:
   - Home: index.md
-  - Understand it:
-      - Repo explorer, interactive (start here): system/repo-explorer.html
-      - Repository map, isometric: system/repo-map.html
-      - User journeys: system/journeys.md
-      - "Journey 1: an employee asks": system/journey-employee.md
-      - "Journey 2: a content owner edits": system/journey-content-owner.md
-      - "Journey 3: the deployer and the owner": system/journey-deployer-owner.md
+  - Start:
       - System map, what runs now: system/system-map.md
-      - Glossary: glossary.md
-      - Writing style: writing-style.md
-      - Rules for builders, AGENTS.md: agent-rules.md
-  - How it works:
-      - Diagrams, from the code: system/diagrams.md
-      - Architecture reference, file by file: system/architecture.md
+      - Repo explorer, interactive flows and files: system/repo-explorer.html
+      - Code path map, interactive picture with code: system/repo-map.html
       - Code tour, 1 question through the code: system/code-tour.md
-      - Domain model and invariants: 04_domain_model.md
-  - Reference:
-      - Functional requirements: system/functional-requirements.md
-      - Non-functional requirements: system/non-functional-requirements.md
+      - Glossary: glossary.md
+  - Use HIBA:
+      - "Ask a question, employees": system/journey-employee.md
+      - "Publish, change or remove a page, content owners": system/journey-content-owner.md
+      - Use HIBA from an AI coding tool, test gateway: connect-ai-coding-tool.md
+  - How it works:
+      - Architecture reference, file by file: system/architecture.md
+      - Diagrams, from the code: system/diagrams.md
+      - Domain model and invariants: domain-model.md
       - AWS services used: system/services.md
       - Packages and why: system/dependencies.md
-      - Alternatives and cost: system/alternatives-and-cost.md
-      - Personal data and retention: system/data-flow-inventory.md
+      - Functional requirements: system/functional-requirements.md
+      - Non-functional requirements: system/non-functional-requirements.md
   - Deploy:
       - Deployer guide, company account: deployer-guide.md
-      - Dev account from a laptop: deploy-dev-from-a-laptop.md
-      - Use HIBA from an AI coding tool (test gateway): connect-ai-coding-tool.md
+      - Sources and tokens: sources-and-tokens.md
+      - Checks before access opens: checks-before-access.md
       - Release checks after a deploy: release-checks.md
-      - Sources and tokens: 13_connecting_data_sources.md
-      - Checks before access opens: manual-cdk-deployment.md
       - GitLab CI pipeline: ci-pipeline.md
+      - Dev account from a laptop: deploy-dev-from-a-laptop.md
   - Operate:
       - Runbook, each alarm and first action: RUNBOOK.md
       - Failure modes: system/failure-modes.md
+      - Personal data and retention: system/data-flow-inventory.md
   - Decide:
       - Owner checklist: owner-checklist.md
+      - Alternatives and cost: system/alternatives-and-cost.md
+      - Open ideas for answer quality: quality-roadmap.md
       - Decision log: decision-log.md
       - ADRs:
           - ADR template: adr/template.md
@@ -113,8 +110,9 @@ nav:
           - 0024 Three DynamoDB tables: adr/0024-three-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
-  - Plans:
-      - RAG quality roadmap: 14_rag_quality_roadmap.md
+  - Contribute:
+      - Rules for developers and agents, AGENTS.md: agent-rules.md
+      - Writing style: writing-style.md
 
 validation:
   nav:

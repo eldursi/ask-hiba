@@ -1,6 +1,6 @@
 # Non-functional requirements
 
-This page lists how well the RAG system must behave: quality, speed, freshness, scale, cost, reliability, security and operations.
+This page lists how well HIBA must behave: quality, speed, freshness, scale, cost, reliability, security and operations.
 The owner and the deployer read it to see each target, whether the system meets it, and where no target exists.
 The other requirement list is [functional requirements](functional-requirements.md); both pages use the same ID scheme and status words.
 
@@ -20,7 +20,7 @@ After each table, a second table names the files, settings and tests behind each
 A status has no qualifier. A limit or a missing proof goes in the target or evidence column.
 
 Other pages own several topics, so this page does not repeat them. Sync design is in [architecture](architecture.md) and [diagrams](diagrams.md).
-The source lock is in the [domain model](../04_domain_model.md), and the reason for the cost cap is in [alternatives and cost](alternatives-and-cost.md).
+The source lock is in the [domain model](../domain-model.md), and the reason for the cost cap is in [alternatives and cost](alternatives-and-cost.md).
 The values to set are in `DEPLOYER.md`, the alarm names and first actions are in the [RUNBOOK](../RUNBOOK.md), and the API protection modes are in [architecture](architecture.md).
 
 ---
@@ -52,11 +52,11 @@ Where it lives:
 | NFR-QUAL-01 | `eval/pass_marks.json` | `eval/scoring.test.ts`, `tests/evaluation-schedule.test.ts`, [D-226](../decision-log.md#d-226) |
 | NFR-QUAL-02 | `eval/live-runner.mjs` (`runLiveEval`, exit codes 0, 1, 2), `eval/run_live_eval.mjs`, `eval/pass_marks.json` | The same files |
 | NFR-QUAL-03 | `infra/constructs/query-guardrails.ts` | D-292, D-293, ADR-0008 |
-| NFR-QUAL-04 | The Non-answer check (ADR-0008) | [RAG quality roadmap](../14_rag_quality_roadmap.md) R1 |
+| NFR-QUAL-04 | The Non-answer check (ADR-0008) | [Open ideas for answer quality](../quality-roadmap.md) R1 |
 | NFR-QUAL-05 | Context `numberOfResults`, parsed in `contracts/query-settings.ts`; `QUERY_SETTINGS.numberOfResults` gives 12 at cold start | Roadmap R3 |
-| NFR-QUAL-06 | `eval/agentcore-judges.ts` | [Roadmap](../14_rag_quality_roadmap.md) R5 |
-| NFR-QUAL-07 | Not built | [Roadmap](../14_rag_quality_roadmap.md) R5 |
-| NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../14_rag_quality_roadmap.md) R1 |
+| NFR-QUAL-06 | `eval/agentcore-judges.ts` | [Roadmap](../quality-roadmap.md) R5 |
+| NFR-QUAL-07 | Not built | [Roadmap](../quality-roadmap.md) R5 |
+| NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../quality-roadmap.md) R1 |
 | NFR-QUAL-09 | `DEPLOYER.md` section 5, check 8 | [D-213](../decision-log.md#d-213), [D-226](../decision-log.md#d-226) |
 | Accepted limits | `rerankerModelArn` | [D-289](../decision-log.md#d-289), ADR-0017 |
 
@@ -81,7 +81,7 @@ Where it lives:
 | NFR-LAT-01 | `const queryTimeout = Duration.seconds(25)` in `infra/constructs/query-api-construct.ts` | `src/modules/serving/handler.test.ts` |
 | NFR-LAT-02 | `queryTimeout.toMilliseconds() * DURATION_ALARM_SHARE_OF_TIMEOUT` in `query-api-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
 | NFR-LAT-05 | `src/modules/serving/handler.ts` measures `latencyMs` | `scripts/quick-check.mjs` checks that the field is present, not a bound |
-| NFR-LAT-06 | Not built | [Roadmap](../14_rag_quality_roadmap.md) R9 |
+| NFR-LAT-06 | Not built | [Roadmap](../quality-roadmap.md) R9 |
 
 ---
 
@@ -93,7 +93,7 @@ A stale, partial or unreadable index still answers. A failed status read reports
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
 | NFR-FRESH-01 | `Implemented` | Source content must sync at least twice a day, so 1 missed run cannot push the index past the 48-hour stale warning. | 1 EventBridge Scheduler schedule per source starts ImportSource twice a day ([times](architecture.md#the-ingestion-path-end-to-end)). The freshness alarm fires after 22 h without a new Last complete sync. ImportSource and IndexSource are the only sync owners, and the importers have no schedule of their own. |
-| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../04_domain_model.md). ImportSource times out at 12 h and IndexSource at 24 h. The lock expiry is fixed and never renewed: 45,000 s from the import start and 86,400 s from the IndexSource start. IndexSource polls every 60 s. A running owner always causes a skip, and nothing stops an execution or a job. Redrive is denied on both machines. A failed GitLab import does not stop the Confluence sync. An unsafe import marks the lock draining and waits 960 s before it releases. Any other failure releases the lock at once. |
+| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../domain-model.md). ImportSource times out at 12 h and IndexSource at 24 h. The lock expiry is fixed and never renewed: 45,000 s from the import start and 86,400 s from the IndexSource start. IndexSource polls every 60 s. A running owner always causes a skip, and nothing stops an execution or a job. Redrive is denied on both machines. A failed GitLab import does not stop the Confluence sync. An unsafe import marks the lock draining and waits 960 s before it releases. Any other failure releases the lock at once. |
 | NFR-FRESH-04 | `Implemented` | A Last complete sync must come only from a run that read its source completely. | The index request carries `importComplete`. When it is false, `FinaliseResult` releases the lock and keeps the old Last complete sync, and the freshness alarm fires when the source gets too old. A document held back after 3 failed reads does not make the import incomplete. That run records a Last complete sync, marked partial, and the held-back alarm fires. |
 | NFR-FRESH-05 | `Implemented` | A stale, partial or unreadable index must still answer and say so. A failed status read must report an unknown index age and record the raw failure in the audit record. | Every answer and refusal carries `index: { updatedAt, stale, partial }`. `stale` is true when the oldest Last complete sync is `null` or older than `indexWarnAfterHours` hours (default 48). The UI shows the index age. |
 | NFR-FRESH-03 | `Planned` | A freshness SLO must exist: the most staleness allowed between a source edit and its retrieval. | No target. The domain model asks for delete and rename canary tests per source, a freshness SLO and a stale-source denylist, but names no number. Not built. |
@@ -102,7 +102,7 @@ A stale, partial or unreadable index still answers. A failed status read reports
 
 An unsafe import is one of 4 cases: a child call that may still write, a removed project or space that cleanup had to skip (`CleanupDeferred`), a failed Map Run, or a cleanup error.
 The owner accepts one risk of the lock design: after a takeover, Bedrock can show an earlier job, and that job can overlap later import writes.
-The dev mock acceptance of the lock design passed ([where it runs](system-map.md#where-it-runs)).
+The dev mock acceptance of the lock design passed ([where it runs](system-map.md#status-and-where-it-runs)).
 
 Where it lives:
 
@@ -112,9 +112,9 @@ Where it lives:
 | NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/tests/source-lock.test.ts`, `ingestion/tests/scheduled-ownership.test.ts`, `ingestion/tests/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
 | NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
 | NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
-| NFR-FRESH-03 | Not built | [Domain model](../04_domain_model.md) (I1 commentary) |
+| NFR-FRESH-03 | Not built | [Domain model](../domain-model.md) (I1 commentary) |
 | NFR-FRESH-06 | `ingestion/core/metadata.ts`, `answer-policy.ts`, `src/chat/types.ts` in the plugin | The `modifiedAt` field in the wire type |
-| NFR-FRESH-07 | Not built | [Domain model](../04_domain_model.md) (I1) |
+| NFR-FRESH-07 | Not built | [Domain model](../domain-model.md) (I1) |
 
 ---
 
@@ -310,7 +310,7 @@ Where it lives:
 | NFR-SEC-04 | Not built | ADR-0019 (a change needs a new ADR) |
 | NFR-SEC-05 | The allowlist in `ingestion/aws/allowlist.ts`; ADR-0010 | [D-269](../decision-log.md#d-269); [failure-modes](failure-modes.md) S5 |
 | NFR-SEC-06 | Not built | `GLOSSARY.md`, ADR-0005, ADR-0010 |
-| NFR-SEC-07 | `GitlabToken` and `ConfluenceToken` in `infra/ingestion-stack.ts`; `src/implementations/secrets/extension-secret.ts` for the shared secret; `docs/13_connecting_data_sources.md` | `tests/no-committed-credentials.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
+| NFR-SEC-07 | `GitlabToken` and `ConfluenceToken` in `infra/ingestion-stack.ts`; `src/implementations/secrets/extension-secret.ts` for the shared secret; `docs/sources-and-tokens.md` | `tests/no-committed-credentials.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
 | NFR-SEC-08 | `infra/ingestion-stack.ts`, `infra/constructs/static-site-construct.ts` | `tests/silent-limits.test.ts` ("denies plaintext access to the corpus bucket (enforceSSL)", "blocks public access on all four settings, not three of them", "declares encryption at rest rather than inheriting whatever the account defaults to") |
 | NFR-SEC-09 | Not built | A KMS key for `/rag/audit-retrieval` (planned) |
 | NFR-SEC-10 | Not built | ADR-0019; no ticket |

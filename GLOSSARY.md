@@ -2,7 +2,7 @@
 
 **HIBA** (Home of Intelligent Business Answers) answers employees' Questions from the GitLab and Confluence pages configured for import. It finds the relevant passages first and then writes an Answer from them (retrieval-augmented generation, RAG).
 
-This page fixes what each word means, and nothing else. How each term is built: [`docs/04_domain_model.md`][domain-model]. Why: the [decision log][decision-log] and [`docs/adr/`][adr-folder].
+This page fixes what each word means, and nothing else. How each term is built: [`docs/domain-model.md`][domain-model]. Why: the [decision log][decision-log] and [`docs/adr/`][adr-folder].
 
 ## Language
 
@@ -218,7 +218,7 @@ The check after Grounding that the reply really answers the Question. A reply su
 _Avoid_: answerability judge, answerability check, judge
 
 **Refusal**:
-The honest reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A judged non-answer shows the model's own reply instead, still counted as refused (D-294). A guardrail block shows "I can't help with this request."
+The reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A judged non-answer shows the model's own reply instead, still counted as refused (D-294). A guardrail block shows "I can't help with this request."
 _Avoid_: fallback, error, no-answer
 
 **Agentic loop**:
@@ -301,4 +301,4 @@ _Avoid_: judge (bare), grader
 
 [adr-folder]: docs/adr/
 [decision-log]: docs/decision-log.md
-[domain-model]: docs/04_domain_model.md
+[domain-model]: docs/domain-model.md

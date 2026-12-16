@@ -52,7 +52,7 @@ Details:
 - Unreadable projects and spaces keep their documents: D-74.
 - The write, remove and keep rules of the scope run: D-61.
 - The schedule times: [the ingestion path](../docs/system/architecture.md#the-ingestion-path-end-to-end).
-- Sizing: `docs/13_connecting_data_sources.md`.
+- Sizing: `docs/sources-and-tokens.md`.
 
 ## Front-matter contract (GitLab; a constrained subset, not general YAML)
 ```

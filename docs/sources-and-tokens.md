@@ -30,47 +30,7 @@ Where it lives: the rule is `assertDeployableProductionConfig` (`infra/deploymen
 
 ## How the sync flows
 
-Each source has its own importer, and a second machine then indexes what the importer wrote.
-
-- Each source has an importer Lambda. It writes to the corpus bucket under its own prefix.
-- The content is GitLab Markdown or Confluence rendered HTML. Each file has a metadata file.
-- 2 Standard Step Functions machines run the sync. ImportSource (1 execution per source) drives the importers, then IndexSource indexes.
-- A SHA check compares content hashes and skips unchanged documents, so they are never re-embedded.
-- The sync deletes a removed document and its metadata file from S3 (a removal marker). Its old vectors can remain until a successful indexing job. For urgent removal, use the
-  [urgent removal procedure](RUNBOOK.md#withdrawn-content).
-- Each run reads changes only. GitLab compares commit SHAs and Confluence compares page versions.
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30}}}%%
-flowchart TD
-  S["EventBridge Scheduler<br/>1 schedule per source, 03:00 and 12:00 UTC<br/>off until syncSchedulesEnabled"] --> EA["ImportSource<br/>1 execution per source"]
-  EA --> AQ{"AcquireImport:<br/>does another run own the source?"}
-  AQ -->|"yes"| SK["Skipped, no email"]
-  AQ -->|"no"| X["1 child per project or space<br/>Importers write changed files only (SHA gate)<br/>and mark removals in the S3 corpus bucket"]
-  X --> US{"ImportSafe?"}
-  US -->|"a child unsafe"| IF["Release, 1 email, ImportFailed<br/>(after a 960 s drain when unsafe<br/>or cleanup deferred)"]
-  US -->|"no child unsafe"| CL["CleanupRemovedContent"]
-  CL --> IR{"Import result"}
-  IR -->|"deferred cleanup<br/>or every project unreadable"| IF
-  IR -->|"otherwise"| SQ["SendIndexRequest"]
-  SQ --> Q["SQS queue"]
-  Q --> CO["Consumer Lambda"]
-  CO --> IA["IndexSource"]
-  IA --> SJ["AcceptIndexRequest,<br/>StartIngestionJob"]
-  SJ --> P{"Poll every 60 s:<br/>job in a final state?"}
-  SJ -->|"start rejected"| REL2["Release, 1 email"]
-  SJ -->|"start or status unknown"| KEEP["Keep ownership, 1 email"]
-  P -->|"COMPLETE, 0 failed,<br/>import complete"| OK["FinaliseResult writes the<br/>last complete sync"]
-  P -->|"COMPLETE, 0 failed,<br/>import incomplete"| REL["Release ownership, no email<br/>freshness alarm after about 22 h"]
-  P -->|"FAILED, STOPPED<br/>or failed documents"| AL["Release, 1 email to OpsAlerts"]
-
-  classDef good fill:#6fcf8633,stroke:#1f8a43,stroke-width:2px
-  classDef warn fill:#f0c24b33,stroke:#b07d00,stroke-width:2px
-  classDef bad fill:#f08a9633,stroke:#b8323f,stroke-width:2px
-  class OK good
-  class SK,REL warn
-  class IF,AL,REL2,KEEP bad
-```
+Each source has its own importer, which writes changed pages and their metadata files to the corpus bucket under its own prefix. A second machine then indexes what the importer wrote. The [ingestion path, end to end](system/architecture.md#the-ingestion-path-end-to-end) holds the full flow, and the [sync machine diagrams](system/diagrams.md#6-sync-machines-state-by-state) hold the states. The sync deletes a removed document and its metadata file from S3, and its old vectors can remain until a successful indexing job. For urgent removal, use the [urgent removal procedure](RUNBOOK.md#withdrawn-content).
 
 Where it lives:
 

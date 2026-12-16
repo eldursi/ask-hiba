@@ -85,7 +85,7 @@ zensical build --strict                                # job: documentation
 
 The `eval-gate` job runs `pnpm run eval:score` from the repository root against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json`. It expects exit code 1.
 When `EVAL_OBSERVATIONS` is set, the job also scores that run (the variable holds a path from the repository root), and a below-mark score fails the validate stage and blocks deployment review.
-This conflicts with D-213, which says evaluation scores block no release. The pipeline has not run in the destination project. Resolve the conflict before relying on either behaviour.
+With the variable unset, evaluation scores block nothing (D-213). The variable is the only way a score blocks the pipeline.
 
 For the `dependency-audit` job, run `pnpm audit --prod --audit-level=high` in the repository root and again in `frontend/`.
 

@@ -1,26 +1,11 @@
-# RAG System - Domain Model
+# Domain model
 
 > The glossary, with the full definition of every term, is `GLOSSARY.md`. This page adds who builds
 > each concept and the rules (invariants) the tests check.
 
-## What the system does today
+## What this page covers
 
-A User asks a Question. The system finds passages in the indexed GitLab and Confluence pages, writes an answer from them, and checks the answer before it returns it.
-
-The system is 2 stacks. A stack is one group of AWS resources that is deployed together. The ingestion stack holds the source copies in S3, the importers, the 2 sync machines (ImportSource and IndexSource) and the Knowledge Base. The Knowledge Base is the Bedrock service that cuts documents into chunks, turns them into embeddings and searches them, and its vector store is S3 Vectors. The retrieval stack holds the query Lambda, the guardrails, the cost guard and the audit log.
-
-The query Lambda then runs 1 fixed pipeline:
-
-```
-freshness check → cost guard → generate (AnswerGeneration) → Answer policy
-```
-
-| Where it lives | Name |
-|---|---|
-| Ingestion stack | `RagIngestionStack` |
-| Retrieval stack | `RagRetrievalStack` |
-| Stack split, index | ADR-0016, ADR-0017 |
-| Pipeline | `src/modules/router/router.ts` |
+The [system map](system/system-map.md) describes the 2 stacks and the question path. This page names the code that implements each concept and lists the rules the tests check. The query Lambda runs 1 fixed pipeline, in `src/modules/router/router.ts`: freshness check, cost guard, generation through `AnswerGeneration`, then the Answer policy.
 
 ## The answer interface: `AnswerGeneration`
 

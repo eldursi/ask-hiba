@@ -2,6 +2,7 @@
 
 Rules: see the root AGENTS.md. The state design is ADR-0026. A **scope** is 1 GitLab project or 1 Confluence space.
 The **state file** is the 1 JSON object per scope in S3 that holds everything the sync remembers about that scope.
+The [README](README.md) in this folder holds the run steps, the front-matter contract, the environment variables and the open live checks.
 
 ## Layout
 The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS SDK or the environment.

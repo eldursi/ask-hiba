@@ -1,4 +1,4 @@
-# Failure Modes
+# Failure modes
 
 This page lists where the system can fail, what the system does then, what users see, and how we probe each failure
 on the dev deployment (eu-west-1, Haiku 4.5). It is for the Owner and for a Developer who changes a path. The
@@ -7,13 +7,7 @@ page names no AWS account id and no live API URL: the probes read them from the 
 
 ## Find the first action
 
-| Symptom | First action |
-|---|---|
-| An alarm fires | Find its name and first action in the [Runbook alarm table](../RUNBOOK.md#alarms-audit). |
-| Content must be withdrawn urgently | Follow the [removal procedure](../RUNBOOK.md#withdrawn-content). To stop every answer during an incident, set the Spend stop. |
-| Query spending must stop | Set the [Spend stop](../RUNBOOK.md#spend-stop-blocks-all-query-spend). Ingestion needs a separate stop. |
-| A user sees an error or refusal | Find the response in [What each failure returns](#what-each-failure-returns), then follow its failure row. |
-| A source does not sync | Check the [document path](#document-path) and the source alarms. |
+The [runbook](../RUNBOOK.md) opens with a box, "Alarm fired? Start here", that sends each symptom to its first action: an alarm, an urgent removal, a Spend stop, a sync email and a user-reported error. For a user-reported error or refusal, find the response in [What each failure returns](#what-each-failure-returns), then follow its failure row. For a source that does not sync, check the [document path](#document-path) and the source alarms.
 
 ## Error overview
 
@@ -396,7 +390,7 @@ Where it lives:
 ### D2. Source lock
 
 The source lock is the item `lock#<source>` in SystemStateTable. Its owner is `import#<run>` or `index#<run>`. The
-[domain model](../04_domain_model.md) defines it.
+[domain model](../domain-model.md) defines it.
 
 **D2.1. A run finds the source lock held.** `AcquireImport` skips when the holder execution still runs, and it also
 skips, when the holder execution has ended, if an ingestion job of that source is active. ImportSource then ends in `Skipped` and sends no email. Users see
@@ -957,7 +951,7 @@ flowchart TD
 ```
 
 **Q5.1. The daily counter reaches the cap.** The condition of the counter `UpdateItem` fails. The cap is the `dailyCap`
-setting. The dev cap is in [Where it runs](system-map.md#where-it-runs). The day is the UTC day. Every user gets 429
+setting. The dev cap is in [Where it runs](system-map.md#status-and-where-it-runs). The day is the UTC day. Every user gets 429
 `cost/over-cap` until 00:00 UTC. The title is "Daily limit reached". The text is "HIBA has reached its daily
 question limit. It resets tomorrow." LIVE (dev, with `dailyCap` 10; the default is 40): 429 at 10. `ObservabilityCapReachedAlarm`
 pages OpsAlerts on 1 audit record with `errorKind = cost/over-cap` in 5 min.
@@ -1092,7 +1086,7 @@ permanent error.
 
 Probe: no safe trigger. Rollback: redeploy the previous commit. Gap (code, Medium): if the `s3vectors:QueryVectors`
 grant depends on the `rerankerModelArn` check, every hybrid question gets 502 `retrieval/permanent` (AccessDenied). A
-wiring test pins the grant on the default path. See [Where it runs](system-map.md#where-it-runs).
+wiring test pins the grant on the default path. See [Where it runs](system-map.md#status-and-where-it-runs).
 
 **Q7.17. The conversation store or the follow-up rewrite fails.** The `ConversationTable` read or write fails, or the
 follow-up rewrite fails. None of them stops the answer:
@@ -1314,7 +1308,7 @@ Where it lives:
 | P3 | `pre_deploy_checks` (`get-anomaly-monitors` check) in `deploy-dev.sh`; `AnomalySubscription` in `infra/constructs/cost-control-construct.ts` |
 | P4 | `QUERY_RESERVED_CONCURRENCY` in `query-api-construct.ts`; AWS docs, [Understanding Lambda Event Function scaling](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html) |
 | P5 | D-206 |
-| P6 | `GitlabToken` in `infra/ingestion-stack.ts`; `docs/13_connecting_data_sources.md` |
+| P6 | `GitlabToken` in `infra/ingestion-stack.ts`; `docs/sources-and-tokens.md` |
 | P7 | `AGENTS.md`, "Cannot change in place"; D-22 |
 | P8 | the header comment of `.gitlab-ci.yml` |
 | P9 | `.pnpm-setup` in `.gitlab-ci.yml`; `tests/toolchain-pnpm.test.ts` |

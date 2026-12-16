@@ -1,8 +1,8 @@
-# Deployer guide: deploy rag-system to the company AWS account
+# Deployer guide: deploy HIBA to the company AWS account
 
 > **Who reads this page**
 >
-> - Deployer for the company account: this page only, from top to bottom.
+> - Deployer for the company account: this page, from top to bottom, and the pages it links at each step.
 > - Developer with a dev account: [docs/deploy-dev-from-a-laptop.md][dev-guide]. Never use it for the company account.
 > - Owner: [docs/RUNBOOK.md][runbook]. Developer: [AGENTS.md][agents].
 
@@ -277,6 +277,11 @@ Replace each `<…>` by the rule below the block.
   project's web address and cut everything after the host. Do not add `/api/v4`: the code adds it.
   It is `https://gitlab.com` for projects on gitlab.com.
 - `confluenceSpaces`: owner answer 3.
+- To remove a project or space, delete it from its list and deploy. While the source keeps at least 1 other project or
+  space, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes
+  their vectors. Removing the last project or space of a source is unsupported: that deployment has no sync steps for the
+  source, so no sync marks its documents. For an urgent removal, follow
+  [Withdrawn content][runbook-withdrawn] in the runbook.
 - `confluenceBaseUrl`: the gateway form with the cloud id from section 2, check 5. Use the site form
   `https://<site>.atlassian.net` only for a classic API token. The wrong form for the token type
   gives HTTP 401 in every Confluence sync.
@@ -333,7 +338,7 @@ No check proves that a host, path, space key or token is real. Only the first sy
 (section 5, check 2).
 
 Long `gitlabProjects` or `confluenceSpaces` lists (hundreds of entries) need no other step. Their
-size limits are in [docs/13_connecting_data_sources.md][sources], "Long project and space lists".
+size limits are in [docs/sources-and-tokens.md][sources], "Long project and space lists".
 
 ---
 
@@ -421,7 +426,7 @@ flowchart TD
    3. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot
       delete it. Stop and report (section 8) with all outputs. The person with AWS admin rights deletes the
       failed stack and the resources it kept, for example the Knowledge Base `rag-s3v-kb` or the log group
-      `/rag/audit-retrieval`, by [docs/manual-cdk-deployment.md][manual-cdk], "After a failed first production
+      `/rag/audit-retrieval`, by [docs/checks-before-access.md][manual-cdk], "After a failed first production
       deploy". Do not touch a stack that shows `CREATE_COMPLETE`.
    4. If section 6 names the cause, fix `deployment/production.json` as it says, then start again at step 2.
       If the file does not change, start again at step 4.
@@ -776,8 +781,8 @@ before it and a random suffix after it.
 - **Agent skill:** `skills/ask-dunelm-docs/SKILL.md` reads the API URL from `ASK_THE_DOCS_URL` and works only in mode
   `none`. It has no default URL: a User sets `ASK_THE_DOCS_URL` to the URL of the API to ask.
 - `frontend/packages/backstage-plugin-rag/README.md`: the Backstage install and the shared secret (section 4, step 9).
-- [docs/manual-cdk-deployment.md][manual-cdk]: the checks before access opens, and the cleanup after a failed first deploy, for the person with AWS admin rights.
-- [docs/13_connecting_data_sources.md][sources]: each source, its token and its settings.
+- [docs/checks-before-access.md][manual-cdk]: the checks before access opens, and the cleanup after a failed first deploy, for the person with AWS admin rights.
+- [docs/sources-and-tokens.md][sources]: each source, its token and its settings.
 - `deployment/README.md`: the optional keys of `production.json` and the CI check.
 - [docs/RUNBOOK.md][runbook]: each alarm and its first action, after the handover.
 - `docs/decision-log.md` and `docs/adr/`: the decisions behind the rules on this page.
@@ -845,7 +850,8 @@ The fields come from the audit record (`outcome`, `steps`) and the step type wri
 <!-- Link targets for the reference-style links above. The docs site (docs/deployer-guide.md) redefines them from docs/. -->
 [dev-guide]: docs/deploy-dev-from-a-laptop.md
 [runbook]: docs/RUNBOOK.md
+[runbook-withdrawn]: docs/RUNBOOK.md#withdrawn-content
 [agents]: AGENTS.md
-[manual-cdk]: docs/manual-cdk-deployment.md
-[sources]: docs/13_connecting_data_sources.md
+[manual-cdk]: docs/checks-before-access.md
+[sources]: docs/sources-and-tokens.md
 [release-checks]: docs/release-checks.md

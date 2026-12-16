@@ -1,4 +1,4 @@
-# Operations Runbook - RAG System (S3 Vectors engine)
+# Operations runbook: HIBA (S3 Vectors engine)
 
 > **Start page for the company account: `DEPLOYER.md` (repo root).** This page is for the Owner: each alarm, what it means, the first action, and teardown. It does not deploy the company account.
 
@@ -30,7 +30,7 @@ export AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 > `RagRetrievalStack`). Never touch `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` or `DocsStack`.
 
 ## What's deployed
-2 stacks run: `RagIngestionStack` (ingestion) and `RagRetrievalStack` (answering). The ids change on each recreate, so we read them live from the stack outputs. The [services page](system/services.md#stacks) lists what each stack owns.
+2 stacks run: `RagIngestionStack` (ingestion) and `RagRetrievalStack` (answering). The ids change on each recreate, so we read them live from the stack outputs. The [services page](system/system-map.md#stacks) lists what each stack owns.
 
 ## Deploy a change
 Production goes only through GitLab CI, and [`DEPLOYER.md`](deployer-guide.md) section 4 describes that path. A dev account uses the laptop script only, as [deploy from a laptop](deploy-dev-from-a-laptop.md) describes. The script always passes the model ARN. Without it every `/query` gets HTTP 502. After a deploy, we run the quick check below.
@@ -40,12 +40,12 @@ Where it lives: the script is `./scripts/deploy-dev.sh`, the setting is `modelAr
 ## Verify (quick check)
 A quick check is a short check that the main paths of the system work. We run it with `RAG_BASE_URL=".../prod/" pnpm run quick-check`.
 It runs 7 checks. A grounded question returns HTTP 200, is not refused and has at least 1 citation, and the response carries `latencyMs` and `traceId`.
-An unanswerable question gets an honest refusal, and a request with empty text gets 400. `POST /feedback` accepts a verdict. When a check fails, the command exits with a non-zero code.
+An unanswerable question gets a refusal, and a request with empty text gets 400. `POST /feedback` accepts a verdict. When a check fails, the command exits with a non-zero code.
 
 For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. The check script is `scripts/quick-check.mjs`, the collection is in `bruno/rag-system/`, and `bruno/README.md` explains it.
 
 **CI verification jobs (`stage: validate` in `.gitlab-ci.yml`).** CI means continuous integration:
-the automatic checks that the pipeline defines for every change. The pipeline is defined but has never run. The jobs are `backend`,
+the automatic checks that the pipeline defines for every change. The jobs are `backend`,
 `eval-gate`, `documentation`, `frontend` and `dependency-audit`. Each job can run by hand with the command in its definition.
 A test, `tests/doc-drift.test.ts`, fails if a job is missing from this list.
 
@@ -1144,7 +1144,7 @@ Expected: every child returns `failed` with `ListingUnavailable`, because no pro
 Lambda fails. ImportSource releases the source lock at once, with no drain, sends 1 email ("RAG sync: import failed",
 error `ListingUnavailable`) and ends in `ImportFailed`. `GitLabImportStaleProjectAlarm` fires; `GitLabImportErrorsAlarm`
 does not. Confluence runs in its own execution and is not affected. `lock#gitlab` is absent afterwards.
-Restore: put the real token with the `read -rs` procedure in `docs/13_connecting_data_sources.md`.
+Restore: put the real token with the `read -rs` procedure in `docs/sources-and-tokens.md`.
 
 **R5. Concurrent runs.**
 
@@ -1200,7 +1200,7 @@ audit
 **R10. An unversioned exact row.** No longer applies: there is no exact table (D-268).
 
 **R11. GitLab content fixtures.** These need a real allowlisted test project and a valid token,
-which dev did not have on 2026-11-18. Commit each file, then run R5.
+which dev does not have. Commit each file, then run R5.
 
 ```bash
 head -c 1100000 /dev/urandom | base64 > big.md                       # a large file: written, no size cap (D4.1)
@@ -1230,6 +1230,6 @@ aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,Unre
 ```
 
 The query Lambda reserves 20. Lambda refuses a reservation that leaves under 100 unreserved
-([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html), read 2026-12-03). Live dev,
-2026-12-03: `ConcurrentExecutions` 400, `UnreservedConcurrentExecutions` 378. [VERIFY: run this in the production
+([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). In the dev account,
+`ConcurrentExecutions` is 400 and `UnreservedConcurrentExecutions` is 378. [VERIFY: run this in the production
 account.]

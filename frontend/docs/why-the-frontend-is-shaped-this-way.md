@@ -7,7 +7,7 @@ The reasons behind the frontend layout. The package list is in `frontend/README.
 - `@internal/plugin-rag` is the frontend plugin Backstage loads. Its `src/chat/` folder holds the chat: the client, the rules of the chat (what a refusal looks like, what an error says) and the `<RagChat>` component. The view-model tests in `test/chat/` need no browser.
 - `@internal/plugin-rag-backend` is the backend plugin Backstage loads. The names follow Backstage's convention (`plugin-<id>` and `plugin-<id>-backend`).
 
-Until D-242 the chat code was 2 extra packages, plus a local test page. Only that page needed the split. The split made the plugin copy both packages into its tarball, and it needed 3 separate installs.
+The chat code lives in the frontend plugin and needs no extra package. A split into more packages would make the plugin copy each of them into its tarball and need 3 separate installs.
 
 ## Why the backend plugin exists
 

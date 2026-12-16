@@ -1,4 +1,4 @@
-# AGENTS.md - RAG System
+# AGENTS.md - HIBA
 
 Internal question-answering over the GitLab Markdown and Confluence pages configured for import, on AWS Bedrock
 (Knowledge Base on S3 Vectors) in eu-west-1. TypeScript CDK `infra/`, TypeScript Lambda `src/`,
@@ -18,8 +18,8 @@ Record finished work in the commit and `docs/decision-log.md`.
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Interactive explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
-- **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/04_domain_model.md`).
+- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Repo explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Code path map** (the paths as a rotatable picture with code excerpts) → `docs/system/repo-map.html`. **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/domain-model.md`).
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →
   `docs/adr/` and `docs/decision-log.md`. ADRs override prose. Write an ADR from

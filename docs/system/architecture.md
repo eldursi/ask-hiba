@@ -1,4 +1,4 @@
-# System Architecture
+# System architecture
 
 This page is for developers who change the code. It explains how the system is built and why, section by section.
 Read [code-tour.md](code-tour.md) first. It follows 1 question through the code. This page then gives the whole shape.
@@ -13,7 +13,7 @@ How to read the citations:
 - Where the prose docs and the code disagree, this page reports the code. A claim that nothing in the repo
   proves is marked `[VERIFY]`.
 - This page describes the repository, not an AWS account. What runs in dev now is in 1 place:
-  [Where it runs](system-map.md#where-it-runs).
+  [Where it runs](system-map.md#status-and-where-it-runs).
 - Diagrams live in [diagrams.md](diagrams.md). Languages and dependencies are in [dependencies.md](dependencies.md).
   Decisions are in `docs/adr/` and the [decision log](../decision-log.md).
 
@@ -25,7 +25,7 @@ The system is an internal question-answering service. It answers from the config
 (rendered HTML), and it runs on AWS in `eu-west-1`. It has no Jira source, and it does not import Confluence attachments.
 
 A user posts a question to 1 HTTP endpoint, `POST /query`, and gets an answer with numbered citations. When the
-corpus cannot support an answer, the user gets an honest refusal instead. The design refuses rather than guesses.
+corpus cannot support an answer, the user gets a refusal instead. The design refuses rather than guesses.
 3 checks reduce the risk of a guess: the early citation check, contextual grounding and the Non-answer check.
 None of them guarantees it, and 2 limits matter:
 
@@ -135,7 +135,7 @@ eval/          Evaluation set, pass marks, live runner, offline scorer, opt-in E
 contracts/     contracts that 2 or more folders share: JSON files and pure TS modules (settings, header names, shared keys)
 ```
 
-### 3.1 `src/` — the application layer (TypeScript, ESM, Node 24 Lambda runtime)
+### 3.1 `src/`: the application layer (TypeScript, ESM, Node 24 Lambda runtime)
 
 The application layer has 2 halves. The core, the interfaces and the modules hold the rules and know nothing about AWS, and the
 implementations hold the AWS calls. The first table gives the layers, and the second gives the folders of the implementations.
@@ -181,7 +181,7 @@ Where it lives:
 | No RAG framework | AGENTS.md rule 11 |
 | Client shape | `src/implementations/aws-send-client.ts` (`AwsSendClient.send`) |
 
-### 3.2 `ingestion/` — acquisition (TypeScript on Node.js 24, [ADR-0025](../adr/0025-ingestion-runs-on-nodejs.md))
+### 3.2 `ingestion/`: acquisition (TypeScript on Node.js 24, [ADR-0025](../adr/0025-ingestion-runs-on-nodejs.md))
 
 Ingestion has 4 folders. `core/` holds the sync rules and has no AWS code, and
 `sources/` holds the HTTP clients. Only `aws/` and `handlers/` touch the AWS SDK or the environment.
@@ -252,7 +252,7 @@ Where it lives:
 | Bundling | `ingestionFunction` (`infra/constructs/import-lambda.ts`), with `externalModules: []` |
 | Allowlists | [D-121](../decision-log.md#d-121); `addImportLambda` writes the file (`bundledFiles`, `allowlistJson`); context `gitlabProjects` and `confluenceSpaces`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) reads it |
 
-### 3.3 `infra/` — AWS CDK (TypeScript, `cdk.json` → `pnpm exec tsx infra/app.ts`)
+### 3.3 `infra/`: AWS CDK (TypeScript, `cdk.json` → `pnpm exec tsx infra/app.ts`)
 
 The infrastructure code builds up to 3 stacks, and each stack owns one part of the system:
 
@@ -299,7 +299,7 @@ Where it lives:
 
 (All construct files above are in `infra/constructs/`.)
 
-### 3.4 `frontend/` — the 2 Backstage plugins (separate pnpm workspace)
+### 3.4 `frontend/`: the 2 Backstage plugins (separate pnpm workspace)
 
 The frontend is its own workspace root, and 1 lock file covers both plugins.
 
@@ -344,7 +344,7 @@ Where it lives:
 | Limits | [D-139](../decision-log.md#d-139); `LAMBDA_MAY_RUN_MS` is the 30 s |
 | Pack check | `pnpm run pack:check` |
 
-### 3.5 `eval/` — the Evaluation (Node, no framework)
+### 3.5 `eval/`: the Evaluation (Node, no framework)
 
 - The evaluation set has 28 starter cases over the sample corpus, in 4 categories: `factual`, `exact-identifier`, `multi-hop` and
   `refusal`. The real-corpus set is an owner input.
@@ -375,7 +375,7 @@ This section follows 1 document from the source to an answer. Bedrock manages 3 
 storage. The repository owns the others. The query Lambda runs retrieval and generation itself (stages 5 to 7), which means
 1 embedding, 1 S3 Vectors `QueryVectors` and then `Converse`. The application owns the Answer policy (stage 8).
 
-### Stage 1 — Ingestion (ours, TypeScript)
+### Stage 1: Ingestion (ours, TypeScript)
 
 Every source runs on 1 shared scope run. Its loop reads the state file, lists, plans, removes, fetches and writes in batches, and saves the
 state file. Each source is an adapter with 2 operations, `list` and `read(ref)`. The machines that run the loop are in
@@ -432,7 +432,7 @@ Where it lives:
 | No exact lookup | [ADR-0024](../adr/0024-three-dynamodb-tables.md) |
 | Key layout | `infra/config.ts` and the importers' content modules; `SOURCE_IMPORTS` |
 
-### Stage 2 — Chunking (managed, configured by us)
+### Stage 2: Chunking (managed, configured by us)
 
 Chunking is managed by Bedrock and configured by us. The repository has no chunking code. Each Knowledge Base data source uses `SEMANTIC`
 chunking with 512 max tokens, buffer size 1 and breakpoint percentile 95. Semantic chunking has no overlap setting. Chunking cannot
@@ -441,7 +441,7 @@ source name suffix (now `-sem`), or the new data source collides with the old na
 
 Where it lives: `infra/constructs/s3-vectors-kb-construct.ts`, ADR-0021.
 
-### Stage 3 — Embedding (managed, configured by us)
+### Stage 3: Embedding (managed, configured by us)
 
 The embedding model is configuration. The default is Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a
 foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full re-ingest.
@@ -460,7 +460,7 @@ Where it lives:
 | Query-time embedding | `EMBEDDING_MODEL_ARN`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
 
 <a id="stage-4-vector-store"></a>
-### Stage 4 — Index
+### Stage 4: Index
 
 The index lives in Amazon S3 Vectors, declared natively. A vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic
 `VECTOR` Knowledge Base.
@@ -492,7 +492,7 @@ Where it lives:
 | Text search | `AwsCustomResource` `TextSearchConfig` calls `UpdateMetadataConfiguration`; `pnpm run deploy:review` refuses via `indexModeVerdict` in `scripts/deploy-production.ts` |
 | Managed Knowledge Base | ADR-0011, AGENTS.md rule 12 |
 
-### Stage 5 — Retrieval
+### Stage 5: Retrieval
 
 Hybrid is the only retriever, and it is wired into the generation step. `AnswerGeneration` has 1 operation, `generate(question, history)`.
 
@@ -522,7 +522,7 @@ Where it lives:
 | Candidates | `rerankCandidates` |
 | Router | `src/modules/router/router.ts` `Router.run` |
 
-### Stage 6 — Reranking
+### Stage 6: Reranking
 
 Reranking is on in a deploy that sets a reranker model and off without one. No Bedrock reranker exists in `eu-west-1`, an accepted
 handicap of the chosen engine. Retrieval is not vector-only, because it fuses keyword and vector rankings (stage 5).
@@ -554,7 +554,7 @@ Where it lives:
 | Rerank Region | `RERANK_REGION` in `contracts/runtime-constants.ts` |
 | Grants | `infra/constructs/query-api-construct.ts` |
 
-### Stage 7 — Generation
+### Stage 7: Generation
 
 The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no
 marker, gives an empty Draft, so the Answer policy refuses. The marker parser reads no marker inside inline or fenced code, and it keeps a
@@ -619,7 +619,7 @@ Where it lives:
 | I/O guardrail | `InputOutputGuardrail`, env `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`; `OUTPUT_PII_ENTITIES`; [D-118](../decision-log.md#d-118), [D-125](../decision-log.md#d-125); text `GUARDRAIL_BLOCK_TEXT` |
 | Tier | context `guardrailTier`; `GroundingGuardrail` (D-291) |
 
-### Stage 8 — Answer policy (the honesty check)
+### Stage 8: Answer policy
 
 The Answer policy is the 1 check that every answer passes, and the only grounding check. It runs 4 checks in order:
 
@@ -652,7 +652,7 @@ Where it lives:
 | Grounding guardrail | `AwsCustomResource` `GroundingGuardrail`, name `rag-grounding-guardrail`, Standard tier, EU guardrail profile, [D-291](../decision-log.md#d-291); threshold D-292, D-293; `createQueryGuardrails` in `infra/constructs/query-guardrails.ts` |
 | Non-answer check | `src/implementations/bedrock/bedrock-non-answer-check.ts`; text of a non-answer reply D-294 |
 
-## 5. Runtime topology — what runs where
+## 5. Runtime topology: what runs where
 
 Every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (it runs in the host's Node.js backend) or a browser, and there is no container. This section lists every
 runtime part, then tells the 2 stories end to end: 1 question, and 1 sync. The AWS picture of both paths

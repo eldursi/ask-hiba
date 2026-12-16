@@ -2,7 +2,7 @@
 
 > **Company account: start at `DEPLOYER.md` (repo root).** This page is for a laptop deploy to a dev account only. Never use it for the company account.
 
-A developer, or a coding agent, deploys the RAG system to a dev AWS account from a laptop, and this page walks through it.
+A developer, or a coding agent, deploys HIBA to a dev AWS account from a laptop, and this page walks through it.
 We give the copy-and-paste path first. The test steps follow, then the first-time setup of a new account, and the background comes last.
 
 Run every command from the repo root, in 1 zsh terminal. Every step ends with a **Worked when** line that a command can check.
@@ -70,7 +70,7 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
    or `--context sourceMockRetryAfterSeconds=<s>` to the array.
 
    **Real sources.** Use only projects and spaces that every employee can read. Put each token into its secret first:
-   see [Put a token into its secret](13_connecting_data_sources.md#put-a-token-into-its-secret). Do not paste a token in the terminal.
+   see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret). Do not paste a token in the terminal.
 
    ```bash
    CTX=(
@@ -720,12 +720,12 @@ S3 Vectors index first, then run it again. Never destroy a stack that holds real
   steps, the 403 effect on the quick check and the rotation are in [RUNBOOK.md](RUNBOOK.md), "API protection secret".
 - **Sources and tokens.** The Owner decides which employee-readable sources to connect.
   Tokens go into Secrets Manager only, through a file, never as a command argument:
-  see [13_connecting_data_sources.md](13_connecting_data_sources.md), "Put a token into its secret".
+  see [sources-and-tokens.md](sources-and-tokens.md), "Put a token into its secret".
   [Deploy](#deploy), Step 3, has the deploy settings. With real sources the 2 sync machines exist; a GitLab project also turns the sample corpus off.
   Their schedules stay off until `--context syncSchedulesEnabled=true`; set it only after a manual sync with real tokens completes.
 - **Production.** Follow `DEPLOYER.md`.
 - **Access.** A green deploy is not a decision to open access. The checks before access opens are in
-  [manual-cdk-deployment.md](manual-cdk-deployment.md), "Checks before access opens".
+  [checks-before-access.md](checks-before-access.md), "Checks before access opens".
 
 ### Test MCP gateway (optional)
 
@@ -786,5 +786,5 @@ The prose above keeps names to a minimum. These are the exact references.
 | Sync machines absent with no source | `infra/ingestion-stack.ts` |
 | Query Lambda settings and their context keys | `contracts/query-settings.ts` |
 | Stacks and what each holds | [services.md](system/services.md) |
-| Sync flow and real-source details | [13_connecting_data_sources.md](13_connecting_data_sources.md) |
+| Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
 | Quick check lines test | `tests/deploy-guide.test.ts` |

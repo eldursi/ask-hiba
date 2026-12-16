@@ -1328,7 +1328,7 @@
     "path": "infra/ingestion-stack.ts",
     "type": "file",
     "summary": "The ingestion CDK stack (RagIngestionStack): the corpus, the knowledge base and the sync machines.",
-    "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the system state DynamoDB table, the ops alert SNS topic and the ImportSource and IndexSource Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
+    "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the system state DynamoDB table, the ops alert SNS topic and the import workflow and the index workflow Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
     "key": [
       "IngestionStack",
       "buildIngestionStack"
@@ -1396,7 +1396,7 @@
     "path": "infra/constructs/cleanup-source-construct.ts",
     "type": "file",
     "summary": "Builds the cleanup Lambda that removes deleted content for one source.",
-    "details": "Runs as a step of the ImportSource machine and works in bounded batches. It deletes removed documents from the Corpus bucket for its own source only.",
+    "details": "Runs as a step of the import workflow and works in bounded batches. It deletes removed documents from the Corpus bucket for its own source only.",
     "key": [
       "CleanupSource"
     ]
@@ -1433,7 +1433,7 @@
     "path": "infra/constructs/import-batch-steps.ts",
     "type": "file",
     "summary": "Defines the 5 states that import one GitLab project or Confluence space.",
-    "details": "This is the child execution of the ImportSource Distributed Map (a Step Functions step that runs many items in parallel). It calls the importer until it reports complete, retries on Retry-After and returns unsafe on an unknown error so the parent drains before it releases ownership.",
+    "details": "This is the child execution of the import workflow's Distributed Map (a Step Functions step that runs many items in parallel). It calls the importer until it reports complete, retries on Retry-After and returns unsafe on an unknown error so the parent drains before it releases ownership.",
     "key": [
       "buildImportProcessor"
     ]
@@ -1454,19 +1454,19 @@
   {
     "path": "infra/constructs/import-source-construct.ts",
     "type": "file",
-    "summary": "The ImportSource Step Functions machine that imports one source and requests indexing.",
-    "details": "A 15-state machine started by one EventBridge Scheduler schedule per source (off until context syncSchedulesEnabled is true). It takes ownership of the source, imports each project or space in parallel, runs cleanup and sends one indexing request to the IndexSource SQS queue. It emails the ops topic on failure.",
+    "summary": "The import workflow (AWS Step Functions) that imports one source and requests indexing.",
+    "details": "A 15-state machine started by one EventBridge Scheduler schedule per source (off until context syncSchedulesEnabled is true). It takes ownership of the source, imports each project or space in parallel, runs cleanup and sends one indexing request to the index workflow SQS queue. It emails the ops topic on failure.",
     "key": [
-      "ImportSource"
+      "The import workflow"
     ]
   },
   {
     "path": "infra/constructs/index-source-construct.ts",
     "type": "file",
-    "summary": "The IndexSource Step Functions machine and SQS queue that start and watch knowledge base ingestion jobs.",
+    "summary": "The index workflow (AWS Step Functions) and SQS queue that start and watch knowledge base ingestion jobs.",
     "details": "A 10-state machine takes each indexing request from an SQS queue, starts one Bedrock ingestion job, polls it and finalises the result. It creates the queue, a dead-letter queue, the consumer, acceptance and finalisation Lambdas and the freshness alarms.",
     "key": [
-      "IndexSource"
+      "The index workflow"
     ]
   },
   {
@@ -1554,7 +1554,7 @@
     "path": "infra/constructs/source-import-construct.ts",
     "type": "file",
     "summary": "Creates the importer Lambda and settings for one text source (GitLab or Confluence).",
-    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. The ImportSource machine calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
+    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
     "key": [
       "SourceImportConstruct",
       "SOURCE_IMPORTS"
@@ -1581,7 +1581,7 @@
   {
     "path": "infra/constructs/sync-steps.ts",
     "type": "file",
-    "summary": "Parts shared by the ImportSource and IndexSource machines.",
+    "summary": "Parts shared by the import and index workflows.",
     "details": "Holds the freshness metric names, the indexing request contract, the owner names, the JSONata (a query language used inside Step Functions) expressions and the one email both machines send. The email holds only the source, the error name and the execution ARN.",
     "key": [
       "SYNC_METRIC_NAMESPACE",
@@ -1975,7 +1975,7 @@
     "path": "ingestion/aws/source-lock.ts",
     "type": "file",
     "summary": "Keeps 1 DynamoDB lock record per source so only 1 import or index run writes at a time.",
-    "details": "ImportSource acquires the lock before its first write, IndexSource takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the control table in DynamoDB.",
+    "details": "The import workflow acquires the lock before its first write, the index workflow takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the control table in DynamoDB.",
     "key": [
       "DynamoSourceLock",
       "LockTimes",
@@ -2129,8 +2129,8 @@
   {
     "path": "ingestion/core/index-request.ts",
     "type": "file",
-    "summary": "Defines and validates the 5-key indexing request that ImportSource sends over SQS.",
-    "details": "The request holds source, importId, snapshotCapturedAt, importComplete and partial. The consumer, the acceptance Lambda and the finalisation all check a request with parseIndexRequest. executionName builds the IndexSource run name.",
+    "summary": "Defines and validates the 5-key indexing request that the import workflow sends over SQS.",
+    "details": "The request holds source, importId, snapshotCapturedAt, importComplete and partial. The consumer, the acceptance Lambda and the finalisation all check a request with parseIndexRequest. executionName builds the index workflow run name.",
     "key": [
       "parseIndexRequest",
       "IndexRequest",
@@ -2216,7 +2216,7 @@
   {
     "path": "ingestion/core/scope-worker.ts",
     "type": "file",
-    "summary": "Runs 1 call of 1 ImportSource child: checks the event and the lock, then runs the scope.",
+    "summary": "Runs 1 call of 1 import workflow child: checks the event and the lock, then runs the scope.",
     "details": "An unusable event (wrong source, no owner, scope outside the allowlist) throws ImportRequestInvalid before any request. Otherwise it builds the scope run dependencies and returns more, retry, complete or failed.",
     "key": [
       "scopeCall",
@@ -2267,7 +2267,7 @@
     "path": "ingestion/handlers/accept-index-request.ts",
     "type": "file",
     "summary": "Lambda that grants a source to an import run and accepts an index request.",
-    "details": "It handles 2 actions from Step Functions. acquireImport takes the source lock for 1 ImportSource run or answers not acquired. acceptIndexRequest validates the indexing request and moves the lock to the IndexSource run. It talks to DynamoDB, Step Functions and Bedrock.",
+    "details": "It handles 2 actions from Step Functions. acquireImport takes the source lock for 1 import workflow run or answers not acquired. acceptIndexRequest validates the indexing request and moves the lock to the index workflow run. It talks to DynamoDB, Step Functions and Bedrock.",
     "key": [
       "handler",
       "handleAcceptance",
@@ -2313,7 +2313,7 @@
   {
     "path": "ingestion/handlers/finalise-index.ts",
     "type": "file",
-    "summary": "Lambda that finishes an IndexSource run: commits or releases the source lock.",
+    "summary": "Lambda that finishes an the index workflow run: commits or releases the source lock.",
     "details": "The event names 1 result: a Bedrock ingestion job, a start error or a status error. A clean job after a complete import commits the last complete sync and releases the lock in 1 transaction, then publishes the freshness metric. An uncertain result keeps the lock for the next inspection.",
     "key": [
       "handler",
@@ -2336,7 +2336,7 @@
   {
     "path": "ingestion/handlers/index-consumer.ts",
     "type": "file",
-    "summary": "SQS consumer that starts 1 IndexSource run for each indexing request.",
+    "summary": "SQS consumer that starts 1 index workflow run for each indexing request.",
     "details": "It reads source and importId from the message and starts a Step Functions run named after them. A duplicate message with the same input is accepted; a different input or any other error fails the message, so SQS retries and then sends it to the dead letter queue.",
     "key": [
       "handler",
@@ -2571,7 +2571,7 @@
   {
     "path": "ingestion/tests/index-consumer.test.ts",
     "type": "file",
-    "summary": "Tests the SQS consumer: 1 indexing request starts 1 IndexSource run with a fixed name.",
+    "summary": "Tests the SQS consumer: 1 indexing request starts 1 index workflow run with a fixed name.",
     "details": "Duplicate cases use the real ExecutionAlreadyExists class from the SDK.",
     "key": []
   },
@@ -3866,9 +3866,9 @@
     "summary": "Pins who may write the source record and the lock record in the sync machines.",
     "details": "Only the finalisation step may commit a source record, and only conditioned writes may touch the lock. The test checks the sync machine definitions against the shared contract file. It runs with pnpm run check and in CI.",
     "key": [
-      "IndexSource only records its job id",
+      "The index workflow only records its job id",
       "only FinaliseResult can commit",
-      "ImportSource releases only after an error"
+      "The import workflow releases only after an error"
     ]
   },
   {
@@ -3910,13 +3910,13 @@
   {
     "path": "tests/architecture/sync-machines.architecture.test.ts",
     "type": "file",
-    "summary": "Runs the ImportSource state machine in the simulator and pins every path through it.",
+    "summary": "Runs the import workflow state machine in the simulator and pins every path through it.",
     "details": "It checks the approved states, ownership checks, per-source isolation, retries, native release and the handoff near the timeout. Each source runs the same definition with its own importer. It runs with pnpm run check and in CI.",
     "key": [
       "has the 15 approved top-level states",
       "each source calls only its own importer",
       "ownership held by another run: skip with no release",
-      "near-timeout handoff keeps ownership for IndexSource"
+      "near-timeout handoff keeps ownership for the index workflow"
     ]
   },
   {
@@ -4207,7 +4207,7 @@
     "path": "tests/import-source-iam-synth.test.ts",
     "type": "file",
     "summary": "Checks that no IAM statement allows redriving a sync machine execution.",
-    "details": "CDK adds a redrive action to the ImportSource policy, and the owner decided to deny it. The test checks that only Start, Describe and Stop remain for the child executions. It runs with pnpm run check and in CI.",
+    "details": "CDK adds a redrive action to the import workflow policy, and the owner decided to deny it. The test checks that only Start, Describe and Stop remain for the child executions. It runs with pnpm run check and in CI.",
     "key": [
       "no statement allows states:RedriveExecution",
       "Map policy keeps Start, Describe and Stop"
@@ -4228,7 +4228,7 @@
   {
     "path": "tests/index-source-construct.test.ts",
     "type": "file",
-    "summary": "Runs the IndexSource state machine in the simulator and pins its paths.",
+    "summary": "Runs the index workflow state machine in the simulator and pins its paths.",
     "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry. It runs with pnpm run check and in CI.",
     "key": [
       "runs the 3 control Lambdas at 256 MB",
@@ -4632,7 +4632,7 @@
     "summary": "Pins the sync timing numbers and the relations between them.",
     "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It runs with pnpm run check and in CI.",
     "key": [
-      "ImportSource 12 h, IndexSource 24 h",
+      "The import workflow 12 h, the index workflow 24 h",
       "ownership expiry values",
       "queue handoff covers every SQS receive",
       "bounded retriers"
@@ -4713,7 +4713,7 @@
     ]
   },
   {
-    "path": "docs/04_domain_model.md",
+    "path": "docs/domain-model.md",
     "type": "file",
     "summary": "Domain model: who builds each concept of the system and the rules the tests check.",
     "details": "Walks the chain from question to answer and lists the invariants (rules that must always hold). Developers read it next to the glossary.",
@@ -4724,7 +4724,7 @@
     ]
   },
   {
-    "path": "docs/13_connecting_data_sources.md",
+    "path": "docs/sources-and-tokens.md",
     "type": "file",
     "summary": "Reference for each import source (GitLab and Confluence): tokens, settings and how the sync flows.",
     "details": "Explains how to put a token into its secret and which settings are not tokens. The deployer and developer read it; it is not a deploy procedure.",
@@ -4735,7 +4735,7 @@
     ]
   },
   {
-    "path": "docs/14_rag_quality_roadmap.md",
+    "path": "docs/quality-roadmap.md",
     "type": "file",
     "summary": "Roadmap of ideas that could improve retrieval and answer quality, sorted by effort.",
     "details": "Lists built measurements, open small levers, medium efforts and options blocked in eu-west-1. The owner and developer read it to pick the next quality work.",
@@ -5097,14 +5097,14 @@
     "path": "docs/assets/diagrams/build_sync_import.py",
     "type": "file",
     "summary": "Python script that draws sync-import.svg, the import phase of the sync.",
-    "details": "Labels follow the ImportSource state machine and the import code.",
+    "details": "Labels follow the import workflow state machine and the import code.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/build_sync_index.py",
     "type": "file",
     "summary": "Python script that draws sync-index.svg, the indexing phase of the sync.",
-    "details": "Labels follow the IndexSource state machine and the index code.",
+    "details": "Labels follow the index workflow state machine and the index code.",
     "key": []
   },
   {
@@ -5351,11 +5351,9 @@
     "path": "docs/index.md",
     "type": "file",
     "summary": "Home page of the documentation site, with a table that sends each reader to the right page.",
-    "details": "Says what the system is and gives each role its reading path. A new reader follows the repo explorer, the system map, the code tour, the domain model and the glossary. The system map holds the status.",
+    "details": "Says what the system is and gives each role its reading path. Every new reader starts with the system map, the repo explorer, the code tour and the glossary. The system map holds the status.",
     "key": [
-      "Who are you?",
-      "What the system does",
-      "Status"
+      "Reading paths by role"
     ]
   },
   {
@@ -5373,7 +5371,7 @@
     "key": []
   },
   {
-    "path": "docs/manual-cdk-deployment.md",
+    "path": "docs/checks-before-access.md",
     "type": "file",
     "summary": "Checks before access opens to users, the risks to manage, stop conditions and rollback.",
     "details": "Sits around the deployer steps and also covers what a production setting protects and teardown. The deployer and owner read it.",
@@ -5573,17 +5571,6 @@
     ]
   },
   {
-    "path": "docs/system/journey-deployer-owner.md",
-    "type": "file",
-    "summary": "Journey 3: who decides, who deploys and what happens next, for production and dev.",
-    "details": "Covers settings rules and where each setting lives. The deployer and owner read it.",
-    "key": [
-      "Production deployment",
-      "Development deployment",
-      "Settings rules"
-    ]
-  },
-  {
     "path": "docs/system/journey-employee.md",
     "type": "file",
     "summary": "Journey 1: how an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
@@ -5592,15 +5579,6 @@
       "Ask and read the answer",
       "Give feedback",
       "When the chat cannot answer"
-    ]
-  },
-  {
-    "path": "docs/system/journeys.md",
-    "type": "file",
-    "summary": "Overview of the 3 user journeys (employee, content owner, deployer and owner) and where they meet.",
-    "details": "Links to the 3 journey pages. Anyone new reads it.",
-    "key": [
-      "The 3 people and where their journeys meet"
     ]
   },
   {
@@ -5632,7 +5610,7 @@
     "details": "Each part links to the page that explains it in full. Developers, the deployer and reviewers start here.",
     "key": [
       "Read this first: access and status",
-      "Where it runs",
+      "Status and where it runs",
       "The 3 paths"
     ]
   },
@@ -5759,7 +5737,7 @@
   {
     "path": "presentation/slidev/components/anim/ImportEndings.vue",
     "type": "file",
-    "summary": "Slide component: walkthrough of the failure endings of one ImportSource run.",
+    "summary": "Slide component: walkthrough of the failure endings of one the import workflow run.",
     "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
     "key": []
   },

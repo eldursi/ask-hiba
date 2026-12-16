@@ -1,4 +1,4 @@
-# Services
+# AWS services used
 
 This page lists every cloud service, model and SaaS integration the system uses, with the resources the CDK
 stacks declare and the file that declares each one. A developer reads it to find where a resource is built.
@@ -10,15 +10,11 @@ global services that the regional stacks use.
 
 > **Current-state boundary.** This inventory is read from the current CDK/runtime source. It does
 > not prove that any named resource exists in an AWS account. What runs in dev now is in
-> [Where it runs](system-map.md#where-it-runs).
+> [Where it runs](system-map.md#status-and-where-it-runs).
 
 ## Stacks
 
-| Stack (CFN name) | Built by | Role |
-|---|---|---|
-| `RagIngestionStack` | `infra/ingestion-stack.ts` | Ingestion - corpus, importers, **S3 Vectors Knowledge Base**, the 2 sync machine definitions (ImportSource, IndexSource), their schedules and the index request queue, shared ops SNS |
-| `RagRetrievalStack` | `infra/retrieval-stack.ts` | Answering - `/query` + `/feedback`, cost guard, guardrails, audit, the conversation table, the feedback email |
-| `RagDocsStack` | `infra/web-stack.ts` | Published Zensical site (added only by `--context docsStack=true`; needs `site/`) |
+The 3 stacks (`RagIngestionStack`, `RagRetrievalStack` and the opt-in `RagDocsStack`), what each owns and the file that builds each are in the [system map](system-map.md#stacks). The sections below list the resources by AWS service.
 
 ---
 
@@ -31,7 +27,7 @@ The services below are numbered so that other pages can point at them. We group 
 - **Operate and protect:** CloudWatch, SNS, SQS, Secrets Manager, Budgets and IAM.
 - **Deploy and host:** CloudFormation, STS, CloudFront and the docs stack.
 
-### 1. Amazon Bedrock — Knowledge Bases (the Index)
+### 1. Amazon Bedrock: Knowledge Bases (the Index)
 
 The system has a classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vectors. We declare every part of it as a native CloudFormation resource, in `infra/constructs/s3-vectors-kb-construct.ts`.
 
@@ -47,9 +43,9 @@ The system has a classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vec
 
 We use 1 data source per prefix, because the classic S3 data source accepts at most 1 inclusion prefix. Both data sources are configured with `dataDeletionPolicy: DELETE` and use `SEMANTIC` chunking (`maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95`). Chunking cannot change in place after we create a data source. A chunking change must also change the `-sem` name suffix. [ADR-0021](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) holds the reasons.
 
-The system has **no OpenSearch Serverless collection, no Aurora/pgvector and no Pinecone**. S3 Vectors holds the Index, and a deploy needs no OpenSearch and no reranker credential. Hybrid search (keyword plus vector) runs on the S3 Vectors index itself, through `QueryVectors`. The optional Rerank step is a Bedrock API call under the query role, not a separate store or credential. `docs/13_connecting_data_sources.md` states the same.
+The system has **no OpenSearch Serverless collection, no Aurora/pgvector and no Pinecone**. S3 Vectors holds the Index, and a deploy needs no OpenSearch and no reranker credential. Hybrid search (keyword plus vector) runs on the S3 Vectors index itself, through `QueryVectors`. The optional Rerank step is a Bedrock API call under the query role, not a separate store or credential. `docs/sources-and-tokens.md` states the same.
 
-### 2. Amazon Bedrock — Guardrails
+### 2. Amazon Bedrock: Guardrails
 
 A guardrail is a Bedrock filter that checks text. We use 2 of them, and each does a different job.
 
@@ -67,7 +63,7 @@ A setting chooses the tier of the input-output guardrail: `classic` (the default
 
 Both guardrails live in `infra/constructs/query-guardrails.ts`.
 
-### 3. Amazon Bedrock — Agent Runtime & Runtime APIs
+### 3. Amazon Bedrock: Agent Runtime & Runtime APIs
 
 The query Lambda and the sync machines call a small set of Bedrock runtime APIs.
 
@@ -248,7 +244,7 @@ IndexSource runs once per index request, started by the consumer Lambda. The mac
 
 A redrive resets the machine timeout. A managed policy therefore denies `states:RedriveExecution` on both machines' executions and on the Map children, and the deployer attaches it to the Owner's roles.
 
-We added 1 IAM policy resource that goes beyond "no new infrastructure": it allows `states:DescribeExecution` only on the 2 machines' executions, for the acceptance Lambda. The owner accepted this deviation. It runs in dev on the source mock, and its live acceptance checks passed in dev ([where it runs](system-map.md#where-it-runs)).
+We added 1 IAM policy resource that goes beyond "no new infrastructure": it allows `states:DescribeExecution` only on the 2 machines' executions, for the acceptance Lambda. The owner accepted this deviation. It runs in dev on the source mock, and its live acceptance checks passed in dev ([where it runs](system-map.md#status-and-where-it-runs)).
 
 | Item | Names and files |
 |---|---|
@@ -267,7 +263,7 @@ Secrets Manager holds the source tokens and, in one access mode, the shared API 
 
 | Item | Where |
 |---|---|
-| `GitlabToken`, `ConfluenceToken` | `infra/ingestion-stack.ts`; rotation in `docs/13_connecting_data_sources.md` |
+| `GitlabToken`, `ConfluenceToken` | `infra/ingestion-stack.ts`; rotation in `docs/sources-and-tokens.md` |
 | `ProxySecret` reader | `src/implementations/secrets/extension-secret.ts` |
 
 ### 16. AWS Budgets
@@ -396,9 +392,9 @@ The system talks to 2 source systems, to Backstage as the host of the chat, and 
 
 ## CI/CD and docs hosting
 
-We deploy with scripts, and the CI pipeline for production is defined but has not run. The docs site is built from `docs/` and hosted in our own account.
+We deploy with scripts. The docs site is built from `docs/` and hosted in our own account.
 
-- **CI:** GitLab CI is defined but has not run. The stages, jobs and checks are in [`ci-pipeline.md`](../ci-pipeline.md).
+- **CI:** the stages, jobs and checks are in the [CI pipeline](../ci-pipeline.md). Whether the pipeline has run is in the [system map](system-map.md#status-and-where-it-runs).
 - **Deploy to dev:** the script resolves the model ARN live from Bedrock, diffs by default, checks the account read-only with `--checks`, and deploys with `--deploy`.
 - **Deploy to production:** 3 steps run in CI only: validate, review and production deploy.
 - **Quick check and Evaluation:** a quick check script needs `RAG_BASE_URL`, and a live evaluation script runs the Evaluation set.
@@ -417,7 +413,7 @@ We deploy with scripts, and the CI pipeline for production is defined but has no
 
 ## Secrets & configuration
 
-This section lists names only. We reproduce no values, tokens, ARNs or account identifiers here, and none belong in this repo. Tokens go **only** into Secrets Manager, and deploy-time context is for non-secret configuration (`docs/13_connecting_data_sources.md`).
+This section lists names only. We reproduce no values, tokens, ARNs or account identifiers here, and none belong in this repo. Tokens go **only** into Secrets Manager, and deploy-time context is for non-secret configuration (`docs/sources-and-tokens.md`).
 
 **Secrets Manager (logical IDs; source tokens are populated post-deploy)**
 `GitlabToken`, `ConfluenceToken` - one pair, in `RagIngestionStack`.

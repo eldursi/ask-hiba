@@ -4,13 +4,11 @@ This page is the short orientation for anyone new to the system: a developer, th
 the system is, names its parts and gives the current status. Each part links to the page that explains it in full.
 
 The system answers employees' questions from the GitLab Markdown and Confluence pages configured for import. Each answer has cited
-sources, or it is an honest refusal. It runs serverless on AWS in `eu-west-1`.
+sources, or it is a refusal. It runs serverless on AWS in `eu-west-1`.
 
 Paths in backticks are repo-relative code paths. Pages under `docs/` are links.
 
-Related maps: [Repo explorer](repo-explorer.html), [Repository map](repo-map.html) and [Docs home](../index.md).
-
-The [isometric repository map](repo-map.html) shows the question, sync, operations and feedback paths as a rotatable map with embedded code citations. Its traffic illustrates direction, not live activity. The page states the source revision it describes and opens offline in a browser.
+The [repo explorer](repo-explorer.html) plays each flow step by step and explains every file, and the [code path map](repo-map.html) draws the same paths as a rotatable picture with code excerpts. Both open offline in a browser. The [docs home](../index.md) gives the reading path for each role.
 
 ## Read this first: access and status
 
@@ -32,7 +30,7 @@ page explains both modes, and the deployer guide describes the setup.
 | Both modes explained | [architecture.md, API protection modes](architecture.md#api-protection-modes) |
 | Setup | `DEPLOYER.md` |
 
-**Status.** The current status is in [Status](#status), after the 3 paths.
+**Status.** The current status is in [Status and where it runs](#status-and-where-it-runs), after the 3 paths.
 
 ## The 2 parts
 
@@ -75,7 +73,7 @@ flowchart TD
 
 ### Path 1: Question
 
-A question travels from the Backstage chat to an answer in 6 steps. [code-tour.md](code-tour.md) follows them through the code.
+A question travels from the Backstage chat to an answer in 6 steps. The [code tour](code-tour.md) follows them through the code.
 
 1. The Backstage chat widget sends the question to the Backstage backend plugin.
 2. The backend plugin adds the user headers, applies per-user limits and calls API Gateway `POST /query`.
@@ -109,15 +107,15 @@ flowchart TD
   FN --> SNS
 ```
 
-For the detail, read section 4 (the RAG stages) of [architecture.md](architecture.md) and its
-[question path, end to end](architecture.md#the-question-path-end-to-end), then [failure-modes.md](failure-modes.md).
+For the detail, read the [RAG stages](architecture.md#4-the-rag-pipeline-stage-by-stage) and the
+[question path, end to end](architecture.md#the-question-path-end-to-end) in the architecture reference, then the [failure modes](failure-modes.md).
 
 ### Path 2: Sync
 
 The sync copies the configured pages into S3 and then indexes them. It exists only when at least 1 source is
 configured. It runs in dev on the source mock and not yet in production. Each source runs on its own, in these steps:
 
-1. A schedule starts 1 ImportSource execution per source at 03:00 and 12:00 UTC.
+1. A schedule starts 1 ImportSource execution per source at 03:00 and 12:00 UTC. The schedules are off until the deployer sets `syncSchedulesEnabled` to `true`, which the deployer does after a manual sync with real tokens. A person starts the sync by hand until then.
 2. ImportSource takes the source lock, or skips this run.
 3. It runs 1 child per project or space. Each child calls the importer until the project or space is done.
 4. The cleanup Lambda removes the documents of projects and spaces that left the allowlist.
@@ -127,20 +125,20 @@ configured. It runs in dev on the source mock and not yet in production. Each so
 8. A clean job after a complete import commits the last complete sync and releases the source lock.
 
 A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [The ingestion path, end to end](architecture.md#the-ingestion-path-end-to-end)
-holds the full story, with resume, failure endings, recovery and limits, and section 6 of [diagrams.md](diagrams.md)
-holds the state diagrams.
+holds the full story, with resume, failure endings, recovery and limits, and the
+[sync machine diagrams](diagrams.md#6-sync-machines-state-by-state) hold the state diagrams.
 
 ```mermaid
 flowchart TD
   GL["GitLab Markdown"] --> EXG
   CF["Confluence pages"] --> EXC
   subgraph SG["GitLab source"]
-    SCG["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAG["Import workflow<br/>AWS Step Functions<br/>1 execution"]
+    SCG["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAG["ImportSource<br/>AWS Step Functions<br/>1 execution"]
     EAG --> EXG["GitLab importer<br/>AWS Lambda<br/>1 child per project"]
     EAG --> CLG["Cleanup<br/>AWS Lambda"]
   end
   subgraph SC["Confluence source"]
-    SCC["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAC["Import workflow<br/>AWS Step Functions<br/>1 execution"]
+    SCC["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAC["ImportSource<br/>AWS Step Functions<br/>1 execution"]
     EAC --> EXC["Confluence importer<br/>AWS Lambda<br/>1 child per space"]
     EAC --> CLC["Cleanup<br/>AWS Lambda"]
   end
@@ -150,7 +148,7 @@ flowchart TD
   EAC -->|"acquire, drain, release"| LOCK
   EAG -->|"index request"| Q["Index request queue<br/>Amazon SQS"]
   EAC -->|"index request"| Q
-  Q --> CO["Queue consumer<br/>AWS Lambda"] --> IS["Index workflow<br/>AWS Step Functions<br/>1 run per request"]
+  Q --> CO["Queue consumer<br/>AWS Lambda"] --> IS["IndexSource<br/>AWS Step Functions<br/>1 run per request"]
   IS -->|"take over, commit, release"| LOCK
   IS --> KB["Knowledge Base ingestion job<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors"]
   S3 -.-> KB
@@ -163,7 +161,7 @@ flowchart TD
 
 The ops path tells the Owner when something breaks, and it stops spend at the money limit.
 
-- CloudWatch alarms publish to the ops topic. [RUNBOOK.md](../RUNBOOK.md) lists each alarm and its first action.
+- CloudWatch alarms publish to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm and its first action.
 - When the monthly budget reaches 100 %, it starts the Budget watcher, which sets the Spend stop.
 - Then the cost guard answers 429 until a person clears the Spend stop.
 - The freshness alarm of each source fires after 22 h with no new last complete sync.
@@ -175,18 +173,14 @@ The ops path tells the Owner when something breaks, and it stops spend at the mo
 | Ops topic | SNS topic `OpsAlerts` |
 | Feedback pipe | `FeedbackNotify` |
 | Evaluation schedule setting | context `evalSchedule` |
-| Why the Spend stop, and the values | [alternatives-and-cost.md](alternatives-and-cost.md), `DEPLOYER.md` |
+| Why the Spend stop, and the values | [Alternatives and cost](alternatives-and-cost.md), `DEPLOYER.md` |
 
-For more, read [RUNBOOK.md](../RUNBOOK.md), [failure-modes.md](failure-modes.md),
-[architecture.md, CloudWatch alarms](architecture.md#cloudwatch-alarms) and section 7 of [diagrams.md](diagrams.md).
+For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md), the
+[CloudWatch alarms](architecture.md#cloudwatch-alarms) and the [cost control diagrams](diagrams.md#7-cost-control).
 
-## Status
+## Status and where it runs
 
-The 2 stacks run in the dev account (see [Where it runs](#where-it-runs)). Production is not deployed, and the GitLab CI pipeline has not run. The production settings file still holds placeholder values.
-
-## Where it runs
-
-This is the only dev status block. Other pages link here and do not repeat it.
+The 2 stacks run in the dev account. Production is not deployed, and the GitLab CI pipeline has not run. The production settings file still holds placeholder values. This section is the only dev status: other pages link here and do not repeat it.
 
 In dev we deployed both stacks. The feedback email pipe is
 deployed, and only the 3 DynamoDB tables exist. Dev imports from the source mock, not from a real GitLab or Confluence,
@@ -195,8 +189,8 @@ and both schedules are `DISABLED`. A person starts each sync by hand.
 Answers take 1 path in dev, the Bedrock Converse call. Retrieval is hybrid, with no reranker. We proved in dev that a
 question, a guardrail block and an unknown session answer as designed, and that a follow-up answers in context with a
 citation. We also proved the daily counter, a stored follow-up, a new session after expiry, the daily cap, the Spend stop
-and a stale source record. One item is open: 1 follow-up that needs the earlier turn was refused by
-grounding, and the cause is not known.
+and a stale source record. One item is open: in 1 sample, a vague follow-up was refused by the Non-answer check (`NO_ANSWER`) although the answer
+exists in the indexed pages. The [runbook](../RUNBOOK.md#known-limits-not-yet-seen-live) lists it as a known limit.
 
 Dev also runs the REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe. In a dev test,
 6 thumbs-down reports gave 6 emails and an empty DLQ.
@@ -231,12 +225,12 @@ The CDK app builds every stack, and every stack deploys to eu-west-1.
 
 | Stack | Owns | Entry point |
 |---|---|---|
-| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas | `infra/ingestion-stack.ts` |
+| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas (acceptance, which ImportSource also uses, and finalisation) | `infra/ingestion-stack.ts` |
 | `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
 | `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/web-stack.ts` |
 
 The answering stack depends on the ingestion stack in 1 direction only. There is no chat UI stack. The chat
-runs only inside Backstage. Section 3.3 and section 5 of [architecture.md](architecture.md) list every resource.
+runs only inside Backstage. [AWS services used](services.md) lists every resource with its console name.
 
 The CDK entry point is `infra/app.ts` `buildApp`.
 
@@ -254,7 +248,7 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Operational storage | 3 DynamoDB tables: SystemStateTable, `ConversationTable`, `FeedbackTable` (ADR-0024). | The operational records use independent keys; the 2 data tables keep their own lifetimes. |
 | Cost | Org-wide daily cap, Spend stop, Budget watcher on the monthly budget (ADR-0005, ADR-0007). | No per-team cost logic (AGENTS.md rule 6). |
 | Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0018). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive and takes up to 24 h. |
-| Grounding | 1 `AnswerPolicy` on every answer. The in-call guardrail does no grounding. | 1 refusal gate (AGENTS.md rule 5). |
+| Grounding | 1 `AnswerPolicy` on every answer. The in-call guardrail does no grounding. | 1 grounding check (AGENTS.md rule 5). |
 | Access control | API mode `none` by default; no document-level ACL (ADR-0010, ADR-0019). | Corpus is employee-readable only. |
 | Knowledge Base resources | Every Bedrock Knowledge Base is a native CloudFormation resource. | No custom resource for a Knowledge Base (AGENTS.md rule 12). |
 
@@ -295,20 +289,21 @@ content to check. Model calls are metered by token; the budget still needs a rea
 
 | I want to… | Start here |
 |---|---|
-| See the flows step by step and what every file does, in 1 interactive page | [repo-explorer.html](repo-explorer.html) (open it in a browser) |
-| Follow 1 question through the code | [code-tour.md](code-tour.md) |
+| See the flows step by step and what every file does, in 1 interactive page | [Repo explorer](repo-explorer.html) (open it in a browser) |
+| See the paths as a rotatable picture with code excerpts | [Code path map](repo-map.html) (open it in a browser) |
+| Follow 1 question through the code | [Code tour](code-tour.md) |
 | See 1 sample page and 1 sample question go end to end | [Code tour, worked example](code-tour.md#worked-example-from-a-sample-document-to-a-cited-answer) |
-| Find the file for a change, or understand the sync | [architecture.md](architecture.md) |
-| See every diagram | [diagrams.md](diagrams.md) |
+| Find the file for a change, or understand the sync | [Architecture reference](architecture.md) |
+| See every diagram | [Diagrams](diagrams.md) |
 | Name things correctly | [Glossary](../glossary.md) |
-| Know why a choice was made | [decision-log.md](../decision-log.md), `docs/adr/` (ADRs override prose) |
-| Deploy or change settings | [Deployer guide](../deployer-guide.md), `infra/AGENTS.md`, [ci-pipeline.md](../ci-pipeline.md) |
-| Act on an alarm | [RUNBOOK.md](../RUNBOOK.md) |
-| Check personal data and retention | [data-flow-inventory.md](data-flow-inventory.md) |
+| Know why a choice was made | [Decision log](../decision-log.md), `docs/adr/` (ADRs override prose) |
+| Deploy or change settings | [Deployer guide](../deployer-guide.md), `infra/AGENTS.md`, [CI pipeline](../ci-pipeline.md) |
+| Act on an alarm | [Runbook](../RUNBOOK.md) |
+| Check personal data and retention | [Personal data and retention](data-flow-inventory.md) |
 | Run or change the Evaluation | `eval/AGENTS.md` |
 | Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/` |
-| Call the API by hand | `bruno/README.md` |
-| Reach the docs assistant from an AI coding tool (dev only) | [connect-ai-coding-tool.md](../connect-ai-coding-tool.md) |
+| Call the API by hand | `bruno/README.md` (in the repository, not on this site) |
+| Ask HIBA from an AI coding tool (dev only) | [Use HIBA from an AI coding tool](../connect-ai-coding-tool.md) |
 | Pick the next ticket | The owner gives it; [Risks and open items](#risks-and-open-items) lists what is still open |
 | Find any document | The [home page](../index.md) |
 

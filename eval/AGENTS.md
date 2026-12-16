@@ -1,8 +1,9 @@
 # eval/ - the Evaluation: answer and refusal scores
 
 A quality measure over `../sample-corpus/` and the Confluence sample pages in `../sample-confluence/`, or over the
-company corpus with the company set (below). It blocks nothing (D-213); the sample cases and pass marks are
-placeholders (D-213). Every case goes through the deployed `/query`, so the
+company corpus with the company set (below). It blocks nothing by default (D-213). The CI job `eval-gate` fails a pipeline only when the variable
+`EVAL_OBSERVATIONS` names a live run that scored below a pass mark; unset, it checks only that the scorer can fail
+(`docs/ci-pipeline.md`). The sample cases and pass marks are placeholders (D-213). Every case goes through the deployed `/query`, so the
 scores describe what users get (D-83). Rules: see the root AGENTS.md.
 
 ## What it scores

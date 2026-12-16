@@ -1,15 +1,8 @@
 # System diagrams
 
-This page holds all diagrams of the system, drawn from the code. They show the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. We cite the code by file and symbol in [architecture.md](architecture.md), and the [system map](system-map.md#where-it-runs) lists what runs in the dev account.
+This page holds all diagrams of the system, drawn from the code. They show the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. We cite the code by file and symbol in the [architecture reference](architecture.md), and the [system map](system-map.md#status-and-where-it-runs) lists what runs in the dev account.
 
-**New to the system? Read the diagrams in this order:**
-
-1. [User journeys](journeys.md), the overview.
-2. [The system on AWS](#the-system-on-aws), on this page.
-3. [System map](system-map.md), the flow.
-4. [Journey 1](journey-employee.md) and [Journey 2](journey-content-owner.md).
-5. This page, section 4, then section 3.
-6. The developer views: sections 1, 2 and 5 to 8 of this page.
+New readers start with the 4 pages that the [docs home](../index.md) lists. This page is a reference: use the table below to find the diagram for a question.
 
 **Which view answers which question:**
 
