@@ -16,7 +16,7 @@ The rules in force. Each row names the entry or ADR that holds the reason.
 
 | Topic | Rule today | Entry |
 |---|---|---|
-| Visual guides | The offline isometric repository map embeds code citations for the question, sync, operations and feedback paths. The overview illustrations explain document updates, retrieval and grounding. | [D-319](#d-319) |
+| Visual guides | The code path map (`docs/system/repo-map.html`) is an offline isometric picture of the question, sync, operations and feedback paths. A script builds it from the current code: each citation is a file and an anchor string, and a test keeps the page equal to the build. The overview illustrations explain document updates, retrieval and grounding. | [D-319](#d-319), [D-322](#d-322) |
 | Product name | The product is HIBA, short for Home of Intelligent Business Answers. User-visible text uses it; code identifiers, file names and AWS resource names keep the old form. | [D-320](#d-320) |
 | Region | All stacks deploy to eu-west-1. Model calls use `eu.` inference profiles; the query role can call foundation models in 6 EU Regions, and the deploy check refuses any other model destination. | [D-45](#d-45), [D-164](#d-164), [D-204](#d-204) |
 | Models | Model ARNs are CDK context, never code. CDK creates the tagged application inference profile copy. Haiku 4.5 answers and judges; no model comparison now. | [D-45](#d-45), [D-107](#d-107), [D-288](#d-288) |
@@ -3243,3 +3243,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** The README "Start here" list and the `docs/index.md` role table are the only reading paths. Everyone starts with the system map, the repo explorer, the code tour and the glossary; the role table adds pages. The navigation follows that order. The 3 views of the system have distinct names: "System map" (written overview and status), "Repo explorer" (interactive flows and every file; its tabs are Overview, Ask a question, Sync, Ops and alarms, People and journeys, Files) and "Code path map" (rotatable picture with code excerpts, `docs/system/repo-map.html`).
 - **Reason.** Four pages published different reading orders, and 4 names for 3 views made readers unable to tell them apart. 
 - **Consequences.** The user journeys index and the deployer journey page are removed, because `docs/index.md` and `DEPLOYER.md` hold their content. Four docs files are renamed to plain names: `domain-model.md`, `sources-and-tokens.md`, `checks-before-access.md` and `quality-roadmap.md`. Earlier entries keep the old names as history.
+
+<a id="d-322"></a>
+### D-322 A script builds the code path map from the current code
+
+- **Decision.** `node scripts/repo-map/build.mjs` builds `docs/system/repo-map.html` from `scripts/repo-map/map-data.json` and `scripts/repo-map/template.html`. Each citation in the data is a file path and an anchor, a string that occurs on exactly 1 line of that file. The build finds the line, reads the excerpt from the working tree and works out each part's size and grid position from the cited files and connections. It fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. The page no longer names a pinned revision. `tests/repo-map.test.ts` checks every anchor and that the committed page equals the build.
+- **Reason.** The page was a hand-kept file made once from a temporary copy of an older commit, with fixed line numbers. It fell out of date when code moved. Anchors survive edits that only shift lines, and the test fails when a cited file changes without a rebuild.
+- **Consequences.** A change that moves or renames a cited line fails the test until the developer runs the build and commits the page. A new part or connection is an entry in `map-data.json`. This changes how D-319 keeps the page current; its other content stays. The old generator in `.claude/illustrations/` is not used.

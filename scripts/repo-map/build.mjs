@@ -1,0 +1,110 @@
+// Builds docs/system/repo-map.html (the code path map): template.html with the map data (map-data.json)
+// put in its placeholder. Each citation names a file and an anchor, a string that occurs on exactly 1 line
+// of that file; the build finds the line and reads the excerpt from the working tree, so the page follows
+// the code. tests/repo-map.test.ts checks every anchor and that the committed page equals this build.
+// Run: node scripts/repo-map/build.mjs
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = import.meta.dirname;
+const ROOT = join(HERE, '..', '..');
+export const PAGE = join(ROOT, 'docs', 'system', 'repo-map.html');
+
+// A "</script" inside the data would end the page's script element early.
+const inline = (value) => JSON.stringify(value).replace(/<\/script/gi, '<\\/script');
+const round2 = (x) => Math.round(x * 100) / 100;
+
+const sources = new Map();
+/** The lines of a file in the working tree, or undefined when it does not exist. */
+function linesOf(path) {
+  if (!sources.has(path)) {
+    const file = join(ROOT, path);
+    if (!existsSync(file)) return undefined;
+    const lines = readFileSync(file, 'utf8').split('\n');
+    if (lines.at(-1) === '') lines.pop();
+    sources.set(path, lines);
+  }
+  return sources.get(path);
+}
+
+/** The line numbers (from 1) of the lines that contain the anchor; undefined when the file does not exist. */
+export function anchorLines(path, anchor) {
+  const lines = linesOf(path);
+  if (!lines) return undefined;
+  return lines.flatMap((text, i) => (text.includes(anchor) ? [i + 1] : []));
+}
+
+/** Resolves one citation to its line and a short excerpt; throws a message that names the citation when it fails. */
+function resolve(owner, citation) {
+  const { path, anchor, role } = citation;
+  const where = `repo map: ${owner} cites ${path}`;
+  const found = anchorLines(path, anchor);
+  if (!found) throw new Error(`${where}, but that file does not exist. Fix the path in scripts/repo-map/map-data.json.`);
+  if (found.length !== 1) {
+    const how = found.length === 0 ? 'matches no line' : `matches ${found.length} lines (${found.join(', ')})`;
+    throw new Error(`${where}, and the anchor ${JSON.stringify(anchor)} ${how}. Use a string that occurs on exactly 1 line.`);
+  }
+  const lines = linesOf(path);
+  const line = found[0];
+  const excerpt = [];
+  for (let i = Math.max(0, line - 3); i < Math.min(lines.length, line + 9); i++) excerpt.push(`${String(i + 1).padStart(4)}  ${lines[i]}`);
+  return { path, line, role, excerpt: excerpt.join('\n') };
+}
+
+/** The data the page embeds: the hand-written fields, the resolved citations and the layout worked out from the graph. */
+export function buildData() {
+  const raw = JSON.parse(readFileSync(join(HERE, 'map-data.json'), 'utf8'));
+  const nodes = raw.nodes.map((n) => {
+    const citations = n.citations.map((c) => resolve(n.id, c));
+    const files = [...new Set(citations.map((c) => c.path))];
+    const loc = files.reduce((sum, f) => sum + linesOf(f).length, 0);
+    return {
+      id: n.id, name: n.name, kind: n.kind, layer: n.layer, responsibility: n.responsibility, citations, lane: n.lane, views: n.views,
+      loc, files: files.length, height: round2(28 + Math.log2(loc + 1) * 6), footprint: round2(0.55 + Math.min(0.25, files.length * 0.05)),
+    };
+  });
+  const edges = raw.edges.map((e) => ({
+    id: e.id, source: e.source, target: e.target, channel: e.channel, payload: e.payload, citations: e.citations.map((c) => resolve(e.id, c)),
+    views: e.views, detail: e.detail, wiring: e.wiring,
+  }));
+  // Grid depth: the longest path from an entrypoint over the whole directed graph, wiring links included.
+  const depth = Object.fromEntries(nodes.map((n) => [n.id, 0]));
+  const indegree = Object.fromEntries(nodes.map((n) => [n.id, 0]));
+  for (const e of edges) indegree[e.target]++;
+  const ready = Object.keys(indegree).filter((id) => indegree[id] === 0);
+  let seen = 0;
+  while (ready.length > 0) {
+    const a = ready.shift();
+    seen++;
+    for (const e of edges.filter((x) => x.source === a)) {
+      depth[e.target] = Math.max(depth[e.target], depth[a] + 1);
+      if (--indegree[e.target] === 0) ready.push(e.target);
+    }
+  }
+  if (seen !== nodes.length) throw new Error('repo map: the connections in map-data.json contain a cycle.');
+  for (const n of nodes) {
+    n.depth = depth[n.id];
+    n.gx = -2 * n.depth + 2 * n.lane;
+    n.gy = -2 * n.depth - 2 * n.lane;
+  }
+  const entry = nodes.find((n) => n.kind === 'entrypoint' && n.depth !== 0);
+  if (entry) throw new Error(`repo map: the entrypoint ${entry.id} has a connection into it; entrypoints must start the graph.`);
+  if (new Set(nodes.map((n) => `${n.gx},${n.gy}`)).size !== nodes.length) throw new Error('repo map: 2 parts share a grid position; change a lane in map-data.json.');
+  return { nodes, edges };
+}
+
+/** The page text. */
+export function buildRepoMap() {
+  const data = buildData();
+  // Replacer functions, so a "$" inside the inserted text is not read as a replacement pattern.
+  return readFileSync(join(HERE, 'template.html'), 'utf8')
+    .replace('__MAP_DATA__', () => inline(data))
+    .replace('__NODE_COUNT__', () => String(data.nodes.length))
+    .replace('__EDGE_COUNT__', () => String(data.edges.length));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  writeFileSync(PAGE, buildRepoMap());
+  console.log(`wrote ${PAGE}`);
+}

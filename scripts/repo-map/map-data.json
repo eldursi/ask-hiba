@@ -1,0 +1,838 @@
+{
+  "nodes": [
+    {
+      "id": "B1",
+      "name": "Backstage chat",
+      "kind": "entrypoint",
+      "layer": "Access",
+      "lane": -1,
+      "views": ["query", "ops"],
+      "responsibility": "Sends the question and the optional session token to the Backstage backend plugin.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts", "anchor": "export class RagClient {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Backstage backend plugin",
+      "kind": "service",
+      "layer": "Access",
+      "lane": -1,
+      "views": ["query", "ops"],
+      "responsibility": "Limits requests per user and forwards the question to the Query API.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "export async function createRouter(options: RagRouterOptions): Promise<express.Router> {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Query API (Amazon API Gateway)",
+      "kind": "service",
+      "layer": "Access",
+      "lane": -1,
+      "views": ["query", "ops"],
+      "responsibility": "Accepts `POST /query` and invokes the Query Lambda.",
+      "citations": [
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "const api = new RestApi(this, 'QueryApi', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B4",
+      "name": "Query Lambda (AWS Lambda)",
+      "kind": "service",
+      "layer": "Answering",
+      "lane": -1,
+      "views": ["query", "ops"],
+      "responsibility": "Checks the index age and the cost limit, opens the conversation, generates the answer, applies the Answer policy and writes the audit record.",
+      "citations": [
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "const queryFn = new NodejsFunction(this, 'QueryFn', {", "role": "definition"},
+        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal?: AbortSignal): Promise<QueryOutcome> {", "role": "definition"},
+        {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "definition"},
+        {"path": "src/compose.ts", "anchor": "answerPolicy: new AnswerPolicy(", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B5",
+      "name": "Models (Amazon Bedrock)",
+      "kind": "external",
+      "layer": "Managed",
+      "lane": -3,
+      "views": ["query"],
+      "responsibility": "Embeds the question, generates the draft answer and checks grounding. This repository contains only the code that calls the models.",
+      "citations": [
+        {"path": "src/implementations/bedrock/converse-generation.ts", "anchor": "const guardrail = this.config.inputOutputGuardrail;", "role": "use site"},
+        {"path": "src/implementations/bedrock/guardrails-grounding.ts", "anchor": "const resp = (await this.client.send(", "role": "use site"},
+        {"path": "src/implementations/s3vectors/hybrid-retrieval.ts", "anchor": "new InvokeModelCommand({", "role": "use site"}
+      ]
+    },
+    {
+      "id": "B6",
+      "name": "Vector index (Amazon S3 Vectors)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": 0,
+      "views": ["query", "sync"],
+      "responsibility": "Amazon S3 Vectors stores the searchable vectors and the passage metadata that hybrid search uses.",
+      "citations": [
+        {"path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "const index = new CfnIndex(this, 'VectorIndex', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B7",
+      "name": "Conversation table (Amazon DynamoDB)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": -2,
+      "views": ["query"],
+      "responsibility": "Amazon DynamoDB keeps the recent recorded turns of each session.",
+      "citations": [
+        {"path": "infra/retrieval-stack.ts", "anchor": "const conversationTable = new Table(this, 'ConversationTable', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B8",
+      "name": "Audit log (Amazon CloudWatch Logs)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": -1,
+      "views": ["query"],
+      "responsibility": "Amazon CloudWatch Logs keeps the audit record, which is written before an answered request returns.",
+      "citations": [
+        {"path": "infra/retrieval-stack.ts", "anchor": "const auditLogGroup = new LogGroup(this, 'AuditLogGroup', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B9",
+      "name": "System state table (Amazon DynamoDB)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": 0,
+      "views": ["query", "sync", "ops"],
+      "responsibility": "Amazon DynamoDB holds source records, ownership records, the Spend stop and the daily question counts.",
+      "citations": [
+        {"path": "infra/ingestion-stack.ts", "anchor": "this.systemStateTable = new Table(this, 'FreshnessTable', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B10",
+      "name": "Sync schedules (Amazon EventBridge Scheduler)",
+      "kind": "entrypoint",
+      "layer": "Ingestion",
+      "lane": 2,
+      "views": ["sync"],
+      "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedule can be disabled.",
+      "citations": [
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B11",
+      "name": "Import workflow (AWS Step Functions)",
+      "kind": "job",
+      "layer": "Ingestion",
+      "lane": 2,
+      "views": ["sync", "ops"],
+      "responsibility": "AWS Step Functions runs the project or space imports, then cleanup, then publishes an index request.",
+      "citations": [
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "export class ImportSource extends Construct {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B12",
+      "name": "Importers (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": 3,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda runs the shared scope worker with a GitLab or Confluence adapter.",
+      "citations": [
+        {"path": "ingestion/handlers/run-import.ts", "anchor": "export async function runImport(", "role": "definition"},
+        {"path": "infra/constructs/source-import-construct.ts", "anchor": "export class SourceImportConstruct extends Construct {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B13",
+      "name": "GitLab and Confluence APIs",
+      "kind": "external",
+      "layer": "Managed",
+      "lane": 4,
+      "views": ["sync"],
+      "responsibility": "Provides the configured GitLab files and the rendered HTML of Confluence pages. This repository contains only the code that calls them.",
+      "citations": [
+        {"path": "ingestion/sources/gitlab-client.ts", "anchor": "const reply = await this.getJson(`/projects/${quote(repo)}/repository/files/${quote(path)}`, {", "role": "use site"},
+        {"path": "ingestion/sources/confluence-client.ts", "anchor": "const { body } = await this.getJson(`${this.base}/wiki/api/v2/pages/${quote(page.pageId)}?${query}`);", "role": "use site"}
+      ]
+    },
+    {
+      "id": "B14",
+      "name": "Corpus bucket (Amazon S3)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": 2,
+      "views": ["sync"],
+      "responsibility": "Amazon S3 stores document bytes, metadata files and the state files for each project or space.",
+      "citations": [
+        {"path": "infra/ingestion-stack.ts", "anchor": "const corpusBucket = new Bucket(this, 'CorpusBucket', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B15",
+      "name": "Index request queue (Amazon SQS)",
+      "kind": "queue",
+      "layer": "Ingestion",
+      "lane": 1,
+      "views": ["sync"],
+      "responsibility": "Amazon SQS buffers 1 index request for each usable source import.",
+      "citations": [
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "this.queue = new Queue(this, 'Requests', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B16",
+      "name": "Queue consumer (AWS Lambda)",
+      "kind": "service",
+      "layer": "Ingestion",
+      "lane": 1,
+      "views": ["sync"],
+      "responsibility": "AWS Lambda starts 1 named index workflow execution from an index request.",
+      "citations": [
+        {"path": "ingestion/handlers/index-consumer.ts", "anchor": "export async function handle(event: SqsEvent, sfn: SendClient, stateMachineArn: string): Promise<void> {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B17",
+      "name": "Index workflow (AWS Step Functions)",
+      "kind": "job",
+      "layer": "Ingestion",
+      "lane": 1,
+      "views": ["sync", "ops"],
+      "responsibility": "AWS Step Functions accepts the request, starts and polls an ingestion job, then finalises ownership and freshness.",
+      "citations": [
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "export class IndexSource extends Construct {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B18",
+      "name": "Knowledge Base (Amazon Bedrock)",
+      "kind": "service",
+      "layer": "Managed",
+      "lane": 1,
+      "views": ["sync"],
+      "responsibility": "Amazon Bedrock Knowledge Base, declared as a managed vector Knowledge Base with Amazon S3 source prefixes and Amazon S3 Vectors storage.",
+      "citations": [
+        {"path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "const kb = new CfnKnowledgeBase(this, 'KnowledgeBase', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B19",
+      "name": "Feedback table (Amazon DynamoDB)",
+      "kind": "store",
+      "layer": "Storage",
+      "lane": -4,
+      "views": ["ops"],
+      "responsibility": "Amazon DynamoDB keeps 1 feedback verdict for each answer id and has a stream for notification.",
+      "citations": [
+        {"path": "infra/retrieval-stack.ts", "anchor": "const feedbackTable = new Table(this, 'FeedbackTable', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B20",
+      "name": "Feedback notifier (Amazon EventBridge Pipes)",
+      "kind": "service",
+      "layer": "Operations",
+      "lane": -4,
+      "views": ["ops"],
+      "responsibility": "Amazon EventBridge Pipes filters the feedback table stream for thumbs-down verdicts and formats the report.",
+      "citations": [
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "const pipe = new CfnPipe(this, 'Pipe', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B21",
+      "name": "Ops alerts topic (Amazon SNS)",
+      "kind": "service",
+      "layer": "Operations",
+      "lane": -3,
+      "views": ["ops"],
+      "responsibility": "Amazon SNS topic that receives alarm actions, cost warnings, sync failures and thumbs-down reports.",
+      "citations": [
+        {"path": "infra/ingestion-stack.ts", "anchor": "const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B22",
+      "name": "Owner email",
+      "kind": "external",
+      "layer": "Operations",
+      "lane": -3,
+      "views": ["ops"],
+      "responsibility": "Receives Amazon SNS notifications only when `opsAlertEmail` is configured and the owner has confirmed the subscription.",
+      "citations": [
+        {"path": "infra/ingestion-stack.ts", "anchor": "this.opsTopic.addSubscription(new EmailSubscription(opsAlertEmail));", "role": "use site"}
+      ]
+    },
+    {
+      "id": "B23",
+      "name": "Cost budgets (AWS Budgets)",
+      "kind": "entrypoint",
+      "layer": "Operations",
+      "lane": 5,
+      "views": ["ops"],
+      "responsibility": "AWS Budgets sets the monthly spending backstop and an alert-only daily budget for the project tag.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "new CfnBudget(this, 'MonthlyBudget', {", "role": "definition"},
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "new CfnBudget(this, 'DailyBudget', {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B24",
+      "name": "Budget topic (Amazon SNS)",
+      "kind": "service",
+      "layer": "Operations",
+      "lane": 5,
+      "views": ["ops"],
+      "responsibility": "Amazon SNS topic that delivers monthly budget notifications to the budget watcher.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "const topic = new Topic(this, 'BudgetAlarmTopic');", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B25",
+      "name": "Budget watcher (AWS Lambda)",
+      "kind": "service",
+      "layer": "Operations",
+      "lane": 5,
+      "views": ["ops"],
+      "responsibility": "AWS Lambda validates the Amazon SNS event and engages the Spend stop for a recognised budget notification.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "const watcher = new NodejsFunction(this, 'BudgetWatcher', {", "role": "definition"},
+        {"path": "infra/lambdas/budget-watcher/index.ts", "anchor": "export async function handleBudgetEvent(", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B26",
+      "name": "Alarms (Amazon CloudWatch)",
+      "kind": "entrypoint",
+      "layer": "Operations",
+      "lane": 7,
+      "views": ["ops"],
+      "responsibility": "Amazon CloudWatch alarms define breach and recovery actions for system errors, silence, limits and failed delivery.",
+      "citations": [
+        {"path": "infra/constructs/ops-alarm.ts", "anchor": "const alarm = new Alarm(scope, id, {", "role": "definition"},
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "opsAlarm(this, 'Api5xxAlarm', {", "role": "definition"},
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "for (const { name } of sources) {", "role": "definition"}
+      ]
+    },
+    {
+      "id": "B27",
+      "name": "Feedback dead-letter queue (Amazon SQS)",
+      "kind": "queue",
+      "layer": "Operations",
+      "lane": -5,
+      "views": ["ops"],
+      "responsibility": "Amazon SQS dead-letter queue that holds the position of a failed stream delivery after retries or the maximum record age. The report stays in the feedback table.",
+      "citations": [
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "const dlq = new Queue(this, 'Dlq', {", "role": "definition"}
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "E1",
+      "source": "B1",
+      "target": "B2",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "question + session id",
+      "detail": "`POST /query` carries `{ text }`; the header `x-rag-session-id` is optional. The result returns on the same HTTP exchange.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts", "anchor": "response = await this.fetchImpl(`${baseUrl}/query`, {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E2",
+      "source": "B2",
+      "target": "B3",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "question request",
+      "detail": "The backend forwards the headers and the JSON body. It returns the upstream status and JSON body.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await doFetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "res.status(outcome.status).type('application/json').send(outcome.body);", "role": "response"}
+      ]
+    },
+    {
+      "id": "E3",
+      "source": "B3",
+      "target": "B4",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "invoke Lambda",
+      "detail": "Amazon API Gateway Lambda proxy integration, declared in the infrastructure. It represents a request dispatched at runtime, not a startup callback.",
+      "citations": [
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "queryResource.addMethod('POST', new LambdaIntegration(queryFn), {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E4",
+      "source": "B4",
+      "target": "B5",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "question + passages",
+      "detail": "Amazon Bedrock `Converse` receives the question, the history and the numbered passages and returns a draft answer. `InvokeModel` embeds the search text. `ApplyGuardrail` separately receives the source, the query and the answer. The Query Lambda makes all of these calls.",
+      "citations": [
+        {"path": "src/implementations/bedrock/converse-generation.ts", "anchor": "const guardrail = this.config.inputOutputGuardrail;", "role": "call / write"},
+        {"path": "src/implementations/s3vectors/hybrid-retrieval.ts", "anchor": "new InvokeModelCommand({", "role": "call"},
+        {"path": "src/implementations/bedrock/guardrails-grounding.ts", "anchor": "const resp = (await this.client.send(", "role": "call"},
+        {"path": "src/modules/answering/answer-policy.ts", "anchor": "const checked = await this.grounding.check(question, answerText, evidenceText);", "role": "call"}
+      ]
+    },
+    {
+      "id": "E5",
+      "source": "B4",
+      "target": "B6",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "search vector + text",
+      "detail": "Amazon S3 Vectors `QueryVectors` receives the embedded question and the full-text query and returns ranked passage metadata. A narrow fallback sends the vector alone.",
+      "citations": [
+        {"path": "src/implementations/s3vectors/hybrid-retrieval.ts", "anchor": "const out = (await client.send(new QueryVectorsCommand(input))) as { vectors?: QueryOutputVector[] };", "role": "call / write"},
+        {"path": "src/implementations/s3vectors/hybrid-retrieval.ts", "anchor": "queryTexts: [{ text: question.text.slice(0, QUERY_TEXT_LIMIT), metadataKey: TEXT_KEY }],", "role": "call"}
+      ]
+    },
+    {
+      "id": "E6",
+      "source": "B4",
+      "target": "B7",
+      "channel": "data",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "session + recent turns",
+      "detail": "Amazon DynamoDB `PutCommand` stores the recorded turns after the Answer policy. `GetCommand` reads by session id earlier in the request; the response contains the recent turns.",
+      "citations": [
+        {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "new PutCommand({", "role": "call / write"},
+        {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "const out = (await this.client.send(", "role": "read"},
+        {"path": "src/modules/router/router.ts", "anchor": "? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed", "role": "call"}
+      ]
+    },
+    {
+      "id": "E7",
+      "source": "B4",
+      "target": "B8",
+      "channel": "data",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "audit record",
+      "detail": "Amazon CloudWatch Logs `PutLogEvents` writes the serialized audit record. A failed audit write withholds an answered response.",
+      "citations": [
+        {"path": "src/implementations/cloudwatch/cloudwatch-audit-log.ts", "anchor": "(await this.client.send(", "role": "call / write"},
+        {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "call"}
+      ]
+    },
+    {
+      "id": "E8",
+      "source": "B4",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["query"],
+      "payload": "source records",
+      "detail": "Amazon DynamoDB `BatchGet` reads the last complete sync records. The cost guard also reads the Spend stop and updates the daily question count.",
+      "citations": [
+        {"path": "src/implementations/dynamo/dynamo-freshness-check.ts", "anchor": "const response = (await this.client.send(new BatchGetCommand({", "role": "call / write"},
+        {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "const out = (await this.readClient.send(", "role": "read"},
+        {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "await this.client.send(command);", "role": "write"}
+      ]
+    },
+    {
+      "id": "E9",
+      "source": "B10",
+      "target": "B11",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "source name",
+      "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. Whether the schedule is enabled is configuration; the map does not claim it is currently enabled.",
+      "citations": [
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "target: {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E10",
+      "source": "B11",
+      "target": "B12",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "project or space, owner",
+      "detail": "Each Step Functions Distributed Map child repeatedly invokes its source importer with `source`, `projectOrSpace` and `owner` until the worker finishes.",
+      "citations": [
+        {"path": "infra/constructs/import-batch-steps.ts", "anchor": "const batch = jsonataState(scope, 'ImportBatch', {", "role": "call / write"},
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const importItems = DistributedMap.jsonata(this, 'ImportProjectsOrSpaces', {", "role": "dispatch"}
+      ]
+    },
+    {
+      "id": "E11",
+      "source": "B12",
+      "target": "B13",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "file / page request",
+      "detail": "GitLab repository-files calls return the source document bytes; Confluence page calls request `export_view` HTML.",
+      "citations": [
+        {"path": "ingestion/sources/gitlab-client.ts", "anchor": "const reply = await this.getJson(`/projects/${quote(repo)}/repository/files/${quote(path)}`, {", "role": "call / write"},
+        {"path": "ingestion/sources/confluence-client.ts", "anchor": "const { body } = await this.getJson(`${this.base}/wiki/api/v2/pages/${quote(page.pageId)}?${query}`);", "role": "call"}
+      ]
+    },
+    {
+      "id": "E12",
+      "source": "B12",
+      "target": "B14",
+      "channel": "data",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "document + metadata",
+      "detail": "Amazon S3 `PutObject` writes document and metadata bytes; `DeleteObject` removes obsolete objects. The scope worker wiring supplies this corpus store.",
+      "citations": [
+        {"path": "ingestion/aws/corpus-store.ts", "anchor": "const out = await this.s3.send(new PutObjectCommand({", "role": "call / write"},
+        {"path": "ingestion/aws/corpus-store.ts", "anchor": "await this.s3.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key, ...(condition ? { IfMatch: condition.ifMatch } : {}) }));", "role": "delete"},
+        {"path": "ingestion/handlers/run-import.ts", "anchor": "corpus: new CorpusStore(clients.s3, bucket),", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E13",
+      "source": "B11",
+      "target": "B15",
+      "channel": "data",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "index request",
+      "detail": "The Amazon SQS message has `source`, `importId`, `snapshotCapturedAt`, `importComplete` and `partial`. It is published after the children and the cleanup finish.",
+      "citations": [
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const sendRequest = SqsSendMessage.jsonata(this, 'SendIndexRequest', {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E14",
+      "source": "B15",
+      "target": "B16",
+      "channel": "control",
+      "wiring": true,
+      "views": ["sync"],
+      "payload": "wiring · queue message",
+      "detail": "`SqsEventSource` connects Amazon SQS to the consumer with `batchSize` 1. This line defines event-source wiring, so the connection is static.",
+      "citations": [
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "consumer.addEventSource(new SqsEventSource(this.queue, { batchSize: 1 }));", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E15",
+      "source": "B16",
+      "target": "B17",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "index request",
+      "detail": "Step Functions `StartExecution` sends a stable JSON input and an execution name derived from the source and the import id. A duplicate name does not start another run.",
+      "citations": [
+        {"path": "ingestion/handlers/index-consumer.ts", "anchor": "await sfn.send(new StartExecutionCommand({ stateMachineArn, name, input }));", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E16",
+      "source": "B17",
+      "target": "B18",
+      "channel": "control",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "Knowledge Base + data source",
+      "detail": "Amazon Bedrock `StartIngestionJob` receives the Knowledge Base id, the data source id and a client token. `GetIngestionJob` polls the returned job id.",
+      "citations": [
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const startJob = CallAwsService.jsonata(this, 'StartIngestionJob', {", "role": "call / write"},
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const getJob = CallAwsService.jsonata(this, 'GetJob', {", "role": "call"}
+      ]
+    },
+    {
+      "id": "E17",
+      "source": "B18",
+      "target": "B14",
+      "channel": "control",
+      "wiring": true,
+      "views": ["sync"],
+      "payload": "wiring · S3 prefix",
+      "detail": "The Amazon S3 data source binds the bucket ARN and the inclusion prefix. Amazon Bedrock reads the documents outside this repository, so the map shows no SDK read call.",
+      "citations": [
+        {"path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "dataSourceConfiguration: {", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E18",
+      "source": "B18",
+      "target": "B6",
+      "channel": "control",
+      "wiring": true,
+      "views": ["sync"],
+      "payload": "wiring · vector store",
+      "detail": "The Knowledge Base storage configuration names `S3_VECTORS` and `indexArn`. AWS writes the vectors outside this repository; this is a static configuration link.",
+      "citations": [
+        {"path": "infra/constructs/s3-vectors-kb-construct.ts", "anchor": "storageConfiguration: {", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E19",
+      "source": "B17",
+      "target": "B9",
+      "channel": "data",
+      "wiring": false,
+      "views": ["sync"],
+      "payload": "last complete sync",
+      "detail": "The index workflow invokes its finalisation Lambda. A clean, complete job commits the source record and releases ownership in one transaction.",
+      "citations": [
+        {"path": "ingestion/aws/source-lock.ts", "anchor": "await this.client.send(new TransactWriteCommand({", "role": "call / write"},
+        {"path": "ingestion/handlers/finalise-index.ts", "anchor": "await lock.commit(source, owner, request, job.IngestionJobId);", "role": "call"},
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {", "role": "dispatch"}
+      ]
+    },
+    {
+      "id": "E20",
+      "source": "B1",
+      "target": "B2",
+      "channel": "control",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "answer id + verdict",
+      "detail": "`POST /feedback` sends the feedback input, including `traceId`, `verdict` and the optional category and comment.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts", "anchor": "const response = await this.fetchImpl(`${await this.resolveBaseUrl()}/feedback`, {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E21",
+      "source": "B2",
+      "target": "B3",
+      "channel": "control",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "feedback request",
+      "detail": "The same forwarding function handles `/feedback`; the route registration includes both endpoints.",
+      "citations": [
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "const response = await doFetch(`${apiBaseUrl}${route}`, {", "role": "call / write"},
+        {"path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts", "anchor": "for (const route of ['/query', '/feedback'] as const) {", "role": "route"}
+      ]
+    },
+    {
+      "id": "E22",
+      "source": "B3",
+      "target": "B4",
+      "channel": "control",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "invoke Lambda",
+      "detail": "The feedback resource invokes the same Query Lambda. Recording feedback is separate from generating answers.",
+      "citations": [
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "feedbackResource.addMethod('POST', new LambdaIntegration(queryFn), {", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E23",
+      "source": "B4",
+      "target": "B19",
+      "channel": "data",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "feedback record",
+      "detail": "Amazon DynamoDB `PutCommand` stores `traceId` as `pk`, the verdict, a timestamp, a TTL and the optional category and comment. The handler returns `ok:true` after a successful write.",
+      "citations": [
+        {"path": "src/implementations/dynamo/dynamo-feedback.ts", "anchor": "await this.client.send(", "role": "call / write"},
+        {"path": "src/modules/serving/feedback-handler.ts", "anchor": "const recorded = await feedback.record({", "role": "call"}
+      ]
+    },
+    {
+      "id": "E24",
+      "source": "B19",
+      "target": "B20",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · new feedback record",
+      "detail": "The Amazon EventBridge Pipes source is the feedback table stream. Its filter accepts only `NewImage.verdict = down`. This is declared AWS event wiring, not an SDK read in the repository.",
+      "citations": [
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "source: props.feedbackTable.tableStreamArn!,", "role": "wiring"},
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "filterCriteria: { filters: [{ pattern: JSON.stringify({ dynamodb: { NewImage: { verdict: { S: ['down'] } } } }) }] },", "role": "filter"}
+      ]
+    },
+    {
+      "id": "E25",
+      "source": "B20",
+      "target": "B21",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · thumbs-down report",
+      "detail": "The pipe target is the ops alerts topic (Amazon SNS). `FEEDBACK_EMAIL_TEMPLATE` carries the trace id, the timestamp, the category and the comment of 1 thumbs-down report. AWS publishes the message outside this repository.",
+      "citations": [
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "target: props.opsTopic.topicArn,", "role": "wiring"},
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "export const FEEDBACK_EMAIL_TEMPLATE = '{\"report\": \"thumbs-down\", \"traceId\": <$.dynamodb.NewImage.pk.S>, '", "role": "payload"}
+      ]
+    },
+    {
+      "id": "E26",
+      "source": "B20",
+      "target": "B27",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · failed record",
+      "detail": "The dead-letter queue (Amazon SQS) catches a stream position after 3 tries or 1 hour. It contains the failed position, not the feedback comment. An alarm on the queue reports a lost email.",
+      "citations": [
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "deadLetterConfig: { arn: dlq.queueArn },", "role": "wiring"},
+        {"path": "infra/constructs/feedback-notify-construct.ts", "anchor": "opsAlarm(this, 'DlqAlarm', {", "role": "alarm"}
+      ]
+    },
+    {
+      "id": "E27",
+      "source": "B23",
+      "target": "B24",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · monthly 100%",
+      "detail": "AWS Budgets sends the monthly ACTUAL 100-percent notification to the budget topic (Amazon SNS). The project-tagged monthly cost, not a team allocation, triggers it.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "notify('ACTUAL', 100, topic.topicArn),", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E28",
+      "source": "B24",
+      "target": "B25",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · notification",
+      "detail": "An Amazon SNS `LambdaSubscription` delivers the budget event to the budget watcher. The handler checks the expected topic and account before it writes the Spend stop.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "topic.addSubscription(new LambdaSubscription(watcher));", "role": "wiring"},
+        {"path": "infra/lambdas/budget-watcher/index.ts", "anchor": "const check = identifyBudgetNotification(event, config.expected);", "role": "check"}
+      ]
+    },
+    {
+      "id": "E29",
+      "source": "B25",
+      "target": "B9",
+      "channel": "data",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "Spend stop on",
+      "detail": "Amazon DynamoDB `PutCommand` writes `pk=spend-stop`, `engaged=true`, `engagedAt` and `engagedBy`. The write runs only after the notification is recognised.",
+      "citations": [
+        {"path": "infra/lambdas/budget-watcher/index.ts", "anchor": "await client.send(", "role": "call / write"},
+        {"path": "infra/lambdas/budget-watcher/index.ts", "anchor": "await setSpendStop(client, config.spendStop);", "role": "call"}
+      ]
+    },
+    {
+      "id": "E30",
+      "source": "B4",
+      "target": "B9",
+      "channel": "control",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "read Spend stop",
+      "detail": "A strongly consistent `GetCommand` reads the Spend stop before the daily counter or any model call. An engaged stop refuses the question until the Owner clears it.",
+      "citations": [
+        {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "const out = (await this.readClient.send(", "role": "call / write"}
+      ]
+    },
+    {
+      "id": "E31",
+      "source": "B4",
+      "target": "B9",
+      "channel": "data",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "add 1 to daily count",
+      "detail": "A conditional `UpdateCommand` increments the daily org-wide question count only below `dailyCap`. When the cap is reached, the Lambda returns `cost/over-cap`.",
+      "citations": [
+        {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "await this.client.send(command);", "role": "call / write"},
+        {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "const command = new UpdateCommand({", "role": "payload"}
+      ]
+    },
+    {
+      "id": "E32",
+      "source": "B26",
+      "target": "B21",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · ALARM / OK",
+      "detail": "Amazon CloudWatch alarm and recovery actions target the shared ops alerts topic (Amazon SNS). This is declared managed notification wiring.",
+      "citations": [
+        {"path": "infra/constructs/ops-alarm.ts", "anchor": "alarm.addAlarmAction(action);", "role": "wiring"},
+        {"path": "infra/constructs/ops-alarm.ts", "anchor": "alarm.addOkAction(action);", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E33",
+      "source": "B23",
+      "target": "B21",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · cost warning",
+      "detail": "The monthly ACTUAL 50 and 80 percent notifications and the FORECASTED 100 percent notification go directly to the ops alerts topic. The daily ACTUAL 100-percent warning also alerts this topic without engaging the Spend stop.",
+      "citations": [
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "notify('ACTUAL', 50, ops), notify('ACTUAL', 80, ops), notify('FORECASTED', 100, ops),", "role": "wiring"},
+        {"path": "infra/constructs/cost-control-construct.ts", "anchor": "notificationsWithSubscribers: [notify('ACTUAL', 100, ops)],", "role": "wiring"}
+      ]
+    },
+    {
+      "id": "E34",
+      "source": "B11",
+      "target": "B21",
+      "channel": "data",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "import failure notice",
+      "detail": "The import workflow's failure task publishes `{source,error,execution}` and a subject to the ops alerts topic. Publication can fail after its retries, so email delivery is not guaranteed.",
+      "citations": [
+        {"path": "infra/constructs/sync-steps.ts", "anchor": "const task = SnsPublish.jsonata(scope, id, {", "role": "call / write"},
+        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const notifyFailure = notify(this, 'NotifyFailure', { topic, subject: 'RAG sync: import failed', source: '{% $states.input.source %}' });", "role": "call"}
+      ]
+    },
+    {
+      "id": "E35",
+      "source": "B17",
+      "target": "B21",
+      "channel": "data",
+      "wiring": false,
+      "views": ["ops"],
+      "payload": "index failure notice",
+      "detail": "The index workflow's failure task publishes `{source,error,execution}` and a subject to the ops alerts topic.",
+      "citations": [
+        {"path": "infra/constructs/sync-steps.ts", "anchor": "const task = SnsPublish.jsonata(scope, id, {", "role": "call / write"},
+        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const notifyFailure = notify(this, 'Notify', {", "role": "call"}
+      ]
+    },
+    {
+      "id": "E36",
+      "source": "B21",
+      "target": "B22",
+      "channel": "control",
+      "wiring": true,
+      "views": ["ops"],
+      "payload": "wiring · email",
+      "detail": "An Amazon SNS `EmailSubscription` is optional and AWS requires the recipient to confirm it. The map does not claim that a live subscription is confirmed.",
+      "citations": [
+        {"path": "infra/ingestion-stack.ts", "anchor": "this.opsTopic.addSubscription(new EmailSubscription(opsAlertEmail));", "role": "wiring"}
+      ]
+    }
+  ]
+}

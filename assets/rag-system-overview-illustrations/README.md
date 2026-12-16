@@ -20,4 +20,4 @@ The Answer policy checks the Draft against the Question and Sources before retur
 
 ![Xiaohei compares the Question, Sources and Draft under a magnifying glass before an Answer or Refusal](03-grounding-check.png)
 
-The [system map](../../docs/system/system-map.md) explains the steps, controls and current status. The [isometric repository map](../../docs/system/repo-map.html) shows the question, sync, operations and feedback paths with code citations. Open that HTML file in a browser from a local clone.
+The [system map](../../docs/system/system-map.md) explains the steps, controls and current status. The [code path map](../../docs/system/repo-map.html) shows the question, sync, operations and feedback paths with code citations. Open that HTML file in a browser from a local clone.

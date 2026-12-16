@@ -18,7 +18,7 @@ Record finished work in the commit and `docs/decision-log.md`.
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Repo explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Code path map** (the paths as a rotatable picture with code excerpts) → `docs/system/repo-map.html`. **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **System map (start here for agents; people start at the README "Start here" list)** → `docs/system/system-map.md`. **Repo explorer for people** (the flows step by step, every file explained) → `docs/system/repo-explorer.html` (built from `scripts/repo-explorer/`: a new or deleted file needs its `map.json` entry, then `node scripts/repo-explorer/build.mjs`). **Code path map** (the paths as a rotatable picture with code excerpts) → `docs/system/repo-map.html` (built from `scripts/repo-map/`: each citation is a file and an anchor string; after a code change that moves a cited line, run `node scripts/repo-map/build.mjs`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
 - **Naming things** → `GLOSSARY.md` (respect its _Avoid_ lists; implementation of each term: `docs/domain-model.md`).
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →

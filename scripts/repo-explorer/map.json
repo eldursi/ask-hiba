@@ -1762,6 +1762,38 @@
     "key": []
   },
   {
+    "path": "scripts/repo-map/",
+    "type": "folder",
+    "summary": "The builder of the code path map page and its data.",
+    "details": "The page docs/system/repo-map.html is built from these files; edit them, not the page. A test fails when a citation anchor does not match exactly 1 line of its file, or when the page differs from the build.",
+    "key": []
+  },
+  {
+    "path": "scripts/repo-map/build.mjs",
+    "type": "file",
+    "summary": "Builds the code path map from the data, the template and the current code.",
+    "details": "Finds each cited anchor in the working tree, reads the excerpt around it, works out the layout and writes docs/system/repo-map.html. It fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. Run it with node scripts/repo-map/build.mjs after a code change that moves a cited line.",
+    "key": [
+      "buildRepoMap",
+      "buildData",
+      "anchorLines"
+    ]
+  },
+  {
+    "path": "scripts/repo-map/map-data.json",
+    "type": "file",
+    "summary": "The 27 parts and 36 connections of the code path map, with the code each one cites.",
+    "details": "Each part and connection has a name, its layer and view, a plain description and citations. A citation is a file path and an anchor: a string that occurs on exactly 1 line of that file.",
+    "key": []
+  },
+  {
+    "path": "scripts/repo-map/template.html",
+    "type": "file",
+    "summary": "The code path map page without its data: layout, styles, the narrative and the script.",
+    "details": "Holds the isometric drawing code and the written walk through the 3 paths. The build fills in the data and the counts.",
+    "key": []
+  },
+  {
     "path": "scripts/toolchain-check.sh",
     "type": "file",
     "summary": "Read-only check of the local tools with one PASS or FAIL line each.",
@@ -4480,6 +4512,13 @@
     "key": []
   },
   {
+    "path": "tests/repo-map.test.ts",
+    "type": "file",
+    "summary": "Keeps the code path map true to the code.",
+    "details": "Fails when a citation anchor in the map data matches no line or more than 1 line of its file, or when the committed page differs from the build.",
+    "key": []
+  },
+  {
     "path": "tests/serving-route-contract.test.ts",
     "type": "file",
     "summary": "Checks that the Lambda dispatches on a path the API actually serves and that CORS allows the client's headers.",
@@ -7085,8 +7124,8 @@
   {
     "path": "docs/system/repo-map.html",
     "type": "file",
-    "summary": "An offline rotatable isometric map of the question, sync, operations and feedback paths with embedded code citations.",
-    "details": "Buildings represent cited components and edges identify request or write payloads. Select a numbered label to inspect its pinned source excerpt. Rotation preserves grid positions, static wiring has no pulses, and traffic animation illustrates direction rather than live measurements. The page shows its source branch and revision and supports path filters and reduced motion.",
+    "summary": "The code path map: an offline rotatable isometric picture of the question, sync, operations and feedback paths, with code excerpts.",
+    "details": "Buildings are parts of the system and connections show the request or write between them. Select a label to see the cited code. It is built from scripts/repo-map/ and reads the current code at build time. Rotation keeps grid positions, wiring links have no moving dots, and the dots show direction, not live traffic. The page has path filters and supports reduced motion.",
     "key": []
   }
 ]
