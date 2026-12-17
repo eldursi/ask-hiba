@@ -3049,8 +3049,8 @@
   {
     "path": "frontend/docs/backstage-chat-ui-design.md",
     "type": "file",
-    "summary": "Design page for the chat: layout, every state, exact wording and keyboard use.",
-    "details": "It describes the built behaviour of the widget and lists what is not built or not checked. Designers and developers use it.",
+    "summary": "Design page for the chat: layout, every state and keyboard use.",
+    "details": "It describes the built behaviour of the widget and lists what is not built or not checked. The wording of each message and when it shows is on docs/system/chat-messages.md. Designers and developers use it.",
     "key": []
   },
   {
@@ -5580,7 +5580,7 @@
     "path": "docs/system/journey-employee.md",
     "type": "file",
     "summary": "Journey 1: how an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
-    "details": "Shows a screenshot of an answer and explains refusals and the daily cap. Employees and reviewers read it.",
+    "details": "Shows a screenshot of an answer and explains the daily cap; every message and warning, and when each shows, is on docs/system/chat-messages.md. Employees and reviewers read it.",
     "key": [
       "Ask and read the answer",
       "Give feedback",
@@ -6858,6 +6858,17 @@
     "key": []
   },
   {
+    "path": "docs/system/chat-messages.md",
+    "type": "file",
+    "summary": "Lists every message the HIBA chat shows: answers, refusals, index warnings and errors, and when each shows.",
+    "details": "Each trigger comes from the chat, backend plugin and API code, with the reader's next step and who fixes the cause. Employees, the owner and support read it.",
+    "key": [
+      "Replies",
+      "Warnings and the age line",
+      "Errors"
+    ]
+  },
+  {
     "path": "presentation/",
     "type": "folder",
     "summary": "The design review talk: deck, notes and Q&A.",
@@ -7086,6 +7097,83 @@
     "type": "file",
     "summary": "Illustrates checking a Draft against the Question and Sources.",
     "details": "Xiaohei compares the 3 inputs through a magnifying glass. The output is an Answer or Refusal; the gallery explains the limits of grounding.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/answer.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: an answer with a citation and the age line, after every source synced.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-access-refused.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Access refused\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-busy.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"HIBA is busy\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-couldnt-answer-that.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Couldn't answer that\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-daily-limit.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Daily limit reached\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-request-stopped.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Request stopped\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-something-went-wrong.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Something went wrong\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/error-spend-stop.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the \"Paused: spending limit\" error box.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/out-of-date-warning.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: an answer with the out-of-date warning.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/refusal.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: a refusal, with the out-of-date warning while 1 source had no complete sync.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/chat-messages/report-sent.png",
+    "type": "file",
+    "summary": "Screenshot of the chat: the feedback row after a report was sent.",
+    "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
     "key": []
   }
 ]

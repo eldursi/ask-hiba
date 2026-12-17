@@ -55,7 +55,7 @@ A sync can fail for one page, for one project or space, or for the whole indexin
 - The indexing job fails: the last complete sync does not advance. The Owner receives a failure alert.
 - Another run owns the source: that source is skipped and waits for a later sync. The other source is not affected.
 
-Staleness has 2 signals. After about 22 hours without a new complete sync, a freshness alarm alerts the Owner. After 48 hours, the default setting warns readers that the docs can be out of date. An old or partial index does not stop answers. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#index-age-and-sync-results).
+Staleness has 2 signals. After about 22 hours without a new complete sync, a freshness alarm alerts the Owner. After 48 hours, the default setting warns readers that the docs can be out of date. An old or partial index does not stop answers. [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line) gives the exact rule for each warning, including the first sync after a deploy. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#index-age-and-sync-results).
 
 ## Content that must disappear now
 

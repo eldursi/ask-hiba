@@ -222,7 +222,18 @@ Run the quick check after each deploy. Run the Bruno collection and a sync when 
 The check asks 2 questions that count against the daily question cap (default 40). Run it once.
 With the mock, run [A sync](#a-sync) first, so that the mock pages are in the index.
 
-1. Read the API URL and run the check.
+1. Set the 2 questions. The default grounded question is about the sample corpus, which the deploy does not upload
+   when a GitLab project or the mock is set. With the mock, use these:
+
+   ```bash
+   export RAG_QUICK_CHECK_GROUNDED_Q="How long is each team on call?"
+   export RAG_QUICK_CHECK_OUT_OF_CORPUS_Q="What is the capital of France?"
+   ```
+
+   With real sources, use a question your indexed corpus answers and 1 it certainly does not. With no source, leave
+   both unset.
+
+2. Read the API URL and run the check.
 
    ```bash
    export RAG_BASE_URL=$(aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
@@ -246,17 +257,9 @@ Guarded attempts consumed by this run: 2 (org-wide daily cap defaults to 40)
 QUICK CHECK OK
 ```
 
-The default grounded question is about the sample corpus (the incident-response runbook). Because the deploy
-does not upload the sample corpus when a GitLab project is set, set both questions before you run the check:
-
-```bash
-export RAG_QUICK_CHECK_GROUNDED_Q="<a question your indexed corpus answers>"
-export RAG_QUICK_CHECK_OUT_OF_CORPUS_Q="<a question it certainly does not>"
-```
-
 Left unset against a real corpus, 2 checks fail (not refused, citations), because the document was never indexed.
 The `grounded answer is NOT refused` line then says "the endpoint ANSWERED and chose to refuse, so the deploy works" and says the corpus most likely cannot answer this question.
-For the mock, use `How long is each team on call?` and `What is the capital of France?`. The mock content is:
+The mock content is:
 
 - GitLab `README.md`: "The team ships every Tuesday". GitLab `docs/onboarding.md`: laptop on day 1, buddy for 2 weeks.
 - Confluence "Engineering overview": 4 teams. Confluence "On-call rota": each team is on call 1 week at a time.
@@ -269,7 +272,17 @@ Any other result means a real fault. The common ones are these:
   has no IP allowlist, so a 403 with no body comes from a proxy in front of it.
 - `grounded answer is NOT refused` fails with "the endpoint ANSWERED and chose to refuse": the index holds no page that answers
   the question. For the sample corpus, the Knowledge Base ingestion job (Step 13) did not complete. For a source, no sync completed.
-- A `status=502`: the query Lambda did not start. Read its log and report the first error line:
+- A `status=502` with a `traceId` on the envelope line: the API ran and a step failed. The audit record for that
+  `traceId` names the step in `errorKind` and the cause in `errorDetail`:
+
+  ```bash
+  aws logs filter-log-events --region eu-west-1 --log-group-name /rag/audit-retrieval \
+    --filter-pattern '"<traceId>"' --query "events[].message" --output text
+  ```
+
+  A `*/backend-unavailable` kind, for example `generation/backend-unavailable` with "Bedrock is unable to process
+  your request.", is a temporary AWS fault: run the check again. Any other kind, or the same kind again: report the record.
+- A `status=502` with no `traceId`: the query Lambda did not start. Read its log and report the first error line:
 
   ```bash
   QUERY_FN=$(aws lambda list-functions --region eu-west-1 \

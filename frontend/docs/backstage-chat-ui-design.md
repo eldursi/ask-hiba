@@ -132,61 +132,42 @@ Driven by: `useRagConversation().conversation.turns`.
 
 The answer view has no related links. The API response has no `related` field (ADR-0024).
 
+The wording of every refusal, warning and error, and what makes each show, is on 1 page: [Chat messages and when they show](../../docs/system/chat-messages.md). The sections below keep what the UI does with them.
+
 ### 3.5 Refusal
 
-- Driven by: `toAnswerView(answer)` with `kind: 'refusal'`.
-- Title: "Couldn't find an answer". When the answer equals `GUARDRAIL_BLOCK_TEXT` ("I can't help with this request."), the title is "Outside what I can answer" (`answer-view.ts`).
-- Body: the API's sentence, or "This question could not be answered from the docs."
-- A "not found" refusal adds the hint "Try other words, or name the project or space." A guardrail block does not.
+- Driven by: `toAnswerView(answer)` with `kind: 'refusal'`. An answer equal to `GUARDRAIL_BLOCK_TEXT` is a guardrail block: it gets its own title and no hint (`answer-view.ts`).
 - The box uses the `refusal-*` tokens and a left border. It shows no citations.
 - It shows the feedback control and the index age when present.
 
 ### 3.6 Stale or partial index
 
-- Driven by: `IndexView.warnings`, on an answer, a Refusal or an error.
-- `stale`: "These docs may be out of date. Recent edits could be missing."
-- `partial`: "Some docs could not be refreshed."
-- `updatedAt` null: the age line reads "Docs not refreshed yet".
-- Each warning is a `refusal-*` notice under the age line. The answer still shows.
+- Driven by: `IndexView` (`toIndexView`), on an answer, a Refusal or an error. `stale` and `partial` each add 1 entry to `IndexView.warnings`; `updatedAt` null changes the age line.
+- Each warning is a `refusal-*` notice under the age line. A warning gives the age an amber dot. The answer still shows.
 
-Sections 3.7 to 3.11 share 1 error box. It has `role="alert"`, the `error-*` tokens and a bold title.
+Sections 3.7 to 3.11 share 1 error box, drawn from `toErrorView(error)`. It has `role="alert"`, the `error-*` tokens and a bold title. `ErrorView.index` adds the index line and warnings when the error body has `index`. The title comes from `errorTitle`, by tone; the message is the backend's sentence, except for the kinds `ragErrorMessage` writes itself (`timeout`, `cancelled`, `not_allowed`, `request/forbidden`).
 
 ### 3.7 Daily cap reached, or Spend stop set
 
-- Daily cap: `toErrorView(error)`, tone `budget` (`cost/over-cap`, HTTP 429). Title: "Daily limit reached".
-- Spend stop: tone `paused` (`cost/spend-stop`, HTTP 429). Title: "Paused: spending limit". It stays on until an Owner resets it.
-- Message: the API's sentence, shown as sent.
+- Daily cap: tone `budget` (`cost/over-cap`). Spend stop: tone `paused` (`cost/spend-stop`), with its own title.
 
 ### 3.8 Service busy
 
-- Busy: kind `request/rate-limited` has tone `paused` too, but the title "HIBA is busy". It comes from
-  a limit of the backend plugin (429 with `Retry-After: 5`), a second gateway 500 (503), the API
-  Gateway stage throttle (429), or any 429, 502, 503 or 504 whose JSON body has no `error` field. Message: the
-  sentence sent, or "HIBA is busy. Try again in N seconds." from `Retry-After` (else "a few seconds").
-  These 429s are not the daily cap.
-- `ErrorView.index` adds the index line and warnings when the error body has `index`.
+- Kind `request/rate-limited` has tone `paused` too, but the title from `BUSY_TITLE`. Without a backend sentence, `busyMessage` (`client.ts`) builds one from `Retry-After`.
 
 ### 3.9 Backend error
 
-- Driven by: `toErrorView(error)`, tone `broken`. Title: "Something went wrong".
-- Message: the API's sentence. The backend plugin adds 2 of its own:
-  - API unreachable or non-JSON (502): "Backstage could not reach HIBA. Try again in a few minutes."
-  - No answer within `rag.timeoutMs` (504): "HIBA did not answer in time. Try again."
-- Tone `rejected` (`request/malformed`, `request/unsupported-media-type`, `request/disallowed-origin`, `retrieval/invalid-input`, `generation/invalid-input`): title "Couldn't answer that". `request/forbidden` is tone `blocked` (section 3.11).
+- Tone `broken`, for every server fault and for `network_error` and `unknown_error`. The backend plugin adds 2 messages of its own (`UNREACHABLE` and `TIMED_OUT` in `router.ts`).
+- Tone `rejected` (`request/malformed`, `request/unsupported-media-type`, `request/disallowed-origin`, `retrieval/invalid-input`, `generation/invalid-input`) has its own title. `request/forbidden` is tone `blocked` (section 3.11).
 
 ### 3.10 Client timeout and Stop
 
-- Driven by: `toErrorView(error)`, tone `stopped`. Title: "Request stopped".
-- Timeout: "No response after 35 seconds, so the request was stopped. The service is busy. Try again."
-- Stop: "Request cancelled."
+- Tone `stopped`, for kinds `timeout` (the `RAG_QUERY_TIMEOUT_MS` deadline) and `cancelled` (Stop).
 
 ### 3.11 Access refused (401 and 403)
 
-- Driven by: `toErrorView(error)`, kind `not_allowed`, tone `blocked`.
-- A 401 or 403 with no `{error: string}` body maps here. Backstage's own 401 body fits this case.
-- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/answer-view.ts`).
-- Title: "Access refused".
-- Message: "HIBA refused this request. If you use Backstage, sign in again." (`ragErrorMessage` in `answer-view.ts`, D-223).
+- Kind `not_allowed`, tone `blocked`: a 401 or 403 with no `{error: string}` body. Backstage's own 401 body fits this case.
+- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/answer-view.ts`), with the same sentence (D-223).
 
 ### 3.12 Feedback
 

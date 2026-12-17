@@ -41,26 +41,7 @@ Scroll horizontally or open the image to read the diagram.
 
 [View the steps](../assets/slides/guardrails.gif)
 
-| What the employee sees | What it means | What to do |
-|---|---|---|
-| "Couldn't find an answer" | No supported answer. | Check the source pages or ask another question. |
-| "Outside what I can answer" | A guardrail blocked the request. | Ask a different question. |
-| "HIBA is busy" | A request limit or service capacity stopped the question. | Wait a few seconds and try again. |
-| "Daily limit reached" | The daily question cap is used up. | Try again after the cap resets at 00:00 UTC. |
-| "Paused: spending limit" | The Spend stop is on. | Wait for the Owner to clear it. |
-| "Access refused" | The API or a proxy refused the request. | Sign in again if you use Backstage. Contact the owner if it continues. |
-| "Request stopped" | You selected Stop, or no response arrived within 35 seconds. | Try again if needed. |
-| "Something went wrong" | The request failed, for example because of a network or backend fault. | Try again shortly. Contact the owner if it continues. |
-
-[Failure modes](failure-modes.md) lists each cause and the status code behind each message.
-
-Besides a refusal, the chat can show a freshness warning, which does not block an answer. "These docs may be out of date" means the answer can miss recent edits. "Some docs could not be refreshed" means some documents are missing from answers or out of date, and it has 2 causes:
-
-- The sync could not index the newest version of a document, for example because its metadata is larger than the importer allows.
-  Answers leave that document out.
-- The sync could not read a whole GitLab project or Confluence space. Answers use its older text.
-
-The warning clears after a later sync resolves the cause. A project or space that was temporarily unreadable, and a document that could not be read, recover without an edit. A cause such as oversized metadata needs a fix at the source. Tell the owner if the warning stays. Both warnings can appear together.
+The chat can refuse, show an error in place of the answer, or add a warning under it when the docs can be out of date. [Chat messages and when they show](chat-messages.md) lists every message, what makes it show and what to do.
 
 ## How a question uses the daily cap
 
@@ -69,6 +50,7 @@ The daily cap limits how many questions the system accepts each day. A cited ans
 ## Related pages
 
 - [Docs home](../index.md): the reading path for each role.
+- [Chat messages and when they show](chat-messages.md): every reply, warning and error the chat shows.
 - [Publish, change or remove a page](journey-content-owner.md): when source changes reach the index.
 - [Code tour](code-tour.md): 1 question followed through the code.
 - [Architecture reference](architecture.md): request processing, limits, and source code.

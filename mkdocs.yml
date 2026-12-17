@@ -64,6 +64,7 @@ nav:
       - Glossary: glossary.md
   - Use HIBA:
       - Ask a question: system/journey-employee.md
+      - Chat messages and when they show: system/chat-messages.md
       - Publish, change or remove a page: system/journey-content-owner.md
       - Use HIBA from an AI coding tool: connect-ai-coding-tool.md
   - How it works:
