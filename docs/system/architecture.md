@@ -1,461 +1,537 @@
-# Architecture reference
+# Architecture
 
-The system follows 4 rules of structure, runs a pipeline of 8 stages, and takes 2 paths at run time, a question and a sync. Developers who change the code need all three. Read the [code tour](code-tour.md) first, because it follows one question through the code, and then come back here for the whole design.
+HIBA runs on AWS as 2 application stacks in eu-west-1: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. Below we show the system on AWS, the RAG pipeline, the AWS services we use and why, the deployment and its checks, and the languages and packages the code depends on. To follow a document into the index, read [Importing and indexing](importing-and-indexing.md); to follow a question to its answer, read [Answering](answering.md); and to see how the code is organised, read [Code](code.md).
 
-We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it, and each section ends with the exact names in the repository. Where the prose and the code disagree, the code is right. To understand more about the terms we use, such as the Deployer, the Non-answer check and the Eval judge, see the [glossary](../glossary.md). The system is drawn in [Diagrams](diagrams.md), and the [repo explorer](repo-explorer.html) describes every file.
+In order to show how the system is built, we draw it from the code: the 2 application stacks, `RagIngestionStack` and `RagRetrievalStack`, and the optional docs stack.
 
-## The shape of the code
+The deployment diagrams show what the CDK code declares. The sequence diagrams, which show what the code does at run time, are on [Importing and indexing](importing-and-indexing.md#diagrams-of-the-sync) and [Answering](answering.md#diagrams-of-the-question-path).
 
-The code follows 4 rules of structure, and the tests or the lint check each one.
+## The system on AWS
 
-### Interfaces and implementations
+The picture below shows both paths across the AWS services: the question path and the sync path.
 
-The application code that holds the rules knows nothing about AWS. Instead, it calls AWS through interfaces, which are TypeScript types that name an operation and hide which service does it, and all AWS SDK use stays in the implementations, the code behind each interface. The code has 9 interface files, and every one of them uses only the domain types and the `Result` type. A lint rule and an architecture test together enforce the rule.
+<div role="region" aria-label="The question and sync paths across AWS services. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
+  <a href="../assets/slides/architecture-full.png"><img src="../assets/slides/architecture-full.png" alt="The question and sync paths across AWS services" style="width: 1200px; max-width: none;"></a>
+</div>
 
-An interface to an outside service has 1 production implementation and 1 fake for the tests: `AnswerGeneration`, for example, has `ConverseGeneration` and a fake. We call an interface swappable only when it has 2 production implementations, because a fake does not show that a second service fits, and no interface meets that rule.
+In order to keep data in the EU, both stacks run in eu-west-1. A Bedrock inference profile (the AWS routing name for a model) can send a model call to another EU Region, and the optional Rerank model (it reorders search results) runs in eu-central-1.
 
-A second generation path is one new class and a switch in the wiring file, and `modules/` and `core/` do not change. A replacement of any other interface is one new file plus one line in the wiring file. Operations that can refuse the request return `Result`, and the index age read returns its status and an optional read failure instead. The retriever inside `AnswerGeneration` is a function, not an interface.
-
-| Interface | Method | Production implementation |
-|---|---|---|
-| `AnswerGeneration` | `generate(question, history)` → `Draft`, the answer text with its evidence and retrieved sources, which generation hands to the Answer policy, the one check every answer passes before the caller sees it (stage 8) | `ConverseGeneration` |
-| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop, which blocks all answers, and counts 1 question against the daily cap, the limit on questions each day; every fresh attempt uses 1 allowance | `DynamoCostGuard` |
-| `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
-| `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
-| `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |
-| `AuditLog` | `recordQuery(event)`: source IP, time, Question text, outcome, status, error kind | `CloudWatchAuditLog` |
-| `Feedback` | stores 1 verdict per answer | `DynamoFeedback` |
-| `ConversationStore` | `recent(sessionId)`, `save(sessionId, turns)` | `DynamoConversationStore` |
-
-| What | Exact name |
-|---|---|
-| The 9 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
-| Domain types and `Result` | `src/core/entities/entities.ts`, `src/core/result/result.ts` |
-| AWS SDK use | `src/implementations/**` |
-| The 2 checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
-| Fakes | `src/implementations/fake/`; `FakeAnswerGeneration` |
-| Wiring and retriever | `src/compose.ts`; generation in `src/implementations/bedrock/`; `Retriever`, `hybridRetriever` |
-| Swappable rule | [ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md), [D-203](../decision-log.md#d-203) |
-
-### The wiring file
-
-Only one file, the wiring file, names the concrete implementations. It wires the query Lambda and returns the answer path, the audit log and the feedback object, plus the trusted browser origins and, in mode `secret-header`, the shared secret. The same file declares the shape of that object, and it reads the environment through one settings reader, so a missing required variable fails at cold start and names the variable. The tests build their own answer path on fakes, without the Non-answer check, so the main query path runs with no AWS.
-
-The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the feedback table's stream and sends the email.
-
-| What | Exact name |
-|---|---|
-| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }`, plus `sharedSecret` in mode `secret-header`, and declares `ProductionApp` |
-| Settings reader | `readQuerySettings` (`contracts/query-settings.ts`) |
-| Fake wiring for tests | `createFakeAnswerPath` in `tests/support/fake-answer-path.ts` |
-| Feedback Pipe | `FeedbackNotify`, [D-270](../decision-log.md#d-270) |
-
-### How errors are returned
-
-Every interface that can fail returns a `Promise` of a `Result`, and the errors are discriminated unions, so nothing throws across a module boundary. The index age read is the one exception: it returns the index status and an optional read failure, because a failed read still answers. The serving layer maps every error kind, the `kind` value that names each error, to an HTTP status and a message in one table, and the compiler checks that the table lists every kind. As a result, a new error kind is a compile error and not an unexplained 500.
-
-| What | Exact name |
-|---|---|
-| Error unions | `src/core/errors/errors.ts` (AGENTS.md rule 4) |
-| Index age read | `readIndex(): Promise<IndexRead>` in `src/modules/interfaces/freshness-check.ts` |
-| HTTP mapping | `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts`, checked by `satisfies Record<AppError['kind'], ...>` |
-| Audit detail for each kind | `auditDetailForError`, which ends in `assertNever` (`src/core/assert.ts`) |
-
-<a id="2-application-stacks-with-a-one-way-dependency"></a>
-
-### The ingestion and retrieval stacks
-
-The system deploys as 2 application stacks: the ingestion stack owns the corpus, and the retrieval stack owns the answers. The retrieval stack imports 5 values from the ingestion stack and nothing else:
-
-1. SystemStateTable, which holds the source records, the source locks, the Spend stop and the counters;
-2. the configured-source list;
-3. the shared ops topic, the SNS topic that emails the address in `opsAlertEmail`;
-4. the vector index ARN, for hybrid search;
-5. the embedding model ARN, for hybrid search.
-
-The retrieval stack never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval.
-
-A third stack serves this docs site. It exists only when the `docsStack` setting is on, and it needs the built `site/` folder. There is no chat UI stack, and every stack deploys to `eu-west-1` and asserts that Region at synth time.
-
-| What | Exact name |
-|---|---|
-| The 2 stacks | `infra/ingestion-stack.ts` (`RagIngestionStack`), `infra/retrieval-stack.ts` (`RagRetrievalStack`); the 5 values: `RetrievalStackProps` |
-| Docs stack | `infra/docs-stack.ts` (`RagDocsStack`), `--context docsStack=true` |
-| Region assertion | `infra/app.ts`, `infra/region.ts` `assertEuWest1`, `infra/config.ts` |
-
-### What each folder owns
-
-Each top-level folder owns one part of the system, and the source, ingestion, infrastructure, frontend, evaluation and test folders each have their own `AGENTS.md`. The table names the folders, and the [repo explorer](repo-explorer.html) describes each file in them.
-
-| Folder | What it owns |
-|---|---|
-| `src/core/` | The domain words and rules with no AWS: `Result`, the entities, the error union, `assertNever`, the passage header line (`passage-header.ts`) and the helper that puts steps in front of a Draft's steps (`prepend-draft-steps.ts`) |
-| `src/modules/` | The application: the answer path, the Answer policy, the conversation, the request handlers and the interfaces |
-| `src/implementations/` | The AWS code, 1 folder per service (`bedrock`, `s3vectors`, `dynamo`, `cloudwatch`, `serving`, `secrets`), plus `fake` and `test-support` |
-| `src/compose.ts` | The wiring file |
-| `ingestion/` | The importers: `core/` (sync rules, no AWS), `sources/` (HTTP clients), `aws/` (S3, DynamoDB, Step Functions), `handlers/` (Lambda entry points) |
-| `infra/` | The CDK app, the stacks, `constructs/`, and `lambdas/`, which holds the Budget watcher, the opt-in eval runner and the dev source mock |
-| `frontend/` | The 2 Backstage plugins, in their own pnpm workspace ([Chat widget](chat-widget.md)) |
-| `eval/` | The Evaluation: the evaluation set, the pass marks, the live runner, the offline scorer and the opt-in Eval judge |
-| `contracts/` | Values and file formats that 2 or more folders share: JSON files and pure TypeScript modules |
-| `tests/` | Tests that span folders: CDK synth tests, architecture tests, script and doc tests. Unit tests sit next to the code they test |
-| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the production deploy, the quick check, the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
-| `deployment/` | The reviewed production configuration, `production.json`, with no secrets |
-| `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
-| `bruno/` | The Bruno collection that calls the deployed API by hand ([Call the API by hand](../call-the-api-by-hand.md)) |
-| `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
-| `presentation/` | The conference talk (a Slidev deck, presented from its HTML) and the Q&A preparation |
-| `docs/` | This documentation site; its home is the [docs home](../index.md) |
-
-The query Lambda's implementations use 6 AWS SDK v3 packages, out of the 13 that the root `package.json` declares for the whole repository. The application depends on no RAG framework, because none removes more code than it adds for a path of one call, and the implementations share one narrow client shape, which makes them mockable without a mocking library. To see the packages, read [Languages and dependencies](dependencies.md).
-
-In ingestion, only `aws/` and `handlers/` touch the AWS SDK or the environment, and each handler wires dependencies and nothing else. The cleanup entry point deploys once per source, so a setup with 2 sources runs 7 ingestion Lambdas from 6 entry points. The infrastructure builds each of them with esbuild, bundles the AWS SDK into the asset, and keeps the class names, because the error class names reach Step Functions.
-
-The evaluation set has starter cases over the sample corpus, in 4 categories: plain facts, exact identifiers, answers that combine more than one page, and questions the system must refuse. Their keys are `factual`, `exact-identifier`, `multi-hop` and `refusal`. The live runner is the only runner: it sends each case to a deployed `/query` and scores, per category, Citation recall, whether the answer cites the expected source, and Refusal correctness, whether a question outside the corpus is refused. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. To read about each of these parts, see the evaluation `AGENTS.md` file, and to read about the company set, see [Company evaluation set](../deploy/company-evaluation-set.md).
-
-In dev, a source mock can stand in for GitLab and Confluence: it is one HTTP API and one Lambda with fixed data, plus 2 fake secrets that the importers read in place of the real tokens. It exists only with its context flag and only in dev, and synth refuses it together with enabled sync schedules.
-
-| What | Exact name |
-|---|---|
-| Lambda export | `src/implementations/serving/entry.ts` `handler` |
-| Client shape | `src/implementations/aws-send-client.ts` (`AwsSendClient.send`) |
-| No RAG framework | AGENTS.md rule 11 |
-| Ingestion bundling | `ingestionFunction` (`infra/constructs/ingestion-function.ts`), `externalModules: []`, `keepNames: true` |
-| Importer entry files | `SOURCE_IMPORTS` (`infra/constructs/importer-lambda.ts`) |
-| Evaluation | `eval/AGENTS.md`; `eval/evaluation_set.json`, `eval/pass_marks.json`, `eval/live-runner.mjs` (`runLiveEval`), `eval/score-cli.ts`, `eval/scoring.ts`, `eval/agentcore-judges.ts` (`pnpm run eval:score --judge agentcore`), `eval/draft-evaluation-set.ts` (env `DRAFT_MODEL_ARN`); scheduled run `infra/lambdas/eval-runner`, context `evalSchedule` |
-| Source mock | `SourceMock` (`infra/constructs/source-mock-construct.ts`, `infra/lambdas/source-mock`), context `sourceMock=true` |
-
-<a id="4-the-rag-pipeline-stage-by-stage"></a>
-
-## The RAG pipeline, stage by stage
-
-The RAG pipeline (retrieval-augmented generation) is what turns a source document into a checked answer, and a document passes 8 stages between its source and an answer. Bedrock manages 3 of them, chunking, embedding and vector storage, and the repository owns the others. The query Lambda runs retrieval and generation itself (stages 5 to 7), which means one embedding call, one S3 Vectors `QueryVectors` call and then `Converse`, and the application owns the Answer policy (stage 8). There is one answer path, with no exact lookup and no `related` link.
-
-<a id="stage-1-ingestion-ours-typescript"></a>
-
-### Stage 1: Ingestion
-
-Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope: it reads the state file, lists, plans, removes, fetches and writes in batches, and saves the state file. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, `list` and `read`. To see the machines that run the loop, read [the ingestion path](sync-design.md#the-ingestion-path-end-to-end) on the sync design page.
-
-We index only content that every employee can read. Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
-
-The scope run keeps 5 rules:
-
-- The importer writes only changed bytes. It normalises the text (line endings and trailing whitespace), then hashes it, and it never rewrites unchanged bytes, so the Bedrock Knowledge Base, which builds the vector index that questions search, never embeds them again. The state file holds the SHA-256 and the ETag of each object.
-- A deleted document loses its object. A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object.
-- A listing error stops the call. A project or space that the source cannot list ends its call `failed` with `ListingUnavailable`, before any removal. The state file keeps its documents and records the scope as `unreadable`, so a source outage never deletes the corpus. A state file that does not parse also stops the call.
-- The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor, which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. The parent id is not a change token.
-- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget (stage 4). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document. A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](sync-design.md#the-state-file-of-a-scope).
-
-Next to each document body, the importer writes a metadata file, which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer writes no exact-lookup rows, and it keeps identifier metadata from the front matter for evaluation drafting.
-
-The Corpus bucket has 3 prefixes, and each importer touches only its own prefix and its own state folder:
-
-| Prefix | Contents | Indexed? |
-|---|---|---|
-| `gitlab/` | Imported Markdown and metadata files | Yes |
-| `confluence/` | Rendered page HTML (`.html`) and metadata files | Yes |
-| `ingestion-state/<source>/` | 1 state file per project or space: `<URL-encoded scope>.json` | No |
-
-| What | Exact name |
-|---|---|
-| Scope run | `ingestion/core/scope-run.ts` `runScope` (read its header comment first); state file handling in `ingestion/core/scope-file.ts`; [D-50](../decision-log.md#d-50) |
-| Adapters | `ingestion/core/scope-adapter.ts` (`ScopeAdapter`), `gitlab-scope-adapter.ts`, `confluence-scope-adapter.ts`, `gitlab-content.ts`, `confluence-content.ts` |
-| Normalising and hash | `ingestion/core/gitlab-content.ts`, `contentSha` (`formats.ts`) |
-| Data source deletion | `dataDeletionPolicy: 'DELETE'` in `infra/constructs/s3-vectors-kb-construct.ts` |
-| Listing error and state errors | `ListingUnavailable`, `StateCorruptError`; [D-74](../decision-log.md#d-74) |
-| GitLab compare | `repository/compare?straight=true` |
-| Held-back log line | `RAG_INGEST_HELD_BACK` |
-| Metadata file | `<object-key>.metadata.json`; `ingestion/core/metadata.ts` |
-| Employee-readable content | [ADR-0010](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md); `ingestion/aws/allowlist.ts`; `assertDeployableProductionConfig` (`infra/deployment-config.ts`) |
-| No exact lookup | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
-| Key layout | `infra/config.ts` and the importers' content modules; `SOURCE_IMPORTS` |
-
-### Stage 2: Chunking
-
-Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking, with the settings that [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) gives, and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-ingests its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
-
-| What | Exact name |
-|---|---|
-| Chunking settings | `SEMANTIC` in `infra/constructs/s3-vectors-kb-construct.ts` |
-| Decision | [ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
-
-### Stage 3: Embedding
-
-The embedding model is configuration, with no default in the code. The dev and production configuration files both set Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full re-ingest.
-
-Bedrock calls the model under the Knowledge Base service role, which can invoke only that model ARN. The query Lambda embeds only the question, with the same model.
-
-| What | Exact name |
-|---|---|
-| Setting | context `embeddingModelArn`, read by `S3VectorsKbConstruct`; `cdk.json` for dev (`amazon.titan-embed-text-v2:0`), `deployment/production.json` for production |
-| Parser | `parseEmbeddingModelArn` (`infra/config.ts`) |
-| Grant | `bedrock:InvokeModel` on the model ARN |
-| No in-place change | [D-22](../decision-log.md#d-22) |
-| Query-time embedding | `EMBEDDING_MODEL_ARN`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
-
-<a id="stage-4-vector-store"></a>
-
-### Stage 4: Index
-
-The index lives in Amazon S3 Vectors, declared natively: a vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic `VECTOR` Knowledge Base.
-
-A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) is never reached here.
-
-The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys, plus `url`, `title` and `commit`, as non-filterable. Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion [VERIFY: a dev result that no file in the repo records]. This list is fixed when the index is created, and a change replaces the index.
-
-We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource sets this, because the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review refuses any other mode.
-
-A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed. A future Managed Knowledge Base uses the native `Type: MANAGED`, never a custom resource.
-
-| What | Exact name |
-|---|---|
-| Index | `CfnVectorBucket`, `CfnIndex`, `storageConfiguration.type = 'S3_VECTORS'` in `infra/constructs/s3-vectors-kb-construct.ts` |
-| Metadata budget | `checkBudget` (`ingestion/core/metadata.ts`), `METADATA_MAX_BYTES`; [D-25](../decision-log.md#d-25) |
-| Non-filterable keys | `nonFilterableMetadataKeys`: `AMAZON_BEDROCK_TEXT`, `AMAZON_BEDROCK_METADATA`, `url`, `title`, `commit` |
-| Text search | `AwsCustomResource` `TextSearchConfig` calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT` |
-| Index mode check | `pnpm run deploy:review`, `indexModeVerdict` in `scripts/deploy-production.ts` |
-| Failed-document metric | `number_of_resources_failed` |
-| Managed Knowledge Base | [ADR-0028](../adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md), AGENTS.md rule 12 |
-
-### Stage 5: Retrieval
-
-Hybrid search is the only retriever, and the generation step calls it. To retrieve passages, we embed the question with the embedding model, then run one S3 Vectors `QueryVectors` call with the question vector and a full-text query on the chunk text, and the 2 rankings are fused with reciprocal rank fusion (RRF). The retriever returns the top `numberOfResults` passages, and with a reranker the wiring asks for the rerank candidates instead (stage 6). Unless the setting turns it off, a filter on `deprecated` drops superseded documents.
-
-A single mapping function turns each vector into a Passage, and it is the only mapping for citations and links. While the full-text field is still `BUILDING`, the retriever runs the same search with vectors only, and the audit record then has `hybridFallback: true`, so the fallback is always recorded. There is no query decomposition.
-
-| What | Exact name |
-|---|---|
-| Generation interface | `AnswerGeneration.generate(question, history)` |
-| Hybrid decision | [D-235](../decision-log.md#d-235) |
-| Wiring | `src/compose.ts` wires `hybridRetriever` into `ConverseGeneration` |
-| Passages | `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`, `toPassage`); the `Retriever` type in `src/modules/interfaces/retriever.ts` |
-| Candidates | `rerankCandidates` |
-
-### Stage 6: Reranking
-
-Reranking runs in a deploy that sets a reranker model and is off without one. No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
-
-With a reranker, retrieval fetches 100 candidates by default, and Rerank keeps 20 by default, never more than the candidates; without one, retrieval returns 12 by default. The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a `retrieval/*` error, and a failed Converse call ends it with a `generation/*` error. The audit record lists the passages sent to the model, in prompt order.
-
-The answer prompt shows each passage as `[n] <title> (last updated: <day> <month name> <year>)`. The date is the page edit date (UTC day), and the line has no date when the source has none. Each passage sits inside a `<passage>` tag with a random boundary value per request, so a page cannot close its own passage early. The system prompt tells the model that passages are evidence and not instructions. It also tells the model to name both pages when passages disagree, to prefer the more recently edited one unless the question asks about an earlier time, and not to work out a page's age. The grounding source holds each distinct header and body once, so the check sees what the model saw.
-
-The Rerank action has no resource type, so its grant is on `*`, and the stack writes that grant only when a reranker model is set. The hybrid search grant is separate and covers only the one index ARN.
-
-| What | Exact name |
-|---|---|
-| Switch | context `rerankerModelArn`; [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
-| Counts | `rerankCandidates`, `passagesToModel`, `numberOfResults`; the [configuration reference](../deploy/configuration-reference.md#required-context-keys) gives the defaults |
-| Audit list | `retrievedSources` ([D-289](../decision-log.md#d-289)) |
-| Passage header | `passageHeader` in `src/core/passage-header.ts`; grounding source in `AnswerPolicy.finalise` |
-| Rerank Region | `RERANK_REGION` in `contracts/runtime-constants.ts` |
-| Grants | `bedrock:Rerank` on `*`; `s3vectors:QueryVectors` and `s3vectors:GetVectors` on the index ARN; in `infra/constructs/query-api-construct.ts` |
-
-### Stage 7: Generation
-
-The generation step calls Converse on the configured model. Its system prompt numbers the passages `[1]..[k]`, and an unknown marker, or no marker, gives an empty Draft, so the Answer policy refuses. The marker parser reads no marker inside inline or fenced code, and it keeps a bracketed number that names no passage, such as `rows[0]`, as text.
-
-#### Why our code checks citations
-
-No Bedrock feature checks citations on this answer path, so our code does it.
-
-- `RetrieveAndGenerate` returns citations itself, but it offers no hybrid search on S3 Vectors, so we do not use it.
-- Converse has its own citations option on a document content block. We do not use it: the passages go to the model as numbered text, so Converse returns plain text. A dev experiment found that native citations add 66 % tokens per question for the same answer quality.
-- The Bedrock Guardrails grounding check scores support, but it does not check that a citation number names a retrieved passage.
-
-| What | Exact name |
-|---|---|
-| Generation | `ConverseGeneration`; marker parser `parseCitationMarkers` ([D-209](../decision-log.md#d-209)) |
-| Citation choices | [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md), [D-203](../decision-log.md#d-203), [D-272](../decision-log.md#d-272) |
-| Converse citations option | `CitationsConfig`; [Citations API for Claude models](https://aws.amazon.com/about-aws/whats-new/2025/06/citations-api-pdf-claude-models-amazon-bedrock/) |
-
-#### Follow-ups
-
-A follow-up question continues a session, and the session id links the turns. When the API requires the shared secret, the session id is signed with a keyed hash, so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a hash of the session id, and "New conversation" in the chat drops the id.
-
-The conversation table holds one item per session with the last turns of the conversation window. Each save sets the expiry a fixed time after the turn, and [Personal data and retention](data-flow-inventory.md) gives that time. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later. The conversation store reads and writes by key only.
-
-A follow-up goes through 4 steps:
-
-1. The answer path opens the conversation before generation.
-2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
-3. The answer path records the turn after the Answer policy. An answered turn stores the answer text and up to 5 of its cited passages, and only the 3 newest answered turns keep passages (the caps are in `turn-caps.ts`, listed in the table). A refusal, a blocked turn or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this turn's passages. It takes the newest turn first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. `retrievedSources` lists this turn's passages only.
-4. A store fault lets the answer continue, either as a new session or as an answer with `sessionSaveFailed` on the audit record.
-
-| What | Exact name |
-|---|---|
-| Signed session id | mode `secret-header`: the id plus an HMAC; mode `none`: the raw id; audit field `sessionHash` (SHA-256) |
-| Table | `ConversationTable` (`RagRetrievalStack`), key `sessionId`, expiry `ttl` (expired when `ttl <= now`); `GetItem`, `PutItem` |
-| Store | `DynamoConversationStore`; caps in `src/modules/conversation/turn-caps.ts` ([D-290](../decision-log.md#d-290)) |
-| Window setting | `conversationWindowTurns` (1 to 20, [D-273](../decision-log.md#d-273)); expiry rule [D-268](../decision-log.md#d-268) |
-| Rewrite model | `NON_ANSWER_CHECK_MODEL_ARN`, else `MODEL_ARN` |
-| Retention | [Personal data and retention](data-flow-inventory.md) |
-
-#### Model configuration
-
-The generation model comes from configuration, and the code holds no model ID, the embedding model included. The Deployer sets an `eu.` inference profile, and the stack copies it into a tagged application inference profile, so model spend carries the project cost tag. The query Lambda fails at cold start when its model ARN is missing.
-
-The profile routes across EU Regions, so the query role holds a model grant in each of the 6 EU inference Regions, with a wildcard on model names. The role does not need to read the profile, because invoking a profile needs only the invoke permission, and only the deploy-time Region check reads the profile, with the Deployer's own credentials.
-
-The Non-answer check model defaults to the main model, and the stack copies it into a tagged profile the same way. A model ARN that is already an application inference profile passes through unchanged, with no copy and no tag. The synth check rejects a system inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. An application profile ARN has no prefix, so the deploy tools resolve every profile and refuse a destination Region outside the EU set.
-
-| What | Exact name |
-|---|---|
-| Setting | context `modelArn` ([D-107](../decision-log.md#d-107)), copied into `MODEL_ARN`; `nonAnswerCheckModelArn` |
-| Cost tag | `project=rag-system` |
-| Regions | `EU_INFERENCE_REGIONS` (`infra/config.ts`); no `bedrock:GetInferenceProfile` on the role |
-| Synth check | `assertEuModelArn` (`infra/config.ts`); grant in `infra/constructs/query-api-construct.ts` |
-| AWS reference | [Prerequisites for inference profiles](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html): the AWS example policy grants inference with `bedrock:InvokeModel*` on the profile and the foundation models, and lists `GetInferenceProfile` with the profile-management actions |
-
-#### The input-output guardrail
-
-A guardrail is a Bedrock filter that checks text. The answer path sends a second guardrail inside the Converse call, with only the question as guard content and not the passages, and it blocks harmful questions and masks personal data in the answer. To see its filters, their strengths and the masked types, read the [guardrails section of AWS services used](services.md#2-amazon-bedrock-guardrails).
-
-An input block returns an empty Draft that records the block, and the Answer policy then refuses with the guardrail block text. An output intervention, a masked answer, adds an audit step. If that answer has citation markers, it goes on to grounding, and if it has none, the policy refuses.
-
-| What | Exact name |
-|---|---|
-| Guardrail | `InputOutputGuardrail`, env `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`; `OUTPUT_PII_ENTITIES`; [D-118](../decision-log.md#d-118), [D-125](../decision-log.md#d-125) |
-| Steps | `guardrail-intervened/input` with `Evidence.guardrailBlocked`; `guardrail-intervened/output`; `no-evidence` |
-| Block text | `GUARDRAIL_BLOCK_TEXT` |
-| Tier | context `guardrailTier` ([D-291](../decision-log.md#d-291)) |
-
-### Stage 8: Answer policy
-
-The Answer policy is the one check that every answer passes, and the only grounding check. It runs 4 checks in order:
-
-1. It resolves the citations. Internal citations become the citations the caller sees, and dangling references drop. Citations with the same source URI share a number, and without a URI, citations with the same title and text share a number. The answer text shows these numbers.
-2. It refuses early, before the grounding call, when the answer is empty or has 0 passages or 0 resolvable citations.
-3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the live API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The guardrail has one grounding filter that blocks below its threshold. The threshold is a deployment setting with a code default, and calibrating it is outstanding. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
-4. It runs the optional Non-answer check, a yes/no model check that catches a faithful non-answer: a grounded "I couldn't find this in the docs" that grounding passes. When the check itself fails, the answer continues unchecked, so an outage of the check lets a faithful non-answer through.
-
-A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's own reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. To read each text, see [Chat messages](chat-messages.md).
-
-| What | Exact name |
-|---|---|
-| Policy | `AnswerPolicy.finalise(question, answerText, evidence)` in `src/modules/answering/answer-policy.ts` (AGENTS.md rule 5) |
-| Citations | `Citation` becomes `ResponseCitation`; numbering [D-264](../decision-log.md#d-264) |
-| Grounding | `Grounding.check(question, answerText, evidenceText)`, `GuardrailsGrounding` |
-| Grounding guardrail | `AwsCustomResource` `GroundingGuardrail`, name `rag-grounding-guardrail`, `GROUNDING` filter with `action: 'BLOCK'`, Standard tier, EU guardrail profile; `createQueryGuardrails` in `infra/constructs/query-guardrails.ts`; context `groundingThreshold`; [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), [D-291](../decision-log.md#d-291), [D-292](../decision-log.md#d-292), [D-293](../decision-log.md#d-293) |
-| Non-answer check | `src/implementations/bedrock/bedrock-non-answer-check.ts`; step `non-answer-check/backend-unavailable`; reply text [D-294](../decision-log.md#d-294) |
-| Refusal texts | `REFUSAL_TEXT`, `GUARDRAIL_BLOCK_TEXT` |
+To see every Lambda of the sync and what each one does, read [Deployment](#deployment). To see the alarms, the cost controls and the feedback email, read [Operations and optional resources](#operations-and-optional-resources).
 
 <a id="5-runtime-topology-what-runs-where"></a>
 
 ## The question and the sync at run time
 
-At run time, every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (which runs in the host's Node.js backend) or a browser, and there is no container. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. To find every resource with its console name, see [AWS services used](services.md), and to see both paths drawn, open [Diagrams](diagrams.md).
+At run time, every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (which runs in the host's Node.js backend) or a browser, and there is no container. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. To find every resource with its console name, see [AWS services used](#aws-services-used-and-why), and to see each path drawn, read [Importing and indexing](importing-and-indexing.md#diagrams-of-the-sync) and [Answering](answering.md#diagrams-of-the-question-path).
 
-### API protection modes
+<a id="4-the-rag-pipeline-stage-by-stage"></a>
 
-In order to control who can call the API, we run it in one of 2 protection modes, which a context setting selects, and an unknown mode fails synth. Neither mode has single sign-on or per-user authorisation, and in production the first Owner question in [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) picks the mode.
+## The RAG pipeline
 
-In the default mode, `none`, there is no authentication. Anyone with the API URL can ask questions and, through the answers and citations, read the indexed corpus. So the mode carries a confidentiality risk and a cost risk. We accept the risk only because the corpus holds content that every employee can read. Backstage is the intended route, but nothing enforces it: there is no resource policy and no IP allowlist. The stage throttle, the reserved concurrency and the daily cap limit cost and abuse, but they do not limit who can read. A follow-up session is not bound to a user either, so whoever holds a session id can continue that conversation. Production also runs in mode `none`, because the production deployment file does not set the mode.
+The RAG pipeline (retrieval-augmented generation) is what turns a source document into a checked answer, and a document passes 8 stages between its source and an answer. Bedrock manages 3 of them, chunking, embedding and vector storage, and the repository owns the others. The query Lambda runs retrieval and generation itself (stages 5 to 7), which means one embedding call, one S3 Vectors `QueryVectors` call and then `Converse`, and the application owns the Answer policy (stage 8). There is one answer path, with no exact lookup and no `related` link.
 
-In the second mode, `secret-header`, the API accepts only requests that carry the shared secret header, which the Backstage backend plugin sends when its shared secret setting is set. The stack creates the secret, and the query Lambda reads it through the Parameters and Secrets Lambda Extension. The check runs first, before the origin check and the cost guard (the check of the Spend stop and the daily question cap), and a missing or wrong header gets 403 `request/forbidden`. In this mode a follow-up session is bound to the user that the backend plugin names.
+Stages 1 to 4 are described in [Importing and indexing](importing-and-indexing.md#stages-1-to-4-of-the-rag-pipeline), and stages 5 to 8 in [Answering](answering.md#stages-5-to-8-of-the-rag-pipeline).
 
-The API has no Lambda authorizer in either mode. A rejected request is audited on a best-effort basis, while an answered request needs its audit record (step 10 below).
+## AWS services used and why
 
-| What | Exact name |
-|---|---|
-| Setting | context `apiProtection`; `infra/api-protection.ts` `MODES`; `deployment/production.json` |
-| Headers | `x-rag-shared-secret`, `x-rag-user`; backend plugin setting `rag.sharedSecret` |
-| Secret | `ProxySecret`; read in `src/implementations/secrets/extension-secret.ts` |
-| Session binding | `src/modules/serving/session-binding.ts`, [D-122](../decision-log.md#d-122) |
-| Decisions | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md); corpus content [ADR-0010](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
+In order to show where each resource is built and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the file that declares each one. We read the resources from the CDK code, not from a deployed account.
 
-### The question path, end to end
+The regional stacks deploy to Ireland (eu-west-1). Model calls can leave that Region for other EU Regions through EU inference profiles, and the optional reranker runs in Frankfurt (eu-central-1). CloudFront and AWS Budgets are global services that the stacks use. To see what each stack owns, read the [system map](system-map.md#the-cloudformation-stacks).
 
-A question passes 11 steps from the browser to the feedback table, and each step below gives the exact rule of its check. To follow the same path through the code in 10 layers, read the [code tour](code-tour.md). To see it drawn, open [Diagrams](diagrams.md#4-sequence-question-to-answer), and to find the HTTP status and error kind of each rejection, read [What each failure returns](failure-modes.md#what-each-failure-returns).
+ImportSource and IndexSource are the 2 state machines that import a source and index it; the [Step Functions section](#aws-step-functions) describes them.
 
-1. The browser posts the question text, and a follow-up also sends the last answer's session id in a header. The chat client never throws.
-2. API Gateway passes the request to the Lambda. In mode `secret-header` the API entry checks the shared secret first. A browser `Origin` that is not in the trusted list is rejected, and a request with no `Origin`, such as one from the Backstage backend, passes.
-3. The Lambda entry sends `/feedback` to the feedback handler and everything else to the query handler.
-4. The API entry checks the content type: it rejects a type other than `application/json` (with optional parameters, in any letter case). It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
-5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets. In mode `secret-header` it opens the caller's signed session id, and a session id signed for another user starts a new session with status 200. In mode `none` the session id goes to generation as it is. An unknown or expired id starts a new session.
-6. The answer path, the part of the question path inside the query Lambda after the request checks, runs the same 6 steps for every question, and it never throws. A deadline becomes `answering/timeout`, and an unexpected rejection becomes `serving/unexpected`. The 6 steps are:
-    1. the index age read;
-    2. the cost guard;
-    3. open the conversation;
-    4. retrieve and generate;
-    5. the Answer policy;
-    6. record the turn.
-7. The cost guard runs before any lookup or model call. It makes 2 DynamoDB calls, with no transaction: first it reads the Spend stop item with a strongly consistent read, and then it makes one conditional update that adds 1 to the day counter while the counter is under the cap. The read client makes up to 3 attempts, and the update client makes 1; the code retries only a throttled update, at most 2 times, with a random wait. A blocked question gets a 429.
+### Amazon Bedrock Knowledge Bases
 
-    An allowed question goes on to generation. Generation makes the embedding call, the vector search, the optional Rerank and the model call, with one rewrite call first for a follow-up, and all these calls use the one cap unit of this question. The Budget watcher Lambda, which AWS Budgets starts when the monthly budget is used up, writes the same Spend stop item that the cost guard reads. The budget is filtered to this project. To see how the 3 cost limits work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
-8. The Answer policy runs the 4 checks of stage 8.
-9. The pipeline returns one outcome, and the serving module builds 2 views of it. The response always has `latencyMs` and `traceId`. An answer adds `contextUsagePercent` (cited passages divided by retrieved passages), and a turn in a session adds `sessionId`. The second view is the audit record.
-10. The audit record goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed, and [Personal data and retention](data-flow-inventory.md) lists the field names. A session turn adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and `sessionOwnerMismatch`. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts.
-11. The user can rate the answer with the trace id and an up or down verdict. The verdict goes to the feedback table and never touches retrieval, cost or the answer path. Each thumbs-down write passes the filter of the feedback Pipe through the table stream (batch 1, 2 retries), and the Pipe sends one email per report to the ops topic, with no cap. A record that still fails, or is older than 1 hour, goes to the Pipe's dead-letter queue (14 days).
+The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the vector index in Amazon S3 Vectors, the AWS vector store, and we declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Chunking is the splitting of each document into passages, and we use semantic chunking. It cannot change after we create a data source, so a chunking change also changes the data source name suffix (to see the chunking stage, read [stage 2](importing-and-indexing.md#stage-2-chunking)). The embedding model cannot change in place either: a change replaces the Knowledge Base.
 
-| Step | Exact name |
-|---|---|
-| 1 | `frontend/packages/backstage-plugin-rag/src/chat/client.ts`; header `x-rag-session-id` |
-| 2 | `TRUSTED_ORIGINS` (context `allowedOrigins`) |
-| 3 | `src/implementations/serving/entry.ts`, routing on `event.resource` |
-| 4 | `src/implementations/serving/lambda-handler.ts`; `handleQuery`, `MAX_QUERY_CHARS`; `auditRejected` with `outcome: 'rejected'`; [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| 5 | `traceId`, `openSession` |
-| 6 | `answerPath.run` in `src/modules/answer-path/answer-path.ts`; the 6 steps in `AnswerPath.steps` |
-| 7 | `src/implementations/dynamo/dynamo-cost-guard.ts`; `GetItem` of the Spend stop, `UpdateItem` of the counter; retries with full jitter; generation calls `QueryVectors` and `Converse`; [D-138](../decision-log.md#d-138) |
-| 8 | `AnswerPolicy.finalise` |
-| 9 | `QueryOutcome`; `toResponse`, `toAuditRecord` |
-| 10 | log line `audit-delivery-failed`, alarm `ObservabilityAuditDeliveryFailedAlarm`; policy per request kind `AUDIT_FAILURE_POLICY` (`src/modules/serving/query-handler.ts`) |
-| 11 | `POST /feedback`; `FeedbackTable`; Pipe `FeedbackNotify` with filter `verdict = down`; `OpsAlerts`; `FeedbackNotifyDlq`; [D-270](../decision-log.md#d-270) |
-
-### How the answer reports the index age
-
-In order to report the index age, the query Lambda reads SystemStateTable, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. When the last complete sync is missing, stale or partial, the question still gets an answer with a warning. When the status read fails, the question also gets an answer, with an unknown age, and the audit record holds the raw failure, so the index age never refuses a question.
-
-| Field of `index` | Value | After a failed status read |
+| Logical ID | Resource | Detail |
 |---|---|---|
-| `updatedAt` | The oldest last complete sync capture time, or `null` when any source has no readable record | `null` |
-| `stale` | True when `updatedAt` is `null` or older than the warning setting `indexWarnAfterHours`, whose default the [configuration reference](../deploy/configuration-reference.md) gives | true |
-| `partial` | True when a source has a held-back document or a project or space it could not read | false |
+| `VectorBucket` | `AWS::S3Vectors::VectorBucket` (`CfnVectorBucket`) | The S3 Vectors bucket that holds the index. Deletes only when empty |
+| `VectorIndex` | `AWS::S3Vectors::Index` (`CfnIndex`) | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`; full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
+| `TextSearchConfig` | `AwsCustomResource` (CDK-provided Lambda, `installLatestAwsSdk: true`, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role may call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
+| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | Name `rag-s3v-kb`, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn` |
+| `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
+| `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
+| `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
+| Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 
-| What | Exact name |
-|---|---|
-| Index age | `DynamoFreshnessCheck`; context `indexWarnAfterHours`; audit field `indexReadError`; [D-75](../decision-log.md#d-75), [D-74](../decision-log.md#d-74) |
-| Index age never refuses | [ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
+All of these are in `infra/constructs/s3-vectors-kb-construct.ts`.
 
-### How the sync keeps the index up to date
+<a id="2-amazon-bedrock-guardrails"></a>
 
-In order to keep the index in line with the sources, a sync runs twice a day for each source when the schedules are enabled. A schedule starts the import machine, the ImportSource step function, for each source. ImportSource first locks the source with the source lock, a record in the DynamoDB system state table that names the one run allowed to write the source's documents, and then it starts a separate run for each project or space. Each of these runs calls the importer Lambda until its project or space is done, and the importer writes only changed documents, using one state file per project or space to resume after a stop.
+### Amazon Bedrock Guardrails
 
-After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock ingestion job for the source. When a clean job follows a complete import, IndexSource records the last complete sync in the same table and releases the lock. Each source runs on its own, so a GitLab failure does not stop Confluence.
+A guardrail is a Bedrock filter that checks text. We use 2: a grounding guardrail on the finished answer and an input-output guardrail inside the answer call.
 
-To see every step, the lock expiries and recovery, the state file rules and the limits of the sync, read the [sync design](sync-design.md).
+The grounding guardrail checks the finished answer against the retrieved sources and blocks it when the grounding score is too low. The system uses it only after the answer, through `ApplyGuardrail`, once per answer. It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it.
 
-### Limits on the question path
+The input-output guardrail checks the question for prompt attacks and harmful content, and it masks personal data in the answer. On the question, it applies the filters in the table below.
 
-Each hop of a question sets its own limit, and the daily cap applies before retrieval and model calls.
-
-??? example "Limits at each hop of a question"
-
-    ```mermaid
-    flowchart TD
-      U["Employee in Backstage"] --> B["Backstage backend<br/>1 question in flight per user<br/>10 a minute, burst 5<br/>18 in flight in total<br/>35 s deadline"]
-      B --> G["API Gateway stage<br/>3 requests/s, burst 10<br/>29 s integration timeout"]
-      G --> L["Query Lambda<br/>20 reserved slots<br/>25 s timeout<br/>text up to 4,000 characters"]
-      L --> F["Index age read (DynamoDB)"]
-      F --> C["Cost guard (DynamoDB)<br/>daily question cap<br/>Spend stop"]
-      C --> R["Embedding, S3 Vectors QueryVectors, Converse"]
-      R --> M["Generation model (context modelArn)<br/>dev default Claude Haiku 4.5:<br/>5,000,000 tokens/min<br/>10,000 calls/min"]
-      M --> Q["Grounding check (ApplyGuardrail)<br/>106 text units/s"]
-      Q --> A["Answer or refusal"]
-    ```
-
-The monthly budget is not a step in the request, and it acts later: when the actual spend reaches 100 % of the budget, AWS Budgets starts the Budget watcher Lambda, which sets the Spend stop, and the cost guard then reads it. At 20 slots and about 5 s an answer, the Lambda serves about 3 to 4 questions a second. This figure is calculated, not measured by a load test.
-
-| Hop | Limit | Source |
+| Filter on the question | Strength | Action |
 |---|---|---|
-| Backstage backend | 1 in flight per user, 10 a minute, burst 5, 18 in total, 35 s | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` (`MAX_IN_FLIGHT_PER_USER`, `MAX_IN_FLIGHT_TOTAL`, `DEFAULT_TIMEOUT_MS`) |
-| API Gateway stage | 3 requests/s, burst 10 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` (`infra/constructs/query-api-construct.ts`) |
-| API Gateway integration | 29 s | API Gateway default ([Amazon API Gateway quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html)) |
-| Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/query-handler.ts`) |
-| Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
-| AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
-| Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s. [VERIFY: read live in dev Service Quotas; not checkable from the repo] | AWS quotas |
-| Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable (quotas `L-26C560CE`, `L-DE641971`) [VERIFY: read live in dev Service Quotas]. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)) | The only answer path calls both on every question |
+| Prompt attack | HIGH | BLOCK |
+| Sexual | HIGH | BLOCK |
+| Hate | HIGH | BLOCK |
+| Violence | MEDIUM | BLOCK |
+| Insults | MEDIUM | BLOCK |
+| Misconduct | MEDIUM | BLOCK |
+
+On the answer, it masks 6 types of personal data with the action ANONYMIZE. It does not mask names, emails, phones or usernames, because team names are also first names and the corpus holds only employee-readable pages. It has no grounding filter. The query Lambda sends it with each answer `Converse` call, with only the question as guard content.
+
+A setting chooses the tier of the input-output guardrail, `classic` or `standard`, which adds the EU guardrail profile; the default is set in the [configuration reference](../deploy/configuration-reference.md). The grounding guardrail always uses that profile, so the query role can always apply it in each EU destination Region.
+
+Each version description names the tier and a fingerprint of its policy, so a policy change creates a new version.
+
+| Name | Resources | Detail |
+|---|---|---|
+| Grounding guardrail | `GroundingGuardrail` (an `AwsCustomResource`, name `rag-grounding-guardrail`) and `GuardrailVersion` (`CfnGuardrailVersion`) | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold`; called from `src/implementations/bedrock/guardrails-grounding.ts` |
+| Input-output guardrail | `InputOutputGuardrail` (name `rag-input-output-guardrail`) and `InputOutputGuardrailVersion` | Masked types in `OUTPUT_PII_ENTITIES` ([D-118](../decision-log.md#d-118), [D-125](../decision-log.md#d-125)); `ConverseGeneration` passes `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION` |
+| Tier setting | Context `guardrailTier` | `crossRegionConfig` with `eu.guardrail.v1:0` |
+
+Both guardrails live in `infra/constructs/query-guardrails.ts`.
+
+### Amazon Bedrock runtime APIs
+
+The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs only with a reranker model, through a client pinned to eu-central-1. To see when each call runs, read [stages 5 to 8](answering.md#stage-5-retrieval) for the question and [the ingestion path](importing-and-indexing.md#the-ingestion-path-end-to-end) for the sync.
+
+| API | Purpose | Where it is called |
+|---|---|---|
+| `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) | `src/implementations/s3vectors/hybrid-retrieval.ts` |
+| `Converse` | The answer, the follow-up rewrite and the Non-answer check | `src/implementations/bedrock/converse-generation.ts`, `bedrock-non-answer-check.ts` |
+| `Rerank` | Optional reranking; Region `RERANK_REGION` in `contracts/runtime-constants.ts` | `src/implementations/bedrock/converse-generation.ts` |
+| `ApplyGuardrail` | The grounding check | `src/implementations/bedrock/guardrails-grounding.ts` |
+| `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job; start retries in `INDEX_CAPACITY_RETRY` (`infra/constructs/sync-timing.ts`) | `infra/constructs/index-machine.ts` (IndexSource) |
+| `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release | `ingestion/aws/inspection.ts`, from the acceptance Lambda and `FinaliseResult` |
+
+### Amazon S3
+
+We keep the documents, the state files and the docs site in S3.
+
+| Logical ID | Stack and file | Purpose |
+|---|---|---|
+| `CorpusBucket` | `RagIngestionStack` (`infra/ingestion-stack.ts`) | The Corpus bucket. `gitlab/` and `confluence/` hold the indexed documents, and `ingestion-state/` holds the state files (`<source>/<project or space>.json`). `S3_MANAGED` encryption, `BLOCK_ALL`, `enforceSSL`. Versioned; old versions expire after 30 days. Auto-delete in dev only |
+| `SeedCorpus` | `RagIngestionStack`, conditional | `BucketDeployment` of `sample-corpus/` to `gitlab/meridian/handbook`, in dev only and only while no GitLab project is configured |
+| `Site/Bucket` | `RagDocsStack` (`infra/constructs/static-site-construct.ts`) | Private origin bucket for the docs site |
+
+### Amazon S3 Vectors
+
+S3 Vectors is the vector database of the system, and the Knowledge Base section lists its resources. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review reads the index mode and refuses an index that is not `ENHANCED`.
+
+| Item | Where |
+|---|---|
+| `CfnVectorBucket`, `CfnIndex` | `infra/constructs/s3-vectors-kb-construct.ts` |
+| `QueryVectors` on `AMAZON_BEDROCK_TEXT` | `src/implementations/s3vectors/hybrid-retrieval.ts` |
+| `GetIndex` and `indexModeVerdict` | `scripts/deploy-production.ts` (`pnpm run deploy:review`) |
+
+### Amazon DynamoDB
+
+We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string), except `ConversationTable`, which uses `sessionId`.
+
+| Logical ID | Stack | Purpose |
+|---|---|---|
+| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify`. Code: `src/implementations/dynamo/dynamo-feedback.ts` |
+| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per session, the last turns (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. Code: `src/implementations/dynamo/dynamo-conversation-store.ts` |
+
+To see how long each item stays, read [Personal data and retention](data-flow-inventory.md).
+
+### AWS Lambda
+
+We run the query API, the importers, the sync helpers and a few opt-in, dev-only or CDK-provided functions on Lambda. The names in the first column are the CloudFormation logical IDs. The ingestion Lambdas, their log groups and their alarms use `Import` and `Index` in them.
+
+| Logical ID | Runtime and limits | File | Purpose |
+|---|---|---|---|
+| `QueryApi/QueryFn` | `NODEJS_24_X`, `queryTimeout`, 512 MB, `QUERY_RESERVED_CONCURRENCY` | `infra/constructs/query-api-construct.ts` → `src/implementations/serving/entry.ts` | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
+| `CostControl/BudgetWatcher` | `NODEJS_24_X`, 30 s | `infra/constructs/cost-control-construct.ts` → `infra/lambdas/budget-watcher/index.ts` | Reads a validated Budgets notification and writes the Spend stop item |
+| `GitLabImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` (`ImporterLambda`) → `ingestion/handlers/gitlab-import.ts` | GitLab importer, called for each project by `ImportBatch`, the state machine that ImportSource starts |
+| `ConfluenceImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` → `ingestion/handlers/confluence-import.ts` | Confluence importer, called the same way when spaces are configured |
+| `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | `NODEJS_24_X`, 15 min, 512 MB | `infra/constructs/cleanup-lambda.ts` → `ingestion/handlers/cleanup-removed-content.ts` | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured |
+| `IndexSource/Consumer` | `NODEJS_24_X`, 30 s | `infra/constructs/index-machine.ts` → `ingestion/handlers/index-consumer.ts` | Reads 1 index request from SQS and starts the IndexSource run |
+| `IndexSource/AcceptFn` | `NODEJS_24_X`, 30 s | `infra/constructs/index-machine.ts` → `ingestion/handlers/accept-index-request.ts` | The acceptance Lambda: for ImportSource it locks the source, so that only 1 sync of that source runs at a time (`acquireImport`), and for IndexSource it accepts the index request (`acceptIndexRequest`) |
+| `IndexSource/FinaliseFn` | `NODEJS_24_X`, 30 s | `infra/constructs/index-machine.ts` → `ingestion/handlers/finalise-index.ts` | `FinaliseResult`: records the final outcome of every index run |
+| `EvaluationSchedule/Runner` | `NODEJS_24_X`, 15 min | `infra/constructs/evaluation-schedule-construct.ts` → `infra/lambdas/eval-runner/index.ts` | Opt-in (context `evalSchedule`): runs the Evaluation set through `/query` and reads the audit records |
+| `SourceMock/Fn` | `NODEJS_24_X`, 25 s | `infra/constructs/source-mock-construct.ts` → `infra/lambdas/source-mock` | Dev only (context `sourceMock=true`): fake GitLab and Confluence APIs behind 1 HTTP API, for a sync test |
+| `SeedCorpus` and `Site/Deploy` handlers | CDK-provided | `aws-s3-deployment` | Asset uploads |
+| `AwsCustomResource` provider | CDK-provided | `infra/constructs/invocation-logging-construct.ts` | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
+| `AwsCustomResource` provider (`TextSearchConfig`) | CDK-provided | `infra/constructs/s3-vectors-kb-construct.ts` | Always: turns on full-text search on the index |
+| `AwsCustomResource` provider (`GroundingGuardrail`) | CDK-provided | `infra/constructs/query-guardrails.ts` | Always: writes the grounding guardrail with its Standard tier |
+
+### Amazon API Gateway
+
+The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda slots. To see the values, read [Limits on the question path](answering.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
+
+CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. In the default mode `none`, every method has no authorisation, and the API has no resource policy, authoriser or WAF. Mode `secret-header` adds a check in the Lambda, not in API Gateway. To see both modes and the accepted risk, read [API protection modes](answering.md#api-protection-modes).
+
+| Item | Value |
+|---|---|
+| Construct | `QueryApi/QueryApi` in `infra/constructs/query-api-construct.ts` |
+| REST API name and stage | `rag-query-api`, stage `prod` |
+| Throttle | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` |
+| Authorisation | `AuthorizationType.NONE` |
+| Session header allowed on OPTIONS | `x-rag-session-id` |
+| Secret header | `x-rag-shared-secret` |
+| Source mock API | `SourceMock/Api` (`HttpApi`) |
+| Decision | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+
+### Amazon CloudWatch Logs
+
+Logs hold the audit trail, the operational logs of every Lambda and sync machine, and the Knowledge Base ingestion logs. Every Lambda and both sync machines get an explicit log group with a fixed retention. The Knowledge Base delivers its application logs to a log group, and a metric filter there counts the documents that failed to ingest. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
+
+| Item | Names and files |
+|---|---|
+| Audit log | `/rag/audit-retrieval` (`RagRetrievalStack`), written by `src/implementations/cloudwatch/cloudwatch-audit-log.ts` |
+| Operational groups | `ONE_MONTH` groups from `opsLogGroup()` in `infra/constructs/log-retention.ts`, in place of the deprecated `logRetention` property |
+| Knowledge Base log delivery | `KbLogs` (log group), `KbLogSource` (`CfnDeliverySource`, `logType: APPLICATION_LOGS`, named `<stackName>-kb-logs`), `KbLogDest` (`CfnDeliveryDestination`), `KbLogDelivery` (`CfnDelivery`), in `infra/constructs/s3-vectors-kb-construct.ts` |
+| Ingestion failure metric | `KbIngestionFailures` (`MetricFilter` on `$.event.resource_statistics.number_of_resources_failed`), namespace `RagIngestion`, metric `KbDocumentIngestionFailures` |
+| Invocation logging | Log group `/rag/bedrock-invocations` (context `invocationLogging=on`), in `infra/constructs/invocation-logging-construct.ts` |
+| Retention | To see the retention of each group, read [Personal data and retention](data-flow-inventory.md) |
+
+### Amazon CloudWatch alarms and dashboard
+
+In order to send a notification when a sync stalls or needs attention, when the answer path breaks, or when we have reached the daily question limit or stopped spending for the month, we build each alarm with 1 helper and wire it to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. To see every alarm by its full id, with its meaning and what to check or do first, read the [runbook](../RUNBOOK.md).
+
+| Item | Names and files |
+|---|---|
+| Alarm helper | `opsAlarm()`, `logEventAlarm` (`infra/constructs/ops-alarm.ts`) |
+| Question path alarms and dashboard | `infra/constructs/observability-construct.ts`, `infra/constructs/query-api-construct.ts` |
+| Cost alarms | `infra/constructs/cost-control-construct.ts` |
+| Feedback DLQ alarm | `infra/constructs/feedback-notify-construct.ts` |
+| Importer alarms | `addImporterLogAlarms` in `infra/constructs/importer-lambda.ts` |
+| Machine, queue and freshness alarms | `executionAlarms` (`ops-alarm.ts`), `import-machine.ts`, `index-machine.ts` |
+| Knowledge Base alarm | `s3-vectors-kb-construct.ts` |
+| Pinned ids | `tests/architecture/alarm-names.architecture.test.ts` |
+
+### Amazon SNS
+
+We use 2 topics. One carries operational alerts for both stacks, and one carries Budgets notifications to the Budget watcher.
+
+| Logical ID | File | Purpose |
+|---|---|---|
+| `OpsAlerts` | `infra/ingestion-stack.ts` (display name `rag-ops-alerts`) | The ops topic. Context `opsAlertEmail` creates an email subscription, which AWS asks the Owner to confirm. The production value in the repository cannot receive mail. The Pipe `FeedbackNotify` also publishes thumbs-down emails here, 1 per report, with `"report": "thumbs-down"` in the body |
+| `CostControl/BudgetAlarmTopic` | `infra/constructs/cost-control-construct.ts` | Budgets to the Budget watcher; its resource policy allows `budgets.amazonaws.com` to publish |
+
+### Amazon SQS
+
+Queues carry index requests between the import and index machines, and hold failed deliveries. The sync machines call the importers synchronously, so the importers have no dead-letter queue (DLQ).
+
+The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. A request that fails 5 receives goes to a DLQ. The sync schedules share another DLQ. The feedback email has a DLQ too, which uses SQS-managed encryption and enforces SSL. It gets only the stream position of a record that failed 3 tries or was over 1 hour old, and no item data. To see how long each queue keeps a message, read [Personal data and retention](data-flow-inventory.md).
+
+| Queue | Names and files |
+|---|---|
+| Index request queue | `IndexSource/Requests`; DLQ `IndexSource/Dlq`; in `infra/constructs/index-machine.ts` |
+| Schedule DLQ | `ImportSource/ScheduleDlq`, in `infra/constructs/import-machine.ts` |
+| Feedback email DLQ | `FeedbackNotifyDlq` (`FeedbackNotify/Dlq`), in `infra/constructs/feedback-notify-construct.ts` |
+
+### Amazon EventBridge Scheduler and Pipes
+
+Each source has its own schedule, and 1 EventBridge Pipe turns thumbs-down feedback into an email. The sync uses no EventBridge rule, because AWS calls scheduled rules a legacy feature; the opt-in eval schedule uses 1 rule.
+
+Each schedule starts 1 ImportSource execution twice a day in UTC. The flexible window is off, and a failed start retries 2 times within 1 hour and then goes to the DLQ. The `syncSchedulesEnabled` setting turns the schedules on, and the CDK synth step refuses that setting together with `sourceMock=true`. The schedule role is trusted only for this account, and it can start ImportSource and send to the DLQ, nothing else. The schedules exist when at least 1 GitLab project or Confluence space is configured.
+
+The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 2 retries and a maximum record age of 3600 s. It passes only records with `NewImage.verdict = down`. An input template copies 4 fields into 1 JSON message and sends it to the ops topic. The Pipe role is trusted only for this account, and it can read that stream, publish to the ops topic and send to the DLQ, nothing else. The Pipe writes errors at level `ERROR`, without the record, to its own log group.
+
+| Item | Names and files |
+|---|---|
+| Sync schedules | `ImportSource/Schedule-gitlab` and `ImportSource/Schedule-confluence` (`CfnSchedule`); times in [the ingestion path](importing-and-indexing.md#the-ingestion-path-end-to-end) |
+| Schedule role | `ImportSource/ScheduleRole` |
+| Schedule settings | Context `syncSchedulesEnabled` turns the sync schedules on ([configuration reference](../deploy/configuration-reference.md)); context `sourceMock=true` cannot be combined with it |
+| Eval schedule | Context `evalSchedule`, in `infra/constructs/evaluation-schedule-construct.ts` |
+| Feedback Pipe | `FeedbackNotify` (`AWS::Pipes::Pipe`, [D-270](../decision-log.md#d-270)); role `FeedbackNotify/PipeRole` |
+
+### AWS Step Functions
+
+In order to import and index a source, the sync runs 2 Step Functions state machines, a state machine being a workflow of steps: ImportSource imports a source, and IndexSource indexes it. We create them only when at least 1 GitLab project or Confluence space is configured, and both machines have these properties:
+
+- Both are Standard machines, because the 5-minute limit of Express is too short to poll an ingestion job.
+- Both write execution logs at the error level.
+- Each has a timeout as a safety limit.
+- Each has a fixed name, the stack name followed by the machine name, so its execution role can trust Step Functions for that 1 machine only.
+- The `SyncNoRedrive` managed policy denies redrive for every role, on the executions of both machines and on the `ImportBatch` executions that ImportSource starts for each project or space, because a redrive resets the machine timeout. To rerun, we start a new execution.
+
+To see the whole sync from schedule to finished index, read [The ingestion path, end to end](importing-and-indexing.md#the-ingestion-path-end-to-end). To see every state of both machines, see [Sync machines, state by state](importing-and-indexing.md#sync-machines-state-by-state).
+
+| Item | Names and files |
+|---|---|
+| ImportSource | `ImportSource/Machine` in `infra/constructs/import-machine.ts`, 15 states; name `RagIngestionStack-import-source` |
+| Per-project execution (`ImportBatch`) | 5 states, in `infra/constructs/import-batch-steps.ts` |
+| IndexSource | `IndexSource/Machine` in `infra/constructs/index-machine.ts`, 10 states; name `RagIngestionStack-index-source` |
+| Fixed names and execution roles | `syncMachineIdentity` in `infra/constructs/sync-steps.ts` |
+| Redrive denial | `SyncNoRedrive`, in `infra/ingestion-stack.ts` |
+| Execution logs | level `ERROR` |
+| Ownership inspection policy | `IndexSourceOwnershipInspection` ([D-265](../decision-log.md#d-265)) |
+
+### AWS Secrets Manager
+
+Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, also for a source with nothing configured, and the deployer fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
+
+The shared secret exists in the retrieval stack only in mode `secret-header`, and CDK generates its value. The query Lambda reads it once per cold start through the Parameters and Secrets Lambda Extension, so after a rotation, warm Lambdas keep the old value until they recycle. The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
+
+| Item | Where |
+|---|---|
+| `GitlabToken`, `ConfluenceToken` | `infra/ingestion-stack.ts`; rotation in [Sources and tokens](../sources-and-tokens.md) |
+| `ProxySecret` | `RagRetrievalStack`; read by `src/implementations/secrets/extension-secret.ts` |
+
+### AWS Budgets and Cost Anomaly Detection
+
+We set 2 budgets, one monthly and one daily, to watch the cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the last cost limit: when the actual spend reaches 100 % of it, AWS Budgets sends a notification to the budget topic, the SNS topic that starts the Budget watcher Lambda, and the Budget watcher writes the Spend stop, an item in DynamoDB. The daily budget only alerts, and it never sets the Spend stop.
+
+Both budgets are scoped to this project, not to the account. They carry a cost filter on the project tag, and the CDK app adds the `project=rag-system` tag to every resource in every stack. The filter is fixed in code, and no context key turns it off, because without it the budget would tie the Spend stop to every other project in the account. Two architecture tests check the filter: one on both budgets, and one on the 2 stacks.
+
+The filter needs the `project` cost-allocation tag to be active in the Billing console (Billing, Cost allocation tags, User-defined). Until then the filter matches no spend, the budget never reaches 100 %, and the Budget watcher never sets the Spend stop. Activation applies only to usage recorded after it. A new tag key can take up to 24 hours to appear on the Cost allocation tags page, and Cost Explorer shows the activation after up to 24 more hours. A standalone account activates the tag itself, while in an AWS Organizations account only the management account can, and a member account cannot. Check with a tag-scoped Cost Explorer query before you rely on the Budget watcher.
+
+| Item | Value | Names and files |
+|---|---|---|
+| Monthly budget | Notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget` (`CfnBudget`), `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd`, `DEFAULT_MONTHLY_BUDGET_USD` |
+| Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd`, `DEFAULT_DAILY_BUDGET_USD` |
+| Anomaly detection | Each anomaly over the fixed amount goes to the ops topic at once; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor` (`CfnAnomalyMonitor`), context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`CfnAnomalySubscription`, `IMMEDIATE`) |
+| Tag filter | `project=rag-system` | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>`, from `COST_TAG_KEY`, `COST_TAG_VALUE` and `COST_TAG_FILTER` in `infra/config.ts` |
+| Project tag | | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()` (`infra/app.ts`) |
+| Tests | | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
+| Code and decision | | `infra/constructs/cost-control-construct.ts`; [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
+
+### Amazon CloudFront
+
+CloudFront serves the docs site, and only the docs stack uses it. The distribution reads the private bucket through origin access control, with no public bucket. Viewers are redirected to HTTPS, and the default root object is `index.html`. Each deploy uploads the site and invalidates `/*`, and the distribution domain is a stack output.
+
+| Item | Names and files |
+|---|---|
+| Distribution | `Site/Distribution` with `S3BucketOrigin.withOriginAccessControl(bucket)`, `REDIRECT_TO_HTTPS`, `defaultRootObject: index.html`, in `infra/constructs/static-site-construct.ts` |
+| Upload and invalidation | `Site/Deploy` |
+| Output | `Site/Url` |
+
+### AWS IAM
+
+The stacks use roles and inline policies throughout, and the code documents each notable scoping choice in its file. The main scopes are these:
+
+- The Knowledge Base service role trusts Bedrock only for this account and only for Knowledge Base ARNs, which guards against the confused deputy problem.
+- Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name, for the same reason.
+- Only the opt-in invocation logging custom resource may pass a role, and only its own Bedrock delivery role. The default stacks pass no role.
+- S3 grants are per prefix. Each importer gets only its own prefix and state files, and only the actions it calls, plus a bucket listing so that a missing key answers 404.
+- The API Gateway methods have no Lambda permission for the console's test button, so API Gateway invokes the query Lambda only from the deployed stage.
+- The query role may read the source records and the Spend stop, and may update only the question counters. It may get and put items on the conversation table only. It may query and read vectors on the 1 index ARN, never a wildcard.
+- The Budget watcher may put only the Spend stop item.
+- The Pipe role has no grant on the system state table, so it cannot touch the Spend stop or the question counter.
+- The full-text custom resource may update only the metadata configuration of that index.
+
+| Item | Names and files |
+|---|---|
+| Knowledge Base trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `knowledge-base/*` |
+| Sync machine trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `stateMachine:RagIngestionStack-import-source` or `stateMachine:RagIngestionStack-index-source` |
+| Pass role | `iam:PassRole` on the delivery role ARN only, in `infra/constructs/invocation-logging-construct.ts`; no `iam:PassedToService` condition |
+| S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/importer-lambda.ts`); `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` |
+| Query role items | `source#<source>`, `spend-stop`, `count#*`; `dynamodb:GetItem` and `dynamodb:PutItem` on `ConversationTable`; `s3vectors:QueryVectors` and `s3vectors:GetVectors` on the index ARN |
+| Budget watcher item | `spend-stop` |
+| Full-text custom resource | `s3vectors:UpdateMetadataConfiguration` |
+
+### AWS CloudFormation and CDK
+
+The CDK app builds the stacks, and every Knowledge Base is a native CloudFormation resource. A `cdk bootstrap` of the account is a prerequisite: it creates the bootstrap S3 bucket, the ECR repository and the SSM version parameter in the account. A production deploy keeps its resources and protects its stacks from deletion.
+
+| Item | Where |
+|---|---|
+| App entry | `cdk.json` runs `pnpm exec tsx infra/app.ts` |
+| Production safety | `--context env=prod` sets `RemovalPolicy.RETAIN` and stack `terminationProtection` |
+| Bootstrap | [Set up a new dev account](../new-dev-account.md) |
+| Knowledge Base rule | AGENTS.md rule 12 |
+
+### AWS STS
+
+The dev deploy script asks STS who the caller is, in order to fail early on credentials that do not resolve. STS is a tool dependency only, not a runtime dependency.
+
+| Item | Where |
+|---|---|
+| Caller check | `aws sts get-caller-identity` in `scripts/deploy-dev.sh` |
+
+### Amazon Bedrock AgentCore Evaluations
+
+An evaluator can score a run offline on a laptop with the opt-in Eval judge. The script calls 4 built-in judges for each answered case and reads the run's observations document. No stack deploys anything for it, and it is not a runtime dependency.
+
+| Item | Where |
+|---|---|
+| Command | `pnpm run eval:score --judge agentcore` |
+| Judges | `Evaluate`, in `eval/agentcore-judges.ts` |
+
+### Models
+
+The system uses 3 model roles: an embedding model, an optional reranker and a generation model. Every model comes from configuration, and the code holds no model ID. The settings that change accuracy are hybrid search, the `deprecated` metadata filter and `numberOfResults`.
+
+| Role | Identifier | Detail | Where |
+|---|---|---|---|
+| Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | `EMBEDDING_DIMENSIONS` dimensions. `parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
+| Reranker | Context `rerankerModelArn`, no default | Only when set; a foundation-model ARN in eu-central-1 | `src/implementations/bedrock/converse-generation.ts`, `infra/model-region-check.ts` |
+| Generation | `eu.anthropic.claude-haiku-4-5-20251001-v1:0`, the dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system` ([D-107](../decision-log.md#d-107)). It runs `Converse`, the Non-answer check and the rewrite | `scripts/deploy-dev.sh` |
+
+The tests use model strings such as `eu.test` and `eu.test-model` in `src/implementations/bedrock/*.test.ts`, and `eu.x` in `src/compose.test.ts` and `tests/model-config.test.ts`. These are test doubles, not real model identifiers.
+
+### Outside services
+
+The system talks to 2 source systems, to Backstage as the host of the chat, and to Google Fonts at build time.
+
+| Integration | Purpose | Credentials |
+|---|---|---|
+| GitLab (gitlab.com, or self-managed through `gitlabBaseUrl`) | Twice-daily import of employee-readable Markdown into `gitlab/`. Client on the built-in `fetch` (`ingestion/sources/gitlab-client.ts`) | A group or project access token of a bot user, scope `read_api` (`read_repository` cannot call `/projects` or `/repository/tree`), in the secret `GitlabToken`; the Lambda reads `GITLAB_TOKEN_SECRET_ARN` |
+| Atlassian Confluence Cloud | Twice-daily import of the configured spaces: pages as rendered HTML into `confluence/` | Basic auth JSON `{"email","token"}` in the secret `ConfluenceToken`; the Lambda reads `CONFLUENCE_SECRET_ARN` |
+| Backstage | Hosts the 2 plugins: the frontend widget and the backend plugin that forwards to the API ([Chat widget](chat-widget.md)) | Host `app-config.yaml`: `rag.apiBaseUrl` (the `QueryApiEndpoint` output, required), `rag.timeoutMs` (optional, 35000), `rag.sharedSecret` (optional, for mode `secret-header`); see the plugin README |
+| Google Fonts (build time only) | `scripts/vendor-fonts.mjs` fetches the stylesheet and the font files once and stores them in `docs/stylesheets/fonts/`. The published site makes no runtime request to Google | none |
+
+### CI, deploy and docs hosting
+
+We deploy with scripts, and the docs site is built from `docs/` and hosted in our own account.
+
+- The CI stages, jobs and checks are on the [CI pipeline](../ci-pipeline.md) page.
+- A dev deploy resolves the model ARN from Bedrock, shows the diff by default, checks the account read-only with `--checks`, and deploys with `--deploy`.
+- A production deploy runs 3 steps, in CI only: validate, review and production deploy.
+- A quick check script and an evaluation script call a deployed API; the table names them.
+- Zensical builds `docs/` into `site/`, and the docs stack publishes it to a private S3 bucket behind CloudFront. We store Mermaid and the fonts in the repository, so the site works offline and behind a firewall. We use no GitLab Pages, no GitHub Pages and no outside docs service.
+- The chat has no hosting of its own: it runs only inside Backstage.
+
+| Item | Names and files |
+|---|---|
+| CI definition | `.gitlab-ci.yml` |
+| Dev deploy | `scripts/deploy-dev.sh` |
+| Production deploy | `pnpm run deploy:validate`, `deploy:review` and `deploy:production` (`scripts/deploy-production.ts`) |
+| Quick check | `scripts/quick-check.mjs` (`pnpm run quick-check`, needs `RAG_BASE_URL`) |
+| Evaluation against a deployed API | `eval/run_live_eval.mjs` (`pnpm run eval:live`) |
+
+### Sharing the AWS account
+
+In order to keep this project apart from `project-agent`, which deploys into the same AWS account and the same Region, every stack name here carries the `Rag` prefix. Without the prefix, CloudFormation would apply this project's ingestion stack template as an update to project-agent's live stack of the same name.
+
+A budget with no cost filter covers the whole account in AWS Budgets. Project-agent's spend would then count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource scope the budgets to this project's own resources and prevent this, once the tag is active in the Billing console.
+
+The tag does not touch the account-level quotas below, which no tag can divide. Separate AWS accounts are the only full fix for these.
+
+| Shared item | Why it stays shared | Effect when the other project is busy |
+|---|---|---|
+| Bedrock throughput quotas (requests and tokens per minute, per model or profile) | Applied per account and Region | `Converse` and the question embedding can be throttled, which shows as retrieval errors or higher latency, not as a budget breach |
+| Lambda concurrency (the account's regional pool) | 1 pool per account; the query Lambda's reserved concurrency takes from it and also caps it | The other project's bursts can use up the unreserved pool and throttle the sync helpers and the Budget watcher; each importer reserves its own concurrency |
+| Service quotas (stacks, buckets, secrets, topics) | Per account | Quota exhaustion by either project fails the other's deploy |
+| IAM | 1 account, 1 set of principals | An over-broad deploy role in either project can reach the other's resources |
+
+### What the system does not use
+
+- No OpenSearch Serverless, Aurora with pgvector, Pinecone, Neptune or RDS vector database: S3 Vectors holds the index, and hybrid search runs on it.
+- No reranking model by default: the answer path calls Bedrock Rerank only when a reranker model is set.
+- No Cognito or SSO on `/query`, and no IP allowlist ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
+- No WAF.
+- No customer-managed KMS key by default: the buckets use S3-managed encryption, and only the opt-in invocation logging creates 1 KMS key for its log group.
+- No VPC or PrivateLink.
+
+## Deployment
+
+We split the deployment into 2 stacks. `RagRetrievalStack` imports 5 values from `RagIngestionStack`, and `RagIngestionStack` imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [The ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds the docs stack.
+
+The embedding model (the model that turns text into vectors for search) has no default in the code. The dev configuration sets Titan Text Embeddings V2, and production sets its own value. A change replaces the Knowledge Base and needs a full re-ingest.
+
+### Operations and optional resources
+
+Both stacks publish to one SNS topic, the ops topic, which the ingestion stack creates and which emails the alert address.
+
+#### Alarms and observability of the retrieval stack
+
+In order to be told when the retrieval stack fails, we set alarms, and the diagram below shows 10 of them. The 2 further groups of alarms (the feedback queue and the 3 cost alarms) are in the next 2 diagrams.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+graph TD
+    subgraph ing["RagIngestionStack - owns the Corpus"]
+        OPS["SNS OpsAlerts"]
+    end
+
+    subgraph ret["RagRetrievalStack - answers"]
+        APIGW["API Gateway REST"]
+        QFN["Lambda QueryFn - answer path, Node 24, reserved concurrency"]
+        AUD["CloudWatch Logs /rag/audit-retrieval"]
+        OBS["ObservabilityConstruct - metric filters, dashboard, 6 alarms incl. ObservabilityCapReachedAlarm, ObservabilityPermanentFailuresAlarm"]
+    end
+
+    AUD -->|"metric filters"| OBS
+    OBS -.->|"6 alarms"| OPS
+    APIGW -.->|"API 5xx"| OPS
+    QFN -.->|"errors, throttles,<br/>p95 duration"| OPS
+```
+
+#### The feedback email
+
+In order to tell the team about a negative rating, a Pipe (the AWS service that connects a stream to a target) reads each thumbs-down record from the feedback table and publishes one email to the ops topic. There is no limit on the number of these emails.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+graph TD
+    subgraph ret["RagRetrievalStack - answers"]
+        FB["DynamoDB FeedbackTable - NEW_AND_OLD_IMAGES stream"]
+        PIPE["EventBridge Pipe FeedbackNotify - filter verdict = down, batch 1, 2 retries, max age 1 h"]
+        FQ["SQS FeedbackNotifyDlq - failed records"]
+        ALM["CloudWatch FeedbackNotifyDlqAlarm - 1 message in 5 min"]
+    end
+
+    subgraph ing["RagIngestionStack - owns the Corpus"]
+        OPS["SNS OpsAlerts"]
+    end
+
+    FB -->|"stream, verdict<br/>down only"| PIPE
+    PIPE -.->|"a record that<br/>fails 3 times"| FQ
+    FQ -.->|"visible messages"| ALM
+    PIPE -->|"1 email per report"| OPS
+    ALM -.-> OPS
+```
+
+#### The Budget watcher
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+graph TD
+    subgraph ing["RagIngestionStack - owns the Corpus"]
+        OPS["SNS OpsAlerts"]
+        STATE["DynamoDB SystemStateTable - Spend stop item"]
+    end
+
+    subgraph ret["RagRetrievalStack - answers"]
+        BRK["Lambda Budget watcher - its log group and errors feed 3 alarms"]
+        PROF["application inference profile - CDK copy of modelArn, tagged project=rag-system"]
+        BUDG["AWS Budgets monthly - user:project rag-system filter, 100 percent starts the Budget watcher"]
+        BSNS["SNS BudgetAlarmTopic - Budget watcher topic"]
+        DBUD["AWS Budgets daily - alert only, tag-scoped"]
+        ANOM["Cost Anomaly Detection - monitor and subscription, IMMEDIATE"]
+    end
+
+    PROF -.->|"model spend"| BUDG
+    BUDG --> BSNS --> BRK
+    BRK -->|"PutItem spend-stop<br/>only"| STATE
+    BRK -.->|"Spend stop set,<br/>unrecognised message,<br/>Budget watcher errors"| OPS
+    BUDG -.->|"50 and 80 percent,<br/>forecast 100 percent"| OPS
+    DBUD -.->|"100 percent"| OPS
+    ANOM -.->|"anomaly"| OPS
+```
+
+#### The opt-in parts and the docs stack
+
+In order to score the answers offline, a person can run AgentCore Evaluations (the AWS evaluation service) on a laptop on the output of the eval runner (the script that sends the test questions). It deploys nothing. The invocation logging part, when switched on with the context setting `invocationLogging=on`, logs the Bedrock model calls of the account and Region. The evaluation schedule part, when switched on with the context setting `evalSchedule`, sends scheduled questions through `/query`. The docs stack is added only by the context flag `docsStack=true`, and it serves the Zensical site through CloudFront.
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+graph TD
+    subgraph ret["RagRetrievalStack - answers"]
+        APIGW["API Gateway REST, REGIONAL - public, stage throttle best effort, X-Ray"]
+        MOD["application inference profile (CDK copy of modelArn), tagged project"]
+        ILC["InvocationLoggingConstruct - opt-in, context invocationLogging=on - KMS key, log group /rag/bedrock-invocations, 1 AwsCustomResource"]
+        EVS["EvaluationScheduleConstruct - opt-in, context evalSchedule - scheduled run through /query"]
+        AUD["CloudWatch Logs /rag/audit-retrieval"]
+    end
+
+    subgraph web["RagDocsStack - only by context flag"]
+        CFD["CloudFront plus private S3 - Zensical site"]
+    end
+
+    subgraph laptop["Laptop - offline, deploys nothing"]
+        AGC["pnpm run eval:score --judge agentcore - AgentCore built-in Eval judges, opt-in"]
+    end
+
+    ILC -.->|"logs Bedrock<br/>model calls in<br/>the account and<br/>Region"| MOD
+    EVS -.->|"scheduled POST<br/>/query"| APIGW
+    EVS -.->|"reads audit<br/>records by traceId"| AUD
+    AGC -.->|"scores the eval<br/>runner output"| EVS
+```
 
 <a id="cloudwatch-alarms"></a>
 
@@ -463,51 +539,241 @@ The monthly budget is not a step in the request, and it acts later: when the act
 
 In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic. For each alarm, the [runbook](../RUNBOOK.md) gives its full id, its count, what it means and what to check or do first, and a test checks that every alarm has a row there.
 
-## Extension points
+## Deploy-time checks
 
-The system can change without a redesign at the interfaces, the query Lambda settings, the sync constructs and the parts that are fixed at creation. To find the test that pins each change, read the fuller table in [When you change something](../when-you-change-something.md#where-to-change-the-code).
+We declare the Knowledge Base and the other resources as native CloudFormation resources. Three resources are custom resources, because CloudFormation cannot set them:
 
-### Interfaces
+- A custom resource, always on, turns on full-text search on the vector index. The native CloudFormation
+  property fails in eu-west-1 with a 403.
+- A custom resource, always on, owns the guardrail that checks that an answer is grounded in the sources, because the native CloudFormation guardrail resource cannot set the grounding tier, the strictness level of that check.
+- With the context setting `invocationLogging=on`, a custom resource sets Bedrock model invocation logging.
+  CloudFormation has no resource type for it.
 
-A new implementation of an interface attaches through the wiring file, and [Interfaces and implementations](#interfaces-and-implementations) lists each interface with its method.
+To see what `cdk synth` and the deploy tools check before a deploy, such as the EU-only model rule and the vector index mode, see the diagram below.
 
-### Query Lambda settings
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+flowchart TD
+    CTX[CDK context: modelArn, nonAnswerCheckModelArn,<br/>apiProtection none or secret-header,<br/>indexWarnAfterHours,<br/>rerankerModelArn,<br/>guardrailTier, embeddingModelArn] --> SYN{cdk synth}
+    ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
+    SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: RagIngestionStack,<br/>RagRetrievalStack<br/>+ RagDocsStack only with<br/>docsStack=true]
+    SYN -->|unknown apiProtection<br/>or guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
+    STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
+    PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
+    RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
+    RES -->|any other Region| REF[refuse]
+    REV[pnpm run deploy:review -<br/>production] --> IDXM{indexModeVerdict<br/>vector index mode}
+    IDXM -->|ENHANCED, or no<br/>index yet - warn| DEP
+    IDXM -->|any other mode| REF
+```
 
-The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 28 variables: 15 have their own context key, 5 follow from other context, and 8 are fixed by the stack. Missing configuration fails at cold start and the code never guesses it, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
+### How the checks behave
 
-| Kind | Variables (context key) | How to change |
+- If we move to a Managed Knowledge Base, we declare it with the native type, not a custom resource.
+- An application inference profile has a random ID, so the check that model ARNs start with `eu.` cannot see where it routes. In order to stop a call leaving the EU, the deploy tools read the profile's destinations and refuse any Region outside the allowed EU list.
+- In order to keep the query Lambda's settings in one place, they are all declared in the query settings file, `contracts/query-settings.ts`. `cdk synth` fails when the code uses a setting that the file does not list, and the Lambda fails when it starts if a required setting is missing.
+- Hybrid search runs only on an `ENHANCED` vector index. The production deploy review reads the index mode with
+  the S3 Vectors SDK and refuses any other mode. On a first deploy there is no index yet, so it only warns.
+
+## Languages and dependencies
+
+We list the languages we use, the packages the code depends on directly and the risks of each dependency. We write everything we run in TypeScript, and Python only builds the docs site. The lock files hold the exact resolved versions, so this page names a version only where we hold a package back on purpose.
+
+### The languages
+
+We write the query Lambda that answers questions, the ingestion Lambdas that import and index the pages, the stacks of the AWS CDK (the Cloud Development Kit that defines our infrastructure), the scripts and the 2 plugins for Backstage, the company's documentation website, in TypeScript.
+
+Every Node Lambda runs Node.js 24.
+
+None of our own Lambdas runs Python. The CDK `BucketDeployment` helper Lambda does; it exists only in `RagDocsStack`, the optional stack that publishes this docs site, and runs on `python3.13`, the runtime that the installed `aws-cdk-lib` sets.
+
+| Language | Where | Runtime |
 |---|---|---|
-| Own context key (15) | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `MODEL_ARN` (`modelArn`), `NON_ANSWER_CHECK_MODEL_ARN` (`nonAnswerCheckModelArn`), `NON_ANSWER_CHECK` (`nonAnswerCheck`), `NUMBER_OF_RESULTS` (`numberOfResults`), `SUPPRESS_DEPRECATED` (`suppressDeprecated`), `RERANK_CANDIDATES` (`rerankCandidates`), `PASSAGES_TO_MODEL` (`passagesToModel`), `GENERATION_TEMPERATURE` (`generationTemperature`), `GENERATION_MAX_TOKENS` (`generationMaxTokens`), `RERANKER_MODEL_ARN` (`rerankerModelArn`), `API_PROTECTION` (`apiProtection`) | A deploy with a context value |
-| Follow from other context (5) | `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION_SECRET_ARN` (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`) | A deploy with a context value |
-| Fixed by the stack (8) | `SYSTEM_STATE_TABLE_NAME`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `GUARDRAIL_ID`, `IO_GUARDRAIL_ID`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `VECTOR_INDEX_ARN` | A code change in `infra/` |
+| TypeScript | `src/`, `ingestion/` ([ADR-0025](../adr/0025-ingestion-runs-on-nodejs.md)), `infra/`, `scripts/`, `frontend/` | Node.js 24: `engines` in `package.json`, `Runtime.NODEJS_24_X` on every Node Lambda |
+| Python | The docs builder (`requirements-docs.txt`) | Python 3.14 (`.python-version`, used by pyenv and the CI image); the docs builder needs 3.11 or newer, and the toolchain check accepts any of those |
 
-At cold start, 15 variables are required: `SYSTEM_STATE_TABLE_NAME`, `DAILY_CAP`, `INDEX_WARN_AFTER_HOURS`, `CONVERSATION_WINDOW_TURNS`, `GUARDRAIL_ID`, `GUARDRAIL_VERSION`, `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `VECTOR_INDEX_ARN`, `EMBEDDING_MODEL_ARN` and `MODEL_ARN`. Synth runs without `MODEL_ARN`, but a cold start fails. The other 13 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source, `API_PROTECTION` is `none` by default, and `API_PROTECTION_SECRET_ARN` is required in mode `secret-header`.
+#### Why TypeScript
 
-The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a guardrail, and the stack passes the new guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
+TypeScript lets 1 language hold the contracts, the infrastructure and the layering rules, so the compiler and the tests check them together.
 
-| What | Exact name |
+- The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union, so the compiler finds every place that must handle a new error kind.
+- The infrastructure and the Lambda share 1 settings file: CDK writes the variables and the Lambda reads them.
+- A lint rule blocks AWS SDK imports in the core and the modules, and an architecture test blocks the modules from importing implementations. Both checks need the code and the rule in 1 language.
+- CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesise the stacks in the same run as the Lambda tests.
+- Backstage, the company's documentation website, is built with TypeScript and React, so its plugins are TypeScript.
+
+Python stays only because Zensical, which builds this site, is a Python package, so we keep 2 toolchains, and 1 script checks both and prints the fix for each failure.
+
+| What | Where |
 |---|---|
-| Settings list | `contracts/query-settings.ts` ([D-104](../decision-log.md#d-104)); `readQuerySettings`, `toQueryLambdaEnv` |
-| Context parsers | `parseQueryContext` in `contracts/query-settings.ts`, called by `infra/retrieval-stack.ts`; the shared value parsers (`parseCsv`, `parseBoolean`, `parseOnOff`, `parseOptionalPositiveInteger`, `parseEmbeddingModelArn`) in `infra/config.ts` |
-| Env test | `tests/architecture/env-contract.architecture.test.ts` |
-| Deploy values | [Configuration reference](../deploy/configuration-reference.md) |
+| Error union | `src/core/errors/errors.ts`; `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` (AGENTS.md rule 4) |
+| Settings file | `contracts/query-settings.ts`; `toQueryLambdaEnv`, `readQuerySettings` |
+| Layering checks | `no-restricted-imports` in `eslint.config.mjs`; `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
+| CDK tests | `tests/architecture/` |
+| Toolchain check | `./scripts/toolchain-check.sh`, which reads `.nvmrc`, `packageManager` in `package.json`, `.python-version` and `requirements-docs.txt` |
 
-### Sync and sources
+#### The rule for a new dependency
 
-Each sync machine takes one entry per source: the index machine takes the source name and its data source id, and the import machine takes the source's import and cleanup Lambdas, its projects or spaces and its settings. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
+We add a library or framework only when it removes more code than it adds. We do not ban any framework by name, and a new dependency needs the Owner's approval.
 
-In ingestion, the core code depends only on interfaces, and no source imports another. Therefore a new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner, and the new source joins the sync by sending the same index request as the other sources. A third source still needs more than one array entry, and the "Adding a source" checklist in the ingestion `AGENTS.md` lists every step.
-
-| What | Exact name |
+| What | Where |
 |---|---|
-| Machines | `SyncBranch` in `infra/constructs/sync-steps.ts`; `{source, importFn, cleanupFn, projectsOrSpaces, settings}` in `infra/ingestion-stack.ts` |
-| Registry and prefixes | `SOURCE_IMPORTS`; `INDEXED_PREFIXES = ['gitlab/', 'confluence/']` in `infra/config.ts` |
-| Source isolation | `ingestion/source-isolation.test.ts`; `runImport` |
-| Adapter and entry files | `ScopeAdapter` (`ingestion/core/scope-adapter.ts`); entry files in `ingestion/handlers/` |
-| Index request | `indexRequest` in `contracts/sync-protocol.contract.json` |
-| Checklist | `ingestion/AGENTS.md`, "Adding a source" |
-| Docs site | `StaticSiteConstruct` |
+| Rule | AGENTS.md rule 11; [ADR-0014](../adr/0014-a-library-must-remove-more-code-than-it-adds.md) |
 
-### The answer path and fixed points
+### Install roots and toolchain
 
-The answer path has no extension points: every question takes the same steps ([D-212](../decision-log.md#d-212)). A change to any of these replaces a resource: the chunking settings (the data source), the non-filterable metadata keys (the index) and the embedding model (the Knowledge Base). The Region is `eu-west-1`, asserted per stack.
+In order to install the code and its tools, we use pnpm, a package manager, with 2 independent install roots. Each root is a folder with its own `package.json`, its own lock file and an install that fails when the lock file is out of date. The root builds the backend and the CDK app, and `frontend/` builds the 2 Backstage plugins. The setting `minimumReleaseAge` in both `pnpm-workspace.yaml` files sets how old a release must be before we install it (10080 minutes, 7 days), and every dependency is the newest release that passes it, except where the Lambda runtime or the Backstage host decides the major version.
+
+??? example "The pnpm install roots"
+
+    ```mermaid
+    flowchart TD
+      P["pnpm install roots"] --> R["package.json<br/>backend src/ and CDK infra/"]
+      P --> F["frontend/package.json<br/>the 2 Backstage plugins"]
+      F --> BF["backstage-plugin-rag<br/>frontend plugin"]
+      F --> BB["backstage-plugin-rag-backend<br/>backend plugin"]
+    ```
+
+| Root | Manifest and lock file | What it builds |
+|---|---|---|
+| Backend and infra | `package.json`, `pnpm-lock.yaml` | `src/`, `ingestion/`, `infra/`, `eval/`, `scripts/` |
+| Frontend | `frontend/package.json`, `frontend/pnpm-workspace.yaml`, `frontend/pnpm-lock.yaml` | Both Backstage plugins (`packages/*`) |
+| Docs | `requirements-docs.txt` (pip, no lock file) | The Zensical docs site |
+
+| Concern | Choice | Declared in |
+|---|---|---|
+| Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
+| Package manager | pnpm, pinned by `packageManager`; `pnpm install --frozen-lockfile` in CI | `package.json`, `.gitlab-ci.yml` |
+| Node | `node:24` image in CI; `engines.node >= 24` in the frontend; `Runtime.NODEJS_24_X` on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
+| TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
+| Test runner | Vitest; globs `src/**/*.test.ts`, `contracts/**/*.test.ts`, `ingestion/**/*.test.ts`, `eval/**/*.test.ts`, `infra/**/*.test.ts`, `tests/**/*.test.ts` | `vitest.config.ts` |
+| Linter | ESLint flat config with `typescript-eslint`. The root config has 1 rule, `no-restricted-imports`, which bans AWS SDK and CDK imports in `src/core/**`, `src/modules/**` and `ingestion/core/**`; the architecture test `tests/architecture/no-aws-in-core.architecture.test.ts` covers the rest of the layering. Root lint excludes `frontend/**`, which has its own config with the `jsx-a11y` and `react-hooks` plugins | `eslint.config.mjs`, `frontend/eslint.config.mjs` |
+| Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` (`pnpm exec tsx infra/app.ts`) |
+| Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements-docs.txt` |
+| CI | GitLab CI: 5 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](../ci-pipeline.md) |
+
+### Backend and infrastructure packages
+
+The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Node Lambda bundles its own copy of these packages instead of the runtime's built-in SDK, so the SDK version we pin is the version that runs.
+
+| Package | Why we use it |
+|---|---|
+| `@aws-sdk/client-bedrock` | `GetGuardrail` in the grounding guardrail check, which reads the guardrail (`scripts/grounding-guardrail-check.ts`) |
+| `@aws-sdk/client-bedrock-agentcore` | `Evaluate` for the judges, the Amazon Bedrock AgentCore evaluators that score answers in the evaluation (`eval/agentcore-judges.ts`) |
+| `@aws-sdk/client-bedrock-agent` | `GetIngestionJob` and `ListIngestionJobs` (`ingestion/aws/inspection.ts`, `ingestion/aws/clients.ts`) |
+| `@aws-sdk/client-bedrock-agent-runtime` | `Rerank` (`src/implementations/bedrock/converse-generation.ts`; the Rerank client in `client.ts`) |
+| `@aws-sdk/client-bedrock-runtime` | `ApplyGuardrail`, `Converse` (the answer, the question rewrite and the check that finds non-answers) and `InvokeModel` (the question embedding) (`src/implementations/bedrock/`, `src/implementations/s3vectors/hybrid-retrieval.ts`) |
+| `@aws-sdk/client-cloudwatch` | `PutMetricData` for the metric that reports the age of the index (`ingestion/aws/freshness-metric.ts`) |
+| `@aws-sdk/client-cloudwatch-logs` | The audit log (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`) |
+| `@aws-sdk/client-dynamodb` | Base client for the checks of the daily question limit and the Spend stop, the read of the index age, and the storage of feedback and conversation turns |
+| `@aws-sdk/lib-dynamodb` | Document client, so implementations never touch a raw `AttributeValue` (`src/implementations/dynamo/client.ts`) |
+| `@aws-sdk/client-s3` | Corpus objects, state files and conditional writes (`ingestion/aws/corpus-store.ts`, `state-store.ts`, `s3-conditional.ts`) |
+| `@aws-sdk/client-secrets-manager` | `GetSecretValue` for the source tokens (`ingestion/aws/secrets.ts`) |
+| `@aws-sdk/client-sfn` | `DescribeExecution` and `StartExecution` (`ingestion/aws/inspection.ts`, `ingestion/handlers/index-consumer.ts`) |
+| `@aws-sdk/client-s3vectors` | `QueryVectors` for hybrid search, which ranks by the meaning of the question and by its exact words (`src/implementations/s3vectors/`); `GetIndex` for the index mode check of the deploy review (`scripts/deploy-production.ts`) |
+| `htmlparser2` | HTML parsing in `eval/draft-evaluation-set.ts`, which drafts candidate evaluation questions from the Confluence pages, stored as HTML |
+
+The development dependencies build, test and lint the code.
+
+| Package | Why we use it |
+|---|---|
+| `aws-cdk-lib`, `constructs` | All infrastructure constructs; to see the AWS services they create, read the [services](#aws-services-used-and-why) page |
+| `aws-cdk` | The `cdk` command line (`pnpm run synth`, the deploy scripts) |
+| `esbuild` | Bundles each Node Lambda at synth |
+| `typescript` | `pnpm run typecheck`. Held at version 6: `typescript-eslint` does not support 7 yet |
+| `tsx` | Runs `infra/app.ts` directly as the CDK app |
+| `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
+| `eslint`, `typescript-eslint` | The flat-config lint |
+| `jsonata` | Evaluates the JSONata expressions of the sync step functions in the test simulator that runs those step functions locally (`tests/support/asl-simulator.ts`). Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
+| `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
+
+### Frontend packages
+
+The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScript, Vitest, ESLint and its React plugins for lint and tests. To see what each plugin does, read the [chat widget](chat-widget.md) page.
+
+| Package | Plugin | Why we use it |
+|---|---|---|
+| `@backstage/core-plugin-api` | frontend | Plugin and API registration |
+| `@material-ui/core`, `@material-ui/icons` | frontend | The Material UI v4 components and icons that the Backstage host uses |
+| `react-markdown` (exact pin) | frontend | Renders the model's Markdown answer |
+| `react`, `react-dom`, `react-router-dom` (peers) | frontend | Provided by the host |
+| `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` (dev) | frontend | Component tests |
+| `jsdom` (dev) | frontend | Vitest DOM environment. Held at version 25: version 31 reports CSS support for `field-sizing`, so 1 chat test needs a new setup |
+| `@backstage/backend-plugin-api` | backend | Backend plugin registration and the sign-in check |
+| `express` (exact pin) | backend | The Backstage backend router |
+
+### Python package
+
+The Python docs builder is a pip requirements file with no lock file; it pins each package with `==`.
+
+| Package | Pin | Why we use it |
+|---|---|---|
+| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements-docs.txt` in the `documentation` job |
+
+### Code we store in the repository
+
+We store 2 third-party assets in the repository, because the docs must render offline and behind a firewall. No package manager tracks them, so `pnpm audit` cannot see them, and a refresh is a manual copy.
+
+| Asset | Version | Detail |
+|---|---|---|
+| `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
+| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter, Newsreader and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `scripts/vendor-fonts.mjs`, run by hand to refresh |
+
+### Risks
+
+We rate each risk. High means a change can lose data or break production, medium means a version mismatch can break a build, and low means upkeep only.
+
+#### S3 Vectors has only raw CloudFormation resources (high)
+
+Amazon S3 Vectors, the AWS service that stores the vector index, holds the production index. CDK has no higher-level construct for it, so we use the raw resources for the vector bucket (the container that holds the index) and the index (the searchable store of document vectors), and CDK makes no checks on them. Chunking, the way the Knowledge Base splits each document into pieces for the index, cannot change after the data source exists, and a change to the non-filterable metadata keys replaces the index. Root `AGENTS.md` lists the settings that cannot change in place.
+
+| What | Where |
+|---|---|
+| Resources | `CfnVectorBucket`, `CfnIndex`, `nonFilterableMetadataKeys` in `infra/constructs/s3-vectors-kb-construct.ts` |
+
+#### The answer's XSS safety is a dependency default (high)
+
+The chat renders the model's answer with `react-markdown`, a package that turns Markdown into page elements, and the answer comes from employee-written documents. `react-markdown` escapes raw HTML unless a plugin such as `rehype-raw` turns it back on, and the frontend source has no `rehype-raw`, no `dangerouslySetInnerHTML` and no `skipHtml` override. Adding `rehype-raw` would turn a malicious corpus document into script in a colleague's browser, a stored cross-site scripting (XSS) attack, where a page runs an attacker's script in the reader's browser, from a one-line dependency change. No test covers this, so a reviewer must reject `rehype-raw`, `dangerouslySetInnerHTML` and `skipHtml={false}` in the chat code.
+
+#### Material UI v4 in the Backstage plugin (medium)
+
+The plugin uses the legacy v4 line of Material UI, because the targeted Backstage version forces it, so that part of the frontend uses an unmaintained UI toolkit. We replace it when the Backstage host moves to its new UI library.
+
+#### Node 24 for build and run (low)
+
+CI builds on Node 24, the frontend requires Node 24 or newer, and every Node Lambda runs Node 24, while bundling runs on the CI or laptop Node. A Node API that the Lambda runtime lacks fails when the Lambda starts a new instance (a cold start), not in `pnpm run check`, so we keep the same major version everywhere.
+
+#### Held-back upgrades (low)
+
+We hold back TypeScript 7 because `typescript-eslint` does not support it yet, `jsonata` 2 because `evaluate` becomes async and the simulator needs a rewrite, and `jsdom` 31 because it reports CSS support for `field-sizing`, which breaks 1 chat test.
+
+#### Security audit of dependencies (low)
+
+In order to find known vulnerabilities, CI runs `pnpm audit --prod --audit-level=high`, which checks the production dependencies for advisories of high severity or above, in both install roots. This is an accepted risk for 1 react-router advisory in the frontend, because every Backstage release still requires react-router 6.
+
+| What | Where |
+|---|---|
+| Accepted advisory | `auditConfig.ignoreGhsas` in `frontend/pnpm-workspace.yaml` |
+
+#### Every Node Lambda bundles its own AWS SDK (low)
+
+The query Lambda that answers questions, the Budget watcher Lambda that sets the Spend stop, the eval runner that scores the evaluation set, and the 7 ingestion Lambdas bundle the pinned AWS SDK clients. The artefacts are larger, and an AWS SDK security fix needs a redeploy of every function, not only a runtime update. We accept this, because the functions then run the pinned SDK version.
+
+The 7 ingestion Lambdas are:
+
+- 2 importer Lambdas that copy pages into the Corpus bucket.
+- 2 cleanup Lambdas that remove the stored content of a source by prefix (its state files, Corpus objects and source lock).
+- 3 Lambdas that accept, finalise and consume an index request, the queue message that an import sends after its last write.
+
+| What | Where |
+|---|---|
+| Setting | `bundling: { externalModules: [] }` on each function; `ingestionFunction` for the ingestion Lambdas |
+
+## Where the exact names live
+
+| Section | Exact names |
+|---|---|
+| The system on AWS | Stacks in `infra/app.ts`, `infra/ingestion-stack.ts` and `infra/retrieval-stack.ts`. Sources set by context `gitlabProjects` or `confluenceSpaces` (source names `gitlab` and `confluence`, `n` in the lock and input). `docs/assets/diagrams/build_sync_architecture.py` builds the sync image. |
+| Deployment | The schedules are `DISABLED` until `syncSchedulesEnabled=true`, and `ScheduleDlq` is the schedule dead-letter queue. The ops topic is `OpsAlerts`, and it emails the address in context `opsAlertEmail`. The state table is `SystemStateTable`. The docs stack is `RagDocsStack`, added by `--context docsStack=true`. `contracts/query-settings.ts` holds `parseQueryContext` and `toQueryLambdaEnv`. The embedding model is context `embeddingModelArn`, and changing it is D-22. Sync resources are in `infra/ingestion-stack.ts`, and each importer's reserved concurrency is `sourceImport.<source>.concurrency`. The feedback email has no daily cap (D-270). The feedback endpoint is `/feedback`, and `FeedbackNotifyDlqAlarm` watches the dead-letter queue of the feedback-email Pipe. |
+| Deploy-time checks | AGENTS.md rules 1 and 2. The 3 exceptions are `AwsCustomResource`. The full-text one is `TextSearchConfig` (`UpdateMetadataConfiguration`, `infra/constructs/s3-vectors-kb-construct.ts`). The logging resource is in `infra/constructs/invocation-logging-construct.ts`, and `GroundingGuardrail` is in `infra/constructs/query-guardrails.ts`. The managed type is `Type: MANAGED` (ADR-0028). The review command is `pnpm run deploy:review`, with `indexModeVerdict` in `scripts/deploy-production.ts`. The dev checks run with `scripts/deploy-dev.sh --checks`. |
+| Mermaid check | `pnpm run lint:mermaid` (`scripts/lint-mermaid.mjs`) checks every diagram on this page. |

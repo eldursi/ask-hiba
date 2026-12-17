@@ -61,7 +61,7 @@ This decision does not cover the index status read, which never stops an answer.
 
 | What | Where |
 | --- | --- |
-| The grounding check | `AnswerPolicy.finalise`; the only grounding check (D-49); [Answer policy](../system/architecture.md#stage-8-answer-policy) |
+| The grounding check | `AnswerPolicy.finalise`; the only grounding check (D-49); [Answer policy](../system/answering.md#stage-8-answer-policy) |
 | Grounding call | `ApplyGuardrail` |
 | Grounding adapter and input limits | `src/implementations/bedrock/guardrails-grounding.ts` |
 | 50,000-character source limit, accepted risk | D-289 |

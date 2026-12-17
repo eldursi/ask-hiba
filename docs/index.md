@@ -25,7 +25,7 @@ After the 4 Start here pages, find your role in the table and read its pages in 
 | Content owner, who writes the source pages | 1. [Publish, change or remove a page](system/journey-content-owner.md)<br>2. [Sources and tokens](sources-and-tokens.md) |
 | Owner, who decides scope, cost and risk | 1. [Requirements](system/requirements.md)<br>2. [Status and risks](system/status-and-risks.md)<br>3. [Owner checklist](owner-checklist.md)<br>Then: [Why this design](system/why-this-design.md), [Cost](system/cost.md) and the [Current decisions](current-decisions.md) |
 | Owner, when an alarm fires | 1. [Alarms](RUNBOOK.md)<br>2. [Operations procedures](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
-| Developer, who changes the code | 1. The [domain model](domain-model.md)<br>2. [Rules for developers and agents](agent-rules.md), then the `AGENTS.md` of the folder you change<br>3. [When you change something](when-you-change-something.md)<br>4. [Architecture reference](system/architecture.md) and [diagrams](system/diagrams.md)<br>5. [Writing style](writing-style.md) before you write docs<br>To deploy your change: [Set up a new dev account](new-dev-account.md) the first time, then [Update the dev account](deploy-dev-from-a-laptop.md). The README section "Developer setup" lists the commands that run the code. |
+| Developer, who changes the code | 1. The [domain model](domain-model.md)<br>2. [Rules for developers and agents](agent-rules.md), then the `AGENTS.md` of the folder you change<br>3. [When you change something](when-you-change-something.md)<br>4. [Code](system/code.md), then [Architecture](system/architecture.md), [Importing and indexing](system/importing-and-indexing.md) and [Answering](system/answering.md)<br>5. [Writing style](writing-style.md) before you write docs<br>To deploy your change: [Set up a new dev account](new-dev-account.md) the first time, then [Update the dev account](deploy-dev-from-a-laptop.md). The README section "Developer setup" lists the commands that run the code. |
 | Deployer, who configures and deploys | 1. [Deployer guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Hand over](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result<br>Then: [Release checks](release-checks.md) and the [company evaluation set](deploy/company-evaluation-set.md) |
 
 ## All documentation
@@ -45,13 +45,12 @@ In order to find a page by the question it answers, read the What it answers col
 
 | Page | What it answers |
 |---|---|
-| [Architecture reference](system/architecture.md) | How the system is built, stage by stage, and which file holds each part |
-| [Sync design](system/sync-design.md) | How the sync imports each source and starts indexing, its state files, locks and limits |
+| [Architecture](system/architecture.md) | The system on AWS, the RAG pipeline, every AWS resource, model and outside service with its console name, the deploy-time checks, and the languages and packages we use |
+| [Importing and indexing](system/importing-and-indexing.md) | How the sync imports each source and starts indexing, its state files, locks and limits, and the diagrams of the sync |
+| [Answering](system/answering.md) | How the query Lambda answers a question, the RAG pipeline stages at question time, the limits and cost controls, and the diagrams of the question path |
 | [Chat widget](system/chat-widget.md) | Why the chat is 2 Backstage plugins, and how the widget looks and behaves |
-| [Diagrams](system/diagrams.md) | The system drawn from the code, one view per question |
+| [Code](system/code.md) | The rules of structure, what each folder owns, how the code depends on itself, and where it can be extended |
 | [Domain model](domain-model.md) | Which code builds each glossary term, and the rules that tests check |
-| [AWS services used](system/services.md) | Every AWS resource, model and outside service, with its console name |
-| [Languages and dependencies](system/dependencies.md) | Why we use TypeScript and Python, which packages we use and what each risks |
 
 ### Deploy
 

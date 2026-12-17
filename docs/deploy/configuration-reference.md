@@ -169,7 +169,7 @@ When an importer call times out, the run for that project or space returns that 
 | Duration alarms | `GitLabImportDurationAlarm`, `ConfluenceImportDurationAlarm` |
 | Sync switch | `syncSchedulesEnabled` |
 
-The [sync design](../system/sync-design.md#the-ingestion-path-end-to-end) gives the schedule, each timeout, the batch size and the 960 s wait.
+The [Importing and indexing page](../system/importing-and-indexing.md#the-ingestion-path-end-to-end) gives the schedule, each timeout, the batch size and the 960 s wait.
 
 ### Long project and space lists
 
@@ -241,7 +241,7 @@ Each Lambda function reads its settings from environment variables that the stac
 
 ### The query function
 
-The contract file `contracts/query-settings.ts` lists each of the query function's 28 variables with its default, reader and context key. The retrieval stack file parses the context with it, the query API construct writes the variables with it, and the wiring file, which connects the code to its implementations, reads them with it. To see how each variable is set, and which ones the function needs when it starts from a new instance (a cold start), read the [architecture reference](../system/architecture.md#query-lambda-settings).
+The contract file `contracts/query-settings.ts` lists each of the query function's 28 variables with its default, reader and context key. The retrieval stack file parses the context with it, the query API construct writes the variables with it, and the wiring file, which connects the code to its implementations, reads them with it. To see how each variable is set, and which ones the function needs when it starts from a new instance (a cold start), read the [Code page](../system/code.md#query-lambda-settings).
 
 | Role | File |
 |---|---|

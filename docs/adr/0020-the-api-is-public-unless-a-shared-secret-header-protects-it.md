@@ -24,7 +24,7 @@ We put no resource policy (an AWS access rule attached to the API), no authorize
 - In the default mode, no protection, the API is public. It has no secret and no protection environment variables, and the Lambda checks no secret. This is an accepted risk (see D-198).
 - In the shared secret header mode, the query Lambda accepts a request only when a header carries the shared secret. We chose the shared secret header because it is the smallest fix that stops anonymous use of the daily question limit. It also keeps callers who know only the URL away from the corpus.
 
-A third mode, for example IAM, a private API or Entra ID, needs its own ADR. To see how each mode works in the code, read the [API protection modes](../system/architecture.md#api-protection-modes).
+A third mode, for example IAM, a private API or Entra ID, needs its own ADR. To see how each mode works in the code, read the [API protection modes](../system/answering.md#api-protection-modes).
 
 ### Cost and abuse controls
 
@@ -35,7 +35,7 @@ The API has these cost and abuse controls:
 - The daily question limit applies, and so do the AWS budgets. When the actual spend reaches 100 % of the monthly budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, which sets the Spend stop, a DynamoDB item that makes every question be refused. The daily budget only sends email.
 - The Backstage backend plugin limits questions only: questions in flight per user, questions a minute per user, and questions in flight in total. Over a limit, the plugin answers 429 and asks the caller to retry after 5 seconds.
 
-A caller who bypasses Backstage bypasses its limits. Only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately: in a dev test, a burst of parallel requests passed the stage burst. The [architecture reference](../system/architecture.md#limits-on-the-question-path) gives each limit.
+A caller who bypasses Backstage bypasses its limits. Only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately: in a dev test, a burst of parallel requests passed the stage burst. The [Answering page](../system/answering.md#limits-on-the-question-path) gives each limit.
 
 The API has no WAF. A rate-based rule counts requests, not Lambda slots, and so reacts late.
 

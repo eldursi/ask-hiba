@@ -170,7 +170,7 @@ aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --
 
 ## Part 3: Deploy
 
-We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. To see what each stack holds, see [AWS services used](system/services.md).
+We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. To see what each stack holds, see [AWS services used](system/architecture.md#aws-services-used-and-why).
 
 ### Step 9: Run the pre-deploy checks
 
@@ -324,5 +324,5 @@ In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in
 | Guardrail tier | D-291 |
 | Index age unknown with no source | D-206 |
 | Sync step functions absent with no source | `infra/ingestion-stack.ts` |
-| Stacks and what each holds | [AWS services used](system/services.md) |
+| Stacks and what each holds | [AWS services used](system/architecture.md#aws-services-used-and-why) |
 | The guide test | `tests/deploy-guide.test.ts` |

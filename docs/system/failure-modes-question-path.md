@@ -8,11 +8,11 @@ A table at the end of each stage lists each failure with what users see, what re
 
 ## Q1. Client
 
-These failures happen in the chat client, before a request reaches the server. To follow a question when nothing fails, read the [architecture reference](architecture.md#the-question-path-end-to-end).
+These failures happen in the chat client, before a request reaches the server. To follow a question when nothing fails, read the [Answering page](answering.md#the-question-path-end-to-end).
 
 ### Q1.1 The client stops waiting
 
-The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values and never rejects. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](architecture.md#limits-on-the-question-path) give the 3 waiting times.
+The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values and never rejects. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](answering.md#limits-on-the-question-path) give the 3 waiting times.
 
 ### Q1.2 A status without a JSON `error`
 
@@ -30,7 +30,7 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 
 ## Q2. Limits in front of the Lambda
 
-The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. They sit in 3 layers: the Backstage backend plugin, which calls the API for the chat; the API Gateway stage; and the reserved concurrency, the number of Lambda instances kept for this function. The [architecture reference](architecture.md#limits-on-the-question-path) gives the value of each limit.
+The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. They sit in 3 layers: the Backstage backend plugin, which calls the API for the chat; the API Gateway stage; and the reserved concurrency, the number of Lambda instances kept for this function. The [Answering page](answering.md#limits-on-the-question-path) gives the value of each limit.
 
 | Layer | Limit | Status | `kind` |
 |---|---|---|---|

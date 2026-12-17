@@ -18,7 +18,7 @@ Rules: see the root AGENTS.md.
   `implementations/bedrock/client.ts` pins the Rerank client to eu-central-1.
 - `implementations/bedrock/converse-generation.ts` - `ConverseGeneration`, the 1 answer path (D-203): retrieve, optional Rerank, Converse with the
   input-output guardrail, and the follow-up rewrite from the `history` the answer path passes. The candidate counts, the passage header
-  (`core/passage-header.ts`) and the `<passage>` boundary are described in `docs/system/architecture.md`, "Stage 6: Reranking".
+  (`core/passage-header.ts`) and the `<passage>` boundary are described in `docs/system/answering.md`, "Stage 6: Reranking".
 - `implementations/s3vectors/hybrid-retrieval.ts` - `hybridRetriever`, the only retriever (D-235): 1 embedding with
   the KB's model, then 1 S3 Vectors `QueryVectors` with a vector and a keyword (BM25) part. While the full-text field builds, it
   runs vector-only and the audit record says `hybridFallback`.

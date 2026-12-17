@@ -241,7 +241,7 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `RAG_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/architecture.md#stage-4-index).
+A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/importing-and-indexing.md#stage-4-index).
 
 ### The ingestion job cannot index some documents
 
@@ -347,7 +347,7 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 A failed sync sends no email in 2 cases, and this is an accepted risk:
 
 - The `NotifyFailure` SNS publish itself fails after its retries.
-- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/sync-design.md#limits-and-trade-offs) describes.
+- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/importing-and-indexing.md#limits-and-trade-offs) describes.
 
 The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 

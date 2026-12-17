@@ -2,7 +2,7 @@
 
 On this page we list what HIBA must do and how well it must do it, in plain words and with no code. Each row describes what the system does. You will find what is outstanding on [Status and risks](status-and-risks.md), where each requirement keeps its id: the requirements we do not meet yet, and the requirements, such as CHAT-9 and SEC-2, that have not yet run in the company account or Backstage host.
 
-To find the files, tests and decisions behind each row, read the [requirements evidence](requirements-evidence.md). The [architecture reference](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [sync design](sync-design.md#limits-and-trade-offs).
+To find the files, tests and decisions behind each row, read the [requirements evidence](requirements-evidence.md). The [Architecture page](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [Importing and indexing page](importing-and-indexing.md#limits-and-trade-offs).
 
 A requirement id is a theme and a number, such as ANS-3. The ids stay stable, and a new requirement takes the next free number in its theme. A requirement marked "Off by default" is built and tested, but it runs only after a deploy setting turns it on.
 
@@ -21,7 +21,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 | ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. | The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. |
 | ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. | Names, email addresses, phone numbers and usernames are not masked. |
 | ANS-9 | Retrieval must combine keyword search and vector search. | |
-| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. | [Stage 6: Reranking](architecture.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). |
+| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. | [Stage 6: Reranking](answering.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). |
 | ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | |
 | ANS-12 | The system must rerank the retrieved passages before it writes the answer. | Off by default, and a deploy setting turns it on. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. |
 

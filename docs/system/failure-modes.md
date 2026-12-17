@@ -8,7 +8,7 @@ In order to see what a reader gets when a question fails, follow the question in
 
 ### Before the Lambda (Backstage and API Gateway)
 
-Before a question reaches the query Lambda, 3 limits can refuse it. The Backstage backend limits questions per user and in total, the API Gateway stage has a throttle, and the query Lambda has a reserved concurrency, which is the number of Lambda instances kept for it. The [architecture reference](architecture.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
+Before a question reaches the query Lambda, 3 limits can refuse it. The Backstage backend limits questions per user and in total, the API Gateway stage has a throttle, and the query Lambda has a reserved concurrency, which is the number of Lambda instances kept for it. The [Answering page](answering.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
 
 ??? example "A question before the Lambda"
 

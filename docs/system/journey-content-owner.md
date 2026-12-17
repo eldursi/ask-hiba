@@ -35,7 +35,7 @@ Because the sync has no webhook, the wait between a save and an answer depends o
 
 The first import of all company projects takes longer still. We have not measured its duration, and indexing adds more time.
 
-To see the schedule, read the [ingestion path](sync-design.md#the-ingestion-path-end-to-end) in the sync design.
+To see the schedule, read the [ingestion path](importing-and-indexing.md#the-ingestion-path-end-to-end) on the Importing and indexing page.
 
 ## Changed, deleted and deprecated pages
 
@@ -51,7 +51,7 @@ In order to keep the answers in line with the pages, the sync handles each chang
 In order to keep answers usable when a sync fails, the sync keeps the old copy of what it cannot update. We record the time of the last complete sync in a DynamoDB table, which is an AWS database table. We record it when an import and its indexing job both finish without failed documents. The cases are these:
 
 - If a page cannot be read in a run, the old copy stays. The import is incomplete, and the last complete sync does not advance.
-- The importer holds a page back when it has invalid UTF-8, front matter that makes a malformed metadata file, metadata larger than the size limit for a metadata file, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The chat warns that the index is partial, and the Owner receives an alarm. To see when the importer reads the page again, read [Failures and held-back documents](sync-design.md#failures-and-held-back-documents).
+- The importer holds a page back when it has invalid UTF-8, front matter that makes a malformed metadata file, metadata larger than the size limit for a metadata file, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The chat warns that the index is partial, and the Owner receives an alarm. To see when the importer reads the page again, read [Failures and held-back documents](importing-and-indexing.md#failures-and-held-back-documents).
 - If a project or space cannot be listed, its old content remains and answers can still use it. The chat warns that the index is partial, and the Owner receives an alarm. If every project or space is unreadable, the import fails and the Owner receives an email.
 - If the indexing job fails, the last complete sync does not advance, and the Owner receives a failure alert.
 - If another sync of the same source is still running, this run does not start, and the source waits for the next scheduled sync. The other source is not affected.

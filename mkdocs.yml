@@ -72,13 +72,13 @@ nav:
       - Publish, change or remove a page: system/journey-content-owner.md
       - Call the API by hand: call-the-api-by-hand.md
   - How it works:
-      - Architecture reference: system/architecture.md
-      - Sync design: system/sync-design.md
+      - Architecture: system/architecture.md
+      - Importing and indexing: system/importing-and-indexing.md
+      - Answering: system/answering.md
       - Chat widget: system/chat-widget.md
-      - Diagrams: system/diagrams.md
-      - Domain model: domain-model.md
-      - AWS services used: system/services.md
-      - Languages and dependencies: system/dependencies.md
+      - Code:
+          - Code structure: system/code.md
+          - Domain model: domain-model.md
   - Deploy:
       - Deployer guide: deployer-guide.md
       - 1. Prepare: deploy/prepare.md

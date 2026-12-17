@@ -1,6 +1,6 @@
 # Code tour: a question through the code
 
-In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record, and we name the functions, classes and constants that do the work, because a name stays correct after a refactor and a line number does not. If a name is not found, search for it and trust the code. The [architecture reference](architecture.md) explains this rule.
+In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record, and we name the functions, classes and constants that do the work, because a name stays correct after a refactor and a line number does not. If a name is not found, search for it and trust the code. The [Code page](code.md) explains this rule.
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
@@ -10,7 +10,7 @@ In the code, an interface is a type in `src/modules/interfaces/` that hides whic
 
 ## How a question passes through the code
 
-A question passes through 10 layers, which we follow below in the order of the code. To read the exact rule of each check, see the [architecture reference](architecture.md#the-question-path-end-to-end).
+A question passes through 10 layers, which we follow below in the order of the code. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
 
 ### 1. Browser
 
@@ -142,7 +142,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### How the question about the page is answered
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#the-rag-pipeline-stage-by-stage) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [Answering page](answering.md#stages-5-to-8-of-the-rag-pipeline) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
 
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.

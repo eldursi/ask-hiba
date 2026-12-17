@@ -4933,7 +4933,7 @@
     "path": "docs/assets/diagrams/answer-generation.svg",
     "type": "file",
     "summary": "Vector version of the answer-generation picture.",
-    "details": "Built by build_answer_generation.py. Shown on docs/system/diagrams.md. poster.py says how to render a PNG.",
+    "details": "Built by build_answer_generation.py. Shown on docs/system/answering.md. poster.py says how to render a PNG.",
     "key": []
   },
   {
@@ -5541,12 +5541,12 @@
   {
     "path": "docs/system/architecture.md",
     "type": "file",
-    "summary": "Developer reference for how the system is built and why: the shape of the code, the RAG pipeline and the question path at run time.",
-    "details": "It describes the API protection modes and ends with the extension points; the sync has its own page, Sync design. Read the code tour first.",
+    "summary": "The system on AWS: the stacks, the RAG pipeline in short, every AWS service, model and outside service with the file that declares it, the deployment, the deploy-time checks, and the languages and dependencies.",
+    "details": "A developer reads it to find where a resource is built and before adding a library, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
     "key": [
-      "The shape of the code",
-      "The RAG pipeline, stage by stage",
-      "The question path, end to end"
+      "The system on AWS",
+      "AWS services used and why",
+      "Languages and dependencies"
     ]
   },
   {
@@ -5568,25 +5568,25 @@
     ]
   },
   {
-    "path": "docs/system/dependencies.md",
+    "path": "docs/system/answering.md",
     "type": "file",
-    "summary": "Explains the languages, the direct dependencies and why each is used, and the risks of each.",
-    "details": "TypeScript for everything we run, Python only for the docs builder. Developers read it before adding a library.",
+    "summary": "Developer reference for the question path: how the query Lambda answers, the RAG pipeline stages 5 to 8, the limits, the cost controls and the diagrams of the question path.",
+    "details": "It embeds the Ask a question player and describes the API protection modes.",
     "key": [
-      "The languages",
-      "Backend and infrastructure packages",
-      "Risks"
+      "The question path, end to end",
+      "Stages 5 to 8 of the RAG pipeline",
+      "Diagrams of the question path"
     ]
   },
   {
-    "path": "docs/system/diagrams.md",
+    "path": "docs/system/code.md",
     "type": "file",
-    "summary": "Holds all system diagrams, drawn from the code: components, deployment, and the ingestion and question sequences.",
-    "details": "Includes the data flow of a document becoming retrievable.",
+    "summary": "Developer reference for the code: the 4 rules of structure, what each folder owns, how the code depends on itself and the extension points.",
+    "details": "It links to the code tour, the domain model and the Files and Code path map views of the repo explorer.",
     "key": [
-      "The system on AWS",
-      "Sequence: document ingestion",
-      "Sequence: question to answer"
+      "The shape of the code",
+      "How the code depends on itself",
+      "Extension points"
     ]
   },
   {
@@ -5642,17 +5642,6 @@
       "Ask and read the answer",
       "Give feedback",
       "When the chat cannot answer"
-    ]
-  },
-  {
-    "path": "docs/system/services.md",
-    "type": "file",
-    "summary": "Catalogue of every AWS service, model and outside service the system uses, with the file that declares each resource.",
-    "details": "A developer reads it to find where a resource is built, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
-    "key": [
-      "AWS services",
-      "Models",
-      "Outside services"
     ]
   },
   {
@@ -6922,14 +6911,14 @@
     ]
   },
   {
-    "path": "docs/system/sync-design.md",
+    "path": "docs/system/importing-and-indexing.md",
     "type": "file",
-    "summary": "Developer reference for the sync: how each source import runs and ends with an index request, the state file of a scope, the source lock and the limits.",
-    "details": "It is the only full description of the sync design. It also gives the allowlist size limit and the limits on the sync path at company size.",
+    "summary": "Developer reference for the sync: how each source import runs and ends with an index request, the state file of a scope, the source lock, the limits, the RAG pipeline stages 1 to 4 and the diagrams of the sync.",
+    "details": "It is the only full description of the sync design and embeds the Sync player. It also gives the allowlist size limit and the limits on the sync path at company size.",
     "key": [
       "The ingestion path, end to end",
       "The state file of a scope",
-      "Limits and trade-offs"
+      "Diagrams of the sync"
     ]
   },
   {

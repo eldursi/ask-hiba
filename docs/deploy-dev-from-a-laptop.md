@@ -395,7 +395,7 @@ To remove the stack, run `pnpm exec cdk destroy RagDocsStack --context docsStack
 | Employee-readable sources only | ADR-0010 |
 | Sync machines absent with no source | `infra/ingestion-stack.ts` |
 | Query Lambda settings and their context keys | `contracts/query-settings.ts` |
-| Stacks and what each holds | [services.md](system/services.md) |
+| Stacks and what each holds | [AWS services used](system/architecture.md#aws-services-used-and-why) |
 | Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
 | Quick check lines test | `tests/deploy-guide.test.ts` |
 | The wizard script | `scripts/try-it.sh` |

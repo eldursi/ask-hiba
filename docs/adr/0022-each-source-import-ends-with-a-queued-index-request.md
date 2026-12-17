@@ -73,7 +73,7 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 - A very large cleanup can reach the 25,000-event limit. Saved progress survives, and the next schedule resumes it.
 - The queue adds 2 alarms and 2 resources to operate: the queue and the dead-letter queue.
 - We revisit this decision if a source needs per-document indexing, if Bedrock allows parallel jobs for each Knowledge Base, or if the 25,000-event limit is reached in normal operation.
-- To see the workflow states, the lock expiries, the recovery steps, the failure paths and the event budgets, read the [sync design](../system/sync-design.md).
+- To see the workflow states, the lock expiries, the recovery steps, the failure paths and the event budgets, read the [Importing and indexing page](../system/importing-and-indexing.md).
 
 ## Where it lives
 

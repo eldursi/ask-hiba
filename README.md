@@ -10,7 +10,7 @@ These pages answer the questions a newcomer asks first:
 
 - [What HIBA cannot answer](docs/system/journey-employee.md#what-hiba-cannot-answer).
 - [Code tour](docs/system/code-tour.md): 1 question from the chat to the answer, step by step, with the code.
-- [Architecture](docs/system/architecture.md): the code by folder, and the question and sync paths at run time.
+- [Architecture](docs/system/architecture.md): the system on AWS, the services and the dependencies. [Importing and indexing](docs/system/importing-and-indexing.md) and [Answering](docs/system/answering.md) follow the sync and the question path, and [Code](docs/system/code.md) gives the code by folder.
 - [Chat widget](docs/system/chat-widget.md): the 2 Backstage plugins and why there are 2.
 - [Cost](docs/system/cost.md): what a question costs and what stops overspend.
 - [Why this design](docs/system/why-this-design.md): the options we rejected.
@@ -25,7 +25,7 @@ The query API runs in mode `none` by default, with no sign-in, which the owner a
 
 ## Repository layout
 
-The [architecture reference](docs/system/architecture.md#what-each-folder-owns) says what each top-level folder owns, and the [repo explorer](docs/system/repo-explorer.html) explains every file.
+The [Code page](docs/system/code.md#what-each-folder-owns) says what each top-level folder owns, and the [repo explorer](docs/system/repo-explorer.html) explains every file.
 
 ## Developer setup
 

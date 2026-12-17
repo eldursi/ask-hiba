@@ -9,6 +9,9 @@ import { repoPath } from './support/repo.js';
 
 const PAGES = [
   'docs/system/architecture.md',
+  'docs/system/answering.md',
+  'docs/system/code.md',
+  'docs/system/importing-and-indexing.md',
   'docs/system/code-tour.md',
   'docs/system/system-map.md',
   'docs/when-you-change-something.md',

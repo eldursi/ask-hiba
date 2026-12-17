@@ -40,7 +40,7 @@ In order to bound the spend further, we also limit requests:
 - A question has a length limit.
 - Generation uses a fixed temperature and an output token limit. These are the settings `generationTemperature` and `generationMaxTokens`. They are configurable, and their defaults are in `contracts/query-settings.ts` (see the table under Calls per question).
 
-The [architecture reference](architecture.md#limits-on-the-question-path) gives the value of each request limit.
+The [Answering page](answering.md#limits-on-the-question-path) gives the value of each request limit.
 
 ### What the limits do not cover
 

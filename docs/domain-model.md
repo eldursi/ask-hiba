@@ -58,7 +58,7 @@ These 6 rules must always hold, and tests check each one.
 
 ## Where each glossary term is built
 
-In order to find the code behind a glossary term, look up the term in the table below, which lists the code, resource or setting that builds it. To see how these parts work together, such as how a sync locks a source so that only one sync of it runs at a time, how it keeps the state of each project or space in one file, and how a follow-up question continues a conversation, read the [architecture reference](system/architecture.md).
+In order to find the code behind a glossary term, look up the term in the table below, which lists the code, resource or setting that builds it. To see how these parts work together, such as how a sync locks a source so that only one sync of it runs at a time, how it keeps the state of each project or space in one file, and how a follow-up question continues a conversation, read the [Architecture page](system/architecture.md).
 
 | Term | Built by |
 |---|---|

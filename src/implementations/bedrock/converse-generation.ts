@@ -8,7 +8,7 @@
 //      We must check citations ourselves: no Bedrock feature does it on this path. The Knowledge Base call that
 //      generates and cites has no hybrid search on S3 Vectors, and we send the passages to
 //      Converse as numbered text, not as document blocks with CitationsConfig, so Converse returns plain
-//      text. See docs/system/architecture.md, "Why our code checks citations".
+//      text. See docs/system/answering.md, "Why our code checks citations".
 // The retrieved-sources list lists the passages sent to the model with their retrieval score and `cited`, in
 // prompt order: the per-question list in the audit record. With a reranker, retrieval fetches many
 // candidates, so the list holds only the ones the model saw.

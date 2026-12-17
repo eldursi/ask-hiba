@@ -132,7 +132,7 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Tag | `project = rag-system` |
 | Query Lambda concurrency | `QueryFn`, `QUERY_RESERVED_CONCURRENCY` |
 | Tag activation step | [3. Hand over](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
-| Shared areas | [AWS services](../system/services.md#sharing-the-aws-account), "Sharing the AWS account" |
+| Shared areas | [AWS services](../system/architecture.md#sharing-the-aws-account), "Sharing the AWS account" |
 | Tests | `src/implementations/dynamo/dynamo-cost-guard.test.ts`, `src/implementations/aws-client-retry-policy.test.ts` |
 | Test: no `dynamodb:TransactWriteItems` grant | `tests/architecture/query-api-iam.architecture.test.ts` |
 | Test: default cap, default budget, tag filter on both budgets | `tests/architecture/cost-controls.architecture.test.ts` |

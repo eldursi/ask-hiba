@@ -28,7 +28,7 @@ The review lists every unconfigured field at once. A separate structure check, w
 
 Each source has its own importer, the ImportSource step function, and it runs on a schedule. It copies the changed pages into the Corpus bucket (the S3 bucket that holds the documents) under the prefix of that source, and it writes a metadata file next to each page (a small JSON file that gives the search the page's title, date and identifiers).
 
-When the import finishes, the IndexSource step function starts an ingestion job of the Bedrock Knowledge Base, the managed index that answers search, and the job indexes what the importer wrote. To see the full flow, including how a sync resumes and how it ends, read the [ingestion path, end to end](system/sync-design.md#the-ingestion-path-end-to-end).
+When the import finishes, the IndexSource step function starts an ingestion job of the Bedrock Knowledge Base, the managed index that answers search, and the job indexes what the importer wrote. To see the full flow, including how a sync resumes and how it ends, read the [ingestion path, end to end](system/importing-and-indexing.md#the-ingestion-path-end-to-end).
 
 The sync deletes a removed document and its metadata file from S3, but the vectors of that document (the numeric form of its text that the search uses) can remain until a successful indexing job. For an urgent removal, use [Withdrawn content](operations.md#withdrawn-content).
 

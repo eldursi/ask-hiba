@@ -250,7 +250,7 @@ This deploy needs 3 things that can take time:
 - The Owner must approve the reviewed change in writing, on the new diff.
 - The CI credentials must be fresh, when they are short-lived. The person that answer 9 in Prepare names sets them, as [2. Deploy](deploy.md#the-aws-identity) describes.
 
-You can do the next steps first and come back to this one. The schedules then start the sync of each source at 2 fixed times a day. To see the times, read the [sync design](../system/sync-design.md#step-1-the-schedule-starts-an-import-for-each-source).
+You can do the next steps first and come back to this one. The schedules then start the sync of each source at 2 fixed times a day. To see the times, read the [Importing and indexing page](../system/importing-and-indexing.md#step-1-the-schedule-starts-an-import-for-each-source).
 
 ## Ask 1 question and run the quick check
 
