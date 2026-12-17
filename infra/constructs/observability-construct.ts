@@ -1,10 +1,10 @@
 // ObservabilityConstruct: metrics derived from the /query audit record, 1 dashboard, and the alarms
-// the query-API construct does not own (Bedrock throttles, refusal rate, audit-delivery failures, and
+// the query-API construct does not own (Bedrock throttles, refused questions, audit-delivery failures, and
 // the first `cost/over-cap`, `retrieval/permanent` or `generation/permanent` record). Each metric filter reads a JSON field
 // that `handler.ts` writes, so a metric and the audit trail cannot disagree.
 import { Duration } from 'aws-cdk-lib';
 import {
-  Dashboard, GraphWidget, MathExpression, Metric, TreatMissingData, type IMetric,
+  Dashboard, GraphWidget, MathExpression, Metric, type IMetric,
 } from 'aws-cdk-lib/aws-cloudwatch';
 import { FilterPattern, MetricFilter, QueryDefinition, QueryString, type ILogGroup } from 'aws-cdk-lib/aws-logs';
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
@@ -18,10 +18,13 @@ import type { AppError } from '../../src/core/errors/errors.js';
 
 export const QUERY_METRICS_NAMESPACE = 'RagSystem/Query';
 
-// The refusal rate counts only from this many answered-or-refused queries per hour, and pages at
-// this percentage.
-const REFUSAL_RATE_MIN_QUERIES = 5;
-const REFUSAL_RATE_ALARM_PERCENT = 50;
+// Refused questions within a window before ops is paged, however many were answered. CDK context
+// `refusalAlarmCount` and `refusalAlarmMinutes`; a CloudWatch alarm period of 1 minute or more must be
+// a multiple of 60 seconds and, at 1 evaluation period, at most 1 day.
+export const REFUSAL_ALARM_SETTINGS = {
+  refusalAlarmCount: { fallback: 3, min: 1, max: 100 },
+  refusalAlarmMinutes: { fallback: 15, min: 1, max: 1440 },
+} as const;
 // Bedrock throttles per 5-minute period before ops is paged. Not calibrated: [VERIFY] after the
 // first weeks of real traffic.
 const BEDROCK_THROTTLE_ALARM_THRESHOLD = 5;
@@ -45,6 +48,18 @@ export interface ObservabilityConstructProps {
   // The cost widgets appear only when every model in use has a price.
   readonly modelCosts: readonly ModelCost[];
   readonly guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }>;
+  readonly refusalAlarm: { readonly count: number; readonly minutes: number };
+}
+
+// 1 refusal alarm setting: unset gives the default; a value outside the range is refused, naming the key.
+export function parseRefusalAlarmSetting(key: keyof typeof REFUSAL_ALARM_SETTINGS, value: unknown, name: string = key): number {
+  const { fallback, min, max } = REFUSAL_ALARM_SETTINGS[key];
+  if (value === undefined || value === null || value === '') return fallback;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max} (got ${JSON.stringify(value)})`);
+  }
+  return n;
 }
 
 export class ObservabilityConstruct extends Construct {
@@ -111,10 +126,10 @@ export class ObservabilityConstruct extends Construct {
       alarmDescription: 'Query audit records not delivered (a rejected-request write failed, or an answered query failed closed)',
     });
 
-    // Refusals per answered-or-refused query, in percent. Below REFUSAL_RATE_MIN_QUERIES in the
-    // period the rate reads 0, so one refused question at night does not page anyone.
+    // Refusals per answered-or-refused query, in percent, for the dashboard only; an hour with no
+    // question reads 0.
     const refusalRate = new MathExpression({
-      expression: `IF((FILL(a,0)+FILL(r,0)) >= ${REFUSAL_RATE_MIN_QUERIES}, 100*FILL(r,0)/(FILL(a,0)+FILL(r,0)), 0)`,
+      expression: 'IF((FILL(a,0)+FILL(r,0)) > 0, 100*FILL(r,0)/(FILL(a,0)+FILL(r,0)), 0)',
       usingMetrics: { a: answered, r: refused },
       period: Duration.hours(1),
       label: 'Refusal rate (%)',
@@ -167,12 +182,12 @@ export class ObservabilityConstruct extends Construct {
       threshold: BEDROCK_THROTTLE_ALARM_THRESHOLD,
       alarmDescription: 'Bedrock runtime throttling model invocations (all models in the Region)',
     });
-    opsAlarm(this, 'RefusalRateAlarm', {
+    const { count, minutes } = props.refusalAlarm;
+    opsAlarm(this, 'RefusalsAlarm', {
       topic,
-      metric: refusalRate,
-      threshold: REFUSAL_RATE_ALARM_PERCENT,
-      alarmDescription: `Refusal rate at or above ${REFUSAL_RATE_ALARM_PERCENT}% over 1 hour (retrieval or grounding regression)`,
-      treatMissingData: TreatMissingData.NOT_BREACHING,
+      metric: refused.with({ period: Duration.minutes(minutes) }),
+      threshold: count,
+      alarmDescription: `${count} or more questions refused within ${minutes} minutes (retrieval or grounding regression, or a gap in the docs)`,
     });
     opsAlarm(this, 'CapReachedAlarm', {
       topic,

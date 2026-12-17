@@ -11,7 +11,7 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import { QueryApiConstruct } from './constructs/query-api-construct.js';
 import { CostControlConstruct } from './constructs/cost-control-construct.js';
-import { ObservabilityConstruct, type ModelCost } from './constructs/observability-construct.js';
+import { ObservabilityConstruct, parseRefusalAlarmSetting, type ModelCost } from './constructs/observability-construct.js';
 import { EvaluationScheduleConstruct } from './constructs/evaluation-schedule-construct.js';
 import { InvocationLoggingConstruct } from './constructs/invocation-logging-construct.js';
 import { McpGatewayConstruct } from './constructs/mcp-gateway-construct.js';
@@ -121,6 +121,10 @@ export class RetrievalStack extends Stack {
           ? { sourceArn: nonAnswerCheckModelArn, profile: nonAnswerCheckProfile } : undefined,
       ]),
       guardrails: queryApi.guardrails,
+      refusalAlarm: {
+        count: parseRefusalAlarmSetting('refusalAlarmCount', this.node.tryGetContext('refusalAlarmCount')),
+        minutes: parseRefusalAlarmSetting('refusalAlarmMinutes', this.node.tryGetContext('refusalAlarmMinutes')),
+      },
     });
 
     // Money backstop: monthly Budgets alarm → Budget watcher → Spend stop item; the daily

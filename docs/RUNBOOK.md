@@ -51,7 +51,7 @@ This section lists the alarms, with the first action for each one.
   | `ObservabilityPermanentFailuresAlarm` | Every question fails with 502 `generation/permanent` or `retrieval/permanent`, for example a Legacy or revoked model or a missing vector index. | Read `errorDetail` in the audit record. Fix `modelArn`, or redeploy both stacks so `VECTOR_INDEX_ARN` names the index. |
   | `ObservabilityGroundingUnavailableAlarm` | The grounding check itself fails: an audit record has `errorKind = grounding/backend-unavailable` (the guardrail is missing, the GROUNDING filter did not run, or `ApplyGuardrail` errors). Every answer path fails with 502 and no answer goes out unchecked. | Read `errorDetail` in the audit record. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`. Run `GetGuardrail` with that version: status `READY`, tier `STANDARD`, a `GROUNDING` filter with action `BLOCK`. The AWS CLI 2.36 omits the tier field: use the SDK or the console. Then read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `RagRetrievalStack`. |
   | `ObservabilityAuditDeliveryFailedAlarm` | The query Lambda could not write an audit record (`audit-delivery-failed`). An answered question then got the audit error instead of the answer. | Read the log line in the query Lambda's log group. Check that `/rag/audit-retrieval` exists. Many lines in a row: treat it as an outage. |
-  | `ObservabilityRefusalRateAlarm` | 50 % or more of the questions in 1 hour were refused (at least 5 questions). | Check the source freshness alarms and the last sync. Read `steps` in the refused audit records (note 2). After a deploy, see "Rollback". |
+  | `ObservabilityRefusalsAlarm` | 3 or more questions refused within 15 minutes, however many were answered (default; `refusalAlarmCount`, `refusalAlarmMinutes`). | Check the source freshness alarms and the last sync. Read `steps` in the refused audit records (note 2). After a deploy, see "Rollback". |
   | `ObservabilityBedrockThrottlesAlarm` | Bedrock refused 5 or more model calls in 5 minutes for a rate limit. It counts every model in the Region, including the other project's. | Check `QueryApiApi5xxAlarm`. If users are affected, compare the load with the Bedrock quotas in Service Quotas. |
   | `QueryApiApi5xxAlarm` | The API returned 5 or more server errors (5xx) in 5 minutes. Users see failed answers. | Read the audit records with `status` 500 to 504 and their `errorKind` (note 3). After a deploy, see "Rollback". |
   | `QueryApiQueryFnErrorsAlarm` | The query Lambda failed 5 or more times in 5 minutes: a crash, a timeout, or a start-up configuration error. | Read the query Lambda's log. A start-up error names the missing setting: fix it and redeploy `RagRetrievalStack`. Otherwise see "Rollback". |
@@ -83,7 +83,7 @@ This section lists the alarms, with the first action for each one.
   Notes on the alarm table:
 
     1. `ObservabilityCapReachedAlarm`: anonymous traffic in mode `none` points to mode `secret-header` (ADR-0020).
-    2. `ObservabilityRefusalRateAlarm`: a stale or broken index, a changed prompt or a changed guardrail can cause it.
+    2. `ObservabilityRefusalsAlarm`: a stale or broken index, a changed prompt or a changed guardrail can cause it.
        `steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check`, `grounding:*`;
        `handler.ts` `toAuditRecord`). `retrievedSources` holds only the retrieved keys, scores and a `cited` flag.
     3. `QueryApiApi5xxAlarm`: no audit record means the Lambda did not run or did not finish start-up. A Lambda throttle
@@ -206,7 +206,7 @@ A user who sees the title "Outside what I can answer" above the text
 "I can't help with this request." met a guardrail block, not a missing answer. The audit record has `outcome: refused` and a step `guardrail-intervened/input`, which means the question was
 blocked as a prompt attack or as harmful content. A fair question that was blocked is a false positive. Read the
 `queryText`, then change the filter strength. A deploy cuts a new guardrail version. No alarm fires for
-one block, but `ObservabilityRefusalRateAlarm` fires when many questions are refused.
+one block, but `ObservabilityRefusalsAlarm` fires when many questions are refused.
 
 Where it lives: the strengths are `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH` in `infra/constructs/query-guardrails.ts`.
 
@@ -483,7 +483,7 @@ JSON file next to each document that holds its metadata.
 | Deleted at the source: a GitLab file deleted or renamed, or a Confluence page gone from every configured space | Yes: marked removed, even when that run is otherwise incomplete. Its vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The email "RAG sync: index failed", when the Knowledge Base ingestion job fails | None. If the removal cannot wait, confirm that the ingestion job ended `COMPLETE`, or use the procedure below. |
 | Marked deprecated: front matter `deprecated: true`, or the Confluence `deprecated` label, even when only the label changed | Yes: the sync rewrites the metadata file, and retrieval drops the document. The space listing reads the labelled pages, so a label-only change is fetched. | none | None |
 | A newer version is held back: not UTF-8 text, a metadata file that is malformed or over the size cap, or a read that failed in 3 runs | Not cited: the old object stays, but its metadata file turns `deprecated: true`. | `GitLabImportHeldBackAlarm` (`HeldBackDocuments-<source>`) | Fix the document at the source. |
-| A project or space cannot be listed: private, archived or unreadable to the token | No: it is marked unreadable and keeps its text, and answers look normal. | `GitLabImportStaleProjectAlarm` (`StaleProjects-<source>`), `index.partial` | The procedure below |
+| A project or space cannot be listed: private, archived, unreadable to the token, or a GitLab project with an empty repository | No: it is marked unreadable and keeps its text, and answers look normal. | `GitLabImportStaleProjectAlarm` (`StaleProjects-<source>`), `index.partial` | The procedure below |
 | A removal marker deleted the S3 object | Not yet: the vectors stay until a Knowledge Base ingestion job ends `COMPLETE`. | The job status | Confirm `COMPLETE`. The next scheduled run starts a new job even when the source has not changed. |
 
 The cleanup Lambda writes 2 log lines and stops on 1 error, and each one has a fixed meaning:
@@ -998,25 +998,46 @@ Where it lives: the import settings are `sourceImport.gitlab` (`requestsPerMinut
 The vague-follow-up finding is decision D-205.
 
 ## Teardown (dev)
-AWS deletes a vector bucket only when the bucket is empty, and after any ingestion the bucket is not
-empty. So a plain `cdk destroy` stops with `DELETE_FAILED` on `RagIngestionStack`. We delete the index
-first, because this empties the bucket. (`delete-vectors` is the wrong tool here. It requires
-`--keys` and has no delete-all option, so we would have to list every vector.)
+A plain `cdk destroy` stops with `DELETE_FAILED` on `RagIngestionStack`, for 2 reasons. AWS deletes a vector bucket only
+when it is empty. And each Knowledge Base data source has the deletion policy `DELETE`, so deleting it first deletes its
+vectors from the index; once the index is gone, that step fails with "Unable to delete data from vector store". So we set
+each data source to keep its data, delete the index (which empties the bucket), and then destroy the stacks.
+(`delete-vectors` is the wrong tool here. It requires `--keys` and has no delete-all option.)
 
 ```bash
-# 1. find the vector bucket and the index inside it
+# 1. the Knowledge Base, its data sources, the vector bucket and its index
+KB=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+  --query "StackResources[?ResourceType=='AWS::Bedrock::KnowledgeBase'].PhysicalResourceId | [0]" --output text)
+aws bedrock-agent list-data-sources --knowledge-base-id "$KB" --query "dataSourceSummaries[].dataSourceId" --output text
 aws s3vectors list-vector-buckets
 aws s3vectors list-indexes --vector-bucket-name <BUCKET_NAME>
 
-# 2. delete the index - this is what empties the bucket
+# 2. for each data source id: set the deletion policy to RETAIN (update-data-source needs the full definition)
+aws bedrock-agent get-data-source --knowledge-base-id "$KB" --data-source-id <DATA_SOURCE_ID> \
+  --query "dataSource.{knowledgeBaseId:knowledgeBaseId,dataSourceId:dataSourceId,name:name,dataSourceConfiguration:dataSourceConfiguration,vectorIngestionConfiguration:vectorIngestionConfiguration}" \
+  > ds.json
+aws bedrock-agent update-data-source --cli-input-json file://ds.json --data-deletion-policy RETAIN \
+  --query "dataSource.dataDeletionPolicy" --output text
+
+# 3. delete the index - this is what empties the bucket
 aws s3vectors delete-index --vector-bucket-name <BUCKET_NAME> --index-name <INDEX_NAME>
 
-# 3. now the stacks can go. RetrievalStack first: it depends on IngestionStack.
-pnpm exec cdk destroy RagRetrievalStack RagIngestionStack
+# 4. now the stacks can go. RetrievalStack first: it depends on IngestionStack.
+#    Pass the same settings as the deploy (the CTX array), so the app synthesizes.
+pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
+
+# 5. 2 log groups come back after the destroy, with no retention: the Lambda behind each AwsCustomResource
+#    (hybrid search settings, grounding guardrail) logs its delete call after CloudFormation removed the group.
+#    List them, then delete exactly the names listed.
+aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text
+aws logs delete-log-group --log-group-name <NAME>
 ```
+**Worked when:** `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, and
+`aws s3vectors list-vector-buckets` and the step 5 list print nothing.
 The corpus S3 bucket empties itself in development (`autoDeleteObjects`), and production uses `RETAIN`.
 Never destroy a stack whose name does not start with `Rag`. If a stack still gets stuck, we open its
-CloudFormation Events tab, which names the one resource that blocked the stack.
+CloudFormation Events tab, which names the one resource that blocked the stack. Leave the `CDKToolkit` stack: every
+later deploy to the account needs it.
 
 ## Appendix: probe recipes
 

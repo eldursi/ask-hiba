@@ -48,6 +48,8 @@ A key that we leave unset keeps the stack default.
 | `conversationWindowTurns` | 6 | How many of the latest turns a follow-up session keeps and sends to the model, from 1 to 20. Each extra turn adds its question and answer to 2 model calls per follow-up. |
 | `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer. It alerts OpsAlerts at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
 | `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer. Alert only. |
+| `refusalAlarmCount` | 3 | The number of refused questions within the window that sends the refusals alarm email. A whole number from 1 to 100. Example: `5`. |
+| `refusalAlarmMinutes` | 15 | The length of that window in minutes. A whole number from 1 to 1440. Example: `30`. |
 | `organizationManagementAccount` | `false` | `true` only in the AWS Organizations management account: the anomaly monitor then watches the `project` tag. Otherwise it watches AWS services. |
 | `anomalyMonitorArn` | unset | The account's existing AWS-services Cost Anomaly monitor (`arn:aws:ce::<12 digits>:anomalymonitor/<uuid>`). An account holds only 1; when an AWS-services monitor already exists and this key is unset, the deploy fails with "Limit exceeded". |
 | `syncSchedulesEnabled` | `false` | `true` turns on 1 ImportSource schedule per configured source. Each schedule runs at 03:00 and 12:00 UTC. Leave it off until a manual sync with the real tokens completes. |

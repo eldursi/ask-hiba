@@ -4,6 +4,7 @@
 // The file must not contain secrets (`assertNoSecretKeys`); only scripts/deploy-production.ts
 // reaches AWS with it.
 import { sourceImportSettings } from './constructs/sync-timing.js';
+import { parseRefusalAlarmSetting } from './constructs/observability-construct.js';
 import { SYNC_SOURCES, type SyncSource } from '../contracts/runtime-constants.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -47,6 +48,9 @@ export interface DeploymentConfig {
     readonly conversationWindowTurns?: number;
     readonly dailyBudgetUsd?: number;
     readonly monthlyBudgetUsd?: number;
+    // Refused questions within refusalAlarmMinutes that page ops; unset = 3 in 15 minutes.
+    readonly refusalAlarmCount?: number;
+    readonly refusalAlarmMinutes?: number;
     readonly organizationManagementAccount?: boolean;
     // Subscribe to this existing Cost Anomaly monitor instead of creating one.
     readonly anomalyMonitorArn?: string;
@@ -149,6 +153,8 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
   { key: 'conversationWindowTurns', parse: setting('conversationWindowTurns', number) },
   { key: 'dailyBudgetUsd', parse: positiveInteger },
   { key: 'monthlyBudgetUsd', parse: positiveInteger },
+  { key: 'refusalAlarmCount', parse: (value, name) => parseRefusalAlarmSetting('refusalAlarmCount', number(value, name), name) },
+  { key: 'refusalAlarmMinutes', parse: (value, name) => parseRefusalAlarmSetting('refusalAlarmMinutes', number(value, name), name) },
   { key: 'organizationManagementAccount', parse: boolean },
   { key: 'syncSchedulesEnabled', parse: boolean },
   {

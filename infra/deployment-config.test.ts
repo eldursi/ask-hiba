@@ -77,6 +77,17 @@ describe('production deployment configuration', () => {
     expect(() => parseDeploymentConfig(withWarn(0))).toThrow(/indexWarnAfterHours/);
   });
 
+  // The refusal alarm's count and window are optional reviewed context; unset -> 3 in 15 minutes.
+  it('validates and emits refusalAlarmCount and refusalAlarmMinutes when present', () => {
+    const withRefusal = (extra: Record<string, unknown>) => ({ ...valid, context: { ...valid.context, ...extra } });
+    const args = contextArguments(parseDeploymentConfig(withRefusal({ refusalAlarmCount: 5, refusalAlarmMinutes: 60 })));
+    expect(args).toContain('refusalAlarmCount=5');
+    expect(args).toContain('refusalAlarmMinutes=60');
+    expect(contextArguments(parseDeploymentConfig(valid)).join(' ')).not.toContain('refusalAlarm');
+    for (const bad of [0, 101, 2.5, '3']) expect(() => parseDeploymentConfig(withRefusal({ refusalAlarmCount: bad }))).toThrow(/refusalAlarmCount/);
+    for (const bad of [0, 1441, 7.5, '15']) expect(() => parseDeploymentConfig(withRefusal({ refusalAlarmMinutes: bad }))).toThrow(/refusalAlarmMinutes/);
+  });
+
   // The conversation window is optional reviewed context; unset -> the stack default (6).
   it('validates and emits conversationWindowTurns when present', () => {
     const withWindow = (n: unknown) => ({ ...valid, context: { ...valid.context, conversationWindowTurns: n } });

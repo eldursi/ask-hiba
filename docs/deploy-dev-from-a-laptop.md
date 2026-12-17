@@ -391,6 +391,8 @@ The settings below are optional and belong after this guide. Set each one only w
   Steps under "After this guide".
 - `conversationWindowTurns=N` (1 to 20, default 6): how many of the latest turns a follow-up session keeps
   and sends to the model. A larger window costs more per follow-up question.
+- `--context refusalAlarmCount=N` (1 to 100, default 3) and `--context refusalAlarmMinutes=N` (1 to 1440, default 15):
+  the alarm emails when N questions are refused within that many minutes, however many were answered.
 - `evalSchedule=<EventBridge schedule expression>`, for example `rate(1 day)`: a scheduled
   evaluation run through `/query`. Each run asks every evaluation case, so it can spend the
   whole Daily question cap. Unset means no schedule. In `secret-header` mode its requests get 403.
@@ -718,8 +720,8 @@ The monthly budget works only after Step 14. Until the tag is active, nothing se
 
 ### Tear down
 
-See [RUNBOOK.md](RUNBOOK.md), "Teardown (dev)". The first destroy can end with `DELETE_FAILED`: delete the
-S3 Vectors index first, then run it again. Never destroy a stack that holds real data.
+Follow [RUNBOOK.md](RUNBOOK.md), "Teardown (dev)": set each data source to keep its data, delete the S3 Vectors
+index, destroy the 2 stacks, then delete the 2 log groups that come back. Never destroy a stack that holds real data.
 
 ### After this guide
 

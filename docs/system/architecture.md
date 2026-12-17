@@ -449,7 +449,7 @@ Where it lives: `infra/constructs/s3-vectors-kb-construct.ts`, ADR-0021.
 
 ### Stage 3: Embedding (managed, configured by us)
 
-The embedding model is configuration. The default is Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a
+The embedding model is configuration, with no default in the code. `cdk.json` and `deployment/production.json` set Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a
 foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full re-ingest.
 
 Bedrock calls the model under the Knowledge Base service role, and that role has `bedrock:InvokeModel` on that model ARN only. The query
@@ -598,7 +598,7 @@ The DynamoDB TTL deletes the item later. The conversation store reads and writes
 `eu.` profile in context `modelArn`. Because of that copy, model spend carries `project=rag-system`. If `MODEL_ARN` is missing, the Lambda
 fails at cold start. The profile routes across EU Regions, so the role has a foundation-model grant in each of the 6 Regions of `EU_INFERENCE_REGIONS`, with a wildcard on model names. The role has no
 `bedrock:GetInferenceProfile`: inference on a profile needs only `bedrock:InvokeModel` (the AWS prerequisites page for inference profiles is in the References at the end of this page), and only the deploy-time model Region check reads the profile, with the deployer's own credentials.
-The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. The main and Non-answer check models come from context, and the one model ID in code is the default embedding model in the Knowledge Base construct.
+The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. Every model comes from context, the embedding model included: the code holds no model ID.
 
 #### The input-output guardrail
 
@@ -921,7 +921,7 @@ The limits below shape the design. The [failure modes](failure-modes.md) page ho
 
 - **The rate limit is shared by the concurrent imports of a source.** Each importer call paces at the source's calls a minute divided
   by the concurrency. The defaults are 200 calls a minute for GitLab and 300 for Confluence. More concurrency does not raise the
-  total rate, and it only overlaps the wait for each source response. Each source call makes up to 4 attempts (1 attempt and up to 3 retries). The run's shared retry policy holds a 180 s wait budget, and a `Retry-After` wait uses the Lambda's remaining sleep budget.
+  total rate, and it only overlaps the wait for each source response. Each source call makes up to 4 attempts (1 attempt and up to 3 retries). The run's shared retry policy holds a 180 s budget for backoff waits. A `Retry-After` wait does not count against it: the call sleeps it when it fits the Lambda's remaining sleep budget, and otherwise hands the wait to Step Functions.
 - **Concurrency is a cost cap.** The importer's reserved concurrency equals `sourceImport.<source>.concurrency`, with a default of 1
   and a maximum of 40.
 - **The allowlist size is limited.** The project list and the child results share the 256 KiB Step Functions state

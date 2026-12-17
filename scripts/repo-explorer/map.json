@@ -17,7 +17,7 @@
     "path": "contracts/http-headers.ts",
     "type": "file",
     "summary": "Names the 3 request headers of the query API.",
-    "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header proves the caller is the trusted proxy. The session header carries the conversation id, and the user header names the signed-in user.",
+    "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header proves the caller is the Backstage backend plugin. The session header carries the conversation id, and the user header names the signed-in user.",
     "key": [
       "SHARED_SECRET_HEADER",
       "SESSION_HEADER",
@@ -180,7 +180,7 @@
     "path": "src/core/errors/errors.ts",
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
-    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
+    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
     "key": [
       "AppError",
       "APP_ERROR_KINDS",
@@ -245,7 +245,7 @@
     "path": "src/implementations/",
     "type": "folder",
     "summary": "The AWS layer: real implementations of the interfaces, plus test doubles and client setup.",
-    "details": "Only this folder and the infrastructure code import the AWS SDK. Each subfolder talks to one AWS service. The files at the top set the region, the retry budgets, the narrow client type and the request deadline wrapper.",
+    "details": "Only this folder and the infrastructure code import the AWS SDK. Each subfolder talks to one AWS service. The files at the top set the region, the retry budgets, the narrow client type and the request deadline wrapper, and map any SDK error to a retrieval or generation error kind.",
     "key": []
   },
   {
@@ -286,8 +286,8 @@
   {
     "path": "src/implementations/bedrock/answer-generation-fake-contract.test.ts",
     "type": "file",
-    "summary": "Checks that the real generation and the fake generation return the same kind of Draft.",
-    "details": "The tests run the Converse implementation and the fake on the same cases: a cited answer, an answer with no references and a response with nothing usable. They also check that every SDK error maps to the same error kinds.",
+    "summary": "Checks the Draft that the Converse generation returns.",
+    "details": "The tests run ConverseGeneration with a fake retriever and a fake model client on 4 cases: a cited answer, an answer with no references, a response with nothing usable and a thrown SDK error, which becomes a typed error value. converse-generation.test.ts tests the API mapping.",
     "key": []
   },
   {
@@ -332,8 +332,7 @@
       "ConverseGeneration",
       "parseCitationMarkers",
       "ConverseGenerationConfig",
-      "Reranker",
-      "IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE"
+      "Reranker"
     ]
   },
   {
@@ -570,7 +569,7 @@
     "path": "src/implementations/fake/fake-non-answer-check.ts",
     "type": "file",
     "summary": "Fake non-answer check with a fixed verdict.",
-    "details": "A fail flag simulates a judge outage, so tests can check that the request continues unchecked.",
+    "details": "A fail flag simulates an outage of the check, so tests can check that the request continues unchecked.",
     "key": [
       "FakeNonAnswerCheck"
     ]
@@ -595,7 +594,7 @@
     "path": "src/implementations/sdk-error-map.test.ts",
     "type": "file",
     "summary": "Tests how SDK errors map to retrieval and generation errors.",
-    "details": "The tests check timeouts (a transient failure), access denied, a Legacy model refusal, a plain validation error and unknown errors. The map reads the error name and does not trust the message, except for the Legacy refusal.",
+    "details": "The tests check timeouts (a transient failure), access denied, a Legacy model refusal, a plain validation error and unknown errors, and that a model-call failure gets the generation kinds of the same classes. The map reads the error name and does not trust the message, except for the Legacy refusal.",
     "key": []
   },
   {
@@ -697,8 +696,7 @@
     "key": [
       "makeApiGatewayHandler",
       "makeFeedbackHandler",
-      "REQUEST_ERROR_KINDS",
-      "AUDIT_DELIVERY_FAILED"
+      "REQUEST_ERROR_KINDS"
     ]
   },
   {
@@ -878,7 +876,7 @@
   {
     "path": "src/modules/interfaces/non-answer-check.ts",
     "type": "file",
-    "summary": "Interface for the judge that spots a grounded non-answer.",
+    "summary": "Interface for the check that spots a grounded non-answer.",
     "details": "assess takes the question and the answer, and says whether the reply really answers the question. A backend failure lets the request continue unchecked. BedrockNonAnswerCheck implements it.",
     "key": [
       "NonAnswerCheck",
@@ -903,7 +901,7 @@
     "path": "src/modules/router/router.ts",
     "type": "file",
     "summary": "The Router: runs one question through the whole answer pipeline and returns one outcome.",
-    "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the turn. run always takes an abort signal and never throws: a passed deadline becomes a timeout error and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
+    "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the turn. run always takes an abort signal and never throws: a passed deadline becomes answering/timeout and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
     "key": [
       "Router",
       "QueryOutcome",
@@ -1050,7 +1048,7 @@
     "path": "cdk.json",
     "type": "file",
     "summary": "Tells the CDK command line how to start the app and sets one safety flag.",
-    "details": "The app command runs infra/app.ts through tsx. It excludes folders from watch mode and turns on the CDK check that flags unsafe secret use.",
+    "details": "The app command runs infra/app.ts through tsx. It excludes folders from watch mode, turns off CDK version reporting, turns on the CDK check that flags unsafe secret use and sets the dev embedding model (embeddingModelArn, Titan Text Embeddings V2), which has no code default.",
     "key": []
   },
   {
@@ -1111,7 +1109,7 @@
     "path": "vitest.config.ts",
     "type": "file",
     "summary": "Test runner (vitest) configuration: where tests live and the time limit.",
-    "details": "Finds tests next to code in src/ and contracts/, in ingestion/, in tests/ and in eval/. Each test may run 20 seconds, because tests that build a CDK stack are slow under load.",
+    "details": "Finds tests next to code in src/, contracts/, infra/ and ingestion/, and in tests/ and eval/. Each test may run 20 seconds, because tests that build a CDK stack are slow under load.",
     "key": []
   },
   {
@@ -1251,7 +1249,7 @@
     "path": "deployment/production.json",
     "type": "file",
     "summary": "The reviewed production configuration: account, region, stacks and CDK context values.",
-    "details": "Holds placeholders until the company account is known: model ARN, daily cap 125, monthly budget, GitLab projects, Confluence spaces, grounding threshold 0.6 and the ops alert email. infra/deployment-config.ts parses it and scripts/deploy-production.ts uses it. It holds no secrets.",
+    "details": "Holds placeholders until the company account is known: model ARN, daily cap 125, monthly budget, GitLab projects, Confluence spaces, grounding threshold 0.6, the embedding model ARN and the ops alert email. infra/deployment-config.ts parses it and scripts/deploy-production.ts uses it. It holds no secrets.",
     "key": []
   },
   {
@@ -1301,8 +1299,7 @@
     "details": "In none mode the API has no authentication. In secret-header mode it creates a Secrets Manager secret and the query Lambda accepts only requests with the matching x-rag-shared-secret header. An unknown mode fails synth.",
     "key": [
       "apiProtection",
-      "ApiProtection",
-      "API_PROTECTION_MODES"
+      "ApiProtection"
     ]
   },
   {
@@ -1318,20 +1315,20 @@
     "path": "infra/config.ts",
     "type": "file",
     "summary": "Shared context parsers and constants used by the stacks and the production config.",
-    "details": "Holds the region, the default daily cap and budgets, the unit price reader, the account id pattern and assertEuModelArn, which refuses non-EU model ARNs. It imports no CDK library, because the Budget watcher Lambda bundles it.",
+    "details": "Holds the region, the default budgets, the unit price reader, the account id pattern, the boolean and number context parsers and assertEuModelArn, which refuses non-EU model ARNs. parseEmbeddingModelArn requires the embedding model ARN, a foundation model in eu-west-1, and has no default. It imports no CDK library, because the Budget watcher Lambda bundles it.",
     "key": [
       "ENV",
       "unitPrices",
       "priceKeyOf",
       "assertEuModelArn",
-      "DEFAULT_DAILY_CAP"
+      "parseEmbeddingModelArn"
     ]
   },
   {
     "path": "infra/deployment-config.test.ts",
     "type": "file",
     "summary": "Pins the production deployment configuration contract and its validation.",
-    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning and conversation window are validated and emitted as CDK context. It runs with pnpm run check and in CI.",
+    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused. It runs with pnpm run check and in CI.",
     "key": [
       "permits only the explicit production stack pair",
       "validates apiProtection",
@@ -1343,7 +1340,7 @@
     "path": "infra/deployment-config.ts",
     "type": "file",
     "summary": "Reads and validates deployment/production.json and turns it into CDK context arguments.",
-    "details": "Every allowed context key is one row in a table that drives the key check, the parse and the argument. It rejects secrets, unknown keys, placeholder values and the wrong account. Only scripts/deploy-production.ts uses it against AWS.",
+    "details": "Every allowed context key is one row in a table that drives the key check, the parse and the argument. It rejects secrets, unknown keys, missing required keys (embeddingModelArn among them), placeholder values and the wrong account. Only scripts/deploy-production.ts uses it against AWS.",
     "key": [
       "parseDeploymentConfig",
       "readDeploymentConfig",
@@ -1475,7 +1472,7 @@
     "path": "infra/constructs/evaluation-schedule-construct.test.ts",
     "type": "file",
     "summary": "Checks the optional scheduled Evaluation run: off by default, EventBridge to a runner Lambda to /query.",
-    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission and that a bad schedule fails at synth. It runs with pnpm run check and in CI.",
+    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission, that a bad schedule fails at synth and that the bundle copies the company evaluation files when eval/company holds them, and the sample files otherwise. It runs with pnpm run check and in CI.",
     "key": [
       "is absent unless the deploy asks for it",
       "runs on the configured schedule without retries",
@@ -1487,7 +1484,7 @@
     "path": "infra/constructs/evaluation-schedule-construct.ts",
     "type": "file",
     "summary": "Optional scheduled run of the answer-quality evaluation against the deployed API.",
-    "details": "An EventBridge rule starts the eval-runner Lambda on a rate or cron set by context evalSchedule. Each run spends daily-cap units, one per case, and has no retries.",
+    "details": "An EventBridge rule starts the eval-runner Lambda on a rate or cron set by context evalSchedule. Each run spends daily-cap units, one per case, and has no retries. The bundle carries the company evaluation set when eval/company holds one, and the sample set otherwise.",
     "key": [
       "EvaluationScheduleConstruct"
     ]
@@ -1642,10 +1639,12 @@
     "path": "infra/constructs/observability-construct.ts",
     "type": "file",
     "summary": "Metrics, the CloudWatch dashboard and alarms derived from the query audit log.",
-    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, refusal rate, audit delivery failures and the first over-cap or permanent retrieval or generation error, and draws cost widgets from the unit prices.",
+    "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, on refused questions (refusalAlarmCount or more within refusalAlarmMinutes, default 3 within 15 minutes, however many were answered), on audit delivery failures, and on the first over-cap, permanent retrieval or generation error or grounding outage. parseRefusalAlarmSetting checks the 2 refusal settings for CDK synth and the production config. The dashboard keeps a refusal rate chart and draws cost widgets from the unit prices.",
     "key": [
       "ObservabilityConstruct",
-      "QUERY_METRICS_NAMESPACE"
+      "QUERY_METRICS_NAMESPACE",
+      "parseRefusalAlarmSetting",
+      "REFUSAL_ALARM_SETTINGS"
     ]
   },
   {
@@ -1706,7 +1705,7 @@
     "path": "infra/constructs/s3-vectors-kb-construct.ts",
     "type": "file",
     "summary": "The Bedrock knowledge base stored on S3 Vectors, with its data sources.",
-    "details": "Creates the vector bucket and index, the knowledge base as a native CloudFormation resource and one data source per indexed prefix, with semantic chunking. One custom resource enables full-text search on the index. Chunking, dimension and metric cannot change in place.",
+    "details": "Creates the vector bucket and index, the knowledge base as a native CloudFormation resource and one data source per indexed prefix, with semantic chunking. One custom resource enables full-text search on the index. The embedding model comes from context embeddingModelArn, which has no default. Chunking, dimension and metric cannot change in place.",
     "key": [
       "S3VectorsKbConstruct"
     ]
@@ -1726,7 +1725,7 @@
     "path": "infra/constructs/source-import-construct.ts",
     "type": "file",
     "summary": "Creates the importer Lambda and settings for one text source (GitLab or Confluence).",
-    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
+    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. Its role may list the bucket and get, put and delete objects only under its own source prefix and state folder. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
     "key": [
       "SourceImportConstruct",
       "SOURCE_IMPORTS"
@@ -1811,7 +1810,7 @@
     "details": "It checks that only an AWS Budgets notification for this account, on the budget topic, engages the Spend stop; that an engage writes the item the cost guard reads; and that a declined message is logged once with its reason. No AWS call is made. It runs with pnpm run check and in CI.",
     "key": [
       "writes the Spend stop item",
-      "honors a custom partition key",
+      "does NOT engage on a different account",
       "logs one UNRECOGNISED line with the reason"
     ]
   },
@@ -1876,7 +1875,7 @@
     "path": "infra/lambdas/source-mock/index.test.ts",
     "type": "file",
     "summary": "Tests SourceMock, the fake GitLab and Confluence APIs used for a dev sync test.",
-    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It runs with pnpm run check and in CI.",
+    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It also checks the wiring: the importers point at the mock only with the flag, and a production build refuses it. It runs with pnpm run check and in CI.",
     "key": [
       "delays GitLab only when enabled",
       "answers head, tree and file reads",
@@ -1918,7 +1917,7 @@
     "path": "scripts/deploy-dev.sh",
     "type": "file",
     "summary": "The only laptop deploy path: pre-deploy checks, cdk diff and deploy for the dev stacks.",
-    "details": "Reads the model ARN live from Bedrock so the required context is never forgotten. With no flag it only shows the diff, --checks runs read-only account checks and --deploy deploys after the checks pass. It refuses a non-dev account.",
+    "details": "Reads the model ARN live from Bedrock so the required context is never forgotten. With no flag it only shows the diff, --checks runs read-only account checks and --deploy deploys after the checks pass. EMBEDDING_MODEL_ARN overrides the embedding model that cdk.json sets. It refuses a non-dev account.",
     "key": [
       "--checks",
       "--deploy",
@@ -2020,7 +2019,7 @@
     "path": "scripts/vendor-fonts.mjs",
     "type": "file",
     "summary": "Downloads the docs web fonts into the repo so the site works offline.",
-    "details": "Fetches the Google Fonts stylesheet, keeps the Latin subsets, saves the woff2 files in docs/stylesheets/fonts/ and writes a local fonts.css. Re-run it to refresh the fonts.",
+    "details": "Fetches the Google Fonts stylesheet, keeps the Latin subsets, saves the woff2 files in docs/stylesheets/fonts/ and writes a local fonts.css. It stops on an HTTP error. Re-run it to refresh the fonts.",
     "key": []
   },
   {
@@ -2097,7 +2096,7 @@
     "path": "ingestion/core/formats.test.ts",
     "type": "file",
     "summary": "Tests the shared format helpers: content SHA, metadata bytes, stable JSON and UTC time.",
-    "details": "It checks that the same data gives the same bytes and compares date parsing with fixed expected values from Python.",
+    "details": "It checks that the same data gives the same bytes, that date parsing reads the forms GitLab and Confluence send and refuses impossible dates, and that utcIso matches the Step Functions time format.",
     "key": []
   },
   {
@@ -2139,7 +2138,7 @@
     "path": "ingestion/core/metadata.test.ts",
     "type": "file",
     "summary": "Tests the metadata module: budget, boundaries, fit and the deprecated mark.",
-    "details": "It checks the 921-byte and 30-key limits at their edges, the trimming of a list attribute and markDeprecated.",
+    "details": "It checks the 921-byte limit at its edge (counting bytes, not characters), malformed files, the trimming of a list attribute and markDeprecated.",
     "key": []
   },
   {
@@ -2373,7 +2372,7 @@
     "path": "ingestion/tests/live/",
     "type": "folder",
     "summary": "Opt-in test suites that run against real AWS resources in the dev account.",
-    "details": "Each suite skips itself unless its environment variable (the dev corpus bucket or the dev control table) is set. Suites write only under a throw-away prefix that no Knowledge Base data source indexes, and they clean up after themselves.",
+    "details": "Each suite skips itself unless its environment variables (the dev corpus bucket, the dev control table, or a real GitLab project and Confluence space for the read-only source suite) are set. Suites write only under a throw-away prefix that no Knowledge Base data source indexes, and they clean up after themselves.",
     "key": []
   },
   {
@@ -2434,9 +2433,7 @@
     "summary": "Reads, lists, writes and deletes objects in the corpus bucket with conditional S3 requests.",
     "details": "Every put and delete carries an If-Match or If-None-Match condition, so a late or concurrent writer cannot overwrite newer bytes. A refused condition throws PreconditionRefused. The scope run and the cleanup call this store.",
     "key": [
-      "CorpusStore",
-      "DELETE_MANY_LIMIT",
-      "PutCondition"
+      "CorpusStore"
     ]
   },
   {
@@ -2595,7 +2592,7 @@
     "path": "ingestion/core/formats.ts",
     "type": "file",
     "summary": "Byte and time formats the sync writes and compares: stable JSON, content hash, UTC time.",
-    "details": "stableJson sorts object keys so the same data always gives the same text, which lets the SHA check see only real changes. The py* functions trim and split text with the whitespace rules of the earlier Python importer.",
+    "details": "stableJson sorts object keys so the same data always gives the same text, which lets the SHA check see only real changes. trimText, trimTextStart, trimTextEnd and splitTextLines trim and split text on Unicode whitespace, and UTC_SECONDS_ISO is the one pattern for a UTC time in whole seconds.",
     "key": [
       "stableJson",
       "contentSha",
@@ -2680,13 +2677,12 @@
     "path": "ingestion/core/retry.ts",
     "type": "file",
     "summary": "Retries temporary HTTP errors and limits the request rate for every source call.",
-    "details": "A call runs at most 4 times, waits for Retry-After (up to 60 s) or a jittered backoff, and stops when the run waits more than 180 s in total. The policy also spaces requests to a calls-per-minute limit and counts requests and HTTP 429 answers.",
+    "details": "A call runs at most 4 times. A Retry-After (in seconds or as an HTTP date) is waited in full when it fits the time this Lambda call can still sleep, and otherwise throws WaitRequired so the worker saves its progress and Step Functions waits. Without Retry-After it waits a jittered backoff, and it stops when the run waits more than 180 s in total. The policy also spaces requests to a calls-per-minute limit and counts requests and HTTP 429 answers.",
     "key": [
       "RetryPolicy",
       "HttpError",
       "WaitRequired",
-      "retryAfterSeconds",
-      "ATTEMPTS"
+      "retryAfterSeconds"
     ]
   },
   {
@@ -2722,8 +2718,7 @@
     "key": [
       "scopeCall",
       "ImportEvent",
-      "LambdaCall",
-      "TIME_MARGIN_MS"
+      "LambdaCall"
     ]
   },
   {
@@ -2789,12 +2784,10 @@
     "path": "ingestion/handlers/config.ts",
     "type": "file",
     "summary": "Reads the importer settings from the environment and the bundled allowlist.",
-    "details": "It returns the GitLab or Confluence settings (base URL, secret ARN, allowlist, rate settings) and fails at cold start when a variable or list is missing.",
+    "details": "It returns the GitLab or Confluence settings (base URL, secret ARN, allowlist, rate settings) and fails at cold start when a variable or list is missing. The GitLab base URL has no default.",
     "key": [
       "gitlabConfig",
-      "confluenceConfig",
-      "ALLOWED_PROJECTS_FILE",
-      "ALLOWED_SPACES_FILE"
+      "confluenceConfig"
     ]
   },
   {
@@ -2861,7 +2854,7 @@
     "path": "ingestion/sources/gitlab-client.ts",
     "type": "file",
     "summary": "GitLab REST v4 client: reads the project head, compares, walks the tree and reads files.",
-    "details": "head costs 2 calls, compare returns changed paths, listTreePage returns blob ids page by page, and readFile reads 1 file at the head commit. A failed listing throws ListingUnavailable, never a partial tree.",
+    "details": "head costs 2 calls, compare returns changed paths, listTreePage returns blob ids page by page, and readFile reads 1 file at the head commit. A failed listing throws ListingUnavailable, never a partial tree. A project with no default branch, or a reply without a web URL, tree item id or last commit id, is a malformed response: no fallback value stands in.",
     "key": [
       "GitLabHttpSource",
       "GitLabHttpSourceOptions"
@@ -3690,10 +3683,10 @@
     "path": "eval/draft-evaluation-set.test.ts",
     "type": "file",
     "summary": "Tests the drafting helper with a fake model client and no AWS call.",
-    "details": "It checks the eu. model guard, the output path guard, page loading from Markdown, HTML and corpus copies, repeatable sampling, prompts and reply parsing. It runs with pnpm run check.",
+    "details": "It checks page loading from Markdown, HTML and corpus copies, HTML to text, repeatable sampling within a heap limit and reply parsing. End to end it checks the candidates file and that a missing or non-eu model, or the evaluation set as the output path, is refused before any model call. It runs with pnpm run check.",
     "key": [
-      "model ARN guard",
-      "output path guard",
+      "refuses a missing or non-eu model before any call",
+      "refuses to write the evaluation set before any call",
       "loadPages",
       "htmlText",
       "sampling"
@@ -3770,7 +3763,7 @@
     "path": "eval/live-runner.mjs",
     "type": "file",
     "summary": "The live evaluation runner: sends each case to the running /query API and reads its audit record from CloudWatch Logs.",
-    "details": "It also holds the 1 copy of parseBaseUrl, the request timeout, diagnose and citesSource that other scripts import. Each case uses 1 unit of the daily cap. The scheduled runner Lambda uses the same module.",
+    "details": "It checks the evaluation set before any request and names each fault. It also holds the 1 copy of parseBaseUrl, the request timeout, diagnose and citesSource that other scripts import, and picks the company set and pass marks when eval/company holds them. Each case uses 1 unit of the daily cap. The scheduled runner Lambda uses the same module.",
     "key": [
       "runLiveEval",
       "parseBaseUrl",
@@ -3799,7 +3792,7 @@
     "path": "eval/score.test.ts",
     "type": "file",
     "summary": "Tests the exit codes and usage errors of the offline scoring command.",
-    "details": "It checks a run at its bars, a run below a bar, an unanswered case, that no AWS client is created without the judge option and the errors for bad flags. It runs with pnpm run check.",
+    "details": "It checks a run at its bars, a run below a bar, an unanswered case, that no AWS client is created without the judge option, the errors for bad flags and that the company set and pass marks are used when they exist. It runs with pnpm run check.",
     "key": [
       "a run at its bars passes",
       "a below-bar run fails and names the category",
@@ -3952,7 +3945,7 @@
     "path": "tests/architecture/observability.architecture.test.ts",
     "type": "file",
     "summary": "Pins log retention and the alarms, dashboard and metrics that report failures to the ops topic.",
-    "details": "Every log group must keep logs for a bounded time. API errors, query Lambda health, importer errors and audit failures must alarm to the 1 shared ops topic. It runs with pnpm run check and in CI.",
+    "details": "Every log group must keep logs for a bounded time. API errors, query Lambda health, importer errors, audit failures, refused questions (3 or more within 15 minutes by default, set by context refusalAlarmCount and refusalAlarmMinutes) and the first over-cap, permanent or grounding failure must alarm to the 1 shared ops topic. It runs with pnpm run check and in CI.",
     "key": [
       "alarms API 5xx and query Lambda health to SNS",
       "owns the single ops topic",
@@ -4089,12 +4082,12 @@
     "path": "tests/asl-simulator.test.ts",
     "type": "file",
     "summary": "Unit tests for the Step Functions simulator in tests/support.",
-    "details": "The simulator is the evidence for every sync machine path, so each rule it applies is tested against a hand-written definition. It covers Parameters, Choice, Retry, Catch and the built-in functions. It runs with pnpm run check and in CI.",
+    "details": "The simulator is the evidence for every sync machine path, so each rule it applies is tested against a hand-written definition. It covers Retry and Catch, JSONata Arguments and Output, Choice assignments, Map output and variable scope and the $hash function, and that a JSONPath state throws. It runs with pnpm run check and in CI.",
     "key": [
-      "evaluates Parameters with States.Format",
-      "applies ResultSelector then ResultPath",
-      "Choice takes Default when no rule matches",
-      "fails with States.Runtime on a missing path"
+      "retries a throttle up to MaxAttempts, then takes the first matching Catch",
+      "throws on a JSONPath state instead of simulating it",
+      "a Distributed Map child cannot read outer variables",
+      "the top-level Assign applies only when the Default is taken"
     ]
   },
   {
@@ -4315,7 +4308,7 @@
     "path": "tests/live-eval-script.test.ts",
     "type": "file",
     "summary": "Runs the live evaluation runner against a stub /query API.",
-    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It runs with pnpm run check and in CI.",
+    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise. It runs with pnpm run check and in CI.",
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a malformed URL by name",
@@ -4462,7 +4455,7 @@
     "path": "tests/silent-limits.test.ts",
     "type": "file",
     "summary": "Pins guards whose removal would keep the system working while hiding the cause.",
-    "details": "It covers SSL-only access to the corpus bucket, the query Lambda concurrency cap, the stage throttle of 3 requests per second, a clear 429 body with Retry-After and a refusal of a grounding threshold of 0. It runs with pnpm run check and in CI.",
+    "details": "It covers SSL-only access to the corpus bucket, the query Lambda concurrency cap, the stage throttle of 3 requests per second, a clear 429 body with Retry-After and a refusal of a grounding threshold of 0. It also checks that the importers call the configured GitLab and Confluence hosts and that the corpus bucket blocks public access. It runs with pnpm run check and in CI.",
     "key": [
       "denies plaintext access to the corpus bucket",
       "caps query Lambda concurrency",
@@ -4493,7 +4486,7 @@
   {
     "path": "tests/support/",
     "type": "folder",
-    "summary": "Shared helpers for the repo tests: stack synthesis, test apps, repo walking and a Step Functions simulator.",
+    "summary": "Shared helpers for the repo tests: stack synthesis, bundled synthesis, test apps, deployment configs, repo walking and a Step Functions simulator.",
     "details": "Tests use these helpers instead of their own copies, so each job has 1 home. Vitest does not run these files as tests.",
     "key": []
   },

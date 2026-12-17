@@ -30,6 +30,7 @@ This ADR also approves the following changes to assertions, all of which keep or
 - **Parallel branches** (`sync-machines`). The structure helper walks Map item processors only. No sync machine has a Parallel state, and the test simulator now throws on one.
 - **Retired fields.** `query-response-contract` drops `relatedLinkFields` from the contract type.
 - **Alarm counts** (`observability`). The "at least 5 alarms" count goes; `alarm-names` pins the exact list. The API Gateway access-log case goes with the access logs.
+- **Refusals alarm** (`alarm-names`). The test names `ObservabilityRefusalsAlarm` in place of `ObservabilityRefusalRateAlarm` by owner decision ([D-335](../decision-log.md#d-335)).
 - **Budget watcher** (`cost-controls`). The "not configured" cases go with the guard they reached: the construct always sets the expected topic and account. The unrecognised-message case gains the 2 stricter checks of the unit test it replaces: exactly 1 log line, and the reason text.
 - **TransactWriteItems** (`query-api-iam`). The check that no stack grants `dynamodb:TransactWriteItems` stays; the 2 `toContain` lines that any grant satisfies go.
 - **Import lines.** `query-api` imports `API_PROTECTION_MODES` from `contracts/query-settings.ts`, and `infra/api-protection.ts` no longer re-exports it. `cost-controls` imports `DEFAULT_DAILY_CAP` from `contracts/query-settings.ts`, and `infra/config.ts` no longer re-exports it.

@@ -75,10 +75,14 @@ A question travels from the Backstage chat to an answer in 6 steps. The [code to
 1. The Backstage chat widget sends the question to the Backstage backend plugin.
 2. The backend plugin adds the user headers, applies per-user limits and calls API Gateway `POST /query`.
 3. The query Lambda checks the request, then runs the 1 answer path: freshness check, cost guard,
-   generation and the Answer policy.
+   opening the conversation, generation, the Answer policy and recording the turn.
 4. Generation embeds the question, searches the S3 Vectors index (hybrid), and calls Bedrock `Converse`.
 5. The Answer policy checks grounding with Bedrock `ApplyGuardrail`, or refuses.
 6. The Lambda writes the audit record, then returns the answer.
+
+When a step fails, the response carries an error kind named after the failed step (`retrieval/*`, `generation/*`,
+`answering/timeout`, `cost/*` and others), and the chat shows a fixed message for it. [Chat messages](chat-messages.md)
+lists every message the chat shows and when it shows.
 
 ```mermaid
 flowchart TD
@@ -159,6 +163,7 @@ flowchart TD
 The ops path tells the Owner when something breaks, and it sets the Spend stop when the monthly budget is used up.
 
 - CloudWatch alarms publish to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm and its first action.
+- The refusals alarm fires when 3 or more questions are refused within 15 minutes, however many were answered. Both numbers are settings.
 - When the monthly budget reaches 100 %, it starts the Budget watcher, which sets the Spend stop.
 - Then the cost guard answers 429 until a person clears the Spend stop.
 - The freshness alarm of each source fires after 22 h with no new last complete sync.
@@ -170,6 +175,7 @@ The ops path tells the Owner when something breaks, and it sets the Spend stop w
 | Ops topic | SNS topic `OpsAlerts` |
 | Feedback pipe | `FeedbackNotify` |
 | Evaluation schedule setting | context `evalSchedule` |
+| Refusals alarm settings | context `refusalAlarmCount` (default 3) and `refusalAlarmMinutes` (default 15) |
 | Why the Spend stop, and the values | [Alternatives and cost](alternatives-and-cost.md), [deployer guide](../deployer-guide.md) |
 
 For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md), the
@@ -230,7 +236,7 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Concern | Current design | Why |
 |---|---|---|
 | CDK shape | 2 stacks (ADR-0016). | Ingestion and Answering fail and deploy apart. |
-| Chunking, embedding, Index | Bedrock Knowledge Base on S3 Vectors (ADR-0017), `SEMANTIC` chunking (ADR-0021). | No vector cluster to operate; OpenSearch is excluded on cost. |
+| Chunking, embedding, Index | Bedrock Knowledge Base on S3 Vectors (ADR-0017), `SEMANTIC` chunking (ADR-0021). The embedding model is context `embeddingModelArn`, which is required and has no code default; changing it replaces the Knowledge Base. | No vector cluster to operate; OpenSearch is excluded on cost. |
 | Hybrid search and reranking | Hybrid search on S3 Vectors through `QueryVectors`. Rerank is optional, in eu-central-1. | A Knowledge Base on S3 Vectors has no hybrid search type, so the Lambda calls the index itself. eu-west-1 has no Bedrock reranker. |
 | Answer generation | Behind `AnswerGeneration`. `ConverseGeneration` is the 1 production implementation. | A boundary interface, not a real choice of 2 (ADR-0012, D-203). |
 | Sources | Custom import to S3 through 1 TypeScript scope run, 1 adapter per source. Confluence as rendered page HTML. No Jira, no attachments. | Bedrock Knowledge Base has no GitLab connector; the Corpus bucket can be re-indexed. |
@@ -293,9 +299,10 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Know why a choice was made | [Decision log](../decision-log.md), which lists every ADR |
 | Deploy or change settings | [Deployer guide](../deployer-guide.md), `infra/AGENTS.md`, [CI pipeline](../ci-pipeline.md) |
 | Act on an alarm | [Runbook](../RUNBOOK.md) |
+| Know what a chat message means and when it shows | [Chat messages](chat-messages.md) |
 | Check personal data and retention | [Personal data and retention](data-flow-inventory.md) |
 | Run or change the Evaluation | `eval/AGENTS.md` |
-| Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/` |
+| Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/`; unit tests sit next to their code as `<file>.test.ts` |
 | Call the API by hand | `bruno/README.md` (in the repository, not on this site) |
 | Ask HIBA from an AI coding tool (dev only) | [Use HIBA from an AI coding tool](../connect-ai-coding-tool.md) |
 | Pick the next ticket | The owner gives it; [Risks and open items](#risks-and-open-items) lists what is still open |

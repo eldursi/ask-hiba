@@ -35,7 +35,7 @@ const EXPECTED = [
   'ObservabilityCapReachedAlarm',
   'ObservabilityGroundingUnavailableAlarm',
   'ObservabilityPermanentFailuresAlarm',
-  'ObservabilityRefusalRateAlarm',
+  'ObservabilityRefusalsAlarm',
   'QueryApiApi5xxAlarm',
   'QueryApiQueryFnDurationAlarm',
   'QueryApiQueryFnErrorsAlarm',

@@ -658,7 +658,7 @@ layout: default
 <table class="t tight alm">
 <thead><tr><th style="width:24%">Area</th><th class="num" style="width:10%">Alarms</th><th>Examples and thresholds</th></tr></thead>
 <tbody>
-<tr><td>Answering</td><td class="num">7</td><td>5xx ≥ 5 in 5 min · p95 ≥ 20 s · refusal rate ≥ 50% in 1 h · Bedrock throttles · retrieval errors</td></tr>
+<tr><td>Answering</td><td class="num">7</td><td>5xx ≥ 5 in 5 min · p95 ≥ 20 s · refusals ≥ 3 in 15 min · Bedrock throttles · retrieval errors</td></tr>
 <tr><td>Audit</td><td class="num">1</td><td>Audit-record delivery failure</td></tr>
 <tr><td>Cost</td><td class="num">4</td><td>Question cap reached · spend stop set · budget watcher errors</td></tr>
 <tr><td>Feedback</td><td class="num">1</td><td>Notifier errors</td></tr>
@@ -827,7 +827,7 @@ layout: default
 <tr><td>Freshness</td><td>Time since complete sync, per source</td><td>22 h alarm; 48 h stale flag</td></tr>
 <tr><td>Latency</td><td>Daily p50 and p95</td><td>p95 ≥ 20 s</td></tr>
 <tr><td>Success</td><td>Share answered or correctly refused</td><td>5 server errors in 5 min</td></tr>
-<tr><td>Refusals</td><td>Correct and wrong refusals, reviewed</td><td>Refusal rate ≥ 50% in 1 h</td></tr>
+<tr><td>Refusals</td><td>Correct and wrong refusals, reviewed</td><td>3 refusals in 15 min</td></tr>
 <tr><td>Quality</td><td>Retrieval and answer scores</td><td><span class="no">none</span></td></tr>
 <tr><td>Cost</td><td>Per day and per successful answer</td><td>Budget and anomaly alerts</td></tr>
 </tbody>
@@ -841,7 +841,7 @@ An indicator is what we measure; an objective is the level we commit to. No serv
 The right column is today's alarms. They trigger an investigation; they don't define acceptable service. An alarm at a p95 of 20 seconds doesn't mean 20 seconds is acceptable. The success alarm is a count, not a rate. And a refusal rate can't tell a correct refusal from a wrong one, so refusals need a reviewed sample.
 
 **If useful:**
-- False refusals have no indicator today. The refusal-rate alarm catches only a collapse, at 50% in an hour.
+- False refusals have no indicator today. The refusals alarm counts refusals, 3 in 15 minutes by default, and cannot tell a wrong refusal from a correct one.
 
 **Reference (not spoken):**
 - Register: OPS-05, SYNC-01.

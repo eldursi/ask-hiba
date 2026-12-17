@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
 import { AUDIT_DELIVERY_FAILED } from '../../contracts/runtime-constants.js';
-import { synthIngestion, synthStacks } from '../support/synth.js';
+import { synthIngestion, synthRetrieval, synthStacks } from '../support/synth.js';
 
 describe('architecture: observability - alarms + log retention', () => {
   const { ingestionTemplate: ingestionT, retrievalTemplate: retrievalT } = synthStacks();
@@ -97,8 +97,8 @@ describe('architecture: observability - alarms + log retention', () => {
       retrievalT.resourceCountIs('AWS::CloudWatch::Dashboard', 1);
     });
 
-    it('alarms on Bedrock throttles, the Refusal rate and audit-delivery failures, all to SNS', () => {
-      for (const description of ['Bedrock', 'Refusal rate', 'audit']) {
+    it('alarms on Bedrock throttles, refusals and audit-delivery failures, all to SNS', () => {
+      for (const description of ['Bedrock', 'refused', 'audit']) {
         retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
           AlarmDescription: Match.stringLikeRegexp(description),
           AlarmActions: Match.anyValue(),
@@ -111,6 +111,34 @@ describe('architecture: observability - alarms + log retention', () => {
         MetricName: 'InvocationThrottles',
         Dimensions: Match.absent(),
       });
+    });
+
+    // Owner decision: 3 refused questions within 15 minutes page ops, however many were answered.
+    it('alarms when 3 or more questions are refused within 15 minutes', () => {
+      retrievalT.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        Namespace: 'RagSystem/Query',
+        MetricName: 'Refused',
+        Statistic: 'Sum',
+        Period: 900,
+        Threshold: 3,
+        ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+        EvaluationPeriods: 1,
+        TreatMissingData: 'notBreaching',
+        AlarmActions: Match.anyValue(),
+        AlarmDescription: Match.stringLikeRegexp('^3 or more questions refused within 15 minutes'),
+      });
+    });
+
+    it('takes the refusal count and window from context refusalAlarmCount and refusalAlarmMinutes', () => {
+      const t = synthRetrieval({ refusalAlarmCount: '5', refusalAlarmMinutes: '60' });
+      t.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        MetricName: 'Refused',
+        Period: 3600,
+        Threshold: 5,
+        AlarmDescription: Match.stringLikeRegexp('^5 or more questions refused within 60 minutes'),
+      });
+      expect(() => synthRetrieval({ refusalAlarmMinutes: '1441' })).toThrow(/refusalAlarmMinutes/);
+      expect(() => synthRetrieval({ refusalAlarmCount: '0' })).toThrow(/refusalAlarmCount/);
     });
 
     // At a cap of 40 questions a day the 5-per-5-min 5xx alarm rarely fires, so the two

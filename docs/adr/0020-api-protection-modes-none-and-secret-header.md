@@ -49,7 +49,7 @@ A third mode, for example IAM, a private API or Entra ID, needs its own ADR.
 - Direct callers that send no header get 403 in this mode. These are the live Evaluation and the scheduled Evaluation (context `evalSchedule`). Run them against a `none` deployment.
 - During rotation, the Lambda keeps the value it read until its execution environment ends. Both sides must hold the new value, and some 403 responses occur in between.
 
-Three tests guard this decision. An architecture test pins exactly these 2 modes. `tests/api-protection.test.ts` shows that `none` deploys no secret and no protection variables, and that `secret-header` deploys 1 secret, the 2 variables and the read grant. A second architecture test proves that the composition root accepts the `secret-header` environment.
+Three tests guard this decision. An architecture test pins exactly these 2 modes. `infra/api-protection.test.ts` shows that `none` deploys no secret and no protection variables, and that `secret-header` deploys 1 secret, the 2 variables and the read grant. A second architecture test proves that the composition root accepts the `secret-header` environment.
 
 We revisit this decision if the owner changes the default away from `none`, or if a third mode is needed.
 
@@ -70,5 +70,5 @@ We revisit this decision if the owner changes the default away from `none`, or i
 | Risk with `none` | `docs/system/failure-modes.md` |
 | Callers that get 403 | `eval/run_live_eval.mjs`, `evalSchedule` |
 | Test of the 2 modes | `tests/architecture/query-api.architecture.test.ts` |
-| Test of the secret, the variables and the read grant | `tests/api-protection.test.ts` |
+| Test of the secret, the variables and the read grant | `infra/api-protection.test.ts` |
 | Test of the environment | `tests/architecture/env-contract.architecture.test.ts` |

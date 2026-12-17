@@ -32,6 +32,13 @@ vectors together. The index must be in mode `ENHANCED`, and a new vector bucket 
 2 custom resources appear in the diff, each with its Lambda function, as additions: `TextSearchConfig` turns on the keyword search on the index,
 and `GroundingGuardrail` creates the grounding guardrail on the Standard tier. CloudFormation cannot set the keyword search or the grounding tier yet.
 
+The account can hold other teams' API Gateway APIs and Bedrock workloads, and the stacks change no setting that applies
+to the whole account. They do not set the API Gateway CloudWatch logging role (`cloudWatchRole: false`). They do not
+turn on Bedrock model invocation logging: only the dev context `invocationLogging=on` does that, and
+`deployment/production.json` has no key for it, so a production deploy leaves it as it is. When the account already
+has an AWS-services Cost Anomaly monitor, the stack subscribes to it through `anomalyMonitorArn` and creates no
+second one (section 2, check 6).
+
 ### Where the AWS commands run
 
 Each `aws` command on this page needs a signed-in session for the account. If you have none, give
@@ -545,21 +552,10 @@ Use this list when both stacks exist and you deploy a newer revision of the repo
    - `pnpm run deploy:validate --config deployment/production.json` prints `Deployment configuration is structurally valid`.
 2. **Merge and run the review.** Merge the change to the protected branch (steps 2 and 3 above), then run
    `deployment:review` (step 4).
-3. **Read the diff.** It may update resources in place. When the stacks come from a revision with the earlier names,
-   the diff also shows these changes, and they are expected:
-   - `RagRetrievalStack`: the input-output guardrail is renamed `rag-input-output-guardrail` and the REST API is
-     renamed `rag-query-api`. Both are updates in place: the guardrail id, its published version, the API id and the
-     API URL stay. A new `AWS::ApiGateway::Deployment` replaces the old one, as on every API change.
-   - `RagRetrievalStack`: the log group `CostControlCircuitBreakerLogs...` is destroyed with its logs, and
-     `CostControlBudgetWatcherLogs...` is added. The alarm `ObservabilityPermanentRetrievalErrorsAlarm...` and its
-     metric filter are destroyed, and `ObservabilityPermanentFailuresAlarm...` with its metric filter is added.
-   - `RagRetrievalStack`: the API access log group `QueryApiApiAccessLogs...` is destroyed with its logs.
-     `QueryApiAccount...` (`AWS::ApiGateway::Account`) and `QueryApiCloudWatchRole...` leave the stack, but their
-     deletion policy is `Retain`: the role and the account's API Gateway logging setting stay as they are.
-   - `RagRetrievalStack`: the query role loses `bedrock:InvokeModelWithResponseStream`.
-   - `RagIngestionStack`: a queue policy `ImportSourceScheduleDlqPolicy...` is added.
-   - Stop and report (section 8) when the diff replaces or destroys anything else, above all the Knowledge Base, a data
-     source, the vector index, a table or a bucket.
+3. **Read the diff.** It may update resources in place. A new `AWS::ApiGateway::Deployment` replaces the old one on
+   every API change, and that is expected.
+   - Stop and report (section 8) when the diff replaces or destroys anything the change did not intend, above all the
+     Knowledge Base, a data source, the vector index, a table or a bucket.
 4. **Approve and deploy.** Get the Owner's written yes (step 6), then run `deployment:production` (step 7).
    - Worked when: the job is green and both stacks show `UPDATE_COMPLETE`. The job reads the grounding guardrail back
      and fails if it is wrong.
@@ -568,8 +564,7 @@ Use this list when both stacks exist and you deploy a newer revision of the repo
    `rag.apiBaseUrl` as `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site) says.
 6. **Run the quick check.** Section 5, check 3, with a question that worked before. Worked when: it exits 0.
 7. **Check the alarms and the email.** Run the command of section 5, check 4.
-   - Worked when: `ObservabilityPermanentFailuresAlarm` is in the list, in `OK` or `INSUFFICIENT_DATA`, and no other
-     alarm is in `ALARM` that was not in `ALARM` before the deploy.
+   - Worked when: no alarm is in `ALARM` that was not in `ALARM` before the deploy.
    - The alarms send to the topic `OpsAlerts`, which the deploy does not replace, so the email subscription stays.
      Confirm it with the `aws sns list-subscriptions` command of step 9 above: it prints an ARN, not `PendingConfirmation`.
 8. **Check Backstage.** Ask 1 question on the Backstage page from section 5, check 9. Worked when: Backstage shows an
@@ -823,6 +818,7 @@ before it and a random suffix after it.
 | The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Section 2, check 5 |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then section 4, step 2. |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Section 4, step 9. |
+| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the project owner to push a first commit, or remove the project from `gitlabProjects` and run section 4, step 2. |
 | `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
 | A freshness alarm stays in `ALARM` more than 4 hours after section 5, check 2 ended | That source has no verified last complete sync. The run skipped it (`"acquired":false`), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in [operations runbook][runbook], "Alarms & audit". If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | Section 4, step 9 |
