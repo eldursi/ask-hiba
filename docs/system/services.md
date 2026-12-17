@@ -28,7 +28,7 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vec
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
-| Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [ADR-0021](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) |
+| Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [ADR-0021](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 
 All of these are in `infra/constructs/s3-vectors-kb-construct.ts`.
 
@@ -54,7 +54,7 @@ Both guardrails live in `infra/constructs/query-guardrails.ts`.
 
 ### Amazon Bedrock runtime APIs
 
-The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs only with a reranker model, through a client pinned to eu-central-1. [Stages 5 to 8](architecture.md#stage-5-retrieval) and [the ingestion path](architecture.md#the-ingestion-path-end-to-end) explain when each call runs.
+The query Lambda and the sync machines call a small set of Bedrock APIs. We do not call `RetrieveAndGenerate` or the Knowledge Base `Retrieve` API; retrieval is the hybrid `QueryVectors` call of S3 Vectors. `Rerank` runs only with a reranker model, through a client pinned to eu-central-1. [Stages 5 to 8](architecture.md#stage-5-retrieval) and [the ingestion path](sync-design.md#the-ingestion-path-end-to-end) explain when each call runs.
 
 | API | Purpose | Where it is called |
 |---|---|---|
@@ -91,7 +91,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 | Logical ID | Stack | Purpose |
 |---|---|---|
-| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-three-dynamodb-tables.md)) |
+| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify`. Code: `src/implementations/dynamo/dynamo-feedback.ts` |
 | `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per session, the last turns (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. Code: `src/implementations/dynamo/dynamo-conversation-store.ts` |
 
@@ -133,7 +133,7 @@ CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API G
 | Session header allowed on OPTIONS | `x-rag-session-id` |
 | Secret header | `x-rag-shared-secret` |
 | Source mock API | `SourceMock/Api` (`HttpApi`) |
-| Decision | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
+| Decision | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 
 ### Amazon CloudWatch Logs
 
@@ -194,14 +194,22 @@ The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 
 
 | Item | Names and files |
 |---|---|
-| Sync schedules | `ImportSource/Schedule-gitlab` and `ImportSource/Schedule-confluence` (`CfnSchedule`); times in [the ingestion path](architecture.md#the-ingestion-path-end-to-end) |
+| Sync schedules | `ImportSource/Schedule-gitlab` and `ImportSource/Schedule-confluence` (`CfnSchedule`); times in [the ingestion path](sync-design.md#the-ingestion-path-end-to-end) |
 | Schedule role | `ImportSource/ScheduleRole` |
 | Eval schedule | Context `evalSchedule`, in `infra/constructs/evaluation-schedule-construct.ts` |
 | Feedback Pipe | `FeedbackNotify` (`AWS::Pipes::Pipe`, [D-270](../decision-log.md#d-270)); role `FeedbackNotify/PipeRole` |
 
 ### AWS Step Functions
 
-2 reusable Standard state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute limit of Express is too short to poll an ingestion job. Both write `ERROR`-level execution logs. We create them only when at least 1 GitLab project or Confluence space is configured. ImportSource and IndexSource each have a timeout as a safety limit. Each machine has a fixed name, the stack name followed by `import-source` or `index-source`, so its execution role can trust Step Functions for that 1 machine only. A managed policy denies redrive on both machines' executions and on the Map children, because a redrive resets the machine timeout, and the deployer attaches it to the Owner's roles. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
+2 reusable state machine definitions run the sync: ImportSource imports 1 source, and IndexSource indexes it. We create them only when at least 1 GitLab project or Confluence space is configured. The machines have these properties:
+
+- Both are Standard machines, because the 5-minute limit of Express is too short to poll an ingestion job.
+- Both write execution logs at the error level.
+- Each has a timeout as a safety limit.
+- Each has a fixed name, the stack name followed by the machine name, so its execution role can trust Step Functions for that 1 machine only.
+- A managed policy denies redrive on the executions of both machines and on the Map children, because a redrive resets the machine timeout. The deployer attaches it to the Owner's roles.
+
+[Sync design](sync-design.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
 
 | Item | Names and files |
 |---|---|
@@ -210,6 +218,7 @@ The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 
 | IndexSource | `IndexSource/Machine` in `infra/constructs/index-machine.ts`, 10 states; name `RagIngestionStack-index-source` |
 | Fixed names and execution roles | `syncMachineIdentity` in `infra/constructs/sync-steps.ts` |
 | Redrive denial | `SyncNoRedrive`, in `infra/ingestion-stack.ts` |
+| Execution logs | level `ERROR` |
 | Ownership inspection policy | `IndexSourceOwnershipInspection` ([D-265](../decision-log.md#d-265)) |
 
 ### AWS Secrets Manager
@@ -239,7 +248,7 @@ The filter needs the `project` cost-allocation tag to be active in the Billing c
 | Tag filter | `project=rag-system` | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>`, from `COST_TAG_KEY`, `COST_TAG_VALUE` and `COST_TAG_FILTER` in `infra/config.ts` |
 | Tag stamp | | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()` (`infra/app.ts`) |
 | Tests | | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
-| Code and decision | | `infra/constructs/cost-control-construct.ts`; [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) |
+| Code and decision | | `infra/constructs/cost-control-construct.ts`; [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ### Amazon CloudFront
 
@@ -257,7 +266,7 @@ The stacks use roles and inline policies throughout, and the code documents each
 
 - The Knowledge Base service role trusts Bedrock only for this account and only for Knowledge Base ARNs, which guards against the confused deputy problem.
 - Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name, for the same reason.
-- A role can be passed only to Bedrock.
+- Only the opt-in invocation logging custom resource may pass a role, and only its own Bedrock delivery role. The default stacks pass no role.
 - S3 grants are per prefix. Each importer gets only its own prefix and state files, and only the actions it calls, plus a bucket listing so that a missing key answers 404.
 - The API Gateway methods have no Lambda permission for the console's test button, so API Gateway invokes the query Lambda only from the deployed stage.
 - The query role may read the source records and the Spend stop, and may update only the question counters. It may get and put items on the conversation table only. It may query and read vectors on the 1 index ARN, never a wildcard.
@@ -269,7 +278,7 @@ The stacks use roles and inline policies throughout, and the code documents each
 |---|---|
 | Knowledge Base trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `knowledge-base/*` |
 | Sync machine trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `stateMachine:RagIngestionStack-import-source` or `stateMachine:RagIngestionStack-index-source` |
-| Pass role | `iam:PassedToService = bedrock.amazonaws.com` |
+| Pass role | `iam:PassRole` on the delivery role ARN only, in `infra/constructs/invocation-logging-construct.ts`; no `iam:PassedToService` condition |
 | S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/importer-lambda.ts`); `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` |
 | Query role items | `source#<source>`, `spend-stop`, `count#*`; `dynamodb:GetItem` and `dynamodb:PutItem` on `ConversationTable`; `s3vectors:QueryVectors` and `s3vectors:GetVectors` on the index ARN |
 | Budget watcher item | `spend-stop` |
@@ -366,7 +375,7 @@ This list records what the system does not use, so that nobody adds it by assump
 
 - No OpenSearch Serverless, Aurora with pgvector, Pinecone, Neptune or RDS vector database: S3 Vectors holds the index, and hybrid search runs on it.
 - No reranking model by default: the answer path calls Bedrock Rerank only when a reranker model is set.
-- No Cognito or SSO on `/query`, and no IP allowlist ([ADR-0020](../adr/0020-api-protection-none-or-secret-header.md)).
+- No Cognito or SSO on `/query`, and no IP allowlist ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
 - No WAF.
 - No customer-managed KMS key by default: the buckets use S3-managed encryption, and only the opt-in invocation logging creates 1 KMS key for its log group.
 - No VPC or PrivateLink.

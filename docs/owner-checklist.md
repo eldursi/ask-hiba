@@ -11,7 +11,7 @@ This section says which part of the page holds which kind of work.
 - Evidence checks: record the live results in [live checks still open](#live-checks-still-open).
 - After go-live: review the Non-answer check, row 5.5.
 
-The [deployer guide](deployer-guide.md) asks the Deployer some of the same questions (rows 2.1, 2.2, 2.4, 4.1, 4.2 and 5.1). The Owner's decision on each of them is recorded on this page.
+The Deployer asks the Owner some of the same questions in [Ask the Owner the questions](deploy/prepare.md#ask-the-owner-the-questions) (rows 2.1, 2.2, 2.4, 4.1, 4.2 and 5.1). The Owner's decision on each of them is recorded on this page.
 
 ## Access and security
 
@@ -19,7 +19,7 @@ This section holds the decisions on who can call HIBA and who holds its secrets.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 2.1 | API protection for the company account: keep the default, where anyone with the URL can call the API, or require a shared secret | With the default, anyone with the URL can read the corpus. With the shared secret, only callers that hold it can call the API, and the Backstage backend plugin is the intended holder. The [API protection ADR](adr/0020-api-protection-none-or-secret-header.md) describes both modes | | |
+| 2.1 | API protection for the company account: keep the default, where anyone with the URL can call the API, or require a shared secret | With the default, anyone with the URL can read the corpus. With the shared secret, only callers that hold it can call the API, and the Backstage backend plugin is the intended holder. The [API protection ADR](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes both modes | | |
 | 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | A gitlab.com token expires, and the sync then fails until someone rotates the token. [The GitLab token](sources-and-tokens.md#the-gitlab-token) gives the limit | | |
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions | | |
 | 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README says how it reaches Backstage | | |
@@ -77,8 +77,8 @@ This section lists the facts that tests cover but that need a live deploy to pro
 
 | # | Check | What proves it | Checked on | Result |
 |---|---|---|---|---|
-| 7.1 | With the shared secret on, another user's signed session id starts a new session | Send user A's `sessionId` with user B's `x-rag-user`. It worked when the status is 200 and the audit record has `sessionOwnerMismatch: true` | | Not run: dev runs without the shared secret. Unit tests cover it |
-| 7.2 | A sync reads the bundled allowlist | Start 1 sync with a real token. It worked when the importer log shows the scopes from `allowed-projects.json`, and from `allowed-spaces.json` when Confluence is on | | The package and the environment were checked. No sync with a real token has run |
+| 7.1 | With the shared secret on, another user's signed session id starts a new session | Send user A's `sessionId` with user B's `x-rag-user`. Expect status 200 and an audit record with `sessionOwnerMismatch: true` | | Not run: dev runs without the shared secret. Unit tests cover it |
+| 7.2 | A sync reads the bundled allowlist | Start 1 sync with a real token. Expect the importer log to show the scopes from `allowed-projects.json`, and from `allowed-spaces.json` when Confluence is on | | The package and the environment were checked. No sync with a real token has run |
 
 ## The review of the Non-answer check
 

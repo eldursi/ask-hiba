@@ -143,7 +143,14 @@ The box clears on send, and the question shows as a bubble with a "Thinking…" 
 
 ### An answer
 
-The answer body renders as Markdown with no box around it. Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL. Below the body, an ordered list labelled "Citations" shows 1 small chip per source, with its number and its title, which links to the page in a new tab. When the source has a date, the chip also shows "updated" and the date in the reader's locale. An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line. A stale or partial index gives the age an amber dot. The answer view has no related links, because the API response has no `related` field.
+This subsection describes how an answer looks, from top to bottom:
+
+- The answer body renders as Markdown with no box around it.
+- Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL.
+- Below the body, an ordered list labelled "Citations" shows 1 small chip per source, with its number and its title, which links to the page in a new tab. When the source has a date, the chip also shows "updated" and the date in the reader's locale.
+- An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line. A stale or partial index gives the age an amber dot.
+
+The answer view has no related links, because the API response has no `related` field.
 
 Each question stays above its answer, so the thread shows the whole conversation. "New conversation" stops a request in flight, forgets the turns and the session, and moves focus to the box.
 
@@ -153,7 +160,13 @@ A refusal shows in a box with the refusal colours and a left border, and it has 
 
 ### Feedback
 
-The reader can rate an answer with 2 buttons. "This answer was helpful" sends a thumbs-up at once. "Report a problem with this answer" opens a form with an optional category (4 toggle chips: "Not factually correct", "Outdated", "Missing source" and "Other"; a second click clears a chip), an optional comment box, "Send report" and "Cancel". The form scrolls into view when it opens. On success the chat shows "Thanks, reported." and moves focus to it once, and Cancel returns focus to the report button. On failure, focus stays on "Send report" for a retry. While a report sends, the buttons are marked disabled for assistive technology but keep focus. A thumbs-down also emails the ops topic.
+The reader can rate an answer with 2 buttons. "This answer was helpful" sends a thumbs-up at once. "Report a problem with this answer" opens a form, which scrolls into view and holds these parts:
+
+- an optional category, as 4 toggle chips: "Not factually correct", "Outdated", "Missing source" and "Other". A second click clears a chip.
+- an optional comment box;
+- the buttons "Send report" and "Cancel".
+
+On success the chat shows "Thanks, reported." and moves focus to it once, and Cancel returns focus to the report button. On failure, focus stays on "Send report" for a retry. While a report sends, the buttons are marked disabled for assistive technology but keep focus. A thumbs-down also emails the ops topic.
 
 | What | Where |
 |---|---|
@@ -162,7 +175,7 @@ The reader can rate an answer with 2 buttons. "This answer was helpful" sends a 
 | Loading state | `useRagConversation().loading`, built on `useRagQuery` (`src/chat/hooks.ts`) |
 | Turns | `useRagConversation().conversation.turns` |
 | Box growth | CSS `field-sizing: content`, with a `scrollHeight` fallback |
-| No related links | [ADR-0024](../adr/0024-three-dynamodb-tables.md) |
+| No related links | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
 | Feedback email | [D-270](../decision-log.md#d-270) |
 
 ## Keyboard and screen reader

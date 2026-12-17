@@ -6,7 +6,7 @@ Rules: see the root AGENTS.md.
 - `app.ts` - the CDK entry point. `buildApp(context)` builds `RagIngestionStack` and `RagRetrievalStack`.
   `RagDocsStack` (`docs-stack.ts`) needs `--context docsStack=true`.
 - `ingestion-stack.ts` - Ingestion: the Corpus bucket, S3 Vectors KB, importers (1 `ImporterLambda` per
-  configured source, `constructs/importer-lambda.ts`, configs in `SOURCE_IMPORTS`), the 2 sync machines
+  source in `SOURCE_IMPORTS`, both always created, `constructs/importer-lambda.ts`), the 2 sync machines
   (ImportSource, IndexSource, ADR-0022, D-265), the `SyncNoRedrive` managed policy, ops topic.
 - `retrieval-stack.ts` - Answering: `/query`, 2 guardrails (grounding, always Standard, and the in-call `InputOutputGuardrail`;
   context `guardrailTier`), cost guard, audit log, dashboard, the `ConversationTable` (Converse-path follow-ups:
@@ -118,7 +118,7 @@ Rules: see the root AGENTS.md.
   `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` are threshold alarms (`IMPORT_DURATION_ALARM` in `constructs/sync-timing.ts`): above the
   worker stop point (the importer timeout minus `TIME_MARGIN_MS`, in `../contracts/runtime-constants.ts`) and below the importer timeout (D-266).
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
-  GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
+  GitLab paths are about 49 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
   Pinned by `constructs/importer-lambda.test.ts` (importers) and `constructs/cleanup-lambda.test.ts` (cleanup); the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.

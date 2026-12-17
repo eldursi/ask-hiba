@@ -44,6 +44,7 @@ Each table below follows the site menu and lists every page with the question it
 | Page | What it answers |
 |---|---|
 | [Architecture reference](system/architecture.md) | How the system is built, stage by stage, and which file holds each part |
+| [Sync design](system/sync-design.md) | How the sync imports each source and starts indexing, its state files, locks and limits |
 | [Chat widget](system/chat-widget.md) | Why the chat is 2 Backstage plugins, and how the widget looks and behaves |
 | [Diagrams](system/diagrams.md) | The system drawn from the code, 1 view per question |
 | [Domain model](domain-model.md) | Which code builds each glossary term, and the rules that tests check |
@@ -72,6 +73,7 @@ Each table below follows the site menu and lists every page with the question it
 | [Update the dev account](deploy-dev-from-a-laptop.md) | How a developer deploys a change to dev from a laptop, tests it and rolls it back |
 | [Set up a new dev account](new-dev-account.md) | How to prepare a new dev AWS account and deploy HIBA to it the first time |
 | [When you change something](when-you-change-something.md) | Where each kind of change goes in the code, and which pages and checks to update with it |
+| [Probe recipes](probe-recipes.md) | Which commands show a failure on purpose on the dev deployment, and how to restore after each |
 | [Rules for developers and agents](agent-rules.md) | The rules for changing the code, and where to read before each change. The site shows the file `AGENTS.md` from the repository root. |
 | [Writing style](writing-style.md) | How we write documentation and ADRs |
 | [Ideas for answer quality](quality-roadmap.md) | Which changes could raise answer quality, and what each needs |
@@ -82,14 +84,16 @@ Each table below follows the site menu and lists every page with the question it
 |---|---|
 | [Alarms](RUNBOOK.md) | What each alarm means and the first action for it |
 | [Operations procedures](operations.md) | How to diagnose a user report, stop spend, remove content, start a sync, roll back, recover and tear down |
-| [Failure modes](system/failure-modes.md) | What can fail, what the user sees and how to probe it |
+| [Failure modes](system/failure-modes.md) | The overview of what can fail and what each failure returns, with security and operations failures |
+| [Failure modes: document path](system/failure-modes-document-path.md) | Where the sync can fail, what the Owner sees and how to probe it |
+| [Failure modes: question path](system/failure-modes-question-path.md) | Where a question can fail, what the reader gets and how to probe it |
 | [Personal data and retention](system/data-flow-inventory.md) | Which personal data the system keeps, where and for how long |
 
 ### Decide
 
 | Page | What it answers |
 |---|---|
-| [Requirements](system/requirements.md) | What HIBA must do and how well, and whether we meet each requirement today |
+| [Requirements](system/requirements.md) | What HIBA must do and how well, and whether we meet each requirement |
 | [Requirements evidence](system/requirements-evidence.md) | Which code, settings, tests and decisions meet each requirement |
 | [Status and risks](system/status-and-risks.md) | What runs where, what is proven live, what is not, and which risks are open |
 | [Owner checklist](owner-checklist.md) | The open decisions and actions that only the Owner can take |

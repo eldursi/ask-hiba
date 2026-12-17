@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-11-19
-- **Decision:** Both Knowledge Base data sources split documents by meaning (semantic chunking), with at most 512 tokens per chunk, a buffer of 1 sentence and a breakpoint percentile threshold of 95.
+- **Decision:** Both Knowledge Base data sources use semantic chunking.
 - **Decided by:** owner
 
 ## Context
@@ -31,13 +31,10 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 
 ## Consequences
 
-The chunking strategy does not touch the rest of the index. The vector index and the Knowledge Base stay as they are; the table at the end lists the index settings.
-
-Deleting a data source deletes its vectors but not the vector store. In production, a replacement of a data source keeps the replaced data source and its vectors in the index. After such a deploy we delete each replaced data source by hand.
-
-Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings `[VERIFY: needs the bill after the first full ingestion]`.
-
-Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements `[VERIFY: dev measurements that no file in the repo records]`.
+- The chunking strategy does not touch the rest of the index. The vector index and the Knowledge Base stay as they are; the table at the end lists the index settings.
+- Deleting a data source deletes its vectors but not the S3 vector bucket. In production, a replacement of a data source keeps the replaced data source and its vectors in the index. After such a deploy we delete each replaced data source by hand.
+- Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings `[VERIFY: needs the bill after the first full ingestion]`.
+- Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements `[VERIFY: dev measurements that no file in the repo records]`.
 
 | Measurement | Value |
 | --- | --- |
@@ -46,7 +43,7 @@ Adjacent chunks of 1 document can repeat text. We checked this on the dev index 
 | Page 98004 "Auth token lifetimes", 2 chunks | both hold "Refresh tokens live for 30 days and rotate on every use." and the heading "Token types" |
 | Page 98004, 2 other chunks | both hold the title and owner row |
 
-We revisit this decision if retrieval quality shows that repeated text between chunks hurts answers, because that would make an overlap Lambda worth its cost.
+- We revisit this decision if retrieval quality shows that repeated text between chunks hurts answers, because that would make an overlap Lambda worth its cost.
 
 ## Where it lives
 

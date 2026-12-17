@@ -10,7 +10,7 @@ This page fixes what each word means, and nothing else. How each term is built: 
 
 **HIBA**:
 The name of the system, as Users see it. Docs may say "the system" for short.
-_Avoid_: Ask the docs (former name), RAG system, the bot, docs service, assistant
+_Avoid_: Ask the docs, RAG system, the bot, docs service, assistant
 
 ### People and roles
 
@@ -19,7 +19,7 @@ An employee who asks Questions, through a chat UI or another Caller.
 _Avoid_: colleague, client, caller (for a person), asker, end user
 
 **Caller**:
-Software that sends Questions to the system for a User: the Backstage backend or the Evaluation.
+Software that sends Questions to the system for a User: the Backstage backend, the Evaluation, the Quick check or the `ask-hiba` agent skill.
 _Avoid_: client, user (for software)
 
 **Owner**:
@@ -226,7 +226,7 @@ The check after Grounding that the reply really answers the Question. A reply su
 _Avoid_: answerability judge, answerability check, judge
 
 **Refusal**:
-The reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A judged non-answer shows the model's own reply instead, still counted as refused. A guardrail block shows "I can't help with this request."
+The reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough. A reply that the Non-answer check finds is not an answer shows the model's own reply instead, still counted as refused. A guardrail block shows "I can't help with this request."
 _Avoid_: fallback, error, no-answer
 
 **Agentic loop**:

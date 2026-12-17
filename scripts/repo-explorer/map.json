@@ -4718,9 +4718,9 @@
     "key": []
   },
   {
-    "path": "docs/adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md",
+    "path": "docs/adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md",
     "type": "file",
-    "summary": "ADR-0007 - 1 org-wide daily question cap, a Spend stop and budgets on the project cost tag control cost.",
+    "summary": "ADR-0007 - 3 independent layers control the cost of the whole project.",
     "details": "Decision in plain words: 3 independent layers control cost for this project as a whole: a daily question cap, a Spend stop and monthly and daily budgets that filter on the project cost tag. There is no per-team cost logic and no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4729,9 +4729,9 @@
     ]
   },
   {
-    "path": "docs/adr/0008-grounding-check-and-refusal.md",
+    "path": "docs/adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md",
     "type": "file",
-    "summary": "ADR-0008 - Every answer passes 1 grounding check and a refusal is a normal reply.",
+    "summary": "ADR-0008 - Every answer passes 1 grounding check, and a refusal is a normal reply.",
     "details": "Decision in plain words: Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4740,9 +4740,9 @@
     ]
   },
   {
-    "path": "docs/adr/0010-index-only-employee-readable-corpus.md",
+    "path": "docs/adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md",
     "type": "file",
-    "summary": "ADR-0010 - Index only content that every employee may read; no document-level access control.",
+    "summary": "ADR-0010 - The corpus holds only content that every employee can read.",
     "details": "Decision in plain words: The system indexes only content every employee may read, on purpose, and has no document-level access control. A restricted source is either left out or opened to all. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4751,7 +4751,7 @@
     ]
   },
   {
-    "path": "docs/adr/0011-aws-claims-require-implementation-verification.md",
+    "path": "docs/adr/0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md",
     "type": "file",
     "summary": "ADR-0011 - An AWS claim needs live evidence before code relies on it.",
     "details": "Decision in plain words: An AWS claim needs live evidence from the target account or the bill before code relies on it; documentation and research notes are only a starting point. Developers and reviewers read it; it overrides prose pages.",
@@ -4762,9 +4762,9 @@
     ]
   },
   {
-    "path": "docs/adr/0012-split-adapter-rule-boundary-vs-real-seam.md",
+    "path": "docs/adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md",
     "type": "file",
-    "summary": "ADR-0012 - A port has 1 production adapter and 1 fake; a real seam needs 2 production adapters.",
+    "summary": "ADR-0012 - A port is a real seam only with 2 production adapters.",
     "details": "Decision in plain words: The adapter rule splits into 2 checks: boundary ports and real seams (places where a different implementation can plug in). Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4775,7 +4775,7 @@
   {
     "path": "docs/adr/0014-a-library-must-remove-more-code-than-it-adds.md",
     "type": "file",
-    "summary": "ADR-0014 - A library must remove more code than it adds, and only the result type is hand-written.",
+    "summary": "ADR-0014 - A library must remove more code than it adds.",
     "details": "Decision in plain words: A library is added only when it removes more code than it adds or does work the platform already does, and the owner is asked first. Only the small Result type is hand-written. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4784,7 +4784,7 @@
     ]
   },
   {
-    "path": "docs/adr/0016-two-stacks-on-s3-vectors.md",
+    "path": "docs/adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md",
     "type": "file",
     "summary": "ADR-0016 - The system is 2 stacks around a Knowledge Base on our own S3 vector bucket.",
     "details": "Decision in plain words: The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion, around a Knowledge Base whose vectors live in an S3 vector bucket we own. Step Functions runs the sync, and every answer comes from hybrid search and 1 model call. Developers and reviewers read it; it overrides prose pages.",
@@ -4795,9 +4795,9 @@
     ]
   },
   {
-    "path": "docs/adr/0020-api-protection-none-or-secret-header.md",
+    "path": "docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md",
     "type": "file",
-    "summary": "ADR-0020 - The API is public by default, and a shared secret header can protect it.",
+    "summary": "ADR-0020 - The API is public unless a shared secret header protects it.",
     "details": "Decision in plain words: The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4806,9 +4806,9 @@
     ]
   },
   {
-    "path": "docs/adr/0021-semantic-chunking-on-both-kb-data-sources.md",
+    "path": "docs/adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md",
     "type": "file",
-    "summary": "ADR-0021 - Semantic chunking on both Knowledge Base data sources.",
+    "summary": "ADR-0021 - Both Knowledge Base data sources use semantic chunking.",
     "details": "Decision in plain words: Both Knowledge Base data sources use semantic chunking (splitting text where the meaning shifts) with 3 settings. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4817,7 +4817,7 @@
     ]
   },
   {
-    "path": "docs/adr/0022-queue-driven-ingestion-after-each-source-import.md",
+    "path": "docs/adr/0022-each-source-import-ends-with-a-queued-index-request.md",
     "type": "file",
     "summary": "ADR-0022 - Each source import ends with a queued index request.",
     "details": "Decision in plain words: Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. 1 owner per source, recovery that inspects Bedrock and conditional writes hold the design together. Developers and reviewers read it; it overrides prose pages.",
@@ -4828,7 +4828,7 @@
     ]
   },
   {
-    "path": "docs/adr/0024-three-dynamodb-tables.md",
+    "path": "docs/adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md",
     "type": "file",
     "summary": "ADR-0024 - The application keeps its data in 3 DynamoDB tables.",
     "details": "Decision in plain words: The application uses 3 DynamoDB tables, each keeping its resource identity. Developers and reviewers read it; it overrides prose pages.",
@@ -4850,7 +4850,7 @@
     ]
   },
   {
-    "path": "docs/adr/0026-ingestion-state-one-file-per-scope.md",
+    "path": "docs/adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md",
     "type": "file",
     "summary": "ADR-0026 - Ingestion keeps the state of each project or space in 1 file.",
     "details": "Decision in plain words: Ingestion keeps everything it remembers about one GitLab project or Confluence space in 1 state file, and every write to that file and the corpus is conditional. Developers and reviewers read it; it overrides prose pages.",
@@ -5411,6 +5411,17 @@
     ]
   },
   {
+    "path": "docs/probe-recipes.md",
+    "type": "file",
+    "summary": "The commands that show a failure on purpose on the dev deployment, and how to restore after each.",
+    "details": "Each recipe has an R id that the failure pages cite. It also holds the deploy and cost probe commands.",
+    "key": [
+      "R0 Setup",
+      "R1 100-question burst",
+      "Deploy and cost checks"
+    ]
+  },
+  {
     "path": "docs/release-checks.md",
     "type": "file",
     "summary": "Checks to run on each deploy, first in dev and then in production, and the points to prove before Users get access.",
@@ -5490,12 +5501,12 @@
   {
     "path": "docs/system/architecture.md",
     "type": "file",
-    "summary": "Developer reference for how the system is built and why: the shape of the code, the RAG pipeline, the question and the sync at run time.",
-    "details": "It is the only full description of the sync design, the state file of a scope and the API protection modes, and it ends with the extension points. Read the code tour first.",
+    "summary": "Developer reference for how the system is built and why: the shape of the code, the RAG pipeline and the question path at run time.",
+    "details": "It describes the API protection modes and ends with the extension points; the sync has its own page, Sync design. Read the code tour first.",
     "key": [
       "The shape of the code",
       "The RAG pipeline, stage by stage",
-      "The ingestion path, end to end"
+      "The question path, end to end"
     ]
   },
   {
@@ -5541,13 +5552,35 @@
   {
     "path": "docs/system/failure-modes.md",
     "type": "file",
-    "summary": "Lists where the system can fail, what it does then, what users see and how to probe each failure in dev.",
-    "details": "Split into the document path, the question path, deploy time, cost, security and operations, then the top 10 failures and the probe recipes for dev. The owner on call and builders read it.",
+    "summary": "The overview of where the system can fail and what each failure returns, with the security and operations failures and the top 10.",
+    "details": "It explains the failure ids, gap types and severity levels that the 2 path pages use. The owner on call and builders read it.",
     "key": [
       "Error overview",
       "How to read this page",
-      "Document path",
-      "Question path"
+      "Security",
+      "Top 10 real-world failures"
+    ]
+  },
+  {
+    "path": "docs/system/failure-modes-document-path.md",
+    "type": "file",
+    "summary": "Lists where the sync can fail (D1 to D7), what it does then, what the Owner sees and how to probe each failure in dev.",
+    "details": "1 section per sync stage, from the schedule to the last complete sync, each ending with a table of reports, probes and gaps.",
+    "key": [
+      "How 1 source run ends",
+      "D2. Source lock",
+      "D6. Index request and ingestion job"
+    ]
+  },
+  {
+    "path": "docs/system/failure-modes-question-path.md",
+    "type": "file",
+    "summary": "Lists where a question can fail (Q1 to Q10), the status and error kind the reader gets, and how to probe each failure in dev.",
+    "details": "1 section per question stage, from the chat client to the response.",
+    "key": [
+      "Q5. Cost guard",
+      "Q7. Generation",
+      "Q8. Answer policy"
     ]
   },
   {
@@ -6846,6 +6879,17 @@
       "Why the backend plugin exists",
       "Layout",
       "Keyboard and screen reader"
+    ]
+  },
+  {
+    "path": "docs/system/sync-design.md",
+    "type": "file",
+    "summary": "Developer reference for the sync: how each source import runs and ends with an index request, the state file of a scope, the source lock and the limits.",
+    "details": "It is the only full description of the sync design. It also gives the allowlist size limit and the limits on the sync path at company size.",
+    "key": [
+      "The ingestion path, end to end",
+      "The state file of a scope",
+      "Limits and trade-offs"
     ]
   },
   {

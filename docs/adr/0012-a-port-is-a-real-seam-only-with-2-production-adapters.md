@@ -1,8 +1,8 @@
-# ADR-0012 - A port has 1 production adapter and 1 fake; a real seam needs 2 production adapters
+# ADR-0012 - A port is a real seam only with 2 production adapters
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** Every AWS or SaaS dependency of the core and the modules of the query code sits behind a boundary port with exactly 1 production adapter and 1 fake, and a port counts as a real seam only when it has 2 or more production adapters.
+- **Decision:** A port has 1 production adapter and 1 fake, and it is a real seam only with 2 or more production adapters.
 - **Decided by:** owner
 
 ## Context

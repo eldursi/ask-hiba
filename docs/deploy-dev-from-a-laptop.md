@@ -4,7 +4,7 @@
 
 A developer, or a coding agent, updates a dev AWS account from a laptop with the steps on this page: deploy new code, test it and, when a deploy goes wrong, recover. You need this page after the first deploy, when the account already holds both stacks. For a new account, or one without the stacks, start at [Set up a new dev account](new-dev-account.md) instead: that page holds every step of the first deploy, and you come back here for each later deploy.
 
-Run every command from the repo root, in 1 zsh terminal. Every step ends with a **Worked when** line that a command can check. If a check fails, stop at that step. A guided option exists: the [wizard](#try-it-with-the-wizard) runs the checks for you.
+Run every command from the repo root, in 1 zsh terminal. Every step gives a result that a command can check. If a check fails, stop at that step. A guided option exists: the [wizard](#try-it-with-the-wizard) runs the checks for you.
 
 ## Rules that protect the account
 
@@ -43,7 +43,7 @@ export AWS_PROFILE=default AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 aws sts get-caller-identity --query Account --output text
 ```
 
-**Worked when:** the last command prints the 12-digit account id. If CDK later says `Unable to resolve AWS account`, run `eval "$(aws configure export-credentials --profile default --format env)"`.
+The last command prints the 12-digit account id. If CDK later says `Unable to resolve AWS account`, run `eval "$(aws configure export-credentials --profile default --format env)"`.
 
 ### Set the deploy inputs
 
@@ -57,7 +57,7 @@ export OPS_ALERT_EMAIL=$(aws sns list-subscriptions-by-topic --topic-arn "$TOPIC
 [ "$OPS_ALERT_EMAIL" != None ] && [ -n "$OPS_ALERT_EMAIL" ] && echo "alert email loaded"
 ```
 
-**Worked when:** the last command prints `alert email loaded`. If it prints nothing, stop: without the email the deploy deletes the alert subscription.
+The last command prints `alert email loaded`. If it prints nothing, stop: without the email the deploy deletes the alert subscription.
 
 ### Write your settings
 
@@ -97,7 +97,7 @@ The no-source variant keeps only the `anomalyMonitorArn` and `groundingThreshold
 - A source setting creates the 2 sync machines. With no source, the stack has no sync machines, by design.
 - With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates both token secrets, also for a source with nothing configured. With the mock, it creates only the mock's 2 secrets.
 
-**Worked when:** `print -l -- $CTX` shows `anomalyMonitorArn=arn:aws:ce::...`, not `None`. A real-sources array has no `sourceMock` line.
+`print -l -- $CTX` shows `anomalyMonitorArn=arn:aws:ce::...`, not `None`. A real-sources array has no `sourceMock` line.
 
 ### Run the pre-deploy checks
 
@@ -107,7 +107,7 @@ The checks read the account and the settings, and each FAIL line has a `fix:` li
 ./scripts/deploy-dev.sh --checks $CTX
 ```
 
-**Worked when:** the last line is `pre-deploy checks: all checks passed`.
+The last line is `pre-deploy checks: all checks passed`.
 
 ### Preview
 
@@ -117,7 +117,7 @@ The preview runs `cdk diff` and changes nothing.
 ./scripts/deploy-dev.sh $CTX
 ```
 
-**Worked when:** you read the diff and it holds nothing you did not expect. Stop if it destroys or replaces a resource you did not expect. A missing source setting shows as the sync machines being destroyed.
+Read the diff: it holds nothing you did not expect. Stop if it destroys or replaces a resource you did not expect. A missing source setting shows as the sync machines being destroyed.
 
 ### Deploy the change
 
@@ -136,7 +136,7 @@ aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')
 aws stepfunctions list-state-machines --query "stateMachines[].name" --output text
 ```
 
-**Worked when:** both stacks show `UPDATE_COMPLETE` (`CREATE_COMPLETE` on a first deploy). With a source set, the second command lists the ImportSource and IndexSource machines (`RagIngestionStack-import-source` and `RagIngestionStack-index-source` in AWS). Then run the [Test](#test) steps.
+Both stacks show `UPDATE_COMPLETE` (`CREATE_COMPLETE` on a first deploy). With a source set, the second command lists the ImportSource and IndexSource machines (`RagIngestionStack-import-source` and `RagIngestionStack-index-source` in AWS). Then run the [Test](#test) steps.
 
 ## When a deploy fails on an export in use
 
@@ -160,7 +160,7 @@ The recovery is for dev only. In the company account, stop and report (see the [
    aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
    ```
 
-   **Worked when:** the get-item command prints nothing (no Spend stop is set). If it prints an engaged item, set the Spend stop again after step 3 (see "Spend stop" in the [operations procedures](operations.md)).
+   The get-item command prints nothing (no Spend stop is set). If it prints an engaged item, set the Spend stop again after step 3 (see "Spend stop" in the [operations procedures](operations.md)).
 
 2. Delete `RagRetrievalStack`. This removes the import. It also deletes the query API, the conversation and feedback tables, and the `/rag/audit-retrieval` log group. `RagIngestionStack` keeps the corpus and the Knowledge Base.
 
@@ -172,7 +172,7 @@ The recovery is for dev only. In the company account, stop and report (see the [
 
 3. Run the steps from [Run the pre-deploy checks](#run-the-pre-deploy-checks) to [Check the result](#check-the-result) again with the same `$CTX`.
 
-   **Worked when:** both stacks show `UPDATE_COMPLETE` or `CREATE_COMPLETE`. The API URL is new: read it again ([Quick check](#quick-check)), and update the Bruno `baseUrl` and any Backstage `rag.apiBaseUrl`.
+   Both stacks show `UPDATE_COMPLETE` or `CREATE_COMPLETE`. The API URL is new: read it again ([Quick check](#quick-check)), and update the Bruno `baseUrl` and any Backstage `rag.apiBaseUrl`.
 
 ## Go back to no source
 
@@ -188,7 +188,7 @@ CTX=(
 ./scripts/deploy-dev.sh --deploy $CTX
 ```
 
-**Worked when:** `aws stepfunctions list-state-machines --query "stateMachines[].name" --output text` lists no ImportSource or IndexSource machine.
+`aws stepfunctions list-state-machines --query "stateMachines[].name" --output text` lists no ImportSource or IndexSource machine.
 
 ## Roll back a bad deploy
 
@@ -215,7 +215,7 @@ This section redeploys `RagRetrievalStack` from the last good commit when `/quer
    git switch main
    ```
 
-**Worked when:** the quick check prints `QUICK CHECK OK`. If the deploy fails, stop and report the first error.
+The quick check prints `QUICK CHECK OK`. If the deploy fails, stop and report the first error.
 
 ---
 
@@ -244,7 +244,7 @@ The check asks 2 questions that count against the daily question cap, so run it 
    pnpm run quick-check
    ```
 
-   **Worked when:** the output ends with the lines below. The numbers after `citations=` and `latencyMs=` can differ. A repository test checks these lines against the quick check script.
+   The output ends with the lines below. The numbers after `citations=` and `latencyMs=` can differ. A repository test checks these lines against the quick check script.
 
 <!-- EXPECTED-QUICK-CHECK-RESULT -->
 ```text
@@ -296,13 +296,33 @@ Any other result means a real fault. The common ones are these:
 
 The Bruno collection calls the API by hand with a fixed set of requests. Set `baseUrl` in `bruno/rag-system/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
-**Worked when:** every request passes. With the mock, the grounded and identifier requests ask about the sample pages, so they can fail. That is expected.
+Every request passes. With the mock, the grounded and identifier requests ask about the sample pages, so they can fail. That is expected.
 
 ### A sync
 
 A sync needs a source. Start ImportSource for 1 source and read both runs with the commands of step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync), which work the same in dev. ImportSource sends an index request, and the queue starts IndexSource as `<source>-<run name>`. [Start a sync by hand](operations.md#start-a-sync-by-hand) gives the command for both sources at once.
 
-**Worked when:** both runs print `SUCCEEDED`. `FAILED` means stop and read the [alarm runbook](RUNBOOK.md).
+Both runs print `SUCCEEDED`. `FAILED` means stop and read the [alarm runbook](RUNBOOK.md).
+
+### Run the evaluation
+
+The Evaluation asks every case of the evaluation set to the deployed `/query` and scores the citations and the refusals. It reports a result and blocks nothing. Each case uses 1 unit of the daily question cap.
+
+1. Use the `RAG_BASE_URL` of the quick check. Optionally set `RAG_AUDIT_LOG_GROUP` to `/rag/audit-retrieval`, so that the run also reads each audit record. That needs `logs:FilterLogEvents` on the log group. Set `EVAL_OBSERVATIONS_OUT` to the file that keeps the run.
+
+   ```bash
+   RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval EVAL_OBSERVATIONS_OUT=run.json pnpm run eval:live
+   ```
+
+2. Score the file.
+
+   ```bash
+   pnpm run eval:score --observations run.json
+   ```
+
+   The exit code is 0 at the pass marks, 1 below a pass mark and 2 when the run is inconclusive.
+
+The sample cases and pass marks are placeholders. `eval/AGENTS.md` lists the options, such as the optional judges.
 
 ## Try it with the wizard
 

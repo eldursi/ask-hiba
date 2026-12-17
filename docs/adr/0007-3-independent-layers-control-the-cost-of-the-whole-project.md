@@ -1,8 +1,8 @@
-# ADR-0007 - 1 org-wide daily question cap, a Spend stop and budgets on the project cost tag control cost
+# ADR-0007 - 3 independent layers control the cost of the whole project
 
 - **Status:** accepted
 - **Date:** 2026-12-02
-- **Decision:** Cost is controlled for this project as a whole by 3 independent layers, an exact daily question cap, a Spend stop that blocks all answers and AWS budgets that filter on the project cost tag and trip the Spend stop, with no per-team cost logic and no per-call cost reserve.
+- **Decision:** Cost is controlled for the whole project by 3 independent layers: a daily question cap, a Spend stop and budgets.
 - **Decided by:** owner
 
 ## Context
@@ -25,7 +25,7 @@ Cost control is org-wide, and 3 independent layers carry it. In this decision "o
 
 The cap is the real-time layer, and it is exact. The cost guard has 1 call: before every fresh guarded answer run, it checks the Spend stop and adds 1 to the org-wide daily count. It makes 2 calls to DynamoDB and uses no transaction.
 
-1. It reads the Spend stop item with a strongly consistent read and no cache. If the item is engaged, meaning its `engaged` field is present and not exactly `false`, the guard blocks the answer and does not touch the counter.
+1. It reads the Spend stop item with a strongly consistent read and no cache. If the item is engaged, meaning its engaged flag is present and not exactly false, the guard blocks the answer and does not touch the counter.
 2. It then runs 1 conditional update on today's counter, by UTC day. The update adds 1 to the count, on the condition that the count does not exist yet or is below the cap. If the condition fails, the guard blocks the answer. The counter item expires after 2 days.
 
 The API returns 429 for both causes. Every attempt counts: a retry of the same question uses a new unit and gets its own trace id. Each request gets a trace id, which is the API Gateway request id or a generated UUID, and the audit record carries it. The API reads no client request key. A unit limits admitted runs, not dollars.
@@ -56,20 +56,20 @@ A budget notification has 1 SNS subscriber, so the ops team learns of a trip fro
 
 ### The project cost tag
 
-Every resource carries the cost-allocation tag `project = rag-system`, and both budgets filter on it. The rule has 4 parts:
+Every resource carries 1 cost-allocation tag that names the project, and both budgets filter on it. The rule has 4 parts:
 
 1. The key, the value and the AWS Budgets filter string come from 1 place in the infrastructure code.
 2. The app adds the tag at the top level, so it reaches every resource in every stack.
 3. The monthly budget, which is the automatic stop, and the daily budget, which only alerts, both carry the tag filter. A budget with no filter is not supported.
 4. An architecture test checks the filter on both budgets.
 
-The tag filter has a prerequisite that fails silently. The Deployer must activate `project` as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
+The tag filter has a prerequisite that fails silently. The Deployer must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
 
 - A new tag key can take up to 24 hours to appear on the Cost allocation tags page. Activation then takes effect at once, and Cost Explorer shows it after up to 24 more hours.
 - A standalone AWS account activates the tag itself. In an AWS Organizations account, only the management account can.
 - Activation does not backfill earlier usage.
 
-The anomaly monitor depends on the account type, because AWS allows a tag-based anomaly monitor only in the management account. If the deployment sets the organization management account setting, the monitor watches `project = rag-system`. Otherwise, which is the default, it watches AWS services across the whole account, so it also sees the other project's spend. In both cases it only alerts and never sets the Spend stop.
+The anomaly monitor depends on the account type, because AWS allows a tag-based anomaly monitor only in the management account. If the deployment sets the organization management account setting, the monitor watches the project tag. Otherwise, which is the default, it watches AWS services across the whole account, so it also sees the other project's spend. A deployment can also name an existing anomaly monitor, and then the subscription reuses that monitor and creates none. An account holds at most 1 AWS-services monitor, so an account that already has one needs this. In all cases the subscription only alerts and never sets the Spend stop.
 
 The real-time layers, the daily cap and the Spend stop, do not depend on the tag. Additionally, the tag does not separate the 2 projects in these areas:
 
@@ -111,7 +111,7 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Counter update condition | `UpdateItem` with `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
 | Counter expiry | attribute `ttl`, 2 days |
 | Transaction that is not used | `TransactWrite`, which fails with `TransactionConflict` |
-| Cap value | context `dailyCap`, else env `DAILY_CAP`, else `DEFAULT_DAILY_CAP` (`contracts/query-settings.ts`) |
+| Cap value | context `dailyCap` (default `DEFAULT_DAILY_CAP`), written to env `DAILY_CAP` (`contracts/query-settings.ts`) |
 | Production cap | `dailyCap` in `deployment/production.json`; `parseDeploymentConfig` refuses a production config without it |
 | Spend stop read client | `makeDynamoReadClient`, 3 SDK attempts |
 | Budgets and anomaly detection | `infra/constructs/cost-control-construct.ts` |
@@ -123,7 +123,9 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Tag on every resource | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()`, `infra/app.ts` |
 | Budget filter | `costFilters: { TagKeyValue: ['user:project$rag-system'] }` on the monthly and the daily budget |
 | Tagged spend in Cost Explorer | `project$rag-system` |
-| Anomaly monitor mode | context `organizationManagementAccount=true` |
+| Anomaly monitor mode | context `organizationManagementAccount=true` watches the project tag |
+| Existing anomaly monitor | context `anomalyMonitorArn`; the subscription reuses it (`infra/constructs/cost-control-construct.ts`) |
+| Tag | `project = rag-system` |
 | Query Lambda concurrency | `QueryFn`, `QUERY_RESERVED_CONCURRENCY` |
 | Tag activation step | [3. Hand over](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
 | Shared areas | [AWS services](../system/services.md#sharing-the-aws-account), "Sharing the AWS account" |

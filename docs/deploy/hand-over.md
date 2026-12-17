@@ -10,18 +10,19 @@ The steps are:
 2. Put the tokens into their secrets.
 3. Activate the cost tag.
 4. Create the Owner's AWS role.
-5. Set the names that the checks use.
-6. Give the API URL to the Backstage owner.
-7. Check that the model profile has the cost tag.
-8. Run the first sync.
-9. Turn on the sync schedules.
-10. Ask 1 question and run the quick check.
-11. Check the alarms and the alert email.
-12. Send 1 thumbs-down report.
-13. Find the Backstage page for the Owner's demo.
-14. Run the release checks and go through the access checklist with the Owner.
-15. Build the company evaluation set.
-16. Report to the Owner.
+5. Check the rights of your own identity.
+6. Set the names that the checks use.
+7. Give the API URL to the Backstage owner.
+8. Check that the model profile has the cost tag.
+9. Run the first sync.
+10. Turn on the sync schedules.
+11. Ask 1 question and run the quick check.
+12. Check the alarms and the alert email.
+13. Send 1 thumbs-down report.
+14. Find the Backstage page for the Owner's demo.
+15. Run the release checks and go through the access checklist with the Owner.
+16. Build the company evaluation set.
+17. Report to the Owner.
 
 The alarm names on this page are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
@@ -33,7 +34,7 @@ The alarms, the sync failure emails and the thumbs-down reports all go to the em
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text
 ```
 
-It worked when this prints an ARN, not `PendingConfirmation`.
+The command prints an ARN, not `PendingConfirmation`.
 
 ## Put the tokens into their secrets
 
@@ -50,7 +51,7 @@ Tokens go only into Secrets Manager. Never put a token in `deployment/production
 > into shell history and shows it in `ps` while the call runs. Read it with `read -r` while `stty -echo` hides the input, into a
 > file that `umask 077` makes private, and pass `file://`.
 
-The block works in zsh and in bash. In zsh, `read -p` reads from a coprocess, so the block uses `stty -echo` and `read -r` instead. Run only the half for each source you use.
+The token holder runs this block in their own shell, with the secret ids that you give them: find the 2 ids with the 2 `describe-stack-resources` commands in the block, or have the person with AWS admin rights run them. The block works in zsh and in bash. In zsh, `read -p` reads from a coprocess, so the block uses `stty -echo` and `read -r` instead. The block has 1 half for each source. Run only the half for each source you use.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
@@ -75,7 +76,7 @@ rm -P cf.json                              # macOS; use `shred -u` on Linux and 
 
 Replace `svc@you.co` with the email of the Confluence service account. The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and unset `TOKEN` before you try again.
 
-It worked when each `put-secret-value` prints a `VersionId`. Until the tokens are in, a sync of a configured source fails with an error about the empty credentials or with HTTP 401, and sends 1 email, "RAG sync: import failed". That is expected.
+Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends 1 email, "RAG sync: import failed". That is expected.
 
 In `secret-header` mode, the API also needs the shared secret in Backstage. The Backstage owner sets it in the step "Give the API URL to the Backstage owner" below. Nobody prints the value.
 
@@ -100,7 +101,7 @@ Once the stacks exist, the review job refuses to write its artifact while the ta
 aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --query "CostAllocationTags[0].Status" --output text
 ```
 
-It worked when this prints `Active`. Always run this check. The pre-deploy checks show a `WARN` for an inactive tag before the first deploy and a `FAIL` once the stacks exist. `pnpm run deploy:review` uses the same rule, except that a stack in `ROLLBACK_COMPLETE` does not count as existing. If the CI identity cannot read the tag status, the review prints a `WARN` and continues. That is why you always run the command above.
+The command prints `Active`. Always run this check. The pre-deploy checks show a `WARN` for an inactive tag before the first deploy and a `FAIL` once the stacks exist. `pnpm run deploy:review` uses the same rule, except that a stack in `ROLLBACK_COMPLETE` does not count as existing. If the CI identity cannot read the tag status, the review prints a `WARN` and continues. That is why you always run the command above.
 
 ## Create the Owner's AWS role
 
@@ -132,7 +133,23 @@ The Owner needs 1 AWS role that reads the audit logs, the feedback table and the
      --query "StackResources[?contains(LogicalResourceId,'SyncNoRedrive')].PhysicalResourceId" --output text
    ```
 
-It worked when the Owner confirms that they can assume the role and run a query on `/rag/audit-retrieval`, and the person with AWS admin rights confirms that `SyncNoRedrive` is attached to those roles.
+The Owner confirms that they can assume the role and run a query on `/rag/audit-retrieval`, and the person with AWS admin rights confirms that `SyncNoRedrive` is attached to those roles.
+
+## Rights of your own identity
+
+The commands on this page run under your own AWS identity, or under the person with AWS admin rights who runs them for you. The identity needs these rights. The Owner's role and the CI identity have their own tables.
+
+| Right | Used by |
+|---|---|
+| `cloudformation:DescribeStacks`, `cloudformation:DescribeStackResources`, `cloudformation:ListStackResources` | Finding the secrets, the query function, the log groups, the state machines and the API URL |
+| `secretsmanager:PutSecretValue` | The token holder, who puts the tokens into their secrets |
+| `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution` | The first sync |
+| `logs:FilterLogEvents` | The importer log, on the importer log groups |
+| `lambda:GetFunctionConfiguration` | Reading `MODEL_ARN` of the query function |
+| `bedrock:ListTagsForResource` | The cost tag check of the model profile |
+| `sns:ListSubscriptions` | The alert email check |
+| `cloudwatch:DescribeAlarms` | The alarm check |
+| `ce:ListCostAllocationTags`, and `ce:UpdateCostAllocationTagsStatus` in the management account | The cost tag |
 
 ## Set the names that the checks use
 
@@ -164,7 +181,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
 2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe. In mode `secret-header`, the Backstage owner also follows its section "The API's secret-header mode", which gives Backstage the shared secret.
 3. The Backstage owner runs section 4, "Quick check", of that guide.
 
-It worked when the Backstage owner reports the result that section 4 describes: an answer with at least 1 citation, or, before the first sync has indexed the page it asks about, the refusal "Couldn't find an answer". Both prove that sign-in, the backend plugin and the API answered. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
+The Backstage owner reports the result that section 4 describes: an answer with at least 1 citation, or, before the first sync has indexed the page it asks about, the refusal "Couldn't find an answer". Both prove that sign-in, the backend plugin and the API answered. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
 
 ## Check that the model profile has the cost tag
 
@@ -176,7 +193,7 @@ aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY
 aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <MODEL_ARN> --query "tags[?key=='project'].value" --output text
 ```
 
-It worked when the first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `rag-system`.
+The first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `rag-system`.
 
 If `modelArn` in `deployment/production.json` is the company's own application inference profile, CDK uses it unchanged and adds no tag, so the first command prints that ARN. If the second command then prints nothing, stop and report: without the tag the budgets miss the model spend.
 
@@ -221,7 +238,7 @@ Any failure that a machine handles ends in 1 email to `OpsAlerts`: "RAG sync: im
      --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN"
    ```
 
-   - It worked when the IndexSource command prints `SUCCEEDED` and its output holds `"finalised":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
+   - The IndexSource command prints `SUCCEEDED` and its output holds `"finalised":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
    - `RUNNING` means wait and ask again. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait.
    - ImportSource prints `SUCCEEDED` when it skips the run. A skipped run has `"acquired":false` in its output. It means another run owns the source, and IndexSource never starts. Wait for the other run to end, then start again.
    - IndexSource also prints `SUCCEEDED` for `"status":"released"` with `"reason":"importIncomplete"`. A document could not be read, so the run wrote no last complete sync. Go to the row "A freshness alarm stays in `ALARM`" in [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
@@ -243,7 +260,7 @@ Any failure that a machine handles ends in 1 email to `OpsAlerts`: "RAG sync: im
 
 The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
 
-This deploy needs 3 things that can take time: the cost tag must be Active, which can take up to 24 hours after the first deploy (step 3); the Owner gives a new written yes on the new diff; and, with short-lived CI credentials, fresh credentials are set. You can do the next steps first and come back to this one. The schedules then start the sync of each source at the hours that the [architecture reference](../system/architecture.md#step-1-the-schedule-starts-1-import-per-source) gives.
+This deploy needs 3 things that can take time: the cost tag must be Active, which can take up to 24 hours after the first deploy (step 3); the Owner gives a new written yes on the new diff; and, with short-lived CI credentials, fresh credentials are set. You can do the next steps first and come back to this one. The schedules then start the sync of each source at the hours that the [architecture reference](../system/sync-design.md#step-1-the-schedule-starts-1-import-per-source) gives.
 
 ## Ask 1 question and run the quick check
 
@@ -257,7 +274,7 @@ curl -sS -X POST -H 'Content-Type: application/json' \
 
 In mode `none`:
 
-- It worked when the reply has `"refused":false`, at least 1 entry in `citations`, and an `index` with `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+- The reply has `"refused":false`, at least 1 entry in `citations`, and an `index` with `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - A reply with `"refused":true` and no citations means that the index does not hold an answer. Try a question copied from an indexed page.
 - Then run the quick check with the question that worked. It also checks that a question outside the pages is refused and that a request with empty text is rejected.
 
@@ -265,11 +282,11 @@ In mode `none`:
   RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
   ```
 
-  It worked when it exits 0. It prints how many questions of the Daily question cap it used; report its summary.
+  The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.
 
 In mode `none` you can also run the Bruno collection against production, as [Call the API by hand](../call-the-api-by-hand.md#against-production) describes. It is optional.
 
-In mode `secret-header`, the `curl` call sends no secret. It worked when it returns HTTP 403 with `"kind":"request/forbidden"`. Then a User asks the same question in Backstage, and it worked when Backstage shows an answer with at least 1 citation.
+In mode `secret-header`, the `curl` call sends no secret. It returns HTTP 403 with `"kind":"request/forbidden"`. Then a User asks the same question in Backstage, and Backstage shows an answer with at least 1 citation.
 
 ## Check the alarms and the alert email
 
@@ -280,7 +297,7 @@ aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag \
   --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
 ```
 
-It worked when the alert email is confirmed (the first step on this page) and no alarm is in `ALARM` except the one case below.
+The alert email is confirmed (the first step on this page), and no alarm is in `ALARM` except the one case below.
 
 - The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source. If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - For any other alarm in `ALARM`, read its row in the [alarm runbook](../RUNBOOK.md), then stop and report.
@@ -289,7 +306,7 @@ It worked when the alert email is confirmed (the first step on this page) and no
 
 A thumbs-down report sends 1 email to the alert address, and this step proves that path. In Backstage, a User clicks thumbs-down, can pick a category or write a comment, and clicks "Send report". The thumbs-down alone sends nothing.
 
-It worked when 1 email arrives at `opsAlertEmail` within about 1 minute. [Feedback emails](../RUNBOOK.md#feedback-emails) in the runbook describes its subject and body. If no email arrives within 10 minutes, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+One email arrives at `opsAlertEmail` within about 1 minute. [Feedback emails](../RUNBOOK.md#feedback-emails) in the runbook describes its subject and body. If no email arrives within 10 minutes, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
 ## Find the Backstage page for the Owner's demo
 
@@ -299,7 +316,7 @@ The Owner presents the service live, so the Owner needs a Backstage page that sh
 2. Ask 1 question on that page that an indexed page answers.
 3. Report to the Owner the page URL, who can open it (sign-in or network), and the question you asked.
 
-It worked when the page shows an answer with at least 1 citation link, and the Owner confirms that they can open the page from the laptop they present from. Each question in the demo spends 1 question of the Daily question cap. If the Owner plans a rehearsal and a talk on the same UTC day, tell the Owner the cap value.
+The page shows an answer with at least 1 citation link, and the Owner confirms that they can open the page from the laptop they present from. Each question in the demo spends 1 question of the Daily question cap. If the Owner plans a rehearsal and a talk on the same UTC day, tell the Owner the cap value.
 
 ## Run the release checks and the access checklist
 
@@ -307,7 +324,7 @@ The checks so far prove that the service works. The [release checks](../release-
 
 ## Build the company evaluation set
 
-The Evaluation set measures answer quality, and its scores block nothing. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret: do the setup and report that the live run remains open.
+The Evaluation set measures answer quality. The Evaluation reports its score and blocks nothing. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret: do the setup and report that the live run remains open.
 
 ## Report to the Owner
 

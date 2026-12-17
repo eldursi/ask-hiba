@@ -1,8 +1,8 @@
 # Production deployment configuration
 
-`production.json` is the checked-in, non-secret configuration for the 2 production stacks, `RagIngestionStack` and `RagRetrievalStack`. The Deployer fills it, and the GitLab CI jobs read it:
+`production.json` is the checked-in, non-secret configuration for the 2 production stacks, `RagIngestionStack` and `RagRetrievalStack`. The Deployer fills it. These commands read it:
 
-- `deploy:validate` checks its shape and makes no AWS call. It accepts the placeholders.
+- `deploy:validate` checks its shape and makes no AWS call. It accepts the placeholders. It runs on the Deployer's machine, and no CI job runs it.
 - `deployment:review` runs `deploy:review`, which refuses the required placeholders and half-configured sources before it calls CDK, and records a hash of the file.
 - `deployment:production` runs `deploy:production`, which accepts only the file, the revision, the account, the stacks and the templates that the review recorded.
 

@@ -6,7 +6,7 @@ The title states the decision, for example "Ingestion runs on Node.js", not "Ing
 Delete these comments before you publish. Writing rules: `docs/writing-style.md`, section ADRs.
 -->
 
-- **Status:** <proposed | accepted | superseded>
+- **Status:** <proposed | accepted>
 - **Date:** <YYYY-MM-DD>
 - **Decision:** <1 sentence, present tense: the rule in force. No reasoning, no references.>
 - **Decided by:** <the owner, or the person who decided>

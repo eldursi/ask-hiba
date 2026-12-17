@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** The application stores its data in 3 DynamoDB tables: SystemStateTable, ConversationTable and FeedbackTable.
+- **Decision:** The application keeps its data in 3 DynamoDB tables, 1 for operational records, 1 for conversations and 1 for feedback.
 - **Decided by:** owner
 
 ## Context
@@ -19,13 +19,13 @@ Hybrid retrieval already supplies the evidence for generation, grounding and cit
 
 ## Decision
 
-The application uses 3 tables.
+The application uses 3 tables, 1 for each kind of data.
 
-SystemStateTable holds the operational records. It has a single key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production. Only counters receive TTL values. Ownership expiry is separate from physical deletion.
+The operational table holds the operational records. It has a single key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production. Only counters receive TTL values. Ownership expiry is separate from physical deletion.
 
-ConversationTable keeps the latest turns of a session. The session expires logically after a period of inactivity. When the expiry attribute is expired, missing or invalid, a read returns no history, the Conversation module starts a new session and the next save uses the new session ID. Physical TTL deletion can occur later, and requests admitted before expiry can finish normally.
+The conversation table keeps the latest turns of a session. The session expires logically after a period of inactivity. When the expiry attribute is expired, missing or invalid, a read returns no history, the Conversation module starts a new session and the next save uses the new session ID. Physical TTL deletion can occur later, and requests admitted before expiry can finish normally.
 
-FeedbackTable keeps its stream, its notifications and a TTL. The writer receives only `PutItem` and stores no source IP. The feedback email has no daily cap.
+The feedback table keeps its stream, its notifications and a TTL. Its writer can only add items, and it stores no source IP. The feedback email has no daily cap.
 
 An answered turn also stores the passages it cited: key, title, source URI, edit date and text, with no score. The caps are 5 passages per turn, the last 3 answered turns, 60,000 bytes for all sources and 300,000 bytes for the whole item. The expiry counts from the latest turn, so an active conversation can keep a cited passage longer.
 
@@ -41,13 +41,14 @@ We considered a fourth table that finds a document by its identifier and shows d
 - Users cannot find a document through an alias that exists only in stripped front matter.
 - Conversation and feedback keep their separate lifetimes.
 - An active conversation can keep a cited passage longer than the session expiry.
-
-We revisit this decision if exact lookup or related links show product value, or if a data kind needs a secondary index.
+- We revisit this decision if exact lookup or related links show product value, or if a data kind needs a secondary index.
 
 ## Where it lives
 
 | What | Where |
 | --- | --- |
+| The 3 tables | SystemStateTable (operational), ConversationTable, FeedbackTable |
+| Feedback writer permission | `PutItem` only |
 | SystemStateTable construct identity | `FreshnessTable` |
 | SystemStateTable key and TTL attribute | `pk`; `ttl` |
 | SystemStateTable key families | `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` |

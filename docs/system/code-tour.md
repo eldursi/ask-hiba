@@ -38,7 +38,7 @@ Serving runs the pipeline under a deadline, then builds 2 views of the 1 outcome
 
 ### 6. Answer path
 
-All questions take the same single answer path. It runs a freshness check, then the cost guard, then generation, and last the answer policy.
+All questions take the same single answer path. It runs a freshness check, then the cost guard, then opens the Conversation, then generation, then the answer policy, and last it records the turn.
 
 A stale index still answers and warns. A failed status read answers with an unknown index age and records the raw failure in the audit record.
 
@@ -79,7 +79,7 @@ The wiring for all of this is in 1 file, and it is the only wiring file that nam
 |---|---|---|
 | 1. Browser | `frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` `toAnswerView` | The body is `{text}`. The header `x-rag-session-id` carries the `sessionId` of the last answer. |
 | 2. Backstage backend | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`, `createQueryLimiter` | Headers `x-rag-user` and `x-rag-session-id`; the secret is set in `rag.sharedSecret`; the route is `/query`; the timeout is `DEFAULT_TIMEOUT_MS`. |
-| 3. API Gateway | `infra/api-protection.ts` `MODES`; `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` | Modes `none` (default) and `secret-header` ([ADR-0020](../adr/0020-api-protection-none-or-secret-header.md)); the secret header is `x-rag-shared-secret`. |
+| 3. API Gateway | `infra/api-protection.ts` `MODES`; `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` | Modes `none` (default) and `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)); the secret header is `x-rag-shared-secret`. |
 | 4. API entry | `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeQueryHandler`; `src/modules/serving/query-handler.ts` `MAX_QUERY_CHARS` | |
 | 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession` | |
 | 6. Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex` | |
@@ -107,7 +107,15 @@ date: 2024-01-06
 
 The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The page then takes these steps:
 
-1. Import. When the page sits in a configured GitLab project, the scope run reads it. The scope run is the shared import loop that lists 1 project or space, reads the changed documents and writes them in batches. The importer removes the front matter, normalizes the line endings and trailing whitespace, and then computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. It writes the body only when no stored copy exists, the SHA differs from the stored one, or the key is marked for a fresh write. The metadata file is checked the same way, separately. Then the importer writes the body and, next to it, the metadata file to the Corpus bucket. A metadata file is the JSON file that the Knowledge Base reads to attach attributes, such as the title and the page URL, to every chunk of the document.
+1. Import. When the page sits in a configured GitLab project, the scope run reads it. The scope run is the shared import loop that lists 1 project or space, reads the changed documents and writes them in batches.
+
+   First the importer removes the front matter and normalizes the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
+
+   - no stored copy exists;
+   - the SHA differs from the stored one;
+   - the key is marked for a fresh write.
+
+   The importer checks the metadata file the same way, separately. A metadata file is the JSON file that the Knowledge Base reads to attach attributes, such as the title and the page URL, to every chunk of the document. Then the importer writes the body and, next to it, the metadata file to the Corpus bucket.
 
    In a dev deploy with no configured project, the scope run does not touch this page. Instead, CDK copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
 
@@ -126,7 +134,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 3. Ingestion job. An ingestion job is the step where the Knowledge Base reads the Corpus bucket and updates the index, and steps 4 and 5 happen inside it. After an import, the IndexSource machine starts 1 job for the source and polls it until it ends.
 
-4. Chunking. The Knowledge Base cuts the body into chunks, which are the pieces of 1 document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with a maximum chunk size, a buffer of sentences on each side to find the breakpoints, and a breakpoint percentile. The repository has no chunking code, and the [chunking ADR](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) gives the settings.
+4. Chunking. The Knowledge Base cuts the body into chunks, which are the pieces of 1 document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with a maximum chunk size, a buffer of sentences on each side to find the breakpoints, and a breakpoint percentile. The repository has no chunking code, and the [chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) gives the settings.
 
 5. Embedding. The Knowledge Base turns each chunk into an embedding, a list of numbers that stands for the meaning of the text, with the configured embedding model. Then it stores the chunk text, the embedding and the metadata in the S3 Vectors index. The embedding model has no default in code: dev reads it from `cdk.json`, and production from `deployment/production.json`.
 
@@ -134,7 +142,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### The question half: from the question to the answer
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#stage-5-retrieval) gives the rule and the default count of each step. 3 points are specific to this page:
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#the-rag-pipeline-stage-by-stage) gives the rule and the default count of each step. 3 points are specific to this page:
 
 1. Retrieval. Hybrid search sends 1 query with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. Draft generation. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`. It writes the answer text with `[n]` markers that point to the passages.

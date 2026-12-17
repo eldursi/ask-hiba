@@ -8,14 +8,19 @@ HIBA answers employees' questions from the GitLab Markdown and Confluence pages 
 
 ## Access
 
-This section says who can call the API. The API has 2 protection modes, and the default mode, `none`, has no authentication. In that mode anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation. The Owner accepted this risk only because the corpus holds employee-readable content and nothing else. The production settings file does not set the mode, so production also runs in mode `none` unless the first Owner question of the deploy picks the second mode, which accepts only requests that carry a shared secret header from the Backstage backend. The [architecture reference](architecture.md#api-protection-modes) explains both modes.
+This section says who can call the API. The API has 2 protection modes:
+
+- The default mode has no authentication. Anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation.
+- The second mode accepts only requests that carry a shared secret header from the Backstage backend.
+
+The Owner accepted the risk of the default mode only because the corpus holds employee-readable content and nothing else. The production settings file does not set the mode, so production also runs in the default mode unless the first Owner question of the deploy picks the second mode. The [architecture reference](architecture.md#api-protection-modes) explains both modes.
 
 | What | Exact name |
 |---|---|
 | Setting that picks the mode | context `apiProtection`, modes `none` (default) and `secret-header` |
 | Production settings file | `deployment/production.json` |
-| Decision on both modes and the accepted risk | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
-| Why employee-readable content only | [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
+| Decision on both modes and the accepted risk | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| Why employee-readable content only | [ADR-0010](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
 | Setup: the Owner question that picks the mode | [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) |
 
 ## The 2 parts
@@ -79,7 +84,7 @@ The sync copies the configured pages into S3 and then indexes them. It exists on
 7. IndexSource starts 1 Knowledge Base ingestion job and waits for it.
 8. A clean job after a complete import commits the last complete sync and releases the source lock.
 
-A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [Publish, change or remove a page](journey-content-owner.md) tells the same sync in its shortest form, for a page author. [The ingestion path, end to end](architecture.md#the-ingestion-path-end-to-end) is the reference and holds the full story, with resume, failure endings, recovery and limits, and [Diagrams](diagrams.md#the-sync-ragingestionstack) draws the sync on AWS and every state of the [sync machines](diagrams.md#6-sync-machines-state-by-state).
+A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [Publish, change or remove a page](journey-content-owner.md) tells the same sync in its shortest form, for a page author. [Sync design](sync-design.md) is the reference and holds the full story, with resume, failure endings, recovery and limits, and [Diagrams](diagrams.md#the-sync-ragingestionstack) draws the sync on AWS and every state of the [sync machines](diagrams.md#6-sync-machines-state-by-state).
 
 ### Path 3: Ops
 

@@ -81,9 +81,12 @@ A key that we leave unset keeps the stack default.
 The key `apiProtection` decides who can call the API, and there is no third mode.
 
 - In mode `none`, the API has no authentication, and anyone with the URL can read the corpus. The Owner accepts this mode in writing.
-- When the API requires a shared secret, the query function refuses every request that lacks it, with HTTP 403 `request/forbidden` before the cost guard. You set the secret value after the deploy, and the same value in Backstage, as the plugin README describes. The mode is `secret-header`, the header is `x-rag-shared-secret`, the secret is `ProxySecret` in `RagRetrievalStack`, the Backstage setting is `rag.sharedSecret`, and the README is `frontend/packages/backstage-plugin-rag/README.md`.
+- When the API requires a shared secret, the query function refuses every request that lacks it, with HTTP 403 `request/forbidden` before the cost guard. You set the secret value after the deploy, and the same value in Backstage, as the plugin README describes.
+  - The mode is `secret-header`, and the header is `x-rag-shared-secret`.
+  - The secret is `ProxySecret` in `RagRetrievalStack`.
+  - The Backstage setting is `rag.sharedSecret`, and the README is `frontend/packages/backstage-plugin-rag/README.md`.
 
-The decision behind the 2 modes, with the risk of mode `none`, is [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md).
+The decision behind the 2 modes, with the risk of mode `none`, is [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 
 ### Backstage settings
 
@@ -128,7 +131,7 @@ ImportSource starts 1 child execution per project or space, and Step Functions s
 
 There is no round cap. The timeout of ImportSource bounds a run, and the AWS limit of 25,000 events per execution history is a second limit. The list size does not bound the run, because each child execution has its own history. Only changed documents are read, so after the first sync an unchanged project or space costs few calls. The `RAG_INGEST_SCOPE_DONE` log lines give the real request numbers per project or space after the first run [VERIFY: needs a real GitLab or Confluence sync].
 
-When a run takes too long, the saved progress survives, but the source stays busy for a while. When ImportSource times out, a first import loses about 1 day per timeout. [When the next import can run](../system/failure-modes.md#when-the-next-import-can-run) gives the lock timings. To resume sooner than the next scheduled run, start ImportSource by hand once per source, as the first sync in [3. Hand over](hand-over.md#run-the-first-sync) does. A source that another run owns is skipped.
+When a run takes too long, the saved progress survives, but the source stays busy for a while. When ImportSource times out, a first import loses about 1 day per timeout. [When the next import can run](../system/failure-modes-document-path.md#when-the-next-import-can-run) gives the lock timings. To resume sooner than the next scheduled run, start ImportSource by hand once per source, as the first sync in [3. Hand over](hand-over.md#run-the-first-sync) does. A source that another run owns is skipped.
 
 When an importer call times out, the run behaves as the diagram shows. The importer saves a state file after every batch, and the importer duration alarm warns shortly before the importer timeout.
 
@@ -152,13 +155,17 @@ flowchart TD
 | Duration alarms | `GitLabImportDurationAlarm`, `ConfluenceImportDurationAlarm` |
 | Sync switch | `syncSchedulesEnabled` |
 
-The [architecture reference](../system/architecture.md#the-ingestion-path-end-to-end) gives the schedule, each timeout, the batch size and the drain time.
+The [architecture reference](../system/sync-design.md#the-ingestion-path-end-to-end) gives the schedule, each timeout, the batch size and the drain time.
 
 ### Long project and space lists
 
 The lists live only in the production deploy file. The checked-in file keeps placeholder lists, and the real lists stay in the copy that the company pipeline deploys.
 
-A Lambda function allows 4 KB of environment variables in total, and a long list is far larger. Therefore the production deploy passes each list as 1 `--context` value, with no shell. CDK writes it into the importer package as a file, and the importer reads the file when it starts. A change needs a redeploy, because the list is part of the deployed code. The next sync then uses the new list and deletes the documents of a removed project or space from S3. A missing, empty or malformed list file makes the importer fail when it starts, and an importer errors alarm fires. The importer never falls back to "index everything", so a bad list stops the sync, not the index.
+A Lambda function allows 4 KB of environment variables in total, and a long list is far larger. Therefore the production deploy passes each list as 1 `--context` value, with no shell. CDK writes it into the importer package as a file, and the importer reads the file when it starts.
+
+A change needs a redeploy, because the list is part of the deployed code. The next sync then uses the new list and deletes the documents of a removed project or space from S3.
+
+A missing, empty or malformed list file makes the importer fail when it starts, and an importer errors alarm fires. The importer never falls back to "index everything", so a bad list stops the sync, not the index.
 
 | Item | Name |
 |---|---|
@@ -167,12 +174,12 @@ A Lambda function allows 4 KB of environment variables in total, and a long list
 | The importer files | `allowed-projects.json`, `allowed-spaces.json` |
 | The alarms | `GitLabImportErrorsAlarm`, `ConfluenceImportErrorsAlarm` |
 
-Synth refuses a list whose state data passes 200,000 bytes. The estimate is `4096 + 2 x (list bytes) + 120 x (entries)`, and the table shows which list sizes fit.
+Synth refuses a list whose state data passes 200,000 bytes. The import run carries the list once: before the Map, the state holds the list, and after it, the state holds 1 result per entry, which names the entry. The estimate is `4096 + (list bytes) + 120 x (entries)`, and the table shows which list sizes fit.
 
 | List size | Fits? | Source |
 |---|---|---|
-| 880 GitLab paths of 48 characters | Yes. State data is 4,096 + 2 x 44,881 + 120 x 880 = 199,458 bytes, under 200,000. | `checkImportPayload` (`infra/constructs/sync-timing.ts`) |
-| 960 GitLab paths of 48 characters | No. State data is about 217,000 bytes, so synth refuses it. A list of 960 paths fits only when the paths average 39 characters or less. | `infra/constructs/importer-lambda.test.ts` uses short names |
+| 960 GitLab paths of 48 characters | Yes. State data is 4,096 + 48,961 + 120 x 960 = 168,257 bytes, under 200,000. | `checkImportPayload` (`infra/constructs/sync-timing.ts`) and its test |
+| 1,145 GitLab paths of 48 characters | Yes, just. State data is 199,892 bytes. 1,146 paths of that length pass 200,000 and synth refuses them. | `checkImportPayload` |
 | About 2,500 project paths | No. The state data limit applies first. The limit of 1 command-line argument, about 128 KB on Linux, applies later: Linux limits 1 argument to 32 pages (`MAX_ARG_STRLEN`), 128 KiB with 4 KiB pages. | [execve(2)](https://man7.org/linux/man-pages/man2/execve.2.html) |
 
 To count and size a list before a deploy, with no AWS call:
@@ -229,10 +236,16 @@ The full list of the query function's variables, with defaults, readers and cont
 | Budget watcher | `SYSTEM_STATE_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID` |
 | GitLab importer | `S3_BUCKET`, `GITLAB_BASE_URL`, `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY`, `AWS_REGION` |
 | Confluence importer | `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`, `REQUESTS_PER_MINUTE`, `CONCURRENCY`, `AWS_REGION` |
+| Cleanup function | `SOURCE_NAME`, `S3_BUCKET`, `SYSTEM_STATE_TABLE_NAME` |
+| Index acceptance and finalisation functions | `DATA_SOURCES`, `SYSTEM_STATE_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
+| Queue consumer | `STATE_MACHINE_ARN` |
+| Scheduled evaluation runner | `RAG_BASE_URL`, `AUDIT_LOG_GROUP` |
 | `scripts/deploy-dev.sh` | `AWS_PROFILE`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS` |
 | `scripts/quick-check.mjs` | `RAG_BASE_URL`, `RAG_QUICK_CHECK_GROUNDED_Q`, `RAG_QUICK_CHECK_OUT_OF_CORPUS_Q` |
+| `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
+| `pnpm run eval:live` | `RAG_BASE_URL`, `RAG_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
-Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The readers are `gitlabConfig` and `confluenceConfig` in `ingestion/handlers/importer-config.ts`, and `ingestion/handlers/run-import.ts` for `REQUESTS_PER_MINUTE` and `CONCURRENCY`. The importer has no path-prefix setting: it imports every `.md` path in a configured project. The project and space allowlists are not environment variables but the bundled files `allowed-projects.json` and `allowed-spaces.json`, because Lambda environment variables hold 4 KB in total.
+The ingestion functions share 1 list of variable names, `contracts/ingestion-env.ts`. Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The readers are `gitlabConfig` and `confluenceConfig` in `ingestion/handlers/importer-config.ts`, and `ingestion/handlers/run-import.ts` for `REQUESTS_PER_MINUTE` and `CONCURRENCY`. The importer has no path-prefix setting: it imports every `.md` path in a configured project. The project and space allowlists are not environment variables but the bundled files `allowed-projects.json` and `allowed-spaces.json`, because Lambda environment variables hold 4 KB in total.
 
 ## Account settings that no stack creates
 

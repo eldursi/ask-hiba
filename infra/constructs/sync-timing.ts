@@ -152,9 +152,10 @@ export function sourceImportSettings(raw: unknown, source: SyncSource): SourceIm
   }
   return settings;
 }
-// The list and the per-item results share the 256 KiB state-data quota. Keep headroom for service outputs.
+// The list and the per-item results share the 256 KiB state-data quota, a hard Step Functions quota.
+// The Map output drops the list, so the state data holds the names once. Keep headroom for service outputs.
 export const STATE_DATA_LIMIT_BYTES = 200_000;
 export function checkImportPayload(source: SyncSource, projectsOrSpaces: readonly string[]): void {
-  const bytes = 4096 + 2 * Buffer.byteLength(JSON.stringify(projectsOrSpaces)) + projectsOrSpaces.length * 120;
+  const bytes = 4096 + Buffer.byteLength(JSON.stringify(projectsOrSpaces)) + projectsOrSpaces.length * 120;
   if (bytes > STATE_DATA_LIMIT_BYTES) throw new Error(`${source}: import state data needs about ${bytes} bytes, over ${STATE_DATA_LIMIT_BYTES}`);
 }

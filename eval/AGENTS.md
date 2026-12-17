@@ -1,9 +1,9 @@
 # eval/ - the Evaluation: answer and refusal scores
 
 A quality measure over `../sample-corpus/` and the Confluence sample pages in `../sample-confluence/`, or over the
-company corpus with the company set (below). It blocks nothing by default (D-213). The CI job `eval-gate` fails a pipeline only when the variable
-`EVAL_OBSERVATIONS` names a live run that scored below a pass mark; unset, it checks only that the scorer can fail
-(`docs/ci-pipeline.md`). The sample cases and pass marks are placeholders (D-213). Every case goes through the deployed `/query`, so the
+company corpus with the company set (below). It blocks nothing (D-213). The CI job `eval-gate` checks that the scorer can fail. When the variable
+`EVAL_OBSERVATIONS` names a live run, the job scores it and reports a result below a pass mark or an inconclusive
+run, and the pipeline still passes (`docs/ci-pipeline.md`). The sample cases and pass marks are placeholders (D-213). Every case goes through the deployed `/query`, so the
 scores describe what users get (D-83). Rules: see the root AGENTS.md.
 
 ## What it scores
@@ -29,9 +29,9 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
   An unreadable body, invalid JSON or a body without a string `answer`, boolean `refused` and `citations` array
   of entries with string `sourceUri` is inconclusive (exit 2), including HTTP 200. It records the case id and HTTP
   status, excludes the case from quality scores and publishes no overall rate for the run.
-  `run_live_eval.mjs` is its CLI. It holds the 1 copy of `parseBaseUrl`, `REQUEST_TIMEOUT_MS`, `diagnose` and
-  `citesSource` (a path-boundary suffix match); `../scripts/quick-check.mjs` imports them,
-  and `scoring.ts` calls `citesSource`, so the rule exists once.
+  `run_live_eval.mjs` is its CLI. `live-runner.mjs` holds the 1 copy of `parseBaseUrl`, `REQUEST_TIMEOUT_MS`, `diagnose` and
+  `citesSource` (a path-boundary suffix match); `../scripts/quick-check.mjs` imports `parseBaseUrl`,
+  `REQUEST_TIMEOUT_MS` and `diagnose`, and `scoring.ts` calls `citesSource`, so each rule exists once.
 - `score-cli.ts` and `scoring.ts`: the offline scorer over an observations document. Exit 0 at the pass marks, 1 below
   a pass mark, 2 inconclusive. `--set` and `--pass-marks` name other files.
 - `agentcore-judges.ts`: the opt-in Eval judge. It builds 3 spans per case (question and

@@ -95,17 +95,20 @@ describe('sync timing', () => {
   it('the parent state data holds the list and 1 result per item (256 KiB quota, 200,000 bytes with headroom)', () => {
     const names = (n: number) => Array.from({ length: n }, (_, i) => `company/team-${i % 40}/project-${i}`);
     expect(() => checkImportPayload('gitlab', names(960))).not.toThrow();
-    const long = Array.from({ length: 2_000 }, (_, i) => `company/${'d'.repeat(30)}/team/project-${i}`);
-    expect(() => checkImportPayload('gitlab', long)).toThrow(/over 200000/);
-    // The estimate covers the real parent state: the list twice (input and results), each result's fields.
+    // 960 paths of 48 characters fit; 1,200 do not.
+    const paths48 = (n: number) => Array.from({ length: n }, (_, i) => `company/${'d'.repeat(32)}/p-${String(i).padStart(5, '0')}`);
+    expect(paths48(1)[0]).toHaveLength(48);
+    expect(() => checkImportPayload('gitlab', paths48(960))).not.toThrow();
+    expect(() => checkImportPayload('gitlab', paths48(1_200))).toThrow(/over 200000/);
+    // The estimate covers the largest parent state: the list once (before the Map) or the results, which name each item.
     const list = names(960);
     const state = {
       source: 'gitlab', functionArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'importer'.repeat(8)}`,
-      cleanupArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'cleanup'.repeat(8)}`, projectsOrSpaces: list, concurrency: 40,
+      cleanupArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'cleanup'.repeat(8)}`, concurrency: 40,
       acquired: true, results: list.map((projectOrSpace) => ({ projectOrSpace, status: 'unsafe', error: 'Lambda.TooManyRequestsException' })),
       cleanup: { status: 'done', deferred: 0 },
     };
-    const estimate = 4096 + 2 * Buffer.byteLength(JSON.stringify(list)) + list.length * 120;
+    const estimate = 4096 + Buffer.byteLength(JSON.stringify(list)) + list.length * 120;
     expect(estimate).toBeGreaterThanOrEqual(Buffer.byteLength(JSON.stringify(state)));
     expect(STATE_DATA_LIMIT_BYTES).toBeLessThan(256 * 1024);
   });

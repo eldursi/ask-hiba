@@ -2,16 +2,16 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** The system deploys as 2 stacks, an ingestion stack that builds the index and a retrieval stack that serves questions and depends on it, around a classic Bedrock Knowledge Base with Titan Text Embeddings V2 on an S3 vector bucket that we own, and the sync runs as Standard Step Functions workflows while every answer comes from hybrid search and 1 Bedrock Converse call.
+- **Decision:** The system is 2 stacks, ingestion and retrieval, around a classic Bedrock Knowledge Base on an S3 vector bucket that we own.
 - **Decided by:** owner
 
 ## Context
 
 A Bedrock Knowledge Base is the AWS service that chunks documents, embeds them and indexes them for search. It can keep its vectors in a store that Bedrock manages completely, which is a Managed Knowledge Base, or in a store that we own. S3 Vectors is the AWS vector storage in S3, and a classic vector Knowledge Base can use it.
 
-With a Managed Knowledge Base we could not own the vector store. The index stays invisible, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
+With a Managed Knowledge Base we could not own the S3 vector bucket. The index stays invisible, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
 
-Cost does not decide between the two. S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. Against a Managed Knowledge Base the difference is small: at about 25 daily users a Managed Knowledge Base costs about 3 to 8 USD a month more `[VERIFY: an estimate that the repo does not derive]`. Owning the vector store therefore decides the choice.
+S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. The cost difference to a Managed Knowledge Base is unknown, because we have not measured it, so cost does not decide between the two. Owning the index decides the choice.
 
 The engine then has to be deployed. A CDK stack is 1 unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in 1 stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing 1 part would remove the other with it.
 
@@ -37,9 +37,9 @@ This is the 1 answer path, and 3 points go with it:
 - Hybrid search alone finds identifiers, and the chat shows no "Related pages" links.
 - Rerank is optional. A reranker is a model that reorders retrieved passages by relevance.
 
-A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step, not its contextual embeddings. We adopted them without our own measurement (owner decision). Without a reranker model, retrieval returns `numberOfResults` passages and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
+A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step, not its contextual embeddings. We adopted them without our own measurement (owner decision). Without a reranker model, retrieval returns a fixed number of passages (12 by default) and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
 
-Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build or keep a second, self-managed pipeline (chunking, embeddings, vector store) as a contingency. That work is a second product.
+Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build or keep a second, self-managed pipeline (chunking, embeddings, index) as a contingency. That work is a second product.
 
 ### The 2 stacks
 
@@ -58,8 +58,8 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 
 ### Options we did not choose
 
-- We considered a Managed Knowledge Base. We did not choose it because Bedrock keeps its data store "managed completely", so we could not own the vector store. It reopens only if the owner drops that requirement.
-- We considered a measured comparison between engines. We did not run one, because the need to own the vector store decided the choice and the cost difference is small.
+- We considered a Managed Knowledge Base. We did not choose it because Bedrock keeps its data store "managed completely", so we could not own the S3 vector bucket. It reopens only if the owner drops that requirement.
+- We considered a measured comparison between engines. We did not run one, because the need to own the index decided the choice.
 - We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving.
 - We considered a third data stack. We did not choose it because nothing needs it.
 - We considered a single stack. We did not choose it because it ties the deployment of the index to the deployment of serving.
@@ -74,7 +74,7 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 - Each stack has its own deployment scope: a change to the importers deploys without the API.
 - The retrieval stack depends on the ingestion stack, so the ingestion stack deploys first and cannot be removed while retrieval exists. A change to an exported identifier in ingestion affects retrieval.
 - Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the timeout of the index workflow.
-- We revisit the choice of a Managed Knowledge Base if the owner drops the requirement to own the vector store, and the stack split if a third data stack becomes necessary.
+- We revisit the choice of a Managed Knowledge Base if the owner drops the requirement to own the index, and the stack split if a third data stack becomes necessary.
 
 ## Where it lives
 
@@ -88,22 +88,22 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 | Hybrid retrieval call | S3 Vectors `QueryVectors` |
 | Knowledge Base APIs without hybrid search on S3 Vectors | `Retrieve`, `RetrieveAndGenerate` |
 | Answer call | Bedrock `Converse` |
-| Answer policy | `AnswerPolicy`, [ADR-0008](0008-grounding-check-and-refusal.md) |
+| Answer policy | `AnswerPolicy`, [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
 | Conversation table | `ConversationTable` ([D-180](../decision-log.md#d-180)) |
 | Reranker model setting | context `rerankerModelArn` |
 | Rerank candidates, default 100 | `rerankCandidates` |
 | Passages kept by Rerank, default 20 | `passagesToModel` |
 | Passages without Rerank, default 12 | `numberOfResults` |
-| Semantic chunking | [ADR-0021](0021-semantic-chunking-on-both-kb-data-sources.md) |
+| Semantic chunking | [ADR-0021](0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 | Native CloudFormation for every Knowledge Base | [ADR-0028](0028-every-knowledge-base-is-a-native-cloudformation-resource.md) |
 | Metadata limits | AGENTS.md, "Cannot change in place" |
 | Alerts topic | `OpsAlerts` |
-| System state table | SystemStateTable (CDK id `FreshnessTable`), [ADR-0024](0024-three-dynamodb-tables.md) |
-| State machines | `ImportSource`, `IndexSource`; [ADR-0022](0022-queue-driven-ingestion-after-each-source-import.md) |
+| System state table | SystemStateTable (CDK id `FreshnessTable`), [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
+| State machines | `ImportSource`, `IndexSource`; [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md) |
 | Schedule switch | context `syncSchedulesEnabled` |
 | Parallel job error | `StartIngestionJob` returns `ConflictException` |
-| API without resource policy | [ADR-0020](0020-api-protection-none-or-secret-header.md) |
-| Budget watcher | [ADR-0007](0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) |
+| API without resource policy | [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| Budget watcher | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 | Thumbs-down email Pipe | [D-270](../decision-log.md#d-270) |
 | Knowledge Base id is not passed | D-254 |
 | Why Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |

@@ -72,7 +72,7 @@ Use this way when the company wants the plugin source in its Backstage repositor
    Do not change package imports.
 5. Add the plugins to the host apps: `"@internal/plugin-rag": "workspace:^"` in `packages/app/package.json`,
    and `"@internal/plugin-rag-backend": "workspace:^"` in `packages/backend/package.json`. Run `yarn install`.
-6. Run the host's checks, for example `yarn tsc` and `yarn test`. Worked when: both pass. Then continue with section 3.
+6. Run the host's checks, for example `yarn tsc` and `yarn test`. Both must pass. Then continue with section 3.
 
 The copy is a snapshot. A later change in this repository must be copied again by hand, with steps 3 and 4.
 
@@ -150,7 +150,7 @@ Do this test in the real Backstage, after you sign in.
 
 The question comes from `sample-corpus/runbooks/deployment-and-rollback.md`. A source can be connected but not hold that page. In that case you get a refusal, "Couldn't find an answer", instead. That result still proves the route works, because sign-in, the backend plugin and the API all answered.
 
-With no source connected, the API answers from the sample corpus once it is indexed. See "What a no-source deploy gives you" in `docs/deploy-dev-from-a-laptop.md`.
+With no source connected, the API answers from the sample corpus once it is indexed. See "What a no-source deploy gives you" in `docs/new-dev-account.md`.
 
 ## 5. Troubleshooting
 

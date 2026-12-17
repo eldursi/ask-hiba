@@ -14,16 +14,18 @@ The daily question cap counts questions per UTC day. Past the cap, the API retur
 
 The Spend stop closes `/query`. Setting it by hand always works, and the [operations procedures](../operations.md#spend-stop) describe how.
 
-The monthly budget is filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend. At 100 % of actual spend it starts the Budget watcher, which sets the Spend stop. The budget must be at least the daily cap × 30 × 0.07 USD. Additionally, a daily budget and a Cost Anomaly alert at 10 USD only send email.
+The monthly budget is filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend. At 100 % of actual spend it starts the Budget watcher, which sets the Spend stop. The budget must be at least the daily cap × 30 × 0.07 USD. Additionally, a daily budget (20 USD unless `dailyBudgetUsd` is set) and a Cost Anomaly alert at an impact of 10 USD or more only send email.
 
 The budget sees generation and Non-answer check spend, because CDK calls each of those models through an application inference profile that carries the project tag. Embedding and Rerank calls use their model ARNs directly, so the tag does not cover them.
 
-[Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) holds the production values of the cap and the budget. The mechanism is in [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md).
+[Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) holds the production values of the cap and the budget. The mechanism is in [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
+
+The Spend stop that the Budget watcher sets has no expiry. It stays across the month boundary until a person clears it, and until then every user gets 429 `cost/spend-stop`.
 
 | Limit | Setting | Code |
 |---|---|---|
 | Daily question cap | context `dailyCap` in `deployment/production.json`; default `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` | `DynamoCostGuard` in `src/implementations/dynamo/dynamo-cost-guard.ts` |
-| Spend stop | 1 DynamoDB item | `DynamoCostGuard.authorizeAnswer` |
+| Spend stop | 1 DynamoDB item, `spend-stop` in SystemStateTable; `CostControlSpendStopSetAlarm` reports a stop that the Budget watcher set | `DynamoCostGuard.authorizeAnswer`; `MonthlyBudget` and `SpendStopSetAlarm` in `cost-control-construct.ts` |
 | Monthly budget | context `monthlyBudgetUsd` in `deployment/production.json`; default in `infra/config.ts` | `infra/constructs/cost-control-construct.ts` |
 
 ### Other limits on requests
@@ -41,15 +43,30 @@ The [architecture reference](architecture.md#limits-on-the-question-path) gives 
 
 ### What the limits do not cover
 
-This section lists the known gaps in the cost limits.
+This section lists the known gaps in the cost limits and the failures that weaken them. This table is the only home of the cost failures. The [failure modes](failure-modes.md) page covers the failures of the question path and the sync, and the [probe recipes](../probe-recipes.md) hold the commands that the table cites as R3 and R12.
 
 | Gap | Detail | Next step |
 |---|---|---|
-| Anonymous Users can spend the cap | In mode `none`, any caller can use the org-wide cap. Mode `secret-header` is the control. The [API protection ADR](../adr/0020-api-protection-none-or-secret-header.md) describes both modes. | Caller fairness is open work |
+| Anonymous Users can spend the cap | In mode `none`, any caller can use the org-wide cap. Mode `secret-header` is the control. The [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes both modes. | Caller fairness is open work |
 | Rejected requests still cost a little | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Caller fairness is open work |
+| Failed requests use the allowance | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 of the day's allowance (inferred). Nothing reports it. Failure mode Q5.5 gives the detail. | Design, Medium: a refund, or counting only answered requests |
+| The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks WARN on a first deploy, when no stack exists yet, and FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
 | Tagged spend in the company account | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. Tagged model spend in the company account is not checked yet. | Check the company account after its first month `[VERIFY: needs the company account]` |
-| Budget data lags | Billing data arrives hours late, so a budget alert fires after the money is spent. The daily question cap is the real-time limit. | none |
+| Budget data lags | AWS updates Budgets data "up to three times a day ... typically 8-12 hours after the previous update". So spend can pass the limit before the Spend stop is set, and a budget alert arrives after the money is spent. The daily question cap is the real-time limit and bounds the overrun. Nothing reports it. | Low |
+| AWS changes the wording of the Budgets message | The Budget watcher cannot identify the message, so it declines and logs `budget-notification-not-engaged` with `RAG_BUDGET_WATCHER_UNRECOGNISED`. The monthly budget then does not set the Spend stop until an Owner acts. `CostControlBudgetWatcherUnrecognisedAlarm` reports the first such line. Probe: R3 with a message that lacks "AWS Budget Notification". | Test missing, Low: a captured real Budgets message as the test fixture |
+| The Budget watcher fails | An error, or a missing permission on the `spend-stop` item of SystemStateTable, stops it. The Spend stop is then not set on a budget breach until an Owner acts, and the daily question cap still bounds the spend. `CostControlBudgetWatcherErrorsAlarm` reports the first error in 5 minutes. | Test missing, Low: no probe makes the Budget watcher fail on purpose |
+| The daily budget and Cost Anomaly only send email | The daily budget (`dailyBudgetUsd`) and the Cost Anomaly subscription email `OpsAlerts`, and nothing stops the spend. An alert that reaches nobody, because the ops subscription is not confirmed, or that nobody reads, lets the spend run to the monthly budget. Probe: R12 for the subscription. | Design, Low: the monthly budget sets the Spend stop |
+| Throughput and concurrency are shared | Bedrock throughput and Lambda concurrency are per account, so the other project in the account shares them. `ObservabilityBedrockThrottlesAlarm` counts every model in the Region, so it can report the other project's throttles (inferred). | Low |
 | The sync is not capped | The budget and the Spend stop close `/query` only. They do not stop import or indexing, so a large first sync still runs. | none |
+
+| Gap | Where it lives |
+|---|---|
+| The cost tag | `COST_TAG_FILTER` in `infra/config.ts`; `costFilters` in `cost-control-construct.ts`; `pre_deploy_checks`, check 8, in `scripts/deploy-dev.sh` |
+| Budget data lags | ADR-0007; the header comment of `cost-control-construct.ts` |
+| The Budgets message | `identifyBudgetMessage` and `handleBudgetEvent` in `infra/lambdas/budget-watcher/index.ts`; `logEventAlarm` `BudgetWatcherUnrecognised` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.test.ts` |
+| The Budget watcher fails | `BudgetWatcherErrorsAlarm` in `cost-control-construct.ts` |
+| Email only | the header comment of `cost-control-construct.ts`; [Spend stop](../operations.md#spend-stop) |
+| Shared throughput | `BedrockThrottlesAlarm` in `observability-construct.ts` |
 
 ## What a question costs
 
@@ -124,7 +141,7 @@ Some items are not in the total:
 
 - DynamoDB calls other than the cost guard (freshness, conversation). Each extra write unit a question adds 0.0026 USD a month at the cap. The number of units a question uses is `[VERIFY: needs a measured count]`.
 - S3 Vectors bytes processed and returned. Processed bytes depend on the index size `[VERIFY: needs a measured size]`.
-- Lambda log lines. In dev, the query Lambda logged 36,510 bytes for 81 invocations in 14 days, about 450 bytes a question, which costs under 0.000001 USD. The figures come from `IncomingBytes` in `AWS/Logs` for the query Lambda log group and `Invocations` in `AWS/Lambda`.
+- Lambda log lines. In dev, the query Lambda logged 36,510 bytes for 81 invocations `[VERIFY]`: the time window differs from [status and risks](status-and-risks.md) and is not recorded, about 450 bytes a question, which costs under 0.000001 USD. The figures come from `IncomingBytes` in `AWS/Logs` for the query Lambda log group and `Invocations` in `AWS/Lambda`.
 - Audit records. In dev, answered records were at most 1,664 bytes (23 records) and refused records at most 1,449 bytes (25 records), out of 62 records in `/rag/audit-retrieval`. So the 1,764-byte refusal above is larger than every dev record, and an answered record is not larger than it.
 - Bedrock model invocation logging. It is off unless context `invocationLogging=on`, and it is off in dev.
 

@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-04
-- **Decision:** Each source runs its own scheduled import workflow, a finished import sends 1 index request through SQS, and a separate index workflow then starts 1 Bedrock ingestion job for that source.
+- **Decision:** Each source import ends with 1 queued index request, and a separate workflow then indexes that source.
 - **Decided by:** owner
 
 ## Context
@@ -44,7 +44,7 @@ The owner accepts 2 risks:
 - After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes.
 - In 2 rare cases a failed sync sends no email: the failure notification fails after its retries, or a very large cleanup reaches the Step Functions limit of 25,000 history events per execution. The source freshness alarm still fires after about 22 hours.
 
-This decision does not apply to the content of the import, which [ADR-0026](0026-ingestion-state-one-file-per-scope.md) covers, or to how a document is split into chunks.
+This decision does not apply to the content of the import, which [ADR-0026](0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md) covers, or to how a document is split into chunks.
 
 ### Options we did not choose
 
@@ -79,7 +79,6 @@ The workflow states, ownership expiries, recovery steps, failure paths and event
 | Bedrock calls | `StartIngestionJob` (a second job while 1 runs answers `ConflictException`), `GetIngestionJob`, `ListIngestionJobs`; `clientToken` |
 | Direct start option | `StartExecution` from `ImportSource` |
 | Pipe option | `PipeTargetStateMachineParameters` cannot set the execution name |
-| Combined machine option | SyncTarget |
 | Failure notification step | `NotifyFailure` |
 | Quota | [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) |
 | Tests that check the names | architecture tests `alarm-names`, `sync-alarms`, `sync-machines`, `source-record`, `stack-ownership`, `sync-cadence` |
@@ -87,6 +86,6 @@ The workflow states, ownership expiries, recovery steps, failure paths and event
 ## Related pages
 
 - [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- [The ingestion path](../system/architecture.md#the-ingestion-path-end-to-end): the import and index machines step by step.
+- [The ingestion path](../system/sync-design.md#the-ingestion-path-end-to-end): the import and index machines step by step.
 - [Alarms](../RUNBOOK.md): the first action for each sync alarm and email.
 - [Diagrams](../system/diagrams.md): the sync machines as diagrams.

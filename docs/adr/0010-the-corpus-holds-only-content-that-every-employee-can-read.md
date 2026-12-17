@@ -1,4 +1,4 @@
-# ADR-0010 - Index only content that every employee may read; no document-level access control
+# ADR-0010 - The corpus holds only content that every employee can read
 
 - **Status:** accepted
 - **Date:** 2026-12-03
@@ -43,11 +43,10 @@ We considered a code check of the GitLab project visibility. We did not build it
 | --- | --- |
 | Configured GitLab projects and Confluence spaces | `gitlabProjects`, `confluenceSpaces` |
 | No source recertification: a project or space stays indexed while it is configured for import | `docs/system/data-flow-inventory.md` |
-| API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
-| Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
-| Input-output guardrail | [ADR-0008](0008-grounding-check-and-refusal.md) |
+| API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
+| Input-output guardrail | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
 | GitLab project `visibility` check, not built | [D-157](../decision-log.md#d-157) |
-| Per-user filtering that does not exist | `userContext` |
 
 ## Related pages
 

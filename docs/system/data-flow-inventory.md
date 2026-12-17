@@ -8,8 +8,6 @@ Two limits apply to the values on this page.
 - The retention values are the values set in the code. They are not measured values.
 - The names are CDK construct IDs, which are the names used in the code. CloudFormation adds the stack prefix and a hash to the real name of each resource.
 
-Where it lives: `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts`, `infra/constructs/`, `src/implementations/` and `ingestion/`. The owner's answers are recorded in [D-236](../decision-log.md#d-236).
-
 ## Where personal data goes
 
 ```mermaid
@@ -177,7 +175,7 @@ The button in the widget only stops using the session. It does not delete the it
 In mode `secret-header` the session belongs to 1 signed-in User. The User gets a signed session id, not the raw id, and a signed session id that another User sends starts a new session.
 In mode `none` the identity header can be forged. There, per-user session privacy is impossible: whoever holds the id can continue the conversation.
 The backend plugin never logs the session value. These rules apply to the `ConversationTable` session id.
-Where it lives: [D-122](../decision-log.md#d-122), [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md).
+Where it lives: [D-122](../decision-log.md#d-122), [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 
 ### 15. Conversation turns
 

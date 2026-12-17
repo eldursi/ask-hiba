@@ -191,7 +191,8 @@ export class ImportSource extends Construct {
       mapExecutionType: StateMachineType.STANDARD,
       jsonataMaxConcurrency: '{% $states.input.concurrency %}',
       label: 'ImportProjectsOrSpaces',
-      outputs: '{% $merge([$states.input, {"results": $states.result}]) %}',
+      // Drop the list: each result names its item, so the state data carries the names once (STATE_DATA_LIMIT_BYTES).
+      outputs: '{% $merge([$sift($states.input, function($v, $k) { $k != "projectsOrSpaces" }), {"results": $states.result}]) %}',
     }).itemProcessor(buildImportProcessor(this));
     importItems.addCatch(markDraining, { outputs: keepInput, assign: assignError });
     // Cleanup runs only after a clean Map: any `unsafe` child (a write that may still run, or a scope or lock error)

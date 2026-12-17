@@ -69,6 +69,7 @@ nav:
       - Call the API by hand: call-the-api-by-hand.md
   - How it works:
       - Architecture reference: system/architecture.md
+      - Sync design: system/sync-design.md
       - Chat widget: system/chat-widget.md
       - Diagrams: system/diagrams.md
       - Domain model: domain-model.md
@@ -89,13 +90,17 @@ nav:
       - Update the dev account: deploy-dev-from-a-laptop.md
       - Set up a new dev account: new-dev-account.md
       - When you change something: when-you-change-something.md
+      - Probe recipes: probe-recipes.md
       - Rules for developers and agents: agent-rules.md
       - Writing style: writing-style.md
+      - ADR template: adr/template.md
       - Ideas for answer quality: quality-roadmap.md
   - Operate:
       - Alarms (runbook): RUNBOOK.md
       - Operations procedures: operations.md
       - Failure modes: system/failure-modes.md
+      - 'Failure modes: document path': system/failure-modes-document-path.md
+      - 'Failure modes: question path': system/failure-modes-question-path.md
       - Personal data and retention: system/data-flow-inventory.md
   - Decide:
       - Requirements: system/requirements.md
@@ -107,20 +112,19 @@ nav:
       - Decision log: decision-log.md
       - ADRs:
           - ADR index: adr/index.md
-          - ADR template: adr/template.md
-          - 0007 Daily cap, Spend stop and budgets: adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md
-          - 0008 Grounding check and refusal: adr/0008-grounding-check-and-refusal.md
-          - 0010 Index only employee-readable content: adr/0010-index-only-employee-readable-corpus.md
-          - 0011 AWS claims need live evidence: adr/0011-aws-claims-require-implementation-verification.md
-          - 0012 Ports, adapters and real seams: adr/0012-split-adapter-rule-boundary-vs-real-seam.md
+          - 0007 Daily cap, Spend stop and budgets: adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md
+          - 0008 Grounding check and refusal: adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md
+          - 0010 Index only employee-readable content: adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md
+          - 0011 AWS claims need live evidence: adr/0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md
+          - 0012 Ports, adapters and real seams: adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md
           - 0014 A library must remove more code than it adds: adr/0014-a-library-must-remove-more-code-than-it-adds.md
-          - 0016 2 stacks on S3 Vectors: adr/0016-two-stacks-on-s3-vectors.md
-          - 0020 Public API or shared secret header: adr/0020-api-protection-none-or-secret-header.md
-          - 0021 Semantic chunking: adr/0021-semantic-chunking-on-both-kb-data-sources.md
-          - 0022 Queued index request after each import: adr/0022-queue-driven-ingestion-after-each-source-import.md
-          - 0024 3 DynamoDB tables: adr/0024-three-dynamodb-tables.md
+          - 0016 2 stacks on S3 Vectors: adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md
+          - 0020 Public API or shared secret header: adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md
+          - 0021 Semantic chunking: adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md
+          - 0022 Queued index request after each import: adr/0022-each-source-import-ends-with-a-queued-index-request.md
+          - 0024 3 DynamoDB tables: adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
-          - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
+          - 0026 1 state file per project or space: adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md
           - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
           - 0028 Every Knowledge Base is native CloudFormation: adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md
 

@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** Ingestion keeps everything it remembers about 1 GitLab project or 1 Confluence space in 1 JSON state file in S3, and every write to that file and to the corpus is conditional on an ETag.
+- **Decision:** Ingestion keeps everything it remembers about 1 project or space in 1 state file in S3.
 - **Decided by:** owner
 
 ## Context
@@ -43,7 +43,7 @@ Our choice keeps the state of a project or space in 1 object, fenced by 1 ETag c
 
 ## Where it lives
 
-The state file format, the write order, the version identity of each document, the held-back rules and the removal steps are described on the [architecture page](../system/architecture.md). The language of ingestion is set in [ADR-0025](0025-ingestion-runs-on-nodejs.md) and the workflows in [ADR-0022](0022-queue-driven-ingestion-after-each-source-import.md).
+The state file format, the write order, the version identity of each document, the held-back rules and the removal steps are described on the [architecture page](../system/architecture.md). The language of ingestion is set in [ADR-0025](0025-ingestion-runs-on-nodejs.md) and the workflows in [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md).
 
 | What | Where |
 | --- | --- |
@@ -57,5 +57,5 @@ The state file format, the write order, the version identity of each document, t
 ## Related pages
 
 - [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- [The state file of a scope](../system/architecture.md#the-state-file-of-a-scope): the fields of the state file.
+- [The state file of a scope](../system/sync-design.md#the-state-file-of-a-scope): the fields of the state file.
 - [Reset 1 scope](../operations.md#reset-1-scope): the procedure that works on 1 state file.

@@ -1,6 +1,6 @@
 # Requirements
 
-This page lists what HIBA must do and how well it must do it, and it says for each requirement whether we meet it today. We wrote it for the owner, so it names no code: the [requirements evidence](requirements-evidence.md) page holds the files, tests and decisions behind each row, and the [architecture](architecture.md) page explains the design. The values of the limits and settings are on the [configuration reference](../deploy/configuration-reference.md) and in the [architecture](architecture.md#limits-and-trade-offs) page.
+This page lists what HIBA must do and how well it must do it, and it says for each requirement whether we meet it. We wrote it for the owner, so it names no code: the [requirements evidence](requirements-evidence.md) page holds the files, tests and decisions behind each row, and the [architecture](architecture.md) page explains the design. The values of the limits and settings are on the [configuration reference](../deploy/configuration-reference.md) and in the [architecture](sync-design.md#limits-and-trade-offs) page.
 
 ## Status words
 
@@ -17,29 +17,11 @@ A requirement id is a theme and a number, such as ANS-3. The ids stay stable, an
 
 ## What is not met or not proven
 
-We start with the gaps, because they are the part of this page that asks for a decision or an action. Each gap names what closes it and who closes it, and the last column lists the requirements it affects.
-
-| Gap | What closes it | Who | Requirements |
-|---|---|---|---|
-| Answer quality rests on placeholder pass marks and on starter questions over sample pages, and nothing scores context precision or recall. | A company evaluation set, drafted after the first sync, and pass marks calibrated on it. | Deployer drafts, Owner approves | ANS-3, EVAL-1, EVAL-5, EVAL-8, EVAL-12, EVAL-13, EVAL-14 |
-| No sync has run against the company GitLab or Confluence. | A first deploy with the sources configured and the schedules turned on. | Deployer | SYNC-1, SYNC-2, SYNC-12, SEC-3 |
-| The chat has not been installed in the company Backstage. | The plugin install in the real host. | Deployer | CHAT-5, CHAT-9 |
-| The cost limits have not been checked against a real bill. The production budget rests on an estimate of 0.07 USD a question. | The first real bill. | Owner | COST-4, COST-5, COST-6, COST-7 |
-| The Owner cannot stop all spend in 1 step. The Spend stop blocks questions only, and stopping sync is a manual procedure. | Not decided. | No named owner | COST-8 |
-| Alarms reach nobody until a real email address is set and its subscription confirmed. | A real alert address in the production file and a confirmed subscription. | Deployer | OPS-6 |
-| The CI pipeline has never run, so the production deploy path and the CI evaluation are unproven. | A first GitLab pipeline run. | Owner | OPS-15, CODE-8, EVAL-9 |
-| The production model is not chosen. | An owner decision on the model. | Owner | OPS-18 |
-| The personal-data rule holds only in part: no Owner role for the audit logs exists in this repo, and the full question text goes to the audit log unchanged. | An Owner role for the audit logs. | Owner | SEC-9 |
-| The deploy role has administrator access, so IAM is not least privilege everywhere. | Not decided. | No named owner | SEC-6 |
-| Several targets are not set: no latency budget, no corpus size or throughput target, no freshness target, and no rule for a cited source that has no date. | A stated number for each, and a rule for a source with no date. | Owner | SPEED-3, SPEED-4, SPEED-8, SYNC-15, CHAT-10 |
-| 2 protections are not built: customer-managed encryption keys and a private network path to Bedrock. | Not decided. | No named owner | SEC-12, SEC-13 |
-| The protected API mode and the first company deploy by a newcomer have not run. | A deploy in the company account. | Deployer | SEC-2, OPS-19 |
-
-The current state of each live check is on the [status and risks](status-and-risks.md) page.
+The gaps, with what closes each one and who closes it, are on the [status and risks](status-and-risks.md) page, in "What is not proven yet" and "Open risks". A requirement row below says "Not met" or "Not proven live" in its Status column, and its note names what is missing.
 
 ## Answering
 
-These requirements cover how HIBA finds passages, writes an answer and decides to refuse. A refusal is the fixed reply "I couldn't find an answer to this in the docs.", which HIBA gives instead of a guess.
+These requirements cover how HIBA finds passages, writes an answer and decides to refuse. A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs."; a blocked question gets its own text, and a reply that the second check judges a non-answer keeps the model's wording.
 
 | Id | Requirement | Status | Limit or note |
 |---|---|---|---|
@@ -138,7 +120,7 @@ These requirements cover how we measure answer quality. An evaluation set is a l
 | EVAL-6 | We must be able to run the evaluation set end to end against a deployed system. | Met | A reply that cannot be read makes the run inconclusive. |
 | EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. | Off by default | Dev only. Each case takes 1 unit of the daily cap. 1 run has 15 minutes, which fits about 25 cases at the 35-second limit per question; the starter set holds 28. The run sends no shared secret, so the protected mode refuses it. |
 | EVAL-8 | We must score answer quality: faithfulness, relevance, context precision and context recall. | Not met | Opt-in judges score faithfulness, correctness and relevance, uncalibrated. Nothing scores context precision or recall. |
-| EVAL-9 | CI must run the evaluation scorer on every change. | Not proven live | It scores live results only when a live run's results are supplied. |
+| EVAL-9 | CI must run the evaluation scorer on every change. | Not proven live | It scores live results only when a live run's results are supplied. The Evaluation reports and blocks nothing. |
 | EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. | Met | No source IP is stored. Feedback expires. |
 | EVAL-11 | A quick check must test the contract of a deployed system. | Met | 4 cases with 7 checks. |
 | EVAL-12 | A live run must meet an overall pass rate. | Not met | No overall floor exists. |
@@ -255,8 +237,8 @@ We left these out on purpose, and adding one starts with a new decision.
 
 The owner wants these after the first release, and each one starts with a new decision.
 
-- Attachments. We would index the text of a page's attachments (PDF, Word, Excel) and diagram source files (draw.io). The importer accepts only UTF-8 text today, so attachments need their own path for binary files, and each one needs a metadata file that points to its parent page.
-- Images. The owner excluded images and video for now, and today the parser keeps only an image's alt text. These questions are open before images come back:
+- Attachments. We would index the text of a page's attachments (PDF, Word, Excel) and diagram source files (draw.io). The importer accepts only UTF-8 text, so attachments need their own path for binary files, and each one needs a metadata file that points to its parent page.
+- Images. The owner excluded images and video, and the parser keeps only an image's alt text. These questions are open before images are added:
     - The answer has no field for an image, and no signed-in route serves one. Public image links are not acceptable while the API is open.
     - Each vision-model call adds cost and run time, with no limit per run.
     - The page check misses an image that changes while the page text stays the same.

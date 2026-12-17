@@ -1,8 +1,8 @@
-# ADR-0014 - A library must remove more code than it adds, and only the result type is hand-written
+# ADR-0014 - A library must remove more code than it adds
 
 - **Status:** accepted
 - **Date:** 2026-12-03
-- **Decision:** A library or framework enters the code only when it removes more code than it adds or does work the platform already does, and only the result type and the error unions in the core are hand-written.
+- **Decision:** A library enters the code only when it removes more code than it adds, or does work the platform already does.
 - **Decided by:** owner
 
 ## Context
@@ -19,9 +19,9 @@ We add a library or framework when it removes more code than it adds, or when it
 
 We hand-write only the result type and the error unions in the core.
 
-The standard tools are the AWS CDK, TypeScript, ESLint, Vitest, tsx and pnpm. tsx runs the CDK app with no build step. Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
+The standard tools are the AWS CDK, TypeScript, ESLint, Vitest, tsx and pnpm. tsx is a TypeScript runner, and it runs the CDK app with no build step. Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
 
-Adapters can import AWS SDKs freely. The core and the modules stay light on dependencies.
+Adapters import the AWS SDKs they need, and the core and the modules import none.
 
 This decision does not set the model or the answer flow. The answer path has no loop. If a future ADR adds an agentic loop, Strands is the pre-approved framework.
 
@@ -48,7 +48,7 @@ This decision does not set the model or the answer flow. The answer path has no 
 | `src/core` and `src/modules` stay light on dependencies | AGENTS.md rule 3 |
 | No framework is banned by name | [D-151](../decision-log.md#d-151) |
 | Strands is pre-approved if an agentic loop is added | D-142 |
-| Ingestion workflow on Step Functions | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
+| Ingestion workflow on Step Functions | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
 | Ingestion runs on Node.js | [ADR-0025](0025-ingestion-runs-on-nodejs.md) |
 
 ## Related pages

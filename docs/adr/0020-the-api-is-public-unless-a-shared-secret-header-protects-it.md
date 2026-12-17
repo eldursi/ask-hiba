@@ -1,8 +1,8 @@
-# ADR-0020 - The API is public by default, and a shared secret header can protect it
+# ADR-0020 - The API is public unless a shared secret header protects it
 
 - **Status:** accepted
 - **Date:** 2026-11-27
-- **Decision:** The query REST API has no resource policy, no authorizer, no WAF and no IP allowlist, and its protection setting has exactly 2 modes: `none`, the default, with no authentication, and `secret-header`, in which the query Lambda accepts a request only when a header carries a shared secret.
+- **Decision:** The query API has no authentication unless a deployment turns on the shared secret header.
 - **Decided by:** owner
 
 ## Context
@@ -15,7 +15,7 @@ Anyone who learns the URL can do 3 things:
 - Post feedback.
 - Continue a conversation, if they hold its session id. Without protection the API cannot tell users apart, so per-user session privacy is impossible.
 
-This is a confidentiality risk and also a cost risk. In effect, the corpus is public to anyone who finds the URL, and the cost controls limit how much anyone can ask in a day but not what 1 answer reveals. Additionally, the daily question cap is shared across the whole organisation. An anonymous caller who knows the URL can send enough questions to use up the cap. Every employee then gets the answer 429 (over the cap) until 00:00 UTC.
+This is a confidentiality risk and also a cost risk. In effect, the corpus is public to anyone who finds the URL, and the cost controls limit how much anyone can ask in a day but not what 1 answer reveals. Additionally, the daily question cap is shared across the whole organisation. An anonymous caller who knows the URL can send enough questions to exhaust the cap. Every employee then gets the answer 429 (over the cap) until 00:00 UTC.
 
 The cost is a day without answers for all employees, caused by 1 caller who needs no credentials, and a corpus that anyone with the URL can read.
 
@@ -23,8 +23,8 @@ The cost is a day without answers for all employees, caused by 1 caller who need
 
 We put no resource policy, no authorizer, no WAF and no IP allowlist on the API, and its protection setting has exactly 2 modes.
 
-- `none`, the default: the API is public. It has no secret and no protection environment variables, and the Lambda checks no secret. The owner accepts the risk above, and re-confirmed this default.
-- `secret-header`: the query Lambda accepts a request only when a header carries the shared secret. We chose the shared secret header because it is the smallest fix that stops anonymous use of the cap. It also keeps callers who know only the URL away from the corpus.
+- No protection, the default: the API is public. It has no secret and no protection environment variables, and the Lambda checks no secret. The owner accepts the risk above, and re-confirmed this default.
+- Shared secret header: the query Lambda accepts a request only when a header carries the shared secret. We chose the shared secret header because it is the smallest fix that stops anonymous use of the cap. It also keeps callers who know only the URL away from the corpus.
 
 A third mode, for example IAM, a private API or Entra ID, needs its own ADR.
 
@@ -37,7 +37,7 @@ The API has these cost and abuse controls:
 - A daily question cap and the budgets apply.
 - The Backstage backend plugin limits questions only: questions in flight per user, questions a minute per user, and questions in flight in total. Over a limit, the plugin answers 429 and asks the caller to retry after 5 seconds.
 
-A caller who skips Backstage skips its limits. Only the stage throttle, the reserved concurrency, the daily cap and the Spend stop remain. AWS applies stage throttles on a best-effort basis: in a dev test, a burst of parallel requests passed the stage burst. The [architecture reference](../system/architecture.md#limits-on-the-question-path) gives each limit.
+A caller who bypasses Backstage bypasses its limits. Only the stage throttle, the reserved concurrency, the daily cap and the Spend stop remain. AWS applies stage throttles on a best-effort basis: in a dev test, a burst of parallel requests passed the stage burst. The [architecture reference](../system/architecture.md#limits-on-the-question-path) gives each limit.
 
 The API has no WAF, which is AWS's web application firewall. A rate-based rule counts requests, not Lambda slots, and reacts late.
 
@@ -46,7 +46,7 @@ The API has no WAF, which is AWS's web application firewall. A rate-based rule c
 The audit policy has 2 rules:
 
 - Answered requests: the audit record is written before the answer returns. If the write fails, the caller gets an error and no answer. This covers every request that reaches the pipeline, also one that ends in a typed error such as the cost cap.
-- Rejected requests: a request that the API entry rejects, for example one with a malformed body, gets an audit record with outcome `rejected`. If that write fails, the original rejection still returns.
+- Rejected requests: a request that the API entry rejects, for example one with a malformed body, gets an audit record with the outcome rejected. If that write fails, the original rejection still returns.
 
 Both kinds of record carry the source IP, the timestamp and the outcome. The record keeps only a SHA-256 hash of a session id, so an audit reader cannot continue a conversation.
 
@@ -73,29 +73,29 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 
 ## Consequences
 
-- With the default `none`, anyone who has the URL can read the corpus and post feedback, anyone who holds a session id can continue that conversation, and an anonymous caller can use up the cap.
-- With `secret-header` on, an anonymous caller cannot use up the cap. It is a shared secret, not user authentication: anyone who holds the value is trusted. The value lives in Secrets Manager and in the Backstage host configuration.
-- For a caller who skips Backstage, the only limits are the stage throttle, the reserved concurrency, the daily cap and the Spend stop, and the stage throttle is best effort.
+- With the default of no protection, anyone who has the URL can read the corpus and post feedback, anyone who holds a session id can continue that conversation, and an anonymous caller can exhaust the cap.
+- With the shared secret header on, an anonymous caller cannot exhaust the cap. It is a shared secret, not user authentication: anyone who holds the value is trusted. The value lives in Secrets Manager and in the Backstage host configuration.
+- For a caller who bypasses Backstage, the only limits are the stage throttle, the reserved concurrency, the daily cap and the Spend stop, and the stage throttle is best effort.
 - An answer fails when its audit write fails. Adding a control later does not change the answer code path.
 - Rejected requests still reach the Lambda, and each costs 1 invocation. A rejected question also costs a best-effort audit write; a rejected feedback request is not audited. The check removes the expensive part (DynamoDB, Bedrock), not the request.
 - API Gateway performs no authentication, and the stage throttle still applies.
-- Direct callers that send no header get 403 in `secret-header` mode. These are the live Evaluation and the scheduled Evaluation, so run them against a `none` deployment.
+- Direct callers that send no header get 403 in the shared-secret mode. These are the live Evaluation and the scheduled Evaluation, so run them against a deployment with no protection.
 - During rotation, the Lambda keeps the value it read until its execution environment ends. Both sides must hold the new value, and some 403 responses occur in between.
-- We revisit this decision if the owner stops accepting that anyone with the URL can read the corpus, if the owner changes the default away from `none`, if SSO is decided, or if a third mode is needed.
+- We revisit this decision if the owner stops accepting that anyone with the URL can read the corpus, if the owner changes the default away from no protection, if SSO is decided, or if a third mode is needed.
 
 ## Where it lives
 
 | What | Where |
 | --- | --- |
-| Protection setting and mode registry | context `apiProtection` on `RagRetrievalStack`, registry in `infra/api-protection.ts`, default `none` |
+| Protection setting and mode registry | context `apiProtection` on `RagRetrievalStack`, registry in `infra/api-protection.ts`; modes `none` (default, no protection) and `secret-header` (shared secret header) |
 | API type and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 |
 | Routes | `POST /query`, `POST /feedback` |
 | Stage throttle (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`) | `infra/constructs/query-api-construct.ts` |
 | Backstage plugin limits | `@internal/plugin-rag-backend`; 429 with `Retry-After: 5` |
 | Block reason over the cap | `cost/over-cap` |
-| Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts` |
+| Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts`; outcome `rejected` for a rejected request |
 | Owner re-confirmation of `none` | [D-198](../decision-log.md#d-198) |
-| Org-wide daily cap | [ADR-0007](0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) |
+| Org-wide daily cap | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 | Secret | logical ID `ProxySecret`; the Deployer sets a new value with `put-secret-value` |
 | Header | `x-rag-shared-secret` |
 | Lambda variables | `API_PROTECTION=secret-header`, `API_PROTECTION_SECRET_ARN` |
@@ -116,4 +116,4 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 
 - [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
 - [API protection modes](../system/architecture.md#api-protection-modes): how each mode works in the code.
-- [Rotate the shared secret](../operations.md#rotate-the-shared-secret): the procedure in mode `secret-header`.
+- [Rotate the shared secret](../operations.md#rotate-the-shared-secret): the procedure in the shared-secret mode.

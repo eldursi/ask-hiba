@@ -69,6 +69,8 @@ These symptoms appear in the review job, the deploy job or CloudFormation.
 |---|---|---|
 | `Limit exceeded` on the anomaly monitor | A Cost Anomaly monitor for AWS services exists already | Set `anomalyMonitorArn` as the Cost Anomaly monitor check in [1. Prepare](prepare.md#check-the-aws-account) says, then clear the failed stack as "A first deploy fails" above describes |
 | The deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account limit is under 20 + both importer `concurrency` values + 100 | Request the quota increase, as the Lambda concurrency check in [1. Prepare](prepare.md#check-the-aws-account) says, then deploy again |
+| Synth or `deploy:validate` stops with `... must stay in the EU: use an eu. inference profile` | A model ARN in `deployment/production.json` is not an `eu.` inference profile. The check runs before any AWS call, so the deploy cannot start. | Set an `eu.` profile ARN, then commit the configuration again |
+| The review diff replaces a data source, the vector index or the Knowledge Base, or a deploy fails with 409 on the Knowledge Base name | A change touched a setting that cannot change in place: chunking, the index dimension or metric, `nonFilterableMetadataKeys`, or the embedding model. The replacement collides with the fixed Knowledge Base name, so the result is a failed deploy or an empty index. | Stop and report. Do not approve the diff. |
 | `AWS account mismatch: expected …, got …` | The CI identity is in the wrong account | Fix the CI identity, as "The AWS identity" in [2. Deploy](deploy.md#the-aws-identity) says |
 | `review artifact was created for a different git revision`, or `<path>/deployment-review.json is not a valid review artifact` | The review is for another revision (first message), or the file is missing or damaged, for example because the GitLab artifact expired after 1 day (second message) | Run `deployment:review` again |
 | `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
@@ -82,7 +84,7 @@ These symptoms appear in the hand-over checks, in the first sync or in an alarm.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The importer log of `gitlab` shows `RAG_INGEST_PROJECT_STALE`, and the email "RAG sync: import failed" names `ListingUnavailable` | The GitLab token is missing, wrong, or lacks `read_api`. The HTTP 401 does not fail the import step of the project (`ImportBatch`), so the signs are the log line and the email. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
+| The importer log of `gitlab` shows `RAG_INGEST_PROJECT_STALE`, the email "RAG sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder, and no check tests the token before the first sync, so the deploy looks healthy until the first run gets 401 or 403. The HTTP 401 does not fail the import step of the project (`ImportBatch`), so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
 | The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then deploy again |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
@@ -97,7 +99,7 @@ These symptoms appear in the hand-over checks, in the first sync or in an alarm.
 
 ### An import times out on the same project every run
 
-A large project or space does not time out in the usual case. The importer stops at its time margin, returns `more`, and the next call continues. A hard timeout (`Task timed out after 900.00 seconds`, with `GitLabImportDurationAlarm` fired first) means that 1 operation ran past that margin. The call then ends without a `RAG_INGEST_SCOPE_DONE` line. The import machine catches the timeout and marks the import step of that project or space `unsafe`. The run then waits 960 s, releases the source and sends the email "RAG sync: import failed".
+A large project or space does not time out in the usual case. The importer stops at its time margin, returns `more`, and the next call continues. A hard timeout (`Task timed out after 900.00 seconds`, after `GitLabImportDurationAlarm` went into alarm) means that 1 operation ran past that margin. The call then ends without a `RAG_INGEST_SCOPE_DONE` line. The import machine catches the timeout and marks the import step of that project or space `unsafe`. The run then waits 960 s, releases the source and sends the email "RAG sync: import failed".
 
 You need to do nothing for a single timeout. The importer saves its progress after each batch in the state file of that project or space (`ingestion-state/<source>/<URL-encoded project or space>.json`), and the next run continues from there. If the same project or space times out 3 runs in a row, stop and report. Include the Lambda `REPORT` lines, which show the duration, and the Step Functions execution history, which shows which call timed out.
 
@@ -123,7 +125,7 @@ Stop and investigate when any of these differ from the reviewed values: the acco
 
 To stop answering, use the Spend stop. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
 
-Do not destroy production resources to recreate them. `RETAIN` is not a backup, so test a re-index or a manual restore before you depend on it. To delete production on purpose, first turn off termination protection. Then empty the S3 Vectors index, which deletes only when empty, and the `RETAIN` buckets by hand. [Tear down](../operations.md#tear-down) has the commands.
+Do not destroy production resources to recreate them. `RETAIN` is not a backup, so test a re-index or a manual restore before you depend on it. To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks).
 
 ## Related pages
 

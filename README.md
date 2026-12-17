@@ -21,7 +21,7 @@ The [overview illustrations](assets/rag-system-overview-illustrations/README.md)
 
 ## Who can call HIBA
 
-The query API runs in mode `none` by default, with no sign-in, which the owner accepted; the [API protection ADR](docs/adr/0020-api-protection-none-or-secret-header.md) gives the risk and the shared secret option.
+The query API runs in mode `none` by default, with no sign-in, which the owner accepted; the [API protection ADR](docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) gives the risk and the shared secret option.
 
 ## Repository layout
 

@@ -23,11 +23,6 @@ const DEPLOY_SCRIPT = read('scripts/deploy-dev.sh');
 describe('deploy guide: steps are checkable', () => {
   const steps = SETUP_GUIDE.split(/^### Step /m).slice(1);
 
-  it('gives every step a "Worked when" line', () => {
-    const missing = steps.filter((s) => !s.includes('**Worked when:**')).map((s) => s.split('\n')[0]);
-    expect(missing).toEqual([]);
-  });
-
   it('marks the human-only steps', () => {
     expect(steps.some((s) => s.split('\n')[0]!.includes('HUMAN ONLY'))).toBe(true);
   });

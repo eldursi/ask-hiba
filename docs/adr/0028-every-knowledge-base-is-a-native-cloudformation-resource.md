@@ -21,9 +21,9 @@ We considered a custom resource for a Knowledge Base. We did not choose it becau
 
 ## Consequences
 
-No custom resource exists for a Knowledge Base, so CloudFormation manages its whole lifecycle. A Knowledge Base setting that the native type lacks cannot be set until CloudFormation adds the property.
-
-We revisit this decision if the native type cannot express a setting that we need.
+- No custom resource exists for a Knowledge Base, so CloudFormation manages its whole lifecycle.
+- A Knowledge Base setting that the native type lacks cannot be set until CloudFormation adds the property.
+- We revisit this decision if the native type cannot express a setting that we need.
 
 ## Where it lives
 
@@ -34,7 +34,7 @@ We revisit this decision if the native type cannot express a setting that we nee
 | CDK version with that property | the `aws-cdk-lib` version in `package.json` |
 | Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | The 1 custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
-| The engine | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
+| The engine | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
 | Why the Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |
 
 ## Related pages

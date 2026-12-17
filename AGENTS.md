@@ -45,16 +45,16 @@ Record finished work in the commit and `docs/decision-log.md`.
 - **Calling the API by hand** → `docs/call-the-api-by-hand.md`.
 
 ## Rules
-1. **EU only.** Stacks deploy to eu-west-1. Model calls use `eu.` inference profiles;
+1. **EU only.** Stacks deploy to eu-west-1. Generation and judge calls use `eu.` inference profiles; Rerank uses a
+   foundation model in eu-central-1 and the embedding model is a foundation model in eu-west-1.
    `assertEuModelArn` (`infra/config.ts`) refuses other geographies.
 2. **Models are configuration.** Read model ARNs from CDK context (`modelArn`, `nonAnswerCheckModelArn`,
-   `embeddingModelArn`, `rerankerModelArn`); write no model ID into code. Dev: env `MODEL_ARN` for
-   `scripts/deploy-dev.sh` (and `EMBEDDING_MODEL_ARN` to override the `cdk.json` embedding model). Production: `context.modelArn` and
+   `embeddingModelArn`, `rerankerModelArn`); write no model ID into code. Dev: `scripts/deploy-dev.sh` looks up the model, and env `MODEL_ARN` overrides it (and `EMBEDDING_MODEL_ARN` to override the `cdk.json` embedding model). Production: `context.modelArn` and
    `context.embeddingModelArn` in `deployment/production.json`, validated by
    `parseDeploymentConfig` (`infra/deployment-config.ts`). `embeddingModelArn` is required and has no code default.
-3. **Layering.** AWS SDK imports live only in `src/implementations/**` and `infra/**`; `src/modules` imports
-   nothing from `src/implementations`. Only 1 wiring file names implementations: `src/compose.ts`. Lint catches `@aws-sdk` in `src/core` and
-   `src/modules`; only `tests/architecture/no-aws-in-core.architecture.test.ts` catches the modules-to-implementations
+3. **Layering.** No AWS SDK or CDK import in `src/core`, `src/modules` or `ingestion/core` (production files). In the query code, AWS SDK imports live only in `src/implementations/**`; `src/modules` imports
+   nothing from `src/implementations`. Only 1 wiring file names implementations: `src/compose.ts`. Lint catches `@aws-sdk` in `src/core`,
+   `src/modules` and `ingestion/core`; only `tests/architecture/no-aws-in-core.architecture.test.ts` catches the modules-to-implementations
    direction, so run `pnpm run check`, not `pnpm run lint`. The same test keeps `infra/` and `scripts/` to `import type`
    from `src/`: a value both sides share (a header name, a table key) lives in `contracts/`.
 4. **Errors are values.** Fallible interfaces return `Result`; errors are discriminated unions in `src/core/errors/errors.ts`.

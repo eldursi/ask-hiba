@@ -22,7 +22,7 @@ Our code calls the answer generation through an interface, a TypeScript type tha
 | What | Where |
 |---|---|
 | Answer path | `src/modules/answer-path/answer-path.ts` |
-| Interface | `src/modules/interfaces/answer-generation.ts` ([ADR-0012](adr/0012-split-adapter-rule-boundary-vs-real-seam.md)) |
+| Interface | `src/modules/interfaces/answer-generation.ts` ([ADR-0012](adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md)) |
 | Wiring file | `src/compose.ts` (AGENTS.md rule 3) |
 | Test of the implementations | `answer-generation-fake-contract.test.ts` |
 | 1 production implementation, no agentic loop | [D-203](decision-log.md#d-203), AGENTS.md rule 5 |
@@ -41,20 +41,20 @@ Each concept below is a type or a value that the code passes along the chain. Th
 | Citation | An internal pointer from a span of the answer to 1 Passage in the Evidence. It never reaches the caller. | `parseCitationMarkers` in `ConverseGeneration` |
 | ResponseCitation | The citation the User sees: a title and a URL. The wire also carries a snippet and a date. The chat shows the link and, when the source has one, the date. | The Answer policy |
 | Answer | The response the Answer policy releases: text, ResponseCitations and a `refused` flag | The Answer policy |
-| Identifier | An exact string that names a thing. Hybrid search finds it in the page text, and there is no separate lookup. GitLab front matter can declare identifiers as metadata for evaluation drafting. | The GitLab importer ([ADR-0024](adr/0024-three-dynamodb-tables.md)) |
+| Identifier | An exact string that names a thing. Hybrid search finds it in the page text, and there is no separate lookup. GitLab front matter can declare identifiers as metadata for evaluation drafting. | The GitLab importer ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 
 ## Invariants: the rules that tests check
 
 These 6 rules must always hold, and tests check each one.
 
-| Invariant | Rule | Where it lives |
+| Invariant | Rule | Evidence |
 |---|---|---|
 | C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](system/requirements.md#answering) |
-| G1, grounding | An Answer passes the contextual grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](adr/0008-grounding-check-and-refusal.md) |
+| G1, grounding | An Answer passes the contextual grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
 | R1, refusal | When the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a Step. A non-answer shows the model's own reply and counts as refused. | `AnswerPolicy.finalise` |
 | F1, freshness | A deleted document stops being cited only after a successful indexing job; until then, old vectors can still appear in answers. For urgent removal, use the [withdrawal procedure](operations.md#withdrawn-content), and use the Spend stop when every answer must stop at once. A stale or unreadable index still answers, the response reports the index age and completeness, and the audit record keeps a failed status read. | [ADR-0027](adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
 | I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](system/requirements.md#left-out-by-decision) |
-| B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) |
+| B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ## Where each glossary term is built
 
@@ -65,9 +65,9 @@ The glossary says what each word means. This table says which code, resource or 
 | Developer, Deployer | AGENTS.md "Two roles"; the Deployer starts at the [deployer guide](deployer-guide.md) |
 | Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
 | Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`, [D-266](decision-log.md#d-266)) |
-| Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-queue-driven-ingestion-after-each-source-import.md)) |
+| Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48, [D-75](decision-log.md#d-75)); partial [D-74](decision-log.md#d-74) |
-| Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-two-stacks-on-s3-vectors.md)) |
+| Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
 | Allowlist | Context `gitlabProjects` and `confluenceSpaces`, packaged as `allowed-projects.json` and `allowed-spaces.json`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) |
 | Sync State | 1 state file per project or space: `ingestion/core/state.ts`, `ingestion/core/scope-file.ts`, `ingestion/aws/state-store.ts`; field `ownerMark` |
@@ -79,9 +79,9 @@ The glossary says what each word means. This table says which code, resource or 
 | Rate limit | `requestsPerMinute` in context `sourceImport.<source>` (`infra/constructs/sync-timing.ts`) |
 | Skip | The state `Skipped` of ImportSource |
 | Importer call | The `ImportBatch` state, in 1 child execution of the Map state `ImportProjectsOrSpaces` |
-| Knowledge Base | `S3VectorsKbConstruct` (`infra/constructs/s3-vectors-kb-construct.ts`), native CloudFormation (AGENTS.md rule 12), semantic chunking ([ADR-0021](adr/0021-semantic-chunking-on-both-kb-data-sources.md)) |
+| Knowledge Base | `S3VectorsKbConstruct` (`infra/constructs/s3-vectors-kb-construct.ts`), native CloudFormation (AGENTS.md rule 12), semantic chunking ([ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md)) |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
-| SystemStateTable | CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`; keys `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` ([ADR-0024](adr/0024-three-dynamodb-tables.md)) |
+| SystemStateTable | CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`; keys `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` ([D-273](decision-log.md#d-273)) |
 | Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts` ([D-122](decision-log.md#d-122)); audit field `sessionHash`; expiry [D-268](decision-log.md#d-268) |
 | Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` ([D-118](decision-log.md#d-118), [D-125](decision-log.md#d-125)) |
@@ -92,8 +92,8 @@ The glossary says what each word means. This table says which code, resource or 
 | Chat UI | The answer view-model, `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` |
 | Spend stop | The item `pk=spend-stop` in SystemStateTable; error kind `cost/spend-stop` |
 | Budget watcher | `infra/lambdas/budget-watcher/` |
-| Daily question cap | The item `pk=count#<date>`, in `src/implementations/dynamo/dynamo-cost-guard.ts` ([ADR-0007](adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md)) |
-| Non-answer check | `BedrockNonAnswerCheck`; env `NON_ANSWER_CHECK=off` turns it off; model from context `nonAnswerCheckModelArn`, else `modelArn` ([ADR-0008](adr/0008-grounding-check-and-refusal.md)) |
+| Daily question cap | The item `pk=count#<date>`, in `src/implementations/dynamo/dynamo-cost-guard.ts` ([ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md)) |
+| Non-answer check | `BedrockNonAnswerCheck`; env `NON_ANSWER_CHECK=off` turns it off; model from context `nonAnswerCheckModelArn`, else `modelArn` ([ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md)) |
 | Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/` ([D-226](decision-log.md#d-226)); scorer `eval/score-cli.ts`; [CI pipeline](ci-pipeline.md) |
 
 [The architecture reference](system/architecture.md) explains how these parts work together, including the source lock, the state file and follow-ups.

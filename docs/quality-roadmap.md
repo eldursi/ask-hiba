@@ -4,7 +4,7 @@ This page lists ideas to improve retrieval and answer quality. It is a backlog f
 
 ## The current design and its measurements
 
-This section describes what the answer path does today and the measurements behind it, so that each idea below has a starting point. We run a customer-managed Knowledge Base of the classic vector type on S3 Vectors in eu-west-1, with Titan V2 embeddings. A question makes 1 search of the S3 Vectors index and 1 `Converse` call to an `eu.` Claude profile. Chunking is semantic.
+This section describes what the answer path does and the measurements behind it, so that each idea below has a starting point. We run a customer-managed Knowledge Base of the classic vector type on S3 Vectors in eu-west-1, with Titan V2 embeddings. A question makes 1 search of the S3 Vectors index and 1 answer `Converse` call to an `eu.` Claude profile. The Non-answer check adds 1 more `Converse` call, and a follow-up adds 1 rewrite call. Chunking is semantic.
 
 ### Why a score threshold cannot refuse a question
 
@@ -56,7 +56,7 @@ The Evaluation in `eval/` runs every case through `/query`, and the sample Evalu
 - Generation: faithfulness and answer relevancy, judged by a model.
 - Abstention: refusal precision and recall on questions outside the corpus. This is the measurement that would calibrate the Non-answer check.
 
-The managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/) judge is an alternative to a hand-written Eval judge. Today the CI job `eval-gate` always checks that the scorer fails on a fixture below a pass mark. When the CI variable `EVAL_OBSERVATIONS` names the observations file of a live run, a score below a pass mark fails the job, and that blocks the deployment review. A live Evaluation run in CI is proposed, not built. We also propose a subset that people review, because a model judge of faithfulness makes mistakes.
+The managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/) judge is an alternative to a hand-written Eval judge. The CI job `eval-gate` always checks that the scorer fails on a fixture below a pass mark. The Evaluation reports scores and blocks no release. The CI variable `EVAL_OBSERVATIONS` is unset, so no live score reaches the job. A live Evaluation run in CI is proposed, not built. We also propose a subset that people review, because a model judge of faithfulness makes mistakes.
 
 ### R4. Graded self-check after generation (effort M)
 
@@ -68,12 +68,12 @@ This section holds a small fix and a constraint that applies to every idea above
 
 ### R5. Metadata filter hardening (effort S)
 
-A Knowledge Base on S3 Vectors supports only exact and range filters, and no prefix or substring match. We use 1 filter: it removes deprecated pages. The edit date is read, not filtered.
+The S3 Vectors `QueryVectors` call filters on metadata. We use 1 filter: it removes deprecated pages. The edit date is read, not filtered.
 
 | What | Name |
 |---|---|
-| Supported operators | `equals`, `greaterThan`, `lessThan`, `in`, `notIn` |
-| Not supported | `startsWith`, `stringContains` |
+| Operators in the AWS documentation | `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$and`, `$or`, `$startsWith` |
+| Prefix match | `$startsWith` needs `ENHANCED` query behavior. The code sets no `queryMode` `[VERIFY]`: whether our index runs it is not checked. |
 | Our filter | `deprecated != true` (`$ne`) |
 | The edit date | `modified_at` |
 

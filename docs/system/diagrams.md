@@ -191,7 +191,7 @@ graph LR
 
     subgraph implementations["Implementations - src/implementations, AWS confined here"]
         A0["bedrock/converse-generation.ts - the 1 answer path - retriever, optional Rerank, Converse with the guardrail"]
-        AH["s3vectors/hybrid-retrieval.ts - hybridRetriever, embedding and QueryVectors, toPassage, the Retriever type"]
+        AH["s3vectors/hybrid-retrieval.ts - hybridRetriever, embedding and QueryVectors, toPassage, implements Retriever"]
         ACS["dynamo/dynamo-conversation-store.ts - GetItem and PutItem"]
         AFG["dynamo/dynamo-freshness-check.ts"]
         A4["dynamo/dynamo-cost-guard.ts"]
@@ -724,7 +724,7 @@ query Lambda run calls.
 
 [![The question path, with the query Lambda and its index age read and check of the Spend stop and daily cap highlighted](../assets/slides/access-routes.png)](../assets/slides/access-routes.png)
 
-Every question takes the same answer path: index age read, cost guard, generate, Answer policy, and 1 `QueryOutcome`. The serving module then uses that outcome twice. First it writes the audit record, and if that write fails, the request is refused. Then it builds the response. The second picture above highlights the query Lambda and `SystemStateTable`: before any model call, the Lambda reads the index age and checks the Spend stop and the daily cap. [The question path](architecture.md#the-question-path-end-to-end) explains each step in words.
+Every question takes the same answer path: index age read, cost guard, open the conversation, generate, Answer policy, record the turn, and 1 `QueryOutcome`. The serving module then uses that outcome twice. First it writes the audit record, and if that write fails, the request is refused. Then it builds the response. The second picture above highlights the query Lambda and `SystemStateTable`: before any model call, the Lambda reads the index age and checks the Spend stop and the daily cap. [The question path](architecture.md#the-question-path-end-to-end) explains each step in words.
 
 <div role="region" aria-label="The runtime sequence of one question, from the API to the reply. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
   <a href="../assets/slides/question-path.png"><img src="../assets/slides/question-path.png" alt="The runtime sequence of one question, from the API to the reply" style="width: 1200px; max-width: none;"></a>
@@ -818,7 +818,7 @@ sequenceDiagram
 sequenceDiagram
     participant R as AnswerPath.run - with Conversation and ConverseGeneration
     participant CT as DynamoDB ConversationTable
-    participant B as Bedrock eu-west-1 - models
+    participant B as Bedrock - models (embedding in eu-west-1, Converse through the eu. profile)
     participant SV as S3 Vectors index
     participant RR as Bedrock Rerank - eu-central-1
 
@@ -827,10 +827,10 @@ sequenceDiagram
         R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
     end
     R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model
-    R->>SV: QueryVectors - vector plus keyword on AMAZON_BEDROCK_TEXT, top k numberOfResults, deprecated filtered
+    R->>SV: QueryVectors - vector plus keyword on AMAZON_BEDROCK_TEXT, top k numberOfResults, or rerankCandidates when rerankerModelArn is set, deprecated filtered
     SV-->>R: passages fused with RRF - vector-only with hybridFallback while the text field builds
     opt rerankerModelArn set
-        R->>RR: Rerank the passages
+        R->>RR: Rerank the passages - keeps passagesToModel
     end
     R->>B: Converse - Evidence numbered, input-output guardrail in-call, answer cites markers
     B-->>R: Draft - cited subset, or an empty Draft on an input block or unknown marker
@@ -845,7 +845,7 @@ sequenceDiagram
     participant L as QueryFn - lambda-handler and handleQuery
     participant R as AnswerPath.run - with AnswerPolicy and Conversation
     participant G as Bedrock grounding Guardrail
-    participant B as Bedrock eu-west-1 - Knowledge Base and model
+    participant B as Bedrock - model (eu. profile)
     participant CT as DynamoDB ConversationTable
     participant A as CloudWatch audit log
 
@@ -980,7 +980,7 @@ IndexSource sends the job status and the index request to the FinaliseResult Lam
 
 ### The source lock
 
-Each source has 1 source lock, a record in SystemStateTable that names its owner. The diagram shows how the 2 machines take, hand over and release it. [Step 6: the source lock and recovery](architecture.md#step-6-the-source-lock-and-recovery) explains each transition and the expiries.
+Each source has 1 source lock, a record in SystemStateTable that names its owner. The diagram shows how the 2 machines take, hand over and release it. [Step 6: the source lock and recovery](sync-design.md#step-6-the-source-lock-and-recovery) explains each transition and the expiries.
 
 ```mermaid
 stateDiagram-v2
@@ -1002,7 +1002,7 @@ stateDiagram-v2
 
 ### What the diagrams show about alarms
 
-The diagrams have no box for alarms, so this list says which alarm watches each machine. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) explains the rest of the design in words.
+The diagrams have no box for alarms, so this list says which alarm watches each machine. [The ingestion path](sync-design.md#the-ingestion-path-end-to-end) explains the rest of the design in words.
 
 - `FinaliseResult` publishes a metric of the last complete sync after the commit, best effort. The freshness alarm of each source fires when that metric stops. That 1 alarm covers a failed, timed-out, aborted, incomplete or often skipped run, and a schedule that never fired.
 - Separate alarms watch each machine's timed-out and aborted runs, the schedule DLQ, the age of the oldest request in the queue and the queue's DLQ. A failed ImportSource run sends its own email, so it has no failed-run alarm. The timed-out ImportSource alarm means the 12 h timeout.
@@ -1055,7 +1055,7 @@ flowchart TD
     ENVC[contracts/query-settings.ts<br/>every QueryFn setting] --> SYN
     SYN -->|assertEuModelArn -<br/>eu. only| STACKS[2 stacks: RagIngestionStack,<br/>RagRetrievalStack<br/>+ RagDocsStack only with<br/>docsStack=true, dev only]
     SYN -->|unknown apiProtection<br/>or guardrailTier,<br/>env var not in the contract,<br/>sourceImport concurrency over 40,<br/>syncSchedulesEnabled with sourceMock| STOP[synth fails]
-    STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, Guardrail - native CDK]
+    STACKS --> NATIVE[S3 Vectors Knowledge Base, Lambda, API GW, DynamoDB,<br/>Step Functions, InputOutputGuardrail - native CDK]
     PRE[deploy-dev.sh --checks /<br/>pnpm run deploy:review] --> RES{checkModelRegion<br/>GetInferenceProfile destinations}
     RES -->|all in<br/>EU_INFERENCE_REGIONS| DEP[deploy]
     RES -->|any other Region| REF[refuse]
@@ -1087,8 +1087,8 @@ The sections above explain the design in plain words. This table holds the exact
 | 2. Deployment | The state table is `SystemStateTable`. The docs stack is `RagDocsStack`, added by `--context docsStack=true`. `contracts/query-settings.ts` holds `parseQueryContext` and `toQueryLambdaEnv`. The embedding model is context `embeddingModelArn`, and changing it is D-22. Sync resources are in `infra/ingestion-stack.ts`, and each importer's reserved concurrency is `sourceImport.<source>.concurrency`. The feedback email has no daily cap (D-270). The feedback endpoint is `/feedback`, and `FeedbackNotifyDlqAlarm` watches the dead-letter queue of the feedback-email Pipe. |
 | 3. Document ingestion | The ImportSource input is `{"source":"n"}`. The scope run is `ingestion/core/scope-run.ts`. The source lock is `lock#n`, and its owner is `import#<run>` or `index#<run>`. The start call is `StartIngestionJob`. The label is `deprecated`, and the stored metadata is `deprecated: true` in the `.metadata.json` file. An unreadable project or space keeps its documents (D-74). |
 | 4. Question to answer | The grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
-| 6. Sync machines | Constructs: `infra/constructs/import-machine.ts`, `infra/constructs/import-batch-steps.ts` and `infra/constructs/index-machine.ts`. Metric `LastCompleteSyncUpdated`, log line `RAG_SYNC_METRIC_FAILED`, alarms `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. Bedrock reads are `GetIngestionJob` and `ListIngestionJobs`. The index request fails with `LockLost`. The lock moves from `import#<importId>` to `index#<name>`. The consumer run name is `<source>-<import id>`. Event counts come from `GetExecutionHistory`. The redrive denial is `SyncNoRedrive`. The sync design is [D-265](../decision-log.md#d-265). |
-| 7. Cost control | The cap is context `dailyCap` (production value: [1. Prepare, "Fill the deployment file"](../deploy/prepare.md#fill-the-deployment-file)). The org-wide decision is ADR-0007. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0007). Alarms: `ObservabilityCapReachedAlarm`, `CostControlBudgetWatcherUnrecognisedAlarm`, `CostControlBudgetWatcherErrorsAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
+| 6. Sync machines | Constructs: `infra/constructs/import-machine.ts`, `infra/constructs/import-batch-steps.ts` and `infra/constructs/index-machine.ts`. Metric `LastCompleteSyncUpdated`, log line `RAG_SYNC_METRIC_FAILED`, alarms `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. Bedrock reads are `GetIngestionJob` and `ListIngestionJobs`. The index request fails with `LockLost`. The lock moves from `import#<importId>` to `index#<name>`. The consumer run name is `<source>-<import id>`. The redrive denial is `SyncNoRedrive`. The sync design is [D-265](../decision-log.md#d-265). |
+| 7. Cost control | The cap is context `dailyCap` (production value: [1. Prepare, "Fill the deployment file"](../deploy/prepare.md#fill-the-deployment-file)). The org-wide decision is ADR-0007. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0007). Alarms: `ObservabilityCapReachedAlarm`, `CostControlBudgetWatcherUnrecognisedAlarm`, `CostControlBudgetWatcherErrorsAlarm`, `CostControlSpendStopSetAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
 | 8. Deploy-time checks | AGENTS.md rules 1 and 2. The 3 exceptions are `AwsCustomResource`. The full-text one is `TextSearchConfig` (`UpdateMetadataConfiguration`, `infra/constructs/s3-vectors-kb-construct.ts`). The logging resource is in `infra/constructs/invocation-logging-construct.ts`, and `GroundingGuardrail` is in `infra/constructs/query-guardrails.ts`. The managed type is `Type: MANAGED` (ADR-0028). The review command is `pnpm run deploy:review`, with `indexModeVerdict` in `scripts/deploy-production.ts`. The dev checks run with `scripts/deploy-dev.sh --checks`. |
 | Mermaid check | `pnpm run lint:mermaid` (`scripts/lint-mermaid.mjs`) checks every diagram on this page. |
 

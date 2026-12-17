@@ -39,7 +39,7 @@ When an alarm email arrives, find its id in the table below and do the first act
 
 ## How to read the table
 
-With both sources configured, the table lists all 32 alarms: 18 in the ingestion stack and 14 in the answering stack. It sorts them alphabetically by id, because the id is what the alarm email and the AWS console show. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix, so we search the console for the id in the table. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer. Most alarms fire on the first event, which is a count of 1 or more in 5 minutes, and the section of an alarm says so when the trigger is different.
+With both sources configured, the table lists all 32 alarms: 18 in the ingestion stack and 14 in the answering stack. It sorts them alphabetically by id, because the id is what the alarm email and the AWS console show. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix, so we search the console for the id in the table. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer. Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The 4 execution alarms (timed out and stopped runs of the 2 sync machines) use a period of 6 hours, so their OK email arrives hours after the event. The 2 Budget watcher log alarms use a period of 1 minute.
 
 Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, and `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is `PendingConfirmation`. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
@@ -53,6 +53,8 @@ The plain names we use in prose differ from the AWS console names. The 2 state m
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 
 The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
+
+The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm. [VERIFY: the Owner decides both.]
 
 ## When no alarm fired
 
@@ -159,7 +161,7 @@ These alarms watch the monthly budget and the Lambda that sets the Spend stop.
 
 ### The Spend stop is set
 
-The Budget watcher set the Spend stop at 100 % of the monthly budget, and every question gets 429 `cost/spend-stop`. The alarm fires only when the Budget watcher sets the item, and nothing fires when a person sets it.
+The Budget watcher set the Spend stop at 100 % of the monthly budget, and every question gets 429 `cost/spend-stop`. The alarm counts over a period of 1 minute. It fires only when the Budget watcher sets the item, and nothing fires when a person sets it.
 
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.
@@ -174,7 +176,7 @@ The Budget watcher Lambda failed. A budget breach then does not set the Spend st
 
 ### The Budget watcher cannot read a message
 
-The Budget watcher could not identify a message as a Budgets notification and logged `RAG_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage.
+The Budget watcher could not identify a message as a Budgets notification and logged `RAG_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a period of 1 minute.
 
 1. Read the log line.
 2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand.
@@ -221,7 +223,7 @@ An importer call stops when 120 s of its 900 s are left, so a call with more wor
 A GitLab project or a Confluence space could not be listed, and it keeps its documents. When every project or space failed, most often because of a rejected token (HTTP 401), the import failed too.
 
 1. Read `RAG_INGEST_PROJECT_STALE` in the importer log. It names the project or space and the reason.
-2. For a 401, replace the token, as the [deployer guide](deployer-guide.md) describes in its token step.
+2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 
 1 unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so we ask the content owner the same day.
@@ -239,21 +241,35 @@ A metadata file that is too large is held back before it reaches Bedrock, and th
 
 A Knowledge Base ingestion job could not index 1 or more documents: `number_of_resources_failed` is above 0. The job can still end `COMPLETE`.
 
-1. Run `aws bedrock-agent get-ingestion-job` and read the failure reasons.
-2. Fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
+1. Find the latest ingestion job of the source and read its status and failure reasons. The Knowledge Base name `rag-s3v-kb` is fixed, and each data source name holds its source name (`gitlab` or `confluence`):
+
+   ```bash
+   KB_ID=$(aws bedrock-agent list-knowledge-bases \
+     --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
+   DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
+     --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
+   JOB_ID=$(aws bedrock-agent list-ingestion-jobs --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+     --sort-by attribute=STARTED_AT,order=DESCENDING --max-results 1 --query "ingestionJobSummaries[0].ingestionJobId" --output text)
+   aws bedrock-agent get-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+     --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics,failureReasons]'
+   ```
+
+2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `RagIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. [VERIFY: the field that holds the per-document reason has not been read on a deployed log group.]
+3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
+4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
 ### An ImportSource run times out
 
-An ImportSource run hit its 12-hour timeout. No email went out, because a machine cannot catch its own timeout. Its source lock stays until its expiry plus 960 s.
+An ImportSource run hit its 12-hour timeout. No email went out, because a machine cannot catch its own timeout. Its source lock stays until its expiry plus 960 s. This alarm counts over a period of 6 hours.
 
 1. Read the last child executions in the run history.
-2. Do not redrive: redrive is denied by the managed policy `SyncNoRedrive`.
+2. Do not redrive. The managed policy `SyncNoRedrive` denies redrive for the roles that carry it, which the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) attaches.
 
-The next schedule recovers the lock only after the expiry, which is 45,000 s from the run's start, plus the 960 s drain. Each project or space then resumes from its state file. [When the next import can run](system/failure-modes.md#when-the-next-import-can-run) gives the timing.
+The next schedule recovers the lock only after the expiry, which is 45,000 s from the run's start, plus the 960 s drain. Each project or space then resumes from its state file. [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives the timing.
 
 ### An ImportSource run is stopped
 
-Someone stopped an ImportSource run. Its source lock and the old last complete sync stay.
+Someone stopped an ImportSource run. Its source lock and the old last complete sync stay. This alarm counts over a period of 6 hours.
 
 1. Confirm that the stop was intended.
 2. Stop any child execution that still runs, as step 4 of [Stop the sync](operations.md#stop-the-sync) describes.
@@ -269,14 +285,14 @@ EventBridge Scheduler could not start ImportSource for a source, and the event i
 
 ### An IndexSource run times out
 
-An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its source lock stays until the next schedule reads Bedrock.
+An IndexSource run hit its 24-hour timeout. Its ingestion job can still be running, and its source lock stays until the next schedule reads Bedrock. This alarm counts over a period of 6 hours.
 
 1. Read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 2. Do not redrive: redrive is denied.
 
 ### An IndexSource run is stopped
 
-Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running.
+Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running. This alarm counts over a period of 6 hours.
 
 1. Stop the ingestion job, or leave it: the next schedule skips the source while a job of that source is active.
 
@@ -321,12 +337,12 @@ flowchart TD
 A failed run sends 1 email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
 
 - An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
-- An index run that fails ends in `IndexFailed`, with the subject "RAG sync: index failed" and the state `Notify`.
+- An index run that fails ends in the state `Failed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `Notify`.
 
 In 2 rare cases a failed sync sends no email, and the owner accepted this risk:
 
 - The `NotifyFailure` SNS publish itself fails after its retries.
-- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/architecture.md#limits-and-trade-offs) describes.
+- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/sync-design.md#limits-and-trade-offs) describes.
 
 The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 
@@ -334,7 +350,7 @@ The source freshness alarm still fires after about 22 hours. No failed-execution
 
 | `error` | Meaning | Source lock | First action |
 |---|---|---|---|
-| `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). `GitLabImportStaleProjectAlarm` fires with it. | Released at once | Read `RAG_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see the [deployer guide](deployer-guide.md)), then start ImportSource. |
+| `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `RAG_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
 | `StateCorruptError` | 1 state file does not parse, has an unknown shape, or names another scope. A child that hits it returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-1-scope), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The child returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
 | `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or an answer that was lost). The child returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
@@ -343,7 +359,7 @@ The source freshness alarm still fires after about 22 hours. No failed-execution
 | `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
 | `InvalidImportResult` | A child or the cleanup returned a result of an unknown shape. | Released (after the drain when a child returned it) | Report it to the Developer with the execution history. |
-| A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. `GitLabImportErrorsAlarm` fires for an importer error. | Released after the drain | Read the importer log, and see [An importer call runs long](#an-importer-call-runs-long). The next run resumes from the state files. |
+| A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. The errors alarm of that importer (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) fires for an importer error. | Released after the drain | Read the importer log, and see [An importer call runs long](#an-importer-call-runs-long). The next run resumes from the state files. |
 | An error from `AcquireImport` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
 | `error` ends with `(MarkDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
@@ -393,13 +409,13 @@ Scroll horizontally or open the image to read the diagram.
 |---|---|
 | The test that fails when a pinned alarm has no row in the table | `tests/architecture/alarm-names.architecture.test.ts` |
 | Freshness alarm settings | `treatMissingData: BREACHING` in `infra/constructs/index-machine.ts`; `FRESHNESS_ALARM_WINDOW_HOURS` and `HEALTHY_RUN_HOURS` in `infra/constructs/sync-timing.ts`; `indexWarnAfterHours` in `contracts/query-settings.ts`; the OK action is set by `opsAlarm` |
-| Importer stop point and batch size | `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; D-266 |
+| Importer stop point and batch size | `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; [D-266](decision-log.md#d-266) |
 | Metadata size limits | `AGENTS.md`, "Cannot change in place"; `ingestion/core/metadata-size-budget.test.ts` tests the margin |
-| The single sync email | [ADR-0022](adr/0022-queue-driven-ingestion-after-each-source-import.md) |
+| The single sync email | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
 | The accepted risk of a failed sync with no email | [D-287](decision-log.md#d-287) |
-| API modes `none` and `secret-header` | [ADR-0020](adr/0020-api-protection-none-or-secret-header.md) |
+| API modes `none` and `secret-header` | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 | The feedback email | [D-270](decision-log.md#d-270) |
-| A list change needs a redeploy | D-121 |
+| A list change needs a redeploy | [D-121](decision-log.md#d-121) |
 | What each failure returns, and the probes | [Failure modes](system/failure-modes.md) |
 | The procedures this page links to | [Operations](operations.md) |
 

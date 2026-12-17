@@ -14,7 +14,7 @@
 // - `coldStartDefault`: the value at cold start when the variable is absent or empty;
 // - `omitDefault`: the env leaves the variable out when the value equals `default`;
 // - `readBy`: the code that consumes the value.
-// Adding a setting: add a row here, then use its value (infra/AGENTS.md, "New env variable").
+// Adding a setting: add a row here, then use its value (infra/AGENTS.md, "Links between stacks", "New query Lambda setting").
 
 interface Codec<T> {
   // `raw` is set: undefined, null and '' are "unset" and never reach `parse`.

@@ -2,7 +2,7 @@
 
 This page describes each source, its token and its settings. The steps that set them in production are in the [deployer guide](deployer-guide.md).
 
-We import 2 kinds of source: GitLab repositories, as Markdown files, and Confluence spaces, as pages. There is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and 1 Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change.
+We import 2 kinds of source: GitLab repositories, as Markdown files, and Confluence spaces, as pages. There is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and 1 Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change. The deployer's steps for an addition are in [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space).
 
 We index only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed. Every source is closed by default: an unset list means that the source does not run.
 
@@ -28,7 +28,7 @@ The review lists every unconfigured field at once. The structure check looks onl
 
 ## How the sync flows
 
-Each source has its own importer, which writes changed pages and their metadata files to the corpus bucket under its own prefix. A second machine then indexes what the importer wrote. The sync deletes a removed document and its metadata file from S3, but its old vectors can remain until a successful indexing job. For an urgent removal, use [Withdrawn content](operations.md#withdrawn-content). The [ingestion path, end to end](system/architecture.md#the-ingestion-path-end-to-end) holds the full flow.
+Each source has its own importer, which writes changed pages and their metadata files to the corpus bucket under its own prefix. A second machine then indexes what the importer wrote. The sync deletes a removed document and its metadata file from S3, but its old vectors can remain until a successful indexing job. For an urgent removal, use [Withdrawn content](operations.md#withdrawn-content). The [ingestion path, end to end](system/sync-design.md#the-ingestion-path-end-to-end) holds the full flow.
 
 Failed imports and failed index jobs send their emails, and the importers have their own alarms. The freshness alarm fires when a source goes too long without a new last complete sync. IndexSource sends no failure email when the job otherwise succeeds but the import was incomplete; the freshness alarm then reports it.
 
@@ -47,7 +47,7 @@ This section says which GitLab projects we import, which token reads them and wh
 
 ### Add repositories
 
-To import a repository, we put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`, and the deploy runs through GitLab CI. A dev account sets the same context keys when it deploys from a laptop, as [Update the dev account](deploy-dev-from-a-laptop.md) describes.
+To import a repository, we put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`, and [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space) gives the steps, including the token check.
 
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also turns the sample-corpus seed off.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
@@ -81,7 +81,7 @@ This section says which Confluence spaces we import and which token reads them.
 
 ### Add or remove spaces
 
-To import a space, we put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`, and the deploy runs through GitLab CI. A dev account sets the same context keys when it deploys from a laptop.
+To import a space, we put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`, and [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space) gives the steps. When Confluence is the first space, the token goes into its secret before the deploy.
 
 - `confluenceSpaces` holds space keys, the short key in a space URL such as `ENG`, not the space names. Empty means Confluence import is off. It does not change the sample-corpus seed.
 - To remove a space, take it out of the list and deploy. The next sync deletes its pages from S3. As for GitLab, removing the last space of the source is not supported.
@@ -105,7 +105,7 @@ Tokens go only into Secrets Manager. CDK creates both secrets with a random plac
 
 ## Settings and access
 
-A deploy also reads settings that are not tokens, such as the answer model, the Daily question cap and the access mode. The [configuration reference](deploy/configuration-reference.md) lists every one, with its range and default, and the Backstage settings. The API runs in access mode `none` by default, with no authentication; [ADR-0020](adr/0020-api-protection-none-or-secret-header.md) gives the risk and the other mode, `secret-header`.
+A deploy also reads settings that are not tokens, such as the answer model, the Daily question cap and the access mode. The [configuration reference](deploy/configuration-reference.md) lists every one, with its range and default, and the Backstage settings. The API runs in access mode `none` by default, with no authentication; [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) gives the risk and the other mode, `secret-header`.
 
 ## Related pages
 

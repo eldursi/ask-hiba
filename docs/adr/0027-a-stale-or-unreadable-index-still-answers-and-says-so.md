@@ -2,7 +2,7 @@
 
 - **Status:** accepted
 - **Date:** 2026-12-15
-- **Decision:** The index status read never stops an answer: every answer and refusal carries the age of the index, and a failed status read reports an unknown age.
+- **Decision:** A stale or unreadable index still answers, and every answer reports the age of the index.
 - **Decided by:** owner
 
 ## Context
@@ -15,13 +15,13 @@ The cost is an outage of the whole service for a problem that the reader can jud
 
 ## Decision
 
-The status read never blocks an answer. A DynamoDB error or unprocessed source keys report an unknown index age and keep the raw failure in the audit record as `indexReadError`. A stale, unknown or unreadable Last complete sync does not refuse.
+The status read never blocks an answer. A DynamoDB error or unprocessed source keys report an unknown index age, and the audit record keeps the raw failure. A stale, unknown or unreadable Last complete sync does not refuse.
 
-Every answer and refusal carries an `index` field with 3 values:
+Every answer and refusal carries 3 facts about the index:
 
-- `updatedAt` is the oldest Last complete sync capture time across the sources, or `null` when any source has no readable record or the status read fails.
-- `stale` is true when `updatedAt` is `null` or older than `indexWarnAfterHours` (default 48).
-- `partial` is true when a source recorded items it could not update. A failed status read reports `partial: false`.
+- The update time is the oldest Last complete sync capture time across the sources. It is unknown when any source has no readable record or the status read fails.
+- The index counts as stale when the update time is unknown or older than the warning age, which is 48 hours by default.
+- The index counts as partial when a source recorded items it could not update. A failed status read reports it as not partial.
 
 The chat shows the index age to the reader. The raw read failure never reaches the response.
 
@@ -29,7 +29,7 @@ We considered refusing every answer while the index is stale or unreadable. We d
 
 ## Consequences
 
-- A reader can get an answer from an old index. The `index` field and the chat tell them how old it is.
+- A reader can get an answer from an old index. The response and the chat tell them how old it is.
 - A failed status read looks like a stale index to the reader, and only the audit record shows the failure.
 - Withdrawn text can stay citable until the next complete sync, so the withdrawal procedure starts a sync by hand.
 - We revisit this decision if the owner needs answers to stop when the index is too old.
@@ -38,7 +38,7 @@ We considered refusing every answer while the index is stale or unreadable. We d
 
 | What | Where |
 | --- | --- |
-| Freshness field on every answer and refusal | `index: { updatedAt, stale, partial }`; `contracts/query-response.contract.json` (`indexFields`) |
+| Freshness field on every answer and refusal; update time, stale and partial | `index: { updatedAt, stale, partial }`; `updatedAt` is `null` when unknown; `contracts/query-response.contract.json` (`indexFields`) |
 | Warning age | `indexWarnAfterHours`, default 48 |
 | Status read that never blocks | `FreshnessCheck.readIndex`, `src/implementations/dynamo/dynamo-freshness-check.ts` |
 | Raw failure in the audit record | `indexReadError` |

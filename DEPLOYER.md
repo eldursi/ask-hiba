@@ -53,6 +53,8 @@ The API has no authentication in its default mode, `none`, so anyone who learns 
 
 ## When you need them
 
+- [Add a project or a space][deploy-add]: the steps for a source after the first deploy.
+- [Change the chat model][deploy-model]: the steps to move the answer model to another model.
 - [When a deploy step fails][fails]: the cleanup after a failed first deploy, and each failure symptom with its fix.
 - [Company evaluation set][evaluation]: the Evaluation set for the company pages and its first runs, after the first sync.
 
@@ -72,6 +74,8 @@ The reference pages behind the phases are the [configuration reference][config],
 [prepare]: docs/deploy/prepare.md
 [deploy]: docs/deploy/deploy.md
 [hand-over]: docs/deploy/hand-over.md
+[deploy-add]: docs/deploy/deploy.md#add-a-project-or-a-space
+[deploy-model]: docs/deploy/deploy.md#change-the-chat-model
 [fails]: docs/deploy/when-a-step-fails.md
 [evaluation]: docs/deploy/company-evaluation-set.md
 [config]: docs/deploy/configuration-reference.md

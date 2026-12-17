@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-This page takes you from the first message to the Owner to a filled and valid `deployment/production.json`. Nothing on this page changes the AWS account, and each step that you carry out ends with a check that tells you it worked. Do the steps in order. When a step gives a result this page does not describe, stop and report, as the [deployer guide](../deployer-guide.md) says.
+This page takes you from the first message to the Owner to a filled and valid `deployment/production.json`. Nothing on this page changes the AWS account, and each step that you carry out gives a result you can check. Do the steps in order. When a step gives a result this page does not describe, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
 The steps are:
 
@@ -12,6 +12,15 @@ The steps are:
 6. Check the file on your machine.
 
 Then go to [2. Deploy](deploy.md).
+
+## What you need on your machine
+
+| Tool | Used for |
+|---|---|
+| A clone of this repository | The deployment file, the scripts and the evaluation commands |
+| Node.js 24 and pnpm | The structure check, the quick check and the 3 evaluation commands |
+| AWS CLI v2 | The `aws` commands of this guide, when you hold a signed-in session; otherwise the person with AWS admin rights runs them |
+| `curl` | The calls to the API and to the Atlassian site |
 
 ## What we deploy
 
@@ -40,7 +49,7 @@ The production job deploys with `--context env=prod`, which turns on 2 protectio
 - Termination protection on both stacks, so an accidental `cdk destroy` fails.
 - `RETAIN` on every data store: the corpus bucket, SystemStateTable, the S3 Vectors bucket and index, the Knowledge Base, and the feedback and conversation tables. A stack replacement then keeps the data. `RETAIN` is not a backup. The 2 secrets that hold the source tokens also have `RETAIN`.
 
-The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) gives the risk of `none` and how the other mode, `secret-header`, works.
+The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) gives the risk of `none` and how the other mode, `secret-header`, works.
 
 ### Where the AWS commands run
 
@@ -85,7 +94,7 @@ These checks confirm that the account can take the deploy. Do each one and write
    aws sts get-caller-identity --query Account --output text
    ```
 
-   It worked when it prints the account id from Owner answer 7.
+   It prints the account id from Owner answer 7.
 
 2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
    1. Submit the Anthropic use case form once, unless the organization already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
@@ -100,7 +109,7 @@ These checks confirm that the account can take the deploy. Do each one and write
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   It worked when each command prints `AUTHORIZED AVAILABLE AVAILABLE` [VERIFY: the agreement status of Titan Text Embeddings V2 is not measured; report the 3 values it prints]. If the Haiku line does not after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE` [VERIFY: the agreement status of Titan Text Embeddings V2 is not measured; report the 3 values it prints]. If the Haiku line does not after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 
@@ -113,7 +122,7 @@ These checks confirm that the account can take the deploy. Do each one and write
      --query "[type,status]" --output text
    ```
 
-   It worked when it prints `SYSTEM_DEFINED ACTIVE`. Do not create a profile by hand. If the company already made a tagged application inference profile for this model, you can pass its ARN as `modelArn` instead, and CDK then uses it unchanged.
+   It prints `SYSTEM_DEFINED ACTIVE`. Do not create a profile by hand. If the company already made a tagged application inference profile for this model, you can pass its ARN as `modelArn` instead, and CDK then uses it unchanged.
 
 4. Confirm the CDK bootstrap. Bootstrap is the one-time setup per account and Region that CDK needs. It needs AWS admin rights, so the person who has them runs it.
 
@@ -122,8 +131,8 @@ These checks confirm that the account can take the deploy. Do each one and write
      --query "Stacks[0].[StackStatus,Parameters[?ParameterKey=='Qualifier'].ParameterValue | [0]]" --output text
    ```
 
-   It worked when it prints `CREATE_COMPLETE hnb659fds` or `UPDATE_COMPLETE hnb659fds`.
-   - If the stack does not exist (`Stack with id CDKToolkit does not exist`), the person with AWS admin rights runs these 3 commands in a clone of this repository: `corepack enable`, then `pnpm install --frozen-lockfile`, then `pnpm exec cdk bootstrap aws://<ACCOUNT_ID>/eu-west-1`.
+   It prints `CREATE_COMPLETE hnb659fds` or `UPDATE_COMPLETE hnb659fds`.
+   - If the stack does not exist (`Stack with id CDKToolkit does not exist`), the person with AWS admin rights bootstraps the account. This needs a clone of this repository on a machine with Node.js 24 and pnpm: the `node` and `pnpm` lines of `./scripts/toolchain-check.sh` must show `PASS`. Corepack is the Node.js tool that installs the pinned pnpm version. The person runs these 3 commands in the clone: `corepack enable`, then `pnpm install --frozen-lockfile`, then `pnpm exec cdk bootstrap aws://<ACCOUNT_ID>/eu-west-1`.
    - If it prints another qualifier, stop and report. Using it needs a `cdk.json` change.
 
 5. Find the account type and the Cost Anomaly monitor. An account can hold only 1 Cost Anomaly monitor for AWS services. In a member or standalone account where one exists already, the stack must use it, or the deploy fails. First find the account type:
@@ -158,7 +167,7 @@ These checks confirm that the account can take the deploy. Do each one and write
      --query "AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]" --output text
    ```
 
-   It worked when the second number is at least the sum above, which is 122 with the defaults. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
+   The second number must be at least the sum above, which is 122 with the defaults. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
 
 ## Prepare the sources and their tokens
 
@@ -176,7 +185,7 @@ This step settles what each source imports and makes sure its token exists. Prod
    - GitLab: the token that [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes, with its role and scope.
    - Confluence: the token that [The Confluence token](../sources-and-tokens.md#the-confluence-token) describes, with its scopes. Also note the service account's email.
 
-It worked when the person who creates the tokens confirms that the token of each configured source exists and has the role and scopes of those sections. No check before the deploy proves that a host, path, space key or token is real. Only the first sync proves it, in [3. Hand over](hand-over.md).
+The person who creates the tokens confirms that the token of each configured source exists and has the role and scopes of those sections. No check before the deploy proves that a host, path, space key or token is real. Only the first sync proves it, in [3. Hand over](hand-over.md).
 
 ## Fill the deployment file
 
@@ -257,9 +266,9 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints 1 `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line passes only after the install.
+The toolchain check prints 1 `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node`, `pnpm` and (after the install) `cdk` lines to pass. A `FAIL` on `python`, the docs packages or `aws` does not block this step, and the check then exits with a non-zero code: read only the lines of the tools named here. The `aws` fix text suggests `brew install awscli`, which fits macOS only; on Linux or CloudShell, AWS CLI v2 is already there or comes from the AWS installer.
 
-It worked when the last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source; the review in the next phase applies the full rules.
+The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source; the review in the next phase applies the full rules.
 
 Next: [2. Deploy](deploy.md).
 

@@ -5,7 +5,7 @@ Rules: see the root AGENTS.md.
 ## What lives here
 - `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR, with the exception that root `AGENTS.md` rule 9 names.
 - `*.test.ts` - repo guards: CDK synth checks, deploy scripts, docs that must match the code, toolchain, contracts.
-- Unit tests do not live here: they sit next to their code, as `<file>.test.ts`, in `../src/`, `../contracts/`, `../infra/` and `../ingestion/` (`../vitest.config.ts` includes them all).
+- Unit tests do not live here: they sit next to their code, as `<file>.test.ts`, in `../src/`, `../contracts/`, `../infra/`, `../ingestion/` and `../eval/` (`../vitest.config.ts` includes them all).
   What stays here: tests of a whole stack or of several areas, repo and doc guards, deploy-script and `scripts/` tests, and `support/`.
   The opt-in live suites are in `../ingestion/tests/live/`; the frontend tests are in `../frontend/packages/*/test/`.
 
@@ -20,8 +20,10 @@ Rules: see the root AGENTS.md.
 - `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
 - `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the deployer owns.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
-- `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (decision log,
-  ADRs, plans) are excluded by path. A new doc check reads `LIVE_DOCS`.
+- `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (the decision log
+  and the ADRs) are excluded by path. A new doc check reads `LIVE_DOCS`.
+- `fake-answer-path.ts` - the test-only wiring of the query answer path from the fakes in `src/implementations/fake/` (`src/AGENTS.md`).
+- `query-test-values.ts` - values that the module tests share for the facts the Lambda edge always sets, such as `TEST_DEADLINE_MS`.
 - `spawn-timeout.ts` - `useSpawnTimeout()`, the 1 home for the timeout of tests that spawn a real process.
 - `asl-simulator.ts` - `simulate` runs a synthesized Step Functions definition with mocked Task results;
   `definitions` reads it from a template. Its own tests: `asl-simulator.test.ts`. An unsupported ASL field

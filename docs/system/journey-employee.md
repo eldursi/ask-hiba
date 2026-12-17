@@ -62,6 +62,4 @@ If a page you expect is missing, ask the owner whether its project or space is c
 - [Docs home](../index.md): the reading path for each role.
 - [Chat messages and when they show](chat-messages.md): every reply, warning and error the chat shows.
 - [Publish, change or remove a page](journey-content-owner.md): when source changes reach the index.
-- [Code tour](code-tour.md): 1 question followed through the code.
 - [Architecture reference](architecture.md): request processing, limits, and source code.
-- [Failure modes](failure-modes.md): failure conditions and the controls that detect them.

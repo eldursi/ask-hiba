@@ -118,5 +118,8 @@ describe('ImportSource with 960 projects at concurrency 5 (Distributed Map)', ()
     expect(new Set(items)).toEqual(new Set(projects));
     expect(r.end.state).toBe('RequestSent');
     expect(r.calls.filter((c) => c.state === 'SendIndexRequest')).toHaveLength(1);
+    // The Map output drops the list: the results already name each item, so the state data holds the names once.
+    expect(r.output).not.toHaveProperty('projectsOrSpaces');
+    expect(r.output).toHaveProperty('results');
   });
 });

@@ -34,7 +34,7 @@ Because the sync has no webhook, the wait between a save and an answer depends o
 
 The first import of all company projects takes longer still. We have not measured its duration, and indexing adds more time.
 
-The [ingestion path](architecture.md#the-ingestion-path-end-to-end) shows the schedule.
+The [ingestion path](sync-design.md#the-ingestion-path-end-to-end) shows the schedule.
 
 ## Changed, deleted and deprecated pages
 
@@ -50,7 +50,7 @@ This section says what each kind of page change does to the answers.
 This section says what stays in the answers when a sync fails, and who is told. A sync can fail for one page, for one project or space, or for the whole indexing job. The cases differ in what stays in the index and in how the Owner is told.
 
 - A page cannot be read temporarily: the old copy stays. The import is incomplete and the last complete sync does not advance.
-- A page is held back: the page has invalid UTF-8, metadata over the cap, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The index reports a partial update, and the Owner receives an alarm. [Failures and held-back documents](architecture.md#failures-and-held-back-documents) says when the importer reads the page again.
+- A page is held back: the page has invalid UTF-8, front matter that makes a malformed metadata file, metadata over the cap, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The index reports a partial update, and the Owner receives an alarm. [Failures and held-back documents](sync-design.md#failures-and-held-back-documents) says when the importer reads the page again.
 - A project or space cannot be listed: its old content remains, and answers can still use it. The index reports a partial update and the Owner receives an alarm. If every project or space is unreadable, the import fails and the Owner receives an email.
 - The indexing job fails: the last complete sync does not advance. The Owner receives a failure alert.
 - Another run owns the source: that source is skipped and waits for a later sync. The other source is not affected.
@@ -76,7 +76,6 @@ If the removal cannot wait, the Owner deletes the stored copy in S3. The Owner t
 
 - [Ask a question](journey-employee.md): what an employee sees when a change reaches the index.
 - [Sources and tokens](../sources-and-tokens.md): source setup.
-- [System architecture](architecture.md#the-ingestion-path-end-to-end): the sync path and code entry points.
 - [Urgent removal procedure](../operations.md#withdrawn-content): the complete removal procedure.
 
 All pages: [docs home](../index.md).

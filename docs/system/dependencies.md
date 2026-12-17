@@ -6,7 +6,7 @@ Before we change a package, we check the lock files. A new dependency follows th
 
 ## The languages
 
-We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts and the 2 Backstage plugins in TypeScript, and every Node Lambda runs Node.js 24. Python builds only the docs site. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13` in the synthesized template `[VERIFY]`).
+We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts and the 2 Backstage plugins in TypeScript, and every Node Lambda runs Node.js 24. Python builds only the docs site. None of our own Lambdas runs Python; the CDK `BucketDeployment` helper Lambda does, on the runtime CDK sets (`python3.13`, which the installed `aws-cdk-lib` sets). The helper exists only in `RagDocsStack`.
 
 | Language | Where | Runtime |
 |---|---|---|
@@ -125,7 +125,7 @@ The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScri
 
 | Package | Pin | Why we use it |
 |---|---|---|
-| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it with `python3 -m pip install -r requirements-docs.txt` in the `documentation` job |
+| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements-docs.txt` in the `documentation` job |
 
 ## Code we store in the repository
 
@@ -134,7 +134,7 @@ We store 2 third-party assets in the repository, because the docs must render of
 | Asset | Version | Detail |
 |---|---|---|
 | `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
-| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter, Newsreader and IBM Plex Mono, latin subsets | Made by `scripts/vendor-fonts.mjs` from Google Fonts at build time |
+| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter, Newsreader and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by `scripts/vendor-fonts.mjs`, run by hand to refresh |
 
 ## Risks
 

@@ -35,7 +35,7 @@ You can also run the collection against production, but only when the API runs i
 
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Leave `sharedSecret` empty. Do not commit the copy.
 2. From the `bruno/rag-system` folder, run `bru run --env prod`.
-3. The run worked when "Query - out of corpus", "Query - empty text", "Feedback - thumbs up" and "Query - prompt attack blocked" pass. The run spends 4 questions of the daily question cap, and "Feedback - thumbs down" also sends 1 email to the production alarm inbox.
+3. "Query - out of corpus", "Query - empty text", "Feedback - thumbs up" and "Query - prompt attack blocked" pass. The run spends 4 questions of the daily question cap, and "Feedback - thumbs down" also sends 1 email to the production alarm inbox.
 4. In production, "Query - wrong shared secret" is skipped. "Query - grounded question" and "Query - identifier" ask about the dev sample pages, so they can fail on company pages.
 
 ## The shared secret header
@@ -53,7 +53,7 @@ In mode `secret-header`, set `sharedSecret` to the secret value in the Bruno app
 |---|---|
 | The setting that picks the mode | context `apiProtection` |
 | The header the collection sends | `x-rag-shared-secret: {{sharedSecret}}` |
-| The decision on both modes | [ADR-0020](adr/0020-api-protection-none-or-secret-header.md) |
+| The decision on both modes | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 
 ## What each request proves
 

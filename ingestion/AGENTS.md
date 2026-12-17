@@ -68,7 +68,9 @@ A third source needs all of these, in 1 change:
    in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`).
    The cleanup construct reads the prefix and the allowlist file from the lists in step 2. 1 place outside `SYNC_SOURCES` still names the sources: the source folders that `../infra/constructs/index-machine.ts`
    leaves out of the index Lambda assets. The cleanup knows no cursor shape.
-6. Extended tests: `../tests/architecture/sync-alarms`, `sync-cadence`, `sync-machines` and `alarm-names`
+6. Deployment settings: the context keys for its list and base URL (like `gitlabProjects`, `gitlabBaseUrl`) in the key table of `../infra/deployment-config.ts`; its entry in the `freshnessSources` list in `../infra/ingestion-stack.ts`, which feeds `FRESHNESS_REQUIRED_SOURCES`; its token secret and its `settings` entry (from `sourceImportSettings`) in the same file; and, if dev sync tests must cover it, the `SourceMock` in `../infra/constructs/source-mock-construct.ts`.
+7. Documentation: `../docs/sources-and-tokens.md` and `../docs/deploy/configuration-reference.md`.
+8. Extended tests: `../tests/architecture/sync-alarms`, `sync-cadence`, `sync-machines` and `alarm-names`
    (+5 alarms per source: `<Source>ImportErrorsAlarm`, `DurationAlarm`, `HeldBackAlarm`, `StaleProjectAlarm` and
    `IndexSourceSourceFreshnessAlarm<source>`), `../infra/constructs/index-machine.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
    and a source-isolation case in `source-isolation.test.ts`.
@@ -81,7 +83,7 @@ A third source needs all of these, in 1 change:
   `source-isolation.test.ts` (the layout rules) sits in this folder. `tests/` holds the doubles (`support/`) and the opt-in live suites (`live/`).
   Test files are not production code: the layering and environment rules read production files only.
 - Test doubles live in `tests/support/`: `fake-s3.ts` (S3 with ETags, throws the real SDK error classes), `aws-world.ts`, `fake-control.ts`
-  (DynamoDB, Step Functions, Bedrock), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `source-listings.ts` (whole listings for client tests only),
+  (DynamoDB, Step Functions, Bedrock), `fake-dynamo.ts` (the control table, which answers the strongly consistent reads of the import path), `fake-http.ts`, `gitlab-api.ts`, `confluence-api.ts`, `source-listings.ts` (whole listings for client tests only),
   `adapter-run.ts`, `calls.ts`, `docs.ts`.
   A test module never imports another test module.
 - The state and the planner: `core/state.test.ts`, `core/plan.test.ts` (the rules by number), `aws/state-store.test.ts`, `aws/corpus-store.test.ts`.
