@@ -100,8 +100,14 @@ td{color:var(--ink2)}
 .chip[aria-pressed=true]{border-color:var(--blue);background:var(--blue-t);color:var(--blue)}
 .chip .k{font-size:12px;font-weight:800;margin-left:5px;opacity:.8}
 .hiba-player{margin:0}
-/* Sticky panels sit under the 2-row header (2.4rem, plus the view tabs). */
-.hiba-player .hp-side .steppanel{top:5.6rem}
+/* Sync and Ops and alarms: the step panel sits between the controls and the diagram, so the diagram gets the full width. */
+:is(#sPlayer,#oPlayer) .hp-main{display:contents}
+/* 2 columns and a minimum height that holds most steps, so the diagram under it does not move as you step. */
+:is(#sPlayer,#oPlayer) .steppanel{order:1;columns:2;column-gap:24px;min-height:15rem}
+:is(#sPlayer,#oPlayer) .steppanel>*{break-inside:avoid}
+:is(#sPlayer,#oPlayer) .steppanel>.lbl{break-after:avoid}
+:is(#sPlayer,#oPlayer) .steppanel>:first-child{margin-top:0}
+:is(#sPlayer,#oPlayer) .diagram{order:2}
 
 /* chat mockup */
 .chatwrap{display:grid;grid-template-columns:400px minmax(0,1fr);gap:16px;align-items:start}
@@ -425,8 +431,8 @@ function finish(sc){if(pending){pending.remove();pending=null}renderAnswer(sc.re
 sendBtn.onclick=()=>{if(pending){qp.stop();pending.remove();pending=null;sendBtn.textContent='Ask';renderAnswer({kind:'err',title:'Request stopped',text:'Request cancelled.'});return}send()};
 qInput.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
 ncBtn.onclick=()=>{qp.stop();thread.innerHTML=emptyHtml;setHistory(false);pending=null;sendBtn.textContent='Ask';qInput.focus()};
-const sp=HibaPlayers.mount(document.getElementById('sPlayer'),'sync',{layout:'side'});
-const op=HibaPlayers.mount(document.getElementById('oPlayer'),'ops',{layout:'side'});
+const sp=HibaPlayers.mount(document.getElementById('sPlayer'),'sync');
+const op=HibaPlayers.mount(document.getElementById('oPlayer'),'ops');
 const viewOf=new Map([[qp,'question'],[sp,'sync'],[op,'ops']]);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const p=[qp,sp,op].find(p=>document.getElementById('v-'+viewOf.get(p)).classList.contains('on'));if(!p)return;if(e.key==='ArrowRight'){p.stop();p.go(p.step+1)}if(e.key==='ArrowLeft'){p.stop();p.go(p.step-1)}});
 </script>
