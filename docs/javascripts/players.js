@@ -19,9 +19,12 @@ function buildSvg(def,uid){
   svg.innerHTML=`<defs>${['line','active','done'].map(k=>`<marker id="ar-${uid}-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(${k==='line'?'--edge':k==='active'?'--active':'--blue'})"/></marker>`).join('')}</defs>`;
   (def.groups||[]).forEach(g=>{const e=document.createElementNS(ns,'g');e.setAttribute('class','grp');
     e.innerHTML=`<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="14" style="stroke:var(${COLORS[g.c]})"/><text x="${g.x+12}" y="${g.y+18}" style="fill:var(${COLORS[g.c]})">${esc(g.t.toUpperCase())}</text>`;svg.appendChild(e)});
-  const N={};def.nodes.forEach(n=>N[n.id]=n);
+  const N={},labels=[];def.nodes.forEach(n=>N[n.id]=n);
   def.edges.forEach(ed=>{const a=N[ed.f],b=N[ed.t];const e=document.createElementNS(ns,'g');e.setAttribute('class','edge');e.dataset.id=ed.f+'>'+ed.t;
-    const p=route(a,b,ed);e.innerHTML=`<path d="${p.d}" marker-end="url(#ar-${uid}-line)"/>`+(ed.l?`<text x="${p.lx}" y="${p.ly}" text-anchor="${ed.ta||'middle'}">${esc(ed.l)}</text>`:'');svg.appendChild(e)});
+    const p=route(a,b,ed);e.innerHTML=`<path d="${p.d}" marker-end="url(#ar-${uid}-line)"/>`;svg.appendChild(e);
+    if(ed.l)labels.push([e.dataset.id,`<text x="${p.lx}" y="${p.ly}" text-anchor="${ed.ta||'middle'}">${esc(ed.l)}</text>`])});
+  /* Labels go after every arrow, so no later arrow crosses a label; each sits in its own .edge group with the same id, so it dims and lights with its arrow. */
+  labels.forEach(([id,t])=>{const e=document.createElementNS(ns,'g');e.setAttribute('class','edge');e.dataset.id=id;e.innerHTML=t;svg.appendChild(e)});
   def.nodes.forEach(n=>{const e=document.createElementNS(ns,'g');e.setAttribute('class','node');e.dataset.id=n.id;
     const col=`var(${COLORS[n.c]||'--blue'})`;
     e.innerHTML=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}"/><rect class="band" x="${n.x}" y="${n.y+6}" width="6" height="${n.h-12}" rx="3" style="fill:${col}"/>`+
@@ -66,7 +69,7 @@ function makePlayer(cfg){
     svg.querySelectorAll('.node').forEach(n=>{const id=n.dataset.id;n.classList.remove('active','done','dim','stop');
       if(i<0){if(!used.has(id))n.classList.add('dim');return}
       if(cur&&(cur.n||[]).includes(id))n.classList.add(cur.stop&&cur.stopNode===id?'stop':'active');else if(doneN.has(id))n.classList.add('done');else n.classList.add('dim')});
-    svg.querySelectorAll('.edge').forEach(e=>{const id=e.dataset.id;e.classList.remove('active','done','dim');const p=e.querySelector('path');
+    svg.querySelectorAll('.edge').forEach(e=>{const id=e.dataset.id;e.classList.remove('active','done','dim');const p=e.querySelector('path')||{setAttribute(){}};
       if(i<0){if(!usedE.has(id))e.classList.add('dim');p.setAttribute('marker-end',`url(#ar-${uid}-line)`);return}
       if(cur&&(cur.e||[]).includes(id)){e.classList.add('active');p.setAttribute('marker-end',`url(#ar-${uid}-active)`)}
       else if(doneE.has(id)){e.classList.add('done');p.setAttribute('marker-end',`url(#ar-${uid}-done)`)}
@@ -93,7 +96,7 @@ const QDEF={id:'q',w:1000,h:720,label:'Question path diagram',
  nodes:[
   {id:'ui',x:30,y:30,w:300,h:62,t:'Chat widget',s:'Backstage frontend plugin',c:'purple'},
   {id:'be',x:30,y:112,w:300,h:62,t:'Backstage backend plugin',s:'hashes the user id, limits questions per user',c:'purple'},
-  {id:'apigw',x:370,y:112,w:150,h:78,t:'Query API',s:'Amazon API Gateway',s2:'POST /query',c:'orange'},
+  {id:'apigw',x:360,y:112,w:150,h:78,t:'Query API',s:'Amazon API Gateway',s2:'POST /query',c:'orange'},
   {id:'entry',x:30,y:226,w:300,h:62,t:'Request handling',s:'origin check, time limit, reply and audit',c:'blue'},
   {id:'router',x:30,y:308,w:300,h:62,t:'Check limits, then answer',s:'index age, question limits, history',c:'blue'},
   {id:'gen',x:30,y:390,w:300,h:62,t:'Generation',s:'rewrite, retrieve, generate',c:'blue'},
