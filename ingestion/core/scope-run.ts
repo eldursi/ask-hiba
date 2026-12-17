@@ -6,8 +6,9 @@
 // - The state file's ETag chain fences the scope: every write is `If-Match` on the ETag of the previous
 //   write, `If-None-Match: *` for the first. A write that fails in any way (refused, or its answer lost)
 //   ends the call with `ScopeOwned`: this call no longer knows the ETag, so it may write nothing more.
-// - The lease is taken lazily, in the first state write. An unchanged scope costs 1 state read and
-//   0 writes. Every normal exit clears the lease in its last state write.
+// - The lease is taken only when the call has in-flight keys or work to fetch or remove. An unchanged
+//   scope costs 1 state read and 0 writes; a call with nothing to fetch that changes only the state
+//   writes it once, with no lease. Every normal exit clears the lease in its last state write.
 import {
   BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, PROJECT_STALE_LOG_TERM, type SyncSource,
 } from '../../contracts/runtime-constants.js';
@@ -214,10 +215,13 @@ async function releaseLease(deps: ScopeRunDeps, file: ScopeFile, state: ScopeSta
   return bytes;
 }
 
-/** End the call with `result`, writing `state` with the lease cleared. Takes the lease first when needed. */
+/**
+ * End the call with `result`, writing `state` with the lease cleared. A call that holds no lease has no in-flight
+ * keys, so it writes once: the ETag condition still refuses the write when another call wrote first.
+ */
 async function exit(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState, result: ScopeRunResult): Promise<Started> {
-  if (!file.leased) await takeLease(deps, file);
-  return { result, stateBytes: await releaseLease(deps, file, state) };
+  const stateBytes = file.leased ? await releaseLease(deps, file, state) : await write(deps, file, { ...state, lease: null });
+  return { result, stateBytes };
 }
 
 /** The listing failed after retries: keep everything, record `unreadable`, alarm ops. */

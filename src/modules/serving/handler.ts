@@ -67,10 +67,6 @@ export interface ErrorBody extends ResponseDiagnostics {
   readonly index?: IndexStatus;
 }
 
-// An answer always passes the freshness check, so `outcome.index` is set. If it were not, the index
-// age is unknown, and unknown reads as stale.
-const UNKNOWN_INDEX: IndexStatus = { updatedAt: null, stale: true, partial: false };
-
 // A request refused before the answer path, because its body is not a valid question.
 interface RejectedBody {
   readonly error: string;
@@ -166,6 +162,8 @@ function errorResponse(diagnostics: ResponseDiagnostics, error: AppError, index?
 function toResponse(served: RoutedQuery): QueryResponse {
   const { outcome } = served;
   const diagnostics = diagnosticsOf(served);
+  if (outcome.index === undefined) return errorResponse(diagnostics, outcome.result.error);
+  const { index } = outcome;
   return match(outcome.result, {
     ok: (answer): QueryResponse => ({
       status: 200,
@@ -175,11 +173,11 @@ function toResponse(served: RoutedQuery): QueryResponse {
         citations: answer.citations,
         refused: answer.refused,
         contextUsagePercent: contextUsagePercent(outcome),
-        index: outcome.index ?? UNKNOWN_INDEX,
+        index,
         ...(served.conversation ? { sessionId: served.conversation.token } : {}),
       },
     }),
-    err: (error) => errorResponse(diagnostics, error, outcome.index),
+    err: (error) => errorResponse(diagnostics, error, index),
   });
 }
 

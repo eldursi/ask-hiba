@@ -6,12 +6,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PutObjectCommand } from '@aws-sdk/client-s3';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
 import { contentSha } from './formats.js';
 import { serializeMetadata } from './metadata.js';
-import { BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, type SyncSource } from '../../contracts/runtime-constants.js';
+import { BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, SOURCE_PREFIXES, type SyncSource } from '../../contracts/runtime-constants.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
 import {
@@ -648,10 +648,14 @@ describe('no document text in any log line or error message (scope run level)', 
   });
 });
 
-describe('a third source needs an adapter only', () => {
+describe('a third source needs an adapter and its corpus prefix only', () => {
   it('an invented source runs a whole call through the unchanged scope run', async () => {
     const s3 = new FakeS3();
     const source = 'notes' as SyncSource;
+    // The prefix entry a new source adds to SOURCE_PREFIXES.
+    const prefixes = SOURCE_PREFIXES as Record<string, string>;
+    prefixes[source] = 'notes/';
+    onTestFinished(() => { delete prefixes[source]; });
     const target = { spaceId: 'n-1' };
     const adapter = new FakeAdapter(
       () => ({ done: { kind: 'inventory', target, refs: [{ key: '7.html', pageId: '7', title: 'T', v: '1:0:abcd' }], removals: [] } }),

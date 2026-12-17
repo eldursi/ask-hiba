@@ -98,6 +98,9 @@ const run = (c: Call): Promise<ScopeRunResult> => runScope(c.deps, { scope: SCOP
 /** The log lines of a call, without the closing line every call writes. */
 const logged = (c: Call): string[] => c.info.filter((l) => !l.startsWith(SCOPE_DONE_LOG_TERM));
 const lease = (invocation: string, expiresAt: string) => ({ invocation, expiresAt });
+const etagOf = (s: ScopeState): string => md5Etag(new TextEncoder().encode(serializeState(s)));
+/** A finished listing with 1 document to fetch: the call takes the lease before it writes the batch. */
+const withWork: ListOutcome = { done: { kind: 'delta', target: TARGET, refs: [ref('b.md')], removals: [] } };
 
 describe('the fast path: an unchanged scope costs 1 state read and 0 writes', () => {
   it('GitLab form: the head equals the cursor, nothing pending: complete, 0 writes', async () => {
@@ -125,12 +128,13 @@ describe('the fast path: an unchanged scope costs 1 state read and 0 writes', ()
     expect(s3.puts).toEqual([]);
   });
 
-  it('a finished listing that changes only the state (cursor, unreadable) writes the lease, then clears it', async () => {
+  it('a finished listing that changes only the state (cursor, unreadable) writes it once, with no lease, If-Match on the read ETag', async () => {
     const s3 = new FakeS3();
-    seed(s3, state({ unreadable: { reason: 'HTTP 503', since: '2026-12-02T03:00:00Z', lastGoodSync: LAST_SYNC } }));
+    const before = state({ unreadable: { reason: 'HTTP 503', since: '2026-12-02T03:00:00Z', lastGoodSync: LAST_SYNC } });
+    seed(s3, before);
     const c = call(s3, () => moved);
     expect(await run(c)).toEqual({ status: 'complete', partial: false });
-    expect(c.states.writes.map((w) => w.state.lease)).toEqual([lease('call-1', EXPIRES), null]);
+    expect(c.states.writes.map((w) => ({ lease: w.state.lease, etag: w.etag }))).toEqual([{ lease: null, etag: etagOf(before) }]);
     expect(stored(s3)).toMatchObject({ cursor: TARGET, unreadable: null, lease: null, listing: null });
   });
 });
@@ -175,9 +179,19 @@ describe('the lease', () => {
   it('a lease past its expiresAt is taken over', async () => {
     const s3 = new FakeS3();
     seed(s3, state({ lease: lease('call-other', '2026-12-03T02:59:59Z') }));
+    const c = call(s3, () => withWork);
+    expect(await run(c)).toEqual({ status: 'complete', partial: false });
+    expect(c.states.writes[0]).toMatchObject({ state: { lease: lease('call-1', EXPIRES) }, etag: etagOf(state({ lease: lease('call-other', '2026-12-03T02:59:59Z') })) });
+    expect(stored(s3).lease).toBeNull();
+  });
+
+  it('a lease past its expiresAt is cleared by a call with nothing to fetch, in its 1 state write', async () => {
+    const s3 = new FakeS3();
+    const before = state({ lease: lease('call-other', '2026-12-03T02:59:59Z') });
+    seed(s3, before);
     const c = call(s3, () => moved);
     expect(await run(c)).toEqual({ status: 'complete', partial: false });
-    expect(c.states.writes[0]).toMatchObject({ state: { lease: lease('call-1', EXPIRES) }, etag: md5Etag(new TextEncoder().encode(serializeState(state({ lease: lease('call-other', '2026-12-03T02:59:59Z') })))) });
+    expect(c.states.writes).toEqual([{ state: expect.objectContaining({ lease: null, cursor: TARGET }), etag: etagOf(before) }]);
     expect(stored(s3).lease).toBeNull();
   });
 
@@ -190,7 +204,7 @@ describe('the lease', () => {
   it('expiresAt is the call start plus the remaining time plus 60 s, in whole seconds, rounded up, with a Z', async () => {
     const s3 = new FakeS3();
     seed(s3, state());
-    const c = call(s3, () => moved, { remainingMs: 899_001 });
+    const c = call(s3, () => withWork, { remainingMs: 899_001 });
     await run(c);
     expect(LEASE_MARGIN_MS).toBe(60_000);
     expect(c.states.writes[0].state.lease).toEqual(lease('call-1', EXPIRES));
@@ -198,12 +212,22 @@ describe('the lease', () => {
 
   it('the first write of a new scope is If-None-Match (no ETag), every later write If-Match on the previous ETag', async () => {
     const s3 = new FakeS3();
-    const c = call(s3, () => ({ paused: stage('p2') }));
+    const c = call(s3, () => withWork);
     await run(c);
-    const etagOf = (s: ScopeState): string => md5Etag(new TextEncoder().encode(serializeState(s)));
-    expect(c.states.writes.map((w) => w.etag)).toEqual([null, etagOf(c.states.writes[0].state)]);
+    expect(c.states.writes.length).toBeGreaterThan(1);
+    expect(c.states.writes.map((w) => w.etag)).toEqual([null, ...c.states.writes.slice(0, -1).map((w) => etagOf(w.state))]);
+    const statePuts = s3.puts.filter((p) => p.Key === KEY);
+    expect(statePuts[0]).toMatchObject({ IfNoneMatch: '*', IfMatch: undefined });
+    expect(statePuts[1]).toMatchObject({ IfNoneMatch: undefined, IfMatch: etagOf(c.states.writes[0].state) });
+  });
+
+  it('a pause on a new scope is 1 If-None-Match write with no lease', async () => {
+    const s3 = new FakeS3();
+    const c = call(s3, () => ({ paused: stage('p2') }));
+    expect(await run(c)).toEqual({ status: 'more' });
+    expect(c.states.writes).toEqual([{ state: expect.objectContaining({ lease: null, listing: stage('p2') }), etag: null }]);
+    expect(s3.puts).toHaveLength(1);
     expect(s3.puts[0]).toMatchObject({ IfNoneMatch: '*', IfMatch: undefined });
-    expect(s3.puts[1]).toMatchObject({ IfNoneMatch: undefined, IfMatch: etagOf(c.states.writes[0].state) });
   });
 
   it.each([
@@ -243,10 +267,11 @@ describe('the ETag chain fences a scope', () => {
     const pending = run(a).catch((e: unknown) => e);
     await inside;
     expect(stored(s3).lease).toEqual(lease('call-A', EXPIRES));
-    // Call B starts after A's lease ended: it takes over (its lease write succeeds) and pauses.
+    // Call B starts after A's lease ended and pauses: its 1 write, with no lease, replaces A's lease.
     const b = call(s3, () => ({ paused: stage('b-2') }), { invocation: 'call-B', now: new Date('2026-12-03T03:16:01Z') });
     expect(await run(b)).toEqual({ status: 'more' });
-    expect(b.states.writes[0].state.lease).toEqual(lease('call-B', '2026-12-03T03:32:01Z'));
+    expect(b.states.writes).toHaveLength(1);
+    expect(b.states.writes[0].state.lease).toBeNull();
     const putsBefore = s3.puts.length;
     go();
     const error = await pending;
@@ -287,7 +312,8 @@ describe('the ETag chain fences a scope', () => {
     expect(await run(b)).toEqual({ status: 'complete', partial: false });
     expect(b.adapter.lists[0].resume).toEqual(stage('a-2'));
     expect(b.info.filter((l) => l.startsWith(RECOVERED_LOG_TERM))).toEqual([]);
-    expect(s3.puts).toHaveLength(4);
+    expect(b.states.writes).toHaveLength(1);
+    expect(s3.puts).toHaveLength(3);
   });
 
   it('a lost answer to the lease write: the next call sees the lease until it expires, then takes over and recovers', async () => {
@@ -314,7 +340,7 @@ describe('the source lock is checked before every state write (importer side)', 
     expect(s3.puts).toEqual([]);
   });
 
-  it('assertOwner throwing LockLost after the listing stops the call before the lease write', async () => {
+  it('assertOwner throwing LockLost after the listing stops the call before its state write', async () => {
     const s3 = new FakeS3();
     seed(s3, state());
     const c = call(s3, () => moved, { assertOwner: (n) => { if (n > 1) throw new LockLost('drained'); } });
@@ -325,7 +351,7 @@ describe('the source lock is checked before every state write (importer side)', 
 
   it('assertOwner throwing LockLost before the last write leaves the lease to expire and writes nothing', async () => {
     const s3 = new FakeS3();
-    seed(s3, state());
+    seed(s3, state({ inFlight: ['a.md'] })); // in-flight keys: the lease comes before the listing
     const c = call(s3, () => ({ paused: stage('p2') }), { assertOwner: (n) => { if (n > 2) throw new LockLost('expired'); } });
     await expect(run(c)).rejects.toBeInstanceOf(LockLost);
     expect(s3.puts).toHaveLength(1);
@@ -413,9 +439,10 @@ describe('recovery in the lease write', () => {
   it('a lease write with no in-flight keys logs nothing', async () => {
     const s3 = new FakeS3();
     seed(s3, state());
-    const c = call(s3, () => ({ paused: stage('p2') }));
+    const c = call(s3, () => withWork);
     await run(c);
-    expect(logged(c)).toEqual([]);
+    expect(c.states.writes[0].state.lease).toEqual(lease('call-1', EXPIRES));
+    expect(logged(c).filter((l) => l.startsWith(RECOVERED_LOG_TERM))).toEqual([]);
   });
 });
 

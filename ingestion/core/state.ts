@@ -1,6 +1,6 @@
 // The scope state file: types, empty state, strict parser, serialiser and the key rules.
 // Pure: no I/O.
-import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
+import { SOURCE_PREFIXES, STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
 import { StateCorruptError } from './errors.js';
 import { UTC_SECONDS_ISO, stableJson } from './formats.js';
 
@@ -85,7 +85,7 @@ export function stateKey(source: SyncSource, scope: string): string {
 /** The corpus prefix of a scope: `gitlab/<project>/` or `confluence/<space>/`. */
 export function scopePrefix(source: SyncSource, scope: string): string {
   checkScope(scope);
-  return `${source}/${scope}/`;
+  return `${SOURCE_PREFIXES[source]}${scope}/`;
 }
 
 /** The object key of a document, from its key relative to the scope prefix. */

@@ -46,7 +46,7 @@
       "responsibility": "Checks the index age and the cost limit, opens the conversation, generates the answer, applies the Answer policy and writes the audit record.",
       "citations": [
         {"path": "infra/constructs/query-api-construct.ts", "anchor": "const queryFn = new NodejsFunction(this, 'QueryFn', {", "role": "definition"},
-        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal: AbortSignal): Promise<QueryOutcome> {", "role": "definition"},
+        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal: AbortSignal): Promise<IndexedOutcome> {", "role": "definition"},
         {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "definition"},
         {"path": "src/compose.ts", "anchor": "answerPolicy: new AnswerPolicy(", "role": "definition"}
       ]

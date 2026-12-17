@@ -2702,7 +2702,7 @@
     "path": "ingestion/core/scope-run.ts",
     "type": "file",
     "summary": "The scope run: ownership, state file reads and writes, recovery, batches and corpus writes.",
-    "details": "It checks the source lock, takes a lease in the state file, lists, plans, removes, fetches and writes documents in batches of 25, then moves the cursor and clears the lease. An unchanged scope costs 1 state read and 0 writes. It reaches S3 through the state and corpus ports.",
+    "details": "It checks the source lock, lists, plans, takes a lease in the state file when it has documents to fetch or remove, writes them in batches of 25, then moves the cursor and clears the lease. An unchanged scope costs 1 state read and 0 writes; a call that only saves a listing or moves the cursor writes the state file once, with no lease. It reaches S3 through the state and corpus ports.",
     "key": [
       "runScope",
       "openScope",

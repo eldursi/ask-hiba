@@ -1208,8 +1208,9 @@ in the client. So users see safe copy, and the detail is only in the audit `erro
 
 Probe: any error probe. Compare the body and the audit record.
 
-**Q10.2. An answer has no index status.** It reports `updatedAt: null, stale: true`. The UI shows a stale warning.
-Tests cover it.
+**Q10.2. The index status read fails.** The answer still carries an index status: every run that passes the index read
+carries one, and the type of the outcome requires it on an answer. A failed read reports `updatedAt: null, stale: true`, and
+the UI shows a stale warning. An error from a run that timed out or threw has no index status.
 
 Probe: R7.
 
@@ -1222,7 +1223,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | Q10.1 | `ERROR_PRESENTATION` in `handler.ts`; `toRagErrorKind` in `client.ts`; `handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
-| Q10.2 | `UNKNOWN_INDEX` and `toResponse` in `handler.ts` |
+| Q10.2 | `QueryOutcome` in `router.ts`; `toResponse` in `handler.ts`; `readIndex` in `dynamo-freshness-check.ts` |
 | API entry strings | `makeApiGatewayHandler` in `lambda-handler.ts` |
 
 ## Deploy-time

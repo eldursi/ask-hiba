@@ -4,7 +4,7 @@
 // Answer policy -> record the turn, so grounding, refusal and the daily cap apply to all of them, and
 // the Conversation stores only what the Answer policy let through.
 import { prependDraftSteps } from '../../core/prepend-draft-steps.js';
-import { err, type Result } from '../../core/result/result.js';
+import { err, type Err, type Result } from '../../core/result/result.js';
 import type { Answer, Question, RetrievedSource, Session, RetrievalInfo } from '../../core/entities/entities.js';
 import { errorMessage, type AppError } from '../../core/errors/errors.js';
 import type { AnswerGeneration } from '../interfaces/answer-generation.js';
@@ -24,13 +24,10 @@ export interface RouterDeps {
 }
 
 // The result of 1 question. The response and audit record read the fields they need.
-export interface QueryOutcome {
-  readonly result: Result<Answer, AppError>;
+interface OutcomeDetails {
   // Retrieved keys, scores where the path has them, cited flags. Set whenever generation ran.
   // Audit record only.
   readonly retrievedSources?: readonly RetrievedSource[];
-  // The index age and completeness. Absent when the run timed out or threw.
-  readonly index?: IndexStatus;
   readonly indexReadError?: string; // audit record only
   // The session this turn ended in, from the Conversation. The response returns its id; the audit
   // record keeps both fields.
@@ -38,6 +35,20 @@ export interface QueryOutcome {
   readonly retrieval?: RetrievalInfo; // audit record only
   readonly sessionSaveFailed?: true; // audit record only
 }
+
+// Every run that gets past the index read carries the index age and completeness, so every answer has it.
+interface IndexedOutcome extends OutcomeDetails {
+  readonly result: Result<Answer, AppError>;
+  readonly index: IndexStatus;
+}
+
+// The run timed out or threw: an error with no index age.
+interface AbortedOutcome extends OutcomeDetails {
+  readonly result: Err<AppError>;
+  readonly index?: undefined;
+}
+
+export type QueryOutcome = IndexedOutcome | AbortedOutcome;
 
 export class Router {
   constructor(private readonly deps: RouterDeps) {}
@@ -57,7 +68,7 @@ export class Router {
     }
   }
 
-  private async steps(question: Question, signal: AbortSignal): Promise<QueryOutcome> {
+  private async steps(question: Question, signal: AbortSignal): Promise<IndexedOutcome> {
     const { index, readError } = await this.deps.freshnessCheck.readIndex();
     const indexRead = { index, ...(readError !== undefined ? { indexReadError: readError } : {}) };
     // The cost guard runs before any model call. Every run takes a new

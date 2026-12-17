@@ -655,7 +655,7 @@ sequenceDiagram
     opt nothing is left to do
         EX-->>EX: return complete with 0 writes
     end
-    EX->>S3: take the owner mark - conditional write, in-flight keys of a dead call move to refetch
+    EX->>S3: with in-flight keys or work - take the owner mark, conditional write, in-flight keys of a dead call move to refetch
     EX->>SRC: list the changes of this project or space only, or resume the saved listing
     opt Confluence -
         EX->>SRC: list the space's content labels, then the pages labelled deprecated

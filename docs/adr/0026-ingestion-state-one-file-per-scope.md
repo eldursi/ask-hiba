@@ -41,7 +41,7 @@ We keep everything we remember about a scope in 1 state file, and every write to
 1. Every state write is conditional on the ETag of the previous write, and the first write is conditional on the object not existing. A refused write ends the call with `ScopeOwned`.
 2. Every corpus write is conditional. A known stored ETag is the condition for a replacement, and a new object is conditional on not existing. For an in-flight or refetch key, the importer first reads the object's headers and then writes conditionally.
 3. After a refusal (HTTP 412), the importer reads the object's ETag. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing. Otherwise it throws a corpus-write-refused error. The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes. Tests pin both facts.
-4. A call takes the Owner mark lazily, in its first state write. An unchanged scope costs 1 state read and 0 writes. Every normal exit clears the Owner mark in its last state write. The Owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
+4. A call takes the Owner mark only when it has in-flight keys or documents to fetch or remove. An unchanged scope costs 1 state read and 0 writes. A call that only saves a listing or moves the cursor writes the state file once, with no Owner mark, on the same ETag condition. Every normal exit clears the Owner mark in its last state write. The Owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
 5. The write order inside 1 document makes a half-written pair safe to index:
    - a new version that is deprecated: metadata file first, then body
    - removal: body first, then metadata file

@@ -845,7 +845,9 @@ last one stopped.
    before every batch. A call that lost the lock writes nothing more (`LockLost`).
 3. The call reads the state file. If nothing is left to do (for GitLab: the head equals the stored cursor), it returns
    `complete` with 0 writes. A live owner mark of another call refuses the new call (`ScopeOwned`), and the child ends `unsafe`.
-4. Before its first write, the call takes the owner mark in the state file. This write also moves the keys that an earlier dead call
+4. A call with in-flight keys, or with documents to fetch or remove, takes the owner mark in the state file before it writes
+   them. A call that only saves a listing or moves the cursor writes the state file once, with no owner mark, on the same ETag
+   condition. The owner mark write also moves the keys that an earlier dead call
    left `inFlight` into `refetch`, and logs `RAG_INGEST_RECOVERED`. It deletes nothing. The next read of a `refetch` key skips
    the SHA check: the importer checks each object with `HEAD`, adopts it when its ETag equals the MD5 of the new bytes, and
    otherwise writes it with a condition.
