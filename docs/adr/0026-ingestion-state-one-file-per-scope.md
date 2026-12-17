@@ -35,7 +35,7 @@ Our choice keeps the state of a project or space in 1 object, fenced by 1 ETag c
 ## Consequences
 
 - The state file and the corpus objects of a project or space are the only state. No second store needs cleaning on removal.
-- Indexing never waits for recovery. Recovery is by fetching from the source again, with no staged copy, so a crashed batch of up to 25 documents is read from the source again.
+- Indexing never waits for recovery. Recovery is by fetching from the source again, with no staged copy, so a crashed batch of documents is read from the source again.
 - Concurrent calls are fenced: a refused state write ends a call, and cleanup of a project or space that someone else owns is deferred.
 - The state file has no size limit yet. The importer logs its size so we can measure it.
 - The ETag rule depends on the bucket settings: the bucket must keep SSE-S3 and single-part writes, so that the ETag is the MD5 of the bytes. Tests pin both.
@@ -53,3 +53,9 @@ The state file format, the write order, the version identity of each document, t
 | Batch and recovery fields, recovery log event | `inFlight`, `refetch`, `RAG_INGEST_RECOVERED` |
 | State size log field | `stateBytes` |
 | Code term for a project or space | scope |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [The state file of a scope](../system/architecture.md#the-state-file-of-a-scope): the fields of the state file.
+- [Reset 1 scope](../operations.md#reset-1-scope): the procedure that works on 1 state file.

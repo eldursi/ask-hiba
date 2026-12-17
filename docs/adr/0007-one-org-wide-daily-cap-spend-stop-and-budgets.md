@@ -30,7 +30,7 @@ The cap is the real-time layer, and it is exact. The cost guard has 1 call: befo
 
 The API returns 429 for both causes. Every attempt counts: a retry of the same question uses a new unit and gets its own trace id. Each request gets a trace id, which is the API Gateway request id or a generated UUID, and the audit record carries it. The API reads no client request key. A unit limits admitted runs, not dollars.
 
-The cap is a deployment setting. At synth the stack reads it from the CDK context, or uses the default of 40 when the context is absent, and writes it to the environment of the query Lambda. At cold start the Lambda requires that value and fails when it is absent. Only dev uses the default: production must set the cap in its deployment config, which holds 125 today, and the config parser refuses a production config without it.
+The cap is a deployment setting. At synth the stack reads it from the CDK context, or uses the code default when the context is absent, and writes it to the environment of the query Lambda. At cold start the Lambda requires that value and fails when it is absent. Only dev uses the default: production must set the cap in its deployment config, and the config parser refuses a production config without it.
 
 The counter update makes 1 SDK attempt. The code retries it only on a throttling error, with full jitter, at most 2 times. We do not retry a 500 or a timeout, because the write may have happened. The Spend stop read uses a separate client with 3 SDK attempts.
 
@@ -44,11 +44,13 @@ The Spend stop is a switch that blocks every answer. We keep it as a DynamoDB it
 
 AWS Budgets reacts hours later, so it is the last layer and not the limit.
 
-| Budget or monitor | Default | Production | What happens |
-| --- | --- | --- | --- |
-| Monthly budget | 84 USD, a month at the default cap: 40 x 30 x 0.07 | 263 USD | ACTUAL above 100 % goes to the Budget watcher topic and trips the Spend stop. ACTUAL above 50 % and 80 %, and FORECASTED above 100 %, go to the ops alerts topic. |
-| Daily budget | 20 USD | | ACTUAL above 100 % alerts the ops alerts topic only. |
-| Cost Anomaly Detection | 1 immediate subscription, total impact of 10 USD or more | | Alerts the ops alerts topic only. |
+| Budget or monitor | Amount | What happens |
+| --- | --- | --- |
+| Monthly budget | By default a month at the default cap: the cap x 30 x 0.07 USD. Production sets its own. | ACTUAL above 100 % goes to the Budget watcher topic and trips the Spend stop. ACTUAL above 50 % and 80 %, and FORECASTED above 100 %, go to the ops alerts topic. |
+| Daily budget | A setting with a default | ACTUAL above 100 % alerts the ops alerts topic only. |
+| Cost Anomaly Detection | 1 immediate subscription on a fixed total impact | Alerts the ops alerts topic only. |
+
+The [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives the default amounts, and [Cost](../system/cost.md#the-3-cost-limits) gives the anomaly amount.
 
 A budget notification has 1 SNS subscriber, so the ops team learns of a trip from the Spend stop alarm. After a monthly trip, the Owner resets the Spend stop by hand. Budgets does not re-arm it in the same month: "Actual alerts are only sent out once per budget, per budget period" ([Best practices for AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)). Until the month ends, only the cap and the alerts protect spend.
 
@@ -109,12 +111,12 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Counter update condition | `UpdateItem` with `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
 | Counter expiry | attribute `ttl`, 2 days |
 | Transaction that is not used | `TransactWrite`, which fails with `TransactionConflict` |
-| Cap value | context `dailyCap`, else env `DAILY_CAP`, else `DEFAULT_DAILY_CAP` = 40 (`contracts/query-settings.ts`) |
-| Production cap | `dailyCap` = 125 in `deployment/production.json`; `parseDeploymentConfig` refuses a production config without it |
+| Cap value | context `dailyCap`, else env `DAILY_CAP`, else `DEFAULT_DAILY_CAP` (`contracts/query-settings.ts`) |
+| Production cap | `dailyCap` in `deployment/production.json`; `parseDeploymentConfig` refuses a production config without it |
 | Spend stop read client | `makeDynamoReadClient`, 3 SDK attempts |
 | Budgets and anomaly detection | `infra/constructs/cost-control-construct.ts` |
-| Monthly budget | context `monthlyBudgetUsd`, default `DEFAULT_MONTHLY_BUDGET_USD` = 84 USD; production 263 |
-| Daily budget | context `dailyBudgetUsd`, default 20 USD |
+| Monthly budget | context `monthlyBudgetUsd`, default `DEFAULT_MONTHLY_BUDGET_USD`; production `monthlyBudgetUsd` in `deployment/production.json` |
+| Daily budget | context `dailyBudgetUsd`, default `DEFAULT_DAILY_BUDGET_USD` |
 | Anomaly subscription | frequency `IMMEDIATE` |
 | Alerts topic and alarm | `OpsAlerts`; `SpendStopSet` |
 | Tag key, value and filter string | `infra/config.ts`: `COST_TAG_KEY = 'project'`, `COST_TAG_VALUE = 'rag-system'`, `COST_TAG_FILTER = 'user:project$rag-system'` (the AWS Budgets filter grammar `user:<key>$<value>`) |
@@ -122,9 +124,16 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Budget filter | `costFilters: { TagKeyValue: ['user:project$rag-system'] }` on the monthly and the daily budget |
 | Tagged spend in Cost Explorer | `project$rag-system` |
 | Anomaly monitor mode | context `organizationManagementAccount=true` |
-| Query Lambda concurrency | `QueryFn`, reserved 20 |
+| Query Lambda concurrency | `QueryFn`, `QUERY_RESERVED_CONCURRENCY` |
 | Tag activation step | [3. Hand over](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
-| Shared areas | `docs/system/services.md`, "Cross-project coupling" |
+| Shared areas | [AWS services](../system/services.md#sharing-the-aws-account), "Sharing the AWS account" |
 | Tests | `src/implementations/dynamo/dynamo-cost-guard.test.ts`, `src/implementations/aws-client-retry-policy.test.ts` |
 | Test: no `dynamodb:TransactWriteItems` grant | `tests/architecture/query-api-iam.architecture.test.ts` |
-| Test: default cap 40, default budget 84, tag filter on both budgets | `tests/architecture/cost-controls.architecture.test.ts` |
+| Test: default cap, default budget, tag filter on both budgets | `tests/architecture/cost-controls.architecture.test.ts` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Cost](../system/cost.md#the-3-cost-limits): how the 3 cost limits work and what a question costs.
+- [Spend stop](../operations.md#spend-stop): how to set and clear the Spend stop by hand.
+- [Configuration reference](../deploy/configuration-reference.md): the defaults of the cap and the budgets.

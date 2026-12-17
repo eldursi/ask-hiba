@@ -236,7 +236,7 @@ export class IngestionStack extends Stack {
 
 // A redrive resets the machine timeout to 0 (AWS, `redrive-executions.html`), which breaks the lock
 // guarantee (a hold lasts at most 1 machine timeout). Step Functions has no resource-based policy, so
-// the deny is a managed policy that the deployer attaches to Owner roles (DEPLOYER.md).
+// the deny is a managed policy that the deployer attaches to Owner roles (docs/deploy/hand-over.md).
 // RedriveExecution is authorized on the execution ARN.
 function denyRedrive(stack: Stack, machines: readonly StateMachine[]): void {
   new ManagedPolicy(stack, 'SyncNoRedrive', {

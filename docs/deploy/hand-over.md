@@ -1,6 +1,6 @@
 # 3. Hand over to the Owner
 
-This page takes you from 2 created stacks to a service that the Owner can open to Users. You start it after [2. Deploy](deploy.md), when both stacks show `CREATE_COMPLETE`. People with AWS admin rights do the first 4 steps, and you run the checks after them. When a step gives a result this page does not describe, stop and report, as the [deployer guide](../deployer-guide.md) says.
+This page takes you from 2 created stacks to a service that the Owner can open to Users. You start it after [2. Deploy](deploy.md), when both stacks show `CREATE_COMPLETE`. Other people do steps 1 to 4, as each step names, and you run the checks after them. When a step gives a result this page does not describe, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
 Each `/query` call that passes the cost guard spends 1 question of the Daily question cap, also when it ends in a refusal. Therefore keep the questions you ask in these checks few, and report how many you used.
 
@@ -11,20 +11,23 @@ The steps are:
 3. Activate the cost tag.
 4. Create the Owner's AWS role.
 5. Set the names that the checks use.
-6. Check that the model profile has the cost tag.
-7. Run the first sync.
-8. Turn on the sync schedules.
-9. Ask 1 question and run the quick check.
-10. Check the alarms and the alert email.
-11. Send 1 thumbs-down report.
-12. Find the Backstage page for the Owner's demo.
-13. Run the release checks and go through the access checklist with the Owner.
-14. Build the company evaluation set.
-15. Report to the Owner.
+6. Give the API URL to the Backstage owner.
+7. Check that the model profile has the cost tag.
+8. Run the first sync.
+9. Turn on the sync schedules.
+10. Ask 1 question and run the quick check.
+11. Check the alarms and the alert email.
+12. Send 1 thumbs-down report.
+13. Find the Backstage page for the Owner's demo.
+14. Run the release checks and go through the access checklist with the Owner.
+15. Build the company evaluation set.
+16. Report to the Owner.
+
+The alarm names on this page are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Confirm the alert email
 
-The alarms, the sync failure emails and the thumbs-down reports all go to the email topic `OpsAlerts`, so its subscription must be confirmed first. AWS sends a "Subscription Confirmation" email to `opsAlertEmail`, and the person with AWS admin rights clicks the link in it.
+The alarms, the sync failure emails and the thumbs-down reports all go to the email topic `OpsAlerts`, so its subscription must be confirmed first. AWS sends a "Subscription Confirmation" email to `opsAlertEmail`, and the person who reads that inbox, from Owner answer 6, clicks the link in it.
 
 ```bash
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text
@@ -34,7 +37,7 @@ It worked when this prints an ARN, not `PendingConfirmation`.
 
 ## Put the tokens into their secrets
 
-No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `RagIngestionStack` with a random placeholder value, and the person with AWS admin rights replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
+No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `RagIngestionStack` with a random placeholder value, and the person named in Owner answer 4 replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
 
 | Source | Logical id | Value (JSON) |
 |---|---|---|
@@ -74,7 +77,7 @@ Replace `svc@you.co` with the email of the Confluence service account. The shell
 
 It worked when each `put-secret-value` prints a `VersionId`. Until the tokens are in, a sync of a configured source fails with an error about the empty credentials or with HTTP 401, and sends 1 email, "RAG sync: import failed". That is expected.
 
-In `secret-header` mode, the API also needs the shared secret in Backstage. The Backstage owner follows the section "The API's secret-header mode" of the Backstage plugin guide in the repository, `frontend/packages/backstage-plugin-rag/README.md`. Nobody prints the value.
+In `secret-header` mode, the API also needs the shared secret in Backstage. The Backstage owner sets it in the step "Give the API URL to the Backstage owner" below. Nobody prints the value.
 
 ## Activate the cost tag
 
@@ -103,7 +106,7 @@ It worked when this prints `Active`. Always run this check. The pre-deploy check
 
 The Owner needs 1 AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so the person with AWS admin rights creates it in IAM, in the account `<ACCOUNT_ID>`, and reports its ARN to the Owner.
 
-1. Ask the Owner which sign-in, for example an IAM Identity Center group, may assume the role. The role trusts only that sign-in.
+1. Take the sign-in from Owner answer 11, for example an IAM Identity Center group. The role trusts only that sign-in.
 2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. [VERIFY: the repository holds no policy for this role, and we did not check each action against the IAM reference.]
 
    | Right | Resource | Why |
@@ -148,6 +151,21 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
   --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
 ```
 
+## Give the API URL to the Backstage owner
+
+Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner, from Owner answer 10, installs them; the install guide is the Backstage plugin guide in the repository, `frontend/packages/backstage-plugin-rag/README.md`.
+
+1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
+
+   ```bash
+   echo "${RAG_BASE_URL%/}"
+   ```
+
+2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe. In mode `secret-header`, the Backstage owner also follows its section "The API's secret-header mode", which gives Backstage the shared secret.
+3. The Backstage owner runs section 4, "Quick check", of that guide.
+
+It worked when the Backstage owner reports the result that section 4 describes: an answer with at least 1 citation, or, before the first sync has indexed the page it asks about, the refusal "Couldn't find an answer". Both prove that sign-in, the backend plugin and the API answered. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
+
 ## Check that the model profile has the cost tag
 
 The budgets see model spend only when the query function calls the tagged copy of the model profile. Therefore its `MODEL_ARN` must be an `application-inference-profile` ARN with the tag `project=rag-system`.
@@ -160,9 +178,11 @@ aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <MODEL_ARN>
 
 It worked when the first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `rag-system`.
 
+If `modelArn` in `deployment/production.json` is the company's own application inference profile, CDK uses it unchanged and adds no tag, so the first command prints that ARN. If the second command then prints nothing, stop and report: without the tag the budgets miss the model spend.
+
 ## Run the first sync
 
-The sync copies the configured pages into the search index, and the first sync is the only check that proves the paths, keys, URLs and tokens are right. It runs as 2 state machines: ImportSource, with 1 run per source, and IndexSource. You start ImportSource once per source, after the tokens are in. A first import of about 960 GitLab projects takes hours, plus the indexing, and no throughput figure is measured yet.
+The sync copies the configured pages into the search index, and the first sync is the only check that proves the paths, keys, URLs and tokens are right. It runs as 2 state machines: ImportSource, with 1 run per source, and IndexSource. You start ImportSource once per source, after the tokens are in. A first import at company size takes hours, plus the indexing, and no throughput figure is measured yet.
 
 ```mermaid
 sequenceDiagram
@@ -221,7 +241,9 @@ Any failure that a machine handles ends in 1 email to `OpsAlerts`: "RAG sync: im
 
 ## Turn on the sync schedules
 
-The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes. The schedules then run each source at 03:00 and 12:00 UTC.
+The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
+
+This deploy needs 3 things that can take time: the cost tag must be Active, which can take up to 24 hours after the first deploy (step 3); the Owner gives a new written yes on the new diff; and, with short-lived CI credentials, fresh credentials are set. You can do the next steps first and come back to this one. The schedules then start the sync of each source at the hours that the [architecture reference](../system/architecture.md#step-1-the-schedule-starts-1-import-per-source) gives.
 
 ## Ask 1 question and run the quick check
 
@@ -281,15 +303,31 @@ It worked when the page shows an answer with at least 1 citation link, and the O
 
 ## Run the release checks and the access checklist
 
-The checks so far prove that the service works. The [release checks](../release-checks.md) prove the security and protection details, such as the TLS policy, the query role and the feedback stream, and they end with the list of points the Owner must see proven before Users get access. Run every release check, record each command and its full output, then go through the list "Before access opens" with the Owner.
+The checks so far prove that the service works. The [release checks](../release-checks.md) prove the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see proven before Users get access. Run every release check as the section "Order" of that page says for a first production deploy, record each command and its full output, then go through the list "Before access opens" with the Owner. Some points of that list name another person, and 1 point has no procedure in the repository; report each point you could not prove.
 
 ## Build the company evaluation set
 
-The Evaluation set is a list of questions from the company pages, each with a known good answer that the Owner approved. It measures answer quality, and its scores block nothing. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret: do the setup and report that the live run remains open.
+The Evaluation set measures answer quality, and its scores block nothing. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret: do the setup and report that the live run remains open.
 
 ## Report to the Owner
 
 Report every command you ran and its full output, the questions of the Daily question cap you used, and every check that did not give its expected result. The Owner then decides when Users get access.
+
+## What to hand over, and to whom
+
+This list collects what the steps above produce, so that you can check that each person has it. You are done when each item has reached its person.
+
+| Item | From the step | To |
+|---|---|---|
+| The ARN of the Owner's AWS role, and confirmation that `SyncNoRedrive` is attached | Create the Owner's AWS role | The Owner (the person with AWS admin rights reports it) |
+| The API URL, without the last `/` | Give the API URL to the Backstage owner | The Backstage owner, and the Owner |
+| The URL of the demo page, who can open it, and the question you asked | Find the Backstage page for the Owner's demo | The Owner |
+| The questions of the Daily question cap you used, and the cap value | Every step that asks a question | The Owner |
+| The output of every release check, and each point of "Before access opens" with its proof or the reason it is open | Run the release checks and the access checklist | The Owner |
+| What you observed for each `[VERIFY]` claim you met | Every phase | The Owner |
+| The candidates file and the per-category lines of the first run, or, in mode `secret-header`, the note that the live runs remain open | Build the company evaluation set | The Owner |
+| Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | The Owner |
+| Every command you ran, with its full output | Every step | The Owner |
 
 ## Related pages
 

@@ -26,9 +26,7 @@ The production implementation retrieves the passages, runs an optional Rerank in
 
 ### The query settings: every query Lambda setting in 1 file
 
-Every setting of the query Lambda has 1 row in 1 file. A row holds the environment variable, the CDK context key that sets it, whether it is required or optional, the parser with its range, the default and who reads it.
-
-The infrastructure parses the context once and writes the variables, and the Lambda reads them at cold start. As a result, a bad value fails synth and cold start with the same message, and a missing required variable fails the cold start. A test checks both sides.
+Every setting of the query Lambda has 1 row in 1 file. A row holds the environment variable, the CDK context key that sets it, whether it is required or optional, the parser with its range, the default and who reads it. The infrastructure parses the context once and writes the variables, and the Lambda reads them at cold start, so a bad value fails synth and cold start with the same message. [Query Lambda settings](system/architecture.md#query-lambda-settings) lists the variables.
 
 | What | Where it lives |
 |---|---|
@@ -76,7 +74,7 @@ The table lists the common changes. Each per-area `AGENTS.md` file holds the rul
 | Change which personal data the answer masks | `OUTPUT_PII_ENTITIES` in `infra/constructs/query-guardrails.ts`; `ioGuardrailVersionDescription` changes the version description so CloudFormation publishes a new guardrail version | `tests/architecture/guardrail-version.architecture.test.ts` (block "output PII list and its version fingerprint (D-118)") |
 | Change how follow-up questions keep their session | `src/modules/serving/session-binding.ts`; `SESSION_HEADER` and `USER_HEADER` in `contracts/http-headers.ts`, read in `src/implementations/serving/lambda-handler.ts`; `src/modules/conversation/conversation.ts` (the window and what is stored), the rewrite in `src/implementations/bedrock/converse-generation.ts` and `TTL_SECONDS` in `src/implementations/dynamo/dynamo-conversation-store.ts`; the client in `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` | `src/modules/answer-path/answer-path.test.ts`, `src/modules/serving/query-handler.test.ts`, `src/implementations/serving/lambda-handler.test.ts`, `src/modules/conversation/conversation.test.ts`, `src/implementations/bedrock/converse-generation.test.ts`, `src/implementations/dynamo/dynamo-conversation-store.test.ts` |
 | Change the configured projects or spaces | `gitlabProjects` and `confluenceSpaces` in `deployment/production.json`, then a redeploy; CDK writes them into the importer package (`allowlistJson`, `bundledFiles` in `infra/constructs/ingestion-function.ts`) | `infra/constructs/importer-lambda.test.ts`, `ingestion/aws/allowlist.test.ts` |
-| Add or rename an alarm | 1 of the 9 alarm files in `infra/constructs/` (`infra/AGENTS.md`, "Alarms"), plus a row in `docs/RUNBOOK.md` | `tests/architecture/alarm-names.architecture.test.ts` |
+| Add or rename an alarm | 1 of the 9 alarm files in `infra/constructs/` (`infra/AGENTS.md`, "Gotchas"), plus a row in `docs/RUNBOOK.md` | `tests/architecture/alarm-names.architecture.test.ts` |
 
 ## Keep the docs in step with the change
 
@@ -91,12 +89,12 @@ The table lists each kind of change, the pages it touches and the check that fai
 | Add a source file | An entry in `scripts/repo-explorer/map.json`, then rebuild the explorer. The `AGENTS.md` of its folder when the file is a new kind of thing there. | `tests/repo-explorer.test.ts` ("maps every tracked file") |
 | Rename or move a source file | Its entry in `scripts/repo-explorer/map.json` and every citation of it in `scripts/repo-explorer/code-path-map.json`, then rebuild. Every page that cites the old path. | `tests/repo-explorer.test.ts`; `tests/doc-cited-paths.test.ts` for the 5 pages it reads (below). Other pages: no check, so search the repo for the old path. |
 | Delete a source file | As for a rename, and remove the sentences that describe it. | As for a rename |
-| Add a folder | A folder entry in `scripts/repo-explorer/map.json`; the folder list in the [architecture reference](system/architecture.md#what-each-folder-owns); `README.md`, "Repository layout", for a top-level folder; root `AGENTS.md`, "Where to look", for a new area with its own `AGENTS.md`. | No check: you must remember. |
+| Add a folder | A folder entry in `scripts/repo-explorer/map.json`; the folder list in the [architecture reference](system/architecture.md#what-each-folder-owns) for a top-level folder; root `AGENTS.md`, "Where to look", for a new area with its own `AGENTS.md`. | No check: you must remember. |
 | Rename a folder | As for adding a folder, and every page that cites a path under it. | `tests/repo-explorer.test.ts` ("maps no file or folder that is gone") |
-| Add, rename or remove an alarm | Its row and its section in the [alarms page](RUNBOOK.md). The alarm count on the alarms page, the [owner checklist](owner-checklist.md), the [release checks](release-checks.md) and [AWS services used](system/services.md). | `tests/architecture/alarm-names.architecture.test.ts` (each alarm id has a row on the alarms page). The count: no check. |
+| Add, rename or remove an alarm | Its row and its section in the [alarms page](RUNBOOK.md), and the alarm count on that page. | `tests/architecture/alarm-names.architecture.test.ts` (each alarm id has a row on the alarms page). The count: no check. |
 | Add or change a setting | Its row in the [configuration reference](deploy/configuration-reference.md). A query Lambda setting also needs its row in `contracts/query-settings.ts`. A production setting the Owner chooses also needs [1. Prepare](deploy/prepare.md). | `tests/architecture/env-contract.architecture.test.ts` and `contracts/query-settings.test.ts` for the code. The pages: no check. |
 | Change a message a user sees | [Chat messages and when they show](system/chat-messages.md), the only page that quotes the wording, and its screenshot in `docs/assets/chat-messages/` when the change is visible. The [glossary](glossary.md) when the message is a defined term, such as the refusal text. | The frontend tests pin the text in the code. The page: no check. |
-| Change a limit or a default | The home page of that fact in the list below. Then search the repo for the old value and update or remove each copy. | Only the sync hours and the CI jobs are checked (`tests/doc-drift.test.ts`). Other values: no check. |
+| Change a limit or a default | The home page of that fact, and each page that the list below names for it. Then search the repo for the old value in case a copy was added. | Only the sync hours and the CI jobs are checked (`tests/doc-drift.test.ts`). Other values: no check. |
 | Add a docs page | A menu entry in `mkdocs.yml`, a row in the [docs home](index.md) table of its section, at least 1 link from another page, a "Related pages" list at its end, and a `scripts/repo-explorer/map.json` entry. | `tests/docs-site-links.test.ts` (menu, docs home and inbound link) and `tests/repo-explorer.test.ts` |
 | Move or rename a docs page | Its menu entry, its docs home row, every link to it, its `map.json` entry, and the `AGENTS.md` lines that name it. | `zensical build --strict` (links and anchors in the site), `tests/docs-site-links.test.ts`, `tests/repo-explorer.test.ts`. Links from files outside `docs/`: no check. |
 | Rename a heading | Every link to its anchor. | `zensical build --strict` for links inside the site. Links from outside the site: no check. |
@@ -106,26 +104,53 @@ The table lists each kind of change, the pages it touches and the check that fai
 
 ### 1 home for each fact
 
-Each fact has 1 home page, and other pages link to that page instead of repeating the fact. In order to change a fact, we change its home page and then search for copies.
+Each fact has 1 home page, and other pages link to that page instead of repeating the fact. Wrong facts come from copies: when a value is written on several pages, a change updates some of them and misses the rest. Therefore other pages describe a limit in plain words, such as "the daily cap", and link to the home page.
 
-The facts below are still written on more than 1 page. The list gives the home page, which holds the full statement, and the code that defines the value. When you change one of these values, update the home page first, then search the repo for the old value and fix each copy, or replace the copy with a link.
+The first table gives the home page of each fact that has a number. When you change one of these values in the code, update its home page.
 
-| Fact | Home page | Code home | Also stated on |
-|---|---|---|---|
-| The 32 alarms and their ids | [Alarms](RUNBOOK.md) | the alarm constructs in `infra/constructs/` | owner checklist, release checks, AWS services used |
-| The sync schedule, 03:00 and 12:00 UTC | [Architecture](system/architecture.md#the-ingestion-path-end-to-end) | `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts` | 10 other pages; `tests/doc-drift.test.ts` checks every copy |
-| Sync timing: the freshness alarm after about 22 hours, the 12-hour and 24-hour timeouts, the lock expiries, the 960 s drain, the importer timeout and its alarm, the batch of 25 | [Architecture](system/architecture.md#the-ingestion-path-end-to-end) | `infra/constructs/sync-timing.ts`, `contracts/runtime-constants.ts` | alarms, operations, failure modes, diagrams, configuration reference, requirements evidence, chat messages, publish a page |
-| Import rates and concurrency (200 and 300 calls a minute, default 1, cap 40) | [Configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) | `SOURCE_IMPORT_DEFAULTS` and `MAX_IMPORT_CONCURRENCY` in `infra/constructs/sync-timing.ts` | architecture, prepare, failure modes |
-| Query settings and their defaults: daily cap 40, grounding threshold 0.7, top-k, rerank 100 and 20, conversation window of 6 turns | [Configuration reference](deploy/configuration-reference.md) | `contracts/query-settings.ts` | architecture, code tour, cost, requirements, requirements evidence, ADR-0007, ADR-0008, the dev pages |
-| Production values: daily cap 125, grounding threshold 0.6, the budgets | [1. Prepare](deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json`, `infra/config.ts` | cost, operations, configuration reference, requirements evidence, ADR-0007 |
-| Cost limits: the monthly budget, the anomaly alert of 10 USD | [Cost](system/cost.md#the-3-cost-limits) | `infra/constructs/cost-control-construct.ts`, `infra/config.ts` | requirements, requirements evidence, diagrams, AWS services used, ADR-0007 |
-| Question path limits: stage throttle 3 a second with burst 10, 20 reserved slots, 25 s, 4,000 characters, the Backstage limits and its 35 s deadline | [Architecture](system/architecture.md#limits-on-the-question-path) | `infra/constructs/query-api-construct.ts`, `src/modules/serving/query-handler.ts`, `frontend/packages/backstage-plugin-rag-backend/src/router.ts` | chat widget, chat messages, failure modes, diagrams, AWS services used, code tour, requirements |
-| Retention: audit and logs 1 month, feedback 30 days, conversation 24 hours, dead-letter queues 14 days | [Personal data and retention](system/data-flow-inventory.md) | the stacks and `src/implementations/dynamo/` | architecture, diagrams, failure modes, AWS services used, requirements, cost, alarms |
-| The metadata budget: 1 KB, 35 keys, held back at 921 bytes | [Architecture](system/architecture.md) | `ingestion/core/metadata.ts` | root `AGENTS.md`, alarms, failure modes, diagrams, requirements, ADR-0016 |
-| Semantic chunking: 512 tokens, buffer 1, breakpoint 95 | [ADR-0021](adr/0021-semantic-chunking-on-both-kb-data-sources.md) | `infra/constructs/s3-vectors-kb-construct.ts` | root `AGENTS.md`, code tour, cost, diagrams, requirements |
-| The wording of every chat message | [Chat messages](system/chat-messages.md) | `frontend/packages/backstage-plugin-rag/src/chat/`, `src/modules/answering/answer-policy.ts` | glossary (the refusal text), call the API by hand, ADR-0008, `skills/ask-hiba/SKILL.md` |
-| The Evaluation set of 28 starter cases | [Requirements](system/requirements.md) | `eval/evaluation_set.json` | architecture, ideas for answer quality, status and risks |
-| What is proven live and what is not | [Status and risks](system/status-and-risks.md) | none | none: other pages link to it |
+| Fact | Home page | Code home |
+|---|---|---|
+| The alarms, their ids and their count | [Alarms](RUNBOOK.md) | the alarm constructs in `infra/constructs/` |
+| The sync schedule hours | [Architecture](system/architecture.md#step-1-the-schedule-starts-1-import-per-source) | `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts` |
+| Sync timing: the timeouts, the lock expiries, the drain, the batch size, the importer stop point | [Architecture](system/architecture.md#the-ingestion-path-end-to-end) | `infra/constructs/sync-timing.ts`, `contracts/runtime-constants.ts` |
+| Import rates, the default concurrency and its cap | [Configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) | `SOURCE_IMPORT_DEFAULTS`, `MAX_IMPORT_CONCURRENCY` in `infra/constructs/sync-timing.ts` |
+| Code defaults of the query settings, the budgets and the alarm settings | [Configuration reference](deploy/configuration-reference.md) | `contracts/query-settings.ts`, `infra/config.ts` |
+| Production values: the daily cap, the grounding threshold, the budgets | [1. Prepare](deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
+| The Cost Anomaly alert amount | [Cost](system/cost.md#the-3-cost-limits) | `infra/constructs/cost-control-construct.ts` |
+| Question path limits: stage throttle, reserved slots, Lambda timeout, question length, the Backstage limits and deadline | [Architecture](system/architecture.md#limits-on-the-question-path) | `infra/constructs/query-api-construct.ts`, `src/modules/serving/query-handler.ts`, `frontend/packages/backstage-plugin-rag-backend/src/router.ts` |
+| Retention of logs, feedback, conversations, queues and old S3 versions | [Personal data and retention](system/data-flow-inventory.md) | the stacks and `src/implementations/dynamo/` |
+| The metadata budget | [Architecture](system/architecture.md#stage-4-index) | `ingestion/core/metadata.ts` |
+| The embedding dimensions | [Architecture](system/architecture.md#stage-3-embedding) | `EMBEDDING_DIMENSIONS` in `contracts/runtime-constants.ts` |
+| Semantic chunking settings | [ADR-0021](adr/0021-semantic-chunking-on-both-kb-data-sources.md) | `infra/constructs/s3-vectors-kb-construct.ts` |
+| The company corpus size | [Architecture](system/architecture.md#limits-on-the-sync-path-at-company-size) | none |
+| The starter Evaluation set size | [Requirements](system/requirements.md) | `eval/evaluation_set.json` |
+| The wording of every chat message | [Chat messages](system/chat-messages.md) | `frontend/packages/backstage-plugin-rag/src/chat/`, `src/modules/answering/answer-policy.ts` |
+| What is proven live and what is not | [Status and risks](system/status-and-risks.md) | none |
+
+The second table lists the facts that are still written on more than 1 page on purpose: a procedure step needs the value, a quoted message or script output contains it, a calculation uses it, or an operations page tells the Owner how long to wait. When you change one of these values, update the home page and every page in the last column.
+
+| Fact | Also stated on, and why |
+|---|---|
+| The sync schedule hours | [System map](system/system-map.md), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes](system/failure-modes.md) (when the sync resumes), [Diagrams](system/diagrams.md) (the schedule labels). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
+| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes](system/failure-modes.md) (how long a source stays locked), [Diagrams](system/diagrams.md) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| The stale age of 48 hours (`indexWarnAfterHours`) | [Alarms](RUNBOOK.md) (the warning the freshness alarm gives); 2 headings in [Failure modes](system/failure-modes.md), whose anchors other pages link. |
+| Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md) (what the defaults mean when the Owner gives numbers); [Failure modes](system/failure-modes.md) (the rule per source). |
+| Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) (the quick check output) and `scripts/quick-check.mjs`, which prints it. |
+| Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-grounding-check-and-refusal.md) (the reason for the value). |
+| Production cap 125 and budget 263 USD; conversation window 6; 12 passages; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the inputs of the cost calculation). |
+| Budget defaults 84 and 20 USD; conversation window 6 | [1. Prepare](deploy/prepare.md) (when to keep the default, and the follow-up cost rule). |
+| The budget rule, daily cap × 30 × 0.07 USD (home: [Cost](system/cost.md#the-3-cost-limits)) | [1. Prepare](deploy/prepare.md) (the Deployer computes the production budget); [ADR-0007](adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) (the reason for the rule). |
+| Rerank sizes 100 and 20 | [ADR-0016](adr/0016-two-stacks-on-s3-vectors.md) (the decision names them). |
+| 12 results | [Ideas for answer quality](quality-roadmap.md) (the starting point of a proposal). |
+| Question length 4,000 characters and the 35 s deadline | [Chat messages](system/chat-messages.md) and [Failure modes](system/failure-modes.md) (the message text quotes them); `skills/ask-hiba/SKILL.md` (the limit the agent must respect); [Requirements](system/requirements.md) and `eval/AGENTS.md` (how many cases fit 1 scheduled run). |
+| The Backstage limits (burst 5, refill 10 a minute, 18 in flight) and the API deadline (home: [Architecture](system/architecture.md#limits-on-the-question-path)) | [Chat messages](system/chat-messages.md) (when each message shows), [Failure modes](system/failure-modes.md) ("What each failure returns"), [Diagrams](system/diagrams.md) (the request-check sequence). |
+| Session expiry 24 hours and window 6 | `skills/ask-hiba/SKILL.md` (when the agent can reuse a session). |
+| Retention: feedback 30 days, dead-letter queues 14 days, audit log 1 month | [Alarms](RUNBOOK.md) (how far back to look), [Owner checklist](owner-checklist.md) (the deadline of the Non-answer check review). |
+| Refusals alarm defaults, 3 in 15 minutes | [Alarms](RUNBOOK.md) (the alarm definition). |
+| The metadata budget and the chunking settings | Root `AGENTS.md` (what cannot change in place); [Failure modes](system/failure-modes.md) (a probe command). |
+| Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md) and [1. Prepare](deploy/prepare.md) (the model the deployer must choose). |
+| The company corpus size | [Requirements](system/requirements.md) (the stated corpus size); `infra/AGENTS.md` and the [configuration reference](deploy/configuration-reference.md) (list size examples). |
+| The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Call the API by hand](call-the-api-by-hand.md), [ADR-0008](adr/0008-grounding-check-and-refusal.md), `skills/ask-hiba/SKILL.md`. |
 
 ### Finish a change
 
@@ -139,7 +164,7 @@ These steps end every change, in this order.
 
 ### Where a new page goes
 
-A new page goes in the menu section whose readers ask its question. Then it needs a menu entry in `mkdocs.yml`, a row in the table of that section on the [docs home](index.md), at least 1 link from another page, and a "Related pages" list at its end. `tests/docs-site-links.test.ts` fails when the menu entry, the docs home link or the inbound link is missing.
+A new page goes in the menu section whose readers ask its question. The docs builder `zensical` reads its menu and settings from `mkdocs.yml`. Then a new page needs a menu entry in `mkdocs.yml`, a row in the table of that section on the [docs home](index.md), at least 1 link from another page, and a "Related pages" list at its end. `tests/docs-site-links.test.ts` fails when the menu entry, the docs home link or the inbound link is missing.
 
 | Section | The page answers a question of |
 |---|---|
@@ -153,7 +178,7 @@ A new page goes in the menu section whose readers ask its question. Then it need
 
 ## Related pages
 
-- [Rules for developers and agents](agent-rules.md)
-- [Writing style](writing-style.md)
-- [Architecture reference](system/architecture.md)
-- [Docs home](index.md)
+- [Rules for developers and agents](agent-rules.md): the rules that every change must keep.
+- [Writing style](writing-style.md): how to write the pages that a change updates.
+- [Architecture reference](system/architecture.md): the code behind each row of the change table.
+- [Docs home](index.md): every page, by menu section.

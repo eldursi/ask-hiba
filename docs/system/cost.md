@@ -12,11 +12,13 @@ This section describes the 3 limits that stop the spend on answers. Billing data
 
 The daily question cap counts questions per UTC day. Past the cap, the API returns 429 and `CapReachedAlarm` emails `OpsAlerts`. Each question costs 1 strongly consistent read of the Spend stop and 1 conditional counter update, and the cap works from the first minute.
 
-The Spend stop closes `/query`. Setting it by hand always works, and the [runbook](../RUNBOOK.md) describes how.
+The Spend stop closes `/query`. Setting it by hand always works, and the [operations procedures](../operations.md#spend-stop) describe how.
 
 The monthly budget is filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend. At 100 % of actual spend it starts the Budget watcher, which sets the Spend stop. The budget must be at least the daily cap × 30 × 0.07 USD. Additionally, a daily budget and a Cost Anomaly alert at 10 USD only send email.
 
-The [deployer guide](../deployer-guide.md) holds the production values of the cap and the budget. The mechanism is in [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md).
+The budget sees generation and Non-answer check spend, because CDK calls each of those models through an application inference profile that carries the project tag. Embedding and Rerank calls use their model ARNs directly, so the tag does not cover them.
+
+[Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) holds the production values of the cap and the budget. The mechanism is in [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md).
 
 | Limit | Setting | Code |
 |---|---|---|
@@ -28,12 +30,14 @@ The [deployer guide](../deployer-guide.md) holds the production values of the ca
 
 This section lists the limits outside the 3 cost limits that also bound the spend:
 
-- API Gateway allows 3 requests a second, with a burst of 10.
-- The query Lambda runs at most 20 at once.
-- The Backstage backend allows each User 1 question in flight and 10 a minute.
-- A question has at most 4,000 characters.
+- The API Gateway stage throttle limits the request rate.
+- The reserved concurrency limits how many query Lambdas run at once.
+- The Backstage backend limits each User's questions in flight and questions a minute.
+- A question has a length limit.
 - Generation uses temperature 0.2 and at most 800 output tokens. These are the defaults of `generationTemperature` and `generationMaxTokens` in `contracts/query-settings.ts`.
 - CDK tags model spend: it copies the `eu.` profile into a tagged application inference profile.
+
+The [architecture reference](architecture.md#limits-on-the-question-path) gives the value of each request limit.
 
 ### What the limits do not cover
 

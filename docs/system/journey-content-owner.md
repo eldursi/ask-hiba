@@ -32,7 +32,7 @@ Bedrock runs 1 ingestion job at a time for each Knowledge Base, so the 2 sources
 
 Because the sync has no webhook, the wait between a save and an answer depends on the clock. We sync twice a day, at 03:00 and 12:00 UTC, so a page saved just after a sync waits up to 15 hours for the next one. We assume a healthy run then takes up to 4 hours, which gives about 19 hours in a healthy system. This is an estimate, not a deadline: a skipped run, a failure, a first import or a longer indexing job makes the wait longer.
 
-The first import of about 960 projects takes longer still. We have not measured its duration, and indexing adds more time.
+The first import of all company projects takes longer still. We have not measured its duration, and indexing adds more time.
 
 The [ingestion path](architecture.md#the-ingestion-path-end-to-end) shows the schedule.
 
@@ -50,15 +50,12 @@ This section says what each kind of page change does to the answers.
 This section says what stays in the answers when a sync fails, and who is told. A sync can fail for one page, for one project or space, or for the whole indexing job. The cases differ in what stays in the index and in how the Owner is told.
 
 - A page cannot be read temporarily: the old copy stays. The import is incomplete and the last complete sync does not advance.
-- A page is held back: the page has invalid UTF-8, metadata over the cap, or a read that failed in 3 runs.
-  - The old copy stays, but its metadata is marked deprecated, so answers leave it out.
-  - The importer reads the page again on every import when it was held back after 3 unread runs, and it retries a page held back for invalid text or metadata only after its source version changes.
-  - The index reports a partial update, and the Owner receives an alarm.
+- A page is held back: the page has invalid UTF-8, metadata over the cap, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The index reports a partial update, and the Owner receives an alarm. [Failures and held-back documents](architecture.md#failures-and-held-back-documents) says when the importer reads the page again.
 - A project or space cannot be listed: its old content remains, and answers can still use it. The index reports a partial update and the Owner receives an alarm. If every project or space is unreadable, the import fails and the Owner receives an email.
 - The indexing job fails: the last complete sync does not advance. The Owner receives a failure alert.
 - Another run owns the source: that source is skipped and waits for a later sync. The other source is not affected.
 
-Staleness has 2 signals. After about 22 hours without a new complete sync, a freshness alarm alerts the Owner. After 48 hours, the default setting warns readers that the docs can be out of date. An old or partial index does not stop answers. [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line) gives the exact rule for each warning, including the first sync after a deploy. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+Staleness has 2 signals. When a source has no recent complete sync, a freshness alarm alerts the Owner. Later, a setting warns readers that the docs can be out of date. An old or partial index does not stop answers. [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line) gives the exact rule for each warning, including the first sync after a deploy. See [failure modes](failure-modes.md) and the [Runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ## Content that must disappear now
 

@@ -3,7 +3,7 @@
 Rules: see the root AGENTS.md.
 
 ## What lives here
-- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR (rule 9). An edit that changes only import lines or comments, and keeps the asserted rule and values, needs no ADR.
+- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR, with the exception that root `AGENTS.md` rule 9 names.
 - `*.test.ts` - repo guards: CDK synth checks, deploy scripts, docs that must match the code, toolchain, contracts.
 - Unit tests do not live here: they sit next to their code, as `<file>.test.ts`, in `../src/`, `../contracts/`, `../infra/` and `../ingestion/` (`../vitest.config.ts` includes them all).
   What stays here: tests of a whole stack or of several areas, repo and doc guards, deploy-script and `scripts/` tests, and `support/`.

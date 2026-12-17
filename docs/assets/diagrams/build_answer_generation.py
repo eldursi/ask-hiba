@@ -110,7 +110,7 @@ p.arrow([(630, 788), (630, 880), (1240, 880), (1240, 773), (1262, 773)], "data",
 p.box(190, 1010, 1680, 112, fill="#FFF4EC", stroke="#F0A05A", width=2)
 p.text(210, 1048, "Observability", size=21, weight="bold")
 p.text(210, 1074, ["Alarms, budgets and", "the feedback email"], size=14, color=MUTED, gap=18)
-p.service("AmazonCloudWatch", 470, 1036, ["Amazon CloudWatch", "13 alarms: 4 QueryApi, 5 Observability,",
+p.service("AmazonCloudWatch", 470, 1036, ["Amazon CloudWatch", "14 alarms: 4 QueryApi, 6 Observability,",
                                           "FeedbackNotifyDlq, 3 cost"])
 p.text(930, 1040, ["AWS Budgets: monthly 100 % actual sends to", "BudgetAlarmTopic; the Budget watcher Lambda",
                    "sets the Spend stop in SystemStateTable;", "other budget notices go to OpsAlerts"], size=13, gap=17)

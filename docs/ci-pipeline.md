@@ -62,14 +62,7 @@ The pipeline file cannot set the runner, the protected branch, the protected env
 
 ## Run the same checks locally
 
-First run `./scripts/toolchain-check.sh`. Then run the commands below, one at a time:
-
-```bash
-pnpm install --frozen-lockfile
-pnpm run check                                        # job: backend (also runs the ingestion tests)
-python3 -m pip install -r requirements-docs.txt
-zensical build --strict                                # job: documentation
-```
+The `backend` job runs `pnpm run check`, which also runs the ingestion tests, and the `documentation` job runs `zensical build --strict` after `python3 -m pip install -r requirements-docs.txt`. The "Commands" section of the [rules for developers and agents](agent-rules.md#commands) gives the toolchain check and these 2 commands in the order we run them on a laptop.
 
 The `eval-gate` job runs `pnpm run eval:score` from the repository root against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json`. It expects exit code 1.
 When `EVAL_OBSERVATIONS` is set, the job also scores that run (the variable holds a path from the repository root), and a below-mark score fails the validate stage and blocks deployment review.

@@ -1,5 +1,5 @@
 // Domain types (GLOSSARY.md). No AWS types here (AGENTS.md rule 3). The Knowledge Base owns
-// chunking, so this models routing, evidence handling and answer policy, not
+// chunking, so this models the answer path, evidence handling and answer policy, not
 // retrieval internals.
 
 export interface Question {

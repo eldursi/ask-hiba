@@ -2,7 +2,7 @@
 
 > This page is for a new dev AWS account only. Never use it for the company account: that starts at the [deployer guide](deployer-guide.md). All other pages start at the [docs home](index.md).
 
-A fresh clone and a new dev AWS account need a one-time setup, and a coding agent or a person can follow this page from top to bottom. We prepare the machine and the account first. We then deploy with the commands of [Update the dev account](deploy-dev-from-a-laptop.md), and last we prove that the deploy works. The rules that protect the account are on that page and apply here too.
+A fresh clone and a new dev AWS account need a one-time setup, and a coding agent or a person can follow this page from top to bottom. We prepare the machine and the account first, then deploy, and last we prove that the deploy works. This page holds every step of the first deploy; some steps link to [Update the dev account](deploy-dev-from-a-laptop.md) for the detail of a command. After the first deploy, each later deploy uses that page alone. The rules that protect the account are on that page and apply here too.
 
 Run every command from the repo root, in 1 zsh terminal. Every step ends with a **Worked when** line that a command can check. A step marked HUMAN ONLY needs a person with AWS admin rights. Report any point where you had to guess, ask or read code.
 
@@ -23,7 +23,7 @@ The deployer edits no file in the repository. It sets the values below as enviro
 | Model profile id | `MODEL_PROFILE_ID` | Leave unset. The script default is the `eu.` profile of Claude Haiku 4.5. | Do not change it unless the developer says so. |
 | Embedding model ARN | `EMBEDDING_MODEL_ARN` | Leave unset. Dev takes `embeddingModelArn` from `cdk.json` (Titan Text Embeddings V2). A different value replaces the Knowledge Base. | Nothing to do. |
 | Model ARN | `MODEL_ARN` | Leave unset. The script reads the `eu.` profile ARN from Bedrock; CDK makes the tagged copy. | Nothing to do (see Step 7). |
-| `dailyCap` | `--context dailyCap=N` | Daily limit of questions; every question counts. Default 40. | Leave unset unless the person with AWS admin rights gives a number. |
+| `dailyCap` | `--context dailyCap=N` | Daily limit of questions; every question counts. Unset, the code default applies (see the [configuration reference](deploy/configuration-reference.md#required-context-keys)). | Leave unset unless the person with AWS admin rights gives a number. |
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
 | `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 9 FAIL on the anomaly check; its `fix:` line prints the value. The stack then subscribes OpsAlerts to that monitor and creates none. |
 
@@ -31,15 +31,14 @@ The first deploy of a new account sets no `gitlabProjects`, `confluenceSpaces`, 
 
 ### Optional settings
 
-The settings below belong after this page. Set each one only when the person with AWS admin rights asks.
+The settings below belong after this page. Set each one only when the person with AWS admin rights asks. The [configuration reference](deploy/configuration-reference.md) gives the range, the default and the effect of each.
 
 - `apiProtection=secret-header`: the API refuses requests without the shared secret header. The steps are under "After this page".
-- `conversationWindowTurns=N` (1 to 20, default 6): how many of the latest turns a follow-up session keeps and sends to the model. A larger window costs more per follow-up question.
-- `--context refusalAlarmCount=N` (1 to 100, default 3) and `--context refusalAlarmMinutes=N` (1 to 1440, default 15): the alarm emails when N questions are refused within that many minutes, however many were answered.
-- `evalSchedule=<EventBridge schedule expression>`, for example `rate(1 day)`: a scheduled evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. In `secret-header` mode its requests get 403.
-- `rerankerModelArn=<foundation-model ARN in eu-central-1>`: it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1, the only EU Region with Rerank. The deploy-time model Region check does not resolve this ARN yet. A production config refuses any other Region.
-- `guardrailTier=standard`: the input-output guardrail uses the Standard tier and the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region. Unset means `classic`. The grounding guardrail is always Standard through that profile, whatever this value is.
-- `embeddingModelArn=<foundation-model ARN in eu-west-1>`: the model that turns text into vectors. Dev takes it from `cdk.json`, which holds Titan Text Embeddings V2; `EMBEDDING_MODEL_ARN` overrides it for `scripts/deploy-dev.sh`. Production requires it in `deployment/production.json`, with no default in the code. It cannot change in place: a change later replaces the Knowledge Base and every document must be indexed again. The model must output 1024 dimensions.
+- `conversationWindowTurns=N`: how many of the latest turns a follow-up session keeps.
+- `--context refusalAlarmCount=N` and `--context refusalAlarmMinutes=N`: when the refusals alarm emails.
+- `evalSchedule=<EventBridge schedule expression>`: a scheduled Evaluation run, which can spend the whole Daily question cap.
+- `rerankerModelArn=<foundation-model ARN in eu-central-1>`: a Rerank step in eu-central-1.
+- `guardrailTier=standard`: the Standard tier for the input-output guardrail.
 
 ### Account conventions
 
@@ -56,6 +55,8 @@ A deploy with no GitLab project uploads a small sample corpus (`sample-corpus/`)
 Because no sync has run, every answer reports the index age as unknown (`updatedAt: null`, `stale: true`). Real answers need a configured source and 1 completed sync: see [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings), the real-sources variant.
 
 ## Part 1: Prepare the machine
+
+This part gets the code onto your machine and proves that the tools and the checks work before you touch the account.
 
 ### Step 1: Clone the default branch
 
@@ -91,6 +92,8 @@ zensical build --strict
 **Worked when:** all 3 commands exit 0. Record the test count that `pnpm run check` prints.
 
 ## Part 2: Prepare the account
+
+This part signs in to the new account and sets up what the deploy needs from it: the inputs, model access and the CDK bootstrap.
 
 ### Step 4: Sign in to the new account
 
@@ -165,6 +168,8 @@ aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --
 
 ## Part 3: Deploy
 
+This part checks the inputs, previews the change and deploys the 2 stacks.
+
 ### Step 9: Run the pre-deploy checks
 
 First set `CTX` with the no-source variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings). In a new account that holds no AWS-services Cost Anomaly monitor, the `anomalyMonitorArn` line resolves to `None`. Leave that line out, because the stack would pass `None` on as the monitor ARN:
@@ -215,6 +220,8 @@ aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint==
 ```
 
 ## Part 4: Prove it
+
+This part indexes the sample corpus, asks questions against it and records the result.
 
 ### Step 13: Index the sample corpus, then run the quick check
 
@@ -289,12 +296,14 @@ The guards are described in the [operations procedures](operations.md): the Spen
 
 ## Tear down
 
-Follow "Teardown (dev)" in the [operations procedures](operations.md): set each data source to keep its data, delete the S3 Vectors index, destroy the 2 stacks, then delete the 2 log groups that come back. Never destroy a stack that holds real data.
+Follow "Tear down" in the [operations procedures](operations.md#tear-down): set each data source to keep its data, delete the S3 Vectors index, destroy the 2 stacks, then delete the 2 log groups that come back. Never destroy a stack that holds real data.
 
 ## After this page
 
-- Backstage. Install the 2 Backstage plugins with the README at `frontend/packages/backstage-plugin-rag/README.md`. Set `rag.apiBaseUrl` to the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
-- Optional: the secret header. Do this only when the person with AWS admin rights asks for it. The steps, the 403 effect on the quick check and the rotation are in the [operations procedures](operations.md), "API protection secret".
+This section lists the work that follows a working dev account.
+
+- Backstage. Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-rag/README.md`, and the setting is `rag.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
+- Optional: the secret header. Do this only when the person with AWS admin rights asks for it. The steps, the 403 effect on the quick check and the rotation are in the [operations procedures](operations.md#rotate-the-shared-secret), "Rotate the shared secret".
 - Sources and tokens. The Owner decides which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument: see [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret). [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings. With real sources the 2 sync machines exist, and a GitLab project also turns the sample corpus off. Their schedules stay off until `--context syncSchedulesEnabled=true`. Set it only after a manual sync with real tokens completes.
 - Production. Follow the [deployer guide](deployer-guide.md).
 - Access. A green deploy is not a decision to open access. The checks before access opens are in the [release checks](release-checks.md).

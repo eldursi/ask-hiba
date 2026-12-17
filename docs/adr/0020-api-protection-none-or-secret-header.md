@@ -7,7 +7,7 @@
 
 ## Context
 
-The query API is a REST API on API Gateway, reachable over TLS 1.2 or 1.3. Backstage, the company developer portal, is the intended route to it through its backend plugin. However, nothing checks that a request came through Backstage, so the URL is the only thing a caller needs. The URL is not a secret either: it appears in the Backstage configuration and in logs, and in the traffic of any caller that sends requests directly.
+The query API is a REST API on API Gateway, reachable over TLS 1.2 or 1.3. Backstage, the company's documentation website, is the intended route to it through its backend plugin. However, nothing checks that a request came through Backstage, so the URL is the only thing a caller needs. The URL is not a secret either: it appears in the Backstage configuration and in logs, and in the traffic of any caller that sends requests directly.
 
 Anyone who learns the URL can do 3 things:
 
@@ -15,7 +15,7 @@ Anyone who learns the URL can do 3 things:
 - Post feedback.
 - Continue a conversation, if they hold its session id. Without protection the API cannot tell users apart, so per-user session privacy is impossible.
 
-This is a confidentiality risk and also a cost risk. In effect, the corpus is public to anyone who finds the URL, and the cost controls limit how much anyone can ask in a day but not what 1 answer reveals. Additionally, the daily question cap is shared across the whole organisation: 40 questions a day by default in dev and 125 in production. An anonymous caller who knows the URL can send enough questions to use up the cap. Every employee then gets the answer 429 (over the cap) until 00:00 UTC.
+This is a confidentiality risk and also a cost risk. In effect, the corpus is public to anyone who finds the URL, and the cost controls limit how much anyone can ask in a day but not what 1 answer reveals. Additionally, the daily question cap is shared across the whole organisation. An anonymous caller who knows the URL can send enough questions to use up the cap. Every employee then gets the answer 429 (over the cap) until 00:00 UTC.
 
 The cost is a day without answers for all employees, caused by 1 caller who needs no credentials, and a corpus that anyone with the URL can read.
 
@@ -32,12 +32,12 @@ A third mode, for example IAM, a private API or Entra ID, needs its own ADR.
 
 The API has these cost and abuse controls:
 
-- The query Lambda has a reserved concurrency of 20, which sets aside 20 Lambda slots for it.
-- The API stage throttle, which is the request rate limit of the stage, is 3 requests per second with a burst of 10.
+- The query Lambda has a reserved concurrency, which sets aside a fixed number of Lambda slots for it.
+- The API stage throttle, which is the request rate limit of the stage, allows a steady rate and a burst.
 - A daily question cap and the budgets apply.
-- The Backstage backend plugin limits questions only: 1 question in flight per user, 10 a minute with a burst of 5 per user, and 18 in flight in total. Over a limit, the plugin answers 429 and asks the caller to retry after 5 seconds.
+- The Backstage backend plugin limits questions only: questions in flight per user, questions a minute per user, and questions in flight in total. Over a limit, the plugin answers 429 and asks the caller to retry after 5 seconds.
 
-A caller who skips Backstage skips its limits. Only the stage throttle, the reserved concurrency, the daily cap and the Spend stop remain. AWS applies stage throttles on a best-effort basis: in dev, 40 parallel requests passed a burst of 10.
+A caller who skips Backstage skips its limits. Only the stage throttle, the reserved concurrency, the daily cap and the Spend stop remain. AWS applies stage throttles on a best-effort basis: in a dev test, a burst of parallel requests passed the stage burst. The [architecture reference](../system/architecture.md#limits-on-the-question-path) gives each limit.
 
 The API has no WAF, which is AWS's web application firewall. A rate-based rule counts requests, not Lambda slots, and reacts late.
 
@@ -90,7 +90,7 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 | Protection setting and mode registry | context `apiProtection` on `RagRetrievalStack`, registry in `infra/api-protection.ts`, default `none` |
 | API type and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 |
 | Routes | `POST /query`, `POST /feedback` |
-| Stage throttle (3 requests per second, burst 10) | `infra/constructs/query-api-construct.ts` |
+| Stage throttle (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`) | `infra/constructs/query-api-construct.ts` |
 | Backstage plugin limits | `@internal/plugin-rag-backend`; 429 with `Retry-After: 5` |
 | Block reason over the cap | `cost/over-cap` |
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts` |
@@ -111,3 +111,9 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 | Test of the secret, the variables and the read grant per mode | `infra/api-protection.test.ts` |
 | Test that the composition root accepts the `secret-header` environment | `tests/architecture/env-contract.architecture.test.ts` |
 | Test that pins the stage numbers | `tests/silent-limits.test.ts` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [API protection modes](../system/architecture.md#api-protection-modes): how each mode works in the code.
+- [Rotate the shared secret](../operations.md#rotate-the-shared-secret): the procedure in mode `secret-header`.

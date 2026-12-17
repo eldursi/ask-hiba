@@ -17,16 +17,13 @@ Rules: see the root AGENTS.md.
   the DynamoDB read client (Spend stop, freshness) and the audit log.
   `implementations/bedrock/client.ts` pins the Rerank client to eu-central-1.
 - `implementations/bedrock/converse-generation.ts` - `ConverseGeneration`, the 1 answer path (D-203): retrieve, optional Rerank, Converse with the
-  input-output guardrail, and the follow-up rewrite from the `history` the answer path passes. With a reranker, `compose.ts` retrieves
-  `rerankCandidates` (default 100) and Rerank keeps `passagesToModel` (default 20); otherwise retrieval returns `numberOfResults`.
-  Each passage reaches the model as `[n] <title> (last updated: <date>)` (`core/passage-header.ts`) inside a `<passage>` tag that carries a random
-  per-request boundary, so a page cannot close its own passage; the grounding source uses the same header
-  and body, each distinct pair once. `retrievedSources` in the audit record lists the passages sent to the model (D-289).
+  input-output guardrail, and the follow-up rewrite from the `history` the answer path passes. The candidate counts, the passage header
+  (`core/passage-header.ts`) and the `<passage>` boundary are described in `docs/system/architecture.md`, "Stage 6: Reranking".
 - `implementations/s3vectors/hybrid-retrieval.ts` - `hybridRetriever`, the only retriever (D-235): 1 embedding with
   the KB's model, then 1 S3 Vectors `QueryVectors` with a vector and a keyword (BM25) part. While the full-text field builds, it
   runs vector-only and the audit record says `hybridFallback`.
 - `implementations/dynamo/dynamo-conversation-store.ts` - the `ConversationStore` implementation: 1 item per
-  session in `ConversationTable`, the last turns (setting `conversationWindowTurns`, default 6, D-273), TTL 24 h, `GetItem` and a conditional `PutItem` only (D-234).
+  session in `ConversationTable`, the last turns (setting `conversationWindowTurns`, D-273), TTL `TTL_SECONDS`, `GetItem` and a conditional `PutItem` only (D-234).
   A read returns no history when `ttl` is expired (`ttl <= now`), missing or not a number; the Conversation then starts a new session id (D-268).
 - `compose.ts` - the wiring file of the query Lambda (rule 3: the 1 wiring file). `createProductionApp` wires from env. Test-only wiring lives in `../tests/support/fake-answer-path.ts`.
   It reads env only through `readQuerySettings` (`../contracts/query-settings.ts`, D-104), which also gives the API entry its
@@ -69,7 +66,7 @@ Rules: see the root AGENTS.md.
 - The daily question cap (`implementations/dynamo/dynamo-cost-guard.ts`) makes 1 strongly consistent Spend stop `GetItem` (`pk=spend-stop`),
   then 1 conditional counter `UpdateItem` (`pk=count#<date>`), both in SystemStateTable (`SYSTEM_STATE_TABLE_NAME`); no transaction (D-138). `ERROR_PRESENTATION` (`modules/serving/query-handler.ts`) maps
   `cost/over-cap` and `cost/spend-stop` to 429.
-- The query Lambda times out at 25 s; the API entry keeps `QUERY_DEADLINE_AUDIT_RESERVE_MS` (4 s) for the audit write.
+- The query Lambda times out at `queryTimeout` (`infra/constructs/query-api-construct.ts`); the API entry keeps `QUERY_DEADLINE_AUDIT_RESERVE_MS` (4 s) for the audit write.
 - Conversations: the API entry carries `x-rag-session-id` to `handleQuery`; ADR-0024 holds the expiry and cap rules. In mode `secret-header` the session is bound to `x-rag-user`
   (`modules/serving/session-binding.ts`, D-122): the answer returns a signed token, and a token signed for someone else starts a new session.
   `Conversation` (`modules/conversation/`) stores a turn only after the Answer policy, and `capTurns` (`modules/conversation/turn-caps.ts`) runs in `Conversation.record` and in the store's conflict retry (D-290).

@@ -1,6 +1,6 @@
 // IndexSource (infra/constructs/index-machine.ts) run in the ASL
-// simulator: acceptance, the native start and poll, and the routing of every finalisation outcome (plan
-// section 2). The decisions inside the Lambdas are tested in ingestion/handlers/finalise-index.test.ts and
+// simulator: acceptance, the native start and poll, and the routing of every finalisation outcome
+// (ADR-0022). The decisions inside the Lambdas are tested in ingestion/handlers/finalise-index.test.ts and
 // scheduled-ownership.test.ts. Mocked AWS: live results are in ADR-0022.
 import { describe, it, expect } from 'vitest';
 import { Stack } from 'aws-cdk-lib';

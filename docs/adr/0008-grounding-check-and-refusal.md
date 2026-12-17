@@ -32,7 +32,7 @@ When the check fails, the reply is marked as refused and carries the standard re
 
 ### The threshold is provisional
 
-The code default is 0.7, and production must set the threshold in its deployment settings. Dev runs 0.6, and production also runs 0.6. We chose 0.6 without company evaluation scores. On the Standard tier the scores we have seen are 1 for a correct answer, 0 for wrong facts and 0.6 for a hedged 2-step inference. AWS blocks below the threshold, so 0.6 passes the hedged inference and every wrong fact still blocks.
+The code has its own default, and production must set the threshold in its deployment settings. Dev runs 0.6, and production also runs 0.6. We chose 0.6 without company evaluation scores. On the Standard tier the scores we have seen are 1 for a correct answer, 0 for wrong facts and 0.6 for a hedged 2-step inference. AWS blocks below the threshold, so 0.6 passes the hedged inference and every wrong fact still blocks.
 
 ### The Standard tier
 
@@ -81,7 +81,7 @@ The index status read never stops an answer. [ADR-0027](0027-a-stale-or-unreadab
 ## Consequences
 
 - A refusal replaces a confident guess, and some correct answers are refused when the score falls below the threshold.
-- The threshold has no calibrated value. The values 0.7 and 0.6 stay provisional until the Owner picks a value from the first real-corpus Evaluation run.
+- The threshold has no calibrated value. The code default and the production value stay provisional until the Owner picks a value from the first real-corpus Evaluation run.
 - The non-answer check adds 1 model call per grounded answer, and none when it is turned off. It fails open, so during an outage the system returns the grounded answer.
 - The grounding guardrail has 1 writer, a custom resource, and its policy must always carry the tier setting.
 - We revisit this decision when the company Evaluation gives real scores, or when CloudFormation gets a grounding tier property.
@@ -97,7 +97,7 @@ The index status read never stops an answer. [ADR-0027](0027-a-stale-or-unreadab
 | Refused reply | `refused: true` |
 | Refusal text | `REFUSAL_TEXT` |
 | Guardrail block text | `GUARDRAIL_BLOCK_TEXT` |
-| Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, context `groundingThreshold`, code default 0.7; dev `--context groundingThreshold=0.6`; production 0.6 in `deployment/production.json` (D-292, D-293) |
+| Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, which holds the code default; context `groundingThreshold`; dev `--context groundingThreshold`; production in `deployment/production.json` (D-292, D-293) |
 | Guardrail profile and filters | `eu.guardrail.v1:0`; filter `GROUNDING`; `RELEVANCE` not used |
 | Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts`; guardrail name `rag-grounding-guardrail`; policy carries `tierConfig` |
 | CloudFormation resources | `AWS::Bedrock::Guardrail` (no tier property), `AWS::Bedrock::GuardrailVersion` |
@@ -115,3 +115,9 @@ The index status read never stops an answer. [ADR-0027](0027-a-stale-or-unreadab
 | Evaluation rules | `eval/AGENTS.md` |
 | Retrieval score rejection | D-24 |
 | Denied topics trial | [D-155](../decision-log.md#d-155) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Answer policy](../system/architecture.md#stage-8-answer-policy): how the code runs the grounding check.
+- [Chat messages](../system/chat-messages.md): the refusal texts that the reader sees.

@@ -2,8 +2,8 @@
   "_comment": [
     "The source record: the control-table items for one ingestion source.",
     "",
-    "Writers: ingestion/aws/source-lock.ts acquires the ownership record for ImportSource (`acquire_import`, through",
-    "the acceptance Lambda), moves it to IndexSource (`take_over`), and COMMITs (one TransactWriteItems: Put the",
+    "Writers: ingestion/aws/source-lock.ts acquires the ownership record for ImportSource (`acquireImport`, through",
+    "the acceptance Lambda), moves it to IndexSource (`takeOver`), and COMMITs (one TransactWriteItems: Put the",
     "last complete sync and Delete the record on the condition that this run still owns it) or RELEASEs it.",
     "ImportSource and IndexSource also release natively, and ImportSource sets `draining` and `drainUntil`",
     "natively (MarkDraining), both with `lock.conditions.release`. IndexSource sets `indexJobId` natively",

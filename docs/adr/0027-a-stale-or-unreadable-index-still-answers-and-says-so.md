@@ -44,3 +44,9 @@ We considered refusing every answer while the index is stale or unreadable. We d
 | Raw failure in the audit record | `indexReadError` |
 | Tests | `tests/architecture/query-response-contract.architecture.test.ts`, `tests/architecture/sync-cadence.architecture.test.ts` |
 | Decision entries | [D-75](../decision-log.md#d-75), [D-313](../decision-log.md#d-313) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Chat messages](../system/chat-messages.md#warnings-and-the-age-line): the age line and the warnings the reader sees.
+- [Alarms](../RUNBOOK.md): the freshness alarm.

@@ -39,7 +39,7 @@ Each concept below is a type or a value that the code passes along the chain. Th
 | Draft | The generated text, its Evidence and its steps. An empty text means "nothing to cite" and leads to a Refusal. | Each implementation of `AnswerGeneration` |
 | Step | 1 diagnostic step, such as `guardrail-intervened/input` or `no-evidence`. It goes to the audit log, never into the response. | Code type `Step`, field `steps` |
 | Citation | An internal pointer from a span of the answer to 1 Passage in the Evidence. It never reaches the caller. | `parseCitationMarkers` in `ConverseGeneration` |
-| ResponseCitation | The citation the User sees: a title and a URL. The wire also carries a snippet and a date, and the chat shows only the link. | The Answer policy |
+| ResponseCitation | The citation the User sees: a title and a URL. The wire also carries a snippet and a date. The chat shows the link and, when the source has one, the date. | The Answer policy |
 | Answer | The response the Answer policy releases: text, ResponseCitations and a `refused` flag | The Answer policy |
 | Identifier | An exact string that names a thing. Hybrid search finds it in the page text, and there is no separate lookup. GitLab front matter can declare identifiers as metadata for evaluation drafting. | The GitLab importer ([ADR-0024](adr/0024-three-dynamodb-tables.md)) |
 

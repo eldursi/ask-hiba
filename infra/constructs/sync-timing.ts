@@ -29,7 +29,7 @@ export const SYNC_TIMING = {
   /** StartIngestionJob and GetIngestionJob. */
   getJobTimeout: Duration.seconds(30),
 } as const;
-/** Import ownership: execution start + the import timeout + the queue handoff (plan section 1). */
+/** Import ownership: execution start + the import timeout + the queue handoff (ADR-0022). */
 export const IMPORT_LOCK = Duration.seconds(SYNC_TIMING.importTimeout.toSeconds() + SYNC_TIMING.queueHandoff.toSeconds());
 /** Index ownership: the IndexSource start + its timeout. */
 export const INDEX_LOCK = SYNC_TIMING.indexTimeout;
@@ -49,8 +49,8 @@ function longestScheduleGapHours(hours: readonly number[]): number {
 }
 
 /**
- * The longest silence a healthy system can produce: the longest schedule gap plus 1 healthy run
- * (section 6.3). With [3, 12] the gaps are 9 h and 15 h, so 15 + 4 = 19 h.
+ * The longest silence a healthy system can produce: the longest schedule gap plus 1 healthy run.
+ * With [3, 12] the gaps are 9 h and 15 h, so 15 + 4 = 19 h.
  */
 export const MAX_HEALTHY_LAST_COMPLETE_SYNC_SILENCE_HOURS = longestScheduleGapHours(SYNC_SCHEDULE_HOURS_UTC) + HEALTHY_RUN_HOURS;
 // 2-hour periods: CloudWatch caps an alarm's evaluation range at 1 day when the period is under 1 h,
@@ -107,7 +107,7 @@ export const INDEX_CAPACITY_RETRY: RetryProps = {
   errors: ['BedrockAgent.ConflictException', 'BedrockAgent.ServiceQuotaExceededException', 'BedrockAgent.ThrottlingException'],
   maxAttempts: 3, interval: Duration.seconds(300), backoffRate: 1,
 };
-/** GetIngestionJob errors that the next 60 s poll retries (plan section 5): no immediate retry. */
+/** GetIngestionJob errors that the next 60 s poll retries (ADR-0022): no immediate retry. */
 export const TRANSIENT_INDEX_READ_ERRORS = [
   'States.Timeout', 'BedrockAgent.InternalServerException', 'BedrockAgent.ServiceUnavailableException',
   'BedrockAgent.ThrottlingException',

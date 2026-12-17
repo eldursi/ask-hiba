@@ -1,6 +1,6 @@
 # Requirements
 
-This page lists what HIBA must do and how well it must do it, and it says for each requirement whether we meet it today. We wrote it for the owner, so it names no code: the [requirements evidence](requirements-evidence.md) page holds the files, tests and decisions behind each row, and the [architecture](architecture.md) page explains the design.
+This page lists what HIBA must do and how well it must do it, and it says for each requirement whether we meet it today. We wrote it for the owner, so it names no code: the [requirements evidence](requirements-evidence.md) page holds the files, tests and decisions behind each row, and the [architecture](architecture.md) page explains the design. The values of the limits and settings are on the [configuration reference](../deploy/configuration-reference.md) and in the [architecture](architecture.md#limits-and-trade-offs) page.
 
 ## Status words
 
@@ -21,18 +21,18 @@ We start with the gaps, because they are the part of this page that asks for a d
 
 | Gap | What closes it | Who | Requirements |
 |---|---|---|---|
-| Answer quality rests on placeholder pass marks and on 28 starter questions over sample pages, and nothing scores context precision or recall. | A company evaluation set, drafted after the first sync, and pass marks calibrated on it. | Deployer drafts, Owner approves | ANS-3, EVAL-1, EVAL-5, EVAL-8, EVAL-12, EVAL-13, EVAL-14 |
+| Answer quality rests on placeholder pass marks and on starter questions over sample pages, and nothing scores context precision or recall. | A company evaluation set, drafted after the first sync, and pass marks calibrated on it. | Deployer drafts, Owner approves | ANS-3, EVAL-1, EVAL-5, EVAL-8, EVAL-12, EVAL-13, EVAL-14 |
 | No sync has run against the company GitLab or Confluence. | A first deploy with the sources configured and the schedules turned on. | Deployer | SYNC-1, SYNC-2, SYNC-12, SEC-3 |
 | The chat has not been installed in the company Backstage. | The plugin install in the real host. | Deployer | CHAT-5, CHAT-9 |
 | The cost limits have not been checked against a real bill. The production budget rests on an estimate of 0.07 USD a question. | The first real bill. | Owner | COST-4, COST-5, COST-6, COST-7 |
-| The Owner cannot stop all spend in 1 step. The Spend stop blocks questions only, and stopping sync is a manual procedure. | Not decided. | Not decided | COST-8 |
+| The Owner cannot stop all spend in 1 step. The Spend stop blocks questions only, and stopping sync is a manual procedure. | Not decided. | No named owner | COST-8 |
 | Alarms reach nobody until a real email address is set and its subscription confirmed. | A real alert address in the production file and a confirmed subscription. | Deployer | OPS-6 |
 | The CI pipeline has never run, so the production deploy path and the CI evaluation are unproven. | A first GitLab pipeline run. | Owner | OPS-15, CODE-8, EVAL-9 |
 | The production model is not chosen. | An owner decision on the model. | Owner | OPS-18 |
 | The personal-data rule holds only in part: no Owner role for the audit logs exists in this repo, and the full question text goes to the audit log unchanged. | An Owner role for the audit logs. | Owner | SEC-9 |
-| The deploy role has administrator access, so IAM is not least privilege everywhere. | Not decided. | Not decided | SEC-6 |
-| Several targets are not set: no latency budget, no corpus size or throughput target, no freshness target, and no date on each cited source. | A stated number for each. | Owner | SPEED-3, SPEED-4, SPEED-8, SYNC-15, CHAT-10 |
-| 2 protections are not built: customer-managed encryption keys and a private network path to Bedrock. | Not decided. | Not decided | SEC-12, SEC-13 |
+| The deploy role has administrator access, so IAM is not least privilege everywhere. | Not decided. | No named owner | SEC-6 |
+| Several targets are not set: no latency budget, no corpus size or throughput target, no freshness target, and no rule for a cited source that has no date. | A stated number for each, and a rule for a source with no date. | Owner | SPEED-3, SPEED-4, SPEED-8, SYNC-15, CHAT-10 |
+| 2 protections are not built: customer-managed encryption keys and a private network path to Bedrock. | Not decided. | No named owner | SEC-12, SEC-13 |
 | The protected API mode and the first company deploy by a newcomer have not run. | A deploy in the company account. | Deployer | SEC-2, OPS-19 |
 
 The current state of each live check is on the [status and risks](status-and-risks.md) page.
@@ -45,14 +45,14 @@ These requirements cover how HIBA finds passages, writes an answer and decides t
 |---|---|---|---|
 | ANS-1 | Every answer must pass 1 final check, and no path may return an answer that skipped it. | Met | |
 | ANS-2 | When we cannot ground an answer, the system must return a refusal, not a guess or an error page. | Met | A refusal is a normal reply with its own text. |
-| ANS-3 | The grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. | Met | The threshold is 0.7 by default and 0.6 in production. Neither value is calibrated, so a borderline question can be refused on one run and answered on another. |
+| ANS-3 | The grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. | Met | Neither the code default of the threshold nor the production value is calibrated, so a borderline question can be refused on one run and answered on another. |
 | ANS-4 | When a grounded reply does not answer the question, a second check must turn it into a refusal. | Met | When that check is unavailable, the grounded answer goes out unchecked. |
 | ANS-5 | Every citation must point to a passage we retrieved, each source must get 1 number, and the system must refuse when no citation resolves. | Met | |
-| ANS-6 | A follow-up question must be answered with the earlier turns of the conversation as context. | Met | We use the last 6 turns. A conversation expires 24 hours after its last saved turn. |
-| ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. | Met | The answer warns when the index is older than 48 hours. When the index age cannot be read, the answer reports it as unknown. |
+| ANS-6 | A follow-up question must be answered with the earlier turns of the conversation as context. | Met | We use a window of the latest turns, and a conversation expires a set time after its last saved turn. |
+| ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. | Met | The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. |
 | ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. | Met | Names, email addresses, phone numbers and usernames are not masked. |
 | ANS-9 | Retrieval must combine keyword search and vector search. | Met | |
-| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. | Met | 12 by default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). |
+| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. | Met | [Stage 6: Reranking](architecture.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). |
 | ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | Met | |
 | ANS-12 | The system must rerank the retrieved passages before it writes the answer. | Off by default | Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. |
 
@@ -63,15 +63,15 @@ These requirements cover what the question API returns and what the chat in Back
 | Id | Requirement | Status | Limit or note |
 |---|---|---|---|
 | CHAT-1 | Every response must carry its time taken and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. | Met | A request rejected at the API entry carries only an error and its kind. |
-| CHAT-2 | The API must check each request and reject one that is not valid. | Met | A question has at most 4,000 characters, and the grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. |
+| CHAT-2 | The API must check each request and reject one that is not valid. | Met | A question has a length limit, and the grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. |
 | CHAT-3 | Each error must map to a fixed HTTP status, and no error may be thrown between modules. | Met | Over the cost limit gives 429, a backend failure 502, a timeout 504 and an invalid request 400. |
 | CHAT-4 | The chat client must never throw, and must return a result that the caller checks. | Met | |
 | CHAT-5 | The chat must run as a Backstage plugin. | Not proven live | |
-| CHAT-6 | Each citation must show its number and its title, linked to the source. | Met | The citation shows no snippet and no date. |
+| CHAT-6 | Each citation must show its number and its title, linked to the source. | Met | The citation shows no snippet. It shows the date when the source has one (CHAT-10). |
 | CHAT-7 | A user must be able to rate an answer and report a problem with it. | Met | Thumbs up or down, an optional category and a comment. |
 | CHAT-8 | The chat must show the Spend stop under its own title, apart from the daily limit. | Met | |
-| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. | Not proven live | Per user: 1 question at a time and 10 a minute, with a burst of 5. In total: 18 at a time. |
-| CHAT-10 | Each citation must show how fresh its source is. | Not met | A citation carries a date only when the source had one, and the chat shows the index age instead. |
+| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. | Not proven live | Limits on questions at a time and a minute per user, and on questions at a time in total. |
+| CHAT-10 | Each citation must show how fresh its source is. | Not met | The citation shows "updated <date>" when the source carried a date, and no date otherwise. The chat also shows the index age. |
 
 ## Sync
 
@@ -87,14 +87,14 @@ These requirements cover how we copy GitLab and Confluence pages into storage. A
 | SYNC-6 | The system must stop citing withdrawn content. | Met | A page labelled deprecated, a confirmed deletion, and an old version whose newer version could not be read. |
 | SYNC-7 | The system must hold back a document it cannot use, raise an alarm and sync the rest. | Met | A body has no size cap. |
 | SYNC-8 | The system must write a metadata file for each document, in the shape Bedrock requires. | Met | |
-| SYNC-9 | Each document's metadata must fit the store's limits. | Met | 1 KB and 35 keys per vector. We hold a document back at 921 bytes of metadata. |
-| SYNC-10 | The system must split a source that is too large for 1 call into projects or spaces, and resume each one after a call stops. | Met | Progress is saved after every batch of 25 documents. 1 import has 12 hours. |
+| SYNC-9 | Each document's metadata must fit the store's limits. | Met | We hold a document back before its metadata reaches the store's size limit. |
+| SYNC-10 | The system must split a source that is too large for 1 call into projects or spaces, and resume each one after a call stops. | Met | Progress is saved after every batch. 1 import has a time limit. |
 | SYNC-11 | A stopped call must leave no half-written document that a later run misses. | Met | |
 | SYNC-12 | The system must sync every configured source twice a day. | Not proven live | The schedules stay off until the Deployer turns them on. |
 | SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Met | |
 | SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. | Met | A run with held-back documents still counts, marked partial. |
 | SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | Not met | No number is set. |
-| SYNC-16 | Failed run starts must be kept for inspection and retry. | Met | Kept for 14 days. |
+| SYNC-16 | Failed run starts must be kept for inspection and retry. | Met | Kept in a dead-letter queue. |
 | SYNC-17 | Every sync call must stop before its time limit. | Met | An importer call stops 2 minutes before its 15-minute limit. |
 
 ## Indexing
@@ -103,7 +103,7 @@ Bedrock parses, chunks and embeds the stored pages, and an S3 Vectors index hold
 
 | Id | Requirement | Status | Limit or note |
 |---|---|---|---|
-| INDEX-1 | Bedrock must parse, chunk and embed the documents with fixed settings. | Met | Semantic chunking of 512 tokens. Titan Text Embeddings V2 with 1,024 dimensions. A change to them replaces the data source or the index. |
+| INDEX-1 | Bedrock must parse, chunk and embed the documents with fixed settings. | Met | Semantic chunking and Titan Text Embeddings V2. A change to them replaces the data source or the index. |
 | INDEX-2 | Vectors must live in an S3 Vectors index, with 1 data source per source folder. | Met | |
 | INDEX-3 | The sync state files must stay outside the indexed folders. | Met | |
 | INDEX-4 | The system must start 1 indexing job for each index request, so a failed job heals on the next run. | Met | Bedrock runs 1 indexing job at a time. |
@@ -115,11 +115,11 @@ These requirements keep spend inside a limit the owner sets. The Spend stop is t
 
 | Id | Requirement | Status | Limit or note |
 |---|---|---|---|
-| COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. | Met | 40 a day by default and 125 in production. The count resets at 00:00 UTC. |
+| COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. | Met | The cap is a deployment setting. The count resets at 00:00 UTC. |
 | COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. | Met | 1 question takes 1 unit however many model calls it makes. |
 | COST-3 | The system must block every paid question as soon as the Spend stop is set. | Met | It does not stop sync spend. |
-| COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. | Not proven live | 84 USD a month by default and 263 USD in production. |
-| COST-5 | Cost alerts must reach the Owner before the monthly stop. | Not proven live | A daily budget of 20 USD by default, and an anomaly alert at 10 USD. AWS updates budget data up to 3 times a day. |
+| COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. | Not proven live | The monthly budget is a deployment setting. |
+| COST-5 | Cost alerts must reach the Owner before the monthly stop. | Not proven live | A daily budget and an anomaly alert. AWS updates budget data up to 3 times a day. |
 | COST-6 | The cost estimates must be checked against the first real bill before the budget is approved. | Not met | |
 | COST-7 | The cost per ingested document or per GB indexed must be known. | Not met | |
 | COST-8 | The Owner must be able to stop all spend within minutes. | Not met | The Spend stop blocks questions. Sync keeps running until someone stops it by hand. |
@@ -139,7 +139,7 @@ These requirements cover how we measure answer quality. An evaluation set is a l
 | EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. | Off by default | Dev only. Each case takes 1 unit of the daily cap. 1 run has 15 minutes, which fits about 25 cases at the 35-second limit per question; the starter set holds 28. The run sends no shared secret, so the protected mode refuses it. |
 | EVAL-8 | We must score answer quality: faithfulness, relevance, context precision and context recall. | Not met | Opt-in judges score faithfulness, correctness and relevance, uncalibrated. Nothing scores context precision or recall. |
 | EVAL-9 | CI must run the evaluation scorer on every change. | Not proven live | It scores live results only when a live run's results are supplied. |
-| EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. | Met | No source IP is stored. Feedback expires after 30 days. |
+| EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. | Met | No source IP is stored. Feedback expires. |
 | EVAL-11 | A quick check must test the contract of a deployed system. | Met | 4 cases with 7 checks. |
 | EVAL-12 | A live run must meet an overall pass rate. | Not met | No overall floor exists. |
 | EVAL-13 | An out-of-corpus question must be refused on every repeated run. | Not proven live | The refusal comes from the check in ANS-4. |
@@ -151,11 +151,11 @@ These requirements cover response time and load. The target is an internal tool 
 
 | Id | Requirement | Status | Limit or note |
 |---|---|---|---|
-| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. | Met | The question Lambda stops at 25 seconds. Our handler ends the request 4 seconds before that, so it can still return its own error and write the audit record. |
+| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. | Met | The question Lambda has a timeout. Our handler ends the request 4 seconds before it, so it can still return its own error and write the audit record. |
 | SPEED-2 | Slow answers must raise an alarm before users see timeouts. | Met | When the slowest 5 percent of answers take 20 seconds or more over 5 minutes. |
 | SPEED-3 | Questions must meet a stated end-to-end time budget. | Not met | Every response measures its time, but no budget exists. |
 | SPEED-4 | A new retrieval step must not multiply time and cost unnoticed. | Not met | No target. |
-| SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. | Met | 3 requests a second with a burst of 10. |
+| SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. | Met | The API Gateway stage throttle. |
 | SPEED-6 | The question Lambda must run a bounded number of copies at a time. | Met | 20 at a time. |
 | SPEED-7 | The index must suit low traffic at the lowest running cost. | Met | |
 | SPEED-8 | The system must handle a stated corpus size and throughput. | Not met | No target. The company holds about 960 GitLab projects and 127 Confluence spaces. |
@@ -210,7 +210,7 @@ These requirements cover who can reach the system and what happens to the data. 
 | SEC-5 | Stored pages must be private, encrypted and reachable only over TLS. | Met | |
 | SEC-6 | Each permission must be the smallest that works and must name its resource. | Not met | The deploy role has administrator access. Reranking is granted on all resources, because it has no resource type. |
 | SEC-7 | Browser origins must be an explicit list. | Met | This controls what a browser may read, not who may call. |
-| SEC-8 | Audit records must be kept long enough to stand in for sign-in records. | Met | Audit and operational logs keep 1 month. Feedback expires after 30 days. |
+| SEC-8 | Audit records must be kept long enough to stand in for sign-in records. | Met | Audit and operational logs, and feedback, expire after the periods that [Personal data and retention](data-flow-inventory.md) gives. |
 | SEC-9 | Personal data in the pages, the questions and the feedback must be kept to a minimum, masked where we built masking, and deleted by expiry. | Not met | The full question text goes to the audit log unchanged. |
 | SEC-10 | Storage must stay in eu-west-1 and model calls must stay in the EU. | Met | A deploy outside the EU fails. |
 | SEC-11 | The grounding guardrail must check grounding only, and a separate guardrail on the model call must hold the prompt-attack, content and personal-data rules. | Met | |

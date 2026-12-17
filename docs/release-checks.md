@@ -4,22 +4,129 @@ This page holds the checks we run on each deploy, first in the dev account and t
 
 ## Before access opens
 
-Before Users get access, we prove each point of this list and keep the proof: the date, the person, the command output and any failed step. We keep access closed if we cannot show proof for any point. The checks promise no response time and no out-of-hours cover. The check ids in the last column are on this page; the other points use the [operations procedures](operations.md).
+Before Users get access, we prove each point of this list and keep the proof: the date, the person, the command output and any failed step. We keep access closed if we cannot show proof for any point. The checks promise no response time and no out-of-hours cover.
 
-| Point to prove | How |
-|---|---|
-| A browser origin that is not trusted causes no Question work and no feedback write. | A request with an untrusted `Origin` |
-| A logged-out Backstage session is denied, and a logged-in session reaches the Backstage backend. | In Backstage |
-| Backstage reaches the API. In mode `none`, the default, direct access also works. In mode `secret-header`, a direct call gets 403. | IAM-1, API-4, API-5 |
-| A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check, FB-3 |
-| A stale, missing or unreadable last complete sync does not block: answers still return, marked as stale (`index.stale: true`). A failed status read reports an unknown index age. | The `index` field of an answer |
-| A source sync handles a partial failure or an overlap safely. | META-1, the first sync |
-| Alert delivery works. We replace `opsAlertEmail` in `deployment/production.json`, deploy through the reviewed GitLab path, confirm that the email subscription is not `PendingConfirmation`, then trigger 1 harmless test alarm and check that it arrives. | FB-2 |
-| Audit and log retention are set: every target CloudWatch audit and operations log group has `RetentionInDays=30`. | `aws logs describe-log-groups` |
-| Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. TTL (time to live) is the automatic expiry of old items. DynamoDB deletes expired items later, not at an exact time, so we check that a short-lived test record becomes eligible for deletion. We do not claim that deletion happens at exactly 30 days. | `aws dynamodb describe-time-to-live` |
-| Cost tag attribution works. The `user:project$rag-system` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. The Spend stop does not work through the budget until the tag is active, so the Owner engages it by hand until this point passes. | The cost tag step of the hand-over |
-| A manual restore and re-index drill has run. We set the Spend stop, then run the exercise on a disposable test source that is configured for import. First we save a snapshot of the sync state and the documents. Then we test the restore and the re-index, verify S3, clear the Spend stop and ask a verification question in a new conversation. `RETAIN` is not a backup or a restore procedure. | [Recover](operations.md#recover) |
-| The Budget watcher and the Spend stop work. The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion. | [Spend stop](operations.md#spend-stop) |
+The Deployer runs these points after the other checks on this page, with the names from "Set these names first" below, and goes through the results with the Owner. A point that names another person is done by that person. For a point that has no procedure in the repository, the Deployer reports it to the Owner as open, and the Owner decides who proves it and how.
+
+| # | Point to prove | Proof |
+|---|---|---|
+| 1 | A browser origin that is not trusted causes no Question work and no feedback write. | Point 1 below |
+| 2 | A logged-out Backstage session is denied, and a logged-in session reaches the Backstage backend. | Point 2 below |
+| 3 | Backstage reaches the API. In mode `none`, the default, direct access also works. In mode `secret-header`, a direct call gets 403. | IAM-1, API-4, API-5 |
+| 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [3. Hand over](deploy/hand-over.md#ask-1-question-and-run-the-quick-check), FB-3 |
+| 5 | A stale, missing or unreadable last complete sync does not block: answers still return, marked as stale (`index.stale: true`). A failed status read reports an unknown index age. | Point 5 below |
+| 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [3. Hand over](deploy/hand-over.md#run-the-first-sync) |
+| 7 | Alert delivery works: the deployed `opsAlertEmail` is the real address, the email subscription is not `PendingConfirmation`, and 1 harmless test alarm arrives. | FB-2, then point 7 below |
+| 8 | Audit and log retention are set: every target CloudWatch audit and operations log group has `RetentionInDays=30`. | Point 8 below |
+| 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
+| 10 | Cost tag attribution works: the `user:project$rag-system` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. | Point 10 below |
+| 11 | A manual restore and re-index drill has run. | Point 11 below |
+| 12 | The Budget watcher and the Spend stop work. | Point 12 below |
+
+### Point 1: an untrusted browser origin
+
+The query function refuses a request that carries a browser `Origin` header it does not trust before it does any question work or feedback write. In production `allowedOrigins` is `[]`, so every `Origin` is untrusted. Send 1 request to each route with an invented origin:
+
+```bash
+curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
+  -d '{"text":"release check origin"}' "${RAG_BASE_URL}query"
+curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
+  -d '{"traceId":"release-check-origin","verdict":"down"}' "${RAG_BASE_URL}feedback"
+```
+
+Expect `403` and `"kind":"request/disallowed-origin"` from both in mode `none`. In mode `secret-header` the secret check runs first, so expect `403` and `"kind":"request/forbidden"`. Neither request uses a question of the Daily question cap.
+
+### Point 2: a logged-out Backstage session
+
+The Backstage owner, or a person with a Backstage sign-in, does this point, because it needs the company Backstage address.
+
+1. In a private browser window, with no Backstage sign-in, open the company Backstage address. Expect the Backstage sign-in page, not the chat.
+2. Send a question to the backend plugin with no sign-in. The plugin serves its routes under `/api/rag`:
+
+   ```bash
+   curl -sS -o /dev/null -w '%{http_code}\n' -X POST -H 'Content-Type: application/json' \
+     -d '{"text":"release check sign-in"}' "https://<company Backstage address>/api/rag/query"
+   ```
+
+   Expect `401` or `403`, which the plugin guide lists as "Access refused" with no user sign-in.
+3. Signed in, ask 1 question in the chat. Expect an answer or a Refusal, which proves that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [3. Hand over](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
+
+### Point 5: a stale or unreadable last complete sync
+
+Read the `index` field of the IAM-1 reply. Expect it to hold `updatedAt`, the time of the oldest last complete sync, and `stale` and `partial`, and expect `"stale":false` after the first sync. The repository has no command that makes the index stale or its status unreadable on purpose in production, so the live proof of the stale case is open: report it to the Owner as open.
+
+### Point 7: a test alarm arrives
+
+Every alarm emails `OpsAlerts` when it enters `ALARM` and again when it returns to `OK`. The review refuses the placeholder address, so the deployed `opsAlertEmail` is the real one. After FB-2 shows a confirmed subscription, set the refusal alarm to `ALARM` by hand. It reports a Refusal count, and setting its state stops nothing.
+
+```bash
+REFUSALS_ALARM=$(aws cloudwatch describe-alarms --region eu-west-1 \
+  --alarm-name-prefix RagRetrievalStack-ObservabilityRefusalsAlarm --query 'MetricAlarms[0].AlarmName' --output text)
+aws cloudwatch set-alarm-state --region eu-west-1 --alarm-name "$REFUSALS_ALARM" \
+  --state-value ALARM --state-reason "release check: test alarm"
+```
+
+Expect 1 email for the alarm at `opsAlertEmail` within a few minutes. At its next evaluation the alarm returns to its real state, and a second email reports `OK`.
+
+### Point 8: log retention
+
+The command lists the log groups whose names start with a stack name or with `/rag/`. The `/rag/` prefix holds the audit log `/rag/audit-retrieval` and, when invocation logging is on, `/rag/bedrock-invocations`:
+
+```bash
+for PREFIX in RagIngestionStack RagRetrievalStack /rag/; do
+  aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix "$PREFIX" \
+    --query 'logGroups[].[logGroupName,retentionInDays]' --output text
+done
+```
+
+Expect `30` on every row. A row with `None` has no retention: stop and report it.
+
+### Point 9: feedback expiry
+
+TTL (time to live) is the automatic expiry of old items. The query function writes each feedback item with a `ttl` 30 days after the write. DynamoDB deletes expired items later, not at an exact time, so we do not claim that deletion happens at exactly 30 days.
+
+```bash
+FEEDBACK_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+  --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FeedbackTable')].PhysicalResourceId" --output text)
+aws dynamodb describe-time-to-live --region eu-west-1 --table-name "$FEEDBACK_TABLE"
+aws dynamodb get-item --region eu-west-1 --table-name "$FEEDBACK_TABLE" \
+  --key "{\"pk\":{\"S\":\"$TRACE\"}}" --query 'Item.ttl.N' --output text
+```
+
+Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`. The second command reads the FB-3 report by its `traceId`, and expect a Unix time in seconds about 30 days after FB-3 ran. A check that a short-lived test record becomes eligible for deletion needs a test item written by hand with a `ttl` in the past, and the repository has no command for it: report that part to the Owner as open.
+
+### Point 10: cost tag attribution
+
+First run the cost tag check of [3. Hand over](deploy/hand-over.md#activate-the-cost-tag). It must print `Active`. Then read the filters of the budgets:
+
+```bash
+aws budgets describe-budgets --account-id <ACCOUNT_ID> --query 'Budgets[].[BudgetName,CostFilters.TagKeyValue]'
+```
+
+Expect 2 budgets of HIBA, the monthly and the daily one, each with `user:project$rag-system`. Then, 24 hours or more after the activation, read the spend by tag for the days since the deploy:
+
+```bash
+aws ce get-cost-and-usage --region us-east-1 --time-period Start=<YYYY-MM-DD>,End=<YYYY-MM-DD> \
+  --granularity DAILY --metrics UnblendedCost --group-by Type=TAG,Key=project
+```
+
+Expect a group `project$rag-system` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so the Owner engages it by hand, as [Spend stop](operations.md#spend-stop) describes.
+
+### Point 11: a restore and re-index drill
+
+The drill runs with the Spend stop set, on a disposable test source that is configured for import. First we save a snapshot of the sync state and the documents. Then we test the restore and the re-index, verify S3, clear the Spend stop and ask a verification question in a new conversation. `RETAIN` is not a backup or a restore procedure.
+
+The repository has no procedure for this drill. [Recover](operations.md#recover) covers the recovery of a table and of the Knowledge Base, not a drill, and a test source needs a change to `deployment/production.json` and a deploy. The Deployer does not add a test source on their own: report this point to the Owner as open, and the Owner decides who runs the drill and when.
+
+### Point 12: the Budget watcher and the Spend stop
+
+The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion. Prove the Spend stop by hand with the commands of [Spend stop](operations.md#spend-stop):
+
+1. Engage it with the ENGAGE command, and read it back with the CHECK command. Expect `true`.
+2. Ask 1 question, as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.
+3. Reset it with the RESET command. Expect CHECK to print nothing, and the next question to get an answer.
+
+The Budget watcher sets the Spend stop by itself only when the monthly budget reaches 100 %, and the repository has no command that starts it on purpose in production. Point 10 proves that the budget sees the spend; report the Budget watcher itself to the Owner as not proven live.
 
 The production configuration rejects the checked-in recipient `replace-me@example.invalid` before review or deploy. The Backstage host route, the sidebar, the Backstage backend and the authentication settings have their own guide, `frontend/packages/backstage-plugin-rag/README.md` in the repository.
 
@@ -37,17 +144,15 @@ Each check has an id, which is the first part of its heading. The must-pass chec
 
 The CI checks of the pipeline itself are in [GitLab CI pipeline](ci-pipeline.md#what-only-a-real-run-proves).
 
-Set these names first. They match the names in [3. Hand over](deploy/hand-over.md#set-the-names-that-the-checks-use).
+Set these names first. Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Hand over; `QUERY_FN` must hold exactly 1 name. If it holds none or several, stop and report. Then derive the API host and id:
 
 ```bash
-RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
-  --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
-QUERY_FN=$(aws lambda list-functions --region eu-west-1 \
-  --query "Functions[?contains(FunctionName,'QueryFn')].FunctionName | [0]" --output text)
 API_HOST="${RAG_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_HOST%%.*}"
 ```
 
 ## Query role checks
+
+These checks prove that the query function answers with only the rights it needs.
 
 ### IAM-1: a question answers with a citation
 
@@ -75,10 +180,12 @@ If it fails: a `*` Region, a `Scan` action or any `Query` action means an old te
 
 ### IAM-3: the query log has no AccessDenied events
 
-After IAM-1, search the query log for denials:
+After IAM-1, search the query log for denials. The query function writes to its own log group, not to `/aws/lambda/<function name>`, so the first command reads the group's name:
 
 ```bash
-aws logs filter-log-events --region eu-west-1 --log-group-name "/aws/lambda/$QUERY_FN" \
+QUERY_LOG=$(aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY_FN" \
+  --query LoggingConfig.LogGroup --output text)
+aws logs filter-log-events --region eu-west-1 --log-group-name "$QUERY_LOG" \
   --filter-pattern AccessDenied --start-time $(( ($(date +%s) - 3600) * 1000 ))
 ```
 
@@ -87,6 +194,8 @@ Expect no events.
 If it fails: an `InvokeModel` event on the embedding model is a defect, because the role allows `foundation-model/*` in eu-west-1. Stop and report with the event.
 
 ## API checks
+
+These checks prove that the API keeps its address, its TLS settings and the Backstage route.
 
 ### API-1: the diff does not replace the REST API
 
@@ -148,7 +257,11 @@ Expect an answer with at least 1 citation, and no header-name error in the Backs
 
 If it fails: a `403` in mode `secret-header` points to a secret value that differs between Backstage and `ProxySecret`, not to header case. Stop and report with the backend log.
 
+The case-insensitive read is `header()` in `src/implementations/serving/lambda-handler.ts`, and `infra/` sets no `requestParameters`.
+
 ## Feedback checks
+
+These checks prove that the feedback table survives the deploy and that a thumbs-down reaches the alert inbox.
 
 ### FB-1: the diff keeps the feedback table and its stream
 
@@ -180,9 +293,9 @@ curl -sS -X POST -H 'Content-Type: application/json' \
   -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${RAG_BASE_URL}feedback"
 ```
 
-Or run the Bruno collection in `bruno/rag-system` (`bru run --env dev`): request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1.
+Or run the Bruno collection in `bruno/rag-system`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
 
-Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret; the Bruno request sends it. Within about 1 minute, 1 email arrives. [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 names the bad field.
+Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret; the Bruno request sends it. 1 email arrives, in about 1 minute in a dev test. [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 names the bad field.
 
 If it fails: when no email arrives after 10 minutes, see "No feedback email arrives" in [When a deploy step fails](deploy/when-a-step-fails.md#no-feedback-email-arrives).
 
@@ -199,24 +312,34 @@ If it fails: read the Pipe state and the DLQ, as FB-5 does, then [Feedback email
 ```bash
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagRetrievalStack-FeedbackNotify \
   --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
-aws sqs get-queue-attributes --region eu-west-1 --queue-url <FeedbackNotifyDlq URL> --attribute-names ApproximateNumberOfMessages
+DLQ_URL=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+  --query "StackResources[?ResourceType=='AWS::SQS::Queue' && contains(LogicalResourceId,'FeedbackNotifyDlq')].PhysicalResourceId" --output text)
+aws sqs get-queue-attributes --region eu-west-1 --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
 ```
 
-Expect the alarm to be `OK`, or `INSUFFICIENT_DATA` before the first call, and the queue to have `0` messages. Live alarm names are `<stack>-<logical id>-<suffix>`, so the command uses a prefix.
+The physical id of a queue is its URL, so `DLQ_URL` holds the URL. Expect the alarm to be `OK`, or `INSUFFICIENT_DATA` before the first call, and the queue to have `0` messages. Live alarm names are `<stack>-<logical id>-<suffix>`, so the command uses a prefix.
 
 If it fails: on `ALARM`, read the `FeedbackNotifyDlqAlarm` row in the [alarm runbook](RUNBOOK.md#feedback-alarm) and in [When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy).
 
 ## Metadata and index checks
 
+These checks prove that the Knowledge Base indexed every document with its metadata.
+
 ### META-1: no Knowledge Base document failed
 
-After the next sync:
+After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name `rag-s3v-kb` is fixed, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
 
 ```bash
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagIngestionStack-S3VectorsKbKbIngestionFailureAlarm \
   --query 'MetricAlarms[].StateValue' --output text
-aws bedrock-agent get-ingestion-job --region eu-west-1 --knowledge-base-id <KB_ID> --data-source-id <DS_ID> \
-  --ingestion-job-id <JOB_ID> --query 'ingestionJob.statistics'
+KB_ID=$(aws bedrock-agent list-knowledge-bases --region eu-west-1 \
+  --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
+DS_ID=$(aws bedrock-agent list-data-sources --region eu-west-1 --knowledge-base-id "$KB_ID" \
+  --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
+JOB_ID=$(aws bedrock-agent list-ingestion-jobs --region eu-west-1 --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+  --sort-by attribute=STARTED_AT,order=DESCENDING --max-results 1 --query "ingestionJobSummaries[0].ingestionJobId" --output text)
+aws bedrock-agent get-ingestion-job --region eu-west-1 --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+  --ingestion-job-id "$JOB_ID" --query 'ingestionJob.statistics'
 ```
 
 Expect the alarm to be `OK` and `numberOfDocumentsFailed` to be `0`. The key is exact ([IngestionJobStatistics](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_IngestionJobStatistics.html)).
@@ -226,10 +349,12 @@ If it fails: when `KbIngestionFailure` is in `ALARM` or failed documents are abo
 ### META-2: the vector index has the expected mode
 
 ```bash
-aws s3vectors get-index --region eu-west-1 --vector-bucket-name <BUCKET> --index-name <INDEX> --debug 2>&1 | grep -o '"indexMode":"[A-Z]*"'
+INDEX_ARN=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+  --query "StackResourceSummaries[?ResourceType=='AWS::S3Vectors::Index'].PhysicalResourceId" --output text)
+aws s3vectors get-index --region eu-west-1 --index-arn "$INDEX_ARN" --debug 2>&1 | grep -o '"indexMode":"[A-Z]*"'
 ```
 
-Expect `"indexMode":"ENHANCED"`. The normal output of the AWS CLI hides `indexMode` [VERIFY: seen with 1 CLI version], so the command reads the raw reply with `--debug`.
+Expect `"indexMode":"ENHANCED"`. The normal output of the AWS CLI hides `indexMode` [VERIFY: seen with AWS CLI 2.36.43 only], so the command reads the raw reply with `--debug`.
 
 If it fails: on any other mode, or a changed dimension or metric, stop and report. The dimension and the metric cannot change in place. The mode changes in place with the S3 Vectors `UpdateIndexMode` API, which needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before the `ENHANCED` default took effect (S3 Vectors API reference).
 
@@ -238,7 +363,10 @@ If it fails: on any other mode, or a changed dimension or metric, stop and repor
 Pick 1 GitLab document that declares identifiers. The metadata file sits next to the document as `<file>.md.metadata.json`; list the prefix first to find a path, then read it:
 
 ```bash
-aws s3 cp s3://<CORPUS_BUCKET>/gitlab/<path>.metadata.json -
+CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+  --query "StackResources[?ResourceType=='AWS::S3::Bucket' && contains(LogicalResourceId,'CorpusBucket')].PhysicalResourceId" --output text)
+aws s3 ls "s3://$CORPUS_BUCKET/gitlab/" --recursive | grep '.metadata.json' | head
+aws s3 cp "s3://$CORPUS_BUCKET/gitlab/<path>.metadata.json" -
 ```
 
 Expect `identifiers` with a list of `kind#value` strings, at most 10. A document with no identifiers has no `identifiers` key.
@@ -246,6 +374,8 @@ Expect `identifiers` with a list of `kind#value` strings, at most 10. A document
 If it fails: when a document that declares identifiers has no `identifiers` key, the last sync did not rewrite it. Run a sync again, then stop and report.
 
 ## Regression checks
+
+These checks prove that the deploy did not undo what worked before.
 
 ### REG-1: the hand-over checks still pass
 
@@ -263,7 +393,7 @@ Before and after the deploy:
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag --query 'length(MetricAlarms)'
 ```
 
-Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `RagIngestionStack-` or `RagRetrievalStack-`. The full list of 32 alarms assumes both sources and every optional alarm; a deploy with fewer sources has fewer.
+Expect the count after to be the count before, plus each alarm the reviewed diff adds. Every live alarm name starts with `RagIngestionStack-` or `RagRetrievalStack-`. The full alarm list on the [alarms page](RUNBOOK.md) assumes both sources and every optional alarm; a deploy with fewer sources has fewer.
 
 If it fails: when the count is lower than the template defines, stop and report the missing names.
 
@@ -284,6 +414,8 @@ flowchart LR
 3. Wait about 15 minutes for the TLS policy, then run every check above.
 4. Record the commands and the full output in the release ticket.
 5. Deploy to production through GitLab CI, as [2. Deploy](deploy/deploy.md) describes, and run the checks again. The CI checks run in the pipeline itself.
+
+The Deployer of the company account has no dev account and skips steps 1 to 4. Instead, read API-1 and FB-1 in the `deployment:review` job log before the production run, then run the other checks and the points of "Before access opens" after it.
 
 ## Related pages
 

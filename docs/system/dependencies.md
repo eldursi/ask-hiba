@@ -21,7 +21,7 @@ TypeScript lets 1 language hold the contracts, the infrastructure and the layeri
 - The infrastructure and the Lambda share 1 settings file: CDK writes the variables and the Lambda reads them.
 - A lint rule blocks AWS SDK imports in the core and the modules, and an architecture test blocks the modules from importing implementations. Both checks need the code and the rule in 1 language.
 - CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesize the stacks in the same run as the Lambda tests.
-- Backstage is a TypeScript and React platform, so its plugins are TypeScript.
+- Backstage, the company's documentation website, is built with TypeScript and React, so its plugins are TypeScript.
 
 Python stays only because Zensical, which builds this site, is a Python package. 2 languages mean 2 toolchains, and 1 script checks both and prints the fix for each failure.
 
@@ -162,7 +162,7 @@ CI builds on Node 24, the frontend requires Node 24 or newer, and every Node Lam
 
 ### 3 upgrades wait (low)
 
-3 upgrades wait: TypeScript 7 (`typescript-eslint` does not support it yet), `jsonata` 2 (async `evaluate`) and `jsdom` 31 (1 chat test setup). CI runs `pnpm audit --prod --audit-level=high` in both workspaces. The frontend accepts 1 react-router advisory, because every Backstage release still requires react-router 6.
+3 upgrades wait: TypeScript 7, `jsonata` 2 and `jsdom` 31. The package tables above give the reason for each. CI runs `pnpm audit --prod --audit-level=high` in both workspaces. The frontend accepts 1 react-router advisory, because every Backstage release still requires react-router 6.
 
 | What | Where |
 |---|---|

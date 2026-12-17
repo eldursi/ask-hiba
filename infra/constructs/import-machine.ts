@@ -203,7 +203,7 @@ export class ImportSource extends Construct {
       .otherwise(cleanup);
     importItems.next(mapClean);
 
-    // The scheduled ownership check (plan section 3): acquire, or skip this schedule without an email.
+    // The scheduled ownership check (ADR-0022): acquire, or skip this schedule without an email.
     const acquire = LambdaInvoke.jsonata(this, 'AcquireImport', {
       lambdaFunction: acceptFn,
       payload: TaskInput.fromObject({ action: 'acquireImport', source: '{% $states.input.source %}', execution: EXECUTION }),

@@ -7,7 +7,12 @@ body {
   --docs-line: #e4e7ec;
   --docs-accent: #2563eb;
   --docs-accent-soft: #eff6ff;
-  --docs-diagram-group: #f3f8ff;
+  --docs-diagram-bg: #ffffff;
+  --docs-diagram-group: #eaf2ff;
+  --docs-diagram-group-line: #93b4f5;
+  --docs-diagram-node: #dbeafe;
+  --docs-diagram-node-line: #2563eb;
+  --docs-diagram-edge: #3b5b8c;
   --docs-code-bg: #f1f5f9;
   --docs-code-ink: #243047;
   --docs-note: #eff6ff;
@@ -27,7 +32,12 @@ body[data-md-color-scheme="slate"] {
   --docs-line: #344054;
   --docs-accent: #93c5fd;
   --docs-accent-soft: #1e3a5f;
-  --docs-diagram-group: #14233a;
+  --docs-diagram-bg: #0c1a33;
+  --docs-diagram-group: #13284a;
+  --docs-diagram-group-line: #3b6fb6;
+  --docs-diagram-node: #1e3a5f;
+  --docs-diagram-node-line: #93c5fd;
+  --docs-diagram-edge: #93b4e0;
   --docs-code-bg: #0b1220;
   --docs-code-ink: #e2e8f0;
   --docs-note: #172554;
@@ -166,6 +176,18 @@ body,
 
 .md-nav__link--active {
   background: var(--docs-accent-soft);
+}
+
+/* The theme gives the sticky sidebar title a spread shadow in the page colour, which covers the top
+   of the first item ("Home"). Its rule is more specific than `.md-nav__title` above. */
+.md-sidebar--primary .md-nav--primary > .md-nav__title {
+  box-shadow: none;
+  margin-bottom: 0.25rem;
+}
+
+/* "Home" is the only top-level page among the section headings: give it the same weight. */
+.md-sidebar--primary .md-nav--primary > .md-nav__list > .md-nav__item > a.md-nav__link {
+  font-weight: 700;
 }
 
 .md-typeset {
@@ -316,13 +338,37 @@ body,
   border: 1px solid var(--docs-line);
   border-radius: 0.5rem;
   padding: 1rem;
-  background: var(--docs-paper);
+  background: var(--docs-diagram-bg);
   box-shadow: none;
+  /* Owner rule: no grey in diagrams. Every fill the theme draws is set here to a blue tint:
+     group boxes (the theme's faint foreground colour), shapes, labels and sequence parts. */
   --md-default-fg-color--lightest: var(--docs-diagram-group);
-  --md-mermaid-label-bg-color: var(--docs-paper);
+  --md-default-fg-color--lighter: var(--docs-diagram-group-line);
+  --md-mermaid-node-bg-color: var(--docs-diagram-node);
+  --md-mermaid-node-fg-color: var(--docs-diagram-node-line);
+  --md-mermaid-edge-color: var(--docs-diagram-edge);
+  --md-mermaid-label-fg-color: var(--docs-ink);
+  --md-mermaid-label-bg-color: var(--docs-diagram-bg);
+  --md-mermaid-sequence-actor-bg-color: var(--docs-diagram-node);
+  --md-mermaid-sequence-actor-border-color: var(--docs-diagram-node-line);
+  --md-mermaid-sequence-actor-fg-color: var(--docs-ink);
+  --md-mermaid-sequence-actor-line-color: var(--docs-diagram-edge);
+  --md-mermaid-sequence-actorman-bg-color: var(--docs-diagram-node);
+  --md-mermaid-sequence-actorman-line-color: var(--docs-diagram-node-line);
+  --md-mermaid-sequence-box-bg-color: var(--docs-diagram-group);
+  --md-mermaid-sequence-box-fg-color: var(--docs-ink);
   --md-mermaid-sequence-label-fg-color: var(--docs-ink);
-  --md-mermaid-sequence-label-bg-color: var(--docs-accent-soft);
+  --md-mermaid-sequence-label-bg-color: var(--docs-diagram-node);
+  --md-mermaid-sequence-loop-bg-color: transparent;
+  --md-mermaid-sequence-loop-border-color: var(--docs-diagram-group-line);
   --md-mermaid-sequence-loop-fg-color: var(--docs-ink);
+  --md-mermaid-sequence-message-fg-color: var(--docs-ink);
+  --md-mermaid-sequence-message-line-color: var(--docs-diagram-edge);
+  --md-mermaid-sequence-note-bg-color: var(--docs-diagram-group);
+  --md-mermaid-sequence-note-border-color: var(--docs-diagram-group-line);
+  --md-mermaid-sequence-note-fg-color: var(--docs-ink);
+  --md-mermaid-sequence-number-bg-color: var(--docs-diagram-node-line);
+  --md-mermaid-sequence-number-fg-color: var(--docs-diagram-bg);
 }
 
 .md-typeset .mermaid:focus-visible {

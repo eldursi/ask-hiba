@@ -16,7 +16,7 @@ flowchart TD
 
 ## Set up the GitLab project
 
-This section prepares the company GitLab project, because the pipeline file `.gitlab-ci.yml` cannot set these things itself. A person with the Maintainer role in that project does it.
+This section prepares the company GitLab project, because the pipeline file `.gitlab-ci.yml` cannot set these things itself. A person with the Maintainer role in that project, from Owner answer 9, does it.
 
 ### The runner
 
@@ -36,21 +36,21 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 
 ### The project settings
 
-1. Make the default branch a protected branch.
+1. Check that the default branch is protected, in Settings, Repository, Protected branches. GitLab protects the default branch when it creates a project. The Owner merges to it in step 2 of "Run the deploy" below.
 2. Create a protected environment named `production`, with the people from Owner answer 8.
 3. Add the CI/CD variables in the table below.
 
 | Variable | Value | Settings |
 |---|---|---|
 | `DEPLOYMENT_ENABLED` | `true` | Protected. Without it the 2 deploy jobs do not exist. If it is not protected, the deploy job appears on every branch. |
-| AWS credentials | Short-lived credentials for the AWS identity below, when the runner has no role of its own | Protected, so that only jobs on protected branches receive them |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Short-lived credentials for the AWS identity below, when the runner has no role of its own. These are the standard names that the AWS CLI and CDK read. | Protected, so that only jobs on protected branches receive them |
 | `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, it holds the path of an observations file from a live Evaluation run, and a score below a pass mark then fails the pipeline. Unset, evaluation scores block nothing. |
 
 ### The AWS identity
 
-The 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. Give it in 1 of 2 ways:
+The 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights, from Owner answer 7, creates it with the rights in the table below. Give it to the jobs in 1 of 2 ways:
 
-- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them.
+- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy. Owner answer 9 names who sets them.
 - As a role that the runner already has. Then every job on that runner receives the role, on every branch. To limit this, the runner admin marks the runner as protected. On an EC2 runner, the instance metadata hop limit must be 2 or more, because only then do the Docker containers reach the instance role.
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
@@ -80,9 +80,17 @@ The header of `.gitlab-ci.yml` says that the destination project is still a plac
 
 These steps take the filled file through review and approval into the account.
 
-1. Put this repository into the company GitLab. Push it to the GitLab project from Owner answer 9. If the project does not exist, the Owner creates it and gives you access. Then make sure the settings of "Set up the GitLab project" above are in place.
-   - It worked when the pipeline of the pushed branch starts and shows the 5 validation jobs.
-2. Commit the configuration. Put the filled `deployment/production.json` on a new branch and open a merge request. The Owner reviews it and merges it to the protected branch.
+1. Put this repository into the company GitLab. Push your clone from [1. Prepare](prepare.md#fill-the-deployment-file) to the GitLab project from Owner answer 9. If the project does not exist, the Owner creates it and gives you access. Push `main` before you commit the filled file, so that `main` still holds the placeholder file:
+
+   ```bash
+   git remote add company <URL of the company GitLab project>
+   git push company main
+   ```
+
+   Then make sure the settings of "Set up the GitLab project" above are in place.
+   - It worked when the pipeline of `main` starts and shows the 5 validation jobs.
+   - If `DEPLOYMENT_ENABLED` is set already, this pipeline also shows the 2 manual deploy jobs. Do not run them: `deployment:review` fails on the placeholder values, which is expected.
+2. Commit the configuration. Put the filled `deployment/production.json` on a new branch, push the branch to `company` and open a merge request. The Owner reviews it and merges it to the protected branch.
    - It worked when the pipeline of your branch shows 5 green jobs.
    - The 2 deploy jobs do not appear on this branch. That is on purpose.
 3. Open the pipeline of the protected branch. After the merge, GitLab runs the same 5 jobs on the protected branch.

@@ -17,7 +17,7 @@ This section walks through 1 question in the chat, from typing it to reading the
 
 Behind the chat, the system searches the indexed pages and checks its draft answer against the sources it found. If those sources cannot support an answer, it returns a refusal instead.
 
-A follow-up question uses the last 6 turns of the conversation. Conversation data becomes eligible for deletion 24 hours after the last turn. Deletion runs asynchronously, so the data can remain longer. The [personal data and retention](data-flow-inventory.md) page has the detail.
+A follow-up question uses the latest turns of the conversation. Conversation data becomes eligible for deletion a fixed time after the last turn. Deletion runs asynchronously, so the data can remain longer. The [personal data and retention](data-flow-inventory.md) page has the detail.
 
 ## Give feedback
 

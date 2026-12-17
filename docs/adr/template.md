@@ -62,3 +62,12 @@ Optional. A table of the names behind the decision: settings, files, tests and t
 | What | Where |
 | --- | --- |
 | <the thing> | <its name, path or entry> |
+
+## Related pages
+
+<!--
+The ADR index first, then the 1 to 3 pages that implement the decision, each with 1 line that says why.
+-->
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- <a link to the page>: <why a reader goes there next>.

@@ -1,7 +1,7 @@
 """Builds sync-index.svg: the index phase of the sync on AWS (the queue, IndexSource, the Knowledge Base job).
 
-Labels follow infra/constructs/index-machine.ts, sync-timing.ts, ingestion/index_consumer,
-ingestion/accept_index_request and ingestion/finalise_index. Run: python3 docs/assets/diagrams/build_sync_index.py
+Labels follow infra/constructs/index-machine.ts, sync-timing.ts, ingestion/handlers/index-consumer.ts,
+ingestion/handlers/accept-index-request.ts and ingestion/handlers/finalise-index.ts. Run: python3 docs/assets/diagrams/build_sync_index.py
 (PNG: see poster.py).
 """
 from __future__ import annotations

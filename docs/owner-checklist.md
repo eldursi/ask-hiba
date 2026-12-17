@@ -20,8 +20,8 @@ This section holds the decisions on who can call HIBA and who holds its secrets.
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
 | 2.1 | API protection for the company account: keep the default, where anyone with the URL can call the API, or require a shared secret | With the default, anyone with the URL can read the corpus. With the shared secret, only callers that hold it can call the API, and the Backstage backend plugin is the intended holder. The [API protection ADR](adr/0020-api-protection-none-or-secret-header.md) describes both modes | | |
-| 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | gitlab.com tokens expire after at most 365 days. The sync then fails with 401 until someone rotates the token | | |
-| 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions for 1 month | | |
+| 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | A gitlab.com token expires, and the sync then fails until someone rotates the token. [The GitLab token](sources-and-tokens.md#the-gitlab-token) gives the limit | | |
+| 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions | | |
 | 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README says how it reaches Backstage | | |
 | 2.5 | Service accounts for GitLab and Confluence, and a company AWS account for the system, in place of the owner's personal tokens and dev account | Tokens that belong to a person's account stop working when that account closes. The platform team can create the service accounts | | |
 | 2.6 | The Owner's AWS role, which reads the audit logs, the feedback table and the corpus bucket, and can unmask masked log data | Only this role reads that data, as [personal data and retention](system/data-flow-inventory.md) describes. The Deployer creates the role during the deploy, and the Owner names the people who can assume it | | |
@@ -42,10 +42,10 @@ This section holds the decisions on the spending limits and on the AWS resources
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 4.1 | The daily question cap and the monthly budget for the company account | The budget must be at least the daily cap × 30 × 0.07 USD, or the monthly stop triggers in normal use. The [deployer guide](deployer-guide.md) holds the current values, and the [cost](system/cost.md) page explains the limits | | |
-| 4.2 | Who activates the `project` cost-allocation tag in the company account | Only the Organizations management account, or a standalone account, can activate it. The tag key can take up to 24 hours to appear after the first deploy | | |
+| 4.1 | The daily question cap and the monthly budget for the company account | A monthly budget below the rule on the [cost](system/cost.md#the-3-cost-limits) page sets the Spend stop in normal use. [Fill the deployment file](deploy/prepare.md#fill-the-deployment-file) holds the production values | | |
+| 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) says which account activates it and how long it takes | | |
 | 4.3 | Does the dev account stay deployed after the handover? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
-| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | 3 log groups of the custom-resource Lambdas of `RagIngestionStack` remain after the stack was deleted. They have no retention, so they never expire, and they hold about 10 KB in total. The owner runs the delete commands | | |
+| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | 3 log groups of the custom-resource Lambdas of `RagIngestionStack` remain after the stack was deleted. They have no retention, so they never expire, and they hold about 10 KB in total [VERIFY: read in the dev account]. The owner runs the delete commands | | |
 
 The settings behind row 4.1 are `dailyCap` and `monthlyBudgetUsd`. The log groups in row 4.4 start with `/aws/lambda/RagIngestionStack-Custom`.
 
@@ -55,7 +55,7 @@ This section holds the decisions on who receives alerts and who acts on them.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 5.1 | Alert address for the company account (a team address or channel, not a person) and a named Owner for the 32 alarms | Dev alerts go to the owner's personal email. The [runbook](RUNBOOK.md) says what to do, not who does it | | |
+| 5.1 | Alert address for the company account (a team address or channel, not a person) and a named Owner for the alarms | Dev alerts go to the owner's personal email. The [runbook](RUNBOOK.md) says what to do, not who does it | | |
 | 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. A new thumbs-down sends 1 email to the alarm inbox | | |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes | | |
 | 5.4 | Put a real GitLab token in the dev GitLab token secret before dev syncs a real GitLab | Dev syncs the source mock with its own secret, and the schedules stay off until they are turned on. With a real GitLab and the placeholder token, each sync fails with HTTP 401 and emails the failure and freshness alarms | | |
@@ -84,7 +84,7 @@ This section lists the facts that tests cover but that need a live deploy to pro
 
 This section explains row 5.5. The Non-answer check is the model call that reads an answer after the grounding check, and it refuses the answer when the answer only says that the documents hold no answer. The owner kept the check and wants to see how often it runs and refuses after 1 month of real use, and then decides whether to reopen the decision. The Owner or the Deployer counts its calls and its refusals and reports the 2 numbers with the time range, and the owner judges them.
 
-The audit log keeps records for 1 month, so the count must run no later than 1 month after go-live. The procedure and its query are in the [operations procedures](operations.md). The reason for the check is in the [decision log](decision-log.md#d-298).
+The audit log keeps records for 1 month, so the count must run no later than 1 month after go-live. The procedure and its query are in the [operations procedures](operations.md#review-the-non-answer-check). The reason for the check is in the [decision log](decision-log.md#d-298).
 
 ## Related pages
 

@@ -41,7 +41,7 @@ Write for a reader who follows the argument from start to end.
 - Keep cross-references few, and keep them out of the prose (see Flow). 1 link to the page that holds
   the detail is enough.
 - Write steps as a numbered list and options as a bulleted list.
-- End each page with a short "Related pages" list: 1 to 3 pages a reader needs next, and the first page of its menu section. An ADR ends with its "Where it lives" table instead.
+- End each page with a short "Related pages" list: 1 to 3 pages a reader needs next, and the first page of its menu section, each with 1 line that says why. An ADR lists the ADR index and the 1 to 3 pages that implement its decision. The 4 Start here pages end with a "Next" link instead.
 - Write headings in sentence case. A heading says what its section contains, as in "The 3 cost limits". It is not a slogan or a tagline.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids. Git holds the history of a change.
@@ -79,7 +79,7 @@ The file name is the number, a hyphen and the title in lower case with hyphens: 
 
 ### Where it lives
 
-The table "Where it lives" is the last section of an ADR. It comes after the argument and lists the exact names behind the decision: settings, files, tests and decision-log entries. The Context, Decision and Consequences sections do not carry those names in their sentences. The table lists names and does not add reasoning that the argument lacks.
+The table "Where it lives" comes after the Consequences section of an ADR, and only the "Related pages" list follows it. It comes after the argument and lists the exact names behind the decision: settings, files, tests and decision-log entries. The Context, Decision and Consequences sections do not carry those names in their sentences. The table lists names and does not add reasoning that the argument lacks.
 
 ### Retiring or merging an ADR
 

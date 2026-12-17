@@ -6,6 +6,13 @@ This page is the only description of 2 topics: the [sync design](#the-ingestion-
 
 Pictures of the system are on [Diagrams](diagrams.md), and the [repo explorer](repo-explorer.html) explains every file.
 
+The page has 4 parts:
+
+1. [The shape of the code](#the-shape-of-the-code): the rules of structure and what each folder owns.
+2. [The RAG pipeline, stage by stage](#the-rag-pipeline-stage-by-stage): from the imported page to the checked answer.
+3. [The question and the sync at run time](#the-question-and-the-sync-at-run-time): the [question path](#the-question-path-end-to-end), the [sync](#the-ingestion-path-end-to-end), the limits and the alarms.
+4. [Extension points](#extension-points): where a new part plugs in.
+
 ## The shape of the code
 
 The code follows 4 rules of structure, and the tests or the lint check each one. This section explains them and then names what each top-level folder owns.
@@ -16,6 +23,19 @@ The application code that holds the rules knows nothing about AWS. It calls AWS 
 
 An interface to an outside service has 1 production implementation and 1 fake for the tests. We call an interface swappable only when it has 2 production implementations, because a fake does not prove that a second service fits. No interface meets that rule today. `AnswerGeneration`, for example, has `ConverseGeneration` and a fake.
 
+A second generation path is 1 new class and a switch in the wiring file, and `modules/` and `core/` do not change. A replacement of any other interface is 1 new file plus 1 line in the wiring file. Operations that can refuse the request return `Result`. The index age read returns its status and an optional read failure instead. The retriever inside `AnswerGeneration` is a function, not an interface.
+
+| Interface | Method | Production implementation |
+|---|---|---|
+| `AnswerGeneration` | `generate(question, history)` → `Draft` (text, Evidence, retrieved sources) | `ConverseGeneration` |
+| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop and counts 1 question against the daily cap; every fresh attempt uses 1 allowance | `DynamoCostGuard` |
+| `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
+| `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
+| `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |
+| `AuditLog` | `recordQuery(event)`: source IP, time, Question text, outcome, status, error kind | `CloudWatchAuditLog` |
+| `Feedback` | stores 1 verdict per answer | `DynamoFeedback` |
+| `ConversationStore` | `recent(sessionId)`, `save(sessionId, turns)` | `DynamoConversationStore` |
+
 | What | Exact name |
 |---|---|
 | The 9 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
@@ -23,6 +43,7 @@ An interface to an outside service has 1 production implementation and 1 fake fo
 | AWS SDK use | `src/implementations/**` |
 | The 2 checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/`; `FakeAnswerGeneration` |
+| Wiring and retriever | `src/compose.ts`; generation in `src/implementations/bedrock/`; `Retriever`, `hybridRetriever` |
 | Swappable rule | [ADR-0012](../adr/0012-split-adapter-rule-boundary-vs-real-seam.md), [D-203](../decision-log.md#d-203) |
 
 ### 1 wiring file
@@ -58,7 +79,13 @@ The system deploys as 2 application stacks. The ingestion stack owns the corpus,
 4. the vector index ARN, for hybrid search;
 5. the embedding model ARN, for hybrid search.
 
-The retrieval stack never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval. The query Lambda reads SystemStateTable to report the index age. The response field `index` holds 3 values. `updatedAt` is the oldest last complete sync capture time, or `null` when any source has no readable record. `stale` is true when `updatedAt` is `null` or older than the warning setting (default 48 hours), and `partial` is true when a source has a held-back document or a project or space it could not read. A missing, stale or partial last complete sync still answers and warns. A failed status read also answers, with `updatedAt` `null`, `stale` true and `partial` false, and records the raw failure in the audit record, so the index age never refuses a question.
+The retrieval stack never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval. The query Lambda reads SystemStateTable to report the index age. Each response says when the index was last complete, whether it is late, and whether a source was only partly imported. A missing, stale or partial last complete sync still answers and warns. A failed status read also answers, with an unknown age, and records the raw failure in the audit record, so the index age never refuses a question.
+
+| Field of `index` | Value | After a failed status read |
+|---|---|---|
+| `updatedAt` | The oldest last complete sync capture time, or `null` when any source has no readable record | `null` |
+| `stale` | True when `updatedAt` is `null` or older than the warning setting (default 48 hours) | true |
+| `partial` | True when a source has a held-back document or a project or space it could not read | false |
 
 A third stack serves this docs site. It exists only when the docs stack context flag is set, and it needs the built `site/` folder. There is no chat UI stack. Every stack deploys to `eu-west-1` and asserts it at synth time.
 
@@ -72,7 +99,7 @@ A third stack serves this docs site. It exists only when the docs stack context 
 
 ### What each folder owns
 
-Each top-level folder owns 1 part of the system, and each has its own `AGENTS.md`. The [repo explorer](repo-explorer.html) is the file-by-file inventory, so this table names only the folders.
+Each top-level folder owns 1 part of the system, and `src/`, `ingestion/`, `infra/`, `frontend/`, `eval/` and `tests/` each have their own `AGENTS.md`. The [repo explorer](repo-explorer.html) is the file-by-file inventory, so this table names only the folders.
 
 | Folder | What it owns |
 |---|---|
@@ -85,12 +112,20 @@ Each top-level folder owns 1 part of the system, and each has its own `AGENTS.md
 | `frontend/` | The 2 Backstage plugins, in their own pnpm workspace ([Chat widget](chat-widget.md)) |
 | `eval/` | The Evaluation: the evaluation set, the pass marks, the live runner, the offline scorer and the opt-in Eval judge |
 | `contracts/` | Values and file formats that 2 or more folders share: JSON files and pure TypeScript modules |
+| `tests/` | Tests that span folders: CDK synth tests, architecture tests, script and doc tests. Unit tests sit next to the code they test |
+| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the production deploy, the quick check, the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
+| `deployment/` | The reviewed production configuration, `production.json`, with no secrets |
+| `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
+| `bruno/` | The Bruno collection that calls the deployed API by hand ([Call the API by hand](../call-the-api-by-hand.md)) |
+| `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
+| `presentation/` | The conference talk (a Slidev deck, presented from its HTML) and the Q&A preparation |
+| `docs/` | This documentation site; its home is the [docs home](../index.md) |
 
 The query Lambda's implementations use 6 AWS SDK v3 packages, out of the 13 that the root `package.json` declares for the whole repository. The application depends on no RAG framework, because none removes more code than it adds for a path of 1 call. The implementations share 1 narrow client shape, which makes them mockable without a mocking library. [Languages and dependencies](dependencies.md) lists the packages.
 
 In ingestion, only `aws/` and `handlers/` touch the AWS SDK or the environment, and each handler wires dependencies and nothing else. The cleanup entry point deploys once per source, so a setup with 2 sources runs 7 ingestion Lambdas from 6 entry points. The infrastructure builds each of them with esbuild, bundles the AWS SDK into the asset, and keeps the class names, because the error class names reach Step Functions.
 
-The evaluation set has 28 starter cases over the sample corpus, in 4 categories: `factual`, `exact-identifier`, `multi-hop` and `refusal`. The real-corpus set is an owner input. The pass marks give the minimum pass rate per category and are labelled `PLACEHOLDER`. The live runner is the only runner: it sends each case to a deployed `/query`, scores Citation recall and Refusal correctness per category, and reads each audit record by `traceId`. A scheduled run of it is an opt-in Lambda. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. The opt-in Eval judge runs the 4 AgentCore Evaluations built-in judges per answered case, and a Faithfulness score of 0.75 or lower fails the case. A drafting tool drafts candidate cases from a local corpus folder, with the model from an `eu.` ARN, and writes a separate file marked `draft, not approved`; the owner approves each case. It samples distinct page-pair indexes directly, so memory for pairs grows with the requested count, and a request for 0 pairs returns right after page selection.
+The evaluation set has starter cases over the sample corpus, in 4 categories: plain facts, exact identifiers, answers that combine more than 1 page, and questions the system must refuse. Their keys are `factual`, `exact-identifier`, `multi-hop` and `refusal`. The live runner is the only runner: it sends each case to a deployed `/query` and scores Citation recall and Refusal correctness per category. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. `eval/AGENTS.md` describes each of these parts, and [Company evaluation set](../deploy/company-evaluation-set.md) describes the company set.
 
 In dev, a source mock can stand in for GitLab and Confluence. It is 1 HTTP API and 1 Lambda with fixed data, plus 2 fake secrets that the importers read in place of the real tokens. It exists only with its context flag, only in dev, and synth refuses it together with enabled sync schedules.
 
@@ -179,9 +214,9 @@ Bedrock calls the model under the Knowledge Base service role, which may invoke 
 
 The index lives in Amazon S3 Vectors, declared natively. A vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic `VECTOR` Knowledge Base.
 
-A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) does not bind here.
+A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always binds before the 35-key limit. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) does not bind here.
 
-The Knowledge Base writes the chunk body and its own metadata into every vector. The index declares both of these keys, plus `url`, `title` and `commit`, as non-filterable. Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion. This list is fixed when the index is created, and a change replaces the index.
+The Knowledge Base writes the chunk body and its own metadata into every vector. The index declares both of these keys, plus `url`, `title` and `commit`, as non-filterable. Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion [VERIFY: a dev result that no file in the repo records]. This list is fixed when the index is created, and a change replaces the index.
 
 The index makes the chunk text full-text (BM25) searchable with the default analyzer. This adds no index and no re-embedding. 1 custom resource sets it, because the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review refuses any other mode.
 
@@ -199,11 +234,11 @@ A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data sourc
 
 ### Stage 5: Retrieval
 
-Hybrid search is the only retriever, and the generation step calls it. To retrieve passages, we embed the question with the embedding model, then run 1 S3 Vectors `QueryVectors` call with the question vector and a full-text query on the chunk text. The 2 rankings fuse with reciprocal rank fusion (RRF). The retriever returns the top 12 passages by default, and with a reranker the wiring asks for the rerank candidates instead (stage 6). Unless the setting turns it off, a filter on `deprecated` drops superseded documents.
+Hybrid search is the only retriever, and the generation step calls it. To retrieve passages, we embed the question with the embedding model, then run 1 S3 Vectors `QueryVectors` call with the question vector and a full-text query on the chunk text. The 2 rankings fuse with reciprocal rank fusion (RRF). The retriever returns the top `numberOfResults` passages, and with a reranker the wiring asks for the rerank candidates instead (stage 6). Unless the setting turns it off, a filter on `deprecated` drops superseded documents.
 
 1 mapping function turns each vector into a Passage, and it is the only mapping for citations and links. While the full-text field is still `BUILDING`, the retriever runs the same search with vectors only, and the audit record then has `hybridFallback: true`, so the fallback is always recorded. There is no query decomposition.
 
-The answer path runs the same 6 steps for every question:
+The answer path, the part of the question path inside the query Lambda after the request checks, runs the same 6 stages for every question:
 
 1. the index age read;
 2. the cost guard;
@@ -234,7 +269,7 @@ The Rerank action has no resource type, so its grant is on `*`, and the stack wr
 | What | Exact name |
 |---|---|
 | Switch | context `rerankerModelArn`; [ADR-0016](../adr/0016-two-stacks-on-s3-vectors.md) |
-| Counts | `rerankCandidates` (default 100), `passagesToModel` (default 20), `numberOfResults` (default 12) |
+| Counts | `rerankCandidates`, `passagesToModel`, `numberOfResults`; the [configuration reference](../deploy/configuration-reference.md#required-context-keys) gives the defaults |
 | Audit list | `retrievedSources` ([D-289](../decision-log.md#d-289)) |
 | Passage header | `passageHeader` in `src/core/passage-header.ts`; grounding source in `AnswerPolicy.finalise` |
 | Rerank Region | `RERANK_REGION` in `contracts/runtime-constants.ts` |
@@ -260,7 +295,7 @@ No Bedrock feature checks citations on this answer path, so our code does it.
 
 #### Follow-ups
 
-A follow-up question continues a session. In mode `secret-header` the session id is signed (the id plus an HMAC), so only the same signed-in user can use it; in mode `none` it is the raw id. The audit record keeps only its SHA-256, and "New conversation" in the chat drops it. The conversation table holds 1 item per session with the last turns, 6 by default. Each save sets the expiry to 24 hours after the turn. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later. The conversation store reads and writes by key only. A follow-up goes through 4 steps:
+A follow-up question continues a session. In mode `secret-header` the session id is signed (the id plus an HMAC), so only the same signed-in user can use it; in mode `none` it is the raw id. The audit record keeps only its SHA-256, and "New conversation" in the chat drops it. The conversation table holds 1 item per session with the last turns of the conversation window. Each save sets the expiry a fixed time after the turn, which [Personal data and retention](data-flow-inventory.md) gives. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later. The conversation store reads and writes by key only. A follow-up goes through 4 steps:
 
 1. The answer path opens the conversation before generation.
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
@@ -308,7 +343,7 @@ The Answer policy is the 1 check that every answer passes, and the only groundin
 
 1. Citation resolution. Internal citations become the citations the caller sees, and dangling references drop. Citations with the same source URI share a number, and without a URI, citations with the same title and text share a number. The answer text shows these numbers.
 2. Early refusal. An empty answer, 0 passages or 0 resolvable citations refuse before the grounding call.
-3. Grounding. The check calls Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the live API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The guardrail has 1 grounding filter that blocks below its threshold. The threshold is 0.6 in production and in a dev deploy that passes it; the code default is 0.7. The threshold is provisional and not calibrated. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
+3. Grounding. The check calls Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the live API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The guardrail has 1 grounding filter that blocks below its threshold. The threshold is a deployment setting with a code default, and it is provisional and not calibrated. The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
 4. Non-answer check. This optional yes/no model check catches a faithful non-answer: a grounded "I couldn't find this in the docs" that grounding passes. When the check itself fails, the answer continues unchecked, so an outage of the check lets a faithful non-answer through.
 
 A refusal is a `200` with `refused: true` and 1 of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths. The guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's own reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. [Chat messages](chat-messages.md) quotes each text.
@@ -330,7 +365,7 @@ This section tells the 2 stories end to end: 1 question, and 1 sync. Every compu
 
 ### API protection modes
 
-This subsection is the only description of who can call the API. A context setting selects 1 of 2 modes, and an unknown mode fails synth. Neither mode has SSO or per-user authorization. The [deployer guide](../deployer-guide.md) has the setup steps.
+This subsection is the only description of who can call the API. A context setting selects 1 of 2 modes, and an unknown mode fails synth. Neither mode has SSO or per-user authorization. In production, the first Owner question in [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) picks the mode.
 
 Mode `none` is the default and an owner-accepted risk. Production also runs in mode `none`, because the production deployment file does not set the mode. In this mode:
 
@@ -354,18 +389,18 @@ The API has no Lambda authorizer in either mode. A rejected request is audited o
 
 ### The question path, end to end
 
-The path has 11 steps, from the browser to the feedback table. [Diagrams](diagrams.md#4-sequence-question-to-answer) draws the same path, and the [code tour](code-tour.md) follows it through the code.
+This list gives the path in 11 steps, from the browser to the feedback table, with the exact rule of each check. The [code tour](code-tour.md) walks the same path in 10 layers through the code, [Diagrams](diagrams.md#4-sequence-question-to-answer) draws it, and [What each failure returns](failure-modes.md#what-each-failure-returns) gives the HTTP status and error kind of each rejection.
 
 1. The browser posts the question text. A follow-up also sends the last answer's session id in a header. The chat client never throws.
-2. API Gateway passes the request to the Lambda. In mode `secret-header` the API entry checks the shared secret first. A browser `Origin` that is not in the trusted list gets 403 `request/disallowed-origin`, and a request with no `Origin`, such as one from the Backstage backend, passes.
+2. API Gateway passes the request to the Lambda. In mode `secret-header` the API entry checks the shared secret first. A browser `Origin` that is not in the trusted list is rejected, and a request with no `Origin`, such as one from the Backstage backend, passes.
 3. The Lambda entry sends `/feedback` to the feedback handler and everything else to the query handler.
-4. The API entry checks the content type: a type other than `application/json` (with optional parameters, in any letter case) gets 415 `request/unsupported-media-type`. It then decodes the body, which can be base64. A body that is not a JSON object gets 400. The query handler rejects missing text, and text over 4000 characters, with 400. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
+4. The API entry checks the content type: it rejects a type other than `application/json` (with optional parameters, in any letter case). It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
 5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets. In mode `secret-header` it opens the caller's signed session id, and a session id signed for another user starts a new session with status 200. In mode `none` the session id goes to generation as it is. An unknown or expired id starts a new session.
 6. The answer path runs the 6 steps of stage 5, and it never throws. A deadline becomes `answering/timeout`, and an unexpected rejection becomes `serving/unexpected`.
 7. The cost guard runs before any lookup or model call. It makes 2 DynamoDB calls, with no transaction: a strongly consistent read of the Spend stop item through the read client (3 SDK attempts), then 1 conditional update that adds 1 to the day counter while it is under the cap, through a 1-attempt client. The code retries only a throttled update, with full jitter and at most 2 retries. A blocked question gets `429`. An allowed question goes on to generation: the embedding, `QueryVectors`, the optional Rerank, then `Converse`, with 1 rewrite call first for a follow-up. All these calls use the 1 cap unit of this question. The Budget watcher writes the same Spend stop item, so the budget is filtered to this project ([Cost](cost.md#the-3-cost-limits)).
 8. The Answer policy runs the 4 checks of stage 8.
 9. The pipeline returns 1 outcome, and the serving module builds 2 views of it. The response (version 2) always has `latencyMs` and `traceId`. An answer adds `contextUsagePercent` (cited passages divided by retrieved passages), and a turn in a session adds `sessionId`. The second view is the audit record.
-10. The audit record goes to CloudWatch. It carries the outcome, status, error kind, `errorDetail`, `traceId` and `steps`, and it can add `citedUris`, `contextUsagePercent`, `hybridFallback` and `sessionSaveFailed`. A session turn adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and `sessionOwnerMismatch`. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer. The API entry then logs a line that an alarm counts.
+10. The audit record goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. The [personal data page](data-flow-inventory.md) lists the field names. A session turn adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and `sessionOwnerMismatch`. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer. The API entry then logs a line that an alarm counts.
 11. The user can rate the answer with the trace id and an up or down verdict. The verdict goes to the feedback table and never touches retrieval, cost or the answer path. Each thumbs-down write passes the filter of the feedback Pipe through the table stream (batch 1, 2 retries), and the Pipe sends 1 email per report to the ops topic, with no cap. A record that still fails, or is older than 1 hour, goes to the Pipe's dead-letter queue (14 days).
 
 | Step | Exact name |
@@ -418,7 +453,7 @@ Each source has its own EventBridge Scheduler schedule, which starts 1 ImportSou
 
 1. `SelectSource` picks the source's configuration, which is fixed at synth time. An unknown source fails here.
 2. `AcquireImport` calls the acceptance Lambda. It takes the source lock for this execution, with an expiry 45,000 s after the execution start. When another run holds the lock, the execution ends at `Skipped`, with no email. A previous execution that is still running also causes a skip. Recovery of a lock whose holder ended is in step 6.
-3. `ImportProjectsOrSpaces` is a Distributed Map, a Step Functions state that runs 1 child execution per item. It starts 1 Standard child execution per project or space. A per-source concurrency setting caps how many children run at once, with a default of 1 and a maximum of 40.
+3. `ImportProjectsOrSpaces` is a Distributed Map, a Step Functions state that runs 1 child execution per item. It starts 1 Standard child execution per project or space. A per-source concurrency setting caps how many children run at once.
 4. Each child calls the importer Lambda until it gets a final result. The importer returns 1 of 4 results:
    - `more`: the call stopped at its time margin, so the child calls again;
    - `retry` with a wait in seconds: the source asked for a pause, so the child waits, then calls again;
@@ -466,7 +501,7 @@ A call that times out or crashes does not resume inside the same run. The child 
 
 #### Step 4: the queue hands the request to IndexSource
 
-The index request goes to 1 shared SQS Standard queue (14 days, visibility 180 s). A consumer Lambda reads it with batch 1 and starts 1 IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives the message goes to the queue's dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
+The index request goes to 1 shared SQS Standard queue (visibility 180 s). A consumer Lambda reads it with batch 1 and starts 1 IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives the message goes to the queue's dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
 
 | What | Exact name |
 |---|---|
@@ -577,7 +612,7 @@ The importer sets no size cap on a document body. Bedrock has a per-file quota, 
 5. When cleanup ends done with a deferred scope, the run takes the failure path. It sends no index request, and the next scheduled import tries again.
 6. The allowlist parser rejects a path that is a `/`-prefix of another path, and cleanup refuses a removed scope that overlaps a configured one.
 
-To reset 1 scope by hand, the owner follows a runbook procedure with no script: disable the schedules, wait for the source to drain, delete the scope's prefix and its state file, and enable the schedules again.
+To reset 1 scope by hand, the owner follows [Reset 1 scope](../operations.md#reset-1-scope), a procedure with no script.
 
 | What | Exact name |
 |---|---|
@@ -595,7 +630,6 @@ To reset 1 scope by hand, the owner follows a runbook procedure with no script: 
 | Held-back reasons | `unread-3-runs`, `not-utf8`, `metadata-malformed`, `metadata-over-budget` |
 | Cleanup | `ingestion/core/cleanup-by-prefix.ts`; answers `more` and `done`; errors `CleanupDeferred`, `CleanupUnsafe` |
 | Code terms | `import` reads a source, `index` starts the Bedrock job, `excluded` is a document held back, `unreadable` is a document or scope that cannot be read, `projectOrSpace` is a scope |
-| Reset procedure | "Reset 1 scope" in the [runbook](../RUNBOOK.md) |
 | Bedrock quota | "Ingestion job file size with text content", quota code `L-3EF72321` |
 | Decision | [ADR-0026](../adr/0026-ingestion-state-one-file-per-scope.md) |
 
@@ -603,8 +637,8 @@ To reset 1 scope by hand, the owner follows a runbook procedure with no script: 
 
 The limits below shape the sync design.
 
-- The concurrent imports of a source share its rate limit. Each importer call paces at the source's calls a minute divided by the concurrency, with defaults of 200 calls a minute for GitLab and 300 for Confluence. More concurrency does not raise the total rate; it only overlaps the wait for each source response. Each source call makes up to 4 attempts (1 attempt and up to 3 retries). The run's shared retry policy holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the Lambda's remaining sleep budget, and otherwise hands the wait to Step Functions.
-- Concurrency is a cost cap. The importer's reserved concurrency equals the source's concurrency setting, with a default of 1 and an application cap of 40. At the default rates, synth refuses more than 4 for GitLab and more than 12 for Confluence.
+- The concurrent imports of a source share its rate limit. Each importer call paces at the source's calls a minute divided by the concurrency. More concurrency does not raise the total rate; it only overlaps the wait for each source response. Each source call makes up to 4 attempts (1 attempt and up to 3 retries). The run's shared retry policy holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the Lambda's remaining sleep budget, and otherwise hands the wait to Step Functions.
+- Concurrency is a cost cap. The importer's reserved concurrency equals the source's concurrency setting, which has a default and an application cap. At the default rates, synth refuses a higher concurrency per source, as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows.
 - The allowlist size is limited. The project list and the child results share the 256 KiB Step Functions state data quota, and synth refuses an allowlist whose estimate is over 200,000 bytes. Lambda environment variables hold 4 KB in total, while 960 GitLab project paths are about 47 KB. Therefore the stack writes the allowlist into the importer's package as a JSON file, and the importer reads it on each invocation; a missing, empty or malformed file raises. The file is part of the asset hash, so a changed list redeploys the function.
 - 2 sources share 1 Knowledge Base, and only 1 ingestion job runs per Knowledge Base, because the Service Quotas default for concurrent ingestion jobs per Knowledge Base is 1 and not adjustable (eu-west-1). So the later IndexSource run gets a conflict, waits 3 times 300 s, and then ends as `startRejected` or `activeJob`.
 - The cleanup Lambda has no alarm and no reserved concurrency. Its failures show only in the "import failed" email.
@@ -654,7 +688,7 @@ The monthly budget is not a step in the request. It acts later: at 100 % it sets
 |---|---|---|
 | Backstage backend | 1 in flight per user, 10 a minute, burst 5, 18 in total, 35 s | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` (`MAX_IN_FLIGHT_PER_USER`, `MAX_IN_FLIGHT_TOTAL`, `DEFAULT_TIMEOUT_MS`) |
 | API Gateway stage | 3 requests/s, burst 10 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` (`infra/constructs/query-api-construct.ts`) |
-| API Gateway integration | 29 s | API Gateway default; [failure modes](failure-modes.md), Q1.1 |
+| API Gateway integration | 29 s | API Gateway default ([Amazon API Gateway quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html)) |
 | Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/query-handler.ts`) |
 | Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
 | AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
@@ -669,8 +703,8 @@ This section shows how the sync settings meet a company-sized corpus. The compan
 flowchart TD
   SG["GitLab schedule<br/>twice a day"] --> EG["ImportSource execution, gitlab<br/>12 h timeout<br/>1 Standard child per project"]
   SC["Confluence schedule<br/>twice a day"] --> EC["ImportSource execution, confluence<br/>12 h timeout<br/>1 Standard child per space"]
-  EG --> GB["First import: 960 projects<br/>200 calls/min per source<br/>concurrency default 1, cap 40<br/>state file per project"]
-  EC --> CB["First import: 127 spaces<br/>300 calls/min per source<br/>concurrency default 1, cap 40<br/>state file per space"]
+  EG --> GB["First import: 960 projects<br/>the source's import rate<br/>and concurrency<br/>state file per project"]
+  EC --> CB["First import: 127 spaces<br/>the source's import rate<br/>and concurrency<br/>state file per space"]
   GB --> RG["Index request<br/>SQS, consumer Lambda"]
   CB --> RC["Index request<br/>SQS, consumer Lambda"]
   RG --> IG["IndexSource run, 1 per request<br/>poll every 60 s"]
@@ -683,18 +717,20 @@ These are settings, not measured times. At steady state, a project or space with
 
 | Number | How it is built | Source |
 |---|---|---|
-| 200 and 300 calls/min | Defaults of `requestsPerMinute` for GitLab and Confluence; context `sourceImport.<source>` overrides them. This is the rate of the whole source: each worker gets `requestsPerMinute / concurrency`, so a higher `concurrency` does not raise the source rate | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/handlers/run-import.ts` |
+| Import rate | Defaults of `requestsPerMinute` for GitLab and Confluence; context `sourceImport.<source>` overrides them. This is the rate of the whole source: each worker gets `requestsPerMinute / concurrency`, so a higher `concurrency` does not raise the source rate | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/handlers/run-import.ts` |
 | No round cap, no deadline | The context `sourceImport.<source>` holds only `requestsPerMinute` and `concurrency`. The 12 h ImportSource timeout ends a long import (D-265) | Same file |
-| `concurrency` default 1 | Child executions that run at the same time per source. The cap is 40, but synth refuses a value whose step of 25 documents takes over 60 s: at the default rates that is more than 4 for GitLab or more than 12 for Confluence. A higher `concurrency` needs a higher `requestsPerMinute` | `sourceImportSettings` in `infra/constructs/sync-timing.ts` |
+| `concurrency` | Child executions that run at the same time per source. Synth refuses a value above the application cap, and a value whose step of 25 documents takes over 60 s. A higher `concurrency` needs a higher `requestsPerMinute` | `sourceImportSettings` in `infra/constructs/sync-timing.ts` |
 | 60 s poll; 12 h and 24 h timeouts | `pollInterval`, `importTimeout`, `indexTimeout` | `infra/constructs/sync-timing.ts` |
 | 1 ingestion job at a time | Bedrock runs 1 ingestion job at a time for each Knowledge Base. IndexSource retries a capacity refusal 3 times, 300 s apart | `INDEX_CAPACITY_RETRY` in `sync-timing.ts` |
 | 300,000 tokens/min | Titan V2 quota `L-DE641971`, not adjustable [VERIFY: read live in dev] | AWS quota |
+
+The [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) gives the default rates, the default concurrency and its cap.
 
 <a id="cloudwatch-alarms"></a>
 
 ### Alarms
 
-Every alarm publishes to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm by its full id, with what it means and the first action, and a test checks that every alarm has a row there.
+Every alarm publishes to the ops topic. The [alarms page](../RUNBOOK.md) is the home of the alarms: it lists each one by its full id, with its count, what it means and the first action, and a test checks that every alarm has a row there.
 
 ## Extension points
 
@@ -702,23 +738,7 @@ This section lists where the system can change without a redesign: the interface
 
 ### Interfaces
 
-`AnswerGeneration` has 1 production implementation and a fake, and the retriever inside it is a function, not an interface. A second generation path is 1 new class and a switch in the wiring file, and `modules/` and `core/` do not change. Every other boundary interface also has 1 production implementation and 1 fake, and a replacement is 1 new file plus 1 line in the wiring file. Operations that can refuse the request return `Result`. The index age read returns its status and an optional read failure instead.
-
-| Interface | Method | Production implementation |
-|---|---|---|
-| `AnswerGeneration` | `generate(question, history)` → `Draft` (text, Evidence, retrieved sources) | `ConverseGeneration` |
-| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop and counts 1 question against the daily cap; every fresh attempt uses 1 allowance | `DynamoCostGuard` |
-| `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
-| `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
-| `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |
-| `AuditLog` | `recordQuery(event)`: source IP, time, Question text, outcome, status, error kind | `CloudWatchAuditLog` |
-| `Feedback` | stores 1 verdict per answer | `DynamoFeedback` |
-| `ConversationStore` | `recent(sessionId)`, `save(sessionId, turns)` | `DynamoConversationStore` |
-
-| What | Exact name |
-|---|---|
-| Wiring | `src/compose.ts`; generation in `src/implementations/bedrock/` |
-| Retriever | `Retriever`, `hybridRetriever` |
+A new implementation of an interface plugs in through the wiring file, as [Interfaces and implementations](#interfaces-and-implementations) describes with each interface and its method.
 
 ### Query Lambda settings
 
@@ -729,6 +749,8 @@ The query Lambda reads every setting through 1 reader, which lists each variable
 | Own context key (15) | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `MODEL_ARN` (`modelArn`), `NON_ANSWER_CHECK_MODEL_ARN` (`nonAnswerCheckModelArn`), `NON_ANSWER_CHECK` (`nonAnswerCheck`), `NUMBER_OF_RESULTS` (`numberOfResults`), `SUPPRESS_DEPRECATED` (`suppressDeprecated`), `RERANK_CANDIDATES` (`rerankCandidates`), `PASSAGES_TO_MODEL` (`passagesToModel`), `GENERATION_TEMPERATURE` (`generationTemperature`), `GENERATION_MAX_TOKENS` (`generationMaxTokens`), `RERANKER_MODEL_ARN` (`rerankerModelArn`), `API_PROTECTION` (`apiProtection`) | A deploy with a context value |
 | Follow from other context (5) | `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION_SECRET_ARN` (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`) | A deploy with a context value |
 | Fixed by the stack (8) | `SYSTEM_STATE_TABLE_NAME`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `GUARDRAIL_ID`, `IO_GUARDRAIL_ID`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `VECTOR_INDEX_ARN` | A code change in `infra/` |
+
+15 variables are required at cold start: `SYSTEM_STATE_TABLE_NAME`, `DAILY_CAP`, `INDEX_WARN_AFTER_HOURS`, `CONVERSATION_WINDOW_TURNS`, `GUARDRAIL_ID`, `GUARDRAIL_VERSION`, `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `VECTOR_INDEX_ARN`, `EMBEDDING_MODEL_ARN` and `MODEL_ARN`. Synth runs without `MODEL_ARN`, but a cold start fails. The other 13 are optional. An empty `FRESHNESS_REQUIRED_SOURCES` means no source, `API_PROTECTION` is `none` by default, and `API_PROTECTION_SECRET_ARN` is required in mode `secret-header`.
 
 The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a guardrail, and the stack passes the new guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
 

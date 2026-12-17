@@ -1,8 +1,8 @@
 # HIBA for Backstage
 
-> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `docs/deploy/hand-over.md`, "Put the tokens into their secrets", says when to use it.
+> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `docs/deploy/hand-over.md`, "Give the API URL to the Backstage owner", says when to use it.
 
-This guide is for the person who installs "HIBA" in the company Backstage app. "HIBA" lets people ask a question and get an answer with sources from the company documents.
+This guide is for the person who installs "HIBA" in Backstage, the company's documentation website. "HIBA" lets people ask a question and get an answer with sources from the company documents.
 
 The guide covers 2 private packages. Neither package is on a package registry. There are 2 ways to install them:
 
@@ -121,7 +121,7 @@ We can deploy the HIBA API with `apiProtection: secret-header` (ADR-0020). In th
 1. In AWS, set the secret. `RagRetrievalStack` creates it, and its logical ID contains `ProxySecret`.
    You can keep the random value that CDK generated. Or you can set your own value through a file.
    Never pass the value as a command argument: `aws secretsmanager put-secret-value --secret-id <secret ARN> --secret-string file://<file>`.
-   `docs/RUNBOOK.md` ("API protection secret") has the command that reads the secret ARN.
+   `docs/operations.md` ("Rotate the shared secret") has the command that reads the secret ARN.
    Do not print the generated value on screen. Give Backstage the same secret through its
    environment. Let your deployment system read it from Secrets Manager and set `RAG_SHARED_SECRET`.
    For example, use a CI job that pipes `aws secretsmanager get-secret-value --secret-id <secret ARN> --query SecretString --output text`

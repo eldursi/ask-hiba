@@ -9,14 +9,14 @@ The folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS 
 - `core/` - the sync rules. No AWS SDK, no environment, no HTTP.
   - `plan.ts` - the pure planner: removals, refs to fetch, held-back skips, due retries, and the write order of 1 document.
   - `scope-file.ts` - the open state file of 1 scope: the owner mark, the state file reads and writes, recovery, and the start of a call (list and plan).
-  - `scope-run.ts` - the scope run: `runScope`, batches of 25 documents, corpus writes, the end of a listing.
+  - `scope-run.ts` - the scope run: `runScope`, batches of `BATCH_SIZE` documents, corpus writes, the end of a listing.
   - `scope-worker.ts` - 1 call of 1 ImportSource child: event check, source lock check, then `runScope`.
   - `state.ts` - the state file: types, strict parser, stable serialiser, key rules.
   - `scope-adapter.ts` - the port between a source and the scope run: `list` and `read`, 1 result shape.
   - `gitlab-scope-adapter.ts`, `confluence-scope-adapter.ts` - 1 implementation per source (D-50, D-77).
   - `gitlab-content.ts`, `confluence-content.ts` - the rendered body and metadata file of that source; `state.ts` `documentKey` builds the object keys.
   - `gitlab-source.ts`, `confluence-source.ts` - the interfaces of the HTTP clients, so fakes replace the network.
-  - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes), `fit`, `serializeMetadata`.
+  - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, `METADATA_MAX_BYTES`), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
   - `errors.ts` - the error classes of the scope run (state file, listing, documents, corpus writes, the import event). Every error class has an explicit `name` (it reaches Step Functions and the ops email).
     The source lock errors (`LockLost`, `SourceLocked`, `CommitSuperseded`, `InspectionFailed`, `LockRecordInvalid`, `InvalidEvent`) are in `source-record.ts`.
@@ -140,7 +140,7 @@ malformed file raises at cold start: the import is closed by default. The reader
 
 ## Gotchas
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format
-  version number: a strict parser rejects any other shape. To reset 1 scope, follow the "Reset 1 scope" procedure in `../docs/RUNBOOK.md` (under "Sync failure emails").
+  version number: a strict parser rejects any other shape. To reset 1 scope, follow "Reset 1 scope" in `../docs/operations.md`.
 - A change to the project or space list needs a redeploy (the allowlist files above are bundled into the package).
 - `RAG_INGEST_SCOPE_DONE` has `source`, `projectOrSpace`, the result fields (`status`, plus `partial`, `retryAfterSeconds` or `error`),
   `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.

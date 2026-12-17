@@ -36,3 +36,9 @@ We revisit this decision if AWS documentation proves reliable for new features, 
 | Example: contextual grounding needs the query, the source and the answer | [ADR-0008](0008-grounding-check-and-refusal.md) |
 | Example: the data source call needs a connector type | `CreateDataSource` |
 | Engine | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [AWS services](../system/services.md): the AWS behaviour that the code relies on.
+- [Status and risks](../system/status-and-risks.md): which claims are proven live.

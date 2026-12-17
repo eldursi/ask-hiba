@@ -36,7 +36,7 @@ export function priceKeyOf(modelArn: string): string | undefined {
 export const ACCOUNT_ID = /^\d{12}$/;
 
 // The monthly budget without context `monthlyBudgetUsd`: a month at DEFAULT_DAILY_CAP by the
-// DEPLOYER.md rule (40 x 30 x 0.07 = 84). 100 % ACTUAL trips the Spend stop.
+// deployer rule in docs/deploy/prepare.md (40 x 30 x 0.07 = 84). 100 % ACTUAL trips the Spend stop.
 export const DEFAULT_MONTHLY_BUDGET_USD = 84;
 // The alert-only daily budget without context `dailyBudgetUsd`.
 export const DEFAULT_DAILY_BUDGET_USD = 20;

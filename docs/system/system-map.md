@@ -2,13 +2,13 @@
 
 This page is the first of the 4 Start here pages. It says what HIBA is, names its 2 parts and follows the 3 paths through them: a question, a sync and the ops alerts. Each part links to the page that explains it in full.
 
+Words with a capital letter, such as Refusal, Spend stop, Corpus bucket and Source lock, have 1 meaning in this project, and the [glossary](../glossary.md), the 4th Start here page, defines each one. Backstage is the company's documentation website, and employees open the HIBA chat inside it.
+
 HIBA answers employees' questions from the GitLab Markdown and Confluence pages configured for import. Each answer has cited sources, or it is a refusal. It runs serverless on AWS in `eu-west-1`. What has been proven live, and what is still open, is on [Status and risks](status-and-risks.md).
 
 ## Access
 
-This section says who can call the API. The API has 2 protection modes, and the default mode has no authentication. The default is an owner-accepted risk, and the production settings file does not set the mode, so production also runs in the default mode. In that mode anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation. We accept the risk only because the corpus holds employee-readable content only.
-
-The second mode accepts only requests that carry a shared secret header from the Backstage backend. The architecture reference explains both modes, and the deployer guide describes the setup.
+This section says who can call the API. The API has 2 protection modes, and the default mode, `none`, has no authentication. In that mode anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation. The Owner accepted this risk only because the corpus holds employee-readable content and nothing else. The production settings file does not set the mode, so production also runs in mode `none` unless the first Owner question of the deploy picks the second mode, which accepts only requests that carry a shared secret header from the Backstage backend. The [architecture reference](architecture.md#api-protection-modes) explains both modes.
 
 | What | Exact name |
 |---|---|
@@ -16,8 +16,7 @@ The second mode accepts only requests that carry a shared secret header from the
 | Production settings file | `deployment/production.json` |
 | Decision on both modes and the accepted risk | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
 | Why employee-readable content only | [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
-| Both modes explained | [Architecture reference, API protection modes](architecture.md#api-protection-modes) |
-| Setup | [Deployer guide](../deployer-guide.md) |
+| Setup: the Owner question that picks the mode | [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) |
 
 ## The 2 parts
 
@@ -27,7 +26,7 @@ This section names the 2 parts of HIBA and the code that holds each step.
 
 [View the steps](../assets/slides/phases.gif)
 
-The system has 2 parts that fail and deploy apart. Ingestion copies the configured documents into the Corpus bucket and keeps the index up to date. Answering takes a question and returns an answer or a Refusal.
+The system has 2 parts that fail and deploy apart. Ingestion copies the configured documents into the Corpus bucket and keeps the index up to date. Answering takes a question and returns an answer or a Refusal. The Answer policy is the 1 check that every answer passes before it is released, including the grounding check.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 50, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -51,7 +50,7 @@ flowchart TD
 
 | Part | Step | Its job | Main code |
 |---|---|---|---|
-| Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces. 1 scope run writes them to the Corpus bucket, with metadata files, and keeps 1 state file per project or space. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
+| Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces. 1 scope run, the shared import loop for 1 project or space, writes them to the Corpus bucket, with metadata files, and keeps 1 state file per project or space. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
 | Ingestion | Indexing | IndexSource starts 1 Knowledge Base ingestion job per index request. | `infra/constructs/index-machine.ts` |
 | Answering | Answer path | Gives 1 outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
 | Answering | API and chat UI | The `/query` API writes the audit record and the response. The chat widget in Backstage draws the answer. | `src/modules/serving/query-handler.ts`, `frontend/` |
@@ -63,44 +62,9 @@ This section follows the 3 paths through the parts: a question, a sync and the o
 
 ### Path 1: Question
 
-A question travels from the Backstage chat to an answer in 6 steps. The [code tour](code-tour.md) follows them through the code.
+A question travels from the Backstage chat widget through the Backstage backend plugin, which applies per-user limits, to API Gateway `POST /query` and the query Lambda. The Lambda checks the request and runs the 1 answer path: freshness check, cost guard, opening the conversation, generation with hybrid search on S3 Vectors and Bedrock `Converse`, the Answer policy with its grounding check, and recording the turn. Then it writes the audit record and returns the answer.
 
-1. The Backstage chat widget sends the question to the Backstage backend plugin.
-2. The backend plugin adds the user headers, applies per-user limits and calls API Gateway `POST /query`.
-3. The query Lambda checks the request, then runs the 1 answer path: freshness check, cost guard,
-   opening the conversation, generation, the Answer policy and recording the turn.
-4. Generation embeds the question, searches the S3 Vectors index (hybrid), and calls Bedrock `Converse`.
-5. The Answer policy checks grounding with Bedrock `ApplyGuardrail`, or refuses.
-6. The Lambda writes the audit record, then returns the answer.
-
-When a step fails, the response carries an error kind named after the failed step, such as `retrieval/*`, `generation/*`, `answering/timeout` or `cost/*`. The chat then shows a fixed message for it, and [Chat messages](chat-messages.md) lists every message and when it shows.
-
-```mermaid
-flowchart TD
-  subgraph QP["Question path"]
-    FP["Backstage frontend plugin"] --> BP["Backstage backend plugin<br/>per-user limits"]
-    BP --> AG["Query API<br/>Amazon API Gateway<br/>POST /query, POST /feedback"]
-    AG --> QL["Query Lambda<br/>AWS Lambda<br/>freshness, cost guard,<br/>generate, answer policy, audit"]
-  end
-  QL -->|"embedding, answer generation,<br/>grounding check"| BR["Models<br/>Amazon Bedrock<br/>reranking only if configured,<br/>in eu-central-1"]
-  QL -->|"hybrid search"| VI["Vector index<br/>Amazon S3 Vectors"]
-  QL -->|"reads and writes<br/>the last 6 turns"| CT["Conversation table<br/>Amazon DynamoDB"]
-  QL -->|"reads source records, Spend stop<br/>updates the daily counter"| RD["System state table<br/>Amazon DynamoDB"]
-  QL -->|"writes"| WR["Audit log<br/>Amazon CloudWatch Logs"]
-  QL -->|"POST /feedback"| FT["Feedback table<br/>Amazon DynamoDB"]
-  subgraph OP["Ops path"]
-    AL["Alarms<br/>Amazon CloudWatch"] --> SNS["Ops alerts topic<br/>Amazon SNS"]
-    BU["Cost budgets<br/>AWS Budgets"] --> CB["Budget watcher<br/>AWS Lambda"]
-    CB --> KS["Spend stop item<br/>in the system state table<br/>Amazon DynamoDB"]
-  end
-  FN["Feedback notifier<br/>Amazon EventBridge Pipes<br/>1 email per report"]
-  KS -.-> QL
-  FT -.->|"stream,<br/>thumbs-down only"| FN
-  FN --> SNS
-```
-
-For the detail, read the [RAG stages](architecture.md#4-the-rag-pipeline-stage-by-stage) and the
-[question path, end to end](architecture.md#the-question-path-end-to-end) in the architecture reference, then the [failure modes](failure-modes.md).
+When a step fails, the response carries an error kind named after the failed step, such as `retrieval/*`, `generation/*`, `answering/timeout` or `cost/*`, and [Chat messages](chat-messages.md) lists the message the chat shows for each. The [code tour](code-tour.md) follows the path through the code, [the question path, end to end](architecture.md#the-question-path-end-to-end) gives the rule of each check, and [Diagrams](diagrams.md#a-question-ragretrievalstack) draws it.
 
 ### Path 2: Sync
 
@@ -115,46 +79,17 @@ The sync copies the configured pages into S3 and then indexes them. It exists on
 7. IndexSource starts 1 Knowledge Base ingestion job and waits for it.
 8. A clean job after a complete import commits the last complete sync and releases the source lock.
 
-A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [The ingestion path, end to end](architecture.md#the-ingestion-path-end-to-end) holds the full story, with resume, failure endings, recovery and limits, and the [sync machine diagrams](diagrams.md#6-sync-machines-state-by-state) hold the state diagrams.
-
-```mermaid
-flowchart TD
-  GL["GitLab Markdown"] --> EXG
-  CF["Confluence pages"] --> EXC
-  subgraph SG["GitLab source"]
-    SCG["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAG["ImportSource<br/>AWS Step Functions<br/>1 execution"]
-    EAG --> EXG["GitLab importer<br/>AWS Lambda<br/>1 child per project"]
-    EAG --> CLG["Cleanup<br/>AWS Lambda"]
-  end
-  subgraph SC["Confluence source"]
-    SCC["Sync schedule<br/>Amazon EventBridge Scheduler<br/>03:00 and 12:00 UTC"] --> EAC["ImportSource<br/>AWS Step Functions<br/>1 execution"]
-    EAC --> EXC["Confluence importer<br/>AWS Lambda<br/>1 child per space"]
-    EAC --> CLC["Cleanup<br/>AWS Lambda"]
-  end
-  EXG --> S3["Corpus bucket<br/>Amazon S3"]
-  EXC --> S3
-  EAG -->|"acquire, drain, release"| LOCK["System state table<br/>Amazon DynamoDB<br/>source lock, last complete sync"]
-  EAC -->|"acquire, drain, release"| LOCK
-  EAG -->|"index request"| Q["Index request queue<br/>Amazon SQS"]
-  EAC -->|"index request"| Q
-  Q --> CO["Queue consumer<br/>AWS Lambda"] --> IS["IndexSource<br/>AWS Step Functions<br/>1 run per request"]
-  IS -->|"take over, commit, release"| LOCK
-  IS --> KB["Knowledge Base ingestion job<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors"]
-  S3 -.-> KB
-  EAG -.->|"failure email"| OPS["Ops alerts topic<br/>Amazon SNS"]
-  EAC -.->|"failure email"| OPS
-  IS -.->|"failure email"| OPS
-```
+A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [Publish, change or remove a page](journey-content-owner.md) tells the same sync in its shortest form, for a page author. [The ingestion path, end to end](architecture.md#the-ingestion-path-end-to-end) is the reference and holds the full story, with resume, failure endings, recovery and limits, and [Diagrams](diagrams.md#the-sync-ragingestionstack) draws the sync on AWS and every state of the [sync machines](diagrams.md#6-sync-machines-state-by-state).
 
 ### Path 3: Ops
 
 The ops path tells the Owner when something breaks, and it sets the Spend stop when the monthly budget is used up.
 
 - CloudWatch alarms publish to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm and its first action.
-- The refusals alarm fires when 3 or more questions are refused within 15 minutes, however many were answered. Both numbers are settings.
+- The refusals alarm fires when the refused questions in a time window reach a set count, however many were answered. Both numbers are settings, and the [runbook](../RUNBOOK.md) gives their defaults.
 - When the monthly budget reaches 100 %, it starts the Budget watcher, which sets the Spend stop.
 - Then the cost guard answers 429 until a person clears the Spend stop.
-- The freshness alarm of each source fires after 22 h with no new last complete sync.
+- The freshness alarm of each source fires when the source has no recent last complete sync.
 - A thumbs-down passes a pipe that sends 1 email per report to the ops topic.
 - An optional schedule runs the Evaluation set through `/query`.
 
@@ -163,12 +98,11 @@ The ops path tells the Owner when something breaks, and it sets the Spend stop w
 | Ops topic | SNS topic `OpsAlerts` |
 | Feedback pipe | `FeedbackNotify` |
 | Evaluation schedule setting | context `evalSchedule` |
-| Refusals alarm settings | context `refusalAlarmCount` (default 3) and `refusalAlarmMinutes` (default 15) |
+| Refusals alarm settings | context `refusalAlarmCount` and `refusalAlarmMinutes` |
 | Why the Spend stop, and what it costs | [Why this design](why-this-design.md), [Cost](cost.md) |
 | The budget and cap values | [Configuration reference](../deploy/configuration-reference.md) |
 
-For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md), the
-[CloudWatch alarms](architecture.md#cloudwatch-alarms) and the [cost control diagrams](diagrams.md#7-cost-control).
+For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md) and the [cost control diagrams](diagrams.md#7-cost-control).
 
 ## Stacks
 
@@ -184,7 +118,7 @@ The answering stack depends on the ingestion stack in 1 direction only. There is
 
 ## Why it is built this way
 
-This section points to the reasons behind the design. The "Current decisions" table at the top of the [decision log](../decision-log.md) gives each current choice in 1 row, and the [ADR index](../adr/index.md) groups the longer decision records by theme.
+This section points to the reasons behind the design. The "Current decisions" table at the top of the [decision log](../decision-log.md) gives each current choice in 1 row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. [Why this design](why-this-design.md) compares the options we rejected, such as Amazon Q Business, with the design we chose.
 
 ## Next
 

@@ -140,7 +140,7 @@ Rules: see the root AGENTS.md.
   exact text as a fallback signal (`IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` in `../contracts/runtime-constants.ts`); do not change it without the guardrail text in `constructs/query-guardrails.ts`.
 - The query API has a CORS OPTIONS route only when context `allowedOrigins` is set; it then allows
   `x-rag-session-id`.
-- The stage throttle is 3 requests a second, burst 10 (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`), best effort.
+- The stage throttle (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`) is best effort.
   Raise rate and burst together with `QUERY_RESERVED_CONCURRENCY`. A `THROTTLED` gateway response returns a contract body (429, kind `request/rate-limited`);
   that kind is in `GATEWAY_ERROR_KINDS`, which the contract architecture test reads.
 - The cost budget filter works only when the `project` cost-allocation tag is active in Billing.

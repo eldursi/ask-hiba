@@ -15,7 +15,7 @@ A second language for ingestion would add a second toolchain, a second test runn
 
 ## Decision
 
-We run the 6 ingestion Lambdas on Node.js 24, write them in TypeScript and bundle them like every other Lambda in the system. The reason is consistency with Dunelm's main language and with the rest of the system.
+We run the 7 ingestion Lambdas on Node.js 24, write them in TypeScript and bundle them like every other Lambda in the system. The reason is consistency with Dunelm's main language and with the rest of the system.
 
 All ingestion code lives in 1 top-level folder with 4 parts:
 
@@ -52,3 +52,9 @@ We revisit this decision if Dunelm changes its main language, or if ingestion ne
 | Redirect refusal | `redirect: 'error'` in the HTTP client |
 | Evaluation code | `eval/` |
 | Python that stays | `zensical` and `docs/assets/diagrams/` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Stage 1: Ingestion](../system/architecture.md#stage-1-ingestion): the ingestion code.
+- [Languages and dependencies](../system/dependencies.md): the languages and packages we use.

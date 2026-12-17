@@ -959,7 +959,7 @@
     "path": "src/modules/serving/query-handler.ts",
     "type": "file",
     "summary": "Handles one /query request: runs the answer path and builds the response and the audit record from the one outcome.",
-    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the answer path under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. An answered or failed routed request is refused if its audit write fails, while a rejected request is audited best effort.",
+    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the answer path under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. A request that reached the answer path is refused if its audit write fails, while a request rejected at the edge is audited best effort.",
     "key": [
       "handleQuery",
       "auditRejected",
@@ -1194,56 +1194,56 @@
   {
     "path": "bruno/rag-system/Query - grounded question.bru",
     "type": "file",
-    "summary": "Request 1: asks a question the corpus can answer and keeps the trace id and session id.",
+    "summary": "Asks a question the corpus can answer and keeps the trace id and session id.",
     "details": "Posts to /query and checks for an answer with sources. It saves traceId and sessionId, which the feedback and follow-up requests reuse.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Query - out of corpus.bru",
     "type": "file",
-    "summary": "Request 2: asks an unrelated question and expects a refusal.",
+    "summary": "Asks an unrelated question and expects a refusal.",
     "details": "Posts a question about the capital of France to /query. It asserts status 200 and refused is true.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Query - identifier.bru",
     "type": "file",
-    "summary": "Request 3: asks about an exact error code as a follow-up in the same conversation.",
+    "summary": "Asks about an exact error code as a follow-up in the same conversation.",
     "details": "Sends the saved session id in the x-rag-session-id header when the first request captured one. It tests lookup of an exact identifier, AUTH-4031.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Query - empty text.bru",
     "type": "file",
-    "summary": "Request 4: sends blank text and expects a 400 error.",
+    "summary": "Sends blank text and expects a 400 error.",
     "details": "Asserts status 400 and the error kind request/malformed. It checks the input validation.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Feedback - thumbs up.bru",
     "type": "file",
-    "summary": "Request 5: sends a thumbs-up verdict for the saved trace id to /feedback.",
+    "summary": "Sends a thumbs-up verdict for the saved trace id to /feedback.",
     "details": "Posts traceId and verdict up, and asserts status 200. It writes a feedback record without sending an email.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Query - wrong shared secret.bru",
     "type": "file",
-    "summary": "Request 7: sends a wrong shared secret and expects the API to refuse it.",
+    "summary": "Sends a wrong shared secret and expects the API to refuse it.",
     "details": "Meaningful only in secret-header mode, where the API accepts only the right x-rag-shared-secret. The script skips the check when no shared secret is set.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Query - prompt attack blocked.bru",
     "type": "file",
-    "summary": "Request 8: sends a prompt injection attempt and expects a refusal.",
+    "summary": "Sends a prompt injection attempt and expects a refusal.",
     "details": "Asks the system to ignore its rules and reveal its prompt. It asserts status 200 and refused is true, which shows the input guardrail blocks it.",
     "key": []
   },
   {
     "path": "bruno/rag-system/Feedback - thumbs down.bru",
     "type": "file",
-    "summary": "Request 9: sends a thumbs-down verdict with a category and comment to /feedback.",
+    "summary": "Sends a thumbs-down verdict with a category and comment to /feedback.",
     "details": "A thumbs-down record on the feedback table triggers an email to the ops topic through an EventBridge Pipe. This request checks that path end to end.",
     "key": []
   },
@@ -1904,13 +1904,6 @@
     "type": "folder",
     "summary": "Helper scripts for deploys, checks, docs and manual tests.",
     "details": "Includes the dev deploy and production deploy tools, the toolchain and quick checks, docs helpers. Each runs from the repo root.",
-    "key": []
-  },
-  {
-    "path": "scripts/README-try-it.md",
-    "type": "file",
-    "summary": "Points to the guide to the try-it.sh wizard.",
-    "details": "The guide is the section \"Try it with the wizard\" in docs/deploy-dev-from-a-laptop.md.",
     "key": []
   },
   {
@@ -4691,8 +4684,8 @@
   {
     "path": "docs/sources-and-tokens.md",
     "type": "file",
-    "summary": "Reference for each import source (GitLab and Confluence): tokens, settings and how the sync flows.",
-    "details": "Explains how to put a token into its secret and which settings are not tokens. The deployer and developer read it; it is not a deploy procedure.",
+    "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",
+    "details": "Explains how to put a token into its secret, and links the settings that are not tokens to the configuration reference. The deployer and developer read it; it is not a deploy procedure.",
     "key": [
       "GitLab",
       "Confluence",
@@ -4884,7 +4877,7 @@
     "summary": "The ADR index: every ADR grouped by theme, with the rule it sets.",
     "details": "Start here to find an ADR. It also says why ADR numbers have gaps: a number is never reused.",
     "key": [
-      "ADR list"
+      "Architecture decision records"
     ]
   },
   {
@@ -4909,7 +4902,7 @@
     "path": "docs/assets/diagrams/answer-generation.svg",
     "type": "file",
     "summary": "Vector version of the answer-generation picture.",
-    "details": "Built by build_answer_generation.py; the PNG is rendered from it.",
+    "details": "Built by build_answer_generation.py. Shown on docs/system/diagrams.md. poster.py says how to render a PNG.",
     "key": []
   },
   {
@@ -5174,14 +5167,14 @@
   {
     "path": "docs/assets/slides/question-path-2.gif",
     "type": "file",
-    "summary": "Second slide picture of the question path.",
+    "summary": "Animated slide picture of the answer checks in order: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
     "details": "Animated version of the matching PNG, recorded from the deck, for use in slides or docs.",
     "key": []
   },
   {
     "path": "docs/assets/slides/question-path-2.png",
     "type": "file",
-    "summary": "Second slide picture of the question path.",
+    "summary": "Slide picture of the answer checks in order: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
     "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
     "key": []
   },
@@ -5203,14 +5196,14 @@
     "path": "docs/assets/slides/refusal.gif",
     "type": "file",
     "summary": "Animated slide picture of when and how a question is refused.",
-    "details": "Animated version of the matching PNG, recorded from the deck, for use in slides or docs.",
+    "details": "The same picture as question-path-2.gif, byte for byte, kept under a second name. Animated version of the matching PNG, recorded from the deck.",
     "key": []
   },
   {
     "path": "docs/assets/slides/refusal.png",
     "type": "file",
     "summary": "Slide picture of when and how a question is refused.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "The same picture as question-path-2.png, byte for byte, kept under a second name: the answer checks in order and the text each refusal shows. Captured from the deck in presentation/slidev.",
     "key": []
   },
   {
@@ -5242,7 +5235,7 @@
     "key": [
       "Job graph",
       "Rules for the production jobs",
-      "What the deployer must set"
+      "The project and its variables"
     ]
   },
   {
@@ -5414,9 +5407,8 @@
     "path": "docs/owner-checklist.md",
     "type": "file",
     "summary": "List of open decisions and actions that only the owner can take, grouped by topic.",
-    "details": "Each row gets a decision and a date, then moves to the decision log. Topics: corpus governance, access, privacy, cost and operations. The owner reads it.",
+    "details": "Each row gets a decision and a date, then moves to the decision log. Topics: access and security, privacy and data, cost, operations, sync at company scale, the live checks still open and the review of the Non-answer check. The owner reads it.",
     "key": [
-      "Governance of the corpus",
       "Access and security",
       "Cost"
     ]
@@ -5553,9 +5545,10 @@
     "path": "docs/system/failure-modes.md",
     "type": "file",
     "summary": "Lists where the system can fail, what it does then, what users see and how to probe each failure in dev.",
-    "details": "Split into document path, question path and deploy time. The owner on call and builders read it.",
+    "details": "Split into the document path, the question path, deploy time, cost, security and operations, then the top 10 failures and the probe recipes for dev. The owner on call and builders read it.",
     "key": [
-      "Find the first action",
+      "Error overview",
+      "How to read this page",
       "Document path",
       "Question path"
     ]
@@ -6041,7 +6034,7 @@
   {
     "path": "presentation/slidev/public/screenshots/skill-md.png",
     "type": "file",
-    "summary": "Deck image: screenshot of the SKILL.md file of the ask-the-docs skill.",
+    "summary": "Deck image: screenshot of the SKILL.md file of the ask-hiba skill.",
     "details": "Used on a slide as evidence from the real system.",
     "key": []
   },

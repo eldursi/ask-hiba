@@ -6,15 +6,11 @@ We name symbols and not line numbers, because a symbol stays correct after a ref
 
 The sync is not on this path. The [worked example](#worked-example-from-a-sample-document-to-a-cited-answer) below follows 1 sample page through it.
 
-Words used below:
-
-- An interface is a type in `src/modules/interfaces/`. The core code calls the interface and does not know which AWS service is behind it.
-- An implementation is a class in `src/implementations/` that implements an interface with a real AWS service, or a fake for tests.
-- A Draft is the generated text, its Evidence and the retrieved sources, before the answer policy checks it.
+Words with a capital letter, such as Evidence, Conversation and Refusal, are defined in the [glossary](../glossary.md), and the [domain model](../domain-model.md) defines the Draft. 2 code words appear below: an interface is a type in `src/modules/interfaces/` that hides which AWS service does the work, and an implementation is a class in `src/implementations/` that does it with a real AWS service, or a fake for tests.
 
 ## The path, layer by layer
 
-A question passes through 10 layers. Each step below says what the layer does and what happens when it stops, and the table at the end of this section names the code.
+A question passes through 10 layers. This page follows them in the order of the code, and the [architecture reference](architecture.md#the-question-path-end-to-end) holds the exact rule of each check. Each step below says what the layer does and what happens when it stops, and the table at the end of this section names the code.
 
 ### 1. Browser
 
@@ -24,15 +20,15 @@ The chat widget in Backstage sends the text of the question. A follow-up also se
 
 The backend plugin forwards the body and adds the identity of the caller. It adds a SHA-256 hash of the user, and it adds the shared secret when one is set. On a query it also forwards the session id, and it applies the per-user and total limits.
 
-When the API gives no answer in 35 s, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
+When the API gives no answer before the plugin's deadline, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
 
 ### 3. API Gateway
 
-The API is a public REST API. By default it checks nothing, an owner-accepted choice. In the other mode the Backstage backend plugin sends a shared secret in a header, and the Lambda checks it. The stage allows 3 requests per second with a burst of 10, and it answers 429 above that.
+The API is a public REST API. By default it checks nothing, an owner-accepted choice. In the other mode the Backstage backend plugin sends a shared secret in a header, and the Lambda checks it. The stage throttle limits the request rate, and it answers 429 above that rate.
 
 ### 4. API entry (the Lambda entry)
 
-The Lambda entry checks the shared secret first when the mode is `secret-header`, then the browser origin, the content type and the body. A question can hold up to 4,000 characters. A rejected request is audited on a best-effort basis.
+The Lambda entry checks the shared secret first when the mode is `secret-header`, then the browser origin, the content type and the body. A question has a length limit. A rejected request is audited on a best-effort basis.
 
 A wrong secret or origin gets 403, a wrong content type gets 415, and a bad body gets 400.
 
@@ -48,13 +44,13 @@ A stale index still answers and warns. A failed status read answers with an unkn
 
 ### 7. Cost guard
 
-The cost guard makes 1 strongly consistent read to check the Spend stop, and then 1 conditional update to count the question. The system state table stores both items. A question over the daily cap, or any question while the Spend stop is set, gets 429. The [configuration reference](../deploy/configuration-reference.md) gives the cap values.
+The cost guard makes 1 strongly consistent read to check the Spend stop, and then 1 conditional update to count the question. The system state table stores both items. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal. The [configuration reference](../deploy/configuration-reference.md) gives the cap values.
 
 ### 8. Generation
 
 Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered turns of the Conversation, and a follow-up is first rewritten into a standalone question.
 
-Then the hybrid retriever embeds the question and queries S3 Vectors with vector and keyword search, which returns the top 12 passages. With a reranker configured, the retriever returns 100 candidates instead, the reranker keeps 20, and those go to the model. After that, `Converse` runs with the input-output guardrail inside the call. The answer path saves the turn after the Answer policy.
+Then the hybrid retriever embeds the question and queries S3 Vectors with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates instead, the reranker keeps the best of them, and those go to the model. After that, `Converse` runs with the input-output guardrail inside the call. The answer path saves the turn after the Answer policy.
 
 Generation has 1 production implementation. When it stops, the result depends on the cause:
 
@@ -65,7 +61,7 @@ Generation has 1 production implementation. When it stops, the result depends on
 
 ### 9. Answer policy
 
-The answer policy resolves the citations, runs the 1 grounding check, and then runs the Non-answer check. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
+The answer policy resolves the citations, runs the 1 grounding check, and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
 
 ### 10. Audit
 
@@ -88,7 +84,7 @@ The wiring for all of this is in 1 file, and it is the only wiring file that nam
 | 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession` | |
 | 6. Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex` | |
 | 7. Cost guard | `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer` | The Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap`. |
-| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved turn) | `ConverseGeneration` is the 1 production implementation; the S3 Vectors call is `QueryVectors`; the count of 12 is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` (100) and `passagesToModel` (20). |
+| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved turn) | `ConverseGeneration` is the 1 production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
 | 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
 | 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback` and `sessionSaveFailed`. |
 | Wiring | `src/compose.ts` `createProductionApp` | |
@@ -130,7 +126,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 3. Ingestion job. An ingestion job is the step where the Knowledge Base reads the Corpus bucket and updates the index, and steps 4 and 5 happen inside it. After an import, the IndexSource machine starts 1 job for the source and polls it until it ends.
 
-4. Chunking. The Knowledge Base cuts the body into chunks, which are the pieces of 1 document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with chunks of at most 512 tokens, a buffer of 1 sentence on each side to find the breakpoints, and a breakpoint at the 95th percentile. The repository has no chunking code.
+4. Chunking. The Knowledge Base cuts the body into chunks, which are the pieces of 1 document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with a maximum chunk size, a buffer of sentences on each side to find the breakpoints, and a breakpoint percentile. The repository has no chunking code, and the [chunking ADR](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) gives the settings.
 
 5. Embedding. The Knowledge Base turns each chunk into an embedding, a list of numbers that stands for the meaning of the text, with the configured embedding model. Then it stores the chunk text, the embedding and the metadata in the S3 Vectors index. The embedding model has no default in code: dev reads it from `cdk.json`, and production from `deployment/production.json`.
 
@@ -138,23 +134,11 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### The question half: from the question to the answer
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs the same steps for it as for every question, in this order.
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#stage-5-retrieval) gives the rule and the default count of each step. 3 points are specific to this page:
 
-1. Freshness check. The answer path reads the last complete sync of each source. A stale index still answers, and the response reports the index age. A failed status read answers with an unknown index age and records the raw failure in the audit record.
-
-2. Cost guard. The cost guard checks the Spend stop and counts the question against the daily question cap, before any model call. The question counts also when it ends in a Refusal. The cap default is 40.
-
-3. Retrieval. The answer path opens the Conversation, and then generation retrieves the passages, which are the chunks a search returns for 1 question. Hybrid search embeds the question with the same embedding model and sends 1 query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count. Without a reranker it returns the top 12 passages by default. With a reranker, which is a model that orders passages by relevance to the question, it returns 100 candidates by default and the reranker keeps 20. By default, a filter drops passages of deprecated pages.
-
-4. Draft generation. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`. It writes the answer text with `[n]` markers that point to the passages.
-
-5. Citation check. A citation is a link from a part of the answer to the passage that supports it. Generation reads the markers: a marker with no matching passage, or no marker at all, gives an empty Draft. Then the answer policy resolves each citation to its passage, lists each source once, and refuses a Draft with no resolvable citation.
-
-6. Grounding check. Grounding is the check that the cited passages support the answer. The answer policy sends the passages, the question and the answer to the grounding guardrail, and any intervention refuses the answer. The guardrail blocks an answer that scores below the grounding threshold. The code default is 0.7. Production sets 0.6, and a dev deploy gets 0.6 only when it passes `--context groundingThreshold=0.6`.
-
-7. Non-answer check. The non-answer check asks a model whether a grounded reply really answers the question. A reply such as "the docs do not say" passes grounding but fails this check, and becomes a Refusal that shows the model's own reply. When the check itself fails, the answer goes out and the audit record keeps the failure. The check is on by default.
-
-8. Release. Generation checks the citation markers in step 5. The answer policy then resolves the citations, runs the grounding check and the non-answer check, and it is the only place that releases an answer. It puts the renumbered markers back into the text. After it, the answer path records the turn in the Conversation, and serving builds the response and the audit record.
+1. Retrieval. Hybrid search sends 1 query with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
+2. Draft generation. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`. It writes the answer text with `[n]` markers that point to the passages.
+3. Non-answer check. A reply such as "the docs do not say" passes grounding but fails this check, and becomes a Refusal that shows the model's own reply.
 
 ### The response: 1 answer and 1 Refusal
 

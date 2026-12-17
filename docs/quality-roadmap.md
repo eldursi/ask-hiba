@@ -12,15 +12,15 @@ A top-1 retrieval-score threshold cannot decide whether the docs hold the answer
 
 Therefore we use a narrow Non-answer check instead. It is a `Converse` call that answers with 1 word, ANSWERED or NO_ANSWER, and the Answer policy refuses only on an explicit non-answer, after grounding passes. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use.
 
-The check is `NonAnswerCheck`, built as `BedrockNonAnswerCheck`. The setting `NON_ANSWER_CHECK=off` turns it off.
+1 setting turns the check off. The check is `NonAnswerCheck`, built as `BedrockNonAnswerCheck`, and the setting is `NON_ANSWER_CHECK=off`.
 
 ### Hybrid search
 
-S3 Vectors fuses a keyword (BM25) ranking with the vector ranking by reciprocal rank fusion, in 1 `QueryVectors` call. The Knowledge Base has no hybrid search type on S3 Vectors, so our code calls the index itself. In a dev test over 25 Evaluation set cases, recall@12 was equal in every category, exact-identifier recall@1 went from 4 to 5, and recall@5 went from 7 to 8. Hybrid search is the only retriever, and there is no fallback to the `RetrieveAndGenerate` path. The retriever is `src/implementations/s3vectors/hybrid-retrieval.ts`.
+S3 Vectors fuses a keyword (BM25) ranking with the vector ranking by reciprocal rank fusion, in 1 call. The Knowledge Base has no hybrid search type on S3 Vectors, so our code calls the index itself with `QueryVectors`. A dev test compared semantic with hybrid search, and [Why this design](system/why-this-design.md#evidence-on-answer-accuracy) gives the result. Hybrid search is the only retriever, and there is no fallback to the `RetrieveAndGenerate` path. The retriever is `src/implementations/s3vectors/hybrid-retrieval.ts`.
 
 ### Follow-up questions
 
-A follow-up question is rewritten into a standalone question for retrieval. The rewrite is 1 `Converse` call over the last 6 turns, which `ConversationTable` keeps. It runs in dev. What is still open is a measurement of follow-up answers on the Evaluation set.
+A follow-up question is rewritten into a standalone question for retrieval. The rewrite is 1 `Converse` call over the latest turns, which `ConversationTable` keeps. It runs in dev. What is still open is a measurement of follow-up answers on the Evaluation set.
 
 ### What is not possible
 
@@ -50,7 +50,7 @@ Bedrock's native query decomposition exists only in the `RetrieveAndGenerate` pa
 
 ### R3. Evaluation set in CI (effort M)
 
-The Evaluation in `eval/` runs every case through `/query`, and the sample Evaluation set has 28 starter cases over the sample corpus. It must measure the right things, split so that each regression has a cause:
+The Evaluation in `eval/` runs every case through `/query`, and the sample Evaluation set has starter cases over the sample corpus. It must measure the right things, split so that each regression has a cause:
 
 - Retrieval: context precision and context recall, plus recall@k, MRR and NDCG where gold chunks exist.
 - Generation: faithfulness and answer relevancy, judged by a model.
@@ -68,7 +68,16 @@ This section holds a small fix and a constraint that applies to every idea above
 
 ### R5. Metadata filter hardening (effort S)
 
-A Knowledge Base on S3 Vectors supports only the operators `equals`, `greaterThan`, `lessThan`, `in` and `notIn`, with no `startsWith` or `stringContains`. Our only filter is `deprecated != true` (`$ne`), and `modified_at` is read, not filtered. One option is to test Bedrock implicit metadata filtering, which adds an inference step. The filter lives in `hybrid-retrieval.ts`.
+A Knowledge Base on S3 Vectors supports only exact and range filters, and no prefix or substring match. We use 1 filter: it removes deprecated pages. The edit date is read, not filtered.
+
+| What | Name |
+|---|---|
+| Supported operators | `equals`, `greaterThan`, `lessThan`, `in`, `notIn` |
+| Not supported | `startsWith`, `stringContains` |
+| Our filter | `deprecated != true` (`$ne`) |
+| The edit date | `modified_at` |
+
+One option is to test Bedrock implicit metadata filtering, which adds an inference step. The filter lives in `hybrid-retrieval.ts`.
 
 ### R6. Cost and latency (ongoing)
 

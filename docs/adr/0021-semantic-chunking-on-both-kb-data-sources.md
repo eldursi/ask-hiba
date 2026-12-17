@@ -37,7 +37,7 @@ Deleting a data source deletes its vectors but not the vector store. In producti
 
 Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings `[VERIFY: needs the bill after the first full ingestion]`.
 
-Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements.
+Adjacent chunks of 1 document can repeat text. We checked this on the dev index and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements `[VERIFY: dev measurements that no file in the repo records]`.
 
 | Measurement | Value |
 | --- | --- |
@@ -59,6 +59,11 @@ We revisit this decision if retrieval quality shows that repeated text between c
 | Test that pins the strategy, the 3 values and the names | `tests/architecture/stack-ownership.architecture.test.ts` ("IngestionStack has one single-prefix data source per indexed prefix") |
 | A replacement under the same fixed Knowledge Base name fails with a 409 | D-22 |
 | Deletion behaviour | `dataDeletionPolicy: DELETE`; production `UpdateReplacePolicy: Retain`; manual cleanup with `DeleteDataSource` |
-| Vector index settings (unchanged by chunking) | 1024 dimensions, cosine, float32, 5 `nonFilterableMetadataKeys` |
+| Vector index settings (unchanged by chunking) | `EMBEDDING_DIMENSIONS`, cosine, float32, 5 `nonFilterableMetadataKeys` |
 | Index check | `ListVectors` on the dev index |
 | CloudFormation property | `ChunkingConfiguration`, "Update requires: Replacement" |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Stage 2: Chunking](../system/architecture.md#stage-2-chunking): how the Knowledge Base cuts documents.

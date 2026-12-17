@@ -1,7 +1,7 @@
 // ObservabilityConstruct: metrics derived from the /query audit record, 1 dashboard, and the alarms
 // the query-API construct does not own (Bedrock throttles, refused questions, audit-delivery failures, and
 // the first `cost/over-cap`, `retrieval/permanent` or `generation/permanent` record). Each metric filter reads a JSON field
-// that `handler.ts` writes, so a metric and the audit trail cannot disagree.
+// that `query-handler.ts` writes, so a metric and the audit trail cannot disagree.
 import { Duration } from 'aws-cdk-lib';
 import {
   Dashboard, GraphWidget, MathExpression, Metric, type IMetric,

@@ -9,7 +9,7 @@ Some words used below:
 - A Managed Knowledge Base is a newer Bedrock Knowledge Base type. Bedrock picks and runs its vector store, so it cannot use our S3 Vectors bucket.
 - Hybrid search combines keyword search with vector search. A reranker reorders the retrieved passages by relevance.
 
-The prices on this page come from the AWS Price List API for eu-west-1 and from the AWS pricing pages. The date we read the Price List API values is not recorded. A claim that nobody has proven yet carries the mark `[VERIFY]`.
+The prices on this page come from the AWS Price List API for eu-west-1 and from the AWS pricing pages. The date we read the Price List API values is not recorded. A claim that nobody has proven yet carries the mark `[VERIFY]`, and a claim that is our own calculation or judgement says so.
 
 ## The starting point and what it requires
 
@@ -17,7 +17,7 @@ This section states what AWS recommends by default and what our situation requir
 
 Our situation sets the requirements that each option must meet:
 
-- About 25 people use HIBA each day, and the production cap allows 125 questions a day.
+- About 25 people use HIBA each day, and a daily cap limits the questions of all of them together.
 - Storage, vectors and embeddings stay in eu-west-1. Generation and the grounding check use `eu.` cross-Region profiles, which stay in EU Regions, and the deploy refuses a model whose destination Regions leave the EU.
 - The owner wants to own the vector store, so the store must be our own S3 vector bucket.
 - Every answer must cite its sources or refuse, show the index age, count against a hard daily cap and leave an audit record.
@@ -60,19 +60,19 @@ The decision and its accepted risks are in [ADR-0016](../adr/0016-two-stacks-on-
 
 This section answers whether an agent service or a framework would replace any of our own code. Most of the answer path is already native AWS. Bedrock does the retrieval, the generation, the masking of personal data and the grounding check, AWS Budgets stops the spend and API Gateway throttles requests. Our own code holds only the parts no AWS service offers: the index age on every answer, the daily question cap, the audit record and the importers. Therefore the question is whether a native agent service or a framework would replace those parts, and for each option below the answer is no for now.
 
-- An AgentCore Harness or Runtime runs an agent loop. The model decides when to search, so the number of model calls per question varies, and a price-model estimate puts a question at 1.6 to 3.5 times today's cost. The cap, the grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
+- An AgentCore Harness or Runtime runs an agent loop. The model decides when to search, so the number of model calls per question varies, and our estimate from the price model puts a question at 1.6 to 3.5 times today's cost `[VERIFY: a calculation, not measured]`. The cap, the grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
 - AgentCore Memory would add a second store of user questions and answers, while `ConversationTable` already keeps the last turns. We do not use it.
-- AgentCore Gateway needs a per-user token for per-user limits, and Backstage does not send one. Its limits fail open and are weak below about 1 request a second, and it cannot run the grounding check, which needs the source, the question and the answer together. We do not use it.
+- AgentCore Gateway needs a per-user token for per-user limits, and Backstage does not send one. Its limits fail open and are weak below about 1 request a second, and it cannot run the grounding check, which needs the source, the question and the answer together. We do not use it in the answer path. Later, we can use it only to expose our own MCP server.
 - AgentCore Evaluations grades answers outside the answer path, so nothing speaks against it. We use it for evaluation.
 - Bedrock Agents (classic) is in maintenance mode and closed to new customers. We do not use it.
-- Strands, LangChain, LangGraph and LlamaIndex would wrap our 1 model call and still leave the cap, the grounding check and the audit to us. As a result they add more code than they remove, and we do not use them.
-- Amazon Quick, Atlassian Rovo, GitLab Duo and Glean are separate products, each with its own UI, and not our Backstage chat. None documents EU-only model processing for both GitLab and Confluence. We do not use them.
+- Strands, LangChain, LangGraph and LlamaIndex would wrap our 1 model call and still leave the cap, the grounding check and the audit to us. In our judgement they therefore add more code than they remove, and we do not use them.
+- Amazon Quick, Atlassian Rovo, GitLab Duo and Glean are separate products, each with its own UI, and not our Backstage chat. We found no documentation of EU-only model processing for both GitLab and Confluence in any of them `[VERIFY]`. We do not use them.
 
 ## What would change the decision
 
 This section names the conditions under which the choice reopens. Only the owner reopens a closed option. The Managed Knowledge Base reopens only if the owner drops the rule that the vector store is our own S3 bucket. An agent loop is a separate question: it reopens only with evidence from the Evaluation set and a new ADR.
 
-The closures are recorded in the [decision log](../decision-log.md#d-149), and the rule against an agent loop in [the agentic loop entry](../decision-log.md#d-142).
+The closures of the Managed Knowledge Base and Q Business are recorded in the [decision log](../decision-log.md#d-149), the MCP rule in [its entry](../decision-log.md#d-152), and the rule against an agent loop in [the agentic loop entry](../decision-log.md#d-142).
 
 ## Evidence on answer accuracy
 

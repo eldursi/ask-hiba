@@ -21,7 +21,7 @@ flowchart TD
   L --> RR["Bedrock Rerank, eu-central-1: question and passages, only with rerankerModelArn"]
   L --> F["Feedback table: verdict and comment, no source IP, 30 days"]
   F --> E["Thumbs-down email to the alarm inbox: comment, kept by the inbox"]
-  L --> C["Conversation table: last 6 turns, unreadable after 24 h, deleted later"]
+  L --> C["Conversation table: last turns, unreadable after 24 h, deleted later"]
   B --> I["Invocation log, only if invocationLogging=on: 1 month"]
   classDef personal stroke:#c53030,stroke-width:3px
   classDef transit stroke:#2b6cb0,stroke-width:3px
@@ -61,7 +61,7 @@ Each row is 1 kind of data, and the numbered notes under the table hold the deta
 |---|---|---|---|---|
 | Question text (`queryText`) | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | 1 month (`RetentionDays.ONE_MONTH`) | Query Lambda role (`QueryFn`, `AuditLogGroup.grantWrite`) | Only the Owner's AWS role (owner rule, D-236) |
 | Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow the 1-month rule | Query Lambda | The User |
-| Conversation turns | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last 6 turns of each session, with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write (`DynamoConversationStore`); no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
+| Conversation turns | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last turns of each session (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write (`DynamoConversationStore`); no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
 | Feedback comments | DynamoDB `FeedbackTable` (`RagRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write (`DynamoFeedback`, `RETENTION_SECONDS`); TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases (D-238); the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
 | Source copies in S3 | `CorpusBucket` (`RagIngestionStack`, eu-west-1), prefixes `gitlab/` and `confluence/`; SSE-S3, public access blocked, SSL enforced (note 5) | Versioned; old versions 30 days (note 6) | GitLab and Confluence importer Lambdas and their cleanup Lambdas (`GitLabImport`, `ConfluenceImport`, both `ImporterLambda`) | Same Lambdas, and the Knowledge Base role (`S3VectorsKb/KbRole`, read on the indexed prefixes) |
@@ -107,13 +107,7 @@ Where it lives: D-270; the Pipe `FeedbackNotify`, `FeedbackTable`, `OpsAlerts`, 
 [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html),
 [DynamoDB sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html).
 
-<div role="region" aria-label="A thumbs-down flows to the alarm inbox. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-  <a href="../assets/slides/feedback-flow.png"><img src="../assets/slides/feedback-flow.png" alt="A thumbs-down flows to the alarm inbox" style="width: 1200px; max-width: none;"></a>
-</div>
-
-Scroll horizontally or open the image to read the diagram.
-
-[View the steps](../assets/slides/feedback-flow.gif)
+[Feedback emails](../RUNBOOK.md#feedback-emails) draws the flow of a thumbs-down to the alarm inbox.
 
 ### 4. Citation snippets
 
@@ -187,7 +181,7 @@ Where it lives: [D-122](../decision-log.md#d-122), [ADR-0020](../adr/0020-api-pr
 
 ### 15. Conversation turns
 
-The table keeps 1 item per session with the last 6 turns (setting `conversationWindowTurns`, 1 to 20). Each turn holds the question text and the final answer text with its `[n]` citation markers. Turn text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
+The table keeps 1 item per session with the last turns (setting `conversationWindowTurns`). Each turn holds the question text and the final answer text with its `[n]` citation markers. Turn text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
 
 ### 16. Cited passages in the conversation
 
@@ -199,7 +193,7 @@ Where it lives: D-290; `earlierPassages`.
 
 ### 17. Other copies of the question
 
-The question text is also kept in `ConversationTable` (row "Conversation turns") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results"). Those rows give their own retention and readers, and the row "Question text" covers the audit record only. The Deployer creates the Owner's AWS role in the access step of the [deployer guide](../deployer-guide.md).
+The question text is also kept in `ConversationTable` (row "Conversation turns") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results"). Those rows give their own retention and readers, and the row "Question text" covers the audit record only. The Deployer creates the Owner's AWS role in [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role).
 
 ### 18. State files
 
@@ -236,7 +230,7 @@ Deletion is by automatic expiry, and no request-based deletion exists. Audit rec
 
 ### 2. Access role for humans
 
-Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role. The Deployer creates it as the [deployer guide](../deployer-guide.md) describes.
+Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role. The Deployer creates it as [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role) describes.
 
 ### 3. Source recertification
 

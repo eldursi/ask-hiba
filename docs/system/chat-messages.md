@@ -18,7 +18,7 @@ This section describes the 3 replies the chat can give, and the feedback line un
 
 The chat shows an answer when the search found passages, the model wrote an answer that cites at least 1 of them, and the grounding check confirmed that the sources support the answer.
 
-The answer text carries numbered markers such as `[1]`, and a row of numbered source chips sits under it. Below that, an action row holds "Copy answer", the feedback buttons and the age line. Open the cited sources to check the answer: under the question box, the chat says "Answers can be wrong: check the source."
+The answer text carries numbered markers such as `[1]`, and a row of numbered source chips sits under it. A chip shows the source title and, when the source has a date, "updated" with that date. Below that, an action row holds "Copy answer", the feedback buttons and the age line. Open the cited sources to check the answer: under the question box, the chat says "Answers can be wrong: check the source."
 
 ### Refusal: "Couldn't find an answer"
 
@@ -71,13 +71,13 @@ An unknown age always comes with the out-of-date warning below.
 
 ### "These docs may be out of date. Recent edits could be missing."
 
-This warning shows on every reply while the age is unknown, or while the oldest source's last complete sync started more than 48 hours ago. 48 hours is the default of the `indexWarnAfterHours` deployment setting. The warning never blocks an answer, and the reply still shows.
+This warning shows on every reply while the age is unknown, or while the oldest source's last complete sync started longer ago than the `indexWarnAfterHours` deployment setting allows. The [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives its default. The warning never blocks an answer, and the reply still shows.
 
 After a first deploy, every reply shows this warning, answers and refusals alike, until every configured source finishes its first complete sync. The age is the oldest source's age, and a source with no complete sync has no age, so 1 finished source is not enough.
 
-The warning clears on the next question after every configured source has a complete sync that started within the last 48 hours. Syncs run at 03:00 and 12:00 UTC. A sync that fails leaves the old record in place, so the warning stays until a later sync completes.
+The warning clears on the next question after every configured source has a complete sync that started within that age. A sync that fails leaves the old record in place, so the warning stays until a later sync completes.
 
-The owner acts on it. After a first deploy, the deployer runs the first sync of each source. Later, a freshness alarm reaches the owner after about 22 hours without a complete sync, before readers see this warning. The [runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync) has the steps.
+The owner acts on it. After a first deploy, the deployer runs the first sync of each source. Later, a freshness alarm reaches the owner when a source has no recent complete sync, before readers see this warning. The [runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync) has the steps.
 
 ### "Some docs could not be refreshed."
 
@@ -103,7 +103,7 @@ An error box replaces the reply. Its title says what kind of problem it is, and 
 | Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today, by UTC date, has reached the daily question cap. | Ask again after 00:00 UTC. |
 | Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop is on: the budget watcher sets it at 100 % of the monthly budget, or the owner sets it by hand. It stays on until the owner resets it. | Wait. The owner announces when it is back. |
 | HIBA is busy | "You already have a question in progress. Wait for its answer, then ask again." | You have 1 question in flight already, for example in another tab. | Wait for the other answer. |
-| HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You asked more than 5 questions in a burst. The allowance refills at 10 a minute. | Wait a few seconds. |
+| HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You asked more questions in a short time than the per-user limit of the Backstage backend allows. The allowance holds up to 5 questions in quick succession and refills steadily at 10 questions a minute. | Wait a few seconds. |
 | HIBA is busy | "HIBA is busy. Try again in a few seconds." | 18 questions are in flight on that Backstage server, or the API had no free slot on the first try and on 1 retry. | Wait a few seconds. |
 | HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The API Gateway request limit, or a gateway error or timeout, returned no message. | Wait and ask again. |
 | Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, grounding or audit call failed, or the code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. |
@@ -125,32 +125,32 @@ An error that comes after the index status read also shows the age line and its 
 
 ### The technical detail of each error
 
-This table is for the people who support the chat. It names the layer that raised each error, its error kind and HTTP status, whether the question used a unit of the daily question cap, and who fixes the cause. The layer is 1 of 3:
+This table is for the people who support the chat. It names the layer that raised each error, whether the question used a unit of the daily question cap, and who fixes the cause. [What each failure returns](failure-modes.md#what-each-failure-returns) gives the error kind and the HTTP status of each error. The layer is 1 of 3:
 
 - Browser: the chat code in your browser.
 - Plugin: the HIBA backend plugin inside Backstage, which signs you in and forwards the question.
 - API: the HIBA API on AWS.
 
-| Title and message | Layer | Error kind and HTTP status | Daily cap unit | Who fixes the cause |
-|---|---|---|---|---|
-| Daily limit reached | API | `cost/over-cap`, 429. The cap is the `dailyCap` setting (default 40). | No | The owner, if the cap is too low: the deployer changes `dailyCap`. |
-| Paused: spending limit | API | `cost/spend-stop`, 429 | No | The owner, after a cost review. |
-| HIBA is busy: "already have a question in progress" | Plugin | `request/rate-limited`, 429 | No | Nobody: this limit is by design. |
-| HIBA is busy: "many questions in a short time" | Plugin | `request/rate-limited`, 429 | No | Nobody: this limit is by design. |
-| HIBA is busy: "Try again in a few seconds" | Plugin | `request/rate-limited`: 429 when 18 questions are in flight, 503 when the API had no free slot | No | The owner, if it is frequent. |
-| HIBA is busy: "Try again in N seconds" | Browser | An HTTP 429, 502, 503 or 504 that carries no message: 429 from the API Gateway request limit, 502 or 504 from a gateway error or timeout | 429: no. 502 or 504: yes, because the API ran. | The owner, if it is frequent. |
-| Something went wrong: "on our side" | API | 502: `retrieval/backend-unavailable`, `retrieval/permanent`, `generation/backend-unavailable`, `generation/permanent`, `grounding/backend-unavailable`, `audit/backend-unavailable`, `serving/unexpected` | Yes | The owner; the developer for a code fault. |
-| Something went wrong: the cost check failed | API | `cost/backend-unavailable`, 502 | No when the Spend stop read failed. Unknown when the count update failed: it can have counted. | The owner. |
-| Something went wrong: "took too long" | API | `answering/timeout`, 504 | Yes | The owner, if it is frequent. |
-| Something went wrong: "could not reach HIBA" | Plugin | `serving/unexpected`, 502 | No when the API was unreachable. Yes when the API ran. | The deployer: the plugin's `rag.apiBaseUrl` or the network between Backstage and AWS. |
-| Something went wrong: "did not answer in time" | Plugin | `answering/timeout`, 504, only when `rag.timeoutMs` is below 35 seconds | Yes: the API keeps running. | The deployer: raise `rag.timeoutMs`. |
-| Something went wrong: the browser's own text | Browser | `network_error` or `unknown_error` | Unknown | The owner, if it repeats. |
-| Couldn't answer that: "could not be processed" | API | `retrieval/invalid-input` or `generation/invalid-input`, 502 | Yes | The developer, if normal questions get it. |
-| Couldn't answer that: "text exceeds 4000 characters" | API | `request/malformed`, 400 | No | Nobody. |
-| Couldn't answer that: content type or origin | API | `request/unsupported-media-type` (415) or `request/disallowed-origin` (403) | No | The developer or the deployer. |
-| Access refused | Plugin or Backstage, or API | `not_allowed`: 401 or 403 with no message. Also the API's own `request/forbidden` (403) | No | The deployer, when the plugin's `rag.sharedSecret` is missing or old. |
-| Request stopped: "No response after 35 seconds" | Browser | `timeout` | Yes when the question reached the API: it keeps running. | The owner, if it is frequent. |
-| Request stopped: "Request cancelled." | Browser | `cancelled` | Yes when the question reached the API: it keeps running. | Nobody. |
+| Title and message | Layer | Daily cap unit | Who fixes the cause |
+|---|---|---|---|
+| Daily limit reached | API | No | The owner, if the cap is too low: the deployer changes `dailyCap`. |
+| Paused: spending limit | API | No | The owner, after a cost review. |
+| HIBA is busy: "already have a question in progress" | Plugin | No | Nobody: this limit is by design. |
+| HIBA is busy: "many questions in a short time" | Plugin | No | Nobody: this limit is by design. |
+| HIBA is busy: "Try again in a few seconds" | Plugin | No | The owner, if it is frequent. |
+| HIBA is busy: "Try again in N seconds" | Browser | No for the API Gateway request limit. Yes for a gateway error or timeout, because the API ran. | The owner, if it is frequent. |
+| Something went wrong: "on our side" | API | Yes | The owner; the developer for a code fault. |
+| Something went wrong: the cost check failed | API | No when the Spend stop read failed. Unknown when the count update failed: it can have counted. | The owner. |
+| Something went wrong: "took too long" | API | Yes | The owner, if it is frequent. |
+| Something went wrong: "could not reach HIBA" | Plugin | No when the API was unreachable. Yes when the API ran. | The deployer: the plugin's `rag.apiBaseUrl` or the network between Backstage and AWS. |
+| Something went wrong: "did not answer in time" | Plugin | Yes: the API keeps running. | The deployer: raise `rag.timeoutMs`. |
+| Something went wrong: the browser's own text | Browser | Unknown | The owner, if it repeats. |
+| Couldn't answer that: "could not be processed" | API | Yes | The developer, if normal questions get it. |
+| Couldn't answer that: "text exceeds 4000 characters" | API | No | Nobody. |
+| Couldn't answer that: content type or origin | API | No | The developer or the deployer. |
+| Access refused | Plugin or Backstage, or API | No | The deployer, when the plugin's `rag.sharedSecret` is missing or old. |
+| Request stopped: "No response after 35 seconds" | Browser | Yes when the question reached the API: it keeps running. | The owner, if it is frequent. |
+| Request stopped: "Request cancelled." | Browser | Yes when the question reached the API: it keeps running. | Nobody. |
 
 ### How a question uses the daily cap
 

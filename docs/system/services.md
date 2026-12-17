@@ -28,7 +28,7 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base backed by Amazon S3 Vec
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
 | `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
-| Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking (`maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95`); [ADR-0021](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) |
+| Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [ADR-0021](../adr/0021-semantic-chunking-on-both-kb-data-sources.md) |
 
 All of these are in `infra/constructs/s3-vectors-kb-construct.ts`.
 
@@ -46,7 +46,7 @@ A setting chooses the tier of the input-output guardrail: `classic` (the default
 
 | Name | Resources | Detail |
 |---|---|---|
-| Grounding guardrail | `GroundingGuardrail` (an `AwsCustomResource`, name `rag-grounding-guardrail`) and `GuardrailVersion` (`CfnGuardrailVersion`) | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold 0.6 in production, 0.7 code default, context `groundingThreshold`; called from `src/implementations/bedrock/guardrails-grounding.ts` |
+| Grounding guardrail | `GroundingGuardrail` (an `AwsCustomResource`, name `rag-grounding-guardrail`) and `GuardrailVersion` (`CfnGuardrailVersion`) | 1 `contextualGroundingPolicyConfig` filter `{ type: 'GROUNDING', threshold, action: 'BLOCK', enabled: true }`; threshold from context `groundingThreshold`; called from `src/implementations/bedrock/guardrails-grounding.ts` |
 | Input-output guardrail | `InputOutputGuardrail` (name `rag-input-output-guardrail`) and `InputOutputGuardrailVersion` | Masked types in `OUTPUT_PII_ENTITIES` ([D-118](../decision-log.md#d-118), [D-125](../decision-log.md#d-125)); `ConverseGeneration` passes `IO_GUARDRAIL_ID` and `IO_GUARDRAIL_VERSION` |
 | Tier setting | Context `guardrailTier` | `crossRegionConfig` with `eu.guardrail.v1:0` |
 
@@ -103,7 +103,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 
 | Logical ID | Runtime and limits | File | Purpose |
 |---|---|---|---|
-| `QueryApi/QueryFn` | `NODEJS_24_X`, 25 s, 512 MB, reserved concurrency 20 | `infra/constructs/query-api-construct.ts` → `src/implementations/serving/entry.ts` | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
+| `QueryApi/QueryFn` | `NODEJS_24_X`, `queryTimeout`, 512 MB, `QUERY_RESERVED_CONCURRENCY` | `infra/constructs/query-api-construct.ts` → `src/implementations/serving/entry.ts` | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
 | `CostControl/BudgetWatcher` | `NODEJS_24_X`, 30 s | `infra/constructs/cost-control-construct.ts` → `infra/lambdas/budget-watcher/index.ts` | Reads a validated Budgets notification and writes the Spend stop item |
 | `GitLabImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` (`ImporterLambda`) → `ingestion/handlers/gitlab-import.ts` | GitLab importer, called by each project child of ImportSource (`ImportBatch`) |
 | `ConfluenceImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` → `ingestion/handlers/confluence-import.ts` | Confluence importer, called the same way when spaces are configured |
@@ -120,7 +120,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 
 ### Amazon API Gateway
 
-The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. Throttling allows 3 requests per second steady and 10 in a burst, which stays below the 20 Lambda slots. The dev source mock adds a separate HTTP API in dev only.
+The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda slots. The [architecture reference](architecture.md#limits-on-the-question-path) gives the values. The dev source mock adds a separate HTTP API in dev only.
 
 CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. In the default mode `none`, every method has no authorization, and the API has no resource policy, authorizer or WAF. Mode `secret-header` adds a check in the Lambda, not in API Gateway. [API protection modes](architecture.md#api-protection-modes) explains both modes and the accepted risk.
 
@@ -128,7 +128,7 @@ CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API G
 |---|---|
 | Construct | `QueryApi/QueryApi` in `infra/constructs/query-api-construct.ts` |
 | REST API name and stage | `rag-query-api`, stage `prod` |
-| Throttle | `STAGE_THROTTLE_RATE` (3), burst 10 |
+| Throttle | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` |
 | Authorization | `AuthorizationType.NONE` |
 | Session header allowed on OPTIONS | `x-rag-session-id` |
 | Secret header | `x-rag-shared-secret` |
@@ -137,7 +137,7 @@ CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API G
 
 ### Amazon CloudWatch Logs
 
-Logs hold the audit trail, the operational logs of every Lambda and sync machine, and the Knowledge Base ingestion logs. Every Lambda and both sync machines get an explicit log group with 1 month of retention. The Knowledge Base delivers its application logs to a log group, and a metric filter there counts the documents that failed to ingest. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
+Logs hold the audit trail, the operational logs of every Lambda and sync machine, and the Knowledge Base ingestion logs. Every Lambda and both sync machines get an explicit log group with a fixed retention. The Knowledge Base delivers its application logs to a log group, and a metric filter there counts the documents that failed to ingest. Opt-in Bedrock model invocation logging writes to its own log group, which has its own KMS key and a data-protection policy that masks personal data on read, and a Bedrock delivery role writes to it.
 
 | Item | Names and files |
 |---|---|
@@ -150,7 +150,7 @@ Logs hold the audit trail, the operational logs of every Lambda and sync machine
 
 ### Amazon CloudWatch alarms and dashboard
 
-Alarms tell the Owner when a sync, the answer path or the cost guard needs attention. The ingestion stack has 18 alarms and the retrieval stack 14, 32 in all. We build each alarm with 1 helper and wire it to the ops topic on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. The [runbook](../RUNBOOK.md) lists every alarm by its full id, with its meaning and the first action.
+Alarms tell the Owner when a sync, the answer path or the cost guard needs attention. We build each alarm with 1 helper and wire it to the ops topic on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. The [runbook](../RUNBOOK.md) lists every alarm by its full id, with its meaning and the first action.
 
 | Item | Names and files |
 |---|---|
@@ -176,7 +176,7 @@ We use 2 topics. One carries operational alerts for both stacks, and one carries
 
 Queues carry index requests between the import and index machines, and hold failed deliveries. The sync machines call the importers synchronously, so the importers have no dead-letter queue (DLQ).
 
-The sources share 1 index request queue: a Standard queue with 14 days of retention, SSL enforced and batch size 1. A request that fails 5 receives goes to a DLQ that keeps messages for 14 days. The sync schedules share another DLQ. The feedback email has a DLQ too, which keeps messages 14 days, uses SQS-managed encryption and enforces SSL. It gets only the stream position of a record that failed 3 tries or was over 1 hour old, and no item data.
+The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. A request that fails 5 receives goes to a DLQ. The sync schedules share another DLQ. The feedback email has a DLQ too, which uses SQS-managed encryption and enforces SSL. It gets only the stream position of a record that failed 3 tries or was over 1 hour old, and no item data. [Personal data and retention](data-flow-inventory.md) gives how long each queue keeps a message.
 
 | Queue | Names and files |
 |---|---|
@@ -201,7 +201,7 @@ The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 
 
 ### AWS Step Functions
 
-2 reusable Standard state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute limit of Express is too short to poll an ingestion job. Both write `ERROR`-level execution logs. We create them only when at least 1 GitLab project or Confluence space is configured. ImportSource has a 12-hour timeout and IndexSource a 24-hour timeout, both as safety limits. A managed policy denies redrive on both machines' executions and on the Map children, because a redrive resets the machine timeout, and the deployer attaches it to the Owner's roles. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
+2 reusable Standard state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute limit of Express is too short to poll an ingestion job. Both write `ERROR`-level execution logs. We create them only when at least 1 GitLab project or Confluence space is configured. ImportSource and IndexSource each have a timeout as a safety limit. A managed policy denies redrive on both machines' executions and on the Map children, because a redrive resets the machine timeout, and the deployer attaches it to the Owner's roles. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
 
 | Item | Names and files |
 |---|---|
@@ -232,9 +232,9 @@ The filter needs the `project` cost-allocation tag to be active in the Billing c
 
 | Item | Value | Names and files |
 |---|---|---|
-| Monthly budget | Default 84 USD; notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget` (`CfnBudget`), `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd`, `DEFAULT_MONTHLY_BUDGET_USD` |
-| Daily budget | Default 20 USD; 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd` |
-| Anomaly detection | Each anomaly of 10 USD or more goes to the ops topic at once; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor` (`CfnAnomalyMonitor`), context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`CfnAnomalySubscription`, `IMMEDIATE`) |
+| Monthly budget | Notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget` (`CfnBudget`), `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd`, `DEFAULT_MONTHLY_BUDGET_USD` |
+| Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd`, `DEFAULT_DAILY_BUDGET_USD` |
+| Anomaly detection | Each anomaly over the fixed amount goes to the ops topic at once; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor` (`CfnAnomalyMonitor`), context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`CfnAnomalySubscription`, `IMMEDIATE`) |
 | Tag filter | `project=rag-system` | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>`, from `COST_TAG_KEY`, `COST_TAG_VALUE` and `COST_TAG_FILTER` in `infra/config.ts` |
 | Tag stamp | | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()` (`infra/app.ts`) |
 | Tests | | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
@@ -306,7 +306,7 @@ The system uses 3 model roles: an embedding model, an optional reranker and a ge
 
 | Role | Identifier | Detail | Where |
 |---|---|---|---|
-| Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | 1024 dimensions. `parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
+| Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | `EMBEDDING_DIMENSIONS` dimensions. `parseEmbeddingModelArn` accepts only an eu-west-1 foundation-model ARN. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) | `infra/constructs/s3-vectors-kb-construct.ts` |
 | Reranker | Context `rerankerModelArn`, no default | Only when set; a foundation-model ARN in eu-central-1 | `src/implementations/bedrock/converse-generation.ts`, `infra/model-region-check.ts` |
 | Generation | `eu.anthropic.claude-haiku-4-5-20251001-v1:0`, the dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system` ([D-107](../decision-log.md#d-107)). It runs `Converse`, the Non-answer check and the rewrite | `scripts/deploy-dev.sh` |
 
@@ -353,7 +353,7 @@ The tag does not touch the account-level quotas below, which no tag can divide. 
 | Shared item | Why it stays shared | Effect when the other project is busy |
 |---|---|---|
 | Bedrock throughput quotas (requests and tokens per minute, per model or profile) | Applied per account and Region | `Converse` and the question embedding can be throttled, which shows as retrieval errors or higher latency, not as a budget breach |
-| Lambda concurrency (the account's regional pool) | 1 pool per account; the query Lambda's reserved 20 takes from it and also caps it | The other project's bursts can use up the unreserved pool and throttle the sync helpers and the Budget watcher; each importer reserves its own concurrency (default 1, maximum 40) |
+| Lambda concurrency (the account's regional pool) | 1 pool per account; the query Lambda's reserved concurrency takes from it and also caps it | The other project's bursts can use up the unreserved pool and throttle the sync helpers and the Budget watcher; each importer reserves its own concurrency |
 | Service quotas (stacks, buckets, secrets, topics) | Per account | Quota exhaustion by either project fails the other's deploy |
 | IAM | 1 account, 1 set of principals | An over-broad deploy role in either project can reach the other's resources |
 

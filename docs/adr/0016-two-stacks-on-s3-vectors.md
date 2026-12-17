@@ -11,7 +11,7 @@ A Bedrock Knowledge Base is the AWS service that chunks documents, embeds them a
 
 With a Managed Knowledge Base we could not own the vector store. The index stays invisible, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
 
-Cost does not decide between the two. S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. Against a Managed Knowledge Base the difference is small: at about 25 daily users a Managed Knowledge Base costs about 3 to 8 USD a month more. Owning the vector store therefore decides the choice.
+Cost does not decide between the two. S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. Against a Managed Knowledge Base the difference is small: at about 25 daily users a Managed Knowledge Base costs about 3 to 8 USD a month more `[VERIFY: an estimate that the repo does not derive]`. Owning the vector store therefore decides the choice.
 
 The engine then has to be deployed. A CDK stack is 1 unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in 1 stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing 1 part would remove the other with it.
 
@@ -37,7 +37,7 @@ This is the 1 answer path, and 3 points go with it:
 - Hybrid search alone finds identifiers, and the chat shows no "Related pages" links.
 - Rerank is optional. A reranker is a model that reorders retrieved passages by relevance.
 
-A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step, not its contextual embeddings. We adopted them without our own measurement (owner decision). Without a reranker model, retrieval returns 12 passages by default and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
+A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step, not its contextual embeddings. We adopted them without our own measurement (owner decision). Without a reranker model, retrieval returns `numberOfResults` passages and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
 
 Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build or keep a second, self-managed pipeline (chunking, embeddings, vector store) as a contingency. That work is a second product.
 
@@ -50,7 +50,7 @@ We build 2 stacks with a 1-way dependency from retrieval to ingestion. The optio
 | Ingestion | Builds the index | The corpus bucket and the topic that carries operational alerts. The system state table, which stores ownership, freshness, the Spend stop and the counters. The S3 vector bucket and index, and 1 classic Knowledge Base with 1 data source per indexed prefix, `gitlab/` and `confluence/`. The GitLab and Confluence importers and their token secrets. 2 Standard Step Functions state machines, created only when at least 1 source is configured. |
 | Retrieval | Serves questions | The REST API, which has no resource policy, and the query Lambda with its guardrails. The conversation table, the feedback table and the audit log group. The budgets, the Budget watcher and the thumbs-down email, which an EventBridge Pipe sends from the feedback table stream to the alerts topic. The observability alarms. |
 
-The first state machine imports a source. It runs 1 execution per source on a schedule, at 03:00 and 12:00 UTC, and the schedules are disabled unless a CDK context setting turns them on. The second state machine indexes a source. It runs once for each index request from SQS, and the Knowledge Base runs 1 job at a time.
+The first state machine imports a source. It runs 1 execution per source on a schedule, and the schedules are disabled unless a CDK context setting turns them on. The second state machine indexes a source. It runs once for each index request from SQS, and the Knowledge Base runs 1 job at a time.
 
 The retrieval stack reads the ingestion stack's identifiers across stacks: the tables, the source list, the topic, the vector index ARN and the embedding model ARN. It does not receive the Knowledge Base id. The system state table lives in the ingestion stack, and the retrieval stack reads its name and ARN. The query Lambda and the Budget watcher each get only their own keys there, and the thumbs-down email Pipe reads no key there.
 
@@ -68,12 +68,12 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 
 - The reranker is in eu-central-1, so the Rerank call leaves eu-west-1 but stays in the EU. A deploy without a reranker model gets results in hybrid-score order.
 - No answer path runs agentic multi-hop retrieval. Every path is single pass.
-- Each vector carries at most 1 KB of metadata and 35 keys. The importer holds back a document whose metadata exceeds 921 bytes, and at that size the 35-key limit cannot be reached.
+- Each vector carries a size limit and a key limit for its metadata. The importer holds back a document whose metadata exceeds its size budget, and at that size the key limit cannot be reached. The [architecture reference](../system/architecture.md#stage-4-index) gives the limits.
 - Model calls use `eu.` inference profiles, which route across EU Regions. An inference profile is a Bedrock model address that can serve a request from several Regions. The data stays in the EU, not strictly in eu-west-1.
 - No fallback pipeline exists. If Bedrock Knowledge Bases fail to meet a need, no second pipeline is available.
 - Each stack has its own deployment scope: a change to the importers deploys without the API.
 - The retrieval stack depends on the ingestion stack, so the ingestion stack deploys first and cannot be removed while retrieval exists. A change to an exported identifier in ingestion affects retrieval.
-- Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the 24-hour timeout of the index workflow.
+- Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the timeout of the index workflow.
 - We revisit the choice of a Managed Knowledge Base if the owner drops the requirement to own the vector store, and the stack split if a third data stack becomes necessary.
 
 ## Where it lives
@@ -109,3 +109,10 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 | Why Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |
 | Why no agentic retrieval, and when it reopens | [D-142](../decision-log.md#d-142) |
 | AWS pages | [Create a managed knowledge base](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html), [Vector database options](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-an-aws-vector-database-for-rag-use-cases/vector-db-options.html) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [2 application stacks](../system/architecture.md#2-application-stacks-with-a-one-way-dependency): what each stack owns.
+- [AWS services](../system/services.md): the services of both stacks.
+- [Why this design](../system/why-this-design.md): the options we did not choose.

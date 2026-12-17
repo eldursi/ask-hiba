@@ -2,7 +2,7 @@
 
 > This page is for a laptop deploy to a dev account only. Never use it for the company account: that starts at the [deployer guide](deployer-guide.md). All other pages start at the [docs home](index.md).
 
-A developer, or a coding agent, updates a dev AWS account from a laptop with the steps on this page: deploy new code, test it and, when a deploy goes wrong, recover. The account must already hold both stacks. A new account needs [Set up a new dev account](new-dev-account.md) first, and that page sends you back here for its deploy.
+A developer, or a coding agent, updates a dev AWS account from a laptop with the steps on this page: deploy new code, test it and, when a deploy goes wrong, recover. You need this page after the first deploy, when the account already holds both stacks. For a new account, or one without the stacks, start at [Set up a new dev account](new-dev-account.md) instead: that page holds every step of the first deploy, and you come back here for each later deploy.
 
 Run every command from the repo root, in 1 zsh terminal. Every step ends with a **Worked when** line that a command can check. If a check fails, stop at that step. A guided option exists: the [wizard](#try-it-with-the-wizard) runs the checks for you.
 
@@ -14,7 +14,7 @@ The rules below keep a laptop from touching anything but the dev stacks. They ap
 - Production deploys run only in GitLab CI. Do not set `GITLAB_CI`.
 - Deploy only `RagIngestionStack` and `RagRetrievalStack`. The script names them. Never use `--all`. The optional docs stack is the 1 exception, and it also goes through the script.
 - Use a dev or sandbox account. Do not index company data in it.
-- The dev account can hold another project's stacks (`IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`). Deploy or destroy only the `Rag*` stacks, and never touch the others.
+- The dev account also holds stacks of another project. Deploy or destroy only the stacks whose names start with `Rag`, and never touch the others. The other project's stacks are `IngestionStack`, `AgentStack`, `AuthStack`, `WebStack` and `DocsStack`.
 - Everything deploys to eu-west-1. The code refuses any other region.
 
 `RagRetrievalStack` needs `modelArn` on every deploy, or the query Lambda fails at cold start (`missing required env var: MODEL_ARN`). `./scripts/deploy-dev.sh` always passes it, and it passes extra `--context key=value` arguments on to CDK. That is why the script is the only laptop path.
@@ -23,7 +23,15 @@ The rules below keep a laptop from touching anything but the dev stacks. They ap
 
 This section deploys new code to an account whose stacks exist, for example after you pull.
 
-Each deploy replaces the whole configuration. CDK does not remember the `--context` values of the last deploy, so a value that you leave out goes back to its default. The script adds only `env`, `modelArn`, `embeddingModelArn` (only when `EMBEDDING_MODEL_ARN` is set), the alert email from `OPS_ALERT_EMAIL` and the non-answer check model. A command without the rest of `$CTX` therefore drops the other source, `anomalyMonitorArn` and the other settings. A deploy without the source settings, for example, deletes the 2 sync machines (ImportSource and IndexSource). Pass the same settings every time.
+Each deploy replaces the whole configuration. CDK does not remember the settings of the last deploy, so a value that you leave out goes back to its default. The script adds only these settings itself:
+
+- `env`
+- `modelArn`
+- `embeddingModelArn`, only when `EMBEDDING_MODEL_ARN` is set
+- the alert email, from `OPS_ALERT_EMAIL`
+- the non-answer check model
+
+`$CTX` is the list of `--context` settings that you write once in [Write your settings](#write-your-settings) below. A command without the rest of `$CTX` therefore drops the other source, `anomalyMonitorArn` and the other settings. A deploy without the source settings, for example, deletes the 2 sync machines: ImportSource, which imports 1 source, and IndexSource, which indexes what the import wrote. Pass the same settings every time.
 
 ### Sign in
 
@@ -53,7 +61,7 @@ export OPS_ALERT_EMAIL=$(aws sns list-subscriptions-by-topic --topic-arn "$TOPIC
 
 ### Write your settings
 
-This step writes the settings of the account once, as a zsh array, with the values that the account had at its last deploy. Pick 1 of the 3 variants. Each sets `groundingThreshold=0.6`, the production value. Without it, the stack uses the default 0.7.
+This step writes the settings of the account once, as a zsh array, with the values that the account had at its last deploy. Pick 1 of the 3 variants. Each sets `groundingThreshold=0.6`, the production value. Without it, the stack uses the code default.
 
 The mock variant replaces GitLab and Confluence with 2 small fake sources. It needs no token and no `confluenceBaseUrl`, and the stack creates no real token secret. The allowlist must name the mock project and space. The mock cannot combine with `syncSchedulesEnabled=true`, so you start each sync by hand.
 
@@ -134,11 +142,17 @@ aws stepfunctions list-state-machines --query "stateMachines[].name" --output te
 
 This section recovers a dev account from a replaced resource that `RagRetrievalStack` still imports. The error reads `Cannot update export ... in use by RagRetrievalStack`.
 
-The full message is `Cannot update export RagIngestionStack:ExportsOutputRef<name> as it is in use by RagRetrievalStack`. It appears when the change replaces a `RagIngestionStack` resource that `RagRetrievalStack` reads, for example SystemStateTable (CDK id `FreshnessTable`) after a key change. CloudFormation refuses the change and rolls `RagIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `RagRetrievalStack` depends on `RagIngestionStack` and the ingestion stack always deploys first.
+A deploy that replaces a resource of the ingestion stack fails when the retrieval stack still reads that resource, for example the SystemStateTable (CDK id `FreshnessTable`) after a key change. The full message is:
+
+```text
+Cannot update export RagIngestionStack:ExportsOutputRef<name> as it is in use by RagRetrievalStack
+```
+
+CloudFormation refuses the change and rolls `RagIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `RagRetrievalStack` depends on `RagIngestionStack` and the ingestion stack always deploys first.
 
 The recovery is for dev only. In the company account, stop and report (see the [deployer guide](deployer-guide.md)).
 
-1. Check the Spend stop. A replaced SystemStateTable starts without it.
+1. Check the Spend stop, the stop that makes HIBA refuse every question because spend is too high. A replaced SystemStateTable starts without it.
 
    ```bash
    SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
@@ -178,7 +192,7 @@ CTX=(
 
 ## Roll back a bad deploy
 
-This section redeploys `RagRetrievalStack` from the last good commit when `/query` behaves badly after a deploy. We roll back the answering stack only. For the corpus and the ingestion state, fix the source and start a sync again (see "Rollback" in the [operations procedures](operations.md)).
+This section redeploys `RagRetrievalStack` from the last good commit when `/query` behaves badly after a deploy. We roll back the answering stack only. For the corpus and the ingestion state, fix the source and start a sync again (see "Roll back" in the [operations procedures](operations.md#roll-back)).
 
 1. Find the last good commit and check it out.
 
@@ -211,7 +225,7 @@ This section checks a deployed dev account. Run the quick check after each deplo
 
 ### Quick check
 
-The check asks 2 questions that count against the daily question cap (default 40), so run it once. With the mock, run [A sync](#a-sync) first, so that the mock pages are in the index.
+The check asks 2 questions that count against the daily question cap, so run it once. With the mock, run [A sync](#a-sync) first, so that the mock pages are in the index.
 
 1. Set the 2 questions. The default grounded question is about the sample corpus, which the deploy does not upload when a GitLab project or the mock is set. With the mock, use these:
 
@@ -245,7 +259,7 @@ Guarded attempts consumed by this run: 2 (org-wide daily cap defaults to 40)
 QUICK CHECK OK
 ```
 
-Left unset against a real corpus, 2 checks fail (not refused, citations), because the document was never indexed. The `grounded answer is NOT refused` line then says "the endpoint ANSWERED and chose to refuse, so the deploy works" and says the corpus most likely cannot answer this question.
+Left unset against a real corpus, 2 checks fail (not refused, citations), because the document was never indexed. The `grounded answer is NOT refused` line then says "the endpoint ANSWERED and chose to refuse, so the deploy works". The refusal is correct, because the corpus holds no document that answers the sample question.
 
 The mock content is:
 
@@ -280,55 +294,15 @@ Any other result means a real fault. The common ones are these:
 
 ### Bruno
 
-The Bruno collection calls the API by hand with a fixed set of requests. [Call the API by hand](call-the-api-by-hand.md) describes it.
+The Bruno collection calls the API by hand with a fixed set of requests. Set `baseUrl` in `bruno/rag-system/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
-1. Put the API URL in the dev environment. Keep the trailing slash. Do not commit the file.
-
-   ```bash
-   echo "$RAG_BASE_URL"
-   ${EDITOR:-nano} bruno/rag-system/environments/dev.bru
-   ```
-
-   **Worked when:** `baseUrl` in `dev.bru` equals the printed URL.
-
-2. Run the collection. It uses 4 questions of the daily cap.
-
-   ```bash
-   cd bruno/rag-system && bru run --env dev; cd ../..
-   ```
-
-   **Worked when:** every request passes. With the mock, the grounded and identifier requests ask about the sample pages, so they can fail. That is expected.
+**Worked when:** every request passes. With the mock, the grounded and identifier requests ask about the sample pages, so they can fail. That is expected.
 
 ### A sync
 
-A sync needs a source. ImportSource reads 1 source and sends an index request to a queue. The queue starts IndexSource, which runs as `<source>-<run name>`. [Sources and tokens](sources-and-tokens.md#how-the-sync-flows) describes the flow and the real-source details.
+A sync needs a source. Start ImportSource for 1 source and read both runs with the commands of step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync), which work the same in dev. ImportSource sends an index request, and the queue starts IndexSource as `<source>-<run name>`. [Start a sync by hand](operations.md#start-a-sync-by-hand) gives the command for both sources at once.
 
-1. Start ImportSource for GitLab with a named run.
-
-   ```bash
-   RUN="manual-$(date -u +%Y%m%dT%H%M%SZ)"
-   IMPORT_SM=$(aws stepfunctions list-state-machines \
-     --query "stateMachines[?contains(name,'ImportSourceMachine')].stateMachineArn" --output text)
-   INDEX_SM=$(aws stepfunctions list-state-machines \
-     --query "stateMachines[?contains(name,'IndexSourceMachine')].stateMachineArn" --output text)
-   aws stepfunctions start-execution --state-machine-arn "$IMPORT_SM" \
-     --name "$RUN" --input '{"source":"gitlab"}'
-   ```
-
-   **Worked when:** the command prints an `executionArn`.
-
-2. Check both runs. Run this again until both print `SUCCEEDED`.
-
-   ```bash
-   aws stepfunctions describe-execution --query status --output text \
-     --execution-arn "${IMPORT_SM/:stateMachine:/:execution:}:$RUN"
-   aws stepfunctions describe-execution --query status --output text \
-     --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN"
-   ```
-
-   **Worked when:** both lines print `SUCCEEDED`. `RUNNING` means wait. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait. `FAILED` means stop and read the [alarm runbook](RUNBOOK.md).
-
-3. Repeat the first step with a new `RUN` and the input `{"source":"confluence"}`. The IndexSource run is then `confluence-$RUN`.
+**Worked when:** both runs print `SUCCEEDED`. `FAILED` means stop and read the [alarm runbook](RUNBOOK.md).
 
 ## Try it with the wizard
 
@@ -364,6 +338,32 @@ The whole organisation shares a daily question cap, and each call to `POST /quer
 Stage 8 starts the sync that copies the docs into S3. ImportSource then sends an index request, and IndexSource indexes the documents. With the source mock the run ends in time. With a real source, a FAIL that says it is still running is expected.
 
 Stages 1 to 7 only read from AWS, apart from the questions they spend and stage 6: the Bruno collection writes 2 feedback items, and its thumbs-down request sends 1 email. Stage 8 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. The wizard never prints a secret.
+
+## Publish the docs site to dev
+
+This section puts the docs site into the dev account, on S3 and CloudFront. The optional stack `RagDocsStack` exists only when the flag `docsStack=true` is set, never because a build folder exists, so a plain `cdk synth` is unaffected. It serves a private S3 bucket through CloudFront Origin Access Control. There is no hosted chat UI: the chat runs only inside Backstage. The docs site deploys to dev only, because the production deploy accepts only `RagIngestionStack` and `RagRetrievalStack`.
+
+1. Build the site into `site/`. With the flag set and no `site/` folder, synth fails. The build needs the docs tools, which `python3 -m pip install -r requirements-docs.txt` installs.
+
+   ```bash
+   zensical build --strict
+   ```
+
+2. Preview, then deploy only `RagDocsStack` through the dev script. Pass your `$CTX` as well, because the pre-deploy checks read `anomalyMonitorArn` from it.
+
+   ```bash
+   DEPLOY_STACKS=RagDocsStack ./scripts/deploy-dev.sh $CTX --context docsStack=true
+   DEPLOY_STACKS=RagDocsStack ./scripts/deploy-dev.sh --deploy $CTX --context docsStack=true
+   ```
+
+3. Read the site URL:
+
+   ```bash
+   aws cloudformation describe-stacks --region eu-west-1 --stack-name RagDocsStack \
+     --query "Stacks[0].Outputs[?contains(OutputKey,'Url')].OutputValue | [0]" --output text
+   ```
+
+To remove the stack, run `pnpm exec cdk destroy RagDocsStack --context docsStack=true`. In dev its bucket empties itself. The stack is `DocsStack` in `infra/docs-stack.ts`.
 
 ## Where it lives
 

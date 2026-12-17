@@ -50,3 +50,9 @@ We considered 1 rule that counts a fake as a second adapter. We did not choose i
 | Scope adapters | `GitLabScopeAdapter` in `ingestion/core/gitlab-scope-adapter.ts`, `ConfluenceScopeAdapter` in `ingestion/core/confluence-scope-adapter.ts` |
 | Scope engine | `runScope` in `ingestion/core/scope-run.ts` |
 | S3 adapters of the engine | `CorpusStore` in `ingestion/aws/corpus-store.ts`, `StateStore` in `ingestion/aws/state-store.ts` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Interfaces and implementations](../system/architecture.md#interfaces-and-implementations): the ports, adapters and fakes in the code.
+- [When you change something](../when-you-change-something.md): where to add an implementation.

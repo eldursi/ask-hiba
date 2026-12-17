@@ -7,7 +7,7 @@
 
 ## Context
 
-We answer questions from a corpus of GitLab Markdown and Confluence pages, and everyone with access to Backstage, the portal that hosts the chat, can read what is indexed.
+We answer questions from a corpus of GitLab Markdown and Confluence pages, and everyone with access to Backstage, the company's documentation website that hosts the chat, can read what is indexed.
 
 Source systems restrict content. A Confluence space or a GitLab project can be readable by a single team. If such content enters the corpus, any employee can read it through an answer, because retrieval does not know who asks. Access control per document would need identity-aware retrieval, which means copying source permissions, filtering documents by user and splitting retrieval by team. We do not have these.
 
@@ -46,5 +46,11 @@ We considered a code check of the GitLab project visibility. We did not build it
 | API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
 | Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
 | Input-output guardrail | [ADR-0008](0008-grounding-check-and-refusal.md) |
-| GitLab project `visibility` check, not built | D-105 |
+| GitLab project `visibility` check, not built | [D-157](../decision-log.md#d-157) |
 | Per-user filtering that does not exist | `userContext` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Sources and tokens](../sources-and-tokens.md): how we choose the projects and spaces to import.
+- [Personal data and retention](../system/data-flow-inventory.md): who can read what the corpus holds.

@@ -1,13 +1,17 @@
 # Deployer guide: deploy HIBA to the company AWS account
 
-This guide is for the Deployer, the person or agent who configures HIBA and deploys it to the company AWS account. You configure and deploy; you do not change code. A Developer with a dev account uses [Update the dev account][dev-guide] instead, and never for the company account. The Owner uses the [alarm runbook][runbook] after the hand-over, and every other page starts at the [docs home][home].
+HIBA is the internal question-answering service: an employee asks a question in the Backstage chat, and HIBA answers from the GitLab and Confluence pages configured for import, with links to those pages. This guide is for the Deployer, the person or agent who configures HIBA and deploys it to the company AWS account. You configure and deploy; you do not change code. A Developer with a dev account uses [Update the dev account][dev-guide] instead, and never for the company account. The Owner uses the [alarm runbook][runbook] after the hand-over, and every other page starts at the [docs home][home].
+
+## Words this guide uses
+
+The pages of this guide write some words with a capital letter, such as the Owner, a User, a Refusal, the Daily question cap and the Spend stop, because each one has 1 meaning in this project. The [glossary][glossary] defines them, including the Backstage owner, who runs Backstage, the company's documentation website, and the cost guard.
 
 ## What you can change
 
 You change only these things:
 
 - the values in `deployment/production.json`
-- the 2 company evaluation files, `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository: you create it in the company copy.
+- the 2 company evaluation files, `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository: you create it in the company copy, the copy of this repository in the company GitLab project that runs the pipeline.
 - the settings and CI/CD variables of the company GitLab project
 - the AWS actions this guide lists
 
@@ -24,13 +28,26 @@ Stop and report when anything else would need to change, and when:
 
 Report the page and the step, the exact command and its full output. Do not guess, and do not work around a refusal.
 
+A `[VERIFY]` marker on a page marks a claim that nobody has measured in the company account yet, such as a duration. It is not a reason to stop: carry on with the step, and report what you observed for that claim.
+
+## Who does what
+
+Most steps are yours. The pages name a different person where a step needs rights you do not have:
+
+- The Owner answers the questions in Prepare, gives the written yes on each deploy diff, and decides when Users get access.
+- The person with AWS admin rights runs the AWS actions that need them, such as the CDK bootstrap, the CI identity and the Owner's AWS role.
+- The people the Owner names in Prepare create the source tokens and put them into AWS after the deploy.
+- The Backstage owner installs the 2 HIBA plugins in Backstage and gives Backstage the API URL.
+
+A step that names no person is the Deployer's, unless the Owner names someone else.
+
 ## The 3 phases
 
 Do the phases in order. Each page is a numbered procedure with exact commands and a check after each step, and it ends with a link to the next.
 
-1. [Prepare][prepare]. You ask the Owner the questions, check the AWS account, have the source tokens created, fill `deployment/production.json` and check it on your machine. Nothing in the account changes yet.
-2. [Deploy][deploy]. You set up the company GitLab project, merge the file, run the review job, get the Owner's written yes on the diff and run the deploy job, until both stacks exist.
-3. [Hand over][hand-over]. You put the tokens in, activate the cost tag, create the Owner's AWS role, run the first sync and check the answers, the alarms and the emails, then go through the release checks with the Owner.
+1. [Prepare][prepare]: from the first message to the Owner to a checked `deployment/production.json`. Nothing in the account changes yet.
+2. [Deploy][deploy]: from that file to 2 created stacks, through the review and deploy jobs of the company GitLab pipeline.
+3. [Hand over][hand-over]: from 2 created stacks to a service that the Owner can open to Users.
 
 The API has no authentication in its default mode, `none`, so anyone who learns its URL can read every indexed page. The first question in Prepare asks the Owner to accept that in writing, or to choose the mode `secret-header`.
 
@@ -41,10 +58,17 @@ The API has no authentication in its default mode, `none`, so anyone who learns 
 
 The reference pages behind the phases are the [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline].
 
+## Related pages
+
+- [1. Prepare][prepare]: the first phase, where every deploy starts.
+- [Alarms][runbook]: the first action for each alarm after the hand-over.
+- [Release checks][release-checks]: the checks that must pass before access opens.
+
 <!-- Link targets for the reference-style links above. The docs site (docs/deployer-guide.md) redefines them from docs/. -->
 [dev-guide]: docs/deploy-dev-from-a-laptop.md
 [runbook]: docs/RUNBOOK.md
 [home]: docs/index.md
+[glossary]: GLOSSARY.md
 [prepare]: docs/deploy/prepare.md
 [deploy]: docs/deploy/deploy.md
 [hand-over]: docs/deploy/hand-over.md

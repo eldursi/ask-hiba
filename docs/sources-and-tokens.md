@@ -23,14 +23,14 @@ The review lists every unconfigured field at once. The structure check looks onl
 | Item | Name |
 |---|---|
 | The review rule | `assertDeployableProductionConfig` in `infra/deployment-config.ts` |
-| The review command | `pnpm run deploy:review --config deployment/production.json` |
+| The review command, which the CI job `deployment:review` runs | `pnpm run deploy:review --config deployment/production.json --review-output deployment-review.json` |
 | The structure check | `deploy:validate` |
 
 ## How the sync flows
 
 Each source has its own importer, which writes changed pages and their metadata files to the corpus bucket under its own prefix. A second machine then indexes what the importer wrote. The sync deletes a removed document and its metadata file from S3, but its old vectors can remain until a successful indexing job. For an urgent removal, use [Withdrawn content](operations.md#withdrawn-content). The [ingestion path, end to end](system/architecture.md#the-ingestion-path-end-to-end) holds the full flow.
 
-Failed imports and failed index jobs send their emails, and the importers have their own alarms. The freshness alarm fires after about 22 hours without a new last complete sync. IndexSource sends no failure email when the job otherwise succeeds but the import was incomplete; the freshness alarm then reports it.
+Failed imports and failed index jobs send their emails, and the importers have their own alarms. The freshness alarm fires when a source goes too long without a new last complete sync. IndexSource sends no failure email when the job otherwise succeeds but the import was incomplete; the freshness alarm then reports it.
 
 | Item | Name |
 |---|---|
@@ -43,6 +43,8 @@ Failed imports and failed index jobs send their emails, and the importers have t
 
 ## GitLab
 
+This section says which GitLab projects we import, which token reads them and when their content syncs.
+
 ### Add repositories
 
 To import a repository, we put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`, and the deploy runs through GitLab CI. A dev account sets the same context keys when it deploys from a laptop, as [Update the dev account](deploy-dev-from-a-laptop.md) describes.
@@ -50,11 +52,13 @@ To import a repository, we put its full path in the GitLab list and deploy. In p
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also turns the sample-corpus seed off.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
 - We import only Markdown (`.md`) files, because the Owner chose Markdown only. Each `.md` file becomes 1 citable document.
-- The front matter fields `title`, `date` and `identifiers` feed the metadata file. A document is marked deprecated by `status: deprecated` or by `deprecated: true` (`yes` and `1` also count).
+- A page can set its title, date and identifiers in its front matter, and they feed the metadata file. A page can also mark itself as deprecated there. The fields are `title`, `date` and `identifiers`, and a document is deprecated by `status: deprecated` or by `deprecated: true` (`yes` and `1` also count).
 
 To remove a project, take it out of the list and deploy. While GitLab keeps at least 1 other project, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes their vectors. Removing the last project of a source is not supported, because that deployment has no sync steps for the source and no sync marks its documents. For an urgent removal, follow [Withdrawn content](operations.md#withdrawn-content).
 
 ### The GitLab token
+
+The GitLab token is the credential the importer uses to read the configured projects.
 
 - Secret `GitlabToken`, JSON shape `{"token":"glpat-xxxx"}`.
 - Use a group or project access token of a service account (a bot user), role Reporter, not a person's token. For several projects, use a group access token on a group that holds all of them.
@@ -73,6 +77,8 @@ There is no webhook, so a push is picked up at the next scheduled run. To change
 
 ## Confluence
 
+This section says which Confluence spaces we import and which token reads them.
+
 ### Add or remove spaces
 
 To import a space, we put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`, and the deploy runs through GitLab CI. A dev account sets the same context keys when it deploys from a laptop.
@@ -86,6 +92,8 @@ To import a space, we put its key in the Confluence list and deploy. In producti
 
 ### The Confluence token
 
+The Confluence token is the credential the importer uses to read the configured spaces.
+
 - Secret `ConfluenceToken`, JSON shape `{"email":"svc@you.co","token":"xxxx"}`.
 - A service account with read access to exactly the configured spaces.
 - A scoped token needs `read:space:confluence` and `read:page:confluence`.
@@ -95,30 +103,9 @@ To import a space, we put its key in the Confluence list and deploy. In producti
 
 Tokens go only into Secrets Manager. CDK creates both secrets with a random placeholder value, and we replace the value of each source we use after the deploy; the secret of an unused source can stay a placeholder. The procedure, which keeps the token out of shell history and the process list, is the step "Put the tokens into their secrets" in [3. Hand over](deploy/hand-over.md#put-the-tokens-into-their-secrets). To rotate a token, run the same commands again. No deploy is needed.
 
-## Settings that are not tokens
+## Settings and access
 
-A deploy also reads these context keys. Every key, with its range and default, is in the [configuration reference](deploy/configuration-reference.md).
-
-| Context key | Value | Notes |
-|---|---|---|
-| `modelArn` | The `eu.` inference-profile ARN | Required on every deploy. CDK copies it into an application inference profile with the tag `project=rag-system`, so the budget sees model spend. Do not create that copy by hand. |
-| `dailyCap` | The org-wide question cap per UTC day | Each question that passes the Spend stop check counts, also when the answer is a refusal. |
-| `apiProtection` | `none` (default) or `secret-header` | See "Security" below. |
-| `env` | `prod` for production | Turns on `RETAIN` and termination protection. The GitLab deploy job sets it. |
-
-The Backstage plugins read their settings from the Backstage configuration, `app-config.yaml`. `rag.apiBaseUrl` is required and holds the `QueryApiEndpoint` output. The backend plugin `@internal/plugin-rag-backend` checks the Backstage sign-in and forwards `/query` and `/feedback`. In API mode `secret-header`, it sends `rag.sharedSecret`, a Backstage secret, as `x-rag-shared-secret`. The install guide is `frontend/packages/backstage-plugin-rag/README.md` in the repository.
-
-## Security
-
-We keep tokens only in Secrets Manager, and the API has 2 modes.
-
-- Mode `none` is the default, which the Owner accepted: `/query` and `/feedback` have no authentication. The [system map](system/system-map.md#access) explains what that means.
-- Mode `secret-header` accepts only requests that carry the shared secret the Backstage backend plugin sends.
-- There is no IP allowlist and no per-user SSO.
-- The org-wide Daily question cap and the Spend stop bound the cost.
-- The deploy needs no reranker credential: hybrid search and the optional Rerank step run under the query role's IAM grant.
-
-The decision behind the 2 modes is [ADR-0020](adr/0020-api-protection-none-or-secret-header.md).
+A deploy also reads settings that are not tokens, such as the answer model, the Daily question cap and the access mode. The [configuration reference](deploy/configuration-reference.md) lists every one, with its range and default, and the Backstage settings. The API runs in access mode `none` by default, with no authentication; [ADR-0020](adr/0020-api-protection-none-or-secret-header.md) gives the risk and the other mode, `secret-header`.
 
 ## Related pages
 

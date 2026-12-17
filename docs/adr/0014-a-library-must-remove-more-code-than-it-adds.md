@@ -50,3 +50,8 @@ This decision does not set the model or the answer flow. The answer path has no 
 | Strands is pre-approved if an agentic loop is added | D-142 |
 | Ingestion workflow on Step Functions | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
 | Ingestion runs on Node.js | [ADR-0025](0025-ingestion-runs-on-nodejs.md) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Languages and dependencies](../system/dependencies.md): every library we use and why.

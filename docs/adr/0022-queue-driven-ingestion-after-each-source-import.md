@@ -35,7 +35,7 @@ We follow the AWS reference where it fits and depart from it where our producer 
 | 1 event per changed document | 1 request per finished source import | The importers write in bulk. A per-document trigger would index half an import. |
 | Capacity check before the start, 300 s wait | No capacity check; the next schedule inspects Bedrock | The workflow has no waiting states for capacity. |
 | DynamoDB job tracking table | The source lock record and the last complete sync item | The record holds the owner and the job id. |
-| Standard queue, 14 days, 5 receives, dead-letter queue | The same; visibility 180 s (6 × the 30 s consumer timeout) | AWS guidance for Lambda with SQS. |
+| Standard queue, 5 receives, dead-letter queue | The same; visibility of 6 × the consumer timeout | AWS guidance for Lambda with SQS. |
 
 We chose SQS on purpose (owner). It decouples import from indexing, it buffers requests durably, and it lets any future source join through 1 versioned message. A request that waits over 1 hour raises an alarm, because the consumer has stopped. A request that fails 5 times goes to the dead-letter queue, where failed messages wait, and that raises a second alarm.
 
@@ -83,3 +83,10 @@ The workflow states, ownership expiries, recovery steps, failure paths and event
 | Failure notification step | `NotifyFailure` |
 | Quota | [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) |
 | Tests that check the names | architecture tests `alarm-names`, `sync-alarms`, `sync-machines`, `source-record`, `stack-ownership`, `sync-cadence` |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [The ingestion path](../system/architecture.md#the-ingestion-path-end-to-end): the import and index machines step by step.
+- [Alarms](../RUNBOOK.md): the first action for each sync alarm and email.
+- [Diagrams](../system/diagrams.md): the sync machines as diagrams.

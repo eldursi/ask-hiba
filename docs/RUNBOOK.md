@@ -34,12 +34,12 @@ When an alarm email arrives, find its id in the table below and do the first act
 | [`QueryApiApi5xxAlarm`](#the-api-returns-server-errors) | The API returned 5 or more server errors in 5 minutes. | Read the audit records with `status` 500 to 504. |
 | [`QueryApiQueryFnDurationAlarm`](#answers-are-slow) | The slowest 5 % of questions took 20 s or more over 5 minutes. | Check `ObservabilityBedrockThrottlesAlarm`. |
 | [`QueryApiQueryFnErrorsAlarm`](#the-query-lambda-fails) | The query Lambda failed 5 or more times in 5 minutes. | Read the query Lambda's log. |
-| [`QueryApiQueryFnThrottlesAlarm`](#all-query-lambda-instances-are-busy) | All 20 reserved query Lambda instances were busy. | Find the senders in the audit log. |
+| [`QueryApiQueryFnThrottlesAlarm`](#all-query-lambda-instances-are-busy) | All reserved query Lambda instances were busy. | Find the senders in the audit log. |
 | [`S3VectorsKbKbIngestionFailureAlarm`](#the-ingestion-job-cannot-index-some-documents) | An ingestion job could not index 1 or more documents. | Read the failure reasons of the ingestion job. |
 
 ## How to read the table
 
-The table lists all 32 alarms in alphabetical order of their id, because the id is what the alarm email and the AWS console show. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix, so we search the console for the id in the table. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer. Most alarms fire on the first event, which is a count of 1 or more in 5 minutes, and the section of an alarm says so when the trigger is different.
+With both sources configured, the table lists all 32 alarms: 18 in the ingestion stack and 14 in the answering stack. It sorts them alphabetically by id, because the id is what the alarm email and the AWS console show. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix, so we search the console for the id in the table. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer. Most alarms fire on the first event, which is a count of 1 or more in 5 minutes, and the section of an alarm says so when the trigger is different.
 
 Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, and `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is `PendingConfirmation`. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
@@ -139,7 +139,7 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 
 ### All query Lambda instances are busy
 
-All 20 reserved query Lambda instances were busy. API Gateway then returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
+All reserved query Lambda instances were busy. API Gateway then returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
 
 1. Search `/rag/audit-retrieval` for the senders by `sourceIp`.
 2. If it is real demand, report it, because more concurrency is a code change.
@@ -148,7 +148,7 @@ The stage burst does not stop a sudden parallel burst. The Backstage backend ret
 
 ### Answers are slow
 
-The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of the 25 s timeout. Timeouts come next.
+The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of the query Lambda timeout. Timeouts come next.
 
 1. Check `ObservabilityBedrockThrottlesAlarm`.
 2. Open an X-Ray trace of a slow request to see which call was slow.
@@ -188,7 +188,7 @@ This alarm watches the email that each thumbs-down sends.
 
 A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in `FeedbackTable`.
 
-1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason.
+1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason. [VERIFY: read from the code; no lost email has been observed]
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
 3. Find the missed reports in `FeedbackTable`, which keeps them for 30 days: look for items with `verdict = down` by `timestamp`.
 
@@ -233,7 +233,7 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `RAG_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The Bedrock cap is 1 KB and 35 keys per vector, and the importer holds a document back at 921 bytes, so that limit always binds before the 35-key limit.
+A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/architecture.md#stage-4-index).
 
 ### The ingestion job cannot index some documents
 
@@ -307,13 +307,13 @@ Before the first completed sync, both source freshness alarms are in `ALARM`. Th
 flowchart TD
   A(["Last good sync recorded the Last complete sync"]) --> B["About 22 h later: the source freshness alarm goes to ALARM"]
   F(["Fresh stack: no last complete sync yet"]) --> B
-  B --> C["48 h: every answer carries index.stale true"]
+  B --> C["48 h by default: every answer carries index.stale true"]
   C --> D(["First completed sync: the alarm clears and sends an OK email"])
 ```
 
 - The alarm watches for silence, so it treats missing data as a breach. Before the first successful sync, there is no last complete sync to see.
 - The code derives the window of about 22 hours from the longest gap between scheduled runs (15 h), a healthy run (4 h) and a margin. Nobody wrote the number down by hand.
-- Answers start carrying `index.stale: true` at 48 hours, so an alarm at about 22 hours gives roughly 26 hours of warning.
+- Answers start carrying `index.stale: true` at the stale age, 48 hours by default (`indexWarnAfterHours`), so an alarm at about 22 hours gives roughly 26 hours of warning.
 - The alarm also has an OK action, so the recovery email arrives in the same channel.
 
 ## Sync failure emails
@@ -326,7 +326,7 @@ A failed run sends 1 email, and no alarm repeats it. The email holds the `source
 In 2 rare cases a failed sync sends no email, and the owner accepted this risk:
 
 - The `NotifyFailure` SNS publish itself fails after its retries.
-- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Source lock and manual syncs](operations.md#a-very-large-cleanup) describes.
+- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/architecture.md#limits-and-trade-offs) describes.
 
 The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 

@@ -1,7 +1,7 @@
 # Decision log - HIBA
 
-This log records settled choices below the ADR bar, and amendments to ADRs. The ADRs in
-the [ADR table](#adrs) hold the hard-to-reverse decisions. Check here before you re-argue a choice. All pages: [docs home](index.md).
+This log records settled choices below the ADR bar, and amendments to ADRs. The ADRs on
+the [ADR index](adr/index.md) hold the hard-to-reverse decisions. Check here before you re-argue a choice. All pages: [docs home](index.md).
 
 - **Status:** 🟢 settled · 🟡 settled, with a condition · 🔴 open.
 - **Order:** the [current decisions](#current-decisions) table first, then [every entry by number](#entries).
@@ -114,10 +114,6 @@ The rules in force, grouped by topic. Each row states the rule, and the last col
 | Docs | 1 reading path: the docs home holds the "Start here" list and the table of every page with the question it answers. The README links to both, the nav follows the same order, and no other page publishes its own order. Architecture has 3 written pages (system map, architecture reference, diagrams) and the repo explorer, which 1 script builds. 1 page per deploy topic. 5 repeated facts have 1 home each, and other pages link to it. No research notes and no archive: git holds the history. No grey diagram backgrounds. This log opens with this table. | [D-161](#d-161), [D-306](#d-306), [D-200](#d-200), [D-324](#d-324), [D-202](#d-202), [D-237](#d-237), [D-321](#d-321), [D-323](#d-323) |
 | Visual guides | The "Code path map" tab of the repo explorer is an offline isometric picture of the question, sync, operations and feedback paths. The explorer's build script builds it from the current code: each citation is a file and an anchor string, and a test keeps the page equal to the build. The overview illustrations explain document updates, retrieval and grounding. | [D-319](#d-319), [D-322](#d-322), [D-323](#d-323) |
 | ADR writing | ADRs use `adr/template.md`: a 1-sentence Decision field on top, then Context, Decision and Consequences. Present tense, active voice, no idioms or hedges, few cross-references. | [D-295](#d-295) |
-
-## ADRs
-
-The ADRs, grouped by theme with the rule each one sets, are listed on the [ADR index](adr/index.md).
 
 ## Entries
 
@@ -3373,3 +3369,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** HIBA has no MCP gateway. The dev-only test gateway, its `mcpGateway` context setting, its synth test, the request model it needed on the query API and its docs page are removed. The `ask-hiba` skill calls `POST /query` directly and stays. The ADRs are merged from 20 to 15: ADR-0007 holds the cost limits (from 0005, 0007 and 0018), ADR-0016 the 2 stacks on S3 Vectors (from 0016 and 0017), ADR-0020 the API protection modes (from 0019 and 0020). ADR-0029 is retired; its rule is 1 sentence in `AGENTS.md` rule 9 and `tests/AGENTS.md`. `docs/adr/index.md` groups the ADRs by theme. Code names now say what the code does: `Router` is `AnswerPath`, the state field `lease` is `ownerMark` (the glossary term), the 4 sync construct files are named after what they build (`import-machine`, `index-machine`, `importer-lambda`, `cleanup-lambda`), `Retriever` lives in the module interfaces, `scope-run.ts` is split into `scope-file.ts` and `scope-run.ts`, and smaller files are renamed (`query-handler.ts`, `env.ts`, `importer-config.ts`, `docs-stack.ts`, `score-cli.ts`, `answer-view-model.ts`).
 - **Reason.** The owner decided that the test gateway is not a HIBA feature. The docs audit found ADRs that split 1 decision over 2 or 3 files, and names that sounded alike or disagreed with the glossary.
 - **Consequences.** Every CDK logical id stays the same except the removed request model and the API deployment id that changes with it. A dev bucket's state files must be reset before the next sync, because the state field is renamed (greenfield: no migration). The presentation deck still uses some old names.
+
+<a id="d-338"></a>
+### D-338 The documentation is organised by reader task, with 1 home per fact
+
+- **Decision.** The docs site has 7 menu sections, one for each reader task: Start here, Use HIBA, How it works, Deploy, Develop, Operate and Decide. Every page is in the menu and on the docs home. Every page ends with a Related pages list, except the Start here pages, which end with a link to the next page. `DEPLOYER.md` is a short index to 6 deploy pages. The alarm runbook holds only the alarms, and the procedures are on the operations page. 1 requirements page and 1 evidence page replace the functional and non-functional pages. A fact, diagram or procedure has 1 home, and other pages link to it. `docs/when-you-change-something.md` lists the copies we keep on purpose and the check that catches each kind of drift. The site title spells out "Home of Intelligent Business Answers (HIBA)". Backstage is described as the company's documentation website. Diagrams use blue tints in light and dark mode, with no grey.
+- **Reason.** A docs audit, 2 fact rechecks of every page and a redundancy audit found wrong facts, facts repeated on up to 8 pages, and pages that no other page linked to. A newcomer could not tell which page to read first. The repo explorer drew a blank page: its script declared a top-level `open`, which clashes with the browser's own `window.open`.
+- **Consequences.** `tests/doc-cited-paths.test.ts` checks that each path a page cites exists. `tests/docs-site-links.test.ts` checks that every page is in the menu and is reachable from another page. `zensical build --strict` remains the only check of links between pages. The presentation deck still uses some old names and is outside this change.

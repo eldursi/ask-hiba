@@ -1,4 +1,4 @@
-site_name: HIBA
+site_name: Home of Intelligent Business Answers (HIBA)
 site_description: Architecture, deploy and operations guides, and ADRs for HIBA.
 docs_dir: docs
 use_directory_urls: false

@@ -6,11 +6,11 @@ You start this page from [3. Hand over](hand-over.md), after the first sync show
 
 Both runs call the live API, which works only in mode `none`. In mode `secret-header` the runner sends no secret and gets HTTP 403. Then do steps 1 to 4 of the first part, skip the rest, and report that the live runs remain open.
 
-Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users. The checked-in production cap is 125. If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
+Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users. The production cap is `dailyCap` in `deployment/production.json`. If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
 
 ## Build the set and score a first run
 
-You need `pnpm install` done, `bedrock:InvokeModel` on the draft profile and on its model in each EU Region that the profile routes to, and `logs:FilterLogEvents` on `/rag/audit-retrieval`. `RAG_BASE_URL` is the API URL that [3. Hand over](hand-over.md#set-the-names-that-the-checks-use) reads.
+You need `pnpm install` done, and these rights in your own AWS identity, which the person with AWS admin rights grants: `bedrock:InvokeModel` on the draft profile and on its model in each EU Region that the profile routes to, `s3:ListBucket` and `s3:GetObject` on the corpus bucket, and `logs:FilterLogEvents` on `/rag/audit-retrieval`. `RAG_BASE_URL` is the API URL that [3. Hand over](hand-over.md#set-the-names-that-the-checks-use) reads.
 
 1. Copy the indexed pages to your machine. Confluence pages are HTML, and the script reads their text.
 
@@ -30,7 +30,7 @@ You need `pnpm install` done, `bedrock:InvokeModel` on the draft profile and on 
 
    It worked when it prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`. The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. The Owner decides the final count.
 3. Send `evaluation-set-candidates.md` to the Owner. The Owner approves, edits or removes each case. Each `expectAnswerContains` must name every fact that must be right: names, numbers, flags.
-4. Write the approved cases into `eval/company/evaluation_set.json`, in the shape of `eval/evaluation_set.json`. Copy `eval/pass_marks.json` to `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository, so you create it in the company copy. Commit both files on a new branch and merge them, as the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy) does for the deployment file. Never commit `company-corpus/` or the candidates file. The pipeline checks the shape of both files.
+4. Write the approved cases into `eval/company/evaluation_set.json`, in the shape of `eval/evaluation_set.json`. Copy `eval/pass_marks.json` to `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository, so you create it in the company copy. Commit both files on a new branch and merge them, as the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy) does for the deployment file. Never commit `company-corpus/` or the candidates file. No pipeline job checks these 2 files while `EVAL_OBSERVATIONS` is unset; the live run in step 5 checks the format of the set and stops with the list of problems.
 5. Run the Evaluation and score it. Both commands use the company files.
 
    ```bash
@@ -40,7 +40,7 @@ You need `pnpm install` done, `bedrock:InvokeModel` on the draft profile and on 
    ```
 
    It worked when both print 1 line per case and 1 line per category. Exit code 2 (`INCONCLUSIVE`) names what was not measured, for example the Daily question cap. Exit code 1 is a score below a pass mark: report it. Report the per-category lines to the Owner, who sets the pass marks from this first run.
-6. Calibrate the grounding threshold. `groundingThreshold` in `deployment/production.json` is 0.6, a provisional value: an answer whose grounding score is below it is refused. Send the Owner the Refusal correctness lines, every approved case that was refused, and every case that was answered with a wrong fact. The Owner picks the value. Change `groundingThreshold`, deploy as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes, and run step 5 again.
+6. Calibrate the grounding threshold. `groundingThreshold` in `deployment/production.json` holds a provisional value: an answer whose grounding score is below it is refused. Send the Owner the Refusal correctness lines, every approved case that was refused, and every case that was answered with a wrong fact. The Owner picks the value. Change `groundingThreshold`, deploy as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes, and run step 5 again.
 
    It worked when the Owner confirms the value in writing.
 
@@ -48,7 +48,7 @@ You need `pnpm install` done, `bedrock:InvokeModel` on the draft profile and on 
 
 This run is the first that goes from the question to a judged score, because the judges were proven against AWS only on fixture data. Do it after the first part approved the company set. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
 
-Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, `logs:FilterLogEvents` on `/rag/audit-retrieval` and `bedrock-agentcore:Evaluate`. Check the remaining Daily question cap first, as for the first run.
+Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/rag/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
 
 1. Run the cases against the API, then score the observations with the judges.
 

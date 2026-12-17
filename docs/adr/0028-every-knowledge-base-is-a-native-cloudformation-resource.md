@@ -36,3 +36,9 @@ We revisit this decision if the native type cannot express a setting that we nee
 | The 1 custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | The engine | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
 | Why the Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |
+
+## Related pages
+
+- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
+- [Stage 4: Index](../system/architecture.md#stage-4-index): the Knowledge Base and its vector index.
+- [AWS services](../system/services.md): the Bedrock resources of the stacks.

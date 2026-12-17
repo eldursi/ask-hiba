@@ -38,6 +38,9 @@ _Avoid_: builder (for the role), chief of staff
 The role that configures and deploys the system in the company account. It includes the AWS admin steps that an agent cannot do, such as filling secrets or attaching policies. Normally the Developer also deploys; the 2 roles are separate only for now.
 _Avoid_: release manager, ops agent, administrator, admin, the human
 
+**Backstage owner**:
+The person who runs Backstage, the company's documentation website, and installs the HIBA plugins in it.
+
 1 person may hold several of these roles.
 
 ### The 2 parts
@@ -83,6 +86,9 @@ _Avoid_: incremental sync, sync run, refresh (exception: the chat's reader-facin
 **Import**:
 The step that copies changed documents from a Source into the Corpus bucket.
 _Avoid_: export, scope export
+
+**Scope run**:
+The shared import loop for 1 GitLab project or 1 Confluence space. Every Source runs the same loop through its own adapter.
 
 **Index request**:
 The SQS message that a usable import sends last, after all its writes. It starts the Ingestion job of that Source.
@@ -189,7 +195,7 @@ _Avoid_: context, chunks, results, sources
 
 **Identifier**:
 An exact string that names a thing, for example a Jira-style key, an error code, a feature-flag name, a route, or a service or repo name. Hybrid search finds documents that contain it; there is no separate lookup.
-_Avoid_: exact index, exact match, related link (retired terms, ADR-0024)
+_Avoid_: exact index, exact match, related link (retired terms)
 
 ### Answering
 
@@ -207,6 +213,9 @@ _Avoid_: reference, source link, footnote
 **Guardrail**:
 The check that blocks a harmful Question or Answer and hides personal data in an Answer. A blocked Question gets a Refusal with a block message.
 _Avoid_: content filter, safety filter, PII filter (use "guardrail" for this check only)
+
+**Answer policy**:
+The 1 check that every Answer passes before it is released. It resolves the Citations, runs the Grounding check and the Non-answer check, and returns an Answer or a Refusal.
 
 **Grounding**:
 The check that the Evidence supports an Answer. The check only lets the Answer through or refuses it; it never changes it.
@@ -246,6 +255,10 @@ _Avoid_: sealed token
 
 ### Access
 
+**Backstage**:
+The company's documentation website. Employees open the HIBA chat inside it.
+_Avoid_: developer portal
+
 **Chat UI**:
 A screen where a user asks Questions and reads Answers: the Backstage chat widget. It only shows what the system returns.
 _Avoid_: surface, chat app, leg, frontend (the code folder)
@@ -259,6 +272,9 @@ _Avoid_: proxy, BFF
 **Spend stop**:
 A stop that makes the system refuse every Question because spend is too high. The Budget watcher sets it, or a person sets it by hand; only a person clears it.
 _Avoid_: kill switch, emergency stop, circuit breaker
+
+**Cost guard**:
+The code that counts each Question against the Daily question cap and checks the Spend stop, before any model call.
 
 **Budget watcher**:
 The automatic check that sets the Spend stop when the monthly budget is used up.

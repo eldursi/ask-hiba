@@ -36,7 +36,7 @@ import {
 } from './sync-timing.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
-/** FinaliseResult outcomes that end the execution Succeeded (plan section 2). */
+/** FinaliseResult outcomes that end the execution Succeeded (ADR-0022). */
 const SUCCESSFUL = "(status = 'indexed' or status = 'superseded' or (status = 'released' and reason = 'importIncomplete'))";
 
 export interface IndexSourceProps {
