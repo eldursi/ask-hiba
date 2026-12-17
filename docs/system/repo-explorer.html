@@ -24,8 +24,9 @@ html{font-size:125%;scrollbar-gutter:stable;-webkit-text-size-adjust:none;text-s
 @media screen and (min-width:125em){html{font-size:150%}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:.8rem;line-height:1.6;text-rendering:optimizeLegibility}
-a{color:var(--blue);font-weight:600;text-decoration-thickness:1px;text-underline-offset:.18em}
+a{color:var(--blue);font-weight:600;text-decoration:none}
 code,.mono{font-family:var(--mono);font-size:.88em}
+p code{white-space:nowrap}
 code{background:var(--code-bg);color:var(--code-ink);border:1px solid var(--line);padding:0 .294em;border-radius:.3rem}
 header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .top-inner{max-width:90rem;margin:0 auto;padding:0 .2rem;height:2.4rem;display:flex;align-items:center}
@@ -33,14 +34,35 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .brand img{width:1.2rem;height:1.2rem;display:block;margin:.6rem;flex:none}
 .brand .name{margin-left:1rem;overflow:hidden;text-overflow:ellipsis}
 .brand .topic{margin-left:.6rem;color:var(--ink2);font-weight:600}
-nav.tabs{border-top:1px solid var(--line)}
-.tabs-inner{max-width:90rem;margin:0 auto;padding:.3rem 1.95rem;display:flex;gap:.2rem;flex-wrap:wrap}
-nav.tabs button{border:0;background:none;color:var(--ink);padding:.35rem .55rem;border-radius:.25rem;font:inherit;font-size:.78rem;font-weight:750;cursor:pointer}
-nav.tabs button:hover,nav.tabs button[aria-selected=true]{background:var(--blue-t);color:var(--blue)}
+/* The views list copies the docs site's navigation sidebar (.md-nav in extra.css); below the width where the
+   site shows its sidebar, it is a row above the view. */
+nav.tabs{margin:0 0 1.25rem}
+.tabs-title{display:none}
+.tabs-inner{display:flex;gap:.2rem;flex-wrap:wrap}
+nav.tabs button{border:0;background:none;color:var(--ink2);padding:.32rem .55rem;border-radius:.25rem;font:inherit;font-size:.78rem;line-height:1.5;font-weight:700;text-align:left;cursor:pointer}
+nav.tabs button:hover,nav.tabs button[aria-selected=true]{color:var(--blue)}
+nav.tabs button[aria-selected=true]{background:var(--blue-t)}
 .iconbtn{border:0;background:none;color:var(--ink);padding:.4rem;margin:.2rem;cursor:pointer;display:grid;place-items:center}
 .iconbtn:hover{color:var(--blue)}
 .iconbtn svg{width:1.2rem;height:1.2rem;fill:currentColor}
 main{max-width:90rem;margin:0 auto;padding:1.75rem 2.5rem 4rem}
+/* From 76.25em the page takes the docs site's grid: views list | text column | right column. Text sits where the
+   docs text sits; players, cards, the file tree and the code path map also use the right column. */
+@media screen and (min-width:76.25em){
+  main{display:grid;grid-template-columns:14rem minmax(0,58rem) 14rem;column-gap:2rem;justify-content:center;padding:1.75rem 0 4rem}
+  nav.tabs{grid-column:1;grid-row:1;position:sticky;top:4rem;align-self:start;margin:0;padding:.2rem 2.3rem .8rem .2rem}
+  .tabs-title{display:block;padding:.5rem .55rem;margin-bottom:.25rem;color:var(--ink);font-size:.74rem;font-weight:800;line-height:1.5;letter-spacing:.04em;text-transform:uppercase}
+  .tabs-inner{flex-direction:column;flex-wrap:nowrap;gap:.95rem;padding-left:.6rem}
+  nav.tabs button{margin-right:.4rem}
+  #main>section.view.on{grid-column:2/4;grid-row:1;display:grid;grid-template-columns:subgrid;align-content:start}
+  /* Grid items do not collapse margins: keep only the bottom one, as the docs' collapsed gap. */
+  #main>section.view>*{grid-column:1;margin-left:3.7rem;margin-right:3.7rem}
+  #main>section.view>:not(h2){margin-top:0}
+  #main>section.view>table{width:auto}
+  #main>section.view>:is(.chips,.chatwrap,.hiba-player,.grid,.searchbar,.repo){grid-column:1/-1;margin-right:1.2rem}
+  #main>section.view.cpm.on{display:block;margin:0 1.2rem}
+  #main>section.view.cpm>*{margin-left:0;margin-right:0}
+}
 section.view{display:none}
 section.view.on{display:block}
 h1,h2,h3{color:var(--ink);font-family:var(--font);letter-spacing:-.025em}
@@ -118,7 +140,7 @@ td{color:var(--ink2)}
 /* repo map */
 .repo{display:grid;grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:1000px){.repo{grid-template-columns:1fr}}
-.tree{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 6px;max-height:calc(100vh - 210px);overflow:auto;position:sticky;top:5.6rem;box-shadow:var(--shadow)}
+.tree{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 6px;max-height:calc(100vh - 210px);overflow:auto;position:sticky;top:4rem;box-shadow:var(--shadow)}
 .tree ul{list-style:none;margin:0;padding-left:14px}
 .tree>ul{padding-left:2px}
 .tree li{margin:0}
@@ -237,8 +259,9 @@ details summary{cursor:pointer;font-weight:700}
 <header class="top"><div class="top-inner">
   <a class="brand" href="../index.html" data-file="../index.md" title="Home of Intelligent Business Answers (HIBA)"><img src="../assets/logo.svg" alt=""><span class="name">Home of Intelligent Business Answers (HIBA)</span><span class="topic">Repo explorer</span></a>
   <button class="iconbtn" id="themeBtn" title="Switch to dark mode" aria-label="Switch to dark mode"></button>
-</div><nav class="tabs" aria-label="Explorer views"><div class="tabs-inner" role="tablist" id="tabs"></div></nav></header>
+</div></header>
 <main id="main">
+<nav class="tabs" aria-label="Explorer views"><div class="tabs-title">Repo explorer</div><div class="tabs-inner" role="tablist" id="tabs"></div></nav>
 
 <!-- START -->
 <section class="view" id="v-start">
