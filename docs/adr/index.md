@@ -33,3 +33,9 @@ The numbers have gaps because a number is never reused: when we merge or retire 
 - [ADR-0011](0011-aws-claims-require-implementation-verification.md): an AWS claim needs live evidence before code relies on it.
 - [ADR-0012](0012-split-adapter-rule-boundary-vs-real-seam.md): a port has 1 production adapter and 1 fake, and a real seam needs 2 production adapters.
 - [ADR-0014](0014-a-library-must-remove-more-code-than-it-adds.md): a library must remove more code than it adds, and only the result type is hand-written.
+
+## Related pages
+
+- [Decision log](../decision-log.md): the current decisions and why each was made.
+- [Writing style](../writing-style.md): how we write docs and ADRs.
+- [Requirements](../system/requirements.md): the entry page of Decide.

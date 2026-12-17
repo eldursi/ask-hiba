@@ -118,7 +118,7 @@ export function costTagVerdict(status: string | undefined, stacksExist: boolean)
     return { level: 'warn', message: `cost-allocation tag ${COST_TAG_KEY}: status could not be read (ce list-cost-allocation-tags failed); check it in ${where}` };
   }
   if (stacksExist) {
-    return { level: 'fail', message: `cost-allocation tag ${COST_TAG_KEY} is not Active: the budgets match no spend and the monthly stop cannot fire. Activate ${COST_TAG_KEY} in ${where}; see DEPLOYER.md step 10` };
+    return { level: 'fail', message: `cost-allocation tag ${COST_TAG_KEY} is not Active: the budgets match no spend and the monthly stop cannot fire. Activate ${COST_TAG_KEY} in ${where}; see docs/deploy/hand-over.md, "Activate the cost tag"` };
   }
   return { level: 'warn', message: `cost-allocation tag ${COST_TAG_KEY} is not Active (first deploy: no stack exists yet); activate it after the first deploy in ${where}` };
 }
@@ -176,7 +176,7 @@ export function indexModeVerdict(mode: string | undefined, exists: boolean): Ver
     return { level: 'warn', message: 'vector index mode: no index yet (first deploy); a new vector bucket defaults to ENHANCED. Run deploy:review again after the deploy' };
   }
   const shown = mode ?? 'unreadable';
-  return { level: 'fail', message: `vector index mode is ${shown}, not ENHANCED: hybrid search would fail. Change it in place with the S3 Vectors UpdateIndexMode API (no re-ingestion); see DEPLOYER.md` };
+  return { level: 'fail', message: `vector index mode is ${shown}, not ENHANCED: hybrid search would fail. Change it in place with the S3 Vectors UpdateIndexMode API (no re-ingestion); see docs/deploy/when-a-step-fails.md, "During a deploy"` };
 }
 
 function vectorIndexArn(region: string): string | undefined {

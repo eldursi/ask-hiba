@@ -241,7 +241,7 @@ pre_deploy_checks() {
   elif [[ "$tag_status" == "UNREADABLE" ]]; then
     pf_warn "cost-allocation tag project: status could not be read (ce list-cost-allocation-tags failed)" "check it in the account that pays the bill: Billing, Cost allocation tags, User-defined; the budgets match no spend until project is Active"
   elif [[ $stacks_exist -eq 1 ]]; then
-    pf_fail "cost-allocation tag project is not Active: the budgets match no spend and the monthly stop cannot fire" "activate project in Billing, Cost allocation tags, User-defined (the management account in an Organization); see the cost tag step in DEPLOYER.md"
+    pf_fail "cost-allocation tag project is not Active: the budgets match no spend and the monthly stop cannot fire" "activate project in Billing, Cost allocation tags, User-defined (the management account in an Organization); see docs/deploy/hand-over.md, \"Activate the cost tag\""
   else
     pf_warn "cost-allocation tag project is not Active (first deploy: no stack exists yet)" "AWS shows the tag only after tagged resources exist; activate it after the first deploy in Billing, Cost allocation tags (the management account in an Organization). From then on this check fails until it is Active"
   fi

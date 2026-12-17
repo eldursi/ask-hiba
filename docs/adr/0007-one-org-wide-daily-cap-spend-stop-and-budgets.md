@@ -123,7 +123,7 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Tagged spend in Cost Explorer | `project$rag-system` |
 | Anomaly monitor mode | context `organizationManagementAccount=true` |
 | Query Lambda concurrency | `QueryFn`, reserved 20 |
-| Tag activation step | [deployer guide](../deployer-guide.md) section 4, step 10 |
+| Tag activation step | [3. Hand over](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
 | Shared areas | `docs/system/services.md`, "Cross-project coupling" |
 | Tests | `src/implementations/dynamo/dynamo-cost-guard.test.ts`, `src/implementations/aws-client-retry-policy.test.ts` |
 | Test: no `dynamodb:TransactWriteItems` grant | `tests/architecture/query-api-iam.architecture.test.ts` |

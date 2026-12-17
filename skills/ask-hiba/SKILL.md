@@ -53,7 +53,7 @@ This skill works only when the API runs with `apiProtection` `none` (no credenti
 
 The body carries a `sessionId`. Keep it for this conversation and send it as `SESSION_ID` with the next question
 on the same topic, so the service reads the earlier turns ("which of those...", "and who owns it?"). Start a new
-topic without it. A session ends 24 hours after its last question and holds the last 6 turns. If the session has
+topic without it. A session ends 24 hours after its last question and keeps the last 6 turns by default. If the session has
 ended, the service starts a new one and returns a new `sessionId`.
 
 Done when the next question on the same topic carries the latest `sessionId`.

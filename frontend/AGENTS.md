@@ -1,9 +1,9 @@
 # frontend/ - the HIBA chat UI
 
 Own pnpm workspace (`pnpm-workspace.yaml` here) with the 2 Backstage plugins. Rules: see the root AGENTS.md.
-The packages and the commands: `README.md`. The reasons for the layout:
-`docs/why-the-frontend-is-shaped-this-way.md`. The layout, states and keyboard behaviour of the chat:
-`docs/backstage-chat-ui-design.md`. Install guide for both Backstage plugins:
+The packages and the commands: `README.md`. Why there are 2 plugins, what the backend plugin does, and the
+layout, states and keyboard behaviour of the chat: `../docs/system/chat-widget.md`. The wording of every chat
+message: `../docs/system/chat-messages.md`. Install guide for both Backstage plugins:
 `packages/backstage-plugin-rag/README.md`.
 
 ## Entry points
@@ -38,6 +38,10 @@ The chat code is in `packages/backstage-plugin-rag/src/chat/`.
 - Copy and comments name no Jira source and no IP allowlist.
 
 ## Gotchas
+- A test stub must send the backend's error body `{ error, kind }`, not `{ message, kind }`. `toRagError` in
+  `src/chat/client.ts` reads `kind` only when `body.error` is a string. Otherwise it falls back to `unknown_error`
+  ("Something went wrong"), or to `request/rate-limited` ("HIBA is busy") for a 429, 502, 503 or 504, or to
+  "Access refused" for a 401 or 403. A stub that sends `message` makes a correct client look broken.
 - The backend plugin limits are constants at the top of `router.ts`; the plugin README lists them for deployers.
 - `pnpm peers check` lists unmet React peers of Material UI v4 (it asks for React 16 or 17). Backstage hosts on
   Material UI v4 run it on React 18 the same way.

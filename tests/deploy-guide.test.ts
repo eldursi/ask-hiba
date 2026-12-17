@@ -1,4 +1,4 @@
-// A deployer follows docs/deploy-dev-from-a-laptop.md with no other context. These checks tie the
+// A deployer follows docs/new-dev-account.md (first-time setup) and docs/deploy-dev-from-a-laptop.md (update and test) with no other context. These checks tie the
 // guide to the code: each step has a check, the flags and inputs match deploy-dev.sh, no real account
 // id or API endpoint appears, and the expected quick check output is what scripts/quick-check.mjs prints.
 import { describe, it, expect } from 'vitest';
@@ -14,11 +14,14 @@ useSpawnTimeout();
 
 const root = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const read = (path: string) => readFileSync(root(path), 'utf8');
-const GUIDE = read('docs/deploy-dev-from-a-laptop.md');
+const UPDATE_GUIDE = read('docs/deploy-dev-from-a-laptop.md');
+const SETUP_GUIDE = read('docs/new-dev-account.md');
+// The 2 pages are 1 guide for the content checks; the numbered steps live on the setup page.
+const GUIDE = `${SETUP_GUIDE}\n${UPDATE_GUIDE}`;
 const DEPLOY_SCRIPT = read('scripts/deploy-dev.sh');
 
 describe('deploy guide: steps are checkable', () => {
-  const steps = GUIDE.split(/^### Step /m).slice(1);
+  const steps = SETUP_GUIDE.split(/^### Step /m).slice(1);
 
   it('gives every step a "Worked when" line', () => {
     const missing = steps.filter((s) => !s.includes('**Worked when:**')).map((s) => s.split('\n')[0]);
@@ -65,7 +68,7 @@ const REAL_ACCOUNT_ID = /\b(?!111122223333\b|123456789012\b|111111111111\b)\d{12
 const LIVE_ENDPOINT = /\b[a-z0-9]{10}\.execute-api\.|\b[a-z0-9]{14}\.cloudfront\.net/;
 
 describe('current docs carry no real account id or endpoint', () => {
-  const files = ['README.md', 'docs/deploy-dev-from-a-laptop.md', 'docs/sources-and-tokens.md'];
+  const files = ['README.md', 'docs/deploy-dev-from-a-laptop.md', 'docs/new-dev-account.md', 'docs/sources-and-tokens.md'];
   for (const file of files) {
     it(`${file} has no real account id or live endpoint`, () => {
       const text = read(file);
@@ -107,9 +110,9 @@ describe('deploy guide: the expected quick check result is the real one', () => 
     const significant = (text: string) => text.split('\n')
       .filter((l) => /^(PASS|FAIL|SKIP|Guarded|Checks skipped|QUICK CHECK)/.test(l))
       .map((l) => (/^(PASS|FAIL|SKIP)/.test(l) ? l.split(' - ')[0] : l)).join('\n');
-    const marker = GUIDE.indexOf('EXPECTED-QUICK-CHECK-RESULT');
+    const marker = UPDATE_GUIDE.indexOf('EXPECTED-QUICK-CHECK-RESULT');
     expect(marker, 'the guide needs an EXPECTED-QUICK-CHECK-RESULT marker before the output block').toBeGreaterThan(-1);
-    const block = GUIDE.slice(marker).match(/```text\n([\s\S]*?)```/);
+    const block = UPDATE_GUIDE.slice(marker).match(/```text\n([\s\S]*?)```/);
     expect(block, 'a ```text block must follow the marker').not.toBeNull();
     expect(significant(block![1]!)).toBe(significant(out));
   });

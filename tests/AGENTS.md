@@ -15,7 +15,7 @@ Rules: see the root AGENTS.md.
   `asDeployedEnv`, `grantCovers`, `PRODUCTION_CONTEXT`. A new synth test uses these, not its own copy.
 - `test-app.ts` - `testApp(props)` and `testOutdir()`, the 1 way to make a CDK `App` (or to call `buildApp`): its own `outdir`, removed when the test file ends (D-232).
   It adds `embeddingModelArn` (`TEST_EMBEDDING_MODEL_ARN`) to every context, because the setting is required; a test can override it.
-  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/importer-lambda.test.ts`; its helpers are in `bundled-synth.ts`).
+  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas; `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/importer-lambda.test.ts`; its helpers are in `bundled-synth.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
 - `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the deployer owns.
@@ -49,8 +49,10 @@ Rules: see the root AGENTS.md.
   `architecture/observability` and `architecture/sync-alarms` check their properties; `alarm-log-terms` checks that each importer log term has a metric filter and an alarm, or is named log-only.
 - Deploy tooling: `../infra/deployment-config.test.ts`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
   `../infra/production-deploy-guard.test.ts`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
-- Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide`, `doc-unsafe-commands`, `bruno-collection`,
-  `repo-explorer` (the explorer map names every tracked file; the page equals its build).
+- Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide` (the dev update and new-account pages), `doc-unsafe-commands`, `bruno-collection`,
+  `repo-explorer` (the explorer map names every file of the working tree, staged or not; the page equals its build),
+  `doc-cited-paths` (5 pages cite only paths that exist), `docs-site-links` (every docs page is in the menu, on the docs home and linked from another page).
+  Which pages a change touches: `../docs/when-you-change-something.md`.
 - Repo hygiene: `no-python-ingestion`, `no-committed-credentials`,
   `one-home-constants`, `lambda-handler-targets`, `toolchain-pnpm`, `toolchain-version`, `toolchain-check-script`.
 

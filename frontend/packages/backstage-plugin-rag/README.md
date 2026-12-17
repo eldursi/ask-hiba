@@ -1,6 +1,6 @@
 # HIBA for Backstage
 
-> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `DEPLOYER.md` section 4 says when to use it.
+> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `docs/deploy/hand-over.md`, "Put the tokens into their secrets", says when to use it.
 
 This guide is for the person who installs "HIBA" in the company Backstage app. "HIBA" lets people ask a question and get an answer with sources from the company documents.
 

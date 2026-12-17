@@ -4,6 +4,8 @@ An employee uses the "HIBA" chat in Backstage to ask about indexed documents.
 
 ## Ask and read the answer
 
+This section walks through 1 question in the chat, from typing it to reading the sources.
+
 [![A chat answer with citations](../assets/slides/ui-answer.png)](../assets/slides/ui-answer.png)
 
 1. Enter a question in the box at the bottom of the panel. Select the send button or press Enter.
@@ -19,11 +21,13 @@ A follow-up question uses the last 6 turns of the conversation. Conversation dat
 
 ## Give feedback
 
-Use the thumbs-up or thumbs-down button below an answer or refusal.
+This section says how to tell the owner whether an answer helped. Use the thumbs-up or thumbs-down button below an answer or refusal.
 
 Thumbs-down opens a short report. Select 1 category and add a comment, both optional, then select "Send report". Feedback does not change the answer, and if the submission fails, the chat shows an error.
 
 ## When the chat cannot answer
+
+This section shows the checks that can stop an answer. The chat can refuse, show an error in place of the answer, or add a warning under it when the docs can be out of date. [Chat messages and when they show](chat-messages.md) lists every message, what makes it show and what to do, and it explains which questions count against the daily question cap.
 
 <div role="region" aria-label="Each check can refuse the question; otherwise the answer returns with citations. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
   <a href="../assets/slides/refusal.png"><img src="../assets/slides/refusal.png" alt="Each check can refuse the question; otherwise the answer returns with citations" style="width: 1200px; max-width: none;"></a>
@@ -41,11 +45,17 @@ Scroll horizontally or open the image to read the diagram.
 
 [View the steps](../assets/slides/guardrails.gif)
 
-The chat can refuse, show an error in place of the answer, or add a warning under it when the docs can be out of date. [Chat messages and when they show](chat-messages.md) lists every message, what makes it show and what to do.
+## What HIBA cannot answer
 
-## How a question uses the daily cap
+This section says which content HIBA never sees, so you know when a refusal is expected. HIBA answers only from the GitLab projects and Confluence spaces that are configured for import, and every employee must already be able to read them. Within those, it reads text only:
 
-The daily cap limits how many questions the system accepts each day. A cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
+- From GitLab it reads Markdown files (`.md`) only.
+- From Confluence it reads the page text.
+- It has no Jira source, so it cannot answer from Jira issues.
+- It does not import attachments, such as PDF, Word or Excel files attached to a page.
+- It does not read images. Of an image in a page, only its alt text reaches the index.
+
+If a page you expect is missing, ask the owner whether its project or space is configured for import.
 
 ## Related pages
 

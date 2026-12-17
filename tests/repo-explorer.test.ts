@@ -1,8 +1,8 @@
-// The repo explorer page stays true to the repo: the file map names every tracked file and no file
+// The repo explorer page stays true to the repo: the file map names every file of the working tree and no file
 // that is gone, every code path map citation anchor names exactly 1 line of its file, and the committed
 // page is the output of scripts/repo-explorer/build.mjs.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain .mjs script with no type declarations
@@ -15,7 +15,12 @@ const codePath = JSON.parse(readFileSync(join(ROOT, 'scripts/repo-explorer/code-
 const citations = [...codePath.nodes, ...codePath.edges].flatMap((item) => item.citations.map((c) => ({ owner: item.id, ...c })));
 const map = JSON.parse(readFileSync(join(ROOT, 'scripts/repo-explorer/map.json'), 'utf8')) as { path: string }[];
 const mapped = new Set(map.map((entry) => entry.path.replace(/\/$/, '')));
-const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n');
+// The files of the working tree: tracked files and files not yet added (not ignored), so a new file is
+// checked before it is staged. A tracked file deleted in the working tree is gone, so it is left out.
+const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
+  .trim()
+  .split('\n')
+  .filter((file, i, all) => all.indexOf(file) === i && existsSync(join(ROOT, file)));
 const trackedSet = new Set(tracked);
 // Every folder that holds a tracked file: "a/b/c.ts" gives "a" and "a/b".
 const trackedFolders = new Set(

@@ -17,12 +17,12 @@ Confluence site, so they test our import and Bedrock's parsing, not Confluence's
 ## Tests
 
 `ingestion/core/metadata-size-budget.test.ts` checks that every metadata file in `corpus/` fits the metadata budget.
-`tests/evaluation-set-corpus.test.ts` checks the Confluence cases in `eval/evaluation_set.json` (ids `c1` to
-`c13`, `r3`) against these pages.
+`tests/evaluation-set-corpus.test.ts` checks the Confluence cases in `eval/evaluation_set.json` against these pages:
+the factual cases `c1` to `c13`, the exact-identifier cases `ce1` to `ce5` and the refusal case `r3`.
 
 ## Load into dev
 
-The CDK seed loads only `sample-corpus/` (`SeedCorpus`, pinned by `tests/architecture/wiring.architecture.test.ts`).
+A dev deploy does not load these pages. The CDK seed (`SeedCorpus` in `infra/ingestion-stack.ts`, pinned by `tests/architecture/wiring.architecture.test.ts`) copies only `sample-corpus/`.
 Load these pages by hand:
 
 1. Copy them under the Confluence prefix:

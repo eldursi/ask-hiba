@@ -41,6 +41,7 @@ Write for a reader who follows the argument from start to end.
 - Keep cross-references few, and keep them out of the prose (see Flow). 1 link to the page that holds
   the detail is enough.
 - Write steps as a numbered list and options as a bulleted list.
+- End each page with a short "Related pages" list: 1 to 3 pages a reader needs next, and the first page of its menu section. An ADR ends with its "Where it lives" table instead.
 - Write headings in sentence case. A heading says what its section contains, as in "The 3 cost limits". It is not a slogan or a tagline.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids. Git holds the history of a change.
@@ -70,6 +71,27 @@ choice, such as a company standard, not a comparison with an earlier version.
 When a decision changes, rewrite the ADR. Change the Decision field and the Decision section together.
 Do not add amendment lines.
 
+### Titles and file names
+
+The title of an ADR states the rule as a sentence, such as "A library must remove more code than it adds". A topic label such as "Library policy" does not say what the rule is.
+
+The file name is the number, a hyphen and the title in lower case with hyphens: `0014-a-library-must-remove-more-code-than-it-adds.md`. The file name always matches the title. When the title changes, rename the file, then update the links to it and the entry in the [ADR index](adr/index.md).
+
+### Where it lives
+
+The table "Where it lives" is the last section of an ADR. It comes after the argument and lists the exact names behind the decision: settings, files, tests and decision-log entries. The Context, Decision and Consequences sections do not carry those names in their sentences. The table lists names and does not add reasoning that the argument lacks.
+
+### Retiring or merging an ADR
+
+An ADR that states no rule of the system is retired, and 2 ADRs that state 1 rule are merged. In both cases we delete the file, we do not mark it superseded.
+
+1. Move the rule that still holds into the ADR that keeps it, or into the page that owns the topic. Rewrite it in that place; do not leave a pointer to the deleted file.
+2. Delete the old file.
+3. Update every link to it, and update the [ADR index](adr/index.md).
+4. Do not reuse the number. The gaps in the numbering are expected, and the index says so.
+
+The decision log can keep the history of the change. The ADR does not.
+
 ## Avoid
 
 These words and patterns read as machine-written text. Do not use them in documents, in ADRs or in the replies and summaries that go with them.
@@ -90,5 +112,10 @@ These words and patterns read as machine-written text. Do not use them in docume
 A rewrite changes the wording and the order, not the facts. Every number, path, code term and setting
 stays, unless it is wrong today. Keep the scope of each fact: a result seen in 1 test stays a test
 result ("scored 0.11 in a dev test"), not a general rule. Do not widen or narrow a claim. If a fact is wrong today, fix it and say so in the commit message.
+
+## Related pages
+
+- [ADR index](adr/index.md): the decision records by theme.
+- [When you change something](when-you-change-something.md): the entry page of Develop.
 
 All pages: [docs home](index.md).

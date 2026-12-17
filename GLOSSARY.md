@@ -126,7 +126,7 @@ Whether an Import read every document that the Source listed (`importComplete` i
 _Avoid_: partial sync, export completeness
 
 **Last complete sync**:
-The time when the system last captured 1 Source completely and indexed it with no failures. It is not the time of the last attempt.
+The time when the system last captured 1 Source completely and its Ingestion job ended with no failed documents. A run that held back documents still records it, marked Partial. It is not the time of the last attempt.
 _Avoid_: source watermark, watermark, last sync time, last run timestamp
 
 **Source lock**:
@@ -294,6 +294,6 @@ _Avoid_: bar, threshold, gate
 A model that scores an Answer during an Evaluation.
 _Avoid_: judge (bare), grader
 
-[runbook-withdrawn]: docs/RUNBOOK.md#withdrawn-content
+[runbook-withdrawn]: docs/operations.md#withdrawn-content
 [decision-log]: docs/decision-log.md
 [domain-model]: docs/domain-model.md

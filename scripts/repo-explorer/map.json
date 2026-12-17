@@ -1042,8 +1042,8 @@
   {
     "path": "DEPLOYER.md",
     "type": "file",
-    "summary": "Step-by-step guide for the deployer who installs the system in the company AWS account.",
-    "details": "Covers what is deployed, pre-deploy checks, the only settings the deployer may change, the deploy through GitLab CI, proof that it works, failure handling and when to stop and report. The deployer edits deployment/production.json and the evaluation files, never code.",
+    "summary": "Start page for the deployer who installs the system in the company AWS account.",
+    "details": "Says what the deployer may change, when to stop and report, and the order of the phase pages in docs/deploy/: prepare, deploy and hand over, with the failure lookup, the company evaluation set and the configuration reference.",
     "key": []
   },
   {
@@ -1145,8 +1145,8 @@
   {
     "path": "bruno/README.md",
     "type": "file",
-    "summary": "Guide to the Bruno collection: how to run its 8 requests against a deployed API.",
-    "details": "Explains running the collection in the Bruno app and on the command line, setting the base URL and the shared secret, and what each request expects.",
+    "summary": "Points to the page that explains how to call the API by hand with the Bruno collection.",
+    "details": "The guide itself is docs/call-the-api-by-hand.md on the docs site.",
     "key": []
   },
   {
@@ -1257,8 +1257,8 @@
   {
     "path": "deployment/README.md",
     "type": "file",
-    "summary": "Guide to the production settings file: optional keys and how the CI check works.",
-    "details": "Complements DEPLOYER.md. It lists each context key, which are required, and how the validate, review and production commands check the file before they call CDK.",
+    "summary": "Says what the production settings file is and what CI reads from it.",
+    "details": "Every key of production.json, with its range and default, is in docs/deploy/configuration-reference.md.",
     "key": []
   },
   {
@@ -1909,8 +1909,8 @@
   {
     "path": "scripts/README-try-it.md",
     "type": "file",
-    "summary": "Plain-words guide to the try-it.sh wizard.",
-    "details": "Lists what to set before starting (AWS sign-in, EXPECTED_ACCOUNT_ID, needed tools), how to run the 8 stages and what each stage shows.",
+    "summary": "Points to the guide to the try-it.sh wizard.",
+    "details": "The guide is the section \"Try it with the wizard\" in docs/deploy-dev-from-a-laptop.md.",
     "key": []
   },
   {
@@ -3033,7 +3033,7 @@
     "path": "frontend/AGENTS.md",
     "type": "file",
     "summary": "Instructions for coding agents working in the frontend.",
-    "details": "Lists the entry points, the shared contract file, the tests that pin the rules and short working rules. Developers and agents read it before changing the chat.",
+    "details": "Lists the entry points, the shared contract file, the tests that pin the rules, short working rules and gotchas, such as why a test stub must send the field error, not message. Developers and agents read it before changing the chat.",
     "key": []
   },
   {
@@ -3047,28 +3047,7 @@
     "path": "frontend/README.md",
     "type": "file",
     "summary": "Overview of the 2 plugins, prerequisites and the check commands.",
-    "details": "Developers read it to set up and run lint, typecheck, test and pack:check. It also explains why an error body uses the field error, not message.",
-    "key": []
-  },
-  {
-    "path": "frontend/docs/",
-    "type": "folder",
-    "summary": "Two design pages for the chat user interface.",
-    "details": "One page describes how the chat looks and behaves. The other explains why the frontend has 2 packages. Developers and deployers read them.",
-    "key": []
-  },
-  {
-    "path": "frontend/docs/backstage-chat-ui-design.md",
-    "type": "file",
-    "summary": "Design page for the chat: layout, every state and keyboard use.",
-    "details": "It describes the built behaviour of the widget and lists what is not built or not checked. The wording of each message and when it shows is on docs/system/chat-messages.md. Designers and developers use it.",
-    "key": []
-  },
-  {
-    "path": "frontend/docs/why-the-frontend-is-shaped-this-way.md",
-    "type": "file",
-    "summary": "Explains why the frontend has 2 packages and a server plugin.",
-    "details": "It covers the shared secret, the user identity, server-to-server calls and how follow-up questions keep a session. Developers read it before changing the layout.",
+    "details": "Developers read it to set up and run lint, typecheck, test and pack:check.",
     "key": []
   },
   {
@@ -4447,6 +4426,20 @@
     "key": []
   },
   {
+    "path": "tests/docs-site-links.test.ts",
+    "type": "file",
+    "summary": "Checks that every docs page is in the menu, on the docs home and linked from another page.",
+    "details": "Reads the mkdocs.yml menu and the links of every page under docs/, so a new page cannot be left unlinked.",
+    "key": []
+  },
+  {
+    "path": "tests/doc-cited-paths.test.ts",
+    "type": "file",
+    "summary": "Checks that the pages that cite files cite only files that exist.",
+    "details": "Reads the backticked repo paths in the architecture reference, the code tour, the system map, the change guide and the requirements evidence, and fails on a path that is gone.",
+    "key": []
+  },
+  {
     "path": "tests/serving-route-contract.test.ts",
     "type": "file",
     "summary": "Checks that the Lambda dispatches on a path the API actually serves and that CORS allows the client's headers.",
@@ -4687,12 +4680,12 @@
   {
     "path": "docs/domain-model.md",
     "type": "file",
-    "summary": "Domain model: who builds each concept of the system and the rules the tests check.",
-    "details": "Walks the chain from question to answer and lists the invariants (rules that must always hold). Developers read it next to the glossary.",
+    "summary": "Domain model: the chain from question to answer, the invariants that tests check, and the code that builds each glossary term.",
+    "details": "The glossary defines each word; this page says where the code builds it. Developers read it next to the glossary.",
     "key": [
       "The chain from question to answer",
-      "Concepts",
-      "Invariants"
+      "Invariants: the rules that tests check",
+      "Where each glossary term is built"
     ]
   },
   {
@@ -4709,23 +4702,16 @@
   {
     "path": "docs/quality-roadmap.md",
     "type": "file",
-    "summary": "Roadmap of ideas that could improve retrieval and answer quality, sorted by effort.",
-    "details": "Lists built measurements, open small levers, medium efforts and options blocked in eu-west-1. The owner and developer read it to pick the next quality work.",
-    "key": [
-      "Open levers",
-      "Medium effort",
-      "Blocked in eu-west-1"
-    ]
+    "summary": "Ideas that could improve retrieval and answer quality, sorted by effort.",
+    "details": "Lists the current design and its measurements, then small and medium ideas and those blocked in eu-west-1. The owner and developer read it to pick the next quality work.",
+    "key": []
   },
   {
     "path": "docs/RUNBOOK.md",
     "type": "file",
-    "summary": "Operations runbook: each alarm, what it means, the first action to take, and how to tear down.",
-    "details": "Also covers the Spend stop and the cost cap. The owner on call reads it.",
-    "key": [
-      "Alarms & audit",
-      "Spend stop"
-    ]
+    "summary": "The alarms page: each alarm, what it means and the first action to take.",
+    "details": "1 table of the 32 alarm ids, then 1 section per alarm, then the sync failure and feedback emails. The procedures that a first action needs are in docs/operations.md. The owner on call reads it.",
+    "key": []
   },
   {
     "path": "docs/adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md",
@@ -5273,19 +5259,15 @@
   {
     "path": "docs/deploy-dev-from-a-laptop.md",
     "type": "file",
-    "summary": "Step-by-step guide to deploy the system to a dev AWS account from a laptop.",
-    "details": "Covers preparing the machine and account, deploying and testing. For dev only; the company account follows the deployer guide. Developers and coding agents read it.",
-    "key": [
-      "Deploy",
-      "First-time setup of a new account",
-      "Part 3: Deploy"
-    ]
+    "summary": "Guide to deploy a change to a dev AWS account from a laptop, test it and roll it back.",
+    "details": "Covers the rules that protect the account, the deploy steps, the quick check, Bruno, a sync and the try-it wizard. The first-time setup of a new account is in docs/new-dev-account.md. For dev only.",
+    "key": []
   },
   {
     "path": "docs/deployer-guide.md",
     "type": "file",
     "summary": "Docs-site copy of DEPLOYER.md, the start page for deploying the company account.",
-    "details": "Contains no text of its own; the site pulls in the root file. The deployer reads it.",
+    "details": "Contains no text of its own; the site pulls in the root file and redefines its links. The deployer reads it.",
     "key": []
   },
   {
@@ -5298,11 +5280,121 @@
   {
     "path": "docs/index.md",
     "type": "file",
-    "summary": "Home page of the documentation site, with a table that sends each reader to the right page.",
-    "details": "Says what the system is and gives each role its reading path. Every new reader starts with the system map, the repo explorer, the code tour and the glossary. The system map holds the status.",
-    "key": [
-      "Reading paths by role"
-    ]
+    "summary": "Home page of the documentation site: the Start here list, the reading path for each role and a table of every page.",
+    "details": "Each table follows a menu section and says which question each page answers. A last table lists the repository pages outside the site.",
+    "key": []
+  },
+  {
+    "path": "docs/system/status-and-risks.md",
+    "type": "file",
+    "summary": "The only page that says what runs where, what is proven live, what is not and which risks are open.",
+    "details": "Other pages describe how the system works and link here for its status. A passed live test or a closed risk changes this page and the decision log.",
+    "key": []
+  },
+  {
+    "path": "docs/system/requirements-evidence.md",
+    "type": "file",
+    "summary": "The code, settings, tests and decisions behind each requirement.",
+    "details": "1 table per theme, keyed by requirement id. Developers and agents read it to find the code and test behind a rule.",
+    "key": []
+  },
+  {
+    "path": "docs/system/requirements.md",
+    "type": "file",
+    "summary": "What the system must do and how well, with the status of each requirement.",
+    "details": "Groups the requirements by theme, lists the gaps first, then what is left out by decision and future work. It names no code. The owner reads it.",
+    "key": []
+  },
+  {
+    "path": "docs/system/why-this-design.md",
+    "type": "file",
+    "summary": "Why the engine is a Bedrock Knowledge Base on S3 Vectors and not another AWS option or a framework.",
+    "details": "Covers the starting requirements, why we left the managed options, why not agents or a framework, what would change the decision and the evidence on answer accuracy. The owner reads it.",
+    "key": []
+  },
+  {
+    "path": "docs/system/cost.md",
+    "type": "file",
+    "summary": "How we limit what the system spends and what a question costs.",
+    "details": "Covers the 3 cost limits, the calls and tokens of a question, a month at the cap, the fixed monthly costs and the prices behind them. The owner reads it.",
+    "key": []
+  },
+  {
+    "path": "docs/when-you-change-something.md",
+    "type": "file",
+    "summary": "Where each kind of change goes in the code, and how to keep the docs in step with it.",
+    "details": "Lists the extension points and the file and test for each common change, then which pages to update for each kind of change, the check that catches a missed page, the home page of each repeated fact and where a new page goes.",
+    "key": []
+  },
+  {
+    "path": "docs/operations.md",
+    "type": "file",
+    "summary": "The procedures we run on the deployed system.",
+    "details": "Covers diagnosing a user report, the Spend stop, stopping the sync, the daily cap, withdrawn content, resetting a scope, a sync by hand, rotating the shared secret, deploys, rollback, recovery, the weekly report and teardown.",
+    "key": []
+  },
+  {
+    "path": "docs/new-dev-account.md",
+    "type": "file",
+    "summary": "Guide to prepare a new dev AWS account and deploy the system to it the first time.",
+    "details": "15 steps in 4 parts: the machine, the account, the deploy and the proof, with the first-deploy trouble table, the cost and the teardown. For dev only.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/configuration-reference.md",
+    "type": "file",
+    "summary": "Every setting a deploy reads: production.json keys, context keys, environment variables and secrets.",
+    "details": "Says what each key does, its range and its default, with the import rate and concurrency rules and the sizing of long project and space lists.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/company-evaluation-set.md",
+    "type": "file",
+    "summary": "How the deployer builds and runs the Evaluation set for the company pages.",
+    "details": "Covers drafting the cases, the Owner's approval, scoring a first run, calibrating the grounding threshold and the full run with the AgentCore judges.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/when-a-step-fails.md",
+    "type": "file",
+    "summary": "The lookup for a deploy step that does not give its expected result.",
+    "details": "Covers a failed first deploy and how to clear it, failures during and after a deploy, and when to stop, roll back or tear down.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/hand-over.md",
+    "type": "file",
+    "summary": "Phase 3 of a company deploy: the steps from 2 created stacks to a service the Owner can open.",
+    "details": "Covers the alert email, the tokens, the cost tag, the Owner role, the first sync, the schedules, the first question, the alarms, the thumbs-down email and the report to the Owner.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/deploy.md",
+    "type": "file",
+    "summary": "Phase 2 of a company deploy: the GitLab project setup and the deploy until both stacks exist.",
+    "details": "Covers the runner, the project settings, the CI variables, the AWS identity and its rights, the deploy steps and a later deploy to stacks that exist.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/prepare.md",
+    "type": "file",
+    "summary": "Phase 1 of a company deploy: from the Owner's answers to a valid deployment file.",
+    "details": "Covers what we deploy, the questions for the Owner, the account checks, the sources and tokens, and filling and checking deployment/production.json. Nothing here changes the AWS account.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/",
+    "type": "folder",
+    "summary": "The phase pages of a deploy to the company account.",
+    "details": "Prepare, deploy and hand over, in that order, plus the failure lookup, the company evaluation set and the configuration reference. DEPLOYER.md is the start page.",
+    "key": []
+  },
+  {
+    "path": "docs/call-the-api-by-hand.md",
+    "type": "file",
+    "summary": "How to send questions and feedback to the API without the chat, and how to read the replies.",
+    "details": "Uses the Bruno collection in bruno/ and curl. We use it to check a deploy and to look at the raw response.",
+    "key": []
   },
   {
     "path": "docs/javascripts/mermaid-init.js",
@@ -5319,17 +5411,6 @@
     "key": []
   },
   {
-    "path": "docs/checks-before-access.md",
-    "type": "file",
-    "summary": "Checks before access opens to users, the risks to manage, stop conditions and rollback.",
-    "details": "Sits around the deployer steps and also covers what a production setting protects and teardown. The deployer and owner read it.",
-    "key": [
-      "Checks before access opens",
-      "Stop conditions and rollback",
-      "Teardown"
-    ]
-  },
-  {
     "path": "docs/owner-checklist.md",
     "type": "file",
     "summary": "List of open decisions and actions that only the owner can take, grouped by topic.",
@@ -5343,12 +5424,9 @@
   {
     "path": "docs/release-checks.md",
     "type": "file",
-    "summary": "Checks to run on each deploy after the deployer checks, first in dev and then in production.",
-    "details": "Each check says what to run, what to expect and what to do on failure. The deployer reads it.",
-    "key": [
-      "Checks",
-      "Order"
-    ]
+    "summary": "Checks to run on each deploy, first in dev and then in production, and the points to prove before Users get access.",
+    "details": "Each check says what to run, what to expect and what to do on failure. The deployer and the owner read it.",
+    "key": []
   },
   {
     "path": "docs/stylesheets/extra.css",
@@ -5421,37 +5499,22 @@
     "key": []
   },
   {
-    "path": "docs/system/alternatives-and-cost.md",
-    "type": "file",
-    "summary": "Explains why the engine is a Bedrock Knowledge Base on S3 Vectors, how it compares with other AWS options, and what it costs.",
-    "details": "The owner reads it to judge the engine choice, the cost model, 3 cost limits and sync resilience.",
-    "key": [
-      "The decision",
-      "The cost model",
-      "3 cost limits"
-    ]
-  },
-  {
     "path": "docs/system/architecture.md",
     "type": "file",
-    "summary": "Developer guide to how the system is built and why, section by section.",
-    "details": "Covers the style, each module, the RAG (retrieval-augmented generation) pipeline stage by stage and what runs where. Read the code tour first.",
+    "summary": "Developer reference for how the system is built and why: the shape of the code, the RAG pipeline, the question and the sync at run time.",
+    "details": "It is the only full description of the sync design, the state file of a scope and the API protection modes, and it ends with the extension points. Read the code tour first.",
     "key": [
-      "Module-by-module",
-      "The RAG pipeline",
-      "Runtime topology"
+      "The shape of the code",
+      "The RAG pipeline, stage by stage",
+      "The ingestion path, end to end"
     ]
   },
   {
     "path": "docs/system/code-tour.md",
     "type": "file",
     "summary": "Follows 1 question from the browser to the audit record, naming the file and symbol at each step.",
-    "details": "A worked example follows the sample checkout-api page through the sync and the question about /api/payments through the answer path, with an illustrative answer and Refusal. It also lists the 3 extension points and where to change what.",
-    "key": [
-      "The path, layer by layer",
-      "3 extension points",
-      "Where to change what"
-    ]
+    "details": "A worked example follows the sample checkout-api page through the sync and the question about /api/payments through the answer path. Where each kind of change goes is in docs/when-you-change-something.md.",
+    "key": []
   },
   {
     "path": "docs/system/data-flow-inventory.md",
@@ -5467,12 +5530,12 @@
   {
     "path": "docs/system/dependencies.md",
     "type": "file",
-    "summary": "Lists the 2 implementation languages, the install roots and every package, with the rule for a new dependency.",
-    "details": "Developers read it before adding a library.",
+    "summary": "Explains the languages, the direct dependencies and why each is used, and the risks of each.",
+    "details": "TypeScript for everything we run, Python only for the docs builder. Developers read it before adding a library.",
     "key": [
-      "2 languages",
-      "Toolchain",
-      "Frontend workspace"
+      "The languages",
+      "Backend and infrastructure packages",
+      "Risks"
     ]
   },
   {
@@ -5498,17 +5561,6 @@
     ]
   },
   {
-    "path": "docs/system/functional-requirements.md",
-    "type": "file",
-    "summary": "Lists what the system must do by capability, each with an ID, a status and the evidence.",
-    "details": "Groups: ingestion, indexing, retrieval, answering, evaluation. The owner, developer and deployer read it to see what is built, proven and open.",
-    "key": [
-      "Ingestion and source sync",
-      "Answering and the API contract",
-      "Evaluation and feedback"
-    ]
-  },
-  {
     "path": "docs/system/journey-content-owner.md",
     "type": "file",
     "summary": "Journey 2: how a content owner publishes, changes or removes a page and when it reaches answers.",
@@ -5530,37 +5582,22 @@
     ]
   },
   {
-    "path": "docs/system/non-functional-requirements.md",
-    "type": "file",
-    "summary": "Lists how well the system must behave: quality, speed, freshness, scale, cost, reliability, security and operations.",
-    "details": "Each target shows whether the system meets it or whether no target exists. The owner and deployer read it.",
-    "key": [
-      "Retrieval and answer quality",
-      "Latency",
-      "Cost"
-    ]
-  },
-  {
     "path": "docs/system/services.md",
     "type": "file",
-    "summary": "Lists every cloud service, model and outside service the system uses and the file that declares each resource.",
-    "details": "A developer reads it to find where a resource is built.",
+    "summary": "Catalogue of every AWS service, model and outside service the system uses, with the file that declares each resource.",
+    "details": "A developer reads it to find where a resource is built, and an owner on call reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
     "key": [
-      "Stacks",
       "AWS services",
-      "Models"
+      "Models",
+      "Outside services"
     ]
   },
   {
     "path": "docs/system/system-map.md",
     "type": "file",
-    "summary": "Short orientation for newcomers: the access warning, the 2 parts and the 3 paths first, then status, stacks, design choices and risks.",
-    "details": "Each part links to the page that explains it in full. Developers, the deployer and reviewers start here.",
-    "key": [
-      "Read this first: access and status",
-      "Status and where it runs",
-      "The 3 paths"
-    ]
+    "summary": "Short orientation for newcomers: who can call the API, the 2 parts, the 3 paths and the stacks.",
+    "details": "The first of the 4 Start here pages. Each part links to the page that explains it in full. Status is on docs/system/status-and-risks.md.",
+    "key": []
   },
   {
     "path": "docs/writing-style.md",
@@ -6808,6 +6845,17 @@
       "Replies",
       "Warnings and the age line",
       "Errors"
+    ]
+  },
+  {
+    "path": "docs/system/chat-widget.md",
+    "type": "file",
+    "summary": "How the Backstage chat widget is built: the 2 plugins, what the backend plugin does, the layout and the keyboard use.",
+    "details": "It explains why the backend plugin exists in each API protection mode, the theme bridge, how the chat behaves before, during and after a question, and what is not checked in a host. The wording of each message is on chat-messages.md. Developers read it before changing the frontend.",
+    "key": [
+      "Why the backend plugin exists",
+      "Layout",
+      "Keyboard and screen reader"
     ]
   },
   {

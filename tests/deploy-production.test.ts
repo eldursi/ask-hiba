@@ -175,7 +175,7 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
   it('refuses a CLASSIC index and names the in-place fix', () => {
     const verdict = indexModeVerdict('CLASSIC', true);
     expect(verdict.level).toBe('fail');
-    expect(verdict.message).toMatch(/CLASSIC.*UpdateIndexMode.*DEPLOYER\.md/);
+    expect(verdict.message).toMatch(/CLASSIC.*UpdateIndexMode.*when-a-step-fails\.md/);
   });
 
   it('refuses when the stack exists but the mode cannot be read', () => {

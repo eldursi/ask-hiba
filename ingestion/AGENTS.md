@@ -2,10 +2,10 @@
 
 Rules: see the root AGENTS.md. The state design is ADR-0026. A **scope** is 1 GitLab project or 1 Confluence space.
 The **state file** is the 1 JSON object per scope in S3 that holds everything the sync remembers about that scope.
-The [README](README.md) in this folder holds the run steps, the front-matter contract, the environment variables and the open live checks.
+The [README](README.md) in this folder is a short pointer for people. The front-matter contract, the Lambda environment and the allowlist files are below.
 
 ## Layout
-The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS SDK or the environment.
+The folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS SDK or the environment.
 - `core/` - the sync rules. No AWS SDK, no environment, no HTTP.
   - `plan.ts` - the pure planner: removals, refs to fetch, held-back skips, due retries, and the write order of 1 document.
   - `scope-file.ts` - the open state file of 1 scope: the owner mark, the state file reads and writes, recovery, and the start of a call (list and plan).
@@ -51,7 +51,7 @@ started by the index request on SQS (ADR-0022).
    a record goes only on an explicit removal. A removal happens even when the rest of the scope is incomplete.
 4. **Reading and holding back.** A body has no size cap. A body that is not UTF-8, or a metadata file that is malformed or over the budget,
    is held back. A document that fails to read in 3 runs is held back as `unread-3-runs` and is read again on every import.
-   A held-back new version, for any reason, marks the stored old version `deprecated: true` (FR-ING-12).
+   A held-back new version, for any reason, marks the stored old version `deprecated: true`.
    GitLab metadata requires the file's last commit date; an unavailable date leaves the file unread.
    Confluence metadata keeps the complete listing's deprecated flag from the page token.
    `read` never invents a version identity: it uses the blob id, `commit:<head sha>` or the Confluence token.
@@ -102,11 +102,46 @@ A third source needs all of these, in 1 change:
   `RAG_LIVE_GITLAB_URL`, `RAG_LIVE_GITLAB_TOKEN`, `RAG_LIVE_GITLAB_PROJECT`, `RAG_LIVE_CONFLUENCE_URL`, `RAG_LIVE_CONFLUENCE_EMAIL`,
   `RAG_LIVE_CONFLUENCE_TOKEN` and `RAG_LIVE_CONFLUENCE_SPACE`. Each file header gives its command.
 
+## Front-matter contract
+A GitLab page can carry a constrained subset of YAML front matter, not general YAML:
+
+```
+---
+title: Deploy Runbook
+identifiers: service-repo:payments-api, route:/checkout
+---
+# body...
+```
+
+`identifiers` is a comma list of `kind:value`. The kind must be one of `jira-key`, `feature-flag`, `route` and `service-repo`
+(`IDENTIFIER_KINDS` in `core/gitlab-content.ts`, `identifierKinds` in `../contracts/document-metadata.contract.json`). An unknown kind is dropped.
+
+## Lambda environment
+The importers read these variables. A missing required variable fails at cold start. The names are in `../contracts/ingestion-env.ts`.
+
+| Setting | Used by | Default | Meaning |
+|---|---|---|---|
+| `SOURCE_NAME` | Both | Required | The source this Lambda imports. The importer refuses an event whose `source` differs. |
+| `S3_BUCKET` | Both | Required | The Corpus bucket. |
+| `SYSTEM_STATE_TABLE_NAME` | Both | Required | The SystemStateTable, which holds the source lock. |
+| `REQUESTS_PER_MINUTE` | Both | Required | The request rate to the source. Each worker paces its requests at `REQUESTS_PER_MINUTE` / `CONCURRENCY`. |
+| `CONCURRENCY` | Both | `1` | The import concurrency setting of the source. |
+| `AWS_REGION` | Both | Set by Lambda | The Region of the AWS clients. Lambda sets it; the stack runs in eu-west-1 (root AGENTS.md rule 1). |
+| `GITLAB_TOKEN_SECRET_ARN` | GitLab | Required | The Secrets Manager secret that holds the GitLab token. |
+| `GITLAB_BASE_URL` | GitLab | Required | The GitLab base URL, HTTPS only. |
+| `CONFLUENCE_BASE_URL` | Confluence | Required | The Confluence base URL, HTTPS only. |
+| `CONFLUENCE_SECRET_ARN` | Confluence | Required | The Secrets Manager secret that holds the Confluence credentials. |
+
+The allowlists are files, not env vars, because Lambda env vars are capped at 4 KB in total. GitLab reads
+`allowed-projects.json` and Confluence reads `allowed-spaces.json`. Each is a JSON array of strings in the package
+root, written at synth time from the CDK context `gitlabProjects` and `confluenceSpaces`. A missing, empty or
+malformed file raises at cold start: the import is closed by default. The reader is `loadAllowlist` in
+`aws/allowlist.ts` (ADR-0010).
+
 ## Gotchas
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format
   version number: a strict parser rejects any other shape. To reset 1 scope, follow the "Reset 1 scope" procedure in `../docs/RUNBOOK.md` (under "Sync failure emails").
-- The project and space lists are bundled JSON files, not env vars: Lambda env vars hold 4 KB in total (D-121).
-  A list change needs a redeploy.
+- A change to the project or space list needs a redeploy (the allowlist files above are bundled into the package).
 - `RAG_INGEST_SCOPE_DONE` has `source`, `projectOrSpace`, the result fields (`status`, plus `partial`, `retryAfterSeconds` or `error`),
   `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.
 - Error names reach Step Functions as thrown errors (`LockLost`, `ScopeOwned`, `CorpusWriteRefused`, `StateCorruptError`,

@@ -66,29 +66,44 @@ nav:
       - Ask a question: system/journey-employee.md
       - Chat messages and when they show: system/chat-messages.md
       - Publish, change or remove a page: system/journey-content-owner.md
+      - Call the API by hand: call-the-api-by-hand.md
   - How it works:
       - Architecture reference: system/architecture.md
+      - Chat widget: system/chat-widget.md
       - Diagrams: system/diagrams.md
       - Domain model: domain-model.md
       - AWS services used: system/services.md
       - Languages and dependencies: system/dependencies.md
   - Deploy:
       - Deployer guide: deployer-guide.md
+      - 1. Prepare: deploy/prepare.md
+      - 2. Deploy: deploy/deploy.md
+      - 3. Hand over: deploy/hand-over.md
+      - When a deploy step fails: deploy/when-a-step-fails.md
+      - Company evaluation set: deploy/company-evaluation-set.md
+      - Configuration reference: deploy/configuration-reference.md
       - Sources and tokens: sources-and-tokens.md
-      - Checks before access opens: checks-before-access.md
       - Release checks: release-checks.md
       - GitLab CI pipeline: ci-pipeline.md
-      - Dev account from a laptop: deploy-dev-from-a-laptop.md
+  - Develop:
+      - Update the dev account: deploy-dev-from-a-laptop.md
+      - Set up a new dev account: new-dev-account.md
+      - When you change something: when-you-change-something.md
+      - Rules for developers and agents: agent-rules.md
+      - Writing style: writing-style.md
+      - Ideas for answer quality: quality-roadmap.md
   - Operate:
-      - Runbook: RUNBOOK.md
+      - Alarms (runbook): RUNBOOK.md
+      - Operations procedures: operations.md
       - Failure modes: system/failure-modes.md
       - Personal data and retention: system/data-flow-inventory.md
   - Decide:
-      - Functional requirements: system/functional-requirements.md
-      - Non-functional requirements: system/non-functional-requirements.md
+      - Requirements: system/requirements.md
+      - Requirements evidence: system/requirements-evidence.md
+      - Status and risks: system/status-and-risks.md
       - Owner checklist: owner-checklist.md
-      - Alternatives and cost: system/alternatives-and-cost.md
-      - Open ideas for answer quality: quality-roadmap.md
+      - Why this design: system/why-this-design.md
+      - Cost: system/cost.md
       - Decision log: decision-log.md
       - ADRs:
           - ADR index: adr/index.md
@@ -108,9 +123,6 @@ nav:
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
           - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
           - 0028 Every Knowledge Base is native CloudFormation: adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md
-  - Contribute:
-      - Rules for developers and agents: agent-rules.md
-      - Writing style: writing-style.md
 
 validation:
   nav:

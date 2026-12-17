@@ -1,0 +1,134 @@
+# When a deploy step fails
+
+This page is the lookup for a deploy step that does not give its expected result. Find the symptom, apply the fix it names, and go back to the step you came from. When the fix is not a value in `deployment/production.json`, a token or an AWS action this page names, stop and report, as the [deployer guide](../deployer-guide.md) says.
+
+The alarm names on this page are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it.
+
+## A first deploy fails
+
+When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. This section finds the cause and clears the way for a second deploy.
+
+If both stacks show `CREATE_COMPLETE` and the job still failed, the check after the deploy failed: it reads the grounding guardrail back from Bedrock. Do not delete anything. Stop and report with the job log.
+
+Otherwise:
+
+1. Read the cause. It is the oldest `CREATE_FAILED` event. The command lists events newest first, so `[-1]` picks the oldest:
+
+   ```bash
+   aws cloudformation describe-stack-events --stack-name <failed stack> --region eu-west-1 \
+     --query "StackEvents[?ResourceStatus=='CREATE_FAILED'] | [-1].[LogicalResourceId,ResourceStatusReason]" --output text
+   ```
+
+   If it prints `None`, no resource failed. Read the reason on the stack itself:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name <failed stack> --region eu-west-1 \
+     --query "Stacks[0].[StackStatus,StackStatusReason]" --output text
+   ```
+
+2. List the resources that stayed after the rollback:
+
+   ```bash
+   aws cloudformation describe-stack-events --stack-name <failed stack> --region eu-west-1 \
+     --query "StackEvents[?ResourceStatus=='DELETE_SKIPPED'].[LogicalResourceId,PhysicalResourceId]" --output text
+   ```
+
+3. Stop and report with all outputs. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot delete it. Do not touch a stack that shows `CREATE_COMPLETE`.
+4. The person with AWS admin rights clears the failed stack, as "Clear a failed stack" below describes.
+5. If the tables below name the cause, fix `deployment/production.json` as they say, then start again at the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy). If the file does not change, start again at the step "Run `deployment:review`".
+6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [3. Hand over](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
+
+### Clear a failed stack
+
+This procedure is for the person with AWS admin rights. These resources stay after a rollback in production, because the production stacks set `RemovalPolicy.RETAIN` on them:
+
+| Stack | Resources kept in production |
+|---|---|
+| `RagIngestionStack` | `CorpusBucket`, SystemStateTable (logical id `FreshnessTable`), the S3 Vectors `VectorBucket` and `VectorIndex`, the Knowledge Base role, the Knowledge Base `rag-s3v-kb` and its data sources, `GitlabToken`, `ConfluenceToken` |
+| `RagRetrievalStack` | `FeedbackTable`, `ConversationTable` (it holds question text), the log group `/rag/audit-retrieval` |
+
+The names `rag-s3v-kb` and `/rag/audit-retrieval` are fixed, and so are the names of the data sources (`rag-s3v-kb-s3-<prefix>-sem`). A second deploy fails while they exist. All other names are generated, so a second deploy creates new ones beside the old ones.
+
+Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision. Confirm the backup and recovery plan before you delete any retained resource. Then:
+
+1. Turn off termination protection on the failed stack, then delete it:
+
+   ```bash
+   aws cloudformation update-termination-protection --no-enable-termination-protection --stack-name <failed stack> --region eu-west-1
+   aws cloudformation delete-stack --stack-name <failed stack> --region eu-west-1
+   ```
+
+2. Delete the kept resources with a fixed name, only after the checks and the Owner's decision above.
+3. The Deployer starts again at the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy).
+
+## During a deploy
+
+These symptoms appear in the review job, the deploy job or CloudFormation.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `Limit exceeded` on the anomaly monitor | A Cost Anomaly monitor for AWS services exists already | Set `anomalyMonitorArn` as the Cost Anomaly monitor check in [1. Prepare](prepare.md#check-the-aws-account) says, then clear the failed stack as "A first deploy fails" above describes |
+| The deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account limit is under 20 + both importer `concurrency` values + 100 | Request the quota increase, as the Lambda concurrency check in [1. Prepare](prepare.md#check-the-aws-account) says, then deploy again |
+| `AWS account mismatch: expected …, got …` | The CI identity is in the wrong account | Fix the CI identity, as "The AWS identity" in [2. Deploy](deploy.md#the-aws-identity) says |
+| `review artifact was created for a different git revision`, or `<path>/deployment-review.json is not a valid review artifact` | The review is for another revision (first message), or the file is missing or damaged, for example because the GitLab artifact expired after 1 day (second message) | Run `deployment:review` again |
+| `the synthesized templates differ from the reviewed templates` | The templates changed after the review | Run the review job again and approve the new diff |
+| The TLS policy update is refused, or `apiStatus` stays `UPDATING` after 30 minutes (`aws apigateway get-rest-api`) | API Gateway is still applying the change, or it refused the policy | Wait 30 minutes and read again. If it stays, stop and report the full output and the CloudFormation event. Do not delete the API. |
+| `deployment:review` fails with `vector index mode is ... not ENHANCED` | The vector index is not in mode `ENHANCED`, so every hybrid search would fail | Stop and report. The Owner changes the index mode; the S3 Vectors `UpdateIndexMode` API changes it in place, and no re-ingest is needed. Then run `deployment:review` again. |
+| A deploy to existing stacks fails with `Cannot update export RagIngestionStack:ExportsOutputRef... as it is in use by RagRetrievalStack`, and `RagIngestionStack` shows `UPDATE_ROLLBACK_COMPLETE` | The change replaces a `RagIngestionStack` resource that `RagRetrievalStack` reads, for example SystemStateTable (logical id `FreshnessTable`) after a key change. CloudFormation refuses to change a used export and rolls back. A first deploy cannot show this. | Stop and report. Do not delete a stack, because that loses the API URL, and a replaced SystemStateTable loses the Spend stop. The fix is a code change: a 2-step deploy that keeps the old export for 1 deploy. |
+
+## After the deploy
+
+These symptoms appear in the hand-over checks, in the first sync or in an alarm.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| The importer log of `gitlab` shows `RAG_INGEST_PROJECT_STALE`, and the email "RAG sync: import failed" names `ListingUnavailable` | The GitLab token is missing, wrong, or lacks `read_api`. A 401 does not fail `ImportBatch`. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
+| The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) |
+| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then deploy again |
+| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
+| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the project owner to push a first commit, or remove the project from `gitlabProjects` and deploy again |
+| `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
+| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended | That source has no verified last complete sync. The run skipped it (`"acquired":false`), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
+| `ImportBatch` times out for the same project or space on every run | 1 operation ran past the importer's time margin | See "An import times out on the same project every run" below |
+| 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
+| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |
+| `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
+| No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | See "No feedback email arrives" below |
+
+### An import times out on the same project every run
+
+A large project or space does not time out in the usual case. The importer stops at its time margin, returns `more`, and the next call continues. A hard timeout (`Task timed out after 900.00 seconds`, with `GitLabImportDurationAlarm` fired first) means that 1 operation ran past that margin. The call then ends without a `RAG_INGEST_SCOPE_DONE` line. The catch marks the child `unsafe`, the run waits 960 s, releases the source and sends the email "RAG sync: import failed".
+
+You need to do nothing for a single timeout. The importer saves its progress after each batch in the state file of that project or space (`ingestion-state/<source>/<URL-encoded project or space>.json`), and the next run continues from there. If the same project or space times out 3 runs in a row, stop and report. Include the Lambda `REPORT` lines, which show the duration, and the Step Functions execution history, which shows which call timed out.
+
+### No feedback email arrives
+
+Check each link of the email path in order.
+
+1. Check that the subscription of `OpsAlerts` is confirmed, with the command in [3. Hand over](hand-over.md#confirm-the-alert-email).
+2. Check that the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first:
+
+   ```bash
+   PIPE=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+     --query "StackResourceSummaries[?ResourceType=='AWS::Pipes::Pipe'].PhysicalResourceId" --output text)
+   aws pipes describe-pipe --region eu-west-1 --name "$PIPE" --query CurrentState
+   ```
+
+3. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`.
+4. If both are clear and the subscription is confirmed, stop and report.
+
+## Stop, roll back or tear down
+
+Stop and investigate when any of these differ from the reviewed values: the account and Region, the list of stacks, the model ARN, the origin, the source scope and the diff. Do not continue.
+
+To stop answering, use the Spend stop. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
+
+Do not destroy production resources to recreate them. `RETAIN` is not a backup, so test a re-index or a manual restore before you depend on it. To delete production on purpose, first turn off termination protection. Then empty the S3 Vectors index, which deletes only when empty, and the `RETAIN` buckets by hand. [Tear down](../operations.md#tear-down) has the commands.
+
+## Related pages
+
+- [Operations procedures](../operations.md): the procedures on the deployed system.
+- [Alarms](../RUNBOOK.md): the entry page of Operate.
+- [Deployer guide](../deployer-guide.md): the entry page of Deploy.
+
+All pages: [docs home](../index.md).

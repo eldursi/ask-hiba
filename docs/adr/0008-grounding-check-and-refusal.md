@@ -111,7 +111,7 @@ The index status read never stops an answer. [ADR-0027](0027-a-stale-or-unreadab
 | Trace event of a blocked question | `guardrail-intervened/input` |
 | Version fingerprint test | `tests/architecture/guardrail-version.architecture.test.ts`; imports `IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` from `src/implementations/bedrock/converse-generation.ts` (D-195) |
 | Release rule, 1 release, the MVP | [D-213](../decision-log.md#d-213) |
-| Calibration needs the real-corpus Evaluation set and pass marks | D-213; the Deployer runs the Evaluation in [deployer guide](../deployer-guide.md) section 5, check 8, and the Owner picks the value (step 6) |
+| Calibration needs the real-corpus Evaluation set and pass marks | D-213; the Deployer runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md), and the Owner picks the value (step 6 of that page) |
 | Evaluation rules | `eval/AGENTS.md` |
 | Retrieval score rejection | D-24 |
 | Denied topics trial | [D-155](../decision-log.md#d-155) |

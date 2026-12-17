@@ -1,7 +1,7 @@
 // Shared alarm helpers. Every alarm notifies the ops-alerts SNS topic, which is separate from the
 // Budgets topic so their subscriptions can differ. AWS delivers nothing to an email subscription
 // until the recipient confirms it, so a green deploy does not prove an alarm reaches anyone; the
-// alert delivery check in docs/checks-before-access.md proves it.
+// alert delivery check in docs/release-checks.md ("Before access opens") proves it.
 import { Duration } from 'aws-cdk-lib';
 import { Alarm, ComparisonOperator, TreatMissingData, type IMetric } from 'aws-cdk-lib/aws-cloudwatch';
 import { SnsAction } from 'aws-cdk-lib/aws-cloudwatch-actions';

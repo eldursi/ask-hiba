@@ -34,8 +34,8 @@ Rules: see the root AGENTS.md.
   - `deploy-dev.sh` - dev pre-deploy checks, diff and deploy (the only laptop deploy path).
   - `deploy-production.ts` - `validate`, `review`, `deploy` (deploy runs in GitLab CI only).
   - `grounding-guardrail-check.ts` - the read-back of the published grounding guardrail that `deploy-production.ts` runs.
-  - `quick-check.mjs` - the quick check of a deployed API: 4 cases, 7 checks (`pnpm run quick-check`).
-  - `try-it.sh` - 8-stage manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`README-try-it.md`).
+  - `quick-check.mjs` - the quick check of a deployed API (`pnpm run quick-check`).
+  - `try-it.sh` - the manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`../docs/deploy-dev-from-a-laptop.md`, "Try it with the wizard").
   - `lint-mermaid.mjs` - Mermaid lint in `pnpm run check`. `vendor-fonts.mjs` - downloads the docs fonts.
   - `block-non-dev-deploy.sh` - Claude Code hook that blocks deploy commands other than `deploy-dev.sh`.
 - `../deployment/production.json` - the reviewed production context. It holds no secrets.
@@ -43,8 +43,8 @@ Rules: see the root AGENTS.md.
 ## Entry points
 - Synth: `pnpm run synth` (repo root) runs `app.ts`. Tests call `buildApp(context)`.
 - Dev deploy (repo root): `./scripts/deploy-dev.sh` (preview), `--checks`, `--deploy`.
-- Production: `pnpm run deploy:validate`, `deploy:review`, `deploy:production` (see `../DEPLOYER.md` and
-  `../deployment/README.md`). The GitLab CI jobs and their checks: `../docs/ci-pipeline.md`. The pipeline file `.gitlab-ci.yml` exists but has not run, because the remote of this repository is GitHub.
+- Production: `pnpm run deploy:validate`, `deploy:review`, `deploy:production` (see `../docs/deployer-guide.md` and
+  `../deployment/README.md`). The GitLab CI jobs and their checks: `../docs/ci-pipeline.md`. The remote of this repository is GitHub, so `.gitlab-ci.yml` runs only in the company GitLab copy.
 
 ## Links between stacks
 - Ingestion to retrieval: `RetrievalStackProps` takes SystemStateTable (CDK id `FreshnessTable`, ADR-0024) and the sources, the ops topic,
@@ -62,7 +62,7 @@ Rules: see the root AGENTS.md.
   `../contracts/query-settings.test.ts`; (2) use the value: `settings.<key>` in `../src/compose.ts`, or in the construct
   for a synth-only setting. A stack-made value (a resource name or ARN) is a row without a context key, passed in the
   `toQueryLambdaEnv` call. A production setting also needs a row in the key table of `deployment-config.ts` (its
-  `parse` reuses the row: `setting('<key>', <JSON type>)`) and a row in `../deployment/README.md`.
+  `parse` reuses the row: `setting('<key>', <JSON type>)`) and a row in `../docs/deploy/configuration-reference.md`.
 - ImportSource to importer: 1 Map item per project or space, payload `{source, projectOrSpace, owner}`; the importer returns
   `{status: more | retry | complete | failed, ...}` (`../contracts/sync-protocol.contract.json`, `worker`;
   `../ingestion/core/scope-worker.ts`). The `AcquireImport` state calls the acceptance Lambda to own the source;
@@ -93,20 +93,20 @@ Rules: see the root AGENTS.md.
   The Lambdas read them as `IMPORT_OWNERSHIP_SECONDS` and `INDEX_OWNERSHIP_SECONDS`.
 - Every sync timeout, retrier, ownership number, the schedule hours and the freshness window live in `SYNC_TIMING` and its
   neighbours in `constructs/sync-timing.ts`. `constructs/sync-steps.ts` holds the shared parts (`notify`, the index
-  request contract, the import owner). `constructs/import-batch-steps.ts` is the child (the 5 project-or-space states).
-  `constructs/import-machine.ts` (`ImportSource`, 15 states) is the import machine, with 1 EventBridge Scheduler
+  request contract, the import owner). `constructs/import-batch-steps.ts` is the child (the project-or-space states).
+  `constructs/import-machine.ts` (`ImportSource`) is the import machine, with 1 EventBridge Scheduler
   schedule per source (off until context `syncSchedulesEnabled` is `true`). `constructs/cleanup-lambda.ts`
-  (`CleanupLambda`) is the cleanup Lambda; the loop is in `import-machine.ts`. `constructs/index-machine.ts` (`IndexSource`, 10 states) is the index
+  (`CleanupLambda`) is the cleanup Lambda; the loop is in `import-machine.ts`. `constructs/index-machine.ts` (`IndexSource`) is the index
   machine, with its SQS request queue, DLQ, consumer (`../ingestion/handlers/index-consumer.ts`), 2 Lambdas
   (`../ingestion/handlers/accept-index-request.ts`, `../ingestion/handlers/finalise-index.ts`) and the freshness alarms (ADR-0022). The CDK
   construct ids are `ImportSource` and `IndexSource`; the importers are `GitLabImport` and `ConfluenceImport` (D-266). Pinned by
   `../tests/architecture/sync-machines.architecture.test.ts` and `constructs/index-machine.test.ts`.
   Per-source rate and concurrency: `sourceImportSettings` in `sync-timing.ts` (context `sourceImport`).
 - Each importer's reserved concurrency is its `concurrency` setting (default 1), a cost cap only. The account needs a Lambda concurrency limit of at
-  least 122 at the default `concurrency`; the minimum grows with it (`../DEPLOYER.md`, section 2, check 8).
-- Alarms are defined in 9 files in `constructs/`: `observability-construct.ts`, `feedback-notify-construct.ts`,
+  least the value that `../docs/deploy/prepare.md` states at the default `concurrency`; the minimum grows with it.
+- Alarms are defined in these files in `constructs/`: `observability-construct.ts`, `feedback-notify-construct.ts`,
   `query-api-construct.ts`, `cost-control-construct.ts`, `importer-lambda.ts`, `import-machine.ts`,
-  `index-machine.ts`, `ops-alarm.ts` (`executionAlarms`, 2 per sync machine), `s3-vectors-kb-construct.ts`.
+  `index-machine.ts`, `ops-alarm.ts` (`executionAlarms`, for each sync machine), `s3-vectors-kb-construct.ts`.
   Full table: `../docs/RUNBOOK.md`, the alarm table. A new or renamed alarm updates
   `../tests/architecture/alarm-names.architecture.test.ts` and its `../docs/RUNBOOK.md` row (D-114, D-115).
 - `model-region-check.ts` runs in `../scripts/deploy-dev.sh --checks` and `pnpm run deploy:review`.
@@ -115,33 +115,33 @@ Rules: see the root AGENTS.md.
   and the first-event alarm. Every alarm id needs a row in `../docs/RUNBOOK.md` (`../tests/architecture/alarm-names.architecture.test.ts`).
 - First-event alarms: `CapReachedAlarm` and `PermanentFailuresAlarm`
   (`constructs/observability-construct.ts`) and `BudgetWatcherUnrecognisedAlarm` (`constructs/cost-control-construct.ts`).
-  `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` are threshold alarms (`Duration` Maximum at 840 s, `IMPORT_DURATION_ALARM`): above the
-  worker stop point (900 s minus `TIME_MARGIN_MS` 120 s, in `../contracts/runtime-constants.ts`) and below the 900 s timeout (D-266).
+  `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` are threshold alarms (`IMPORT_DURATION_ALARM` in `constructs/sync-timing.ts`): above the
+  worker stop point (the importer timeout minus `TIME_MARGIN_MS`, in `../contracts/runtime-constants.ts`) and below the importer timeout (D-266).
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
   GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
   Pinned by `constructs/importer-lambda.test.ts` (importers) and `constructs/cleanup-lambda.test.ts` (cleanup); the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.
-- `importerFunction` (`constructs/importer-lambda.ts`) owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
-  The Task timeout is 960 s, above it, and the drain wait is 960 s.
-- All 7 ingestion Lambdas in a 2-source setup (2 importers, 2 cleanup, acceptance, finalisation, consumer) come from `ingestionFunction` (`constructs/ingestion-function.ts`, ADR-0025): Node.js 24, entry =
+- `importerFunction` (`constructs/importer-lambda.ts`) owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
+  The Task timeout and the drain wait in `SYNC_TIMING` are above it.
+- Every ingestion Lambda (the importers, the cleanup Lambdas, acceptance, finalisation and the consumer) comes from `ingestionFunction` (`constructs/ingestion-function.ts`, ADR-0025): Node.js 24, entry =
   a file in `../ingestion/handlers/`, esbuild with the SDK bundled (`externalModules: []`) and `keepNames: true`, so
   error names such as `LockLost` and `TransientAwsError` survive in alarms and emails. The handler string is always
   `index.handler`; find a function in a template by its construct id or env, not by handler. `CONTROL_RETRY`
   (`constructs/sync-timing.ts`) retries `TRANSIENT_ERROR_NAME` (`../contracts/runtime-constants.ts`), the name the
   acceptance and finalisation handlers give a transient AWS error. Synth tests skip esbuild
   (`../tests/support/test-app.ts`, `NO_BUNDLING`); those 2 tests and `constructs/ingestion-function.test.ts` bundle for real (`../tests/support/bundled-synth.ts`).
-- The output PII list is `OUTPUT_PII_ENTITIES` in `constructs/query-guardrails.ts` (6 types; no `NAME`, `EMAIL`,
+- The output PII list is `OUTPUT_PII_ENTITIES` in `constructs/query-guardrails.ts` (no `NAME`, `EMAIL`,
   `PHONE` or `USERNAME`, D-125). Content filter strengths are `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH`;
   the version description fingerprints both lists.
   `ioGuardrailVersionDescription` puts a fingerprint of that list in the version description; `Description` is the
   only property that makes CloudFormation publish a new `GuardrailVersion`, so never set it by hand.
 - The input-output guardrail has no denied topics (D-155). `converse-generation.ts` reads the blocked-input message by
-  exact text as a fallback signal (`IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE`); do not change it without the implementation constant.
+  exact text as a fallback signal (`IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` in `../contracts/runtime-constants.ts`); do not change it without the guardrail text in `constructs/query-guardrails.ts`.
 - The query API has a CORS OPTIONS route only when context `allowedOrigins` is set; it then allows
   `x-rag-session-id`.
 - The stage throttle is 3 requests a second, burst 10 (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`), best effort.
   Raise rate and burst together with `QUERY_RESERVED_CONCURRENCY`. A `THROTTLED` gateway response returns a contract body (429, kind `request/rate-limited`);
   that kind is in `GATEWAY_ERROR_KINDS`, which the contract architecture test reads.
 - The cost budget filter works only when the `project` cost-allocation tag is active in Billing.
-- A laptop deploys dev only. Production runs only in GitLab CI (the pipeline file exists but has not run; the remote is GitHub).
+- A laptop deploys dev only. Production runs only in GitLab CI.

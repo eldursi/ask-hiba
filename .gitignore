@@ -17,7 +17,7 @@ __pycache__/
 # Machine-local agent settings. The shared rules live in .claude/settings.json.
 .claude/settings.local.json
 
-# Files that can hold live credentials: docs/sources-and-tokens.md writes gl.json and cf.json
+# Files that can hold live credentials: docs/deploy/hand-over.md writes gl.json and cf.json
 # and deletes them only if its put-secret-value succeeds, so a failed run can leave one on disk.
 .env
 .env.*

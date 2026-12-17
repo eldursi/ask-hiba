@@ -33,14 +33,16 @@ Record finished work in the commit and `docs/decision-log.md`.
   - chat UIs → `frontend/AGENTS.md`
   - repo and architecture tests → `tests/AGENTS.md`
   - evaluation → `eval/AGENTS.md`
+- **Keeping the docs in step with a change** (which pages to update, the check that catches each, where a new page goes) → `docs/when-you-change-something.md`.
 ### Deploy and operate
 
-- **Deploying** → `DEPLOYER.md` (company account, also a new AWS account); `docs/deploy-dev-from-a-laptop.md` (dev only).
+- **Deploying** → `DEPLOYER.md` (company account, also a new AWS account); `docs/deploy-dev-from-a-laptop.md` and `docs/new-dev-account.md` (dev only).
   Backstage install: `frontend/packages/backstage-plugin-rag/README.md`.
 - **CI pipeline** → `docs/ci-pipeline.md` (D-103).
-- **Operating** → `docs/RUNBOOK.md` (each alarm and its first action); `docs/system/failure-modes.md`.
+- **Operating** → `docs/RUNBOOK.md` (each alarm and its first action); `docs/operations.md` (procedures); `docs/system/failure-modes.md`.
+- **Status** (what is proven live, open risks) → `docs/system/status-and-risks.md`.
 - **Personal data and retention** → `docs/system/data-flow-inventory.md`.
-- **Calling the API by hand** → `bruno/README.md`.
+- **Calling the API by hand** → `docs/call-the-api-by-hand.md`.
 
 ## Rules
 1. **EU only.** Stacks deploy to eu-west-1. Model calls use `eu.` inference profiles;

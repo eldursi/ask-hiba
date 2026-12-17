@@ -1,12 +1,8 @@
 # GitLab CI pipeline
 
-> The deploy steps are in the [deployer guide](deployer-guide.md), section 4. This page describes each CI job, the production rules and the CI variables.
+CI (continuous integration) is a set of automatic checks that run on every change, and this page describes our GitLab CI pipeline: each job, the rules of the 2 production jobs, and what only a real run can prove. The repository remote is GitHub, and the Owner names the company GitLab project that runs the pipeline. This page states what the pipeline file defines. The Deployer sets the project, the runner and the CI/CD variables as [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project) describes.
 
-CI (continuous integration) is a set of automatic checks that run on every change, and this page describes our GitLab CI pipeline.
-The pipeline has not run yet. The repo remote is GitHub. The owner names the company GitLab project (owner answer 9 in the [deployer guide](deployer-guide.md)).
-This page states what the pipeline file defines. Only a real run can prove that the pipeline works.
-
-Where it lives: the pipeline is `.gitlab-ci.yml` at the repo root.
+The pipeline is `.gitlab-ci.yml` at the repository root.
 
 ## Job graph
 
@@ -35,10 +31,12 @@ The file also holds 2 shared snippets. Jobs reuse them with `!reference`:
 The image tags follow the version pins.
 Node is pinned by `.nvmrc` (24) and Python by `.python-version` (3.14, the CI image). The docs builder itself needs Python 3.11 or newer, and the toolchain check accepts any of those.
 
-Where it lives: `tests/toolchain-pnpm.test.ts` and `tests/toolchain-version.test.ts` enforce the pins.
-`tests/doc-drift.test.ts` requires this page to name every `validate` job, and `tests/ci-dependency-audit.test.ts` pins the `dependency-audit` job.
+| Test | What it pins |
+|---|---|
+| `tests/toolchain-pnpm.test.ts`, `tests/toolchain-version.test.ts` | The version pins |
+| `tests/doc-drift.test.ts` | That this page names every `validate` job |
+| `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job |
 
-<a id="gates-on-the-production-jobs"></a>
 ## Rules for the production jobs
 
 Each of these 6 rules must pass before a production job can run.
@@ -58,20 +56,9 @@ Each of these 6 rules must pass before a production job can run.
 
 `deploy-production.ts` does not read `CI_COMMIT_REF_PROTECTED`. Rule 4 keeps the deploy jobs off unprotected branches.
 
-## What the deployer must set
+## The project and its variables
 
-The deployer sets the items in the table.
-
-| Item | Where | Notes |
-|------|-------|-------|
-| `DEPLOYMENT_ENABLED=true` | Settings > CI/CD > Variables, protected | Without it, no production job exists. |
-| AWS identity | Protected variables or a role the job can assume | The YAML defines no `id_tokens` block and no role variable. The deployer supplies a short-lived identity: protected CI/CD variables, or a role the runner has. OIDC needs a YAML change: stop and report. Rights: [deployer guide](deployer-guide.md), section 2, check 7. |
-| `EVAL_OBSERVATIONS` | Variable (optional) | Path of an observations file from a live run. Unset: `eval-gate` checks only that the check can fail. |
-| `deployment/production.json` | In the repo | Must hold reviewed, non-placeholder facts. The [deployer guide](deployer-guide.md), section 3, says how to fill it. `deployment/README.md` (in the repository, not on this site) lists the optional keys. |
-| Runner | GitLab project | Docker executor with network access to `docker.io`, `registry.npmjs.org`, `awscli.amazonaws.com`, `deb.debian.org` (the deploy jobs run `apt-get`), and `pypi.org` with `files.pythonhosted.org` (the `documentation` job runs `pip install`). |
-
-The project URL in the `.gitlab-ci.yml` header is a comment. It does not route anywhere, and GitLab ignores it. The deployer does not edit it.
-A pipeline in the real project proves a CI run, and that comment does not.
+The pipeline file cannot set the runner, the protected branch, the protected environment or the CI/CD variables, so the Deployer sets them in the company GitLab project. The list, with the runner's network hosts and the rights of the AWS identity, is in [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project). The project URL in the `.gitlab-ci.yml` header is a comment: it routes nowhere, GitLab ignores it, and the Deployer does not edit it.
 
 ## Run the same checks locally
 
@@ -86,7 +73,7 @@ zensical build --strict                                # job: documentation
 
 The `eval-gate` job runs `pnpm run eval:score` from the repository root against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json`. It expects exit code 1.
 When `EVAL_OBSERVATIONS` is set, the job also scores that run (the variable holds a path from the repository root), and a below-mark score fails the validate stage and blocks deployment review.
-With the variable unset, evaluation scores block nothing (D-213). The variable is the only way a score blocks the pipeline.
+With the variable unset, evaluation scores block nothing. The variable is the only way a score blocks the pipeline.
 
 `deploy:validate` makes no AWS call and runs locally or in CI. The job `deployment:review` runs `deploy:review`:
 
@@ -97,15 +84,15 @@ pnpm run deploy:review --config deployment/production.json --review-output deplo
 
 The `deploy:review` command checks the live STS account before `cdk diff`. It then records the revision, the configuration hash and a hash of the synthesized templates. The deploy command accepts only that same revision, hash, account and the same 2 stacks.
 
-For the `dependency-audit` job, run `pnpm audit --prod --audit-level=high` in the repository root and again in `frontend/`.
+The `dependency-audit` and `frontend` jobs run the commands in the job table above, in the repository root and in `frontend/`.
 
-For the frontend job, run `cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
+The production command, `pnpm run deploy:production --config deployment/production.json --review-input deployment-review.json`, runs only inside the protected manual GitLab job.
 
-The production command, `pnpm run deploy:production --config deployment/production.json --review-input deployment-review.json`, runs only inside the protected manual GitLab job. Do not run it locally, and do not set `GITLAB_CI` yourself: that makes it run `cdk deploy` with approval prompts off, and without the job nothing approves it.
+Do not run the production command locally, and do not set `GITLAB_CI` yourself. Setting it makes the command run `cdk deploy` with approval prompts off, and without the job nothing approves it.
 
 ## What only a real run proves
 
-A local check cannot prove these points. Each one needs a real pipeline run.
+A local check cannot prove these points, so each one needs a real pipeline run in the company project.
 
 - `corepack enable` works on `node:24` and `node:24-bookworm`, and Corepack downloads the pinned pnpm and accepts its hash.
 - AWS CLI v2 installs on `node:24-bookworm` and the offline command check passes.
@@ -113,4 +100,38 @@ A local check cannot prove these points. Each one needs a real pipeline run.
 - The protected variable, protected environment and manual approval behave as described.
 - The AWS identity assumes the intended role and `deploy:review` sees the right account.
 
-All pages: [docs home](index.md). The checks that follow a deploy are in the [release checks](release-checks.md) and the [operations runbook](RUNBOOK.md).
+The 3 checks below read the first real run. Run them in the pipeline itself.
+
+### CI-1: the pipeline installs pnpm through Corepack
+
+Read the install step in the log of the pipeline run.
+
+Expect the pnpm version from Corepack, `12.11.2`, which is the `packageManager` pin in `package.json`, and no `get.pnpm.io` download.
+
+If it fails: a Corepack hash error means the pinned hash does not match. Stop and report, because `package.json` would need a change.
+
+### CI-2: the review job writes the template hash
+
+Open the review job artifact `deployment-review.json`.
+
+Expect the key `templatesSha256` with 64 hex characters.
+
+If it fails: without the key, the job ran an old revision. Run `deployment:review` again.
+
+### CI-3: the deploy job passes the hash check
+
+Run the deploy job after the review job, on the same revision.
+
+Expect the hash check to pass: the job does not print "the synthesized templates differ from the reviewed templates". The hash in CI matches the local hash [VERIFY: needs a CI run].
+
+If it fails: a refusal means the templates changed, so run the review job again and approve the new diff. A refusal on an unchanged revision means that the CI output is not repeatable. Stop and report with both hashes.
+
+The checks that follow a deploy are in the [release checks](release-checks.md).
+
+## Related pages
+
+- [2. Deploy](deploy/deploy.md): the GitLab project and the deploy.
+- [Release checks](release-checks.md): the checks that call the API after a deploy.
+- [Deployer guide](deployer-guide.md): the entry page of Deploy.
+
+All pages: [docs home](index.md).

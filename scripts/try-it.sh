@@ -4,7 +4,7 @@
 # Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]
 #   --yes  do not wait for Enter, use the suggested questions, and skip the optional sync step.
 # Stage 8 starts a sync behind a y/N question. Stage 6 writes feedback.
-# Plain-words guide: scripts/README-try-it.md.
+# Plain-words guide: docs/deploy-dev-from-a-laptop.md, "Try it with the wizard".
 
 set -euo pipefail
 

@@ -1,0 +1,81 @@
+// Every page of the docs site is in the menu and on the docs home, and no page is an orphan: each page has
+// at least 1 link from another page besides the menu and the docs home. A new page that is not linked
+// fails here. `zensical build --strict` checks that links resolve; this checks that pages are linked.
+// It reads the source text because the menu and the links have no runtime form outside the site build.
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, normalize, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { REPO, repoPath, walkFiles } from './support/repo.js';
+
+const DOCS = repoPath('docs');
+/** Folders under docs/ that hold assets, not pages. */
+const NOT_PAGES = ['assets/', 'javascripts/', 'stylesheets/'];
+const HOME = 'index.md';
+
+/** Every page under docs/, relative to docs/. */
+const pages = walkFiles(DOCS, (name) => name.endsWith('.md') || name.endsWith('.html'))
+  .map((full) => relative(DOCS, full).split('\\').join('/'))
+  .filter((page) => !NOT_PAGES.some((folder) => page.startsWith(folder)));
+
+/** The pages named in the `nav` block of mkdocs.yml. A line-scan: no YAML parser is a declared dependency. */
+const navPages = (): Set<string> => {
+  const lines = readFileSync(repoPath('mkdocs.yml'), 'utf8').split('\n');
+  const start = lines.findIndex((line) => line === 'nav:');
+  const end = lines.findIndex((line, i) => i > start && /^\S/.test(line));
+  return new Set(lines.slice(start + 1, end).flatMap((line) => /:\s*(\S+\.(?:md|html))\s*$/.exec(line)?.[1] ?? []));
+};
+
+/** Link targets in a file: Markdown inline links, reference definitions and HTML href attributes. */
+const linkTargets = (text: string): string[] => [
+  ...[...text.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]!),
+  ...[...text.matchAll(/^\s*\[[^\]]+\]:\s*(\S+)/gm)].map((m) => m[1]!),
+  ...[...text.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!),
+];
+
+/**
+ * The docs pages that a file links to, relative to docs/. A link is resolved from the file's own folder.
+ * A page that includes a repo file (`--8<-- "GLOSSARY.md"`) also links to what that file links to.
+ */
+const linksFrom = (page: string): Set<string> => {
+  const sources = [join(DOCS, page)];
+  const text = readFileSync(sources[0]!, 'utf8');
+  for (const [, included] of text.matchAll(/^--8<-- "([^"]+)"/gm)) sources.push(join(REPO, included!));
+  const out = new Set<string>();
+  for (const source of sources) {
+    for (const target of linkTargets(readFileSync(source, 'utf8'))) {
+      if (/^[a-z]+:/i.test(target) || target.startsWith('#')) continue;
+      const path = target.split('#')[0]!;
+      const resolved = relative(DOCS, normalize(join(dirname(source), path))).split('\\').join('/');
+      const asPage = resolved.endsWith('.html') && existsSync(join(DOCS, resolved.replace(/\.html$/, '.md'))) ? resolved.replace(/\.html$/, '.md') : resolved;
+      if (pages.includes(asPage) && asPage !== page) out.add(asPage);
+    }
+  }
+  return out;
+};
+
+describe('the docs site links every page', () => {
+  it('finds the pages and the menu (a scan that finds nothing would pass silently)', () => {
+    expect(pages.length).toBeGreaterThan(40);
+    expect(navPages().size).toBeGreaterThan(40);
+  });
+
+  it('every page is in the mkdocs.yml menu (add it to nav)', () => {
+    const nav = navPages();
+    expect(pages.filter((page) => !nav.has(page))).toEqual([]);
+  });
+
+  it('every menu entry is a page that exists', () => {
+    expect([...navPages()].filter((page) => !pages.includes(page))).toEqual([]);
+  });
+
+  it('every page is linked from the docs home (add a row to its section in docs/index.md)', () => {
+    const home = linksFrom(HOME);
+    // The ADRs are listed on the ADR index, which the docs home links.
+    expect(pages.filter((page) => page !== HOME && !page.startsWith('adr/0') && page !== 'adr/template.md' && !home.has(page))).toEqual([]);
+  });
+
+  it('every page has a link from another page besides the menu and the docs home (link it from a related page)', () => {
+    const inbound = new Set(pages.filter((page) => page !== HOME).flatMap((page) => [...linksFrom(page)]));
+    expect(pages.filter((page) => page !== HOME && !inbound.has(page))).toEqual([]);
+  });
+});

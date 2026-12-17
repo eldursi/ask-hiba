@@ -124,10 +124,10 @@ describe('no package script offers a destructive CDK command without an explicit
   });
 });
 
-// docs/13 writes a token to a temp file and removes it only after a successful call, so each such file
+// docs/deploy/hand-over.md writes a token to a temp file and removes it only after a successful call, so each such file
 // must be git-ignored. The file names are read from the document.
 describe('every file the secrets procedure writes a token into is git-ignored', () => {
-  const doc = readDoc('docs/sources-and-tokens.md');
+  const doc = readDoc('docs/deploy/hand-over.md');
 
   /**
    * Files the doc redirects a token-bearing printf into (`printf '{"token":…}' > gl.json`).
@@ -135,7 +135,7 @@ describe('every file the secrets procedure writes a token into is git-ignored', 
    */
   function tokenFilesWrittenByTheDoc(): string[] {
     const names = [...doc.matchAll(/printf\s+'[^']*token[^']*'[^>]*>\s*(?!&)(\S+)/g)].map((m) => m[1]!);
-    expect(names.length, 'no token-bearing redirect found - sources-and-tokens.md changed shape').toBeGreaterThan(0);
+    expect(names.length, 'no token-bearing redirect found - docs/deploy/hand-over.md changed shape').toBeGreaterThan(0);
     return [...new Set(names)];
   }
 
