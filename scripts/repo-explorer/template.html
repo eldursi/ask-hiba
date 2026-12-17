@@ -176,14 +176,6 @@ td{color:var(--ink2)}
 .areacard:hover{outline:2px solid var(--blue)}
 .big{font-size:26px;font-weight:800}
 
-/* journeys */
-.jsteps{counter-reset:s;list-style:none;padding:0;margin:0}
-.jsteps li{position:relative;padding:8px 10px 8px 44px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--panel)}
-.jsteps li::before{counter-increment:s;content:counter(s);position:absolute;left:10px;top:8px;width:24px;height:24px;border-radius:50%;background:var(--blue-t);color:var(--blue);font-weight:800;font-size:12px;display:grid;place-items:center}
-.jsteps li.on{border-color:var(--active);box-shadow:0 0 0 2px var(--active) inset}
-.jsteps li .sys{display:none;margin-top:6px;font-size:14px;color:var(--ink2)}
-.jsteps li.on .sys{display:block}
-.who{font-weight:800}
 details summary{cursor:pointer;font-weight:700}
 .kbd{font-family:var(--mono);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;font-size:12px}
 
@@ -271,15 +263,13 @@ details summary{cursor:pointer;font-weight:700}
 <section class="view" id="v-start">
   <h1>Overview of HIBA</h1>
   <p class="lead">HIBA answers employees' questions from the GitLab Markdown files and Confluence pages that we configure for import, and every answer either cites its sources or is a refusal. We run it serverless on AWS in <code>eu-west-1</code> (Ireland), and employees open the chat inside Backstage, the company's documentation website.</p>
-  <p class="muted">In order to show which part of the system acts at each step and which file does the work, we play a question, a sync and an alarm through the system one step at a time, in the Ask a question, Sync, and Ops and alarms tabs. People and journeys follows the 5 roles and what the system does in reply to each of their steps. Files explains every folder and every file in the repository, and Code path map draws the question, sync and operations paths as a picture you can rotate, with the code behind each part. To understand more about the terms we use, see the <a href="../glossary.html" data-file="../glossary.md">glossary</a>.</p>
-  <p class="muted">You will find the same facts as text on these pages:</p>
+  <p class="muted">The same facts as text:</p>
   <table>
     <thead><tr><th style="width:220px">Tab</th><th>Written pages</th></tr></thead>
     <tbody>
       <tr><td>Ask a question</td><td>the <a href="code-tour.html" data-file="code-tour.md">Code tour</a>, <a href="chat-messages.html" data-file="chat-messages.md">Chat messages</a> and <a href="failure-modes-question-path.html" data-file="failure-modes-question-path.md">Failure modes on the question path</a></td></tr>
       <tr><td>Sync</td><td>the <a href="importing-and-indexing.html" data-file="importing-and-indexing.md">Importing and indexing</a> and <a href="failure-modes-document-path.html" data-file="failure-modes-document-path.md">Failure modes on the document path</a></td></tr>
       <tr><td>Ops and alarms</td><td>the <a href="../RUNBOOK.html" data-file="../RUNBOOK.md">Alarms</a> and <a href="../operations.html" data-file="../operations.md">Operations</a> pages</td></tr>
-      <tr><td>People and journeys</td><td>the <a href="journey-employee.html" data-file="journey-employee.md">Employee journey</a> and <a href="journey-content-owner.html" data-file="journey-content-owner.md">Content owner journey</a></td></tr>
     </tbody>
   </table>
 
@@ -322,14 +312,6 @@ details summary{cursor:pointer;font-weight:700}
   <div class="hiba-player" id="oPlayer"></div>
 </section>
 
-<!-- PEOPLE -->
-<section class="view" id="v-people">
-  <h1>People and journeys</h1>
-  <p class="lead">Employees ask questions in the Backstage chat, content owners write the pages we import, the Owner decides the limits and reads the alarm emails, the deployer configures and deploys, and the developer changes the code. Select a step in a journey to see what the system does in reply.</p>
-  <div class="grid g4" id="roles"></div>
-  <div class="grid g2" id="journeys" style="margin-top:16px"></div>
-</section>
-
 <!-- REPO -->
 <section class="view" id="v-repo">
   <h1>Files</h1>
@@ -366,7 +348,7 @@ const MAP = __MAP_DATA__;
 /* ---------- tabs and theme ---------- */
 /* Opened from a clone (file:), the site pages do not exist; link their Markdown source instead. */
 if(location.protocol==='file:')document.querySelectorAll('a[data-file]').forEach(a=>a.setAttribute('href',a.dataset.file));
-const VIEWS=[["start","Overview"],["question","Ask a question"],["sync","Sync"],["ops","Ops and alarms"],["people","People and journeys"],["repo","Files"],["code-path-map","Code path map"]];
+const VIEWS=[["start","Overview"],["question","Ask a question"],["sync","Sync"],["ops","Ops and alarms"],["repo","Files"],["code-path-map","Code path map"]];
 const tabs=document.getElementById('tabs');
 function show(id){
   document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+id));
@@ -435,44 +417,6 @@ const sp=HibaPlayers.mount(document.getElementById('sPlayer'),'sync');
 const op=HibaPlayers.mount(document.getElementById('oPlayer'),'ops');
 const viewOf=new Map([[qp,'question'],[sp,'sync'],[op,'ops']]);
 document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;const p=[qp,sp,op].find(p=>document.getElementById('v-'+viewOf.get(p)).classList.contains('on'));if(!p)return;if(e.key==='ArrowRight'){p.stop();p.go(p.step+1)}if(e.key==='ArrowLeft'){p.stop();p.go(p.step-1)}});
-</script>
-<script>
-/* ================= PEOPLE ================= */
-const ROLES=[
- ['Employee','purple','Asks questions in the Backstage chat, reads the citations and gives feedback.'],
- ['Content owner','green','Writes the pages of 1 GitLab project or Confluence space. Never touches this system directly.'],
- ['Owner','amber','Decides sources, cost limits and accepted risks. Reads alarm emails, clears the Spend stop and approves production deploys.'],
- ['Deployer and developer','blue','The deployer changes only the settings file and deploys. The developer changes code, tests and docs, and deploys dev from a laptop.']];
-document.getElementById('roles').innerHTML=ROLES.map(([n,c,d])=>`<div class="card tint-${c}"><div class="who">${n}</div><div>${d}</div></div>`).join('');
-const JOURNEYS=[
- {t:'Employee: ask a question',c:'purple',steps:[
-  ['Opens "HIBA" in Backstage and types a question.','The frontend plugin sends `{text}` to the backend plugin, which adds a hashed user id and calls `POST /query`. Play it in the Ask a question view.'],
-  ['Waits while 3 dots move; can press Stop.','The Lambda runs freshness, cost guard, retrieval, answer generation and the Answer policy. The backend gives up after 35 seconds.'],
-  ['Reads the answer and selects a citation number or a source chip.','Each `[n]` points to a passage; the chip opens the GitLab or Confluence page. The index age shows on the right under the answer.'],
-  ['Asks a follow-up.','The widget sends the session id. The Lambda loads the last 6 questions and answers and rewrites the question to stand on its own.'],
-  ['Gives a thumbs-down with a category.','`POST /feedback` stores it in the feedback table (Amazon DynamoDB); the pipe emails the Owner 1 message per report.'],
-  ['Selects "New conversation".','The widget forgets the session id. Stored questions and answers expire 24 hours after the last one.']]},
- {t:'Content owner: change a page',c:'green',steps:[
-  ['Saves a Markdown file in GitLab or a page in Confluence.','Nothing happens at once: there is no webhook.'],
-  ['Waits for the next sync (03:00 or 12:00 UTC).','The import workflow (AWS Step Functions) fetches only changed documents and writes them with a metadata file. A healthy run takes up to 4 hours, so a change can take up to about 19 hours to reach answers.'],
-  ['Marks an old page deprecated (front matter `deprecated: true`, or the Confluence label `deprecated`).','The metadata file sets `deprecated: true`, and retrieval leaves the page out after the next indexing job.'],
-  ['Deletes a page.','The sync deletes the object and its metadata file; the next indexing job deletes its vectors.'],
-  ['Needs a page gone at once.','Tells the Owner, who removes the content. A sync of that source is then started by hand, and the Owner confirms that indexing completed and asks about the withdrawn text.']]},
- {t:'Owner: decide and watch',c:'amber',steps:[
-  ['Chooses which projects and spaces to import.','Only content every employee can already read may enter the corpus, because the API has no document-level access control.'],
-  ['Sets the daily cap, the monthly budget and the model.','The deployer writes them into `deployment/production.json`; `deploy:validate` checks them with no AWS call.'],
-  ['Reads the production diff and gives written approval.','GitLab CI runs the review job; production deploys only the reviewed revision.'],
-  ['Receives an alarm email.','Every alarm publishes to the ops alerts topic (Amazon SNS). The runbook says what to check or do first for each alarm.'],
-  ['Clears the Spend stop.','Deletes the `spend-stop` item as the runbook says; questions answer again at once.']]},
- {t:'Deployer: configure and deploy',c:'blue',steps:[
-  ['Adds a project or space to `deployment/production.json`.','CDK writes the allowlist into the importer package at synth time, and adds the schedule and alarms for the source.'],
-  ['Runs `pnpm run deploy:validate --config deployment/production.json`.','It refuses unknown keys, secrets in the file, a wrong stack list and a non-EU model.'],
-  ['Opens a merge request; GitLab runs 5 validation jobs.','The jobs run the backend check (typecheck, lint, tests and `cdk synth`), the evaluation check, the docs build, the frontend checks and a dependency audit. Nothing deploys yet.'],
-  ['Starts the review job, then the production job.','The production job deploys `RagIngestionStack`, then `RagRetrievalStack`. A first deploy takes about 15 to 30 minutes.'],
-  ['Checks that the service answers.','Confirms the alert email, stores a source token in Secrets Manager, activates the cost tag, starts 1 sync and asks 1 question that must return a citation.']]},
-];
-document.getElementById('journeys').innerHTML=JOURNEYS.map((j,k)=>`<div class="card tint-${j.c}"><h3>${esc(j.t)}</h3><ol class="jsteps" data-j="${k}">${j.steps.map(([a,b],i)=>`<li data-i="${i}"><div>${md(a)}</div><div class="sys">${md(b)}</div></li>`).join('')}</ol></div>`).join('');
-document.querySelectorAll('.jsteps').forEach(ol=>ol.addEventListener('click',e=>{const li=e.target.closest('li');if(!li)return;ol.querySelectorAll('li').forEach(x=>x.classList.toggle('on',x===li&&!x.classList.contains('on')))}));
 </script>
 <script>
 /* ================= REPO MAP ================= */

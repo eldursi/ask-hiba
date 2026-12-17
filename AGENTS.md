@@ -42,7 +42,7 @@ Record finished work in the commit and `docs/decision-log.md`.
 - **Operating** → `docs/RUNBOOK.md` (each alarm and its first action); `docs/operations.md` (procedures); `docs/system/failure-modes.md`.
 - **Status** (what is proven live, open risks) → `docs/system/status-and-risks.md`.
 - **Personal data and retention** → `docs/system/data-flow-inventory.md`.
-- **Calling the API by hand** → `docs/call-the-api-by-hand.md`.
+- **Querying the API directly** → `docs/call-the-api-by-hand.md`.
 
 ## Rules
 1. **EU only.** Stacks deploy to eu-west-1. Generation and judge calls use `eu.` inference profiles; Rerank uses a

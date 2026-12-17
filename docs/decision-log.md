@@ -3449,3 +3449,17 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** Where the documentation and the repo explorer meant one stored question with its answer, they now say "question and answer" (or "question" where only the question is meant) instead of "turn". Where they meant the Amazon Bedrock Guardrails contextual grounding check, they say "the guardrail grounding check". Code names such as `conversationWindowTurns` and `turn-caps.ts` stay, and so do generic phrases such as "the only grounding check".
 - **Reason.** The owner asked for plain words that a reader can decode without the code (2026-12-17): "turn" is chat jargon, and "grounding check" alone does not say which service does the check.
 - **Consequences.** The RUNBOOK section for `ObservabilityGroundingUnavailableAlarm` is now "The guardrail grounding check fails", with a new anchor.
+
+<a id="d-346"></a>
+### D-346 The page "Call the API by hand" is now "Query the API directly", and Files and Code path map sit under How it works
+
+- **Decision.** The page that explains how to send a question or feedback to the API without the chat is titled "Query the API directly". The file stays `call-the-api-by-hand.md`, so links keep working. The menu section How it works lists the repo explorer views Files and Code path map as their own entries, and each opens its view directly.
+- **Reason.** The owner asked for a title that says what the page does without an idiom (2026-12-17), and for the 2 views that explain the code to sit with the other pages that explain how the system works.
+- **Consequences.** The repo explorer still lists the old title in its text; the explorer build owns that change.
+
+<a id="d-347"></a>
+### D-347 The repo explorer drops the People and journeys view
+
+- **Decision.** The repo explorer shows 6 views: Overview, Ask a question, Sync, Ops and alarms, Files and Code path map. The People and journeys view is gone, and the Overview no longer opens with a paragraph that lists the views.
+- **Reason.** The owner asked for the view to be removed (2026-12-17). The Employee journey and Content owner journey pages hold the same steps as text, and the sidebar already lists the views.
+- **Consequences.** This replaces the list of 7 views in D-343.

@@ -1,4 +1,4 @@
-# Call the API by hand
+# Query the API directly
 
 In order to check a deploy, or to read the raw response to a question or to feedback, we call the HIBA API directly, without the Backstage chat. We do this with Bruno, a desktop app and command line tool that sends HTTP requests and checks the replies. The repository holds a Bruno collection of 8 requests, and each request checks that its reply has the expected status and body.
 

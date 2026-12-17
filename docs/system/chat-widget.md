@@ -1,6 +1,6 @@
 # Chat widget
 
-In order to let employees ask HIBA questions from any page of Backstage, the documentation website, we built the chat as 2 Backstage plugins, a frontend plugin that draws the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. To see the wording of every reply, warning and error, and what makes each one show, read [Chat messages and when they show](chat-messages.md).
+In order to let employees ask HIBA questions from any page of Backstage, the documentation website, we built the chat as 2 Backstage plugins, a frontend plugin that draws the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. To see the wording of every reply, warning and error, and what makes each one show, read [Chat messages and when they show](chat-messages.md). To see the steps an employee takes in the chat, read [Ask a question](journey-employee.md).
 
 ## The frontend and backend plugins
 

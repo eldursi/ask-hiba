@@ -102,7 +102,7 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 | `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the production deploy, the quick check, the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
 | `deployment/` | The reviewed production configuration, `production.json`, with no secrets |
 | `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
-| `bruno/` | The Bruno collection that calls the deployed API by hand ([Call the API by hand](../call-the-api-by-hand.md)) |
+| `bruno/` | The Bruno collection that calls the deployed API by hand ([Query the API directly](../call-the-api-by-hand.md)) |
 | `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
 | `presentation/` | The conference talk (a Slidev deck, presented from its HTML) and the Q&A preparation |
 | `docs/` | This documentation site; its home is the [docs home](../index.md) |

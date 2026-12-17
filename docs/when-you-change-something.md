@@ -154,7 +154,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 | The metadata budget and the chunking settings | Root `AGENTS.md` (what cannot change in place); [Failure modes: document path](system/failure-modes-document-path.md) (a probe command). |
 | Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md) and [1. Prepare](deploy/prepare.md) (the model the deployer must choose). |
 | The company corpus size | [Requirements](system/requirements.md) (the stated corpus size); `infra/AGENTS.md` and the [configuration reference](deploy/configuration-reference.md) (list size examples). |
-| The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Call the API by hand](call-the-api-by-hand.md), [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), `skills/ask-hiba/SKILL.md`. |
+| The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Query the API directly](call-the-api-by-hand.md), [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), `skills/ask-hiba/SKILL.md`. |
 
 ### Finish a change
 

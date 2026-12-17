@@ -274,7 +274,7 @@ If the API runs in mode `none`:
 
   The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.
 
-In mode `none` you can also run the Bruno collection against production, as [Call the API by hand](../call-the-api-by-hand.md#against-production) describes. It is optional.
+In mode `none` you can also run the Bruno collection against production, as [Query the API directly](../call-the-api-by-hand.md#against-production) describes. It is optional.
 
 In mode `secret-header`, the `curl` call sends no secret. It returns HTTP 403 with `"kind":"request/forbidden"`. Then a User asks the same question in Backstage, and Backstage shows an answer with at least 1 citation.
 

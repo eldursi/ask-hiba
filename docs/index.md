@@ -10,7 +10,7 @@ In order to keep the index in line with the pages, we import the pages that chan
 
 Every new reader starts with these 4 pages, in this order, and none of them needs AWS access.
 
-1. [System map](system/system-map.md): the parts of HIBA, where each part runs and who can call the API.
+1. [System map](system/system-map.md): the parts of the HIBA system, where each part runs and who can call the API.
 2. [Repo explorer](system/repo-explorer.html): step-by-step animations that follow a question, a sync and an alarm through the system, the people and their journeys, and what every file in the repository does. Its Code path map shows the question, sync and operations paths as a picture you can rotate, with the code behind each part.
 3. [Code tour](system/code-tour.md): a question followed through the code, from the chat to the answer, with a worked example that follows a sample document and a sample question from start to end.
 4. [Glossary](glossary.md): the meaning of each term, such as Spend stop and Last complete sync. Keep it open while you read the other pages.
@@ -39,7 +39,7 @@ In order to find a page by the question it answers, read the What it answers col
 | [Ask a question](system/journey-employee.md) | What an employee sees: citations, refusals, feedback and the daily cap, and what HIBA cannot answer |
 | [Chat messages and when they show](system/chat-messages.md) | The exact wording of every reply, warning and error in the chat, and what makes each one show |
 | [Publish, change or remove a page](system/journey-content-owner.md) | How a content owner changes what HIBA can answer from |
-| [Call the API by hand](call-the-api-by-hand.md) | How to send a question or feedback to the API without the chat, and how to read the reply |
+| [Query the API directly](call-the-api-by-hand.md) | How to send a question or feedback to the API without the chat, and how to read the reply |
 
 ### How it works
 

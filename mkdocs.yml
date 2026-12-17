@@ -70,12 +70,14 @@ nav:
       - Ask a question: system/journey-employee.md
       - Chat messages and when they show: system/chat-messages.md
       - Publish, change or remove a page: system/journey-content-owner.md
-      - Call the API by hand: call-the-api-by-hand.md
+      - Query the API directly: call-the-api-by-hand.md
   - How it works:
       - Architecture: system/architecture.md
       - Importing and indexing: system/importing-and-indexing.md
       - Answering: system/answering.md
       - Chat widget: system/chat-widget.md
+      - Files: system/repo-explorer.html#repo
+      - Code path map: system/repo-explorer.html#code-path-map
       - Code:
           - Code structure: system/code.md
           - Domain model: domain-model.md
