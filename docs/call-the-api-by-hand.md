@@ -41,7 +41,7 @@ In order to check production, we can run the same collection against it, but onl
 
 In order to control who can call the API, we run it in one of 2 protection modes, `none` or `secret-header`. The table at the end of this section names the setting that picks the mode.
 
-- In mode `none`, the default, the API has no authentication. To see what that means for who can read the indexed corpus, see [Who can call the API](system/system-map.md#who-can-call-the-api).
+- In mode `none`, the default, the API has no authentication. To see what that means for who can read the indexed corpus, see [API protection modes](system/answering.md#api-protection-modes).
 - In mode `secret-header`, the API accepts a request only when it carries the header `x-rag-shared-secret` with the right value. Otherwise it answers 403, and the field `kind` of the body holds the error code `request/forbidden`.
 
 By default the collection sends the shared secret header on every request, and "Query - wrong shared secret" overrides it with a wrong value on purpose. The environment variable `sharedSecret` is empty in `dev` and `template`. In mode `none` the API ignores the header, so you change nothing.

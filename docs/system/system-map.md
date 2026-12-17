@@ -4,9 +4,29 @@ HIBA (Home of Intelligent Business Answers) answers employees' questions from th
 
 To understand more about the terms we use, such as the Spend stop or the Corpus bucket, see the [glossary](../glossary.md). You will find what is outstanding on [Status and risks](status-and-risks.md).
 
+## How HIBA works
+
+In order to answer from the configured pages, we import them, index them, answer each question from the index and check every answer before it leaves.
+
+<div class="grid cards">
+<ul>
+<li><p><strong>Import</strong></p><p>When the schedules are enabled, a sync twice a day copies only the new, changed or removed pages from GitLab and Confluence into an S3 bucket, the Corpus bucket.</p></li>
+<li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into pieces (chunks), turns each chunk into numbers that stand for its meaning (an embedding), and stores them in an S3 Vectors index.</p></li>
+<li><p><strong>Answer</strong></p><p>A question goes from Backstage to one Lambda, the query Lambda. It searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
+<li><p><strong>Check</strong></p><p>Before the answer leaves, the Answer policy runs the guardrail grounding check, which tests whether the sources support the answer. If they do not, the user gets a Refusal instead of a guess.</p></li>
+</ul>
+</div>
+
 ## Ingestion and answering
 
 To be able to answer from the configured pages, we first ingest them: ingestion copies the changed documents into the Corpus bucket and keeps the index up to date. Answering then searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the grounding check. Ingestion and answering fail and deploy separately.
+
+<div class="grid cards">
+<ul>
+<li><p><strong>Ingestion</strong> · <code>RagIngestionStack</code></p><p>Copies configured documents into the Corpus bucket and keeps the index up to date. Each source (GitLab, Confluence) runs on its own, so a failure in one source does not stop the other. The code is in <code>ingestion/</code> and the AWS resources in <code>infra/ingestion-stack.ts</code>.</p></li>
+<li><p><strong>Answering</strong> · <code>RagRetrievalStack</code></p><p>Takes a question and returns one outcome: an answer with citations, or a Refusal. It also owns the cost controls, the audit log, the feedback table and the alarms. The code is in <code>src/</code> and the AWS resources in <code>infra/retrieval-stack.ts</code>.</p></li>
+</ul>
+</div>
 
 ??? example "Indexing and answering, step by step"
 
@@ -56,6 +76,10 @@ The query Lambda checks the request and runs the same steps for every question. 
 
     To step through it yourself, open the [repo explorer](repo-explorer.html).
 
+??? example "Step through a question"
+
+    <div class="hiba-player" data-player="question"></div>
+
 To follow a question through the code, read the [code tour](code-tour.md). The [Answering page](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](answering.md#a-question-ragretrievalstack) shows the request path on AWS.
 
 ## How a sync keeps the index up to date
@@ -77,7 +101,11 @@ If a sync fails, it sends an email to the ops topic, the SNS topic that emails t
 
     ![IndexSource starts a Knowledge Base ingestion job and waits for it to finish](../assets/slides/sync-path-2.gif)
 
-    The animation shows the indexing steps. To step through the whole sync, from the schedule to the last complete sync, open the [repo explorer](repo-explorer.html).
+    The animation shows the indexing steps. To step through the whole sync, from the schedule to the last complete sync, open the box below.
+
+??? example "Step through a sync"
+
+    <div class="hiba-player" data-player="sync"></div>
 
 If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [Importing and indexing page](importing-and-indexing.md). [The sync](importing-and-indexing.md#the-sync-ragingestionstack) shows the sync on AWS and every state of its [step functions](importing-and-indexing.md#sync-machines-state-by-state).
 
@@ -97,18 +125,6 @@ In order to stop spending when the monthly budget is used up, we set a monthly A
 | Why the Spend stop, and what it costs | [Why this design](why-this-design.md), [Cost](cost.md) |
 | Evaluation schedule setting | context `evalSchedule` |
 | The budget value | [Configuration reference](../deploy/configuration-reference.md) |
-
-## Who can call the API
-
-In order to control who can call the API, we run it in one of 2 protection modes. In the default mode, `none`, there is no authentication: anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation. This is an accepted risk because the corpus holds only content every employee can read. In the second mode, `secret-header`, the API accepts only requests that carry a shared secret header, which the Backstage backend sends. The production settings file does not set a mode, so production runs in the default mode unless the deployment sets `apiProtection` to `secret-header`. To see how both modes work, read the [Answering page](answering.md#api-protection-modes).
-
-| What | Exact name |
-|---|---|
-| Setting that picks the mode | context `apiProtection`, modes `none` (default) and `secret-header` |
-| Production settings file | `deployment/production.json` |
-| Decision on both modes and the accepted risk | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| Why employee-readable content only | [ADR-0010](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
-| Setup: the Owner question that picks the mode | [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) |
 
 ## The CloudFormation stacks
 

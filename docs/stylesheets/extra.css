@@ -525,3 +525,7 @@ body,
     grid-template-columns: 1fr;
   }
 }
+
+/* Card grids (system map): 2 columns in the content column; the theme default of 16rem fits only 1 at this font size. */
+.md-typeset .grid.cards { grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); }
+.md-typeset .grid.cards > ul > li { font-size: .9em; }
