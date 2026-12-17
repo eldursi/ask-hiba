@@ -24,7 +24,7 @@
     "path": "contracts/http-headers.ts",
     "type": "file",
     "summary": "Names the 3 request headers of the query API.",
-    "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header proves the caller is the Backstage backend plugin. The session header carries the conversation id, and the user header names the signed-in user.",
+    "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header shows that the caller is the Backstage backend plugin. The session header carries the conversation id, and the user header names the signed-in user.",
     "key": [
       "SHARED_SECRET_HEADER",
       "SESSION_HEADER",
@@ -307,8 +307,8 @@
   {
     "path": "src/implementations/bedrock/bedrock-non-answer-check.ts",
     "type": "file",
-    "summary": "The non-answer check: one model call that judges whether a reply really answers the question.",
-    "details": "The Answer policy calls it after the grounding check. The call uses temperature 0 and a tiny output so the verdict is one sentinel word. A model failure returns a typed error, and the policy then lets the answer continue unchecked.",
+    "summary": "The non-answer check: one model call that judges whether a reply answers the question.",
+    "details": "The Answer policy calls it after the grounding check. The call uses temperature 0 and a tiny output so the verdict is 1 fixed word. A model failure returns a typed error, and the policy then lets the answer continue unchecked.",
     "key": [
       "BedrockNonAnswerCheck"
     ]
@@ -386,7 +386,7 @@
     "path": "src/implementations/cloudwatch/cloudwatch-audit-log.ts",
     "type": "file",
     "summary": "Writes each /query audit event to one CloudWatch log stream.",
-    "details": "It sends one PutLogEvents call per event, creates the stream on the first ResourceNotFoundException and retries once. If CloudWatch rejects the event, it returns an error, because an answer without its audit record must not ship.",
+    "details": "It sends one PutLogEvents call per event, creates the stream on the first ResourceNotFoundException and retries once. If CloudWatch rejects the event, it returns an error, because an answer without its audit record must not reach the user.",
     "key": [
       "CloudWatchAuditLog",
       "CloudWatchAuditLogConfig"
@@ -641,7 +641,7 @@
     "path": "src/implementations/s3vectors/hybrid-retrieval.ts",
     "type": "file",
     "summary": "The only retriever: embeds the question and queries S3 Vectors with a vector part and a keyword part.",
-    "details": "It embeds the question once with the Knowledge Base embedding model, then makes one QueryVectors call that fuses the vector and keyword (BM25) rankings. While the full-text field is still building, it runs vector-only and reports it so the audit record can say hybridFallback. toPassage turns each hit into a Passage with a link, a key, a title and a date.",
+    "details": "It embeds the question once with the Knowledge Base embedding model, then makes one QueryVectors call that fuses the vector and keyword rankings (BM25, a standard keyword ranking). While the full-text field is still building, it runs vector-only and reports it so the audit record can say hybridFallback. toPassage turns each hit into a Passage with a link, a key, a title and a date.",
     "key": [
       "hybridRetriever",
       "toPassage",
@@ -1008,7 +1008,7 @@
     "path": ".gitlab-ci.yml",
     "type": "file",
     "summary": "The GitLab CI pipeline: checks, review and the production deploy in 3 stages.",
-    "details": "Jobs are backend (pnpm run check), dependency-audit (pnpm audit in both workspaces), eval-gate (scores the evaluation fixtures), documentation (strict docs build), frontend, deployment:review and deployment:production. The production deploy runs only in CI behind a reviewed diff. The file has not run yet, because the repository remote is GitHub.",
+    "details": "Jobs are backend (pnpm run check), dependency-audit (pnpm audit in both workspaces), eval-gate (scores the evaluation fixtures), documentation (strict docs build), frontend, deployment:review and deployment:production. The production deploy runs only in CI behind a reviewed diff.",
     "key": []
   },
   {
@@ -1049,8 +1049,8 @@
   {
     "path": "GLOSSARY.md",
     "type": "file",
-    "summary": "The shared dictionary of system terms, with the words to avoid.",
-    "details": "Defines terms such as Question, Answer, Corpus and Spend stop so code, docs and tickets use the same names. Each term lists words not to use.",
+    "summary": "The agent file of glossary terms, each with the words to avoid.",
+    "details": "Agents use each term and never the words in its Avoid list. The meaning of each term is in docs/glossary.md.",
     "key": []
   },
   {
@@ -1300,7 +1300,7 @@
     "path": "infra/api-protection.test.ts",
     "type": "file",
     "summary": "Checks what each apiProtection mode creates: an open API in none, a shared secret and wiring in secret-header.",
-    "details": "The none mode has no resource policy and no secret. The secret-header mode creates 1 secret, gives the query Lambda read access to it only and adds no authorizer. An unknown mode fails synth. It runs with pnpm run check and in CI.",
+    "details": "The none mode has no resource policy and no secret. The secret-header mode creates 1 secret, gives the query Lambda read access to it only and adds no authorizer. An unknown mode fails synth.",
     "key": [
       "synthesizes the open API",
       "fails synth on an unknown mode",
@@ -1344,7 +1344,7 @@
     "path": "infra/deployment-config.test.ts",
     "type": "file",
     "summary": "Pins the production deployment configuration contract and its validation.",
-    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused. It runs with pnpm run check and in CI.",
+    "details": "It checks that only the explicit production stack pair is allowed and that apiProtection, generation settings, source import, index age warning, refusal alarm settings, conversation window, budgets and model ARNs are validated and emitted as CDK context. A config without embeddingModelArn is refused.",
     "key": [
       "permits only the explicit production stack pair",
       "validates apiProtection",
@@ -1379,7 +1379,7 @@
     "path": "infra/model-region-check.test.ts",
     "type": "file",
     "summary": "Unit tests for the deploy-time model Region check.",
-    "details": "Every Region a model call can reach must be an allowed European Region. The default set is the 6 EU Regions the eu. profiles use, and London and Zurich are refused. Application profiles are resolved to their destinations. It runs with pnpm run check and in CI.",
+    "details": "Every Region a model call can reach must be an allowed European Region. The default set is the 6 EU Regions the eu. profiles use, and London and Zurich are refused. Application profiles are resolved to their destinations.",
     "key": [
       "defaults to the 6 EU Regions",
       "refuses eu-west-2 and eu-central-2",
@@ -1403,7 +1403,7 @@
     "path": "infra/production-deploy-guard.test.ts",
     "type": "file",
     "summary": "Tests the guard that refuses a production CDK context outside GitLab CI.",
-    "details": "A normal local dev context and the protected CI production context pass. A raw production context on a laptop is refused. It runs with pnpm run check and in CI.",
+    "details": "A normal local dev context and the protected CI production context pass. A raw production context on a laptop is refused.",
     "key": [
       "allows a normal local dev context",
       "refuses a raw production context outside GitLab CI",
@@ -1460,7 +1460,7 @@
     "path": "infra/constructs/cleanup-lambda.test.ts",
     "type": "file",
     "summary": "Checks the cleanup function of each source: its own lock and storage permissions, and its bundled allowlist.",
-    "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source, and that the bundled function fails at cold start without its allowlist file. It runs with pnpm run check and in CI.",
+    "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source, and that the bundled function fails at cold start without its allowlist file.",
     "key": [
       "has only the permissions needed for its own cleanup",
       "fails at cold start without the bundled list"
@@ -1478,8 +1478,8 @@
   {
     "path": "infra/constructs/cost-control-construct.ts",
     "type": "file",
-    "summary": "The money backstop: AWS Budgets, the Budget watcher Lambda and cost alerts.",
-    "details": "A monthly budget at 100% actual cost publishes to an SNS topic, and the Budget watcher Lambda then engages the Spend stop. Daily and monthly alert thresholds, forecast alerts and Cost Anomaly Detection only email the ops topic. Budgets data lags, so this is a backstop, not a real-time limit.",
+    "summary": "Cost control: AWS Budgets, the Budget watcher Lambda and cost alerts.",
+    "details": "A monthly budget at 100% actual cost publishes to an SNS topic, and the Budget watcher Lambda then engages the Spend stop. Daily and monthly alert thresholds, forecast alerts and Cost Anomaly Detection only email the ops topic. Budgets data lags, so this is the last limit, not a real-time one.",
     "key": [
       "CostControlConstruct"
     ]
@@ -1488,7 +1488,7 @@
     "path": "infra/constructs/evaluation-schedule-construct.test.ts",
     "type": "file",
     "summary": "Checks the optional scheduled Evaluation run: off by default, EventBridge to a runner Lambda to /query.",
-    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission, that a bad schedule fails at synth and that the bundle copies the company evaluation files when eval/company holds them, and the sample files otherwise. It runs with pnpm run check and in CI.",
+    "details": "The schedule exists only when the deploy sets evalSchedule, because each run uses daily-cap units. The test also checks the runner's log read permission, that a bad schedule fails at synth and that the bundle copies the company evaluation files when eval/company holds them, and the sample files otherwise.",
     "key": [
       "is absent unless the deploy asks for it",
       "runs on the configured schedule without retries",
@@ -1509,7 +1509,7 @@
     "path": "infra/constructs/feedback-notify-construct.test.ts",
     "type": "file",
     "summary": "Checks the feedback email: a Pipe from the feedback table stream to the ops topic, 1 email per thumbs-down.",
-    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish. It runs with pnpm run check and in CI.",
+    "details": "The test checks 1 Pipe, 1 filter on verdict down, retries and a dead-letter queue, a message template with 4 fields and a role that can only read the stream and publish.",
     "key": [
       "exactly 1 Pipe reads the stream",
       "exactly 1 filter: verdict = down",
@@ -1531,7 +1531,7 @@
     "path": "infra/constructs/import-batch-steps.test.ts",
     "type": "file",
     "summary": "Tests the ImportBatch child state machine in the simulator.",
-    "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried. It runs with pnpm run check and in CI.",
+    "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried.",
     "key": [
       "has the 5 approved states",
       "continues beyond eight batches",
@@ -1552,7 +1552,7 @@
     "path": "infra/constructs/index-machine.test.ts",
     "type": "file",
     "summary": "Runs the index workflow state machine in the simulator and pins its paths.",
-    "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry. It runs with pnpm run check and in CI.",
+    "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry.",
     "key": [
       "runs the 3 control Lambdas at 256 MB",
       "has the 10 states",
@@ -1564,7 +1564,7 @@
     "path": "infra/constructs/ingestion-function.test.ts",
     "type": "file",
     "summary": "Checks that the temp folder of the bundled allowlist files does not outlive the synth.",
-    "details": "The ingestion Lambdas stage their allowlist files in a temp folder while CDK bundles them. The test checks that no folder is left after a synth, and none after the Lambda constructor throws. It runs with pnpm run check and in CI.",
+    "details": "The ingestion Lambdas stage their allowlist files in a temp folder while CDK bundles them. The test checks that no folder is left after a synth, and none after the Lambda constructor throws.",
     "key": [
       "leaves no rag-ingestion-bundle folder after a synth",
       "removes the folder when the Lambda constructor throws"
@@ -1574,7 +1574,7 @@
     "path": "infra/constructs/ingestion-function.ts",
     "type": "file",
     "summary": "Helper that creates every ingestion Lambda.",
-    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. Allowlists ship as bundled files, not environment variables. It also holds the importer memory size and the allowlist file writer, which the importer and cleanup Lambdas share.",
+    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. The allowlists go into the Lambda package as files, not environment variables. It also holds the importer memory size and the allowlist file writer, which the importer and cleanup Lambdas share.",
     "key": [
       "ingestionFunction",
       "allowlistJson",
@@ -1603,7 +1603,7 @@
     "path": "infra/constructs/invocation-logging-construct.test.ts",
     "type": "file",
     "summary": "Checks the opt-in Bedrock model invocation logging.",
-    "details": "It is off unless context invocationLogging is on. When on, the log group is KMS-encrypted, kept 30 days and masks personal data, and only this account's Bedrock can assume the delivery role. It runs with pnpm run check and in CI.",
+    "details": "It is off unless context invocationLogging is on. When on, the log group is KMS-encrypted, kept 30 days and masks personal data, and only this account's Bedrock can assume the delivery role.",
     "key": [
       "is off unless the context turns it on",
       "rejects a value that is not on or off",
@@ -1667,7 +1667,7 @@
     "path": "infra/constructs/query-api-construct.test.ts",
     "type": "file",
     "summary": "Checks the query API's Lambda permissions and the query role's Bedrock actions.",
-    "details": "API Gateway may invoke the query Lambda from the deployed stage only: the 2 methods have 1 permission each and none for the console's test button. The query role has no bedrock:GetInferenceProfile, which no runtime code calls. It runs with pnpm run check and in CI.",
+    "details": "API Gateway may invoke the query Lambda from the deployed stage only: the 2 methods have 1 permission each and none for the console's test button. The query role has no bedrock:GetInferenceProfile, which no runtime code calls.",
     "key": [
       "grants API Gateway invoke from the deployed stage only, with no test-invoke-stage permission",
       "grants the query role no bedrock:GetInferenceProfile"
@@ -1687,7 +1687,7 @@
     "path": "infra/constructs/query-guardrails.test.ts",
     "type": "file",
     "summary": "Checks that the query role may ApplyGuardrail on both guardrails it builds.",
-    "details": "Without this grant the grounding check or the in-call guardrail would be denied at runtime. The test also checks the EU guardrail profile in each destination Region. It runs with pnpm run check and in CI.",
+    "details": "Without this grant the grounding check or the in-call guardrail would be denied at runtime. The test also checks the EU guardrail profile in each destination Region.",
     "key": [
       "grants ApplyGuardrail on both guardrails",
       "grants it on the EU guardrail profile in every destination Region"
@@ -1717,8 +1717,8 @@
   {
     "path": "infra/constructs/importer-lambda.test.ts",
     "type": "file",
-    "summary": "Checks that importer allowlists ship as bundled JSON files, not as environment variables, and the 960-project import map.",
-    "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and land next to index.js, each in its own importer. It runs a real bundle. It also runs the ImportSource machine with 960 projects at concurrency 5 and checks that each project gets 1 child execution. It runs with pnpm run check and in CI.",
+    "summary": "Checks that importer allowlists go into the bundle as JSON files, not as environment variables, and the 960-project import map.",
+    "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and sit next to index.js, each in its own importer. It runs a real bundle. It also runs the ImportSource machine with 960 projects at concurrency 5 and checks that each project gets 1 child execution.",
     "key": [
       "synthesises a 960-project list and a 127-space list",
       "keeps lists out of the Lambda environment",
@@ -1773,7 +1773,7 @@
     "path": "infra/constructs/sync-timing.test.ts",
     "type": "file",
     "summary": "Pins the sync timing numbers and the relations between them.",
-    "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It also checks that one importer step finishes before the stop point, so healthy runs do not trip the duration alarm: a step is documents times requests times 60 times concurrency over requests per minute, with 60 seconds of headroom, and a concurrency too high for the default rate is refused. It runs with pnpm run check and in CI.",
+    "details": "It covers the machine timeouts of 12 and 24 hours, the ownership expiries, the queue handoff and the bounded retry windows. Deployed values are checked in the sync-cadence test. It also checks that one importer step finishes before the stop point, so healthy runs do not trip the duration alarm: a step is documents times requests times 60 times concurrency over requests per minute, with 60 seconds of headroom, and a concurrency too high for the default rate is refused.",
     "key": [
       "The import workflow 12 h, the index workflow 24 h",
       "ownership expiry values",
@@ -1815,7 +1815,7 @@
     "path": "infra/lambdas/budget-watcher/index.test.ts",
     "type": "file",
     "summary": "Unit tests for the Budget watcher Lambda with a fake DynamoDB client.",
-    "details": "It checks that only an AWS Budgets notification for this account, on the budget topic, engages the Spend stop; that an engage writes the item the cost guard reads; and that a declined message is logged once with its reason. No AWS call is made. It runs with pnpm run check and in CI.",
+    "details": "It checks that only an AWS Budgets notification for this account, on the budget topic, engages the Spend stop; that an engage writes the item the cost guard reads; and that a declined message is logged once with its reason. No AWS call is made.",
     "key": [
       "writes the Spend stop item",
       "does NOT engage on a different account",
@@ -1826,7 +1826,7 @@
     "path": "infra/lambdas/budget-watcher/index.ts",
     "type": "file",
     "summary": "Budget watcher Lambda: turns on the Spend stop when the monthly budget hits 100% actual.",
-    "details": "Checks that the SNS message is a real AWS Budgets notification for the right budget, then writes the Spend stop item to the system state DynamoDB table. The query path then refuses every answer until an owner resets it. An unrecognised message only logs and alarms.",
+    "details": "Checks that the SNS message is a real AWS Budgets notification for the right budget, then writes the Spend stop item to the system state DynamoDB table. The query path then refuses every answer until a person resets it. An unrecognised message only logs and alarms.",
     "key": [
       "handler",
       "setSpendStop",
@@ -1853,7 +1853,7 @@
     "path": "infra/lambdas/eval-runner/index.test.ts",
     "type": "file",
     "summary": "Tests the scheduled evaluation runner Lambda.",
-    "details": "It runs the bundled cases against a fake query API, checks the logged result and the exit code, and checks that a missing setting is named before any request. It runs with pnpm run check and in CI.",
+    "details": "It runs the bundled cases against a fake query API, checks the logged result and the exit code, and checks that a missing setting is named before any request.",
     "key": [
       "runs the bundled cases against /query and logs the result with exit code 0",
       "returns exit code 1 when a category falls below its pass mark",
@@ -1871,7 +1871,7 @@
     "path": "infra/lambdas/source-mock/index.scenarios.test.ts",
     "type": "file",
     "summary": "Tests the SourceMock scenarios that change fake content between dev sync runs.",
-    "details": "The MOCK_SCENARIO variable edits, deletes or renames files and pages. The test checks each switch on the raw answer and through the real ingestion source clients over a fake fetch. It runs with pnpm run check and in CI.",
+    "details": "The MOCK_SCENARIO variable edits, deletes or renames files and pages. The test checks each switch on the raw answer and through the real ingestion source clients over a fake fetch.",
     "key": [
       "without MOCK_SCENARIO keeps static data",
       "fails loudly on a non-JSON scenario",
@@ -1883,7 +1883,7 @@
     "path": "infra/lambdas/source-mock/index.test.ts",
     "type": "file",
     "summary": "Tests SourceMock, the fake GitLab and Confluence APIs used for a dev sync test.",
-    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It also checks the wiring: the importers point at the mock only with the flag, and a production build refuses it. It runs with pnpm run check and in CI.",
+    "details": "It checks the paths the ingestion clients call, 404 answers for unknown projects, the optional delay and the 429 windows that test rate limiting. It also checks the wiring: the importers point at the mock only with the flag, and a production build refuses it.",
     "key": [
       "delays GitLab only when enabled",
       "answers head, tree and file reads",
@@ -1999,7 +1999,7 @@
     "path": "scripts/repo-explorer/template.html",
     "type": "file",
     "summary": "The explorer page without its data: layout, styles, the 7 views and the scripts.",
-    "details": "Holds the Overview, the step-by-step players of Ask a question (with a mockup of the Backstage chat), Sync and Ops and alarms with their scenario data, People and journeys, the code that draws the Files tree, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
+    "details": "Holds the 1-row header with the site logo and the light and dark toggle that follows the docs site, the Overview, the step-by-step players of Ask a question (with a mockup of the Backstage chat), Sync and Ops and alarms with their scenario data, People and journeys, the code that draws the Files tree, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
     "key": []
   },
   {
@@ -2026,7 +2026,7 @@
   {
     "path": "skills/",
     "type": "folder",
-    "summary": "Agent skills shipped with the repo.",
+    "summary": "Agent skills kept in the repo.",
     "details": "Currently holds one skill that lets a coding agent ask the deployed docs system a question.",
     "key": []
   },
@@ -2167,7 +2167,7 @@
     "path": "ingestion/core/scope-run.test.ts",
     "type": "file",
     "summary": "Tests scope run ownership and state writes: owner mark, ETag chain and lock checks.",
-    "details": "Every case runs the whole call through runScope. Cases cover the fast path (1 read, 0 writes for an unchanged scope), reading the state file, the owner mark, the ETag chain that fences a scope, the lock check before every state write, and the work a call does under the owner mark.",
+    "details": "Every case runs the whole call through runScope. Cases cover the fast path (1 read, 0 writes for an unchanged scope), reading the state file, the owner mark, the ETag chain that stops a second writer from changing a scope, the lock check before every state write, and the work a call does under the owner mark.",
     "key": []
   },
   {
@@ -2195,7 +2195,7 @@
     "path": "ingestion/core/state.test.ts",
     "type": "file",
     "summary": "Tests the state file: contract example, round trip, strict parser and key rules.",
-    "details": "It uses the contracts/ingestion-state.contract.json example as the good input, and checks that bad shapes fail closed.",
+    "details": "It uses the contracts/ingestion-state.contract.json example as the good input, and checks that bad shapes are refused.",
     "key": []
   },
   {
@@ -2814,7 +2814,7 @@
   {
     "path": "ingestion/handlers/finalise-index.ts",
     "type": "file",
-    "summary": "Lambda that finishes an the index workflow run: commits or releases the source lock.",
+    "summary": "Lambda that finishes an index workflow run: commits or releases the source lock.",
     "details": "The event names 1 result: a Bedrock ingestion job, a start error or a status error. A clean job after a complete import commits the last complete sync and releases the lock in 1 transaction, then publishes the freshness metric. An uncertain result keeps the lock for the next inspection.",
     "key": [
       "handler",
@@ -3013,7 +3013,7 @@
     "path": "frontend/",
     "type": "folder",
     "summary": "The chat user interface workspace: 2 Backstage plugins that put the HIBA chat inside Backstage.",
-    "details": "This folder is its own pnpm workspace (a set of packages that share one install). It holds the browser plugin that draws the chat and the server plugin that forwards questions to the RAG API. The chat runs only inside Backstage.",
+    "details": "This folder is its own pnpm workspace (a set of packages that share one install). It holds the browser plugin that draws the chat and the server plugin that forwards questions to the query API. The chat runs only inside Backstage.",
     "key": []
   },
   {
@@ -3068,8 +3068,8 @@
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/",
     "type": "folder",
-    "summary": "The Backstage server plugin: checks the sign-in, limits questions and forwards them to the RAG API.",
-    "details": "Backstage loads it in its backend. It receives POST requests from the browser plugin and calls the RAG API with a hashed user id.",
+    "summary": "The Backstage server plugin: checks the sign-in, limits questions and forwards them to the query API.",
+    "details": "Backstage loads it in its backend. It receives POST requests from the browser plugin and calls the query API with a hashed user id.",
     "key": []
   },
   {
@@ -3116,7 +3116,7 @@
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
     "type": "file",
-    "summary": "Routes POST /query and /feedback and forwards them to the RAG API.",
+    "summary": "Routes POST /query and /feedback and forwards them to the query API.",
     "details": "It accepts only signed-in users, adds a hashed user id and the optional shared secret, limits questions per user and in total, retries one API Gateway throttle and maps failures to the API's error kinds.",
     "key": [
       "createRouter",
@@ -3605,7 +3605,7 @@
     "path": "frontend/scripts/",
     "type": "folder",
     "summary": "Helper scripts for the frontend workspace.",
-    "details": "Holds the check that proves both plugin tarballs install on their own. The pack:check command runs it.",
+    "details": "Holds the check that both plugin tarballs install on their own. The pack:check command runs it.",
     "key": []
   },
   {
@@ -3686,7 +3686,7 @@
   {
     "path": "eval/draft-evaluation-set.ts",
     "type": "file",
-    "summary": "Offline helper that asks a model to draft new evaluation cases from corpus pages for the owner to review.",
+    "summary": "Offline helper that asks a model to draft new evaluation cases from corpus pages for the Owner to review.",
     "details": "It reads Markdown and HTML pages, asks an eu. model for candidates, runs a second critique call and writes a draft file marked not approved. It never writes the evaluation set itself. Run it by hand with pnpm run eval:draft.",
     "key": [
       "checkModelArn",
@@ -3700,14 +3700,14 @@
     "path": "eval/evaluation_set.json",
     "type": "file",
     "summary": "The 28 sample evaluation cases over the sample corpus, in 4 categories.",
-    "details": "There are 15 factual, 8 exact-identifier, 2 multi-hop and 3 refusal cases. Each names a question, an expected source and an expected answer fragment. The cases are placeholders until the owner curates a real set.",
+    "details": "There are 15 factual, 8 exact-identifier, 2 multi-hop and 3 refusal cases. Each names a question, an expected source and an expected answer fragment. The cases are placeholders until the Owner curates a real set.",
     "key": []
   },
   {
     "path": "eval/fixtures/",
     "type": "folder",
     "summary": "Small fixed inputs for the scorer tests and the CI evaluation check.",
-    "details": "The files hold sample cases, matching pass marks and 2 runs, one at and one below the pass marks. They are not owner inputs.",
+    "details": "The files hold sample cases, matching pass marks and 2 runs, one at and one below the pass marks. They are not Owner inputs.",
     "key": []
   },
   {
@@ -3728,7 +3728,7 @@
     "path": "eval/fixtures/observations-below-pass-mark.json",
     "type": "file",
     "summary": "A fixture run with one refusal case answered, so refusal falls below its pass mark.",
-    "details": "The CI eval-gate job expects this run to fail with exit 1, which proves the check can fail.",
+    "details": "The CI eval-gate job expects this run to fail with exit 1, which shows that the check can fail.",
     "key": []
   },
   {
@@ -3767,7 +3767,7 @@
     "path": "eval/pass_marks.json",
     "type": "file",
     "summary": "Placeholder pass marks per category for the sample evaluation set.",
-    "details": "The marks are factual 0.8, exact-identifier 0.9, multi-hop 0.6 and refusal 1.0. A score below its mark is reported but blocks nothing. The owner sets real marks.",
+    "details": "The marks are factual 0.8, exact-identifier 0.9, multi-hop 0.6 and refusal 1.0. A score below its mark is reported but blocks nothing. The Owner sets real marks.",
     "key": []
   },
   {
@@ -3858,7 +3858,7 @@
     "path": "tests/architecture/alarm-names.architecture.test.ts",
     "type": "file",
     "summary": "Pins the full set of 32 alarms by name and requires a runbook row for each one.",
-    "details": "Renaming an alarm deletes and recreates it, so this test fails on any change to the set. It also checks that every alarm named in docs/RUNBOOK.md exists in the synthesized stacks. It runs with pnpm run check and in CI.",
+    "details": "Renaming an alarm deletes and recreates it, so this test fails on any change to the set. It also checks that every alarm named in docs/RUNBOOK.md exists in the synthesized stacks.",
     "key": [
       "synthesizes exactly the 32 pinned alarms",
       "every alarm named in the runbook exists",
@@ -3868,8 +3868,8 @@
   {
     "path": "tests/architecture/cost-controls.architecture.test.ts",
     "type": "file",
-    "summary": "Pins the cost backstop: Budgets topic policy, the Budget watcher checks and the Spend stop alert.",
-    "details": "It checks that only this account's budget messages reach the watcher, that the watcher engages the Spend stop (the switch that stops answers) only on a genuine message and that engaging alerts the ops topic. It also pins the daily cap and budget values. It runs with pnpm run check and in CI.",
+    "summary": "Pins the cost limits: Budgets topic policy, the Budget watcher checks and the Spend stop alert.",
+    "details": "It checks that only this account's budget messages reach the watcher, that the watcher engages the Spend stop (the switch that stops answers) only on a genuine message and that engaging alerts the ops topic. It also pins the daily cap and budget values.",
     "key": [
       "restricts SNS:Publish to this account",
       "engages on a genuine Budgets notification",
@@ -3881,7 +3881,7 @@
     "path": "tests/architecture/env-contract.architecture.test.ts",
     "type": "file",
     "summary": "Checks that the environment variables infra gives the query Lambda are exactly the ones the wiring file reads.",
-    "details": "It synthesizes the real stack and starts the real wiring file with that environment. It also checks that no variable whose absence would silently change behaviour is dropped, and that only the one answer path exists. It runs with pnpm run check and in CI.",
+    "details": "It synthesizes the real stack and starts the real wiring file with that environment. It also checks that no variable whose absence would silently change behaviour is dropped, and that only the one answer path exists.",
     "key": [
       "composes the production app from exactly the variables infra sets",
       "sets every variable whose absence would change behaviour",
@@ -3893,7 +3893,7 @@
     "path": "tests/architecture/guardrail-version.architecture.test.ts",
     "type": "file",
     "summary": "Requires a new guardrail version whenever a grounding or filter setting changes.",
-    "details": "A guardrail version holds a copy of the settings, so a change must cut a new version. The test checks that the version description names the threshold and a message fingerprint, and that the grounding guardrail stays on the Standard tier. It runs with pnpm run check and in CI.",
+    "details": "A guardrail version holds a copy of the settings, so a change must cut a new version. The test checks that the version description names the threshold and a message fingerprint, and that the grounding guardrail stays on the Standard tier.",
     "key": [
       "different threshold gives a different GuardrailVersion",
       "names the literal threshold in the description",
@@ -3905,7 +3905,7 @@
     "path": "tests/architecture/ingestion-env.architecture.test.ts",
     "type": "file",
     "summary": "Allows only the importer handlers to read process.env.",
-    "details": "Core code, AWS adapters and source clients get every setting as an argument, so tests can pass their own environment. The test scans the source text of the ingestion folder. It runs with pnpm run check and in CI.",
+    "details": "Core code, AWS adapters and source clients get every setting as an argument, so tests can pass their own environment. The test scans the source text of the ingestion folder.",
     "key": [
       "handlers read process.env",
       "no other production file reads it"
@@ -3915,7 +3915,7 @@
     "path": "tests/architecture/interface-fake-coverage.architecture.test.ts",
     "type": "file",
     "summary": "Requires a fake implementation for every interface that declares a method.",
-    "details": "It reads the interfaces folder and the fake folder and compares them, so a new interface without a fake fails. Interfaces that hold only fields need no fake. It runs with pnpm run check and in CI.",
+    "details": "It reads the interfaces folder and the fake folder and compares them, so a new interface without a fake fails. Interfaces that hold only fields need no fake.",
     "key": [
       "finds a fake implementing every interface that declares a method"
     ]
@@ -3924,7 +3924,7 @@
     "path": "tests/architecture/no-aws-in-core.architecture.test.ts",
     "type": "file",
     "summary": "Keeps AWS SDK and CDK imports out of core and module code, and keeps infra and scripts to type-only imports from src.",
-    "details": "It scans import lines in src/core, src/modules and ingestion/core, and checks that none reaches src/implementations. Lint covers only part of this, so this test is the full guard. It runs with pnpm run check and in CI.",
+    "details": "It scans import lines in src/core, src/modules and ingestion/core, and checks that none reaches src/implementations. Lint covers only part of this, so this test is the full guard.",
     "key": [
       "imports no AWS SDK/CDK",
       "imports nothing from src/implementations",
@@ -3936,7 +3936,7 @@
     "path": "tests/architecture/observability.architecture.test.ts",
     "type": "file",
     "summary": "Pins log retention and the alarms, dashboard and metrics that report failures to the ops topic.",
-    "details": "Every log group must keep logs for a bounded time. API errors, query Lambda health, importer errors, audit failures, refused questions (3 or more within 15 minutes by default, set by context refusalAlarmCount and refusalAlarmMinutes) and the first over-cap, permanent or grounding failure must alarm to the 1 shared ops topic. It runs with pnpm run check and in CI.",
+    "details": "Every log group must keep logs for a bounded time. API errors, query Lambda health, importer errors, audit failures, refused questions (3 or more within 15 minutes by default, set by context refusalAlarmCount and refusalAlarmMinutes) and the first over-cap, permanent or grounding failure must alarm to the 1 shared ops topic.",
     "key": [
       "alarms API 5xx and query Lambda health to SNS",
       "owns the single ops topic",
@@ -3948,7 +3948,7 @@
     "path": "tests/architecture/query-api-iam.architecture.test.ts",
     "type": "file",
     "summary": "Pins the query role's security-critical permissions and the grounding guardrail's BLOCK action.",
-    "details": "It checks that the role can read and update DynamoDB items but not run transactions, that model access stays inside EU Regions and that state tables allow no Query or Scan. It runs with pnpm run check and in CI.",
+    "details": "It checks that the role can read and update DynamoDB items but not run transactions, that model access stays inside EU Regions and that state tables allow no Query or Scan.",
     "key": [
       "no dynamodb:TransactWriteItems",
       "grounding filter Action BLOCK",
@@ -3960,7 +3960,7 @@
     "path": "tests/architecture/query-api.architecture.test.ts",
     "type": "file",
     "summary": "Pins the shape of the /query REST API: no GET, no resource policy, a regional endpoint and the 2 protection modes.",
-    "details": "It also checks that context overrides for allowed origins and the daily cap work, that bad values fail before synth and that the query Lambda times out before API Gateway does. It runs with pnpm run check and in CI.",
+    "details": "It also checks that context overrides for allowed origins and the daily cap work, that bad values fail before synth and that the query Lambda times out before API Gateway does.",
     "key": [
       "serves no GET method",
       "has exactly the none and secret-header modes",
@@ -3972,7 +3972,7 @@
     "path": "tests/architecture/query-response-contract.architecture.test.ts",
     "type": "file",
     "summary": "Checks the backend half of the /query and /feedback wire contract against the shared contract file.",
-    "details": "The backend and the frontend share no types, so each side compares its lists to contracts/query-response.contract.json. This file covers error kinds, index status fields, feedback categories and the guardrail block text. It runs with pnpm run check and in CI.",
+    "details": "The backend and the frontend share no types, so each side compares its lists to contracts/query-response.contract.json. This file covers error kinds, index status fields, feedback categories and the guardrail block text.",
     "key": [
       "error kinds equal the contract set",
       "index status carries the contract fields",
@@ -3984,7 +3984,7 @@
     "path": "tests/architecture/region.architecture.test.ts",
     "type": "file",
     "summary": "Requires every CDK stack to be placed in eu-west-1.",
-    "details": "This pins the EU-only rule, so no stack can move to another Region by accident. It runs with pnpm run check and in CI.",
+    "details": "This pins the EU-only rule, so no stack can move to another Region by accident.",
     "key": [
       "every stack in the app is eu-west-1"
     ]
@@ -3993,7 +3993,7 @@
     "path": "tests/architecture/runtime-upgrade.architecture.test.ts",
     "type": "file",
     "summary": "Pins the Lambda runtime baseline to Node.js 24.",
-    "details": "The test fails on any function in the target stacks that runs an older runtime. A runtime change needs a recorded decision. It runs with pnpm run check and in CI.",
+    "details": "The test fails on any function in the target stacks that runs an older runtime. A runtime change needs a recorded decision.",
     "key": [
       "uses Node.js 24 for target-stack functions"
     ]
@@ -4002,7 +4002,7 @@
     "path": "tests/architecture/source-record.architecture.test.ts",
     "type": "file",
     "summary": "Pins who may write the source record and the lock record in the sync machines.",
-    "details": "Only the finalisation step may commit a source record, and only conditioned writes may touch the lock. The test checks the sync machine definitions against the shared contract file. It runs with pnpm run check and in CI.",
+    "details": "Only the finalisation step may commit a source record, and only conditioned writes may touch the lock. The test checks the sync machine definitions against the shared contract file.",
     "key": [
       "The index workflow only records its job id",
       "only FinaliseResult can commit",
@@ -4013,7 +4013,7 @@
     "path": "tests/architecture/stack-ownership.architecture.test.ts",
     "type": "file",
     "summary": "Pins which resources the ingestion stack and the retrieval stack own, so neither takes the other's.",
-    "details": "The ingestion stack owns the vector index, the knowledge base and the data sources. The retrieval stack owns the /query API and its settings, and holds no evidence resources. It runs with pnpm run check and in CI.",
+    "details": "The ingestion stack owns the vector index, the knowledge base and the data sources. The retrieval stack owns the /query API and its settings, and holds no evidence resources.",
     "key": [
       "IngestionStack owns the S3 Vectors index",
       "IngestionStack has no serving API",
@@ -4025,7 +4025,7 @@
     "path": "tests/architecture/sync-alarms.architecture.test.ts",
     "type": "file",
     "summary": "Pins the sync alarms that signal a stale index.",
-    "details": "It checks importer error alarms, timed-out and aborted machine executions, the freshness metric with missing data counted as a breach, dead-letter queues on schedules and duration alarms before the Lambda timeout. It reads the synthesized template. It runs with pnpm run check and in CI.",
+    "details": "It checks importer error alarms, timed-out and aborted machine executions, the freshness metric with missing data counted as a breach, dead-letter queues on schedules and duration alarms before the Lambda timeout. It reads the synthesized template.",
     "key": [
       "alarms ExecutionsTimedOut and ExecutionsAborted",
       "freshness SUM < 1 with BREACHING",
@@ -4037,7 +4037,7 @@
     "path": "tests/architecture/sync-cadence.architecture.test.ts",
     "type": "file",
     "summary": "Checks that the sync schedule survives 1 missed run and that the freshness alarm fires before users see a stale index.",
-    "details": "It relates the schedule, a healthy run, the ownership expiries and the 48 hour stale threshold, using values read from the synthesized stacks. It also checks that schedules are off by default. It runs with pnpm run check and in CI.",
+    "details": "It relates the schedule, a healthy run, the ownership expiries and the 48 hour stale threshold, using values read from the synthesized stacks. It also checks that schedules are off by default.",
     "key": [
       "one missed run does not mark the index stale",
       "ownership expiries cover machine timeouts",
@@ -4049,7 +4049,7 @@
     "path": "tests/architecture/sync-machines.architecture.test.ts",
     "type": "file",
     "summary": "Runs the import workflow state machine in the simulator and pins every path through it.",
-    "details": "It checks the approved states, ownership checks, per-source isolation, retries, native release and the handoff near the timeout. Each source runs the same definition with its own importer. It runs with pnpm run check and in CI.",
+    "details": "It checks the approved states, ownership checks, per-source isolation, retries, native release and the handoff near the timeout. Each source runs the same definition with its own importer.",
     "key": [
       "has the 15 approved top-level states",
       "each source calls only its own importer",
@@ -4061,7 +4061,7 @@
     "path": "tests/architecture/wiring.architecture.test.ts",
     "type": "file",
     "summary": "Checks that the corpus bucket, knowledge base data sources and importers are wired together as native resources.",
-    "details": "It checks that no custom resource creates the knowledge base, that the sample corpus seeds only in dev with no GitLab project, that no sync is scheduled without a source and that credential secrets exist. It runs with pnpm run check and in CI.",
+    "details": "It checks that no custom resource creates the knowledge base, that the sample corpus seeds only in dev with no GitLab project, that no sync is scheduled without a source and that credential secrets exist.",
     "key": [
       "provisions the KB and data sources natively",
       "custom resource only for the grounding guardrail",
@@ -4073,7 +4073,7 @@
     "path": "tests/asl-simulator.test.ts",
     "type": "file",
     "summary": "Unit tests for the Step Functions simulator in tests/support.",
-    "details": "The simulator is the evidence for every sync machine path, so each rule it applies is tested against a hand-written definition. It covers Retry and Catch, JSONata Arguments and Output, Choice assignments, Map output and variable scope and the $hash function, and that a JSONPath state throws. It runs with pnpm run check and in CI.",
+    "details": "The simulator is the evidence for every sync machine path, so each rule it applies is tested against a hand-written definition. It covers Retry and Catch, JSONata Arguments and Output, Choice assignments, Map output and variable scope and the $hash function, and that a JSONPath state throws.",
     "key": [
       "retries a throttle up to MaxAttempts, then takes the first matching Catch",
       "throws on a JSONPath state instead of simulating it",
@@ -4085,7 +4085,7 @@
     "path": "tests/block-non-dev-deploy-hook.test.ts",
     "type": "file",
     "summary": "Tests the hook script that stops an agent from running a non-dev release command.",
-    "details": "The test feeds the hook the same JSON that Claude Code sends and checks exit code 2 for blocked commands and 0 for allowed ones. The hook sees only the typed command, so production protection stays in CI. It runs with pnpm run check and in CI.",
+    "details": "The test feeds the hook the same JSON that Claude Code sends and checks exit code 2 for blocked commands and 0 for allowed ones. The hook sees only the typed command, so production protection stays in CI.",
     "key": [
       "blocks non-dev commands",
       "allows dev commands",
@@ -4096,7 +4096,7 @@
     "path": "tests/bruno-collection.test.ts",
     "type": "file",
     "summary": "Keeps the Bruno API request collection in step with the serving handler.",
-    "details": "Every request must target a real route, every JSON body must parse and every public route needs a request. The collection must commit no live URL and must send the shared secret from an empty environment variable. It runs with pnpm run check and in CI.",
+    "details": "Every request must target a real route, every JSON body must parse and every public route needs a request. The collection must commit no live URL and must send the shared secret from an empty environment variable.",
     "key": [
       "names every public route of the serving handler",
       "has valid JSON in every body",
@@ -4108,7 +4108,7 @@
     "path": "tests/cost-widget.test.ts",
     "type": "file",
     "summary": "Checks the dashboard cost widgets for model cost per day and per answered question.",
-    "details": "Prices come from deployment/unit-prices.json. The widgets are left out, with a warning, when the model has no price or no model is set. It also checks the guardrail text unit widgets. It runs with pnpm run check and in CI.",
+    "details": "Prices come from deployment/unit-prices.json. The widgets are left out, with a warning, when the model has no price or no model is set. It also checks the guardrail text unit widgets.",
     "key": [
       "shows cost per day and per answered question",
       "leaves widgets out with a warning when no price",
@@ -4119,7 +4119,7 @@
     "path": "tests/deploy-checks-cli.test.ts",
     "type": "file",
     "summary": "Runs the deploy-dev.sh --checks mode against a fake aws command and reads its output.",
-    "details": "Each failure must print 1 fix line. The test checks that a healthy run makes only read calls plus 1 model probe, that the probe can be skipped and that a legacy base model or a refused probe fails. Nothing reaches AWS. It runs with pnpm run check and in CI.",
+    "details": "Each failure must print 1 fix line. The test checks that a healthy run makes only read calls plus 1 model probe, that the probe can be skipped and that a legacy base model or a refused probe fails. Nothing reaches AWS.",
     "key": [
       "passes with only read calls plus 1 probe",
       "skips the probe with CHECKS_SKIP_MODEL_PROBE",
@@ -4130,20 +4130,20 @@
   {
     "path": "tests/deploy-guide.test.ts",
     "type": "file",
-    "summary": "Ties the laptop deploy guide to the code it describes.",
-    "details": "It checks that every step has a Worked when line, that human-only steps are marked, that the flags and inputs match deploy-dev.sh and that no real account id or endpoint appears. It runs with pnpm run check and in CI.",
+    "summary": "Ties the 2 dev deploy pages, the new dev account page and the laptop deploy page, to the code they describe.",
+    "details": "It checks that human-only steps are marked, that missing deployer answers carry DEPLOYER-FILL, that the flags and inputs match deploy-dev.sh, that the toolchain check, the stacks and dailyCap are named, that no real account id or endpoint appears, that the expected quick check output is what scripts/quick-check.mjs prints, and that a no-source dev deploy starts the query Lambda.",
     "key": [
-      "gives every step a Worked when line",
       "marks the human-only steps",
-      "names the flags the script implements",
-      "names every input the checks read"
+      "names the pre-deploy checks and deploy flags the script implements",
+      "names every input the pre-deploy checks read, as the script spells it",
+      "matches what scripts/quick-check.mjs prints against that API"
     ]
   },
   {
     "path": "tests/deploy-production.test.ts",
     "type": "file",
     "summary": "Tests the refusals of the production deploy script and a review that reaches CDK.",
-    "details": "The script refuses outside CI and refuses a review artifact from another revision, configuration or account. One review of a filled, valid configuration runs against stub aws and pnpm programs on PATH and stops at cdk diff, so the account, cost tag, stack and model checks run in order; the deploy order is pinned by reading the script source. It runs with pnpm run check and in CI.",
+    "details": "The script refuses outside CI and refuses a review artifact from another revision, configuration or account. One review of a filled, valid configuration runs against stub aws and pnpm programs on PATH and stops at cdk diff, so the account, cost tag, stack and model checks run in order; the deploy order is pinned by reading the script source.",
     "key": [
       "refuses before touching config or AWS",
       "accepts an artifact for this revision",
@@ -4155,7 +4155,7 @@
     "path": "tests/deploy-script-cli.test.ts",
     "type": "file",
     "summary": "Spawns the production deploy script and checks that each refusal prints a fix line, not a stack trace.",
-    "details": "The output exists only at the process boundary, so the real script runs. The test also checks that the happy path still succeeds quietly. It runs with pnpm run check and in CI.",
+    "details": "The output exists only at the process boundary, so the real script runs. The test also checks that the happy path still succeeds quietly.",
     "key": [
       "prints the usage line when the config flag is missing",
       "prints the CI-only refusal alone",
@@ -4166,7 +4166,7 @@
     "path": "tests/doc-drift.test.ts",
     "type": "file",
     "summary": "Checks that live docs state the sync hours the code schedules and name every CI validate job.",
-    "details": "A failure names the documents to update. The test also guards against checking nothing by requiring that documents are found. It runs with pnpm run check and in CI.",
+    "details": "A failure names the documents to update. The test also guards against checking nothing by requiring that documents are found.",
     "key": [
       "finds documents to check",
       "every hour attributed to the sync is scheduled",
@@ -4177,7 +4177,7 @@
     "path": "tests/doc-unsafe-commands.test.ts",
     "type": "file",
     "summary": "Checks that no live doc gives a reader a harmful command.",
-    "details": "It looks for approval skips, inline secrets, a forged GITLAB_CI prefix, a registry install of an unpublished plugin and destroy commands. Prose that quotes a pattern to warn about it is exempt. It runs with pnpm run check and in CI.",
+    "details": "It looks for approval skips, inline secrets, a forged GITLAB_CI prefix, a registry install of an unpublished plugin and destroy commands. Prose that quotes a pattern to warn about it is exempt.",
     "key": [
       "no human skips the approval prompt",
       "--secret-string takes a file reference",
@@ -4188,7 +4188,7 @@
     "path": "tests/document-metadata-contract.test.ts",
     "type": "file",
     "summary": "Checks the TypeScript readers against the shared document metadata contract file.",
-    "details": "Both importers write these metadata keys, so a rename on either side must fail a test. The test also checks the hybrid search filter key and which index keys stay filterable. It runs with pnpm run check and in CI.",
+    "details": "Both importers write these metadata keys, so a rename on either side must fail a test. The test also checks the hybrid search filter key and which index keys stay filterable.",
     "key": [
       "lists only keys the readers know",
       "toPassage reads url, title and modified_at",
@@ -4200,7 +4200,7 @@
     "path": "tests/evaluation-set-corpus.test.ts",
     "type": "file",
     "summary": "Checks that every sample evaluation case still matches the sample corpus.",
-    "details": "Each case must cite an existing document, its expected phrase must appear in the source and its seeded metadata url must match. Refusal cases must have no source. This avoids false quality drops in a live run. It runs with pnpm run check and in CI.",
+    "details": "Each case must cite an existing document, its expected phrase must appear in the source and its seeded metadata url must match. Refusal cases must have no source. This avoids false quality drops in a live run.",
     "key": [
       "has sourced cases to check",
       "cites a document that exists",
@@ -4212,7 +4212,7 @@
     "path": "tests/glossary-terms.test.ts",
     "type": "file",
     "summary": "Fails when a live doc uses a retired word that the glossary replaces.",
-    "details": "Each listed word has no other meaning in the repo, so a match is always the old term. The test also checks that the docs holding the most terms are scanned. It runs with pnpm run check and in CI.",
+    "details": "Each listed word has no other meaning in the repo, so a match is always the old term. The test also checks that the docs holding the most terms are scanned.",
     "key": [
       "has no retired word outside the glossary",
       "checks the docs that hold the most terms"
@@ -4222,7 +4222,7 @@
     "path": "tests/grounding-guardrail-check.test.ts",
     "type": "file",
     "summary": "Tests the post-deploy read-back of the grounding guardrail.",
-    "details": "CloudFormation cannot see the Standard tier, so the deploy script reads the published version and checks it. The verdict logic is tested directly and the runtime path uses mocked AWS calls. It runs with pnpm run check and in CI.",
+    "details": "CloudFormation cannot see the Standard tier, so the deploy script reads the published version and checks it. The verdict logic is tested directly and the runtime path uses mocked AWS calls.",
     "key": [
       "passes a valid published Standard guardrail",
       "fails on a missing response",
@@ -4233,7 +4233,7 @@
     "path": "tests/hybrid-retrieval-wiring.test.ts",
     "type": "file",
     "summary": "Checks the hybrid search wiring of the query Lambda and the conversation table.",
-    "details": "The Lambda gets the index ARN and the knowledge base's own embedding model, and the role may read only that index. The conversation table has a session key, a TTL and on-demand billing. It runs with pnpm run check and in CI.",
+    "details": "The Lambda gets the index ARN and the knowledge base's own embedding model, and the role may read only that index. The conversation table has a session key, a TTL and on-demand billing.",
     "key": [
       "writes VECTOR_INDEX_ARN and EMBEDDING_MODEL_ARN",
       "passes the KB embedding model ARN",
@@ -4245,7 +4245,7 @@
     "path": "tests/hybrid-search-index.test.ts",
     "type": "file",
     "summary": "Checks that the S3 Vectors index has full-text search turned on and exposes its ARNs.",
-    "details": "The template leaves text search off the index resource, and a custom resource turns it on with a limited permission. The index and embedding model ARNs are stack outputs. It runs with pnpm run check and in CI.",
+    "details": "The template leaves text search off the index resource, and a custom resource turns it on with a limited permission. The index and embedding model ARNs are stack outputs.",
     "key": [
       "leaves TextSearchConfigurations off the template",
       "turns on full-text search",
@@ -4257,7 +4257,7 @@
     "path": "tests/import-source-iam-synth.test.ts",
     "type": "file",
     "summary": "Checks that no IAM statement allows redriving a sync machine execution.",
-    "details": "CDK adds a redrive action to the import workflow policy, and the owner decided to deny it. The test checks that only Start, Describe and Stop remain for the child executions. It runs with pnpm run check and in CI.",
+    "details": "CDK adds a redrive action to the import workflow policy, and we deny it. The test checks that only Start, Describe and Stop remain for the child executions.",
     "key": [
       "no statement allows states:RedriveExecution",
       "Map policy keeps Start, Describe and Stop"
@@ -4267,7 +4267,7 @@
     "path": "tests/ingestion-engine-synth.test.ts",
     "type": "file",
     "summary": "Checks the shared ingestion engine as deployed once per source.",
-    "details": "Function logical ids are pinned because a change replaces the function and its log group. Each importer has its own role limited to its own prefixes, secret and lock key, its own alarm and a versioned encrypted corpus bucket. It runs with pnpm run check and in CI.",
+    "details": "Function logical ids are pinned because a change replaces the function and its log group. Each importer has its own role limited to its own prefixes, secret and lock key, its own alarm and a versioned encrypted corpus bucket.",
     "key": [
       "keeps its function logical ID, runtime and timeout",
       "has its own role limited to its prefixes",
@@ -4279,7 +4279,7 @@
     "path": "tests/kb-role-trust.test.ts",
     "type": "file",
     "summary": "Checks the knowledge base service role trust policy against confused-deputy misuse.",
-    "details": "The role trusts Bedrock only for this account and only for knowledge bases in this Region and account, using aws:SourceAccount and aws:SourceArn conditions. It runs with pnpm run check and in CI.",
+    "details": "The role trusts Bedrock only for this account and only for knowledge bases in this Region and account, using aws:SourceAccount and aws:SourceArn conditions.",
     "key": [
       "requires aws:SourceAccount and an aws:SourceArn ArnLike"
     ]
@@ -4288,7 +4288,7 @@
     "path": "tests/lambda-handler-targets.test.ts",
     "type": "file",
     "summary": "Checks that every Lambda handler string and ingestion entry file points to a real function or file.",
-    "details": "Handler names are plain strings with no compiler link, so a rename would pass unit tests. The test also checks that it finds handlers to check, so it cannot pass by matching nothing. It runs with pnpm run check and in CI.",
+    "details": "Handler names are plain strings with no compiler link, so a rename would pass unit tests. The test also checks that it finds handlers to check, so it cannot pass by matching nothing.",
     "key": [
       "finds handlers and roots to check",
       "entry files export handler",
@@ -4299,7 +4299,7 @@
     "path": "tests/live-eval-script.test.ts",
     "type": "file",
     "summary": "Runs the live evaluation runner against a stub /query API.",
-    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise. It runs with pnpm run check and in CI.",
+    "details": "A 403, 429 or 503 must read as an access, budget or service result, never as a bad answer. A missing RAG_BASE_URL prints usage and exits 2, and a 429 names its cause from the response kind. It also checks that the runner uses the company set and pass marks when they exist, and the sample files otherwise.",
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a malformed URL by name",
@@ -4311,7 +4311,7 @@
     "path": "tests/model-config.test.ts",
     "type": "file",
     "summary": "Checks model selection by CDK context on the dev and default path.",
-    "details": "Models change by context alone. The test checks the non-answer check model, tagged application profiles and the embedding model, and that a global or non-EU profile is refused, because prompts carry document text. It runs with pnpm run check and in CI.",
+    "details": "Models change by context alone. The test checks the non-answer check model, tagged application profiles and the embedding model, and that a global or non-EU profile is refused, because prompts carry document text.",
     "key": [
       "passes a separate non-answer check model",
       "leaves it unset when not configured",
@@ -4323,7 +4323,7 @@
     "path": "tests/model-region-check-cli.test.ts",
     "type": "file",
     "summary": "Runs the model Region check scripts against a fake aws command.",
-    "details": "The check prints each model with its destination Regions and exits non-zero when one is outside the allowed set. The deploy scripts must call it before cdk diff or deploy. It runs with pnpm run check and in CI.",
+    "details": "The check prints each model with its destination Regions and exits non-zero when one is outside the allowed set. The deploy scripts must call it before cdk diff or deploy.",
     "key": [
       "prints each model with its destination regions",
       "exits non-zero and names the region",
@@ -4335,7 +4335,7 @@
     "path": "tests/no-committed-credentials.test.ts",
     "type": "file",
     "summary": "Scans every tracked file for credential patterns.",
-    "details": "The patterns need enough entropy that documented placeholders do not match. It is an in-repo check, weaker than a dedicated secrets scanner. It runs with pnpm run check and in CI.",
+    "details": "The patterns need enough entropy that documented placeholders do not match. It is an in-repo check, weaker than a dedicated secrets scanner.",
     "key": [
       "finds tracked files to scan",
       "contains no credential of each pattern"
@@ -4345,7 +4345,7 @@
     "path": "tests/no-env-reads-in-src.test.ts",
     "type": "file",
     "summary": "Allows only the wiring file to read process.env in src.",
-    "details": "The query Lambda reads its environment once, in createProductionApp, through the settings reader. Any other read would skip the settings checks. The test reads source text. It runs with pnpm run check and in CI.",
+    "details": "The query Lambda reads its environment once, in createProductionApp, through the settings reader. Any other read would skip the settings checks. The test reads source text.",
     "key": [
       "only the wiring file reads process.env",
       "compose.ts reads it once as a default argument"
@@ -4355,7 +4355,7 @@
     "path": "tests/no-python-eval.test.ts",
     "type": "file",
     "summary": "Fails when a Python file appears under eval/.",
-    "details": "The Evaluation is TypeScript only. It runs with pnpm run check and in CI.",
+    "details": "The Evaluation is TypeScript only.",
     "key": [
       "no file under eval/ ends in .py"
     ]
@@ -4364,7 +4364,7 @@
     "path": "tests/no-python-ingestion.test.ts",
     "type": "file",
     "summary": "Fails when a Python file appears under ingestion/.",
-    "details": "The ingestion Lambdas are TypeScript only. It runs with pnpm run check and in CI.",
+    "details": "The ingestion Lambdas are TypeScript only.",
     "key": [
       "no file under ingestion/ ends in .py"
     ]
@@ -4373,7 +4373,7 @@
     "path": "tests/one-home-constants.test.ts",
     "type": "file",
     "summary": "Fails when a constant that must have 1 definition is copied into another file.",
-    "details": "It reads the files that could repeat a value and checks that they import it. It covers the Spend stop key, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names. It runs with pnpm run check and in CI.",
+    "details": "It reads the files that could repeat a value and checks that they import it. It covers the Spend stop key, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names.",
     "key": [
       "does not repeat a listed literal",
       "builds 1 Bedrock runtime client",
@@ -4384,7 +4384,7 @@
     "path": "tests/ops-alerts-delivery.test.ts",
     "type": "file",
     "summary": "Checks that CloudWatch alarms can publish to the ops alerts topic.",
-    "details": "The topic has its own policy that replaces the SNS default, so alarms publish only if the policy names them. The test allows this account and Region and nothing else from CloudWatch. It runs with pnpm run check and in CI.",
+    "details": "The topic has its own policy that replaces the SNS default, so alarms publish only if the policy names them. The test allows this account and Region and nothing else from CloudWatch.",
     "key": [
       "lets CloudWatch alarms of this account and Region publish"
     ]
@@ -4393,7 +4393,7 @@
     "path": "tests/production-data-protection.test.ts",
     "type": "file",
     "summary": "Checks that production keeps its data and dev stays disposable.",
-    "details": "Every stateful resource is Retain on delete and replacement in production, both stacks have termination protection, the corpus bucket keeps prior versions and key tables have point-in-time recovery. It runs with pnpm run check and in CI.",
+    "details": "Every stateful resource is Retain on delete and replacement in production, both stacks have termination protection, the corpus bucket keeps prior versions and key tables have point-in-time recovery.",
     "key": [
       "retains every stateful resource in production",
       "enables termination protection on both stacks",
@@ -4405,7 +4405,7 @@
     "path": "tests/quick-check-script.test.ts",
     "type": "file",
     "summary": "Runs the deploy quick check script against a stub API.",
-    "details": "The test checks what an owner sees: a verdict, usage when RAG_BASE_URL is missing or invalid and a message that says whether a failure is the deployment or the daily budget. It runs with pnpm run check and in CI.",
+    "details": "The test checks what the Owner sees: a verdict, usage when RAG_BASE_URL is missing or invalid and a message that says whether a failure is the deployment or the daily budget.",
     "key": [
       "prints usage and exits 2 when RAG_BASE_URL is unset",
       "rejects a value that is not a URL",
@@ -4437,7 +4437,7 @@
     "path": "tests/serving-route-contract.test.ts",
     "type": "file",
     "summary": "Checks that the Lambda dispatches on a path the API actually serves and that CORS allows the client's headers.",
-    "details": "The /feedback literal is read from entry.ts and must exist on the API, and it must differ from /query. The /query OPTIONS route must allow the x-rag-session-id header. It runs with pnpm run check and in CI.",
+    "details": "The /feedback literal is read from entry.ts and must exist on the API, and it must differ from /query. The /query OPTIONS route must allow the x-rag-session-id header.",
     "key": [
       "the feedback path exists on the API",
       "feedback and query are different paths",
@@ -4448,7 +4448,7 @@
     "path": "tests/silent-limits.test.ts",
     "type": "file",
     "summary": "Pins guards whose removal would keep the system working while hiding the cause.",
-    "details": "It covers SSL-only access to the corpus bucket, the query Lambda concurrency cap, the stage throttle of 3 requests per second, a clear 429 body with Retry-After and a refusal of a grounding threshold of 0. It also checks that the importers call the configured GitLab and Confluence hosts and that the corpus bucket blocks public access. It runs with pnpm run check and in CI.",
+    "details": "It covers SSL-only access to the corpus bucket, the query Lambda concurrency cap, the stage throttle of 3 requests per second, a clear 429 body with Retry-After and a refusal of a grounding threshold of 0. It also checks that the importers call the configured GitLab and Confluence hosts and that the corpus bucket blocks public access.",
     "key": [
       "denies plaintext access to the corpus bucket",
       "caps query Lambda concurrency",
@@ -4460,7 +4460,7 @@
     "path": "tests/stack-namespace.test.ts",
     "type": "file",
     "summary": "Requires every synthesized stack name to start with Rag.",
-    "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass. It runs with pnpm run check and in CI.",
+    "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass.",
     "key": [
       "gives every stack the Rag prefix"
     ]
@@ -4469,7 +4469,7 @@
     "path": "tests/static-stacks.test.ts",
     "type": "file",
     "summary": "Checks that only the 2 target stacks synthesize, and the docs stack needs an explicit flag.",
-    "details": "A stray site folder must not change the synth. docsStack=true adds RagDocsStack only, and a flag with no build folder fails with a clear message. It runs with pnpm run check and in CI.",
+    "details": "A stray site folder must not change the synth. docsStack=true adds RagDocsStack only, and a flag with no build folder fails with a clear message.",
     "key": [
       "synth is identical with or without build folders",
       "docsStack=true adds RagDocsStack only",
@@ -4497,7 +4497,7 @@
     "path": "tests/support/deployment-fixture.ts",
     "type": "file",
     "summary": "Writes production deployment configs for tests.",
-    "details": "Tests never read deployment/production.json, because the deployer fills it in. This file holds a config that passes every gate and writes variants of it to a temporary folder.",
+    "details": "Tests never read deployment/production.json, because the deployer fills it in. This file holds a config that passes every check and writes variants of it to a temporary folder.",
     "key": [
       "FILLED_CONFIG"
     ]
@@ -4506,7 +4506,7 @@
     "path": "tests/alarm-log-terms.test.ts",
     "type": "file",
     "summary": "Checks that each importer log term has its alarm, or is named log-only.",
-    "details": "An alarmed term needs a metric filter on every importer log group and an alarm on that filter's metric. A new term in the runtime constants fails until it is classified, so a rename cannot leave an alarm silent. It runs with pnpm run check and in CI.",
+    "details": "An alarmed term needs a metric filter on every importer log group and an alarm on that filter's metric. A new term in the runtime constants fails until it is classified, so a rename cannot leave an alarm silent.",
     "key": [
       "every log term in the contracts is classified as alarmed or log-only",
       "has a metric filter on each importer log group and an alarm on its metric",
@@ -4601,7 +4601,7 @@
     "path": "tests/sync-machine-trust-synth.test.ts",
     "type": "file",
     "summary": "Checks that each sync machine has its fixed name and that its execution role trusts Step Functions only for that machine.",
-    "details": "The fixed names let each role's trust policy name 1 machine ARN in aws:SourceArn, with aws:SourceAccount, which guards against the confused deputy problem. It runs with pnpm run check and in CI.",
+    "details": "The fixed names let each role's trust policy name 1 machine ARN in aws:SourceArn, with aws:SourceAccount, which guards against the confused deputy problem.",
     "key": [
       "fixed name per machine",
       "trust policy has aws:SourceArn and aws:SourceAccount"
@@ -4611,7 +4611,7 @@
     "path": "tests/test-app-outdir.test.ts",
     "type": "file",
     "summary": "Fails when a test creates a CDK App without an outdir.",
-    "details": "An App without an outdir leaves a large temporary folder that nothing removes. Tests must use testApp from tests/support. The test reads source text. It runs with pnpm run check and in CI.",
+    "details": "An App without an outdir leaves a large temporary folder that nothing removes. Tests must use testApp from tests/support. The test reads source text.",
     "key": [
       "flags a planted App without an outdir",
       "no test file calls new App( without an outdir"
@@ -4621,7 +4621,7 @@
     "path": "tests/three-table-architecture.test.ts",
     "type": "file",
     "summary": "Checks that shared storage keeps 3 tables with action-specific permissions.",
-    "details": "It checks the system-state table identity and that every action is limited by key, with the feedback table granted only PutItem. It runs with pnpm run check and in CI.",
+    "details": "It checks the system-state table identity and that every action is limited by key, with the feedback table granted only PutItem.",
     "key": [
       "keeps the system-state identity and only 3 tables",
       "restricts every action by key; feedback gets only PutItem"
@@ -4631,7 +4631,7 @@
     "path": "tests/toolchain-check-script.test.ts",
     "type": "file",
     "summary": "Spawns scripts/toolchain-check.sh and checks its output.",
-    "details": "The script prints 1 PASS or FAIL line per tool with the fix on each failure and exits 1 on any failure. The test fakes a missing pnpm and a missing AWS CLI. It runs with pnpm run check and in CI.",
+    "details": "The script prints 1 PASS or FAIL line per tool with the fix on each failure and exits 1 on any failure. The test fakes a missing pnpm and a missing AWS CLI.",
     "key": [
       "exits 0 on this machine with 1 PASS per tool",
       "prints the installer command when pnpm is missing",
@@ -4642,7 +4642,7 @@
     "path": "tests/toolchain-pnpm.test.ts",
     "type": "file",
     "summary": "Checks that the repo uses pnpm with a pinned version and that pins agree with CI.",
-    "details": "npm lock files must not exist, pnpm lock files must, the root and frontend must pin the same pnpm version and workspaces are declared in pnpm-workspace.yaml. It runs with pnpm run check and in CI.",
+    "details": "npm lock files must not exist, pnpm lock files must, the root and frontend must pin the same pnpm version and workspaces are declared in pnpm-workspace.yaml.",
     "key": [
       "no package-lock.json files",
       "pnpm-lock.yaml files exist",
@@ -4653,7 +4653,7 @@
     "path": "tests/toolchain-version.test.ts",
     "type": "file",
     "summary": "Checks that the declared Node version matches the Lambda runtime.",
-    "details": "package.json engines, .nvmrc and every node CI image must use the Lambda runtime major. The runtime in infra is the source of truth. It runs with pnpm run check and in CI.",
+    "details": "package.json engines, .nvmrc and every node CI image must use the Lambda runtime major. The runtime in infra is the source of truth.",
     "key": [
       "engines.node admits the Lambda runtime major",
       "nvmrc selects the runtime major",
@@ -4664,7 +4664,7 @@
     "path": "tests/unanswered-questions-query.test.ts",
     "type": "file",
     "summary": "Checks the saved Logs Insights query for unanswered questions.",
-    "details": "The query reads the audit log group by reference, keeps refusals with a no-evidence or non-answer check step and groups by question. It has no widget, export or schedule because it shows question text. It runs with pnpm run check and in CI.",
+    "details": "The query reads the audit log group by reference, keeps refusals with a no-evidence or non-answer check step and groups by question. It has no widget, export or schedule because it shows question text.",
     "key": [
       "creates exactly 1 query definition",
       "reads the audit log group by reference",
@@ -4676,7 +4676,7 @@
     "path": "tests/wire-contract-frontend.test.ts",
     "type": "file",
     "summary": "Checks that every response field the browser client reads exists on the server's /query response.",
-    "details": "The frontend and backend share no types, so the test reads both sources as text. A missing field would fall back silently, for example refused would become false. It runs with pnpm run check and in CI.",
+    "details": "The frontend and backend share no types, so the test reads both sources as text. A missing field would fall back silently, for example refused would become false.",
     "key": [
       "server still sends each field the client reads"
     ]
@@ -4707,21 +4707,21 @@
     "path": "docs/quality-roadmap.md",
     "type": "file",
     "summary": "Ideas that could improve retrieval and answer quality, sorted by effort.",
-    "details": "Lists the current design and its measurements, then small and medium ideas and those blocked in eu-west-1. The owner and developer read it to pick the next quality work.",
+    "details": "Lists the current design and its measurements, then small and medium ideas and those blocked in eu-west-1. The Owner and the developer read it to pick the next quality work.",
     "key": []
   },
   {
     "path": "docs/RUNBOOK.md",
     "type": "file",
-    "summary": "The alarms page: each alarm, what it means and the first action to take.",
-    "details": "1 table of the 32 alarm ids, then 1 section per alarm, then the sync failure and feedback emails. The procedures that a first action needs are in docs/operations.md. The owner on call reads it.",
+    "summary": "The alarms page: each alarm, what it means and what to check or do first.",
+    "details": "It holds a table of the 32 alarm ids, then a section per alarm, then the sync failure and feedback emails. The procedures that those first steps need are in docs/operations.md.",
     "key": []
   },
   {
     "path": "docs/adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md",
     "type": "file",
-    "summary": "ADR-0007 - 3 independent layers control the cost of the whole project.",
-    "details": "Decision in plain words: 3 independent layers control cost for this project as a whole: a daily question cap, a Spend stop and monthly and daily budgets that filter on the project cost tag. There is no per-team cost logic and no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0007: 3 independent layers control the cost of the whole project.",
+    "details": "We control the cost of this project as a whole with 3 independent layers: a daily question cap, a Spend stop and monthly and daily budgets that filter on the project cost tag. There is no per-team cost logic and no per-call cost reserve.",
     "key": [
       "Decision",
       "Context",
@@ -4731,8 +4731,8 @@
   {
     "path": "docs/adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md",
     "type": "file",
-    "summary": "ADR-0008 - Every answer passes 1 grounding check, and a refusal is a normal reply.",
-    "details": "Decision in plain words: Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0008: Every answer passes 1 grounding check, and a refusal is a normal reply.",
+    "details": "Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail.",
     "key": [
       "Decision",
       "Context",
@@ -4742,8 +4742,8 @@
   {
     "path": "docs/adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md",
     "type": "file",
-    "summary": "ADR-0010 - The corpus holds only content that every employee can read.",
-    "details": "Decision in plain words: The system indexes only content every employee may read, on purpose, and has no document-level access control. A restricted source is either left out or opened to all. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0010: The corpus holds only content that every employee can read.",
+    "details": "The system indexes only content every employee may read, on purpose, and has no document-level access control. A restricted source is either left out or opened to all.",
     "key": [
       "Decision",
       "Context",
@@ -4753,8 +4753,8 @@
   {
     "path": "docs/adr/0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md",
     "type": "file",
-    "summary": "ADR-0011 - An AWS claim needs live evidence before code relies on it.",
-    "details": "Decision in plain words: An AWS claim needs live evidence from the target account or the bill before code relies on it; documentation and research notes are only a starting point. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0011: An AWS claim needs live evidence before code relies on it.",
+    "details": "An AWS claim needs live evidence from the target account or the bill before code relies on it; documentation and research notes are only a starting point.",
     "key": [
       "Decision",
       "Context",
@@ -4764,8 +4764,8 @@
   {
     "path": "docs/adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md",
     "type": "file",
-    "summary": "ADR-0012 - A port is a real seam only with 2 production adapters.",
-    "details": "Decision in plain words: The adapter rule splits into 2 checks: boundary ports and real seams (places where a different implementation can plug in). Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0012: A port is a real seam only with 2 production adapters.",
+    "details": "The adapter rule splits into 2 checks: boundary ports, and real seams, the places where a different implementation can plug in.",
     "key": [
       "Decision",
       "Context",
@@ -4775,8 +4775,8 @@
   {
     "path": "docs/adr/0014-a-library-must-remove-more-code-than-it-adds.md",
     "type": "file",
-    "summary": "ADR-0014 - A library must remove more code than it adds.",
-    "details": "Decision in plain words: A library is added only when it removes more code than it adds or does work the platform already does, and the owner is asked first. Only the small Result type is hand-written. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0014: A library must remove more code than it adds.",
+    "details": "A library is added only when it removes more code than it adds or does work the platform already does, and the Owner is asked first. Only the small Result type is hand-written.",
     "key": [
       "Decision",
       "Context",
@@ -4786,8 +4786,8 @@
   {
     "path": "docs/adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md",
     "type": "file",
-    "summary": "ADR-0016 - The system is 2 stacks around a Knowledge Base on our own S3 vector bucket.",
-    "details": "Decision in plain words: The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion, around a Knowledge Base whose vectors live in an S3 vector bucket we own. Step Functions runs the sync, and every answer comes from hybrid search and 1 model call. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0016: The system is 2 stacks around a Knowledge Base on our own S3 vector bucket.",
+    "details": "The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion, around a Knowledge Base whose vectors live in an S3 vector bucket we own. Step Functions runs the sync, and every answer comes from hybrid search and 1 model call.",
     "key": [
       "Decision",
       "Context",
@@ -4797,8 +4797,8 @@
   {
     "path": "docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md",
     "type": "file",
-    "summary": "ADR-0020 - The API is public unless a shared secret header protects it.",
-    "details": "Decision in plain words: The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0020: The API is public unless a shared secret header protects it.",
+    "details": "The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header.",
     "key": [
       "Decision",
       "Context",
@@ -4808,8 +4808,8 @@
   {
     "path": "docs/adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md",
     "type": "file",
-    "summary": "ADR-0021 - Both Knowledge Base data sources use semantic chunking.",
-    "details": "Decision in plain words: Both Knowledge Base data sources use semantic chunking (splitting text where the meaning shifts) with 3 settings. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0021: Both Knowledge Base data sources use semantic chunking.",
+    "details": "Both Knowledge Base data sources use semantic chunking (splitting text where the meaning shifts) with 3 settings.",
     "key": [
       "Decision",
       "Context",
@@ -4819,8 +4819,8 @@
   {
     "path": "docs/adr/0022-each-source-import-ends-with-a-queued-index-request.md",
     "type": "file",
-    "summary": "ADR-0022 - Each source import ends with a queued index request.",
-    "details": "Decision in plain words: Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. 1 owner per source, recovery that inspects Bedrock and conditional writes hold the design together. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0022: Each source import ends with a queued index request.",
+    "details": "Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. The design rests on one lock owner per source, recovery that inspects Bedrock, and conditional writes.",
     "key": [
       "Decision",
       "Context",
@@ -4830,8 +4830,8 @@
   {
     "path": "docs/adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md",
     "type": "file",
-    "summary": "ADR-0024 - The application keeps its data in 3 DynamoDB tables.",
-    "details": "Decision in plain words: The application uses 3 DynamoDB tables, each keeping its resource identity. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0024: The application keeps its data in 3 DynamoDB tables.",
+    "details": "The application uses 3 DynamoDB tables, each keeping its resource identity.",
     "key": [
       "Decision",
       "Context",
@@ -4841,8 +4841,8 @@
   {
     "path": "docs/adr/0025-ingestion-runs-on-nodejs.md",
     "type": "file",
-    "summary": "ADR-0025 - Ingestion runs on Node.js.",
-    "details": "Decision in plain words: The 6 ingestion Lambdas run on Node.js 24, written in TypeScript and bundled like every other Lambda, for consistency with the rest of the system. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0025: Ingestion runs on Node.js.",
+    "details": "The ingestion Lambdas, 6 kinds that make 7 functions, run on Node.js 24, written in TypeScript and bundled like every other Lambda, for consistency with the rest of the system.",
     "key": [
       "Decision",
       "Context",
@@ -4852,8 +4852,8 @@
   {
     "path": "docs/adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md",
     "type": "file",
-    "summary": "ADR-0026 - Ingestion keeps the state of each project or space in 1 file.",
-    "details": "Decision in plain words: Ingestion keeps everything it remembers about one GitLab project or Confluence space in 1 state file, and every write to that file and the corpus is conditional. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0026: Ingestion keeps the state of each project or space in 1 file.",
+    "details": "Ingestion keeps everything it remembers about one GitLab project or Confluence space in 1 state file, and every write to that file and the corpus is conditional.",
     "key": [
       "Decision",
       "Context",
@@ -4863,8 +4863,8 @@
   {
     "path": "docs/adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md",
     "type": "file",
-    "summary": "ADR-0027 - A stale or unreadable index still answers and says so.",
-    "details": "Decision in plain words: The index status read never stops an answer. Every answer and refusal carries the age of the index, and a failed status read reports an unknown age. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0027: A stale or unreadable index still answers and says so.",
+    "details": "The index status read never stops an answer. Every answer and refusal carries the age of the index, and a failed status read reports an unknown age.",
     "key": [
       "Decision",
       "Context",
@@ -4874,8 +4874,8 @@
   {
     "path": "docs/adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md",
     "type": "file",
-    "summary": "ADR-0028 - Every Knowledge Base is a native CloudFormation resource.",
-    "details": "Decision in plain words: Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0028: Every Knowledge Base is a native CloudFormation resource.",
+    "details": "Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource.",
     "key": [
       "Decision",
       "Context",
@@ -5095,14 +5095,14 @@
     "path": "docs/assets/slides/access-routes.png",
     "type": "file",
     "summary": "Slide picture of the access routes into the query API, with the Query Lambda and its checks (pause, spend stop, cap) highlighted.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
     "path": "docs/assets/slides/architecture-full.png",
     "type": "file",
     "summary": "Slide picture of the full architecture map.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5116,7 +5116,7 @@
     "path": "docs/assets/slides/cost-timeline.png",
     "type": "file",
     "summary": "Slide picture of the cost timeline.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5130,7 +5130,7 @@
     "path": "docs/assets/slides/feedback-flow.png",
     "type": "file",
     "summary": "Slide picture of the feedback path from the thumbs buttons to storage and notification.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5144,7 +5144,7 @@
     "path": "docs/assets/slides/guardrails.png",
     "type": "file",
     "summary": "Slide picture of the Bedrock guardrails enabled, with the Backstage chat showing 2 refusal texts.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5158,7 +5158,7 @@
     "path": "docs/assets/slides/no-agent-loop.png",
     "type": "file",
     "summary": "Slide picture showing that no answer path runs an agent loop.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5172,7 +5172,7 @@
     "path": "docs/assets/slides/phases.png",
     "type": "file",
     "summary": "Slide picture of RAG in 4 stages: indexing ahead of time, then retrieval, augmented prompt and generation.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5186,7 +5186,7 @@
     "path": "docs/assets/slides/question-path.png",
     "type": "file",
     "summary": "Slide picture of the path a question takes through the system.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5200,7 +5200,7 @@
     "path": "docs/assets/slides/refusal.png",
     "type": "file",
     "summary": "Slide picture of when and how a question is refused: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5214,14 +5214,14 @@
     "path": "docs/assets/slides/sync-path-2.png",
     "type": "file",
     "summary": "Slide picture of the sync path for a changed document.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
     "path": "docs/assets/slides/ui-answer.png",
     "type": "file",
     "summary": "Screenshot of the chat UI showing an answer with citations.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5236,12 +5236,18 @@
     ]
   },
   {
+    "path": "docs/current-decisions.md",
+    "type": "file",
+    "summary": "Current decisions: the current choice for each topic in 1 row, with links to the decision log entries.",
+    "details": "",
+    "key": []
+  },
+  {
     "path": "docs/decision-log.md",
     "type": "file",
-    "summary": "Log of settled choices below the ADR level and amendments to ADRs, with a table of current decisions at the top.",
-    "details": "Check it before you re-argue a choice. The owner and developers read it.",
+    "summary": "Log of settled choices below the ADR level and amendments to ADRs.",
+    "details": "Check it before you argue a choice again.",
     "key": [
-      "Current decisions",
       "ADRs",
       "Entries"
     ]
@@ -5257,14 +5263,14 @@
     "path": "docs/deployer-guide.md",
     "type": "file",
     "summary": "Docs-site copy of DEPLOYER.md, the start page for deploying the company account.",
-    "details": "Contains no text of its own; the site pulls in the root file and redefines its links. The deployer reads it.",
+    "details": "Contains no text of its own; the site pulls in the root file and redefines its links.",
     "key": []
   },
   {
     "path": "docs/glossary.md",
     "type": "file",
-    "summary": "Docs-site copy of GLOSSARY.md, the list of project terms.",
-    "details": "Contains no text of its own; the site pulls in the root file. All readers use it to check the name of a thing.",
+    "summary": "The reader glossary: each term we use for HIBA, what it means, how it is built and how we use it.",
+    "details": "Terms are grouped by topic, and each term opens in its own box.",
     "key": []
   },
   {
@@ -5277,7 +5283,7 @@
   {
     "path": "docs/system/status-and-risks.md",
     "type": "file",
-    "summary": "The only page that says what runs where, what is proven live, what is not and which risks are open.",
+    "summary": "What runs where, the results of the dev tests, the outstanding live tests and requirements, and the risks.",
     "details": "Other pages describe how the system works and link here for its status. A passed live test or a closed risk changes this page and the decision log.",
     "key": []
   },
@@ -5291,22 +5297,22 @@
   {
     "path": "docs/system/requirements.md",
     "type": "file",
-    "summary": "What the system must do and how well, with the status of each requirement.",
-    "details": "Groups the requirements by theme, lists the gaps first, then what is left out by decision and future work. It names no code. The owner reads it.",
+    "summary": "What the system does and how well, grouped by theme.",
+    "details": "Groups the requirements by theme, then lists what is left out by decision and future work. It names no code.",
     "key": []
   },
   {
     "path": "docs/system/why-this-design.md",
     "type": "file",
     "summary": "Why the engine is a Bedrock Knowledge Base on S3 Vectors and not another AWS option or a framework.",
-    "details": "Covers the starting requirements, why we left the managed options, why not agents or a framework, what would change the decision and the evidence on answer accuracy. The owner reads it.",
+    "details": "Covers the starting requirements, why we left the managed options, why not agents or a framework, what would change the decision and the evidence on answer accuracy.",
     "key": []
   },
   {
     "path": "docs/system/cost.md",
     "type": "file",
     "summary": "How we limit what the system spends and what a question costs.",
-    "details": "Covers the 3 cost limits, the calls and tokens of a question, a month at the cap, the fixed monthly costs and the prices behind them. The owner reads it.",
+    "details": "Covers the 3 cost limits, the calls and tokens of a question, a month at the cap, the fixed monthly costs and the prices behind them.",
     "key": []
   },
   {
@@ -5327,7 +5333,7 @@
     "path": "docs/new-dev-account.md",
     "type": "file",
     "summary": "Guide to prepare a new dev AWS account and deploy the system to it the first time.",
-    "details": "15 steps in 4 parts: the machine, the account, the deploy and the proof, with the first-deploy trouble table, the cost and the teardown. For dev only.",
+    "details": "15 steps in 4 parts: the machine, the account, the deploy, and indexing the sample corpus and checking the answers, with the first-deploy trouble table, the cost and the teardown. For dev only.",
     "key": []
   },
   {
@@ -5390,7 +5396,7 @@
     "path": "docs/javascripts/mermaid-init.js",
     "type": "file",
     "summary": "Script that starts Mermaid diagrams on the docs site from a local copy.",
-    "details": "Keeps the docs working behind a firewall or offline, with no public CDN (content delivery network) call. Developers who maintain the site read it.",
+    "details": "Keeps the docs working behind a firewall or offline, with no public CDN (content delivery network) call.",
     "key": []
   },
   {
@@ -5403,8 +5409,8 @@
   {
     "path": "docs/owner-checklist.md",
     "type": "file",
-    "summary": "List of open decisions and actions that only the owner can take, grouped by topic.",
-    "details": "Each row gets a decision and a date, then moves to the decision log. Topics: access and security, privacy and data, cost, operations, sync at company scale, the live checks still open and the review of the Non-answer check. The owner reads it.",
+    "summary": "List of open decisions and actions that only the Owner can take, grouped by topic.",
+    "details": "Each row gets a decision and a date, then moves to the decision log. Topics: access and security, privacy and data, cost, operations, sync at company scale, the checks on a deployed system and the review of the Non-answer check.",
     "key": [
       "Access and security",
       "Cost"
@@ -5424,15 +5430,15 @@
   {
     "path": "docs/release-checks.md",
     "type": "file",
-    "summary": "Checks to run on each deploy, first in dev and then in production, and the points to prove before Users get access.",
-    "details": "Each check says what to run, what to expect and what to do on failure. The deployer and the owner read it.",
+    "summary": "Checks to run on each deploy, first in dev and then in production, and the points to check before Users get access.",
+    "details": "Each check says what to run, what to expect and what to do on failure.",
     "key": []
   },
   {
     "path": "docs/stylesheets/extra.css",
     "type": "file",
     "summary": "Custom CSS for the docs site: page frame, navigation, reading type and home directory.",
-    "details": "Developers who style the site edit it.",
+    "details": "",
     "key": []
   },
   {
@@ -5520,7 +5526,7 @@
     "path": "docs/system/data-flow-inventory.md",
     "type": "file",
     "summary": "Lists every kind of data the system stores, where it lives and how long it stays.",
-    "details": "The owner and deployer use it to answer questions on personal data, retention and EU residency.",
+    "details": "The Owner and the deployer use it to answer questions on personal data, retention and EU residency.",
     "key": [
       "Where personal data goes",
       "EU residency",
@@ -5542,7 +5548,7 @@
     "path": "docs/system/diagrams.md",
     "type": "file",
     "summary": "Holds all system diagrams, drawn from the code: components, deployment, and the ingestion and question sequences.",
-    "details": "Includes the data flow of a document becoming retrievable. Developers and reviewers read it.",
+    "details": "Includes the data flow of a document becoming retrievable.",
     "key": [
       "The system on AWS",
       "Sequence: document ingestion",
@@ -5553,7 +5559,7 @@
     "path": "docs/system/failure-modes.md",
     "type": "file",
     "summary": "The overview of where the system can fail and what each failure returns, with the security and operations failures and the top 10.",
-    "details": "It explains the failure ids, gap types and severity levels that the 2 path pages use. The owner on call and builders read it.",
+    "details": "It explains the failure ids, gap types and severity levels that the 2 path pages use.",
     "key": [
       "Error overview",
       "How to read this page",
@@ -5586,8 +5592,8 @@
   {
     "path": "docs/system/journey-content-owner.md",
     "type": "file",
-    "summary": "Journey 2: how a content owner publishes, changes or removes a page and when it reaches answers.",
-    "details": "Also covers deprecated pages, failed syncs and content that must disappear now. Content owners and the owner read it.",
+    "summary": "How a content owner publishes, changes or removes a page and when it reaches answers.",
+    "details": "Also covers deprecated pages, failed syncs and content that must disappear now.",
     "key": [
       "How a change reaches answers",
       "Content that must disappear now"
@@ -5596,8 +5602,8 @@
   {
     "path": "docs/system/journey-employee.md",
     "type": "file",
-    "summary": "Journey 1: how an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
-    "details": "Shows a screenshot of an answer and explains the daily cap; every message and warning, and when each shows, is on docs/system/chat-messages.md. Employees and reviewers read it.",
+    "summary": "How an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
+    "details": "Shows a screenshot of an answer and explains the daily cap; every message and warning, and when each shows, is on docs/system/chat-messages.md.",
     "key": [
       "Ask and read the answer",
       "Give feedback",
@@ -5608,7 +5614,7 @@
     "path": "docs/system/services.md",
     "type": "file",
     "summary": "Catalogue of every AWS service, model and outside service the system uses, with the file that declares each resource.",
-    "details": "A developer reads it to find where a resource is built, and an owner on call reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
+    "details": "A developer reads it to find where a resource is built, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
     "key": [
       "AWS services",
       "Models",
@@ -5618,15 +5624,15 @@
   {
     "path": "docs/system/system-map.md",
     "type": "file",
-    "summary": "Short orientation for newcomers: who can call the API, the 2 parts, the 3 paths and the stacks.",
-    "details": "The first of the 4 Start here pages. Each part links to the page that explains it in full. Status is on docs/system/status-and-risks.md.",
+    "summary": "Short orientation for newcomers: ingestion and answering, how a question and a sync move through them, alarms and the Spend stop, who can call the API, and the stacks.",
+    "details": "Each part links to the page that explains it in full. Status is on docs/system/status-and-risks.md.",
     "key": []
   },
   {
     "path": "docs/writing-style.md",
     "type": "file",
     "summary": "Writing rules for ADRs and docs pages: sentences, flow, page layout and how to rewrite a page.",
-    "details": "The decision log, archive, research notes and agent rule files keep their own form. Authors of docs read it.",
+    "details": "The decision log, archive, research notes and agent rule files keep their own form.",
     "key": [
       "Sentences",
       "Pages",
@@ -5637,7 +5643,7 @@
     "path": "presentation/README.md",
     "type": "file",
     "summary": "Overview of the design review talk: 8 sections, then 4 decisions asked for the MVP.",
-    "details": "Lists the deck, the speaker notes and the Q&A reference and says how to present and keep a built backup. Presenters read it.",
+    "details": "Lists the deck, the speaker notes and the Q&A reference and says how to present and keep a built backup.",
     "key": []
   },
   {
@@ -5651,7 +5657,7 @@
     "path": "presentation/slidev/README.md",
     "type": "file",
     "summary": "How to run, edit and present the Slidev deck, with the slide list and the live demo checklist.",
-    "details": "Slidev is a tool that turns Markdown into slides. Presenters read it.",
+    "details": "Slidev is a tool that turns Markdown into slides.",
     "key": [
       "Run it",
       "The slides",
@@ -5662,245 +5668,245 @@
     "path": "presentation/slidev/components/anim/ACount.vue",
     "type": "file",
     "summary": "Slide component: counter that counts up to a number at a given step.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/AEdge.vue",
     "type": "file",
     "summary": "Slide component: arrow that draws itself along a path (solid for data, dashed for control).",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ANode.vue",
     "type": "file",
     "summary": "Slide component: box that shows, highlights and dims by step.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/AStateNode.vue",
     "type": "file",
     "summary": "Slide component: Step Functions state box with the official service icon.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/AToken.vue",
     "type": "file",
     "summary": "Slide component: labelled chip that travels along a path.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ATrace.vue",
     "type": "file",
     "summary": "Slide component: ordered trace through a diagram, hop by hop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/AnimStage.vue",
     "type": "file",
     "summary": "Slide component: canvas that every animated walkthrough draws on and that passes the step count to its children.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ChunkCompare.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of the Knowledge Base chunking options and the same page split 3 ways.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/CoreMap.vue",
     "type": "file",
     "summary": "Slide component: core architecture map in AWS icon style.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/EmbeddingSameModel.vue",
     "type": "file",
     "summary": "Slide component: walkthrough showing chunks and the question need the same embedding model.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/EmbeddingTable.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of what an embedding model does, as a table of words against features.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/FeedbackWalk.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of giving feedback through Backstage.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ImportEndings.vue",
     "type": "file",
-    "summary": "Slide component: walkthrough of the failure endings of one the import workflow run.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "summary": "Slide component: walkthrough of the failure endings of one import workflow run.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ImportWalk.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of an edited Confluence page being imported.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/IndexWalk.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of indexing one source.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/NGlyph.vue",
     "type": "file",
     "summary": "Slide component: plain line glyph for a non-AWS product on the next-steps slides.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/NextAskFrom.vue",
     "type": "file",
     "summary": "Slide component: next-steps slide: ways in to the same API, such as MCP through AgentCore Gateway.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/NextKnowledgeIn.vue",
     "type": "file",
     "summary": "Slide component: next-steps slide: more knowledge sources through the same pipeline.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/NextProveChange.vue",
     "type": "file",
     "summary": "Slide component: next-steps slide: proving each change helps, as one loop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/OwnershipHandoff.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of how each source syncs independently.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ProblemMap.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of the problem: docs exist across repositories and spaces.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/PromptBuild.vue",
     "type": "file",
     "summary": "Slide component: walkthrough from question to prompt, one picture per click.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/QuestionTimeFlow.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of RAG at question time as one loop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/QuestionsEnd.vue",
     "type": "file",
     "summary": "Slide component: last slide: chat bubbles merging into \"Any questions?\".",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/RagDefinition.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of what retrieval-augmented generation means, word by word.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/RagFlow.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of RAG in 4 stages.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/RankMerge.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of hybrid search that ranks by meaning and by keywords.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/SyncChoice.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of why a twice-daily scheduled sync was chosen over webhooks.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ThreeWays.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of 3 ways to give internal information to an LLM.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/TrustBoundary.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of how only configured projects and spaces enter.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/ValidationFlow.vue",
     "type": "file",
     "summary": "Slide component: walkthrough of when a question is refused, in code order.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck. Deck authors edit it.",
+    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/step.ts",
     "type": "file",
     "summary": "Shared step state for the animated walkthroughs.",
-    "details": "Maps step kinds to the deck colour meanings. Deck authors read it.",
+    "details": "Maps step kinds to the deck colour meanings.",
     "key": []
   },
   {
     "path": "presentation/slidev/components/anim/useAutoStep.ts",
     "type": "file",
     "summary": "Helper that plays a walkthrough on its own, 1 step per interval, only while its slide is current.",
-    "details": "Deck authors use it.",
+    "details": "",
     "key": []
   },
   {
     "path": "presentation/slidev/global-bottom.vue",
     "type": "file",
     "summary": "Shared SVG definitions (arrowheads, hatching) that the animated walkthroughs use.",
-    "details": "They live once in an always-shown layer so every slide resolves them. Deck authors read it.",
+    "details": "They live once in an always-shown layer so every slide resolves them.",
     "key": []
   },
   {
     "path": "presentation/slidev/owner-feedback.md",
     "type": "file",
-    "summary": "The standing list of everything the owner asked for on the deck: rules, narrative order and feedback by slide.",
-    "details": "Read it before any slide change and append new feedback. Authors of the deck read it.",
+    "summary": "The standing list of everything the Owner asked for on the deck: rules, narrative order and feedback by slide.",
+    "details": "Read it before any slide change and append new feedback.",
     "key": [
       "Standing rules",
       "The talk narrative, in order",
@@ -6079,7 +6085,7 @@
     "path": "presentation/slidev/qa-reference.md",
     "type": "file",
     "summary": "Presenter Q&A: likely questions from 5 audience groups with a short answer, evidence and status.",
-    "details": "Groups: architecture, engineers new to RAG, principal engineers, platform engineers. The presenter reads it.",
+    "details": "Groups: architecture, engineers new to RAG, principal engineers, platform engineers.",
     "key": [
       "Architecture additions",
       "Engineers new to RAG",
@@ -6090,196 +6096,196 @@
     "path": "presentation/slidev/reference/owner-images/aws-style-reference-sync.png",
     "type": "file",
     "summary": "Owner reference picture: AWS poster-style reference for the sync diagram.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/chunking-5-strategies.png",
     "type": "file",
     "summary": "Owner reference picture: chunking with 5 strategies.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/chunking-7-strategies-to-vector-db.png",
     "type": "file",
     "summary": "Owner reference picture: 7 chunking strategies feeding a vector database.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/chunking-9-strategies.png",
     "type": "file",
     "summary": "Owner reference picture: 9 chunking strategies.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/chunking-strategies-simple-advanced.png",
     "type": "file",
     "summary": "Owner reference picture: simple against advanced chunking strategies.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/chunking-what-is-it.png",
     "type": "file",
     "summary": "Owner reference picture: what chunking is.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/dont-want-empty-option-question-mark.png",
     "type": "file",
-    "summary": "Owner reference picture: a slide where the owner did not want an empty option.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "summary": "Owner reference picture: a slide where the Owner did not want an empty option.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/embedding-documents-to-vector-space-nearest.png",
     "type": "file",
     "summary": "Owner reference picture: documents mapped to vector space with nearest neighbours.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/embedding-model-vectors-distance.png",
     "type": "file",
     "summary": "Owner reference picture: embedding vectors and distance.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/embedding-table-features-to-2d.png",
     "type": "file",
     "summary": "Owner reference picture: table of word features turned into 2D points.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/embedding-transform-to-vector-space.png",
     "type": "file",
     "summary": "Owner reference picture: text transformed into vector space.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/query-embeddings-vector-store-llm.png",
     "type": "file",
     "summary": "Owner reference picture: query embedding, vector store and LLM.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/question-time-laptop-llm-loop.png",
     "type": "file",
     "summary": "Owner reference picture: question time as a laptop and LLM loop.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/rag-indexing-and-query-flow.png",
     "type": "file",
     "summary": "Owner reference picture: RAG indexing and query flow.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/rag-numbered-7-steps-a.png",
     "type": "file",
     "summary": "Owner reference picture: RAG in 7 numbered steps (version a).",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/rag-numbered-7-steps-b.png",
     "type": "file",
     "summary": "Owner reference picture: RAG in 7 numbered steps (version b).",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/rag-vertical-retrieval-augmented-generation.png",
     "type": "file",
     "summary": "Owner reference picture: vertical RAG picture.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-35.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 35.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-39.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 39.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-40.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 40.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-41.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 41.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-42.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 42.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-43.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 43.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-44.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 44.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/round3-45.png",
     "type": "file",
     "summary": "Owner marked-up screenshot of a deck slide, round 3, number 45.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items. Deck authors read it.",
+    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/vector-space-not-clear.png",
     "type": "file",
-    "summary": "Owner reference picture: a vector space picture the owner found unclear.",
-    "details": "A third-party picture the owner sent as a style reference. Not shown on a slide. Deck authors look at it.",
+    "summary": "Owner reference picture: a vector space picture the Owner found unclear.",
+    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
     "key": []
   },
   {
     "path": "presentation/slidev/scripts/docs-images.mjs",
     "type": "file",
     "summary": "Script that captures deck slides as the PNG and GIF files in docs/assets/slides.",
-    "details": "Uses Playwright (a browser automation tool). Deck authors run it.",
+    "details": "Uses Playwright (a browser automation tool).",
     "key": []
   },
   {
     "path": "presentation/slidev/scripts/europe-map.py",
     "type": "file",
     "summary": "Python script that builds a Europe map data file from public-domain country outlines.",
-    "details": "It is meant for a map component that is not in the repo now, so it looks stale. Deck authors read it.",
+    "details": "It builds the data for a map component that the deck does not have.",
     "key": []
   },
   {
@@ -6293,84 +6299,84 @@
     "path": "presentation/slidev/sections/01-problem.md",
     "type": "file",
     "summary": "Section 1: the docs exist but finding them is the problem.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/02-why-rag.md",
     "type": "file",
     "summary": "Section 2: how AI can help, and 3 ways to give internal information to an LLM (large language model).",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/03-how-rag-works.md",
     "type": "file",
     "summary": "Section 3: what retrieval-augmented generation is, step by step, with embeddings and chunking.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/04-core-architecture.md",
     "type": "file",
     "summary": "Section 4: the core architecture map of the system.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/05-import.md",
     "type": "file",
     "summary": "Section 5: phase 1, importing documents into S3, with the sync choice and trust boundary.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/06-indexing.md",
     "type": "file",
     "summary": "Section 6: phase 2, indexing documents for search.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/07-answering.md",
     "type": "file",
     "summary": "Section 7: phase 3, answering a question: retrieval, prompt, guardrails and refusal.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/08-feedback-observability.md",
     "type": "file",
     "summary": "Section 8: phase 4, gathering feedback, plus observability.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/09-evaluation.md",
     "type": "file",
-    "summary": "Section 9: the full architecture slide (the file name still says evaluation).",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "summary": "Section 9: the full architecture slide. The file name is `09-evaluation.md`.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/10-demo.md",
     "type": "file",
     "summary": "Section 10: live demo placeholder slide.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/11-next-steps.md",
     "type": "file",
     "summary": "Section 11: what is next, such as MCP through AgentCore Gateway, more knowledge in and proving each change.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
     "path": "presentation/slidev/sections/appendix.md",
     "type": "file",
     "summary": "Technical appendix slides for questions after the talk.",
-    "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
+    "details": "Slides for one section of the deck, with speaker notes in comments.",
     "key": []
   },
   {
@@ -6384,28 +6390,28 @@
     "path": "presentation/slidev/slides.md",
     "type": "file",
     "summary": "Main Slidev file: deck settings, the cover slide and the list of section files.",
-    "details": "Each section file holds its slides. Authors of the deck edit it.",
+    "details": "Each section file holds its slides.",
     "key": []
   },
   {
     "path": "presentation/slidev/speaker-notes.md",
     "type": "file",
     "summary": "Every speaker note in slide order, generated from the slide comments.",
-    "details": "Do not edit by hand; edit the slide and run the notes script. The presenter reads it.",
+    "details": "Do not edit by hand; edit the slide and run the notes script.",
     "key": []
   },
   {
     "path": "presentation/slidev/style.css",
     "type": "file",
     "summary": "Design system CSS for the deck: canvas size, type sizes and colour meanings.",
-    "details": "Green means indexing, blue answering, amber risk, slate shared parts; no grey backgrounds. Authors of the deck read it.",
+    "details": "Green means indexing, blue answering, amber risk, slate shared parts; no grey backgrounds.",
     "key": []
   },
   {
     "path": "presentation/slidev/talk-script.md",
     "type": "file",
-    "summary": "The owner own outline of the talk, then its breakdown into sections.",
-    "details": "It sets the order the slides follow. Authors of the deck read it.",
+    "summary": "The Owner's own outline of the talk, then its breakdown into sections.",
+    "details": "It sets the order the slides follow.",
     "key": [
       "The outline, in the owner words",
       "The outline, broken into the talk"
@@ -6415,7 +6421,7 @@
     "path": "sample-confluence/README.md",
     "type": "file",
     "summary": "Explains the 10 invented Confluence pages in 2 spaces (ENG, OPS) of the fictional Meridian company.",
-    "details": "They test how the Bedrock default parser reads Confluence export_view HTML before a real space syncs. Developers read it.",
+    "details": "They test how the Bedrock default parser reads Confluence export_view HTML before a real space syncs.",
     "key": []
   },
   {
@@ -6793,21 +6799,21 @@
     "path": "docs/",
     "type": "folder",
     "summary": "All documentation pages, diagrams and site assets for the repo.",
-    "details": "Source of the docs site built with zensical or mkdocs. Every role reads here.",
+    "details": "Source of the docs site built with zensical or mkdocs.",
     "key": []
   },
   {
     "path": "docs/adr/",
     "type": "folder",
     "summary": "Architecture decision records (ADRs): the hard-to-reverse decisions, 1 file each.",
-    "details": "ADRs override prose pages. Developers and reviewers read them.",
+    "details": "ADRs override the other pages.",
     "key": []
   },
   {
     "path": "docs/assets/",
     "type": "folder",
     "summary": "Images and diagram sources used by the docs site.",
-    "details": "Developers maintain it.",
+    "details": "",
     "key": []
   },
   {
@@ -6835,14 +6841,14 @@
     "path": "docs/javascripts/",
     "type": "folder",
     "summary": "Scripts the docs site loads (Mermaid diagram library and its start code).",
-    "details": "Developers who maintain the site read it.",
+    "details": "",
     "key": []
   },
   {
     "path": "docs/stylesheets/",
     "type": "folder",
     "summary": "CSS and font declarations for the docs site.",
-    "details": "Developers who style the site read it.",
+    "details": "",
     "key": []
   },
   {
@@ -6856,14 +6862,14 @@
     "path": "docs/system/",
     "type": "folder",
     "summary": "System description pages: map, architecture, requirements, journeys, services and failure modes.",
-    "details": "The main reading set for developers, owners and reviewers.",
+    "details": "",
     "key": []
   },
   {
     "path": "docs/system/chat-messages.md",
     "type": "file",
     "summary": "Lists every message the HIBA chat shows: answers, refusals, index warnings and errors, and when each shows.",
-    "details": "Each trigger comes from the chat, backend plugin and API code, with the reader's next step and who fixes the cause. Employees, the owner and support read it.",
+    "details": "Each trigger comes from the chat, backend plugin and API code, with the reader's next step and who fixes the cause.",
     "key": [
       "Replies",
       "Warnings and the age line",
@@ -6896,7 +6902,7 @@
     "path": "presentation/",
     "type": "folder",
     "summary": "The design review talk: deck, notes and Q&A.",
-    "details": "Presenters read it.",
+    "details": "",
     "key": []
   },
   {
@@ -6945,13 +6951,13 @@
     "path": "presentation/slidev/reference/",
     "type": "folder",
     "summary": "Reference material for the deck.",
-    "details": "Holds owner pictures.",
+    "details": "Holds the Owner's pictures.",
     "key": []
   },
   {
     "path": "presentation/slidev/reference/owner-images/",
     "type": "folder",
-    "summary": "Third-party style references and marked-up slide screenshots from the owner.",
+    "summary": "Third-party style references and marked-up slide screenshots from the Owner.",
     "details": "Not shown on slides.",
     "key": []
   },
@@ -6973,14 +6979,14 @@
     "path": "presentation/slidev/setup/",
     "type": "folder",
     "summary": "Slidev setup code, such as keyboard shortcuts.",
-    "details": "Deck authors read it.",
+    "details": "",
     "key": []
   },
   {
     "path": "sample-confluence/",
     "type": "folder",
     "summary": "Invented Confluence pages for the fictional Meridian company, as test data for the Confluence mock.",
-    "details": "Developers read it.",
+    "details": "",
     "key": []
   },
   {

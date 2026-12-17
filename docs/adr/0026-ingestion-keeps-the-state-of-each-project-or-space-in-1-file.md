@@ -1,9 +1,9 @@
-# ADR-0026 - Ingestion keeps the state of each project or space in 1 file
+# ADR-0026: Ingestion keeps the state of each project or space in 1 file
 
 - **Status:** accepted
 - **Date:** 2026-12-03
 - **Decision:** Ingestion keeps everything it remembers about 1 project or space in 1 state file in S3.
-- **Decided by:** owner
+- **Decided by:** Hiba Eldursi
 
 ## Context
 
@@ -15,7 +15,7 @@ The write order relies on how the Knowledge Base treats a half-written pair. A c
 
 ## Decision
 
-We keep everything we remember about a project or space in 1 state file, and every write to that file and to the corpus is conditional. 3 terms carry the rule. The state file is the 1 JSON object per project or space in S3. The Owner mark is the field inside the state file that names the call that may write that project or space. An ETag is the identifier S3 gives each stored version of an object.
+We keep everything we remember about a project or space in 1 state file, and every write to that file and to the corpus is conditional. The rule uses these terms. The state file is the 1 JSON object per project or space in S3. The Owner mark is the field inside the state file that names the call that may write that project or space. An ETag is the identifier S3 gives each stored version of an object.
 
 - The state file holds the change cursor, the Owner mark, what was stored for each document, the held-back and failure records, and the keys of the batch that is writing now. It lies outside every indexed prefix.
 - Every state write is conditional on the ETag of the previous write, and a refused write ends the call.
@@ -30,7 +30,7 @@ We considered designs that use only native AWS parts for state:
 - We considered staging the new bytes outside the corpus and finishing a pending batch after a crash. We did not choose it because it costs 1 extra write per changed object and a lifecycle rule, and the dev check shows that a half-written pair is safe to index.
 - We considered fetching again with indexing blocked until it succeeds. We did not choose it because a crash while the source is down would block indexing, and the pair is safe to index, so indexing goes on.
 
-Our choice keeps the state of a project or space in 1 object, fenced by 1 ETag chain. S3 and its conditional writes are native AWS parts, and no new service or dependency is added.
+S3 and its conditional writes are native AWS parts, so the choice adds no service or dependency.
 
 ## Consequences
 
@@ -43,7 +43,8 @@ Our choice keeps the state of a project or space in 1 object, fenced by 1 ETag c
 
 ## Where it lives
 
-The state file format, the write order, the version identity of each document, the held-back rules and the removal steps are described on the [architecture page](../system/architecture.md). The language of ingestion is set in [ADR-0025](0025-ingestion-runs-on-nodejs.md) and the workflows in [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md).
+The state file format, the write order, the version identity of each document, the held-back rules and the removal steps are described in the [state file section of the sync design](../system/sync-design.md#the-state-file-of-a-scope). To see the procedure that works on 1 state file, read [Reset 1 scope](../operations.md#reset-1-scope). The language of ingestion is set in [ADR-0025](0025-ingestion-runs-on-nodejs.md) and the workflows in [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md).
+
 
 | What | Where |
 | --- | --- |
@@ -53,9 +54,3 @@ The state file format, the write order, the version identity of each document, t
 | Batch and recovery fields, recovery log event | `inFlight`, `refetch`, `RAG_INGEST_RECOVERED` |
 | State size log field | `stateBytes` |
 | Code term for a project or space | scope |
-
-## Related pages
-
-- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- [The state file of a scope](../system/sync-design.md#the-state-file-of-a-scope): the fields of the state file.
-- [Reset 1 scope](../operations.md#reset-1-scope): the procedure that works on 1 state file.

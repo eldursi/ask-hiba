@@ -1,10 +1,10 @@
 # Probe recipes
 
-This page holds the commands that show a failure on purpose on the dev deployment, so that a Developer can check how the system behaves before and after a change. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14. The numbers R8 and R10 are not used, and the ids keep their numbers so that those citations stay valid.
+In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14. R8 and R10 are not used, and the ids keep their numbers so that those citations stay valid.
 
-We run these probes against the dev account only. Every question that passes the Spend stop check uses 1 of the daily allowance, a refusal included, and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
+We run these probes against the dev account only. Every question that the Spend stop does not refuse counts 1 against the Daily question cap, a refusal by the model included, and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
 
-The sync probes R4 to R7 need a configured source or the dev source mock (context `sourceMock=true`). A dev deploy with no source creates no sync machines, so `SYNC_SM` in R0 resolves to `None` and R4 to R6 cannot run. R7 then proves nothing either, because every answer already reports a stale index.
+The sync probes R4 to R7 need a configured source or the dev source mock (context `sourceMock=true`), which is 1 HTTP API with fixed data that stands in for GitLab and Confluence. A dev deploy with no source creates no ImportSource step function, so `SYNC_SM` in R0 resolves to `None` and R4 to R6 cannot run. R7 then shows nothing either, because every answer already reports a stale index.
 
 ## R0 Setup
 
@@ -32,7 +32,7 @@ audit() { aws logs tail /rag/audit-retrieval --since 10m --format short; }
 
 ## R1 100-question burst
 
-This probe shows the stage throttle, the reserved concurrency and the daily question cap.
+In order to see which limit stops a burst of questions, we send 100 questions in parallel and count the status codes. The stage throttle is the request rate limit of API Gateway, the reserved concurrency is the number of query Lambda instances we set aside, and the Daily question cap is the number of questions we allow each day.
 
 ```bash
 seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "${API}query" \
@@ -52,7 +52,7 @@ The command prints only status codes, so it cannot tell the 2 kinds of 429 apart
 
 ## R2 DynamoDB conditional failure on a seeded counter
 
-This probe fills the daily counter to the cap and checks that the next question gets the cost refusal. We use an isolated dev account and stop all other query traffic for the whole probe and restore. We confirm the account and the deployed `dailyCap` before we start, and we do not run the probe across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore. If any command fails, we stop and restore the saved item before we allow query traffic again.
+In order to check that the next question gets the cost refusal, we fill the daily counter to the cap. We use an isolated dev account and stop all other query traffic for the whole probe and restore. We confirm the account and the deployed `dailyCap` before we start, and we do not run the probe across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore. If any command fails, we stop and restore the saved item before we allow query traffic again.
 
 1. Read the existing item into a private temporary file. Check that the command succeeds before you continue.
 
@@ -88,7 +88,7 @@ A record with `errorKind` `cost/over-cap` puts the cap-reached alarm (`Observabi
 
 ## R3 A Budgets notification
 
-This probe invokes the Budget watcher directly with a made-up SNS record and checks that the Spend stop closes answering.
+In order to check that the Spend stop closes answering, we invoke the Budget watcher Lambda directly with a made-up SNS record.
 
 ```bash
 printf '{"Records":[{"EventSource":"aws:sns","Sns":{"TopicArn":"%s","Message":"AWS Budget Notification November 18, 2026\\nAWS Account %s\\nYou have exceeded the budgeted amount for budget: probe."}}]}' \
@@ -99,14 +99,14 @@ q '{"text":"How do I request annual leave?"}'      # 429, kind cost/spend-stop; 
 aws dynamodb delete-item --table-name "$STATE" --key '{"pk":{"S":"spend-stop"}}'   # restore (operations page, Spend stop)
 ```
 
-2 variants use the same command:
+The same command has 2 variants:
 
 - Replace `AWS Budget Notification` with other text. The Budget watcher declines and logs `budget-notification-not-engaged`. This is the case where AWS changes the wording of its message ([cost page](system/cost.md#what-the-limits-do-not-cover)).
-- Replace the topic ARN. The Budget watcher declines, which shows the check against a confused deputy (security row S9).
+- Replace the topic ARN. The Budget watcher declines, which shows the check against a confused deputy, a service that acts for a caller who should not have that right (failure S9 on the [failure modes](system/failure-modes.md#s9-a-confused-deputy-publishes-to-the-budget-topic) page).
 
 ## R4 A bad token
 
-This probe puts an invalid GitLab token into its secret and starts an import. We write the bad value to a file and never put it on the command line.
+In order to see how an import ends when the token is invalid, we put an invalid GitLab token into its secret and start an ImportSource run. We write the bad value to a file and never put it on the command line.
 
 ```bash
 umask 077; printf '{"token":"glpat-invalid-probe"}' > bad-token.json
@@ -116,13 +116,13 @@ aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-b
   --input '{"source":"gitlab"}'
 ```
 
-No project can be listed, so every child returns `failed` with `ListingUnavailable`, and no importer Lambda fails. ImportSource then releases the source lock at once, with no wait, sends 1 email ("RAG sync: import failed", error `ListingUnavailable`) and ends in `ImportFailed`. `GitLabImportStaleProjectAlarm` goes into alarm, and `GitLabImportErrorsAlarm` does not. Confluence runs in its own execution and is not affected. Afterwards `lock#gitlab` is absent.
+No project can be listed, so the ImportSource step function starts one import for each project and every one returns `failed` with `ListingUnavailable`, and no importer Lambda (the function that imports 1 project) fails. ImportSource then releases the lock that keeps 2 syncs of one source from running together at once, with no wait, sends 1 email ("RAG sync: import failed", error `ListingUnavailable`) and ends in `ImportFailed`. `GitLabImportStaleProjectAlarm` goes into alarm, and `GitLabImportErrorsAlarm` does not. Confluence runs in its own ImportSource execution and is not affected. Afterwards `lock#gitlab` is absent.
 
-Restore: put the real token back as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
+To restore, put the real token back as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 
 ## R5 Concurrent runs
 
-This probe starts 2 runs of the same source and checks that the second one stops.
+In order to check that the second run of a source stops, we start 2 runs of the same source.
 
 ```bash
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-a-$(date +%s)" --input '{"source":"gitlab"}'
@@ -134,7 +134,7 @@ Run B ends at `Skipped` and sends no email, because run A still runs and owns `l
 
 ## R6 An expired source lock
 
-This probe writes an expired lock and checks that the next run takes it over. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run. A record without `executionArn` makes `AcquireImport` fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
+In order to check that the next run takes over an expired lock, we write an expired lock for the source. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run. A record without `executionArn` makes `AcquireImport`, the first step of a run, fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
 
 ```bash
 OLD_NAME=<name of an ended ImportSource execution>
@@ -144,13 +144,13 @@ aws dynamodb put-item --table-name "$STATE" --condition-expression 'attribute_no
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-expired-$(date +%s)" --input '{"source":"gitlab"}'
 ```
 
-The owner execution has ended and the expiry plus 960 s has passed, so `AcquireImport` takes the record over with 1 conditional write `[VERIFY]`. We then repeat the probe with `lockExpiresAt` 1 hour in the future, and the run ends in `Skipped`.
+The ImportSource run that held the lock has ended and 960 s have passed since the lock expired (the 900 s importer timeout plus 60 s), so the first step of the new run, `AcquireImport`, takes the lock over with 1 conditional write `[VERIFY]`. We then repeat the probe with `lockExpiresAt` 1 hour in the future, and the run ends in `Skipped`.
 
-Restore: delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
+To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
 
 ## R7 A last complete sync older than 48 h
 
-This probe writes an old last complete sync and checks that answers report a stale index.
+In order to check that answers report a stale index, we write an old last complete sync.
 
 ```bash
 aws dynamodb get-item --table-name "$STATE" --key '{"pk":{"S":"source#gitlab"}}' > last-sync-backup.json
@@ -161,11 +161,11 @@ q '{"text":"How do I request annual leave?"}'      # 200, index.stale true
 
 A variant sets `snapshotCapturedAt` to a future date. The age is then unknown, and the answer carries `index.updatedAt: null` and `stale: true`.
 
-Restore: put the item from `last-sync-backup.json` back, or let the next good sync overwrite it.
+To restore, put the item from `last-sync-backup.json` back, or let the next good sync overwrite it.
 
 ## R9 API entry probes
 
-These probes send requests that the API entry must reject, each with its expected status.
+In order to check what the API entry rejects, we send requests that it must reject, each with its expected status.
 
 ```bash
 q '{"text":"hi"}' -H 'Origin: https://evil.example'             # 403 request/disallowed-origin
@@ -174,13 +174,13 @@ q '{bad'                                                           # 400 invalid
 q "{\"text\":\"$(head -c 5000 /dev/zero | tr '\0' a)\"}"           # 400 text exceeds 4000 characters
 curl -sS -X POST "${API}query" -H 'content-type: application/json' -d '{"text":" "}'    # 400 missing required field: text
 q '{"text":"How do I request annual leave?"}'         # repeated request: run twice
-q '{"text":"How do I request annual leave?"}'         # 2 audit records, 2 allowances
+q '{"text":"How do I request annual leave?"}'         # 2 audit records, and the Daily question cap counts 2
 audit
 ```
 
 ## R11 GitLab content fixtures
 
-These fixtures need a real allowlisted test project and a valid token, which dev does not have. We commit each file, then run R5.
+In order to see how document import handles a large file, a file that is not UTF-8 and a metadata file over 1 KB, we commit these 3 files to a real test project that is on the import list and then run R5. Dev has no such project or valid token.
 
 ```bash
 head -c 1100000 /dev/urandom | base64 > big.md                       # a large file: written, no size cap (D4.1)
@@ -188,20 +188,22 @@ printf '# Caf\xe9\n\nLatin-1 body.\n' > latin1.md                     # not UTF-
 { printf -- '---\ntitle: '; head -c 1100 /dev/zero | tr '\0' t; printf '\n---\n# Long title\n'; } > long-title.md   # metadata file over 1 KB (D5.1)
 ```
 
+The ids D4.1, D4.2 and D5.1 in the comments name the failures that each file shows. The [document path failures](system/failure-modes-document-path.md) page lists each one with its cause and its fix.
+
 ## R12 SNS subscription check
 
-This probe checks that the alert topic has a confirmed subscription.
+In order to check that the ops topic has a confirmed subscription, we list its subscriptions.
 
 ```bash
 aws sns list-subscriptions-by-topic --topic-arn "$OPS_TOPIC" \
   --query 'Subscriptions[].[Protocol,SubscriptionArn]' --output text
 ```
 
-`PendingConfirmation` in place of an ARN means that no alarm reaches anyone (row O1).
+`PendingConfirmation` in place of an ARN means that no alarm reaches anyone (failure O1 on the [failure modes](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) page).
 
 ## R13 Alarm state
 
-This probe lists the alarms that are in the ALARM state.
+In order to see which alarms are firing, we list the alarms in the ALARM state.
 
 ```bash
 aws cloudwatch describe-alarms --state-value ALARM --query 'MetricAlarms[].AlarmName' --output text
@@ -209,28 +211,30 @@ aws cloudwatch describe-alarms --state-value ALARM --query 'MetricAlarms[].Alarm
 
 ## R14 Account concurrency
 
-This probe reads the Lambda concurrency limit of the account.
+In order to check that the account allows the reserved concurrency, we read its Lambda concurrency limit.
 
 ```bash
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-The stacks reserve 20 instances for the query Lambda and, for each importer, its `concurrency` setting, which is 1 by default. Lambda refuses a reservation that leaves fewer than 100 instances unreserved ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). Therefore the account limit must be at least 20, plus the concurrency of each importer, plus 100, which is 122 with the defaults. An account below that fails to create the stacks. [VERIFY: run this in the production account.]
+The stacks reserve 20 instances for the query Lambda and, for each importer, its `concurrency` setting (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). Lambda refuses a reservation that leaves fewer than 100 instances unreserved ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). Therefore the account limit must be at least 20, plus the concurrency of each importer, plus 100. An account below that fails to create the stacks. [VERIFY: run this in the production account.]
 
 ## Deploy and cost checks
 
-These commands show the failures that a deploy or the cost setup can meet. The deploy pages hold the symptoms and the fixes: [When a deploy step fails](deploy/when-a-step-fails.md) for production and [Set up a new dev account](new-dev-account.md) for dev.
+In order to check the failures that a deploy or the cost setup can meet, run the commands below. To see the symptoms and fixes of a failed deploy, read [When a deploy step fails](deploy/when-a-step-fails.md) for production or [Set up a new dev account](new-dev-account.md) for dev.
 
 | What it shows | Command | Result |
 |---|---|---|
 | A Legacy model stops the deploy | `MODEL_PROFILE_ID=<legacy profile> ./scripts/deploy-dev.sh --checks` | The lifecycle check is a FAIL. The model probe catches a model that Bedrock refuses. |
 | An existing Cost Anomaly monitor | `./scripts/deploy-dev.sh --checks` without `anomalyMonitorArn`, in an account that holds an AWS-services monitor | The anomaly check is a FAIL and prints the fix |
 | A non-EU model ARN stops synth | `MODEL_ARN=<us. profile> ./scripts/deploy-dev.sh` | Synth throws, so the deploy cannot start |
-| The approval prompt with no terminal | `./scripts/deploy-dev.sh --deploy` from a non-interactive shell | The deploy waits at the prompt or stops. Nobody has proved this live in a new account. |
+| The approval prompt with no terminal | `./scripts/deploy-dev.sh --deploy` from a non-interactive shell | The deploy waits at the prompt or stops [VERIFY: run it in a new account]. |
 | No source configured | Deploy without `gitlabProjects`, then `pnpm run quick-check` | Every response says `updatedAt: null` and `stale: true` |
 | A setting that cannot change in place | `./scripts/deploy-dev.sh` (preview) after the change | `cdk diff` shows the replacement |
 | Model invocation logging | `aws bedrock get-model-invocation-logging-configuration` before and after a deploy with `invocationLogging=on` | The deploy replaces the account's configuration |
 | The cost tag | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | `Active`, or the budgets match nothing |
+
+### Where the checks live
 
 | Check | Where it lives |
 |---|---|
@@ -240,11 +244,3 @@ These commands show the failures that a deploy or the cost setup can meet. The d
 | No source | D-206 |
 | Settings that cannot change in place | `AGENTS.md`, "Cannot change in place"; D-22 |
 | Model invocation logging | `infra/constructs/invocation-logging-construct.ts` |
-
-## Related pages
-
-- [Failure modes](system/failure-modes.md): what each probe shows, and what users see.
-- [Update the dev account](deploy-dev-from-a-laptop.md): deploy a change to dev before you probe it.
-- [When you change something](when-you-change-something.md): the entry page of Develop.
-
-All pages: [docs home](index.md).

@@ -1,18 +1,18 @@
 # Domain model
 
-This page shows how the words of the [glossary](glossary.md) fit together in the code: the chain from a question to an answer, the concepts on that chain, the rules (invariants) that tests check, and the code that builds each glossary term. The glossary defines each word and lists the words to avoid, so this page does not repeat the definitions.
+The query Lambda runs one fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out. On this page we show how the [glossary](glossary.md) terms fit together in the code, which rules (invariants) tests check, and which code builds each of the main terms.
 
 ## The chain from question to answer
 
-The query Lambda runs 1 fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out. A Question becomes a Draft, and the Answer policy turns the Draft into an Answer:
+A Question becomes a Draft, and the Answer policy turns the Draft into an Answer:
 
 ```
 Question → Draft (text + Evidence + steps) → Answer (+ ResponseCitations)
 ```
 
-The path reads the index age, runs the cost guard, generates through the `AnswerGeneration` interface, and then runs the Answer policy. The Knowledge Base owns chunking and indexing. Answering searches the S3 Vectors index directly, which ranks the passages, and an optional Rerank reorders them.
+The path reads the index age, runs the cost guard, generates through the `AnswerGeneration` interface and then runs the Answer policy. The Knowledge Base cuts and indexes the documents, but answering searches the S3 Vectors index directly: the index ranks the passages, and an optional rerank step reorders them.
 
-Our code calls the answer generation through an interface, a TypeScript type that names the operation and hides which AWS service does it. The production implementation and its test fake both return a Draft. Only the wiring file chooses the implementation. No implementation loops over searches, so the system has no agentic loop; this is an owner decision on cost and control. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query with vectors only.
+Our code calls the answer generation through an interface, a TypeScript type that names the operation and hides which AWS service does it. The production implementation and its test fake both return a Draft, and only the wiring file chooses the implementation. No implementation loops over searches, so the system has no agentic loop, a choice we made on cost and control. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query with vectors only.
 
 | Implementation | When it runs | What it does |
 |---|---|---|
@@ -29,7 +29,7 @@ Our code calls the answer generation through an interface, a TypeScript type tha
 
 ## Concepts on the chain
 
-Each concept below is a type or a value that the code passes along the chain. The table says what it holds and which code builds it.
+Each concept on the chain is a type or a value that the code passes from step to step.
 
 | Concept | What it holds | Built by |
 |---|---|---|
@@ -43,11 +43,11 @@ Each concept below is a type or a value that the code passes along the chain. Th
 | Answer | The response the Answer policy releases: text, ResponseCitations and a `refused` flag | The Answer policy |
 | Identifier | An exact string that names a thing. Hybrid search finds it in the page text, and there is no separate lookup. GitLab front matter can declare identifiers as metadata for evaluation drafting. | The GitLab importer ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 
-## Invariants: the rules that tests check
+## The rules that tests check
 
 These 6 rules must always hold, and tests check each one.
 
-| Invariant | Rule | Evidence |
+| Invariant | Rule | Checked by |
 |---|---|---|
 | C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](system/requirements.md#answering) |
 | G1, grounding | An Answer passes the contextual grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
@@ -56,19 +56,20 @@ These 6 rules must always hold, and tests check each one.
 | I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](system/requirements.md#left-out-by-decision) |
 | B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
-## Where each glossary term is built
+## Where the main terms are built
 
-The glossary says what each word means. This table says which code, resource or setting builds it, so a reader can go from the word to the code.
+To go from a term to its code, find the term below with the code, resource or setting that builds it. To see how these parts work together, including the source lock, the state file and follow-ups, read the [architecture reference](system/architecture.md).
 
 | Term | Built by |
 |---|---|
 | Developer, Deployer | AGENTS.md "Two roles"; the Deployer starts at the [deployer guide](deployer-guide.md) |
-| Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
+| Owner | Receives the alarms at context `opsAlertEmail`; acts from `docs/RUNBOOK.md` |
 | Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`, [D-266](decision-log.md#d-266)) |
 | Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48, [D-75](decision-log.md#d-75)); partial [D-74](decision-log.md#d-74) |
 | Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
+| Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
 | Allowlist | Context `gitlabProjects` and `confluenceSpaces`, packaged as `allowed-projects.json` and `allowed-spaces.json`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) |
 | Sync State | 1 state file per project or space: `ingestion/core/state.ts`, `ingestion/core/scope-file.ts`, `ingestion/aws/state-store.ts`; field `ownerMark` |
 | Removal marker | The deletion in `ingestion/core/scope-run.ts` of a document's object and metadata file; no marker object exists |
@@ -95,13 +96,3 @@ The glossary says what each word means. This table says which code, resource or 
 | Daily question cap | The item `pk=count#<date>`, in `src/implementations/dynamo/dynamo-cost-guard.ts` ([ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md)) |
 | Non-answer check | `BedrockNonAnswerCheck`; env `NON_ANSWER_CHECK=off` turns it off; model from context `nonAnswerCheckModelArn`, else `modelArn` ([ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md)) |
 | Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/` ([D-226](decision-log.md#d-226)); scorer `eval/score-cli.ts`; [CI pipeline](ci-pipeline.md) |
-
-[The architecture reference](system/architecture.md) explains how these parts work together, including the source lock, the state file and follow-ups.
-
-## Related pages
-
-- [Glossary](glossary.md): the meaning of each word.
-- [Code tour](system/code-tour.md): 1 question followed through the code.
-- [Architecture reference](system/architecture.md): the entry page of How it works.
-
-All pages: [docs home](index.md).

@@ -110,6 +110,7 @@ nav:
       - Owner checklist: owner-checklist.md
       - Why this design: system/why-this-design.md
       - Cost: system/cost.md
+      - Current decisions: current-decisions.md
       - Decision log: decision-log.md
       - ADRs:
           - ADR index: adr/index.md

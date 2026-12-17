@@ -1,6 +1,6 @@
 # Alarms
 
-When an alarm email arrives, find its id in the table below and do the first action in its row. The section that the id links to says what the alarm means, gives the first action as steps, and then holds the detail.
+In order to respond to an alarm email, we find its id in the table below and do what the row says to check or do first. The link in the row leads to the steps and the detail for that alarm.
 
 | Alarm | Meaning | First action |
 |---|---|---|
@@ -37,13 +37,15 @@ When an alarm email arrives, find its id in the table below and do the first act
 | [`QueryApiQueryFnThrottlesAlarm`](#all-query-lambda-instances-are-busy) | All reserved query Lambda instances were busy. | Find the senders in the audit log. |
 | [`S3VectorsKbKbIngestionFailureAlarm`](#the-ingestion-job-cannot-index-some-documents) | An ingestion job could not index 1 or more documents. | Read the failure reasons of the ingestion job. |
 
-## How to read the table
+## Alarm names, periods and alert emails
 
-With both sources configured, the table lists all 32 alarms: 18 in the ingestion stack and 14 in the answering stack. It sorts them alphabetically by id, because the id is what the alarm email and the AWS console show. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix, so we search the console for the id in the table. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer. Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The 4 execution alarms (timed out and stopped runs of the 2 sync machines) use a period of 6 hours, so their OK email arrives hours after the event. The 2 Budget watcher log alarms use a period of 1 minute.
+In order to find an alarm in the AWS console, we search for the id that the alarm email shows. The table sorts the alarms alphabetically by id, and the number of alarms depends on which sources are configured. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer.
+
+Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The alarms on timed-out and stopped runs of the ImportSource and IndexSource step functions, which import and index a source, use a period of 6 hours, so their OK email arrives hours after the event. The 2 Budget watcher log alarms use a period of 1 minute.
 
 Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, and `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is `PendingConfirmation`. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
-The plain names we use in prose differ from the AWS console names. The 2 state machines have fixed names, and the other console names contain the CDK ids plus generated parts:
+In order to find a component in the AWS console, we use the names below. The state machines have fixed names, and the other console names contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
 |---|---|
@@ -54,11 +56,11 @@ The plain names we use in prose differ from the AWS console names. The 2 state m
 
 The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
-The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm. [VERIFY: the Owner decides both.]
+The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository names no role that starts or stops a sync by hand, sets the Spend stop or deletes objects, and it names no person who holds the night alarm. [VERIFY: who holds the night alarm.]
 
 ## When no alarm fired
 
-Some situations start from something other than an alarm, and each one has its own first step:
+Some situations start from something other than an alarm, and each one has its own thing to check or do first:
 
 - If spend must stop now, set the [Spend stop](operations.md#spend-stop).
 - If a page must disappear now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
@@ -107,7 +109,7 @@ The kinds of request behave differently when the audit write fails. An answered 
 
 ### Many questions are refused
 
-3 or more questions were refused within 15 minutes, however many were answered. These are the defaults of the settings `refusalAlarmCount` and `refusalAlarmMinutes`.
+The alarm fires when the number of refused questions in a window reaches a threshold, however many questions were answered. The settings `refusalAlarmCount` and `refusalAlarmMinutes` set the threshold and the window, and their defaults are in the [configuration reference](deploy/configuration-reference.md).
 
 1. Check the source freshness alarms and the last sync.
 2. Read `steps` in the refused audit records.
@@ -150,7 +152,7 @@ The stage burst does not stop a sudden parallel burst. The Backstage backend ret
 
 ### Answers are slow
 
-The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of the query Lambda timeout. Timeouts come next.
+The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of the query Lambda timeout.
 
 1. Check `ObservabilityBedrockThrottlesAlarm`.
 2. Open an X-Ray trace of a slow request to see which call was slow.
@@ -200,6 +202,8 @@ A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost.
 
 These alarms watch the 2 sync machines, the importer Lambdas and the Knowledge Base ingestion job.
 
+ImportSource runs the importer Lambda for each project or space in a Map step, and each of those runs is a child execution. The source lock is the lock that lets only one sync of a source run at a time. When an importer call cannot continue safely, it returns `unsafe`. ImportSource then marks the source lock draining, so that late importer calls stop, and waits 960 s before it releases the lock.
+
 ### An importer fails
 
 The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptError`, `ScopeOwned`, `CorpusWriteRefused`, a start-up error or a timeout. The import fails.
@@ -216,7 +220,7 @@ A GitLab or Confluence importer call ran 840 s or more of its 900 s timeout: it 
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
 2. Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer.
 
-An importer call stops when 120 s of its 900 s are left, so a call with more work runs about 780 s. The alarm fires at 840 s, and therefore it fires only when 1 step overran the margin (read from the code). The real danger is 1 step of 25 documents that takes longer than 120 s, so that the call times out. The fix is a code change to the batch size or the time margin, not a setting.
+An importer call stops when 120 s of its 900 s are left, so a call with more work runs about 780 s. The alarm fires at 840 s, and therefore it fires only when a single step overran the margin (read from the code). The real danger is a single step of 25 documents that takes longer than 120 s, so that the call times out. The fix is a code change to the batch size or the time margin, not a setting.
 
 ### A project or space cannot be listed
 
@@ -226,7 +230,7 @@ A GitLab project or a Confluence space could not be listed, and it keeps its doc
 2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 
-1 unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so we ask the content owner the same day.
+A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so we ask the content owner the same day.
 
 ### A document is held back
 
@@ -263,7 +267,7 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
 An ImportSource run hit its 12-hour timeout. No email went out, because a machine cannot catch its own timeout. Its source lock stays until its expiry plus 960 s. This alarm counts over a period of 6 hours.
 
 1. Read the last child executions in the run history.
-2. Do not redrive. The managed policy `SyncNoRedrive` denies redrive for the roles that carry it, which the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) attaches.
+2. Do not redrive. The managed policy `SyncNoRedrive` denies redrive on both machines, and the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) attaches it to the roles that the Owner and the Deployer use. We start a new run instead.
 
 The next schedule recovers the lock only after the expiry, which is 45,000 s from the run's start, plus the 960 s drain. Each project or space then resumes from its state file. [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives the timing.
 
@@ -318,28 +322,29 @@ A source has no verified last complete sync in about 22 hours. The alarm exists 
 
 Before the first completed sync, both source freshness alarms are in `ALARM`. This is expected and needs no action.
 
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 26}}}%%
-flowchart TD
-  A(["Last good sync recorded the Last complete sync"]) --> B["About 22 h later: the source freshness alarm goes to ALARM"]
-  F(["Fresh stack: no last complete sync yet"]) --> B
-  B --> C["48 h by default: every answer carries index.stale true"]
-  C --> D(["First completed sync: the alarm clears and sends an OK email"])
-```
+The alarm watches for silence, so it treats missing data as a breach, which is why it also fires on a fresh stack before the first sync. The code derives the window of about 22 hours from the longest gap between scheduled runs (15 hours), a healthy run (4 hours) and a margin. Answers carry `index.stale: true` from 48 hours by default (`indexWarnAfterHours`), so the alarm gives about 26 hours of warning, and an OK email follows when the next sync completes.
 
-- The alarm watches for silence, so it treats missing data as a breach. Before the first successful sync, there is no last complete sync to see.
-- The code derives the window of about 22 hours from the longest gap between scheduled runs (15 h), a healthy run (4 h) and a margin. Nobody wrote the number down by hand.
-- Answers start carrying `index.stale: true` at the stale age, 48 hours by default (`indexWarnAfterHours`), so an alarm at about 22 hours gives roughly 26 hours of warning.
-- The alarm also has an OK action, so the recovery email arrives in the same channel.
+To see how the alarm moves to ALARM and clears, open the diagram.
+
+??? example "How a source freshness alarm moves to ALARM and clears"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 26}}}%%
+    flowchart TD
+      A(["Last good sync recorded the Last complete sync"]) --> B["About 22 h later: the source freshness alarm goes to ALARM"]
+      F(["Fresh stack: no last complete sync yet"]) --> B
+      B --> C["48 h by default: every answer carries index.stale true"]
+      C --> D(["First completed sync: the alarm clears and sends an OK email"])
+    ```
 
 ## Sync failure emails
 
-A failed run sends 1 email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
+A failed run sends an email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
 
 - An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
 - An index run that fails ends in the state `Failed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `Notify`.
 
-In 2 rare cases a failed sync sends no email, and the owner accepted this risk:
+A failed sync sends no email in 2 cases, and this is an accepted risk:
 
 - The `NotifyFailure` SNS publish itself fails after its retries.
 - A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/sync-design.md#limits-and-trade-offs) describes.
@@ -348,10 +353,10 @@ The source freshness alarm still fires after about 22 hours. No failed-execution
 
 ### "RAG sync: import failed"
 
-| `error` | Meaning | Source lock | First action |
+| `error` | Meaning | Source lock | What to check or do first |
 |---|---|---|---|
 | `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `RAG_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
-| `StateCorruptError` | 1 state file does not parse, has an unknown shape, or names another scope. A child that hits it returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-1-scope), then start ImportSource. |
+| `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. A child that hits it returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-1-scope), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The child returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
 | `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or an answer that was lost). The child returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
 | `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). The child returns `unsafe`. | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
@@ -370,7 +375,7 @@ Do not delete a kept lock while an importer call can still run. After a failed `
 
 ### "RAG sync: index failed"
 
-| `error` | Meaning | Source lock | First action |
+| `error` | Meaning | Source lock | What to check or do first |
 |---|---|---|---|
 | `RequestRejected` | The index request does not have the 5 valid keys, or names an unknown source. Nothing was written. | Untouched | Fix the sender; replay with a valid request. |
 | `LockLost` | Another owner holds the source, or the lock is free. A newer import, a 2nd run for the same import, or an import that released after a failed send. | Untouched | Nothing: the next import covers this content. |
@@ -385,23 +390,27 @@ A successful commit whose freshness metric failed is not an email. The log has `
 
 ## Feedback emails
 
-A new thumbs-down sends 1 email to `OpsAlerts`, the alarm inbox. The email subject is always "AWS Notification Message", and a mail rule can match `"report": "thumbs-down"` in the body.
+A new thumbs-down sends an email to `OpsAlerts`, the alarm inbox. The email subject is always "AWS Notification Message", and a mail rule can match `"report": "thumbs-down"` in the body.
 
-<div role="region" aria-label="A thumbs-down flows to the alarm inbox. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
-  <a href="assets/slides/feedback-flow.png"><img src="assets/slides/feedback-flow.png" alt="A thumbs-down flows to the alarm inbox" style="width: 1200px; max-width: none;"></a>
-</div>
-
-Scroll horizontally or open the image to read the diagram.
-
-[View the steps](assets/slides/feedback-flow.gif)
-
-- The stream of `FeedbackTable` feeds the EventBridge Pipe `FeedbackNotify`. Only items with `verdict = down` pass the filter, and the Pipe publishes 1 message per report to `OpsAlerts`.
+- The stream of `FeedbackTable` feeds the EventBridge Pipe `FeedbackNotify`. Only items with `verdict = down` pass the filter, and the Pipe publishes a message per report to `OpsAlerts`.
 - The body is JSON: `{"report": "thumbs-down", "traceId", "timestamp", "category", "comment"}`. A missing `category` or `comment` is `""`. The email never shows an IP address or the question, and Feedback stores no IP address.
 - A repeated thumbs-down on the same answer sends another email. There is no daily cap.
 - To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/rag/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 - A record that fails 3 tries, or is older than 1 hour, goes to the queue `FeedbackNotifyDlq`, which keeps it for 14 days. The report itself stays in `FeedbackTable`, and `FeedbackNotifyDlqAlarm` fires on 1 message.
 - The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 - To stop the emails, run `aws pipes stop-pipe --name <pipe name>`. To start them again, run `aws pipes start-pipe --name <pipe name>`. The name is in the CloudFormation resources of `RagRetrievalStack` (`FeedbackNotify`).
+
+To see the flow, open the diagram, and to watch it step by step, open the animation.
+
+??? example "A thumbs-down flows to the alarm inbox"
+
+    <div role="region" aria-label="A thumbs-down flows to the alarm inbox" tabindex="0" style="overflow-x: auto;">
+      <a href="assets/slides/feedback-flow.png"><img src="assets/slides/feedback-flow.png" alt="A thumbs-down flows to the alarm inbox" style="width: 1200px; max-width: none;"></a>
+    </div>
+
+??? example "Steps of a thumbs-down email"
+
+    ![A thumbs-down goes from the feedback table through the Pipe to the alarm inbox](assets/slides/feedback-flow.gif)
 
 ## Where it lives
 
@@ -411,18 +420,10 @@ Scroll horizontally or open the image to read the diagram.
 | Freshness alarm settings | `treatMissingData: BREACHING` in `infra/constructs/index-machine.ts`; `FRESHNESS_ALARM_WINDOW_HOURS` and `HEALTHY_RUN_HOURS` in `infra/constructs/sync-timing.ts`; `indexWarnAfterHours` in `contracts/query-settings.ts`; the OK action is set by `opsAlarm` |
 | Importer stop point and batch size | `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; [D-266](decision-log.md#d-266) |
 | Metadata size limits | `AGENTS.md`, "Cannot change in place"; `ingestion/core/metadata-size-budget.test.ts` tests the margin |
-| The single sync email | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
-| The accepted risk of a failed sync with no email | [D-287](decision-log.md#d-287) |
+| Why a failed sync sends one email | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
+| Why a failed sync can send no email | [D-287](decision-log.md#d-287) |
 | API modes `none` and `secret-header` | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| The feedback email | [D-270](decision-log.md#d-270) |
-| A list change needs a redeploy | [D-121](decision-log.md#d-121) |
+| Why a thumbs-down sends an email to the alarm inbox | [D-270](decision-log.md#d-270) |
+| Why a change to the list of projects or spaces needs a redeploy | [D-121](decision-log.md#d-121) |
 | What each failure returns, and the probes | [Failure modes](system/failure-modes.md) |
 | The procedures this page links to | [Operations](operations.md) |
-
-## Related pages
-
-- [Operations procedures](operations.md): the procedures on the deployed system.
-- [Failure modes](system/failure-modes.md): what can fail and how to probe it.
-- [Status and risks](system/status-and-risks.md): what is proven live and which risks are open.
-
-All pages: [docs home](index.md).

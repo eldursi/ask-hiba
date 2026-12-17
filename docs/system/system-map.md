@@ -1,19 +1,106 @@
 # System map
 
-This page is the first of the 4 Start here pages. It says what HIBA is, names its 2 parts and follows the 3 paths through them: a question, a sync and the ops alerts. Each part links to the page that explains it in full.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal. The whole system is deployed on AWS in `eu-west-1` and runs serverless.
 
-Words with a capital letter, such as Refusal, Spend stop, Corpus bucket and Source lock, have 1 meaning in this project, and the [glossary](../glossary.md), the 4th Start here page, defines each one. Backstage is the company's documentation website, and employees open the HIBA chat inside it.
+To understand more about the terms we use, such as the Spend stop or the Corpus bucket, see the [glossary](../glossary.md). You will find what is outstanding on [Status and risks](status-and-risks.md).
 
-HIBA answers employees' questions from the GitLab Markdown and Confluence pages configured for import. Each answer has cited sources, or it is a refusal. It runs serverless on AWS in `eu-west-1`. What has been proven live, and what is still open, is on [Status and risks](status-and-risks.md).
+## Ingestion and answering
 
-## Access
+To be able to answer from the configured pages, we first ingest them: ingestion copies the changed documents into the Corpus bucket and keeps the index up to date. Answering then searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the grounding check. Ingestion and answering fail and deploy separately.
 
-This section says who can call the API. The API has 2 protection modes:
+??? example "Indexing and answering, step by step"
 
-- The default mode has no authentication. Anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation.
-- The second mode accepts only requests that carry a shared secret header from the Backstage backend.
+    [![Indexing prepares passages and answering searches them](../assets/slides/phases.png)](../assets/slides/phases.png)
 
-The Owner accepted the risk of the default mode only because the corpus holds employee-readable content and nothing else. The production settings file does not set the mode, so production also runs in the default mode unless the first Owner question of the deploy picks the second mode. The [architecture reference](architecture.md#api-protection-modes) explains both modes.
+    [View the steps](../assets/slides/phases.gif)
+
+??? example "System diagram"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 50, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    flowchart TD
+        subgraph P1["Ingestion"]
+            SRC[GitLab · Confluence<br/>changed documents only]
+            BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
+            KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
+        end
+
+        subgraph P2["Answering"]
+            API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
+            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the turn]
+        end
+
+        SRC --> BUCKET --> KB --> QLAMBDA
+        BUCKET -.freshness.-> QLAMBDA
+        API -->|question| QLAMBDA
+        QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
+    ```
+
+| Part | Step | Its job | Main code |
+|---|---|---|---|
+| Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces and writes them, with their metadata files, to the Corpus bucket. The same import loop, the scope run, handles each project or space and keeps a state file for it. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
+| Ingestion | Indexing | IndexSource starts a Knowledge Base ingestion job for each index request. | `infra/constructs/index-machine.ts` |
+| Answering | Answer path | Gives one outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
+| Answering | API and chat UI | The `/query` API writes the audit record and the response, and the chat widget in Backstage draws the answer. | `src/modules/serving/query-handler.ts`, `frontend/` |
+| Both | Controls | Alarms, budgets, Spend stop, Evaluation, audit and source configuration. | `infra/constructs/` |
+
+## How a question becomes an answer
+
+A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits. The plugin then makes a `POST /query` request to the system's API on API Gateway, which passes it to the query Lambda, the AWS Lambda function that answers questions.
+
+The query Lambda checks the request and runs the same steps for every question. It first checks how old the document index is, and whether we have reached the daily question limit or stopped spending for the month. It then opens the conversation, searches the vector index that the Bedrock Knowledge Base built for the passages closest to the question, using both the meaning of the question and its exact words, and asks a Bedrock model to write an answer from those passages. Before the answer goes back, the Answer policy checks that the answer is grounded in the retrieved passages. The Lambda then records the conversation turn, writes the audit record and returns the answer to the user. If a step fails, the response carries an error and the chat shows a message for it. To see the message for each error, read [Chat messages](chat-messages.md).
+
+??? example "Watch a question go through the system"
+
+    ![A question goes from the chat to the API, the query Lambda and back](../assets/slides/question-path.gif)
+
+    To step through it yourself, open the [repo explorer](repo-explorer.html).
+
+To follow a question through the code, read the [code tour](code-tour.md). The [architecture reference](architecture.md#the-question-path-end-to-end) lists the rule that each check applies, and [Diagrams](diagrams.md#a-question-ragretrievalstack) shows the request path on AWS.
+
+## How a sync keeps the index up to date
+
+In order to keep the index in line with the pages, the sync copies the configured pages into S3 and then indexes them. Each source (GitLab and Confluence) syncs on its own, and the sync exists only when at least one source is configured. A sync follows these steps:
+
+1. A schedule starts the ImportSource step function for each source at 03:00 and 12:00 UTC. The times are set in the code.
+2. ImportSource locks the source, so that only one sync of that source runs at a time. If a sync of the same source is still running, ImportSource skips this run.
+3. ImportSource imports each GitLab project or Confluence space in a separate run of its own, and each run calls the importer Lambda, the function that reads the documents from the source, until that project or space is done. The importer writes only the changed documents to the Corpus bucket in S3.
+4. The cleanup Lambda, which deletes documents from the Corpus bucket, removes the documents of projects and spaces that we no longer configure for import.
+5. When every project or space is imported, ImportSource sends an index request to an SQS queue.
+6. A consumer Lambda reads the request and starts the IndexSource step function, which indexes the imported documents.
+7. IndexSource starts a Bedrock Knowledge Base ingestion job and waits for it to finish.
+8. When the job finishes clean after a complete import, the finalisation Lambda of IndexSource commits the last complete sync to the DynamoDB system state table and releases the source lock.
+
+If a sync fails, it sends an email to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. If the email step still fails after its retries, no email arrives, and the freshness alarm of that source detects the failure later, once the source has gone too long without a complete sync.
+
+??? example "Watch a sync go through the system"
+
+    ![IndexSource starts a Knowledge Base ingestion job and waits for it to finish](../assets/slides/sync-path-2.gif)
+
+    The animation shows the indexing steps. To step through the whole sync, from the schedule to the last complete sync, open the [repo explorer](repo-explorer.html).
+
+If you write pages, read [Publish, change or remove a page](journey-content-owner.md) for how a change reaches the answers. To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [sync design](sync-design.md). [Diagrams](diagrams.md#the-sync-ragingestionstack) shows the sync on AWS and every state of its [step functions](diagrams.md#6-sync-machines-state-by-state).
+
+## Alarms and the Spend stop
+
+In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first.
+
+The refusals alarm fires when the number of refused questions within a time window reaches a set count, however many questions were answered. The count and the length of the window are configurable, and you can find their defaults in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). Each source also has a freshness alarm, which fires when the source has no recent last complete sync. An optional schedule runs the Evaluation set through `/query`. When a user marks an answer with a thumbs-down, the feedback pipe `FeedbackNotify` sends an email with the report to the ops topic. To see how each part fails, read [failure modes](failure-modes.md).
+
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget. When the actual spend reaches 100 % of it, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop, an item in the DynamoDB system state table. From then on, every question is refused with HTTP 429 until a person clears the Spend stop. To see more about these limits, see the [cost control diagrams](diagrams.md#7-cost-control).
+
+| What | Exact name |
+|---|---|
+| Ops topic | SNS topic `OpsAlerts` |
+| Feedback pipe | `FeedbackNotify` |
+| Refusals alarm settings | context `refusalAlarmCount` and `refusalAlarmMinutes` |
+| Why the Spend stop, and what it costs | [Why this design](why-this-design.md), [Cost](cost.md) |
+| Evaluation schedule setting | context `evalSchedule` |
+| The budget value | [Configuration reference](../deploy/configuration-reference.md) |
+
+## Who can call the API
+
+In order to control who can call the API, we run it in one of 2 protection modes. In the default mode, `none`, there is no authentication: anyone with the API URL can read the indexed corpus through the answers, and whoever holds a session id can continue that conversation. This is an accepted risk because the corpus holds only content every employee can read. In the second mode, `secret-header`, the API accepts only requests that carry a shared secret header, which the Backstage backend sends. The production settings file does not set a mode, so production runs in the default mode unless the deployment sets `apiProtection` to `secret-header`. To see how both modes work, read the [architecture reference](architecture.md#api-protection-modes).
 
 | What | Exact name |
 |---|---|
@@ -23,108 +110,17 @@ The Owner accepted the risk of the default mode only because the corpus holds em
 | Why employee-readable content only | [ADR-0010](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
 | Setup: the Owner question that picks the mode | [1. Prepare](../deploy/prepare.md#ask-the-owner-the-questions) |
 
-## The 2 parts
+## The CloudFormation stacks
 
-This section names the 2 parts of HIBA and the code that holds each step.
-
-[![Indexing prepares passages and answering searches them](../assets/slides/phases.png)](../assets/slides/phases.png)
-
-[View the steps](../assets/slides/phases.gif)
-
-The system has 2 parts that fail and deploy apart. Ingestion copies the configured documents into the Corpus bucket and keeps the index up to date. Answering takes a question and returns an answer or a Refusal. The Answer policy is the 1 check that every answer passes before it is released, including the grounding check.
-
-```mermaid
-%%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 50, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
-flowchart TD
-    subgraph P1["Ingestion"]
-        SRC[GitLab · Confluence<br/>changed documents only]
-        BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
-        KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
-    end
-
-    subgraph P2["Answering"]
-        API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
-        QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the turn]
-    end
-
-    SRC --> BUCKET --> KB --> QLAMBDA
-    BUCKET -.freshness.-> QLAMBDA
-    API -->|question| QLAMBDA
-    QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
-```
-
-| Part | Step | Its job | Main code |
-|---|---|---|---|
-| Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces. 1 scope run, the shared import loop for 1 project or space, writes them to the Corpus bucket, with metadata files, and keeps 1 state file per project or space. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
-| Ingestion | Indexing | IndexSource starts 1 Knowledge Base ingestion job per index request. | `infra/constructs/index-machine.ts` |
-| Answering | Answer path | Gives 1 outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
-| Answering | API and chat UI | The `/query` API writes the audit record and the response. The chat widget in Backstage draws the answer. | `src/modules/serving/query-handler.ts`, `frontend/` |
-| Both | Controls | Alarms, budgets, Spend stop, Evaluation, audit, source configuration. | `infra/constructs/` |
-
-## The 3 paths
-
-This section follows the 3 paths through the parts: a question, a sync and the ops alerts.
-
-### Path 1: Question
-
-A question travels from the Backstage chat widget through the Backstage backend plugin, which applies per-user limits, to API Gateway `POST /query` and the query Lambda. The Lambda checks the request and runs the 1 answer path: freshness check, cost guard, opening the conversation, generation with hybrid search on S3 Vectors and Bedrock `Converse`, the Answer policy with its grounding check, and recording the turn. Then it writes the audit record and returns the answer.
-
-When a step fails, the response carries an error kind named after the failed step, such as `retrieval/*`, `generation/*`, `answering/timeout` or `cost/*`, and [Chat messages](chat-messages.md) lists the message the chat shows for each. The [code tour](code-tour.md) follows the path through the code, [the question path, end to end](architecture.md#the-question-path-end-to-end) gives the rule of each check, and [Diagrams](diagrams.md#a-question-ragretrievalstack) draws it.
-
-### Path 2: Sync
-
-The sync copies the configured pages into S3 and then indexes them. It exists only when at least 1 source is configured, and each source runs on its own, in these steps:
-
-1. A schedule starts 1 ImportSource run per source at 03:00 and 12:00 UTC. The schedules stay off until the deployer turns them on after a manual sync with real tokens. Until then a person starts the sync by hand.
-2. ImportSource takes the source lock, or skips this run.
-3. It runs 1 child per project or space. Each child calls the importer until the project or space is done.
-4. The cleanup Lambda removes the documents of projects and spaces that left the allowlist.
-5. ImportSource sends 1 index request to the SQS queue.
-6. A consumer Lambda starts 1 IndexSource run for the request.
-7. IndexSource starts 1 Knowledge Base ingestion job and waits for it.
-8. A clean job after a complete import commits the last complete sync and releases the source lock.
-
-A failed run attempts to send 1 email to the ops topic. If the notification step fails after its retries, no email arrives, and the freshness alarms detect the failure later. [Publish, change or remove a page](journey-content-owner.md) tells the same sync in its shortest form, for a page author. [Sync design](sync-design.md) is the reference and holds the full story, with resume, failure endings, recovery and limits, and [Diagrams](diagrams.md#the-sync-ragingestionstack) draws the sync on AWS and every state of the [sync machines](diagrams.md#6-sync-machines-state-by-state).
-
-### Path 3: Ops
-
-The ops path tells the Owner when something breaks, and it sets the Spend stop when the monthly budget is used up.
-
-- CloudWatch alarms publish to the ops topic. The [runbook](../RUNBOOK.md) lists each alarm and its first action.
-- The refusals alarm fires when the refused questions in a time window reach a set count, however many were answered. Both numbers are settings, and the [runbook](../RUNBOOK.md) gives their defaults.
-- When the monthly budget reaches 100 %, it starts the Budget watcher, which sets the Spend stop.
-- Then the cost guard answers 429 until a person clears the Spend stop.
-- The freshness alarm of each source fires when the source has no recent last complete sync.
-- A thumbs-down passes a pipe that sends 1 email per report to the ops topic.
-- An optional schedule runs the Evaluation set through `/query`.
-
-| What | Exact name |
-|---|---|
-| Ops topic | SNS topic `OpsAlerts` |
-| Feedback pipe | `FeedbackNotify` |
-| Evaluation schedule setting | context `evalSchedule` |
-| Refusals alarm settings | context `refusalAlarmCount` and `refusalAlarmMinutes` |
-| Why the Spend stop, and what it costs | [Why this design](why-this-design.md), [Cost](cost.md) |
-| The budget and cap values | [Configuration reference](../deploy/configuration-reference.md) |
-
-For more, read the [runbook](../RUNBOOK.md), the [failure modes](failure-modes.md) and the [cost control diagrams](diagrams.md#7-cost-control).
-
-## Stacks
-
-This section names the CloudFormation stacks that hold the 2 parts. The CDK app builds every stack, and every stack deploys to eu-west-1.
+We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. Every stack deploys to eu-west-1. You will find every resource with its name in the AWS console on [AWS services used](services.md).
 
 | Stack | Owns | Entry point |
 |---|---|---|
-| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas (acceptance, which ImportSource also uses, and finalisation) | `infra/ingestion-stack.ts` |
+| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least one source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas (acceptance, which ImportSource also uses, and finalisation) | `infra/ingestion-stack.ts` |
 | `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
 | `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/docs-stack.ts` |
+| CDK app | Builds every stack | `buildApp` in `infra/app.ts` |
 
-The answering stack depends on the ingestion stack in 1 direction only. There is no chat UI stack, and the chat runs only inside Backstage. [AWS services used](services.md) lists every resource with its console name. The CDK entry point is `buildApp` in `infra/app.ts`.
+## Why we built it this way
 
-## Why it is built this way
-
-This section points to the reasons behind the design. The "Current decisions" table at the top of the [decision log](../decision-log.md) gives each current choice in 1 row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. [Why this design](why-this-design.md) compares the options we rejected, such as Amazon Q Business, with the design we chose.
-
-## Next
-
-The next Start here page is the [repo explorer](repo-explorer.html), which steps 1 question, 1 sync and 1 alarm through the system, follows the people and their journeys, explains every file and draws the code behind each path. The [docs home](../index.md) gives the reading path for each role.
+To understand the reasoning behind the design, the Current decisions table at the top of the [decision log](../decision-log.md) gives each current choice in one row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose.

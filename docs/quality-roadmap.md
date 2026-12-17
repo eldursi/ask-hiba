@@ -1,97 +1,115 @@
 # Ideas for answer quality
 
-This page lists ideas to improve retrieval and answer quality. It is a backlog for the owner and the developer, not a set of decisions: an idea becomes a ticket when someone picks it up. Each idea gives its effort (S for small, M for medium) and whether it fits the limits of S3 Vectors.
+In order to improve retrieval and answer quality, we keep a backlog of ideas for the Owner and the developer to pick from. Each idea stays a proposal until someone picks it up, and then it becomes a ticket. Each idea gives its effort, S for small or M for medium, and whether it fits the limits of S3 Vectors.
 
 ## The current design and its measurements
 
-This section describes what the answer path does and the measurements behind it, so that each idea below has a starting point. We run a customer-managed Knowledge Base of the classic vector type on S3 Vectors in eu-west-1, with Titan V2 embeddings. A question makes 1 search of the S3 Vectors index and 1 answer `Converse` call to an `eu.` Claude profile. The Non-answer check adds 1 more `Converse` call, and a follow-up adds 1 rewrite call. Chunking is semantic.
+In order to give each idea below a starting point, we describe what the answer path does and the measurements behind it. We run a Bedrock Knowledge Base in eu-west-1, which builds the vector index from the imported documents, and the index is stored in an S3 Vectors bucket, the AWS vector store. The embeddings come from Titan V2, the Amazon embedding model. A question makes a search of that index and an answer `Converse` call, the Bedrock API call that runs a model, to an `eu.` Claude profile. The Non-answer check, a second model call that asks whether the answer actually answers the question, adds another `Converse` call, and a follow-up question adds a rewrite call. Chunking is semantic. Two other terms appear below: the Answer policy is the single check before an answer is released, which includes the grounding check, and the Evaluation set is the set of test questions we run through the system to score it.
 
 ### Why a score threshold cannot refuse a question
 
-A top-1 retrieval-score threshold cannot decide whether the docs hold the answer on this corpus, because the scores of questions inside and outside the corpus overlap. In our test, questions inside the corpus scored from 0.588 to 0.882, and questions outside it scored from 0.516 to 0.631. For example, "Q3 revenue" scored 0.631, which is above a real question inside the corpus at 0.588. As a result, no floor separates the 2 groups without false refusals.
+A top-1 retrieval-score threshold cannot decide whether the docs hold the answer on this corpus, because the scores of questions inside and outside the corpus overlap. In our test, questions inside the corpus scored from 0.588 to 0.882, and questions outside it scored from 0.516 to 0.631. For example, a question about quarterly revenue scored 0.631, which is above a real question inside the corpus at 0.588. As a result, no floor separates the 2 groups without false refusals.
 
-Therefore we use a narrow Non-answer check instead. It is a `Converse` call that answers with 1 word, ANSWERED or NO_ANSWER, and the Answer policy refuses only on an explicit non-answer, after grounding passes. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use.
+Therefore we use a narrow Non-answer check instead. It is a `Converse` call that answers with 1 word, ANSWERED or NO_ANSWER, and the Answer policy refuses only on an explicit non-answer, after the answer has passed the grounding check, which tests that the retrieved sources support the answer. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use. We can turn the check off with one setting.
 
-1 setting turns the check off. The check is `NonAnswerCheck`, built as `BedrockNonAnswerCheck`, and the setting is `NON_ANSWER_CHECK=off`.
+| What | Name |
+|---|---|
+| The check | `NonAnswerCheck`, built as `BedrockNonAnswerCheck` |
+| The setting that turns it off | `NON_ANSWER_CHECK=off` |
 
 ### Hybrid search
 
-S3 Vectors fuses a keyword (BM25) ranking with the vector ranking by reciprocal rank fusion, in 1 call. The Knowledge Base has no hybrid search type on S3 Vectors, so our code calls the index itself with `QueryVectors`. A dev test compared semantic with hybrid search, and [Why this design](system/why-this-design.md#evidence-on-answer-accuracy) gives the result. Hybrid search is the only retriever, and there is no fallback to the `RetrieveAndGenerate` path. The retriever is `src/implementations/s3vectors/hybrid-retrieval.ts`.
+S3 Vectors fuses a keyword (BM25) ranking with the vector ranking by reciprocal rank fusion, in 1 call. The Knowledge Base has no hybrid search type on S3 Vectors, so our code calls the index itself with `QueryVectors`. Hybrid search is the only retriever. There is no fallback to the `RetrieveAndGenerate` path, the Bedrock call that retrieves and answers in one step, which we do not use. A dev test compared semantic with hybrid search, and you will find the result in [Why this design](system/why-this-design.md#evidence-on-answer-accuracy).
+
+| What | Name |
+|---|---|
+| The retriever | `src/implementations/s3vectors/hybrid-retrieval.ts` |
 
 ### Follow-up questions
 
-A follow-up question is rewritten into a standalone question for retrieval. The rewrite is 1 `Converse` call over the latest turns, which `ConversationTable` keeps. It runs in dev. What is still open is a measurement of follow-up answers on the Evaluation set.
+We rewrite a follow-up question into a standalone question for retrieval with a `Converse` call over the latest turns of the conversation, which we keep in the DynamoDB conversation table. We run the rewrite in the dev account, and a measurement of follow-up answers on the Evaluation set is outstanding.
 
-### What is not possible
+### Ideas that do not fit our design
 
-3 ideas from the usual list do not fit our design:
+Of the common ideas for retrieval quality, 3 do not fit our design:
 
 - Bedrock's native query decomposition exists only in the `RetrieveAndGenerate` path, and we do not use that path.
-- A reranker in eu-west-1 does not exist.
-- Hierarchical (parent-child) chunking is not an option, because AWS advises against it on an S3 vector bucket ([How content chunking works](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html)).
+- No Bedrock reranking model is available in eu-west-1, so we use the one in eu-central-1.
+- Hierarchical chunking, which splits a document into large parent chunks and small child chunks, is not an option, because AWS advises against it on an S3 vector bucket ([How content chunking works](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html)).
 
 ## Small effort
 
-This section holds the ideas that fit S3 Vectors and need little work.
+In order to raise recall at low cost, we can change the number of results and the order of the context, and both fit S3 Vectors.
 
 ### R1. Wide retrieve with rerank or reordering (effort S)
 
-The default is 12 results. In order to improve recall, we propose to raise it toward 20 to 40. Then we propose either to rerank or, without a reranker, to place the highest-scoring passages at the top and at the bottom of the prompt context and to cap what we pass to the model. The reordering counters "lost in the middle", where a model attends less to the middle of a long context.
+The number of results is a deploy setting, set in the [configuration reference](deploy/configuration-reference.md). In order to improve recall, we propose to raise it toward 20 to 40, and then either to rerank or, without a reranker, to place the highest-scoring passages at the top and at the bottom of the prompt context and to cap what we pass to the model. The reordering counters "lost in the middle", where a model attends less to the middle of a long context.
 
-The answer path can already rerank in eu-central-1, inside the EU, when `rerankerModelArn` is set. Retrieval then fetches 100 candidates, and Rerank passes the top 20 to the model. Watch the input-token cost and the latency (R6). The number of results is the deploy setting `numberOfResults`.
+The answer path can already rerank in eu-central-1, inside the EU, when a reranker model is configured. Rerank is the Bedrock reranking model that orders the retrieved passages by relevance to the question, and the number of candidates it receives and the number of passages it passes to the model are deploy settings, which the configuration reference describes. Watch the input-token cost and the latency (R6).
+
+| What | Name |
+|---|---|
+| The setting for the number of results | `numberOfResults` |
+| The setting that turns on Rerank | `rerankerModelArn` |
 
 ## Medium effort
 
-This section holds the ideas that need a new model call or a new measurement.
+In order to check answer quality in more detail, we can add a model call or a measurement.
 
 ### R2. Query decomposition (effort M)
 
-Bedrock's native query decomposition exists only in the `RetrieveAndGenerate` path, which we do not use, and we never measured it. A rebuilt version is 1 extra model call that splits the question, and it is not an agentic loop if it runs once. We skip HyDE (hypothetical document embeddings) and aggressive query expansion, because the benefit is limited and they can hurt on precise identifier and numeric questions ([arxiv 2504.08231](https://arxiv.org/abs/2504.08231)). The keyword part of hybrid search covers those questions, and the system has no exact-identifier lookup.
+Bedrock's native query decomposition exists only in the `RetrieveAndGenerate` path, which we do not use, and we never measured it. A rebuilt version is an extra model call that splits the question, and as long as it runs once, it is not an agentic loop, in which a model decides its own next call. We skip HyDE (hypothetical document embeddings) and aggressive query expansion, because the benefit is limited and they can hurt on precise identifier and numeric questions ([arxiv 2504.08231](https://arxiv.org/abs/2504.08231)). The keyword part of hybrid search covers those questions, and the system has no exact-identifier lookup.
 
 ### R3. Evaluation set in CI (effort M)
 
-The Evaluation in `eval/` runs every case through `/query`, and the sample Evaluation set has starter cases over the sample corpus. It must measure the right things, split so that each regression has a cause:
+The Evaluation runs every case through `/query`, and the sample Evaluation set has starter cases over the sample corpus. In order to find which step causes a drop in quality, we measure retrieval, generation and abstention separately:
 
-- Retrieval: context precision and context recall, plus recall@k, MRR and NDCG where gold chunks exist.
-- Generation: faithfulness and answer relevancy, judged by a model.
-- Abstention: refusal precision and recall on questions outside the corpus. This is the measurement that would calibrate the Non-answer check.
+| Measure | What it covers |
+|---|---|
+| Retrieval | Context precision and context recall, plus recall@k, MRR and NDCG, which score how high the correct passages rank, where we have marked the correct passages (the gold chunks) for a question. |
+| Generation | Faithfulness, which is whether the retrieved sources support the answer, and answer relevancy, both judged by a model. |
+| Abstention | Refusal precision and recall on questions outside the corpus. This is the measurement that would calibrate the Non-answer check. |
 
-The managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/) judge is an alternative to a hand-written Eval judge. The CI job `eval-gate` always checks that the scorer fails on a fixture below a pass mark. The Evaluation reports scores and blocks no release. The CI variable `EVAL_OBSERVATIONS` is unset, so no live score reaches the job. A live Evaluation run in CI is proposed, not built. We also propose a subset that people review, because a model judge of faithfulness makes mistakes.
+The Evaluation reports scores and blocks no release. The CI job, the check that runs automatically on each change, tests that the scorer, the code that turns the results into scores, fails on a fixture, a small fixed set of results, that is below a pass mark, the lowest score that counts as a pass. Because the CI variable for observations is unset, no live score reaches the job.
+
+A live Evaluation run in CI is proposed, not built. We also propose a subset that people review, because a model judge of faithfulness makes mistakes. The managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/), a model that scores the answers, is an alternative to writing our own scoring model.
+
+| What | Name |
+|---|---|
+| The Evaluation folder | `eval/` |
+| The CI job | `eval-gate` |
+| The CI variable that is unset | `EVAL_OBSERVATIONS` |
 
 ### R4. Graded self-check after generation (effort M)
 
-A cheap Haiku judge reads the question, the context and the draft answer, and returns supported, partial or unsupported. We then route unsupported answers to the standard refusal. It extends the 1-word Non-answer check, and it overlaps with the generation metrics of R3.
+In order to check the answer after the model writes it, Haiku, the small and cheaper Claude model, reads the question, the retrieved context and the answer the model generated, and returns supported, partial or unsupported, which says how far the context supports the answer. We then route unsupported answers to the standard refusal. This check extends the 1-word Non-answer check, and it overlaps with the generation measures of R3.
 
 ## Lower priority and ongoing
 
-This section holds a small fix and a constraint that applies to every idea above.
+The next 2 sections cover a small fix to the metadata filter and the cost and latency that each added step brings.
 
 ### R5. Metadata filter hardening (effort S)
 
-The S3 Vectors `QueryVectors` call filters on metadata. We use 1 filter: it removes deprecated pages. The edit date is read, not filtered.
+The S3 Vectors `QueryVectors` call filters on metadata, and we use one filter, which removes deprecated pages. We read the edit date but do not filter on it. Filtering on the edit date or on a path prefix would need the operators below.
 
 | What | Name |
 |---|---|
 | Operators in the AWS documentation | `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$and`, `$or`, `$startsWith` |
-| Prefix match | `$startsWith` needs `ENHANCED` query behavior. The code sets no `queryMode` `[VERIFY]`: whether our index runs it is not checked. |
+| Prefix match | `$startsWith` |
+| The query mode the prefix match needs | `ENHANCED` |
+| The setting the code leaves unset | `queryMode` |
 | Our filter | `deprecated != true` (`$ne`) |
 | The edit date | `modified_at` |
+| Where the filter lives | `hybrid-retrieval.ts` |
 
-One option is to test Bedrock implicit metadata filtering, which adds an inference step. The filter lives in `hybrid-retrieval.ts`.
+The prefix match needs the `ENHANCED` query mode of S3 Vectors. Our code sets no `queryMode`, and we have not checked whether our index supports it. One option is to test Bedrock implicit metadata filtering, in which a model call works out the filter from the question.
 
 ### R6. Cost and latency (ongoing)
 
-Each added stage adds model calls: decomposition, wide retrieval and the check together can be 3 to 5 calls. Use Haiku for the check and the decomposition calls, and cap the passages passed after a wide retrieval.
+In order to keep cost and latency down, we propose to use Haiku for the check and the decomposition, and to cap the passages we pass to the model after a wide retrieval. Decomposition and the check each add a model call.
 
 ## Order of work
 
-R1 is small and fits S3 Vectors. No ticket measures R1 or R2: the owner chose the reranker settings without a measurement. R3 is the calibration that the Non-answer check depends on.
-
-## Related pages
-
-- [Requirements](system/requirements.md): the entry page of Decide.
-- [Why this design](system/why-this-design.md): why we chose this engine.
-- [Company evaluation set](deploy/company-evaluation-set.md): the Evaluation set for the company pages.
-- [When you change something](when-you-change-something.md): the entry page of Develop.
-
-All pages: [docs home](index.md).
+- R1 is small and fits S3 Vectors.
+- No ticket measures R1 or R2, and we chose the reranker settings without a measurement.
+- R3 is the calibration that the Non-answer check depends on.

@@ -1,17 +1,6 @@
 # 1. Prepare the deploy
 
-This page takes you from the first message to the Owner to a filled and valid `deployment/production.json`. Nothing on this page changes the AWS account, and each step that you carry out gives a result you can check. Do the steps in order. When a step gives a result this page does not describe, stop and report, as the [deployer guide](../deployer-guide.md) says.
-
-The steps are:
-
-1. Read what we deploy.
-2. Ask the Owner the questions.
-3. Check the AWS account.
-4. Prepare the sources and their tokens.
-5. Fill the deployment file.
-6. Check the file on your machine.
-
-Then go to [2. Deploy](deploy.md).
+In order to start the deploy with a filled and valid `deployment/production.json`, we ask the Owner the questions, check the AWS account, prepare the sources and their tokens, and then fill the file. Nothing in these steps changes the AWS account, and each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
 ## What you need on your machine
 
@@ -24,9 +13,9 @@ Then go to [2. Deploy](deploy.md).
 
 ## What we deploy
 
-This section describes what the deploy creates, so that you can recognise it in the review later.
+In order to run HIBA, we deploy exactly 2 stacks to eu-west-1, and the deploy job refuses any other list. The first review shows the resources they create. A stack is a group of AWS resources that CloudFormation creates and updates together. The production deploy runs only in GitLab CI, the company GitLab pipeline, and never from a laptop.
 
-We deploy exactly 2 stacks to eu-west-1, and the deploy job refuses any other list. A stack is a group of AWS resources that CloudFormation creates and updates together. The production deploy runs only in GitLab CI, the company GitLab pipeline, and never from a laptop.
+The importers are the Lambda functions that read GitLab and Confluence, the sync machines are the step functions that run an import and an index request, and the Knowledge Base is the Bedrock service that builds the vector index from the corpus bucket, the S3 bucket that holds the imported pages. SystemStateTable is the DynamoDB table that holds the state of the sync.
 
 | Stack | What it holds |
 |---|---|
@@ -35,21 +24,28 @@ We deploy exactly 2 stacks to eu-west-1, and the deploy job refuses any other li
 
 The question API is a `REGIONAL` REST API that accepts TLS 1.2 or 1.3 only, and a first deploy creates it that way. You read its URL from the stack output that starts with `QueryApiEndpoint` after the deploy.
 
-The system answers with hybrid search, which searches the vector index with keywords and vectors together. Therefore the index must be in the mode `ENHANCED`, and a new vector bucket starts in that mode. CloudFormation cannot yet turn on the keyword search or set the tier of the grounding guardrail. As a result, the first review shows 2 custom resources, each with its own Lambda function, as additions:
+The system answers with hybrid search, which searches the vector index with keywords and vectors together. Therefore the index must be in the mode `ENHANCED`, and a new vector bucket starts in that mode. CloudFormation cannot yet turn on the keyword search or set the tier of the grounding guardrail, which is the check that an answer rests on the retrieved pages. As a result, the first review shows 2 custom resources, each with its own Lambda function, as additions:
 
 | Custom resource | What it does |
 |---|---|
 | `TextSearchConfig` | Turns on the keyword search on the vector index |
 | `GroundingGuardrail` | Creates the grounding guardrail on the Standard tier |
 
-The account can hold other teams' API Gateway APIs and Bedrock workloads, and the stacks change no setting that applies to the whole account. They do not set the API Gateway CloudWatch logging role (`cloudWatchRole: false`). They also do not turn on Bedrock model invocation logging: only the dev context `invocationLogging=on` does that, and the production file has no key for it, so a production deploy leaves it as it is. When the account already has a Cost Anomaly monitor for AWS services, the stack subscribes to it and creates no second one (step "Check the AWS account" below).
+The account can hold other teams' API Gateway APIs and Bedrock workloads, and the stacks change no setting that applies to the whole account. They do not set the API Gateway CloudWatch logging role, and they do not turn on Bedrock model invocation logging. The dev deploy turns the invocation logging on, and the production file has no key for it, so a production deploy leaves it as it is. The table after the next paragraph names the exact settings.
+
+A Cost Anomaly monitor is the AWS service that alerts on unusual spend. When the account already has one for AWS services, the stack subscribes to it and creates no second one, as the step "Check the AWS account" below describes.
+
+| Setting | Exact name |
+|---|---|
+| API Gateway CloudWatch logging role, not set | `cloudWatchRole: false` |
+| Bedrock model invocation logging, dev only | context `invocationLogging=on` |
 
 The production job deploys with `--context env=prod`, which turns on 2 protections:
 
 - Termination protection on both stacks, so an accidental `cdk destroy` fails.
 - `RETAIN` on every data store: the corpus bucket, SystemStateTable, the S3 Vectors bucket and index, the Knowledge Base, and the feedback and conversation tables. A stack replacement then keeps the data. `RETAIN` is not a backup. The 2 secrets that hold the source tokens also have `RETAIN`.
 
-The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) gives the risk of `none` and how the other mode, `secret-header`, works.
+The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. To understand the risk of `none` and how the other mode, `secret-header`, works, read the [decision record on API protection](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 
 ### Where the AWS commands run
 
@@ -57,13 +53,13 @@ Each `aws` command in this guide needs a signed-in session for the company accou
 
 ## Ask the Owner the questions
 
-These questions give you every value that does not follow from a rule. Send them to the Owner in 1 message, before anything else. Each answer fills the setting named after it.
+In order to get every value that does not follow from a rule, send the Owner these questions in one message, before anything else. Each answer fills the setting named after it.
 
 1. "Do you accept, in writing, that anyone who learns the API address can read every indexed page?" This sets `apiProtection`.
-   - A written yes: use `none`, the default.
-   - Anything else: use `secret-header`. The API then accepts only requests that carry the shared secret, which the Backstage backend plugin sends in the header `x-rag-shared-secret`.
+   - If the answer is a written yes, use `none`, the default.
+   - If the answer is anything else, use `secret-header`. The API then accepts only requests that carry the shared secret, which the Backstage backend plugin sends in the header `x-rag-shared-secret`.
    - If the company protects its other APIs in another way, such as IAM, a private API or a login, stop and report. This repository has no third mode.
-2. "Which GitLab projects may the system index? Give each full path, for example `acme/platform/handbook`." This sets `gitlabProjects`. A group is not enough. The system needs at least 1 source, GitLab, Confluence or both, and a source you do not use stays unset.
+2. "Which GitLab projects may the system index? Give each full path, for example `acme/platform/handbook`." This sets `gitlabProjects`. A group is not enough. The system needs at least one source, GitLab, Confluence or both, and a source you do not use stays unset.
 3. "Which Confluence space keys may the system index? What is the site name, the part before `.atlassian.net`?" This sets `confluenceSpaces`. Skip this question if the company uses GitLab only.
 4. "Who creates the GitLab token and the Confluence token, and who puts them into AWS after the deploy?" Also ask:
    - "Is the Confluence token a scoped API token or a classic API token?" The default is scoped. The type decides `confluenceBaseUrl`.
@@ -80,13 +76,13 @@ These questions give you every value that does not follow from a rule. Send them
 10. "Who owns the Backstage deployment?" Ask this in every mode. After the deploy, this person, the Backstage owner, installs the 2 HIBA plugins in Backstage, sets the API URL in the Backstage configuration and gives you the demo page. In `secret-header` mode, this person also gives the shared secret to Backstage.
 11. "Which sign-in, for example an IAM Identity Center group, may use the Owner's AWS role?" The hand-over creates this role for the Owner, and the role trusts only that sign-in.
 
-In the same message, tell the Owner what comes after the deploy: once a sync has completed, you draft candidate questions from the indexed pages, the Owner approves them 1 by 1 and sets the pass marks after the first run, as [Company evaluation set](company-evaluation-set.md) describes.
+In the same message, tell the Owner what comes after the deploy: once a sync has completed, you draft candidate questions from the indexed pages, the Owner approves them one by one and sets the pass marks after the first run, as [Company evaluation set](company-evaluation-set.md) describes.
 
 Do not ask anything else. Every other value in this guide follows from a rule.
 
 ## Check the AWS account
 
-These checks confirm that the account can take the deploy. Do each one and write down every value, because the deployment file uses them.
+In order to confirm that the account can take the deploy, do each of these checks and write down every value, because the deployment file uses them.
 
 1. Confirm the account id.
 
@@ -97,8 +93,8 @@ These checks confirm that the account can take the deploy. Do each one and write
    It prints the account id from Owner answer 7.
 
 2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
-   1. Submit the Anthropic use case form once, unless the organization already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
-   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send 1 message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes [VERIFY: not measured in the company account].
+   1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
+   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes [VERIFY: not measured in the company account].
 
    Titan Text Embeddings V2 is an Amazon model and needs neither step. Then run:
 
@@ -109,7 +105,7 @@ These checks confirm that the account can take the deploy. Do each one and write
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   Each command prints `AUTHORIZED AVAILABLE AVAILABLE` [VERIFY: the agreement status of Titan Text Embeddings V2 is not measured; report the 3 values it prints]. If the Haiku line does not after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE` [VERIFY: the agreement status of Titan Text Embeddings V2 is not measured; report the 3 values it prints]. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 
@@ -141,9 +137,9 @@ These checks confirm that the account can take the deploy. Do each one and write
    aws organizations describe-organization --query Organization.MasterAccountId --output text
    ```
 
-   - It prints your account id: this is the management account.
-   - It prints another id: this is a member account.
-   - It fails with `AWSOrganizationsNotInUseException`: this is a standalone account.
+   - If it prints your account id, this is the management account.
+   - If it prints another id, this is a member account.
+   - If it fails with `AWSOrganizationsNotInUseException`, this is a standalone account.
 
    Then look for a monitor:
 
@@ -160,18 +156,18 @@ These checks confirm that the account can take the deploy. Do each one and write
    | Member or standalone | An ARN | `"anomalyMonitorArn": "<that ARN>"`. Leave out `organizationManagementAccount`. |
    | Member or standalone | Nothing | Leave out both keys. |
 
-6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is 1 by default. AWS also keeps 100 instances unreserved. Therefore the account limit must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. With the defaults that is 122. A new AWS account can have a lower quota than the default 1,000, and AWS raises it with use. AWS does not publish the starting value, so read it:
+6. Check the Lambda concurrency of the account. The stacks reserve Lambda instances: 20 for the query function and, for each importer, its `concurrency` setting, which is configurable. AWS also keeps 100 instances unreserved. Therefore the account limit must be at least 20, plus the GitLab importer concurrency, plus the Confluence importer concurrency, plus 100. The default concurrency is in the [configuration reference](configuration-reference.md#import-rate-and-concurrency). A new AWS account can have a lower quota than the default 1,000, and AWS raises it with use. AWS does not publish the starting value, so read it:
 
    ```bash
    aws lambda get-account-settings --region eu-west-1 \
      --query "AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]" --output text
    ```
 
-   The second number must be at least the sum above, which is 122 with the defaults. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
+   The second number must be at least the sum above. If it is lower, the person with AWS admin rights requests a quota increase in Service Quotas, AWS Lambda, "Concurrent executions". Wait for it before the deploy, or the deploy fails.
 
 ## Prepare the sources and their tokens
 
-This step settles what each source imports and makes sure its token exists. Production needs at least 1 text source: a GitLab scope, a Confluence scope or both. If the Owner names none in answers 2 and 3, stop and report. Do these steps for each source the Owner named. A source you do not use keeps its empty list and its placeholder URL, and its secret keeps its placeholder value. The placeholder URLs are the values in the repository file: `https://gitlab.example.invalid/replace-me` for GitLab and `https://example.atlassian.net` for Confluence.
+In order to settle what each source imports and make sure its token exists, do these steps for each source the Owner named. Production needs at least one source: GitLab projects, Confluence spaces or both. If the Owner names none in answers 2 and 3, stop and report. A source you do not use keeps its empty list and its placeholder URL, and the AWS secret that holds its token keeps its placeholder value. The placeholder URLs are the values in the repository file: `https://gitlab.example.invalid/replace-me` for GitLab and `https://example.atlassian.net` for Confluence.
 
 1. Set the lists. List only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed.
    - `gitlabProjects` is a JSON list of full project paths from Owner answer 2, as they appear in the project's web address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
@@ -180,16 +176,18 @@ This step settles what each source imports and makes sure its token exists. Prod
 2. Set the base URLs. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review.
    - `gitlabBaseUrl` is the root address of the GitLab that holds the projects. Take a project's web address and cut everything after the host. Do not add `/api/v4`, because the code adds it. On gitlab.com it is `https://gitlab.com`.
    - `confluenceBaseUrl` depends on the token type from Owner answer 4, and the wrong form gives HTTP 401 in every sync. For a scoped API token, the default, run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints `{"cloudId":"<uuid>"}`, and you set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and report, and do not guess an id. For a classic API token, set `https://<site>.atlassian.net`.
-3. Leave the import rate as it is. Without the `sourceImport` key, GitLab runs at 200 requests a minute and Confluence at 300, each with concurrency 1. Set the key only when the Owner gives other numbers, for example `"sourceImport": {"gitlab": {"concurrency": 3}}`. At the default rates, synth refuses a GitLab concurrency above 4 and a Confluence concurrency above 12. A higher concurrency also raises the account minimum of the Lambda concurrency check above. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives the rule.
+3. Leave the import rate as it is. The import rate and the concurrency of each importer are configurable, and without the `sourceImport` key they keep their defaults. Set the key only when the Owner gives other numbers, for example `"sourceImport": {"gitlab": {"concurrency": 3}}`. Synth refuses a concurrency above the limit its rate allows. A higher concurrency also raises the account minimum of the Lambda concurrency check above. The [configuration reference](configuration-reference.md#import-rate-and-concurrency) gives the defaults and the limits.
 4. Have the tokens created. The person named in Owner answer 4 creates them, and they stay with that person until they go into AWS after the deploy. Do not read, print or store a token yourself.
-   - GitLab: the token that [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes, with its role and scope.
-   - Confluence: the token that [The Confluence token](../sources-and-tokens.md#the-confluence-token) describes, with its scopes. Also note the service account's email.
+   - For GitLab, the person creates the token that [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes, with its role and scope.
+   - For Confluence, the person creates the token that [The Confluence token](../sources-and-tokens.md#the-confluence-token) describes, with its scopes, and you note the service account's email.
 
-The person who creates the tokens confirms that the token of each configured source exists and has the role and scopes of those sections. No check before the deploy proves that a host, path, space key or token is real. Only the first sync proves it, in [3. Hand over](hand-over.md).
+The person who creates the tokens confirms that the token of each configured source exists and has the role and scopes of those sections. No check before the deploy confirms that a host, path, space key or token is real, and only the first sync, in [3. Hand over](hand-over.md), shows it.
 
 ## Fill the deployment file
 
-This step turns the answers and checks into the 1 file you deploy. You fill it in a clone of this repository, from the place the Owner named in answer 9. The repository's own remote is on GitHub, and its pipeline file `.gitlab-ci.yml` runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there. Edit only `deployment/production.json`, and never put a token in it. Replace each `<…>` by the rule below the block. Every key the file accepts, with its range and default, is in the [configuration reference](configuration-reference.md).
+In order to turn the answers and checks into the one file you deploy, you fill the deployment file in a clone of this repository, from the place the Owner named in answer 9. The repository's own remote is on GitHub and its CI pipeline runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there.
+
+You edit only one file, `deployment/production.json`, and never put a token in it. Replace each `<…>` by the rule below the block. Every key the file accepts, with its range and default, is in the [configuration reference](configuration-reference.md).
 
 ```json
 {
@@ -240,25 +238,23 @@ The following rules decide the values that need more than a lookup.
   | GitLab | `"gitlabProjects": []` and `"gitlabBaseUrl": "https://gitlab.example.invalid/replace-me"` |
   | Confluence | `"confluenceSpaces": []` and `"confluenceBaseUrl": "https://example.atlassian.net"` |
 
-
 - `embeddingModelArn` is required and has no default in the code. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A later change replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
-- The repository file holds a `dailyCap` of 125, which is about 25 daily Users x 5, with a `monthlyBudgetUsd` of 263. If the User count changes, use daily Users x 5.
-- The budgets follow the table below. A monthly budget under the rule turns on the Spend stop before the Daily question cap is reached.
+- The repository file holds a `dailyCap` and a `monthlyBudgetUsd` that follow the rule daily Users x 5. If the User count changes, use daily Users x 5.
+- The budgets follow the table below. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the Daily question cap, the limit on questions per day, is reached. AWS Budgets then starts the Budget watcher, which sets the Spend stop, the item that makes the API refuse every question until a person clears it. The factor 0.07 is the planned cost of one question in USD.
 
   | Key | Rule | Keep the default value when |
   |---|---|---|
-  | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less (the default is 84) |
-  | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less (the default is 20) |
+  | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less |
+  | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less |
 
-- Leave `conversationWindowTurns` out. The default is 6: a follow-up keeps and sends the latest 6 turns. Set a value from 1 to 20 only if the Owner asks, because a larger window costs more per follow-up question.
-- The 0.07 USD in the budget rule covers a follow-up with at most 3 earlier turns. With 6 turns, the worst case is 0.101 USD a question [VERIFY: a derived cost; the repository holds no source for it]. Therefore, if every question is a long follow-up, the Spend stop can stop answers before the month ends. The Owner accepted this risk. Do not change the rule.
+- Leave `conversationWindowTurns` out. A follow-up keeps and sends the latest turns, and the default is in the [configuration reference](configuration-reference.md). Set a value only if the Owner asks, because a larger window costs more per follow-up question.
 - Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Hand over](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
-- The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail. After the deploy, the job reads the published grounding guardrail back and fails if it is not Standard, `READY` and numbered, or if its filter or threshold differs from `groundingThreshold`.
+- The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail. After the deploy, the job reads the published grounding guardrail back and checks, in order, that the tier is Standard, that the status is `READY`, that the guardrail has a published version number, and that its filter and threshold match `groundingThreshold`. The deploy fails when one check fails. The input-output guardrail is the separate guardrail that the query function applies to the model call, and `guardrailTier` sets its tier.
 - Keep the other values as shown, and leave every other optional key out. Never set `rerankerModelArn` or `guardrailTier` for the first production deploy.
 
 ## Check the file on your machine
 
-This step proves that the file has the right shape before anyone reviews it. These commands make no AWS call.
+In order to check that the file has the right shape before anyone reviews it, run these commands on your machine. They make no AWS call.
 
 ```bash
 ./scripts/toolchain-check.sh
@@ -266,16 +262,6 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints 1 `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node`, `pnpm` and (after the install) `cdk` lines to pass. A `FAIL` on `python`, the docs packages or `aws` does not block this step, and the check then exits with a non-zero code: read only the lines of the tools named here. The `aws` fix text suggests `brew install awscli`, which fits macOS only; on Linux or CloudShell, AWS CLI v2 is already there or comes from the AWS installer.
+The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here. The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already there or comes from the AWS installer.
 
-The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source; the review in the next phase applies the full rules.
-
-Next: [2. Deploy](deploy.md).
-
-## Related pages
-
-- [Configuration reference](configuration-reference.md): every setting, with its range and default.
-- [Sources and tokens](../sources-and-tokens.md): what each source needs.
-- [Deployer guide](../deployer-guide.md): the entry page of Deploy.
-
-All pages: [docs home](../index.md).
+The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and the review in the next phase applies the full rules.

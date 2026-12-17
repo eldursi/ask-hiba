@@ -1,48 +1,40 @@
-# ADR-0011 - An AWS claim needs live evidence before code relies on it
+# ADR-0011: An AWS claim needs live evidence before code relies on it
 
 - **Status:** accepted
 - **Date:** 2026-06-22
 - **Decision:** Code relies on an AWS claim only after live evidence from the target account or the bill confirms it.
-- **Decided by:** owner
+- **Decided by:** Hiba Eldursi
 
 ## Context
 
-AWS documentation and blog posts describe what a service is meant to do. Our system is built on new Bedrock features, and the facts about them are often wrong in detail. For example, contextual grounding rejected every call that lacked the `query` input, as well as the source and the answer. The call that creates a data source also needed a connector type that the documentation did not show.
+AWS documentation and blog posts describe what a service is meant to do. Our system is built on new features of Amazon Bedrock, the AWS service that hosts our Knowledge Base, and the facts about them are often wrong in detail. For example, contextual grounding, the Bedrock check that tests whether an answer is supported by its sources, rejected every call that lacked the `query` input, as well as the source and the answer. The call that creates a data source in the Knowledge Base (the place the index reads from) also needed a connector type, the setting that names what kind of store the data source reads from, and the documentation did not show it. The design of the Knowledge Base is in [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
 
 Code written on a wrong claim fails at deploy time or at run time, and a wrong price estimate shows up on the bill.
 
 ## Decision
 
-We treat documentation and blog posts as a design baseline, not as proof. Before code relies on an AWS claim, we capture live evidence in the target account or on the bill:
+We use documentation and blog posts to design the system, and we confirm each claim with live evidence before code relies on it. Before code relies on an AWS claim, we capture live evidence in the target account or on the bill:
 
-1. Availability: the service, model or feature exists in eu-west-1 (or the EU Region the rule allows), and we can create it.
-2. Provisioning: CloudFormation or CDK accepts the shape we write, proven by a deploy.
-3. Runtime: the API call returns the documented shape, proven by a live call.
-4. Pricing: the measured cost matches the estimate, checked against the bill or Cost Explorer.
+1. We check that the service, model or feature exists in eu-west-1, or in another EU Region that our EU-only rule allows, and that we can create it.
+2. We deploy the shape we write for CloudFormation or the CDK, which create the AWS resources from our code, to check that CloudFormation accepts it.
+3. We make a live call, to check that the API returns the documented shape.
+4. We compare the measured cost with the estimate, in the bill or in Cost Explorer, the AWS cost report.
 
-Until that evidence exists, the claim stays marked `[VERIFY]`, so a reader can see what is unproven.
-
-The rule covers claims that code relies on. A claim that only appears in a document needs no live test, but it carries the `[VERIFY]` mark until we have evidence.
+The rule covers claims that code relies on. A claim that only appears in a document needs no live test. Until the evidence exists, the claim stays marked `[VERIFY]`, so a reader can see which claims have no evidence yet.
 
 We considered trusting the AWS documentation without a live test. We did not choose it because the documentation is often wrong in detail for the new Bedrock features we use.
 
 ## Consequences
 
-- Each AWS claim costs a live test before code uses it, and the test finds errors that the documentation hides.
-- A claim without evidence carries the `[VERIFY]` mark.
-- We revisit this decision if AWS documentation proves reliable for new features, or if live tests stop finding errors.
+- Each AWS claim costs a live test before code uses it, and the test finds errors that the documentation does not show.
+- We revisit this decision if AWS documentation turns out reliable for new features, or if live tests stop finding errors.
 
 ## Where it lives
 
 | What | Where |
 | --- | --- |
 | Evidence rule and the `[VERIFY]` mark | AGENTS.md rule 10 |
+| The EU-only rule for Regions | AGENTS.md rule 1 |
 | Example: contextual grounding needs the query, the source and the answer | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| Example: the data source call needs a connector type | `CreateDataSource` |
-| Engine | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
-
-## Related pages
-
-- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- [AWS services](../system/services.md): the AWS behaviour that the code relies on.
-- [Status and risks](../system/status-and-risks.md): which claims are proven live.
+| Example: creating a data source needs a connector type | `dataSourceConfiguration` of the `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts` |
+| The Knowledge Base the claims concern | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |

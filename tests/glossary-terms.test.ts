@@ -1,5 +1,6 @@
 // No live document uses a retired word. Each word here has no other meaning
-// in this repo, so a hit is always the old term; GLOSSARY.md names the word to use instead.
+// in this repo, so a hit is always the old term; GLOSSARY.md (the agent file of terms and _Avoid_ lists)
+// names the word to use instead, and docs/glossary.md defines each term for readers.
 // Words that are fine in another meaning (user, owner, query, trace, edge, drift, execution) are not
 // checked here: a sentence must be read to judge them.
 import { describe, it, expect } from 'vitest';
@@ -39,8 +40,8 @@ const RETIRED: Record<string, RegExp> = {
   'incremental sync': /incremental sync/i,
 };
 
-/** These files hold the _Avoid_ lists, so they name every retired word on purpose. */
-const SKIP = ['GLOSSARY.md', 'docs/glossary.md'];
+/** This file holds the _Avoid_ lists, so it names every retired word on purpose. */
+const SKIP = ['GLOSSARY.md'];
 
 /** `file:word` → why the old word stays there. Keep this short: each entry quotes history. */
 const ALLOWED: Record<string, string> = {
@@ -63,6 +64,13 @@ describe('live docs use the glossary words', () => {
   });
 
   it('checks the docs that hold the most terms', () => {
-    for (const doc of ['AGENTS.md', 'docs/RUNBOOK.md', 'docs/system/architecture.md', 'presentation/slidev/slides.md']) expect(LIVE_DOCS).toContain(doc);
+    for (const doc of ['AGENTS.md', 'docs/RUNBOOK.md', 'docs/system/architecture.md', 'docs/glossary.md', 'presentation/slidev/slides.md']) expect(LIVE_DOCS).toContain(doc);
+  });
+
+  it('names the same terms, in the same order, in the agent file and the reader glossary', () => {
+    const agentTerms = [...readDoc('GLOSSARY.md').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]);
+    const readerTerms = [...readDoc('docs/glossary.md').matchAll(/^\?\?\? note "(.+)"$/gm)].map((m) => m[1]);
+    expect(agentTerms.length).toBeGreaterThan(0);
+    expect(agentTerms).toEqual(readerTerms);
   });
 });

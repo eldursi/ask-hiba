@@ -1,9 +1,9 @@
-# ADR-0016 - The system is 2 stacks around a Knowledge Base on our own S3 vector bucket
+# ADR-0016: The system is 2 stacks around a Knowledge Base on our own S3 vector bucket
 
 - **Status:** accepted
 - **Date:** 2026-12-03
 - **Decision:** The system is 2 stacks, ingestion and retrieval, around a classic Bedrock Knowledge Base on an S3 vector bucket that we own.
-- **Decided by:** owner
+- **Decided by:** Hiba Eldursi
 
 ## Context
 
@@ -11,54 +11,50 @@ A Bedrock Knowledge Base is the AWS service that chunks documents, embeds them a
 
 With a Managed Knowledge Base we could not own the S3 vector bucket. The index stays invisible, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
 
-S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. The cost difference to a Managed Knowledge Base is unknown, because we have not measured it, so cost does not decide between the two. Owning the index decides the choice.
+S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query, and AWS states that it cuts the cost of vector operations by up to 90 % compared to specialized vector databases. The cost difference to a Managed Knowledge Base is unknown, because we have not measured it, so cost does not decide between the two.
 
-The engine then has to be deployed. A CDK stack is 1 unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in 1 stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing 1 part would remove the other with it.
+A CDK stack is one unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers run on a schedule and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in one stack, each change to the importers or the Knowledge Base would deploy together with the API and the query Lambda, and removing one part would remove the other with it.
 
 A sync also has a time limit to respect. An ingestion job is the Knowledge Base's run that indexes new or changed documents, and it can run longer than 5 minutes. In addition, a Knowledge Base accepts 1 job at a time, so parallel calls to start a job fail with a conflict error.
 
 ## Decision
 
-The engine is a classic vector Bedrock Knowledge Base on S3 Vectors, with Titan Text Embeddings V2. We own the S3 vector bucket and index, and we declare the engine as native CloudFormation in 2 stacks.
+The engine is a classic vector Bedrock Knowledge Base on S3 Vectors, with Titan Text Embeddings V2. We own the S3 vector bucket and index, and we declare the engine as native CloudFormation in 2 stacks. Owning the index decides the choice.
 
-Owning the bucket gives us 3 things:
+Owning the bucket gives us control of the index, certainty about EU residency, and our own conversation store and answer prompt:
 
-1. Control: a visible index, hybrid search on our terms and semantic chunking.
-2. EU certainty: Titan Text Embeddings V2 runs in eu-west-1.
-3. Our own conversation store and answer prompt: the Converse path calls the models directly, so nothing depends on a Bedrock-managed session.
+1. We control the index: it is visible, hybrid search runs on our terms, and we use semantic chunking.
+2. We are certain about EU residency: Titan Text Embeddings V2 runs in eu-west-1.
+3. We keep our own conversation store and answer prompt: the Converse path calls the models directly, so nothing depends on a Bedrock-managed session.
 
 ### The answer path
 
 Hybrid search combines full-text and semantic retrieval, and the Knowledge Base APIs offer no hybrid search on S3 Vectors. For that reason the query Lambda queries S3 Vectors itself for hybrid retrieval, and there is no separate semantic-only retrieval option. It then makes 1 Bedrock Converse call with the input-output guardrail and runs the answer policy on the result. A follow-up question and the non-answer check each add 1 more call. Follow-up questions keep their context in the conversation table.
 
-This is the 1 answer path, and 3 points go with it:
+Every question takes this path, and none uses the Knowledge Base retrieve-and-generate API. Hybrid search alone finds identifiers, and the chat shows no "Related pages" links. Rerank is optional: a reranker is a model that reorders retrieved passages by relevance.
 
-- The Knowledge Base retrieve-and-generate API is not used.
-- Hybrid search alone finds identifiers, and the chat shows no "Related pages" links.
-- Rerank is optional. A reranker is a model that reorders retrieved passages by relevance.
-
-A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step, not its contextual embeddings. We adopted them without our own measurement (owner decision). Without a reranker model, retrieval returns a fixed number of passages (12 by default) and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
+A deploy that sets a reranker model turns Rerank on. Retrieval then fetches 100 passages by default, Rerank keeps 20 by default, and Converse gets those 20, most relevant first. These sizes follow Anthropic's contextual retrieval write-up; we use its reranking step and do not use its contextual embeddings. We use these sizes without our own measurement. Without a reranker model, retrieval returns a fixed number of passages (12 by default) and no Rerank step runs. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
 
 Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build or keep a second, self-managed pipeline (chunking, embeddings, index) as a contingency. That work is a second product.
 
-### The 2 stacks
+### The ingestion and retrieval stacks
 
-We build 2 stacks with a 1-way dependency from retrieval to ingestion. The optional docs stack is built only when the CDK context asks for it.
+We build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The optional docs stack is built only when the CDK context asks for it.
 
 | Stack | What it does | What it holds |
 | --- | --- | --- |
-| Ingestion | Builds the index | The corpus bucket and the topic that carries operational alerts. The system state table, which stores ownership, freshness, the Spend stop and the counters. The S3 vector bucket and index, and 1 classic Knowledge Base with 1 data source per indexed prefix, `gitlab/` and `confluence/`. The GitLab and Confluence importers and their token secrets. 2 Standard Step Functions state machines, created only when at least 1 source is configured. |
+| Ingestion | Builds the index | The corpus bucket and the topic that carries operational alerts. The system state table, which stores ownership, freshness, the Spend stop and the counters. The S3 vector bucket and index, and 1 classic Knowledge Base with 1 data source per indexed prefix, `gitlab/` and `confluence/`. The GitLab and Confluence importers and their token secrets. The 2 Standard Step Functions state machines, created only when at least one source is configured. |
 | Retrieval | Serves questions | The REST API, which has no resource policy, and the query Lambda with its guardrails. The conversation table, the feedback table and the audit log group. The budgets, the Budget watcher and the thumbs-down email, which an EventBridge Pipe sends from the feedback table stream to the alerts topic. The observability alarms. |
 
-The first state machine imports a source. It runs 1 execution per source on a schedule, and the schedules are disabled unless a CDK context setting turns them on. The second state machine indexes a source. It runs once for each index request from SQS, and the Knowledge Base runs 1 job at a time.
+The first state machine imports a source. It runs one execution per source on a schedule, and the schedules are disabled unless a CDK context setting turns them on. The second state machine indexes a source. It runs once for each index request from SQS, and the Knowledge Base runs 1 job at a time.
 
 The retrieval stack reads the ingestion stack's identifiers across stacks: the tables, the source list, the topic, the vector index ARN and the embedding model ARN. It does not receive the Knowledge Base id. The system state table lives in the ingestion stack, and the retrieval stack reads its name and ARN. The query Lambda and the Budget watcher each get only their own keys there, and the thumbs-down email Pipe reads no key there.
 
-The sync workflows are Standard, not Express. Express stops after 5 minutes, and an ingestion job can run longer. Ingestion jobs never run in parallel on 1 Knowledge Base.
+The sync workflows are Standard, not Express. Express stops after 5 minutes, and an ingestion job can run longer. Ingestion jobs never run in parallel on one Knowledge Base.
 
 ### Options we did not choose
 
-- We considered a Managed Knowledge Base. We did not choose it because Bedrock keeps its data store "managed completely", so we could not own the S3 vector bucket. It reopens only if the owner drops that requirement.
+- We considered a Managed Knowledge Base. We did not choose it because Bedrock keeps its data store "managed completely", so we could not own the S3 vector bucket. It reopens only if we drop that requirement.
 - We considered a measured comparison between engines. We did not run one, because the need to own the index decided the choice.
 - We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving.
 - We considered a third data stack. We did not choose it because nothing needs it.
@@ -68,13 +64,13 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 
 - The reranker is in eu-central-1, so the Rerank call leaves eu-west-1 but stays in the EU. A deploy without a reranker model gets results in hybrid-score order.
 - No answer path runs agentic multi-hop retrieval. Every path is single pass.
-- Each vector carries a size limit and a key limit for its metadata. The importer holds back a document whose metadata exceeds its size budget, and at that size the key limit cannot be reached. The [architecture reference](../system/architecture.md#stage-4-index) gives the limits.
+- Each vector carries a size limit and a key limit for its metadata. The importer holds back a document whose metadata exceeds its size budget, and at that size the key limit cannot be reached. The limits are in the [architecture reference](../system/architecture.md#stage-4-index).
 - Model calls use `eu.` inference profiles, which route across EU Regions. An inference profile is a Bedrock model address that can serve a request from several Regions. The data stays in the EU, not strictly in eu-west-1.
 - No fallback pipeline exists. If Bedrock Knowledge Bases fail to meet a need, no second pipeline is available.
 - Each stack has its own deployment scope: a change to the importers deploys without the API.
 - The retrieval stack depends on the ingestion stack, so the ingestion stack deploys first and cannot be removed while retrieval exists. A change to an exported identifier in ingestion affects retrieval.
 - Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the timeout of the index workflow.
-- We revisit the choice of a Managed Knowledge Base if the owner drops the requirement to own the index, and the stack split if a third data stack becomes necessary.
+- We revisit the choice of a Managed Knowledge Base if we drop the requirement to own the index, and the stack split if a third data stack becomes necessary.
 
 ## Where it lives
 
@@ -109,10 +105,3 @@ The sync workflows are Standard, not Express. Express stops after 5 minutes, and
 | Why Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |
 | Why no agentic retrieval, and when it reopens | [D-142](../decision-log.md#d-142) |
 | AWS pages | [Create a managed knowledge base](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html), [Vector database options](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-an-aws-vector-database-for-rag-use-cases/vector-db-options.html) |
-
-## Related pages
-
-- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- [2 application stacks](../system/architecture.md#2-application-stacks-with-a-one-way-dependency): what each stack owns.
-- [AWS services](../system/services.md): the services of both stacks.
-- [Why this design](../system/why-this-design.md): the options we did not choose.

@@ -1,14 +1,14 @@
 # When a deploy step fails
 
-This page is the lookup for a deploy step that does not give its expected result. Find the symptom, apply the fix it names, and go back to the step you came from. When the fix is not a value in `deployment/production.json`, a token or an AWS action this page names, stop and report, as the [deployer guide](../deployer-guide.md) says.
+In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from. If the fix is not a value in `deployment/production.json`, a token or an AWS action named here, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
-The alarm names on this page are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it.
+CloudFormation builds each real alarm name from the stack name, the alarm name and a random suffix, so the alarm names below omit the stack name and the suffix.
 
 ## A first deploy fails
 
-When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. This section finds the cause and clears the way for a second deploy.
+When a stack creation fails, CloudFormation rolls back the stack that failed. A production stack keeps some resources after a rollback, and some of them have fixed names, so a second deploy fails while they exist. In order to get a second deploy to work, we first read the cause and list the resources the rollback kept, then the person with AWS admin rights clears the failed stack, because some kept resources have fixed names that a second deploy cannot create again.
 
-If both stacks show `CREATE_COMPLETE` and the job still failed, the check after the deploy failed: it reads the grounding guardrail back from Bedrock. Do not delete anything. Stop and report with the job log.
+If both stacks show `CREATE_COMPLETE` and the job still failed, the deploy job ended by reading the grounding guardrail back from Bedrock to confirm it exists, and that read failed. The grounding guardrail is the Bedrock guardrail that checks that an answer is grounded in its sources. Do not delete anything. Stop and report with the job log.
 
 Otherwise:
 
@@ -40,14 +40,22 @@ Otherwise:
 
 ### Clear a failed stack
 
-This procedure is for the person with AWS admin rights. These resources stay after a rollback in production, because the production stacks set `RemovalPolicy.RETAIN` on them:
+In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and the kept resources that have fixed names. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them:
 
 | Stack | Resources kept in production |
 |---|---|
 | `RagIngestionStack` | `CorpusBucket`, SystemStateTable (logical id `FreshnessTable`), the S3 Vectors `VectorBucket` and `VectorIndex`, the Knowledge Base role, the Knowledge Base `rag-s3v-kb` and its data sources, `GitlabToken`, `ConfluenceToken` |
 | `RagRetrievalStack` | `FeedbackTable`, `ConversationTable` (it holds question text), the log group `/rag/audit-retrieval` |
 
-The names `rag-s3v-kb` and `/rag/audit-retrieval` are fixed, and so are the names of the data sources (`rag-s3v-kb-s3-<prefix>-sem`). A second deploy fails while they exist. The 2 state machines also have fixed names, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`, but the stack deletes them with itself, so they do not block a second deploy. The other names in the table are generated, so a second deploy creates new ones beside the old ones.
+A second deploy fails while the Knowledge Base, its data sources and the audit log group exist, because their names are fixed. The ImportSource and IndexSource step functions also have fixed names, but the stack deletes them with itself, so they do not block a second deploy. The other kept resources get generated names, so a second deploy creates new ones beside the old ones. The fixed names are:
+
+| Resource | Fixed name |
+|---|---|
+| Knowledge Base | `rag-s3v-kb` |
+| Data sources | `rag-s3v-kb-s3-<prefix>-sem` |
+| Audit log group | `/rag/audit-retrieval` |
+| ImportSource step function (deleted with its stack) | `RagIngestionStack-import-source` |
+| IndexSource step function (deleted with its stack) | `RagIngestionStack-index-source` |
 
 Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision. Confirm the backup and recovery plan before you delete any retained resource. Then:
 
@@ -84,28 +92,34 @@ These symptoms appear in the hand-over checks, in the first sync or in an alarm.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The importer log of `gitlab` shows `RAG_INGEST_PROJECT_STALE`, the email "RAG sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder, and no check tests the token before the first sync, so the deploy looks healthy until the first run gets 401 or 403. The HTTP 401 does not fail the import step of the project (`ImportBatch`), so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
+| The log of the importer Lambda for `gitlab` (the Lambda that copies a source's pages into the Corpus bucket) shows `RAG_INGEST_PROJECT_STALE`, the email "RAG sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder. No check tests the token before the first sync, so the deploy looks healthy until the first run gets 401 or 403. The HTTP 401 does not fail `ImportBatch`, the step of the ImportSource step function that imports one project or space, so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
 | The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then deploy again |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the project owner to push a first commit, or remove the project from `gitlabProjects` and deploy again |
 | `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
-| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended | That source has no verified last complete sync. The run skipped it (`"acquired":false`), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
+| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended | That source has no recorded complete sync. Another sync held the source lock (`"acquired":false`), a document could not be read, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | `ImportBatch` times out for the same project or space on every run | 1 operation ran past the importer's time margin | See "An import times out on the same project every run" below |
 | 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Hand over](hand-over.md#give-the-api-url-to-the-backstage-owner) describes |
-| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |
-| `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`, with the ids that META-1 in the [release checks](../release-checks.md#meta-1-no-knowledge-base-document-failed) looks up. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
+| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the error log of the Pipe (the EventBridge Pipe that sends the feedback email) and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |
+| `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`, with the Knowledge Base, data source and ingestion job ids that the release check [META-1](../release-checks.md#meta-1-no-knowledge-base-document-failed) looks up. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
 | No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | See "No feedback email arrives" below |
 
 ### An import times out on the same project every run
 
-A large project or space does not time out in the usual case. The importer stops at its time margin, returns `more`, and the next call continues. A hard timeout (`Task timed out after 900.00 seconds`, after `GitLabImportDurationAlarm` went into alarm) means that 1 operation ran past that margin. The call then ends without a `RAG_INGEST_SCOPE_DONE` line. The import machine catches the timeout and marks the import step of that project or space `unsafe`. The run then waits 960 s, releases the source and sends the email "RAG sync: import failed".
+In order to let a large project or space finish, the importer stops at its time margin, returns `more` (which tells the ImportSource step function to call it again), and the next call continues. If 1 operation runs past that margin, Lambda ends the call with `Task timed out after 900.00 seconds`, after `GitLabImportDurationAlarm` went into alarm, and the call ends without a `RAG_INGEST_SCOPE_DONE` line. The ImportSource step function catches the timeout and marks the import step of that project or space `unsafe`, which means its result cannot be trusted. The run then waits 960 s, releases the source and sends the email "RAG sync: import failed".
 
-You need to do nothing for a single timeout. The importer saves its progress after each batch in the state file of that project or space (`ingestion-state/<source>/<URL-encoded project or space>.json`), and the next run continues from there. If the same project or space times out 3 runs in a row, stop and report. Include the Lambda `REPORT` lines, which show the duration, and the Step Functions execution history, which shows which call timed out.
+You need to do nothing for a single timeout. The importer saves its progress after each batch in the state file of that project or space, the file in the Corpus bucket that records what was imported, and the next run continues from there. The path of the state file is:
+
+| File | Path in the Corpus bucket |
+|---|---|
+| State file of a project or space | `ingestion-state/<source>/<URL-encoded project or space>.json` |
+
+If the same project or space times out 3 runs in a row, stop and report. Include the Lambda `REPORT` lines, which show the duration, and the Step Functions execution history, which shows which call timed out.
 
 ### No feedback email arrives
 
-Check each link of the email path in order.
+In order to find where the thumbs-down email stops, check each step of its path in order: the feedback table stream starts the Pipe, the Pipe publishes to the `OpsAlerts` topic, and the topic emails the alert address.
 
 1. Check that the subscription of `OpsAlerts` is confirmed, with the command in [3. Hand over](hand-over.md#confirm-the-alert-email).
 2. Check that the feedback Pipe is `RUNNING`. CloudFormation generates its name, so read the name first:
@@ -119,18 +133,17 @@ Check each link of the email path in order.
 3. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`.
 4. If both are clear and the subscription is confirmed, stop and report.
 
-## Stop, roll back or tear down
+## Stop, roll back or delete production
 
-Stop and investigate when any of these differ from the reviewed values: the account and Region, the list of stacks, the model ARN, the origin, the source scope and the diff. Do not continue.
+In order to keep production in the state we reviewed, stop and investigate, and do not continue, when any of these differ from the reviewed values:
+
+- the account and the Region
+- the stacks
+- the model ARN
+- the allowed origins
+- the configured sources
+- the diff, when it shows other changes
 
 To stop answering, use the Spend stop. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
 
-Do not destroy production resources to recreate them. `RETAIN` is not a backup, so test a re-index or a manual restore before you depend on it. To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks).
-
-## Related pages
-
-- [Operations procedures](../operations.md): the procedures on the deployed system.
-- [Alarms](../RUNBOOK.md): the entry page of Operate.
-- [Deployer guide](../deployer-guide.md): the entry page of Deploy.
-
-All pages: [docs home](../index.md).
+Do not destroy production resources to recreate them. The `RETAIN` removal policy keeps a resource when its stack is deleted, but it does not back up the data, so test a re-index or a manual restore before you rely on a kept resource to recover. To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks).
