@@ -46,22 +46,20 @@ nav.tabs button[aria-selected=true]{background:var(--blue-t)}
 .iconbtn:hover{color:var(--blue)}
 .iconbtn svg{width:1.2rem;height:1.2rem;fill:currentColor}
 main{max-width:90rem;margin:0 auto;padding:1.75rem 2.5rem 4rem}
-/* From 76.25em the page takes the docs site's grid: views list | text column | right column. Text sits where the
-   docs text sits; players, cards, the file tree and the code path map also use the right column. */
+/* From 76.25em the page takes the docs site's grid: views list | text column | right column. The Overview text
+   sits where the docs text sits; the other views fill the space right of the views list. */
 @media screen and (min-width:76.25em){
   main{display:grid;grid-template-columns:14rem minmax(0,58rem) 14rem;column-gap:2rem;justify-content:center;padding:1.75rem 0 4rem}
   nav.tabs{grid-column:1;grid-row:1;position:sticky;top:4rem;align-self:start;margin:0;padding:.2rem 2.3rem .8rem .2rem}
   .tabs-title{display:block;padding:.5rem .55rem;margin-bottom:.25rem;color:var(--ink);font-size:.74rem;font-weight:800;line-height:1.5;letter-spacing:.04em;text-transform:uppercase}
   .tabs-inner{flex-direction:column;flex-wrap:nowrap;gap:.95rem;padding-left:.6rem}
   nav.tabs button{margin-right:.4rem}
-  #main>section.view.on{grid-column:2/4;grid-row:1;display:grid;grid-template-columns:subgrid;align-content:start}
+  #main>section.view.on{grid-column:2/4;grid-row:1;min-width:0;margin:0 .6rem 0 -1rem}
+  #main>#v-start.on{display:grid;grid-template-columns:subgrid;align-content:start;margin:0}
   /* Grid items do not collapse margins: keep only the bottom one, as the docs' collapsed gap. */
-  #main>section.view>*{grid-column:1;margin-left:3.7rem;margin-right:3.7rem}
-  #main>section.view>:not(h2){margin-top:0}
-  #main>section.view>table{width:auto}
-  #main>section.view>:is(.chips,.chatwrap,.hiba-player,.grid,.searchbar,.repo){grid-column:1/-1;margin-right:1.2rem}
-  #main>section.view.cpm.on{display:block;margin:0 1.2rem}
-  #main>section.view.cpm>*{margin-left:0;margin-right:0}
+  #main>#v-start>*{grid-column:1;margin:0 3.7rem 1em}
+  #main>#v-start>h1{margin-bottom:1.1rem}
+  #main>#v-start>table{width:auto}
 }
 section.view{display:none}
 section.view.on{display:block}
