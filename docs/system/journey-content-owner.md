@@ -1,6 +1,6 @@
 # Publish, change or remove a page
 
-In order to keep the answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches the answers through a sync, which is a scheduled import of changed pages followed by indexing.
+In order to keep the answers in line with the pages you write, the system reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches the answers through a sync, which is a scheduled import of changed pages followed by indexing.
 
 As a Content owner you write the source page. The Owner, who receives the sync alerts, chooses what we import, and the Deployer, who configures and deploys the change, sets it up. The system does not notify you when a page is indexed.
 

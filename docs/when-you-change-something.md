@@ -161,7 +161,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 Finish every change with these steps, in this order.
 
 1. Update the pages that the table above names for your change, and the home page of each fact you changed.
-2. Rebuild the repo explorer with `node scripts/repo-explorer/build.mjs` after you added, moved or deleted a file, or when a line that `scripts/repo-explorer/code-path-map.json` cites moved.
+2. Rebuild the repo explorer with `node scripts/repo-explorer/build.mjs` after you added, moved or deleted a file, or when a line that `scripts/repo-explorer/code-path-map.json` cites moved. After you change a step-by-step player in `scripts/repo-explorer/players.js` or `players.css`, rebuild too, because the build copies both files to `docs/javascripts/` and `docs/stylesheets/`, where the docs pages load them.
 3. Run `pnpm run check` and read the test count.
 4. Run `zensical build --strict`. `pnpm run check` does not run it, because the CI job that runs `pnpm run check` uses a Node image with no Python. The CI job `documentation` runs it on its own, as the [CI pipeline](ci-pipeline.md) describes.
 5. Add a decision log entry when the change makes or changes a decision.

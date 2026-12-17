@@ -18,7 +18,7 @@ Record finished work in the commit and `docs/decision-log.md`.
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, or when a cited line moves, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
+- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, when a cited line moves, or when you change a player in `scripts/repo-explorer/players.js` or `players.css`, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/architecture.md` (cites files by symbol).
 - **Naming things** → `GLOSSARY.md` (the terms and their _Avoid_ lists; respect them); meaning of each term: `docs/glossary.md`; implementation of each term: `docs/domain-model.md`.
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table at the top of `docs/decision-log.md`. **Changing a decision** →

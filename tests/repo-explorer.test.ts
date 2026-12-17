@@ -1,12 +1,12 @@
 // The repo explorer page stays true to the repo: the file map names every file of the working tree and no file
 // that is gone, every code path map citation anchor names exactly 1 line of its file, and the committed
-// page is the output of scripts/repo-explorer/build.mjs.
+// page and the player copies are the output of scripts/repo-explorer/build.mjs.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain .mjs script with no type declarations
-import { PAGE, anchorLines, buildExplorer } from '../scripts/repo-explorer/build.mjs';
+import { PAGE, PLAYER_FILES, anchorLines, buildExplorer, buildPlayerFile } from '../scripts/repo-explorer/build.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 type Citation = { path: string; anchor: string };
@@ -48,6 +48,12 @@ describe('repo explorer', () => {
 
   it('the committed page equals the build (run node scripts/repo-explorer/build.mjs)', () => {
     expect(readFileSync(PAGE, 'utf8') === buildExplorer()).toBe(true);
+  });
+
+  it('the committed player copies equal the build (run node scripts/repo-explorer/build.mjs)', () => {
+    const files = PLAYER_FILES as { source: string; copy: string }[];
+    expect(files.map((f) => f.source)).toEqual(['players.js', 'players.css']);
+    expect(files.filter((f) => readFileSync(f.copy, 'utf8') !== buildPlayerFile(f.source)).map((f) => f.copy)).toEqual([]);
   });
 
   it('the code path map cites code', () => {

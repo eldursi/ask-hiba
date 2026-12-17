@@ -3,7 +3,9 @@
 // - code-path-map.json: the Code path map tab. Each citation names a file and an anchor, a string that
 //   occurs on exactly 1 line of that file; the build finds the line and reads the excerpt from the working
 //   tree, so the tab follows the code. The build fails when a file is missing or an anchor matches 0 or more than 1 line.
-// tests/repo-explorer.test.ts checks the file map, every anchor and that the committed page equals this build.
+// It also copies the step-by-step players (players.js, players.css) to docs/javascripts/ and docs/stylesheets/,
+// where the explorer page and the docs pages load them.
+// tests/repo-explorer.test.ts checks the file map, every anchor and that the committed page and copies equal this build.
 // Run: node scripts/repo-explorer/build.mjs
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +14,11 @@ import { fileURLToPath } from 'node:url';
 const HERE = import.meta.dirname;
 const ROOT = join(HERE, '..', '..');
 export const PAGE = join(ROOT, 'docs', 'system', 'repo-explorer.html');
+/** Each player file and where the build copies it. */
+export const PLAYER_FILES = [
+  { source: 'players.js', copy: join(ROOT, 'docs', 'javascripts', 'players.js') },
+  { source: 'players.css', copy: join(ROOT, 'docs', 'stylesheets', 'players.css') },
+];
 
 const readJson = (name) => JSON.parse(readFileSync(join(HERE, name), 'utf8'));
 // A "</script" inside the data would end the page's script element early.
@@ -118,7 +125,16 @@ export function buildExplorer() {
   );
 }
 
+/** The text of a player file's copy: the source, under a line that names it. */
+export function buildPlayerFile(source) {
+  return `/* Generated from scripts/repo-explorer/${source} by scripts/repo-explorer/build.mjs. Edit that file, then run the build. */\n${readFileSync(join(HERE, source), 'utf8')}`;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   writeFileSync(PAGE, buildExplorer());
   console.log(`wrote ${PAGE}`);
+  for (const { source, copy } of PLAYER_FILES) {
+    writeFileSync(copy, buildPlayerFile(source));
+    console.log(`wrote ${copy}`);
+  }
 }

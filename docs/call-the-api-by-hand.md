@@ -1,8 +1,10 @@
 # Call the API by hand
 
-To check a deploy and to read the raw response to a question or to feedback, we call the HIBA API directly, without the Backstage chat. We use Bruno, a desktop app and command line tool that sends HTTP requests and checks the replies. The repository holds a Bruno collection of 8 requests, and each request checks that its reply has the expected status and body.
+In order to check a deploy, or to read the raw response to a question or to feedback, we call the HIBA API directly, without the Backstage chat. We do this with Bruno, a desktop app and command line tool that sends HTTP requests and checks the replies. The repository holds a Bruno collection of 8 requests, and each request checks that its reply has the expected status and body.
 
 ## Run the collection in the Bruno app
+
+In order to send the requests from the app, follow these steps.
 
 1. Install [Bruno](https://www.usebruno.com/).
 2. In Bruno, choose Open Collection and select the `bruno/rag-system` folder.
@@ -19,14 +21,16 @@ To check a deploy and to read the raw response to a question or to feedback, we 
 
 ## Run the collection with the Bruno CLI
 
+In order to run the same requests from a terminal, follow these steps.
+
 1. Install the CLI once. It is not a dependency of this repository: `pnpm add -g @usebruno/cli`.
 2. From the `bruno/rag-system` folder, run `bru run --env dev`.
-3. The CLI runs the requests in the order of their `seq` number, the sequence number in each request file, and prints each assertion as pass or fail. It exits with a non-zero code when one fails.
+3. The CLI runs the requests in the order of their `seq` number, the sequence number in each request file. It prints each assertion as pass or fail, and it exits with a non-zero code when one fails.
 4. To run 1 request, name its file: `bru run "Query - out of corpus.bru" --env dev`.
 
 ### Against production
 
-In order to check production, we can run the same collection against it, but only when the API runs in mode `none` (described in the next section).
+In order to check production, we can run the same collection against it, but only when the API runs in mode `none`, which the next section describes.
 
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Leave `sharedSecret` empty. Do not commit the copy.
 2. From the `bruno/rag-system` folder, run `bru run --env prod`.
@@ -35,9 +39,9 @@ In order to check production, we can run the same collection against it, but onl
 
 ## The shared secret header
 
-In order to control who can call the API, we run it in one of 2 protection modes, `none` or `secret-header`, and the table at the end of this section names the setting that picks the mode:
+In order to control who can call the API, we run it in one of 2 protection modes, `none` or `secret-header`. The table at the end of this section names the setting that picks the mode.
 
-- In mode `none`, the default, the API has no authentication. To see what no authentication means for who can read the indexed corpus, see [Who can call the API](system/system-map.md#who-can-call-the-api).
+- In mode `none`, the default, the API has no authentication. To see what that means for who can read the indexed corpus, see [Who can call the API](system/system-map.md#who-can-call-the-api).
 - In mode `secret-header`, the API accepts a request only when it carries the header `x-rag-shared-secret` with the right value. Otherwise it answers 403, and the field `kind` of the body holds the error code `request/forbidden`.
 
 By default the collection sends the shared secret header on every request, and "Query - wrong shared secret" overrides it with a wrong value on purpose. The environment variable `sharedSecret` is empty in `dev` and `template`. In mode `none` the API ignores the header, so you change nothing.
@@ -52,7 +56,7 @@ In mode `secret-header`, set `sharedSecret` to the secret value in the Bruno app
 
 ## What each request checks
 
-In order to see what each request checks and what it costs, read the table below. Each request that passes the check of the daily question limit spends 1 question of the org-wide daily limit, and a request that is refused for a wrong secret or because spending is stopped for the month spends none. To see the default of the limit and the setting that changes it, read the [configuration reference](deploy/configuration-reference.md).
+In order to see what each request checks and what it costs, read the table below. Each request that passes the check of the daily question limit spends 1 question of the org-wide daily limit. A request that is refused for a wrong secret, or because spending is stopped for the month, spends none. To see the default of the limit and the setting that changes it, read the [configuration reference](deploy/configuration-reference.md).
 
 | seq | Request | What it checks | Spends a question |
 | --- | --- | --- | --- |
@@ -69,7 +73,7 @@ Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on 
 
 ## The session header
 
-In order to let a follow-up question use the earlier question and answer as context, the API can return a `sessionId` with an answer, and you send it back in the header `x-rag-session-id` with the next question. The API then answers the new question with the earlier question and answer as context, which it keeps in the ConversationTable, the DynamoDB table that holds conversations. Request 3 sends the value that request 1 captured.
+In order to let a follow-up question use the earlier question and answer as context, the API can return a `sessionId` with an answer, and you send it back in the header `x-rag-session-id` with the next question. The API keeps the earlier question and answer in the ConversationTable, the DynamoDB table that holds conversations, and answers the new question with them as context. Request 3 sends the value that request 1 captured.
 
 In mode `secret-header` the value is a token signed for the user in the `x-rag-user` header that asked. The collection sends no `x-rag-user`, so the API signs the token for an empty user, and the same token works when Bruno sends it back in request 3.
 
@@ -79,16 +83,16 @@ If the API cannot continue the `sessionId` that you send, it starts a new conver
 
 In order to tell why a question was refused, we read the audit record, because the body of a refusal never says the cause. A refusal is a 200 with `refused: true` and no citations, and its text is one of these:
 
-- A refusal from the grounding check, which tests that the passages support the answer, or any other refusal that is not one of the next 2, says "I couldn't find an answer to this in the docs."
+- A refusal from the guardrail grounding check, which tests that the passages support the answer, or any other refusal that is not one of the next 2, says "I couldn't find an answer to this in the docs."
 - When the non-answer check, a Bedrock model call that tests whether the reply answers the question or is a non-answer, such as a reply that says it could not find the information, judges the answer a non-answer, the body shows the model's own reply, counted as refused.
 - A block by the input guardrail, the Bedrock Guardrails check on the question, says "I can't help with this request."
 
 These causes look the same in the body:
 
 - The docs hold no passage that answers the question.
-- The grounding check failed: the passages did not support the answer.
+- The guardrail grounding check failed: the passages did not support the answer.
 - The non-answer check said the answer is a non-answer.
 - The input guardrail blocked the question as a prompt attack or harmful content. The audit record keeps the step `guardrail-intervened/input`.
-- The answer was very long. The grounding check reads only the first 5,000 characters of an answer, so for a longer answer the service refuses instead of returning an answer that the check did not read. The audit record keeps the step `grounding:input-truncated`.
+- The answer was very long. The guardrail grounding check reads only the first 5,000 characters of an answer, so for a longer answer the service refuses instead of returning an answer that the check did not read. The audit record keeps the step `grounding:input-truncated`.
 
 The reason for a refusal, and on any request the guardrail and session steps, go only to the `steps` field of the audit record, the list of diagnostic steps, and never appear in the body. To see the message the chat shows for each kind of refusal, read [Chat messages](system/chat-messages.md).
