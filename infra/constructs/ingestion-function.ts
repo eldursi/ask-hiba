@@ -1,28 +1,16 @@
-// The ingestion Lambdas (ADR-0025): `ingestionFunction` builds all 6 as Node.js 24 `NodejsFunction`s from the
-// entry files in `ingestion/handlers/`. `importerFunction` is the shared importer Lambda behind
-// SourceImportConstruct (source-import-construct.ts): its `concurrency` setting (default 1, limited by D-267), a
-// bounded-retention log group, and ops alarms on its `Errors`, its `Duration` (IMPORT_DURATION_ALARM, 840 s),
-// and 2 logged events (held-back document, unreadable project or space). The sync machines invoke it
-// synchronously; it starts no KB job and has no DLQ.
+// The ingestion Lambdas (ADR-0025): `ingestionFunction` builds every ingestion Lambda (7 in a 2-source setup)
+// as a Node.js 24 `NodejsFunction` from the entry files in `ingestion/handlers/`. The importer's own settings,
+// alarms and permissions live in importer-lambda.ts.
 // These are helper functions, not an L3 construct: a child construct would add a construct-path
 // segment, change every nested logical ID and replace the stateful log group. Callers pass their own
 // `this` as `scope`.
-import { Duration } from 'aws-cdk-lib';
-import { Runtime, type Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
+import { Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction, type NodejsFunctionProps } from 'aws-cdk-lib/aws-lambda-nodejs';
-import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
-import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
-import { opsLogGroup } from './log-retention.js';
-import { INGESTION_METRIC_NAMESPACE, logEventAlarm, opsAlarm } from './ops-alarm.js';
-import { HELD_BACK_LOG_TERM, LAST_COMPLETE_SYNC_PK_PREFIX, PROJECT_STALE_LOG_TERM, LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
-import { IMPORT_DURATION_ALARM, SYNC_TIMING } from './sync-timing.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { leadingKeysCondition } from './leading-keys.js';
 
 const HANDLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ingestion', 'handlers');
 
@@ -67,98 +55,10 @@ export function ingestionFunction(scope: Construct, id: string, props: Ingestion
   }
 }
 
-export interface ImporterFunctionProps {
-  // Reserved concurrency: the source's `concurrency` setting, a cost cap only.
-  readonly reservedConcurrency: number;
-  // The construct ID of the function; it fixes the logical IDs of the function and its log group.
-  readonly fnId: string;
-  // The entry file in `ingestion/handlers/`.
-  readonly entryFile: string;
-  readonly environment: Record<string, string>;
-  // The allowlist file, as { file name: text } (see `IngestionFunctionProps`).
-  readonly bundledFiles: Readonly<Record<string, string>>;
-  readonly opsTopic: ITopic;
-  // What stopped working, e.g. "GitLab import failed". The helper appends how the alarm fires.
-  readonly alarmDescription: string;
-}
-
 export const IMPORT_MEMORY_MB = 512;
-// The Lambda maximum. No in-Lambda time budget: a call stops at a checkpoint when TIME_MARGIN_MS is left,
-// and the Duration alarm warns at IMPORT_DURATION_ALARM. The source lock stays at least 10 times this
-// (tests/architecture/stack-ownership.architecture.test.ts).
-const IMPORT_TIMEOUT = SYNC_TIMING.importerLambdaTimeout;
-
 // The JSON text of an allowlist file. Blank and repeated entries are dropped (first position wins).
 // Always an array: the loader (`loadAllowlist` in ingestion/aws/allowlist.ts) is the trust boundary that
 // refuses an empty or malformed file at cold start.
 export function allowlistJson(entries: readonly string[]): string {
   return JSON.stringify([...new Set(entries.map((e) => e.trim()).filter((e) => e.length > 0))]);
-}
-
-export function importerFunction(scope: Construct, props: ImporterFunctionProps): LambdaFunction {
-  const fn = ingestionFunction(scope, props.fnId, {
-    entryFile: props.entryFile,
-    bundledFiles: props.bundledFiles,
-    timeout: IMPORT_TIMEOUT,
-    memorySize: IMPORT_MEMORY_MB,
-    // A 2nd call while 1 runs is refused (Lambda.TooManyRequestsException) and never runs, so the
-    // machines can retry it safely and a release waits for a running batch.
-    reservedConcurrentExecutions: props.reservedConcurrency,
-    logGroup: opsLogGroup(scope, `${props.fnId}Logs`), // bounded retention
-    environment: props.environment,
-  });
-
-  // A failed import call means the corpus stopped updating. `Errors` counts every failed invocation
-  // of the synchronous Step Functions `LambdaInvoke`. `Duration` Maximum at IMPORT_DURATION_ALARM is
-  // the only warning before a batch times out.
-  // The ids sit under the SourceImportConstruct id: GitLabImportErrorsAlarm, ConfluenceImportDurationAlarm.
-  opsAlarm(scope, 'ErrorsAlarm', {
-    topic: props.opsTopic,
-    metric: fn.metricErrors({ period: Duration.minutes(5), statistic: 'Sum' }),
-    threshold: 1,
-    alarmDescription: `${props.alarmDescription} - the importer Lambda reported invocation errors`,
-  });
-  opsAlarm(scope, 'DurationAlarm', {
-    topic: props.opsTopic,
-    metric: fn.metricDuration({ period: Duration.minutes(5), statistic: 'Maximum' }),
-    threshold: IMPORT_DURATION_ALARM.toMilliseconds(),
-    alarmDescription: `${props.alarmDescription.replace(' failed', '')} call ran over ${IMPORT_DURATION_ALARM.toSeconds()} s of its ${SYNC_TIMING.importerLambdaTimeout.toSeconds()} s timeout, past the worker stop point - the batch may time out next (D-266)`,
-  });
-
-  return fn;
-}
-
-
-// The importer logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
-// the Errors alarm nor the freshness alarm moves: these filters count the lines and page ops.
-// HELD_BACK_LOG_TERM: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
-// PROJECT_STALE_LOG_TERM: a GitLab project or Confluence space could not be listed after retries; its documents are kept.
-export function addImporterLogAlarms(scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void {
-  const common = { topic: opsTopic, logGroup: fn.logGroup, metricNamespace: INGESTION_METRIC_NAMESPACE, period: Duration.minutes(5) };
-  logEventAlarm(scope, 'HeldBack', {
-    ...common,
-    event: HELD_BACK_LOG_TERM,
-    metricName: `HeldBackDocuments-${source}`,
-    alarmDescription: `${source} import held back a document - see ${HELD_BACK_LOG_TERM} in its log`,
-  });
-  logEventAlarm(scope, 'StaleProject', {
-    ...common,
-    event: PROJECT_STALE_LOG_TERM,
-    metricName: `StaleProjects-${source}`,
-    alarmDescription: `${source} import could not read a project or space - see ${PROJECT_STALE_LOG_TERM} in its log for which`,
-  });
-}
-
-// grantSourceLock: each importer may only READ its OWN ownership record, `lock#<source>` (the owner check before
-// each write; the acceptance Lambda and ImportSource write it), and its own last complete sync, `source#<source>`.
-// It cannot write the last complete sync: only FinaliseResult commits. Never a `lock#*` wildcard, never the whole control
-// table: it also holds the Spend stop and the other source's record.
-export function grantSourceLock(
-  fn: LambdaFunction,
-  controlTable: ITable,
-  source: SyncSource,
-): void {
-  fn.addToRolePolicy(new PolicyStatement({
-    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${source}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`]),
-  }));
 }

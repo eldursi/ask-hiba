@@ -41,7 +41,7 @@ Where it lives:
 | What | Where |
 |---|---|
 | Stale marker | `index.stale: true` |
-| Modes `none` and `secret-header` | ADR-0019, ADR-0020; [what that means](system/system-map.md#read-this-first-access-and-status) |
+| Modes `none` and `secret-header` | ADR-0020; [what that means](system/system-map.md#read-this-first-access-and-status) |
 | Backstage plugin guide | `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site) |
 
 ## Risks to manage

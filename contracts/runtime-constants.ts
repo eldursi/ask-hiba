@@ -27,7 +27,7 @@ export const CONFLUENCE_PREFIX = 'confluence/';
 export const STATE_ROOT = 'ingestion-state/';
 
 // The allowlist files written into each import and cleanup bundle at synth time (infra) and read at cold
-// start (ingestion/handlers/config.ts).
+// start (ingestion/handlers/importer-config.ts).
 export const ALLOWED_PROJECTS_FILE = 'allowed-projects.json';
 export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
 

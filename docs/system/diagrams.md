@@ -41,9 +41,7 @@ search.
 %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 flowchart TD
     BS["Backstage - frontend plugin and backend plugin<br/>outside AWS"]
-    AIT["AI coding tool - Claude Code, Cursor, Kiro<br/>dev only, temporary"]
     subgraph ret["RagRetrievalStack"]
-        MCPGW["AgentCore Gateway - test MCP gateway<br/>context mcpGateway=true, no sign-in, dev only"]
         APIGW["API Gateway REST, REGIONAL<br/>POST /query, POST /feedback<br/>no authorizer, apiProtection none by default"]
         QFN["Lambda QueryFn<br/>Node 24, 25 s, reserved concurrency 20"]
         BR["Bedrock - Converse with the tagged eu. model profile,<br/>input-output guardrail in the call,<br/>grounding guardrail ApplyGuardrail, Non-answer check"]
@@ -58,7 +56,6 @@ flowchart TD
     RRK["Bedrock Rerank, eu-central-1<br/>optional, rerankerModelArn"]
 
     BS -->|"POST /query, POST /feedback<br/>(shared secret header in mode secret-header)"| APIGW --> QFN
-    AIT -.->|"MCP, tool ask_the_docs"| MCPGW -.->|"POST /query"| APIGW
     QFN -->|"QueryVectors, hybrid"| VI
     QFN -->|"embed, Converse,<br/>ApplyGuardrail"| BR
     QFN -.->|"optional"| RRK
@@ -112,7 +109,7 @@ flowchart TD
 
 This section shows the hexagonal shape of `src/`: the core sits in the middle, interfaces surround it, and implementations lie outside. Read the arrows as "depends on". `modules/` depends on `interfaces/`, on `core/` and on other modules, and no production file in `modules/` imports from `implementations/`. Only `implementations/` touch AWS. 1 wiring file names the implementations (AGENTS.md rule 3), and for the query Lambda that file is `compose.ts` (parts 1 to 4).
 
-The interfaces folder holds 8 interface files, all for the query Lambda. The feedback email has no code in `src/`, because an EventBridge Pipe sends it. `AnswerGeneration` hides the answer engine. Its 1 production implementation, Converse with hybrid retrieval, returns a Draft: the answer text, its Evidence and its steps. A fake returns a canned Draft for tests. The wiring file reads its settings only through 1 function.
+The interfaces folder holds 9 interface files, all for the query Lambda. The feedback email has no code in `src/`, because an EventBridge Pipe sends it. `AnswerGeneration` hides the answer engine. Its 1 production implementation, Converse with hybrid retrieval, returns a Draft: the answer text, its Evidence and its steps. A fake returns a canned Draft for tests. The wiring file reads its settings only through 1 function.
 
 **Part 1 of 4 - who depends on whom: the API entry, the wiring file and the application.**
 
@@ -130,10 +127,10 @@ graph TD
     end
 
     subgraph modules["Application - src/modules, no AWS"]
-        SRV["serving/handler.ts - checks the body, toResponse, toAuditRecord"]
+        SRV["serving/query-handler.ts - checks the body, toResponse, toAuditRecord"]
         FBH["serving/feedback-handler.ts - /feedback, checks the body"]
         SB["serving/session-binding.ts - binds a session to x-rag-user"]
-        RTR["router/router.ts - answer path, QueryOutcome"]
+        RTR["answer-path/answer-path.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
         CNV["conversation/conversation.ts - open, record after the Answer policy"]
     end
@@ -153,7 +150,7 @@ graph TD
 ```
 
 **Part 2 of 4 - the application calls all 8 of the query Lambda's interfaces, and everything points at `core/`.**
-The Router opens the Conversation before generation and records the turn after the Answer policy.
+The answer path opens the Conversation before generation and records the turn after the Answer policy.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -163,9 +160,9 @@ graph LR
     end
 
     subgraph modules["Application - src/modules, no AWS"]
-        SRV["serving/handler.ts - checks the body, toResponse, toAuditRecord"]
+        SRV["serving/query-handler.ts - checks the body, toResponse, toAuditRecord"]
         FBH["serving/feedback-handler.ts - /feedback, checks the body"]
-        RTR["router/router.ts - answer path, QueryOutcome"]
+        RTR["answer-path/answer-path.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
         CNV["conversation/conversation.ts - open, record after the Answer policy"]
     end
@@ -243,13 +240,13 @@ graph LR
     implementations --> CORE
 ```
 
-**Part 4 of 4 - the query Lambda's wiring file names the implementations.** Test support builds the fake Router from 5 fakes, including the Conversation store.
+**Part 4 of 4 - the query Lambda's wiring file names the implementations.** Test support builds the fake answer path from 5 fakes, including the Conversation store.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 30, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
 graph LR
     CMP["compose.ts - createProductionApp"]
-    CFK["tests/support/fake-router.ts - tests only"]
+    CFK["tests/support/fake-answer-path.ts - tests only"]
 
     subgraph fakes["Fakes - src/implementations/fake, no AWS"]
         F1["fake-answer-generation.ts"]
@@ -860,7 +857,7 @@ sequenceDiagram
         L->>A: auditRejected - best effort
         L-->>U: 400 request/malformed
     else valid
-        Note over L,A: the request goes to the Router - part 2
+        Note over L,A: the request goes to the answer path - part 2
     end
 ```
 
@@ -870,7 +867,7 @@ sequenceDiagram
 %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
 sequenceDiagram
     participant L as QueryFn - lambda-handler and handleQuery
-    participant R as Router.run
+    participant R as AnswerPath.run
     participant DF as DynamoDB SystemStateTable - source records
     participant DC as DynamoDB SystemStateTable - spend-stop and count
 
@@ -899,7 +896,7 @@ sequenceDiagram
 ```mermaid
 %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
 sequenceDiagram
-    participant R as Router.run - with Conversation and ConverseGeneration
+    participant R as AnswerPath.run - with Conversation and ConverseGeneration
     participant CT as DynamoDB ConversationTable
     participant B as Bedrock eu-west-1 - models
     participant SV as S3 Vectors index
@@ -926,7 +923,7 @@ sequenceDiagram
 sequenceDiagram
     participant U as Browser - Backstage chat widget
     participant L as QueryFn - lambda-handler and handleQuery
-    participant R as Router.run - with AnswerPolicy and Conversation
+    participant R as AnswerPath.run - with AnswerPolicy and Conversation
     participant G as Bedrock grounding Guardrail
     participant B as Bedrock eu-west-1 - Knowledge Base and model
     participant CT as DynamoDB ConversationTable
@@ -1266,12 +1263,12 @@ The sections above explain the design in plain words. This table holds the exact
 | Section | Exact names |
 |---|---|
 | The system on AWS | Stacks in `infra/app.ts`, `infra/ingestion-stack.ts` and `infra/retrieval-stack.ts`. Sources set by context `gitlabProjects` or `confluenceSpaces` (source names `gitlab` and `confluence`, `n` in the lock and input). `docs/assets/diagrams/build_sync_architecture.py` builds the sync image. |
-| 1. Components | `src/modules/interfaces/` holds the 8 interface files. The wiring file is `compose.ts` (AGENTS.md rule 3). It reads its settings only through `readQuerySettings` (`contracts/query-settings.ts`). |
+| 1. Components | `src/modules/interfaces/` holds the 9 interface files. The wiring file is `compose.ts` (AGENTS.md rule 3). It reads its settings only through `readQuerySettings` (`contracts/query-settings.ts`). |
 | 2. Deployment | The state table is `SystemStateTable`. The docs stack is `RagDocsStack`, added by `--context docsStack=true`. `contracts/query-settings.ts` holds `parseQueryContext` and `toQueryLambdaEnv`. The embedding model is context `embeddingModelArn`, and changing it is D-22. Sync resources are in `infra/ingestion-stack.ts`, and each importer's reserved concurrency is `sourceImport.<source>.concurrency`. The feedback email has no daily cap (D-270). The feedback endpoint is `/feedback`, and `FeedbackNotifyDlqAlarm` watches the dead-letter queue of the feedback-email Pipe. |
 | 3. Document ingestion | The ImportSource input is `{"source":"n"}`. The scope run is `ingestion/core/scope-run.ts`. The source lock is `lock#n`, and its owner is `import#<run>` or `index#<run>`. The start call is `StartIngestionJob`. The label is `deprecated`, and the stored metadata is `deprecated: true` in the `.metadata.json` file. An unreadable project or space keeps its documents (D-74). |
 | 4. Question to answer | The grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
 | 5. Data flow | The job starts with `StartIngestionJob`. |
-| 6. Sync machines | Constructs: `infra/constructs/import-source-construct.ts`, `infra/constructs/import-batch-steps.ts` and `infra/constructs/index-source-construct.ts`. Metric `LastCompleteSyncUpdated`, log line `RAG_SYNC_METRIC_FAILED`, alarm `SourceFreshnessAlarm-n`. Bedrock reads are `GetIngestionJob` and `ListIngestionJobs`. The index request fails with `LockLost`. The lock moves from `import#<importId>` to `index#<name>`. The consumer run name is `<source>-<import id>`. Event counts come from `GetExecutionHistory`. The redrive denial is `SyncNoRedrive`. The dev mock acceptance is D-265. |
-| 7. Cost control | The cap is context `dailyCap` (values: [deployer guide](../deployer-guide.md), "The file, filled"). The org-wide decision is ADR-0005. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0018). Alarms: `CapReachedAlarm`, `BudgetWatcherUnrecognisedAlarm`, `BudgetWatcherErrorsAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
+| 6. Sync machines | Constructs: `infra/constructs/import-machine.ts`, `infra/constructs/import-batch-steps.ts` and `infra/constructs/index-machine.ts`. Metric `LastCompleteSyncUpdated`, log line `RAG_SYNC_METRIC_FAILED`, alarm `SourceFreshnessAlarm-n`. Bedrock reads are `GetIngestionJob` and `ListIngestionJobs`. The index request fails with `LockLost`. The lock moves from `import#<importId>` to `index#<name>`. The consumer run name is `<source>-<import id>`. Event counts come from `GetExecutionHistory`. The redrive denial is `SyncNoRedrive`. The dev mock acceptance is D-265. |
+| 7. Cost control | The cap is context `dailyCap` (values: [deployer guide](../deployer-guide.md), "The file, filled"). The org-wide decision is ADR-0007. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0007). Alarms: `CapReachedAlarm`, `BudgetWatcherUnrecognisedAlarm`, `BudgetWatcherErrorsAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
 | 8. Deploy-time checks | AGENTS.md rules 1 and 2. The 3 exceptions are `AwsCustomResource`. The full-text one is `TextSearchConfig` (`UpdateMetadataConfiguration`, `infra/constructs/s3-vectors-kb-construct.ts`). The logging resource is in `infra/constructs/invocation-logging-construct.ts`, and `GroundingGuardrail` is in `infra/constructs/query-guardrails.ts`. The managed type is `Type: MANAGED` (ADR-0028). The review command is `pnpm run deploy:review`, with `indexModeVerdict` in `scripts/deploy-production.ts`. The dev checks run with `scripts/deploy-dev.sh --checks`. |
 | Notes for developers | `assertEuModelArn` and `EU_INFERENCE_REGIONS` are in `infra/config.ts`. The ARN settings are `modelArn` and `nonAnswerCheckModelArn` (AGENTS.md rule 2). The lint script is `scripts/lint-mermaid.mjs`. |

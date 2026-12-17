@@ -2,12 +2,12 @@
 // dispatches on the API Gateway resource: POST /feedback -> the feedback handler, everything else
 // -> the /query handler. The AWS clients make no calls until a request arrives.
 import { createProductionApp } from '../../compose.js';
-import { makeApiGatewayHandler, makeFeedbackHandler, type ApiGatewayProxyEvent, type LambdaInvocationContext } from './lambda-handler.js';
+import { makeQueryHandler, makeFeedbackHandler, type ApiGatewayProxyEvent, type LambdaInvocationContext } from './lambda-handler.js';
 
 const app = createProductionApp();
 const browserPolicy = { trustedOrigins: app.trustedOrigins };
 // In secret-header mode both routes require the shared secret header; in mode `none` sharedSecret is undefined.
-const queryHandler = makeApiGatewayHandler(app.router, app.auditLog, browserPolicy, app.sharedSecret);
+const queryHandler = makeQueryHandler(app.answerPath, app.auditLog, browserPolicy, app.sharedSecret);
 const feedbackHandler = makeFeedbackHandler(app.feedback, browserPolicy, app.sharedSecret);
 
 export const handler = (event: ApiGatewayProxyEvent, context: LambdaInvocationContext) =>

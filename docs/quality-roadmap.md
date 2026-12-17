@@ -2,7 +2,7 @@
 
 This page lists ideas to improve retrieval and answer quality, and the owner and the developer read it. The 2 built items first are the measurement behind the current design.
 We run a customer-managed classic `VECTOR` Knowledge Base on S3 Vectors (Titan V2), with a `QueryVectors` search and a `Converse` call to an `eu.` Claude profile, in eu-west-1.
-Each idea gives its effort and whether it fits the S3 Vectors limits (ADR-0017).
+Each idea gives its effort and whether it fits the S3 Vectors limits (ADR-0016).
 An item becomes a ticket when someone picks it up.
 
 The answer path does not use Bedrock's native query decomposition, because we do not use the `RetrieveAndGenerate` path (D-203).

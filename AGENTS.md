@@ -70,14 +70,14 @@ Record finished work in the commit and `docs/decision-log.md`.
    `ingestion/core/scope-run.ts`; a new source is an adapter (D-50). No document-level ACL, no Jira source.
 8. **Access.** The intended route is Backstage via its backend plugin. Context `apiProtection` (`infra/api-protection.ts`)
    has 2 modes:
-   - `none` (default, owner-accepted risk, ADR-0019): no authentication. Anyone with the
+   - `none` (default, owner-accepted risk, ADR-0020): no authentication. Anyone with the
      URL can read the corpus, and whoever holds a session id can continue that conversation.
    - `secret-header` (ADR-0020): the API accepts only requests with the shared `x-rag-shared-secret`, and a
      follow-up session is bound to `x-rag-user` (`src/modules/serving/session-binding.ts`, D-122).
 
    Answered requests refuse the request when the audit write fails; rejected requests log best effort. There is no IP allowlist.
 9. **Tests are author-owned.** Make code meet the tests; `*.architecture.test.ts` encode architecture
-   rules and change only with an ADR.
+   rules and change only with an ADR. An edit that changes only import lines or comments, and keeps the asserted rule and values, needs no ADR.
 10. **Fact-check.** Ground each change in command output, an ADR or official docs. Mark an unproven
     claim `[VERIFY]`. An empty grep result is a question: check the pattern and the file set.
 11. **A library must remove more code than it adds.** Add a library or framework when it removes more code than it adds, and ask the

@@ -16,7 +16,7 @@
     "synth": "cdk synth --quiet",
     "quick-check": "node scripts/quick-check.mjs",
     "eval:live": "node eval/run_live_eval.mjs",
-    "eval:score": "tsx eval/score.ts",
+    "eval:score": "tsx eval/score-cli.ts",
     "eval:draft": "tsx eval/draft-evaluation-set.ts",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run lint:mermaid && pnpm run test && pnpm run synth",
     "deploy:validate": "tsx scripts/deploy-production.ts validate",

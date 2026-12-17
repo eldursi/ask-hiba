@@ -1,11 +1,11 @@
 // The importers' configuration, read from the environment the handler passes in. A missing required
 // variable or allowlist file fails at cold start, not mid-run. The SDK clients take no Region: Lambda sets `AWS_REGION`.
 import { loadAllowlist } from '../aws/allowlist.js';
-import { required, type Env } from '../core/config.js';
+import { required, type Env } from '../core/env.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE } from '../../contracts/runtime-constants.js';
 
-// The allowlist files are written at synth time into the deployment package (infra/constructs/source-import-construct.ts).
+// The allowlist files are written at synth time into the deployment package (infra/constructs/importer-lambda.ts).
 
 interface GitLabConfig {
   readonly gitlabBaseUrl: string;

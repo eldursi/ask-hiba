@@ -1,6 +1,6 @@
 // Draws one numbered source card from a `CitationView`.
-// Must not decide the label or link; that is `answer-view.ts`.
-import type { CitationView } from './answer-view.js';
+// Must not decide the label or link; that is `answer-view-model.ts`.
+import type { CitationView } from './answer-view-model.js';
 
 /** Props of `<CitationCard>`. */
 interface CitationCardProps {

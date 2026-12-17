@@ -8,7 +8,7 @@ This document says how the HIBA chat looks and behaves inside the company Backst
 
 The chat appears in 1 place, the global widget `RagChatWidget`. It is a floating button and a slide-in panel on every page, and the panel shows `<RagChat>` from the plugin's `src/chat/` folder. There is no full page (D-242).
 
-The view-model (`toAnswerView` and `toErrorView` in `src/chat/answer-view.ts`) turns an API reply into the text the reader sees. It owns all wording. The components only draw what it gives them. This design adds no field that the view-model does not already offer.
+The view-model (`toAnswerView` and `toErrorView` in `src/chat/answer-view-model.ts`) turns an API reply into the text the reader sees. It owns all wording. The components only draw what it gives them. This design adds no field that the view-model does not already offer.
 
 ## 2. Layout
 
@@ -94,7 +94,7 @@ Contrast is how well text stands out from its background. In both themes, the ch
 
 ## 3. States
 
-`RagChat` shows a thread of turns, then the pending question while a request runs. Each subsection names the field that decides what shows. All wording comes from `answer-view.ts` (`EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET`).
+`RagChat` shows a thread of turns, then the pending question while a request runs. Each subsection names the field that decides what shows. All wording comes from `answer-view-model.ts` (`EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET`).
 
 ### 3.1 Idle
 
@@ -116,7 +116,7 @@ Contrast is how well text stands out from its background. In both themes, the ch
 Driven by: `toAnswerView(answer)` with `kind: 'answer'`.
 
 1. Body: `view.body` as Markdown, with no box around it. A `[n]` marker becomes a small numbered link to source n.
-   The remark plugin `citationLinker` (`answer-view.ts`) links markers in parsed text only, never in code or in
+   The remark plugin `citationLinker` (`answer-view-model.ts`) links markers in parsed text only, never in code or in
    existing links, and only for a source with an http(s) URL.
 2. Citations: an ordered list labelled "Citations" of small chips. Each chip shows the number `CitationView.index`
    and the `label` (a link in a new tab when `href` is set), nothing else.
@@ -136,7 +136,7 @@ The wording of every refusal, warning and error, and what makes each show, is on
 
 ### 3.5 Refusal
 
-- Driven by: `toAnswerView(answer)` with `kind: 'refusal'`. An answer equal to `GUARDRAIL_BLOCK_TEXT` is a guardrail block: it gets its own title and no hint (`answer-view.ts`).
+- Driven by: `toAnswerView(answer)` with `kind: 'refusal'`. An answer equal to `GUARDRAIL_BLOCK_TEXT` is a guardrail block: it gets its own title and no hint (`answer-view-model.ts`).
 - The box uses the `refusal-*` tokens and a left border. It shows no citations.
 - It shows the feedback control and the index age when present.
 
@@ -167,7 +167,7 @@ Sections 3.7 to 3.11 share 1 error box, drawn from `toErrorView(error)`. It has 
 ### 3.11 Access refused (401 and 403)
 
 - Kind `not_allowed`, tone `blocked`: a 401 or 403 with no `{error: string}` body. Backstage's own 401 body fits this case.
-- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/answer-view.ts`), with the same sentence (D-223).
+- The API's own 403 `request/forbidden` (mode `secret-header`, ADR-0020) also has tone `blocked` (`errorTone` in `src/chat/answer-view-model.ts`), with the same sentence (D-223).
 
 ### 3.12 Feedback
 

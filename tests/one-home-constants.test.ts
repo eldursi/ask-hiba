@@ -16,15 +16,15 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   ['infra/lambdas/budget-watcher/index.ts', "'spend-stop'"],
   ['infra/constructs/cost-control-construct.ts', "'spend-stop'"],
   // The source union: home SyncSource in contracts/runtime-constants.ts
-  ['infra/constructs/ingestion-function.ts', "'gitlab' | 'confluence'"],
+  ['infra/constructs/importer-lambda.ts', "'gitlab' | 'confluence'"],
   ['ingestion/core/state.ts', "'gitlab' | 'confluence'"],
   // The log terms of the metric filters and the key prefixes of the source record: home contracts/runtime-constants.ts
-  ['infra/constructs/ingestion-function.ts', "'RAG_INGEST_HELD_BACK'"],
-  ['infra/constructs/ingestion-function.ts', "'RAG_INGEST_PROJECT_STALE'"],
+  ['infra/constructs/importer-lambda.ts', "'RAG_INGEST_HELD_BACK'"],
+  ['infra/constructs/importer-lambda.ts', "'RAG_INGEST_PROJECT_STALE'"],
   ['infra/constructs/observability-construct.ts', "'audit-delivery-failed'"],
   ['src/implementations/serving/lambda-handler.ts', "'audit-delivery-failed'"],
-  ['infra/constructs/index-source-construct.ts', '`lock#'],
-  ['infra/constructs/cleanup-source-construct.ts', '`lock#'],
+  ['infra/constructs/index-machine.ts', '`lock#'],
+  ['infra/constructs/cleanup-lambda.ts', '`lock#'],
   ['infra/constructs/query-api-construct.ts', '`source#'],
   ['src/implementations/dynamo/dynamo-freshness-check.ts', '`source#'],
   // The input message of the input-output guardrail: home contracts/runtime-constants.ts
@@ -48,13 +48,13 @@ const NO_COPY: ReadonlyArray<readonly [string, string]> = [
   // patterns and the bundle; ingestion writes the keys and reads the files.
   ['infra/config.ts', "'gitlab/'"],
   ['infra/config.ts', "'confluence/'"],
-  ['infra/constructs/source-import-construct.ts', 'ingestion-state/'],
-  ['infra/constructs/source-import-construct.ts', '.json'],
-  ['infra/constructs/cleanup-source-construct.ts', 'ingestion-state/'],
-  ['infra/constructs/cleanup-source-construct.ts', '.json'],
+  ['infra/constructs/importer-lambda.ts', 'ingestion-state/'],
+  ['infra/constructs/importer-lambda.ts', '.json'],
+  ['infra/constructs/cleanup-lambda.ts', 'ingestion-state/'],
+  ['infra/constructs/cleanup-lambda.ts', '.json'],
   ['ingestion/core/state.ts', "'ingestion-state/'"],
   ['ingestion/aws/state-store.ts', "'ingestion-state/'"],
-  ['ingestion/handlers/config.ts', '.json'],
+  ['ingestion/handlers/importer-config.ts', '.json'],
   // The result count default: home QUERY_SETTINGS in contracts/query-settings.ts
   ['src/implementations/bedrock/converse-generation.ts', '= 12;'],
 ];
@@ -67,11 +67,11 @@ describe('1 home per constant', () => {
   // The ingestion Lambda env var names: home contracts/ingestion-env.ts. Constructs write them, handlers read
   // them. A bare name or a dotted read such as `process.env.NAME` is a copy; only `INGESTION_ENV.NAME` is the import.
   const ENV_FILES = [
-    'infra/constructs/source-import-construct.ts', 'infra/constructs/cleanup-source-construct.ts',
-    'infra/constructs/index-source-construct.ts', 'infra/ingestion-stack.ts',
+    'infra/constructs/importer-lambda.ts', 'infra/constructs/cleanup-lambda.ts',
+    'infra/constructs/index-machine.ts', 'infra/ingestion-stack.ts',
     'ingestion/handlers/cleanup-removed-content.ts', 'ingestion/handlers/accept-index-request.ts',
     'ingestion/handlers/finalise-index.ts', 'ingestion/handlers/index-consumer.ts',
-    'ingestion/handlers/run-import.ts', 'ingestion/handlers/config.ts',
+    'ingestion/handlers/run-import.ts', 'ingestion/handlers/importer-config.ts',
   ];
   it.each(ENV_FILES)('%s repeats no ingestion env var name', (file) => {
     const copies = Object.values(INGESTION_ENV).filter((name) => new RegExp(`(?<!INGESTION_ENV\\.)(?<!\\w)${name}(?!\\w)`).test(source(file)));

@@ -28,14 +28,12 @@ We do not copy source permissions, we do not filter documents by user and we do 
 
 This rule is about the corpus, not the network. When the API runs without protection, anyone who learns the URL can read the corpus. The shared-secret mode keeps out callers who know only the URL, but it is a shared secret and not access per user. The corpus rule therefore applies in both modes.
 
-Corpus authors can also steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail.
-
-We considered a code check of the GitLab project visibility. We did not build it.
+We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the token decide what is imported, and a project the token cannot read already raises the stale-project alarm.
 
 ## Consequences
 
 - A move to restricted content needs a new ADR and identity-aware retrieval.
-- Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
+- Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
 - Correctness of the corpus depends on the service-account rights, which no code checks.
 - We revisit this decision if the owner wants restricted content in the corpus.
 
@@ -45,8 +43,8 @@ We considered a code check of the GitLab project visibility. We did not build it
 | --- | --- |
 | Configured GitLab projects and Confluence spaces | `gitlabProjects`, `confluenceSpaces` |
 | No source recertification: a project or space stays indexed while it is configured for import | `docs/system/data-flow-inventory.md` |
-| API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, ADR-0019 |
-| Shared-secret mode | `apiProtection` mode `secret-header`, ADR-0020 |
-| Input-output guardrail | ADR-0008 |
+| API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
+| Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-api-protection-none-or-secret-header.md) |
+| Input-output guardrail | [ADR-0008](0008-grounding-check-and-refusal.md) |
 | GitLab project `visibility` check, not built | D-105 |
 | Per-user filtering that does not exist | `userContext` |

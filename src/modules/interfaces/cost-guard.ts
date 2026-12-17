@@ -1,4 +1,4 @@
-// CostGuard: hides the org-wide cap and Spend stop behind one domain call, so the Router
+// CostGuard: hides the org-wide cap and Spend stop behind one domain call, so the AnswerPath
 // knows nothing about DynamoDB.
 import type { Result } from '../../core/result/result.js';
 import type { CostGuardError } from '../../core/errors/errors.js';

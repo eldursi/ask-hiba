@@ -740,18 +740,6 @@ index, destroy the 2 stacks, then delete the 2 log groups that come back. Never 
 - Access. A green deploy is not a decision to open access. The checks before access opens are in
   [checks-before-access.md](checks-before-access.md), "Checks before access opens".
 
-### Test MCP gateway (optional)
-
-A test MCP gateway lets an AI agent (Claude Code, Cursor, Kiro) ask HIBA through the tool `ask_the_docs`.
-
-1. Add it: `./scripts/deploy-dev.sh --deploy $CTX --context mcpGateway=true`. Pass your `$CTX` too: each deploy replaces the whole configuration ([Deploy](#deploy)).
-2. Read the MCP URL from the stack output whose key starts with `McpGatewayGatewayUrl` in `RagRetrievalStack`.
-3. Add the URL to Cursor (`.cursor/mcp.json`) or Kiro (`.kiro/settings/mcp.json`) as a remote MCP server.
-4. Remove it: deploy again with `$CTX` and without the flag.
-
-To connect a tool, see [Use HIBA from an AI coding tool](connect-ai-coding-tool.md).
-Anyone with the URL can ask (no sign-in), the same as the API URL. A production build refuses the flag.
-
 ### Publish the docs site (S3 and CloudFront)
 
 The optional stack `RagDocsStack` exists only when the explicit flag `docsStack=true` is set, never
@@ -789,13 +777,12 @@ The prose above keeps names to a minimum. These are the exact references.
 | Topic | Reference |
 |---|---|
 | Employee-readable sources only | ADR-0010 |
-| Unauthenticated API and no IP allowlist | ADR-0019 |
+| Unauthenticated API and no IP allowlist | ADR-0020 |
 | Secret header protection | ADR-0020 |
-| Cost-allocation tag and budget | ADR-0018 |
+| Cost-allocation tag and budget | ADR-0007 |
 | Conversation window | D-273 |
 | Guardrail tier | D-291 |
 | Index age unknown with no source | D-206 |
-| Test MCP gateway | D-207 |
 | Sync machines absent with no source | `infra/ingestion-stack.ts` |
 | Query Lambda settings and their context keys | `contracts/query-settings.ts` |
 | Stacks and what each holds | [services.md](system/services.md) |

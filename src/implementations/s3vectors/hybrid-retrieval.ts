@@ -5,27 +5,20 @@
 //   2. 1 `QueryVectors` call with the vector AND a full-text (BM25) query on `AMAZON_BEDROCK_TEXT`,
 //      the chunk text the Knowledge Base writes. S3 Vectors fuses the 2 rankings with RRF;
 //   3. map each vector to a Passage with `toPassage`, the one mapping for citations and links.
-// It also owns the `Retriever` type. The wiring passes the configured result count.
+// It implements the `Retriever` type (modules/interfaces/retriever.ts). The wiring passes the configured result count.
 // While the full-text field is still BUILDING (after it is added or rebuilt), S3 Vectors rejects a
 // full-text query; the module then runs the same query vector-only and sets `vectorOnly`.
 // The audit record records this as `hybridFallback`.
 import { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { QueryVectorsCommand, type QueryOutputVector, type QueryVectorsCommandInput } from '@aws-sdk/client-s3vectors';
 import { ok, err } from '../../core/result/result.js';
-import type { Result } from '../../core/result/result.js';
-import type { Passage, Question } from '../../core/entities/entities.js';
-import { errorMessage, errorName, type RetrievalError } from '../../core/errors/errors.js';
+import type { Passage } from '../../core/entities/entities.js';
+import { errorMessage, errorName } from '../../core/errors/errors.js';
 import { toRetrievalError } from '../sdk-error-map.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../../contracts/runtime-constants.js';
 
-// The retrieval step of the Converse path. `vectorOnly` marks a request that ran vector-only because the
-// full-text field was not ready.
-interface Retrieved {
-  readonly passages: Passage[];
-  readonly vectorOnly?: true;
-}
-export type Retriever = (question: Question) => Promise<Result<Retrieved, RetrievalError>>;
+import type { Retrieved, Retriever } from '../../modules/interfaces/retriever.js';
 
 export interface HybridSettings {
   readonly indexArn: string;

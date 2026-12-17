@@ -7,16 +7,16 @@
 //    that no scope writes is logged and left alone.
 // 3. A removed scope that overlaps a configured one (either is a `/`-prefix of the other) refuses the whole
 //    call with `CleanupUnsafe` before anything is written.
-// 4. Per removed scope: open its state file as invocation `cleanup:<import owner>` (`openScope`). A live lease
-//    of anyone else defers the scope. Else take or renew the lease (`takeLease`, a conditional state write),
+// 4. Per removed scope: open its state file as invocation `cleanup:<import owner>` (`openScope`). A live owner mark
+//    of anyone else defers the scope. Else take or renew the owner mark (`takeOwnerMark`, a conditional state write),
 //    so the next cleanup call of the same import resumes it and a late importer fails with `ScopeOwned`.
 // 5. Delete `<source>/<scope>/` in batches of 1,000 keys, with the owner check and the time check before
-//    each batch. On a time stop the lease stays and the call returns `more`.
+//    each batch. On a time stop the owner mark stays and the call returns `more`.
 // 6. When the prefix is empty, delete the state file with `If-Match` (last, so a crash leaves the scope
 //    visible to the next call). A refused delete defers the scope.
-import { ConfigError } from './config.js';
+import { ConfigError } from './env.js';
 import { ScopeOwned } from './errors.js';
-import { openScope, takeLease, type LeaseDeps, type Logger, type ScopeFile, type StateStorePort } from './scope-run.js';
+import { openScope, takeOwnerMark, type OwnerMarkDeps, type Logger, type ScopeFile, type StateStorePort } from './scope-file.js';
 import { scopePrefix } from './state.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
@@ -47,7 +47,7 @@ export interface CorpusPrefixPort {
 
 export interface CleanupDeps {
   readonly source: SyncSource;
-  /** The import owner (`import#<run id>`); the lease invocation is `cleanup:<owner>`. */
+  /** The import owner (`import#<run id>`); the owner mark invocation is `cleanup:<owner>`. */
   readonly owner: string;
   /** The configured scopes of this source. */
   readonly allowlist: readonly string[];
@@ -56,14 +56,14 @@ export interface CleanupDeps {
   /** Throws `LockLost` when the source lock changed hands, expired or drains. */
   readonly assertOwner: () => Promise<void>;
   readonly clock: () => Date;
-  /** The Lambda's `getRemainingTimeInMillis()`: sets the lease's `expiresAt`. */
+  /** The Lambda's `getRemainingTimeInMillis()`: sets the owner mark's `expiresAt`. */
   readonly remainingMs: () => number;
   /** The time margin, asked before each batch. */
   readonly shouldStop: () => boolean;
   readonly log: Logger;
 }
 
-/** `more`: a scope that is not deferred has work left. `deferred`: scopes skipped for another call's live lease. */
+/** `more`: a scope that is not deferred has work left. `deferred`: scopes skipped for another call's live owner mark. */
 export interface CleanupResult {
   readonly status: 'done' | 'more';
   readonly deferred: number;
@@ -87,10 +87,10 @@ export async function cleanupByPrefix(deps: CleanupDeps): Promise<CleanupResult>
     }
   }
 
-  const lease: LeaseDeps = { ...deps, invocation: `cleanup:${deps.owner}` };
+  const ownerMark: OwnerMarkDeps = { ...deps, invocation: `cleanup:${deps.owner}` };
   let deferred = 0;
   for (const scope of removed) {
-    const outcome = await cleanScope(deps, lease, scope);
+    const outcome = await cleanScope(deps, ownerMark, scope);
     if (outcome === 'more') return { status: 'more', deferred };
     if (outcome === 'deferred') {
       deferred += 1;
@@ -100,13 +100,13 @@ export async function cleanupByPrefix(deps: CleanupDeps): Promise<CleanupResult>
   return { status: 'done', deferred };
 }
 
-async function cleanScope(deps: CleanupDeps, lease: LeaseDeps, scope: string): Promise<'done' | 'more' | 'deferred'> {
+async function cleanScope(deps: CleanupDeps, ownerMark: OwnerMarkDeps, scope: string): Promise<'done' | 'more' | 'deferred'> {
   let file: ScopeFile;
   try {
-    file = await openScope(lease, scope);
-    await takeLease(lease, file);
+    file = await openScope(ownerMark, scope);
+    await takeOwnerMark(ownerMark, file);
   } catch (error) {
-    // A live lease of another call, or a lease write that was refused or whose answer was lost.
+    // A live owner mark of another call, or an owner mark write that was refused or whose answer was lost.
     if (error instanceof ScopeOwned) return 'deferred';
     throw error;
   }

@@ -1,35 +1,33 @@
-# ADR-0021 - Semantic chunking on both Knowledge Base data sources
+# ADR-0021 - Both Knowledge Base data sources use semantic chunking
 
 - **Status:** accepted
 - **Date:** 2026-11-19
-- **Decision:** Both Knowledge Base data sources (`gitlab/` and `confluence/`) use `SEMANTIC` chunking with 512 maximum tokens, buffer size 1 and breakpoint percentile threshold 95.
+- **Decision:** Both Knowledge Base data sources split documents by meaning (semantic chunking), with at most 512 tokens per chunk, a buffer of 1 sentence and a breakpoint percentile threshold of 95.
 - **Decided by:** owner
 
 ## Context
 
 Chunking is the step where the Knowledge Base splits each document into pieces and embeds each piece as 1 vector. Our Knowledge Base has 2 data sources, 1 for each indexed prefix: `gitlab/` and `confluence/`.
 
-Bedrock offers several chunking strategies, and 1 of them is fixed-size chunking (`FIXED_SIZE`), which splits at a fixed count of 512 tokens with 20 % overlap. Because it counts tokens and ignores meaning, a split can fall in the middle of a thought. Our documentation, however, is already divided into sections by meaning, so chunks that follow those sections keep the evidence for each answer together.
+Bedrock offers several chunking strategies, and 1 of them is fixed-size chunking, which splits at a fixed count of 512 tokens with 20 % overlap. Because it counts tokens and ignores meaning, a split can fall in the middle of a thought. Our documentation, however, is already divided into sections by meaning, so chunks that follow those sections keep the evidence for each answer together.
 
 The choice also has to be right before the first deploy, because chunking cannot change in place. In CloudFormation, changing the chunking configuration requires a replacement of the data source, and the fixed Knowledge Base name then fails with a 409 if the replacement keeps the old data source name. Every later change to chunking therefore replaces both data sources.
 
 ## Decision
 
-We use `SEMANTIC` chunking on both data sources, with 3 settings:
+We use semantic chunking on both data sources, with 3 settings:
 
 - Maximum tokens is 512. The ceiling stays at the fixed-size value, so the prompt size stays comparable.
 - Buffer size is 1. Bedrock embeds a window of 3 sentences to find a breakpoint.
 - Breakpoint percentile threshold is 95. Bedrock splits only at the 5 % least similar sentence pairs.
 
-Each data source name carries the suffix `-sem`. As a result, a later chunking change must change the suffix again, or the replacement collides with the old name.
+Each data source name carries a suffix that marks semantic chunking. As a result, a later chunking change must change the suffix again, or the replacement collides with the old name.
 
 There is no overlap setting and no Lambda after chunking. Adjacent chunks can still repeat a sentence (see Consequences).
 
-We considered 3 other options:
-
-- Fixed-size chunking. We did not choose it because its chunks cut across the sections that our documentation is split into.
-- Hierarchical chunking. We did not choose it because AWS states "Hierarchical chunking is not recommended when using S3 vector bucket as your vector store", and because it splits at fixed token counts, not by meaning.
-- Semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda, a second bucket, IAM and tests, and adding it later replaces the data sources again.
+- We considered fixed-size chunking. We did not choose it because its chunks cut across the sections that our documentation is split into.
+- We considered hierarchical chunking. We did not choose it because AWS states "Hierarchical chunking is not recommended when using S3 vector bucket as your vector store", and because it splits at fixed token counts, not by meaning.
+- We considered semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda, a second bucket, IAM and tests, and adding it later replaces the data sources again.
 
 ## Consequences
 
@@ -54,8 +52,10 @@ We revisit this decision if retrieval quality shows that repeated text between c
 
 | What | Where |
 | --- | --- |
-| Chunking settings | `infra/constructs/s3-vectors-kb-construct.ts`: `maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95` |
-| Data source names | `rag-s3v-kb-s3-gitlab-sem`, `rag-s3v-kb-s3-confluence-sem` |
+| Chunking settings | `infra/constructs/s3-vectors-kb-construct.ts`: `SEMANTIC`, `maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95` |
+| Data source prefixes | `gitlab/`, `confluence/` |
+| Fixed-size strategy | `FIXED_SIZE` |
+| Data source names and suffix | `rag-s3v-kb-s3-gitlab-sem`, `rag-s3v-kb-s3-confluence-sem`; suffix `-sem` |
 | Test that pins the strategy, the 3 values and the names | `tests/architecture/stack-ownership.architecture.test.ts` ("IngestionStack has one single-prefix data source per indexed prefix") |
 | A replacement under the same fixed Knowledge Base name fails with a 409 | D-22 |
 | Deletion behaviour | `dataDeletionPolicy: DELETE`; production `UpdateReplacePolicy: Retain`; manual cleanup with `DeleteDataSource` |

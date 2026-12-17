@@ -4,7 +4,7 @@
 import { Duration } from 'aws-cdk-lib';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Runtime, Tracing, ParamsAndSecretsLayerVersion, ParamsAndSecretsVersions } from 'aws-cdk-lib/aws-lambda';
-import { RestApi, CfnRestApi, JsonSchemaType, Model,EndpointType, LambdaIntegration, AuthorizationType, Cors, ResponseType } from 'aws-cdk-lib/aws-apigateway';
+import { RestApi, CfnRestApi, EndpointType, LambdaIntegration, AuthorizationType, Cors, ResponseType } from 'aws-cdk-lib/aws-apigateway';
 import { PolicyStatement, Effect } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
@@ -247,24 +247,10 @@ export class QueryApiConstruct extends Construct {
     const queryResource = cors
       ? api.root.addResource('query', { defaultCorsPreflightOptions: cors })
       : api.root.addResource('query');
-    // The request model only describes the body (an MCP gateway builds its tool input from it). There is
-    // no request validator: the Lambda owns validation and the error contract.
-    const queryRequestModel = api.addModel('QueryRequestModel', {
-      contentType: 'application/json',
-      schema: {
-        type: JsonSchemaType.OBJECT,
-        required: ['text'],
-        properties: {
-          text: { type: JsonSchemaType.STRING, description: 'The question, in plain language.' },
-        },
-      },
-    });
+    // There is no request validator: the Lambda owns validation and the error contract.
     // allowTestInvoke false: no Lambda permission for the API Gateway console's test button, on both methods.
     queryResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {
       authorizationType: AuthorizationType.NONE, // public by owner decision
-      requestModels: { 'application/json': queryRequestModel },
-      // Documentation only (Lambda proxy integration): AgentCore needs `responses` in the stage export.
-      methodResponses: [{ statusCode: '200', responseModels: { 'application/json': Model.EMPTY_MODEL } }],
     });
     // POST /feedback: same Lambda (entry.ts dispatches by resource path). Records an up or down
     // verdict on an answer (by traceId). A feedback failure cannot affect a query.
@@ -273,7 +259,6 @@ export class QueryApiConstruct extends Construct {
       : api.root.addResource('feedback');
     feedbackResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {
       authorizationType: AuthorizationType.NONE,
-      methodResponses: [{ statusCode: '200', responseModels: { 'application/json': Model.EMPTY_MODEL } }], // see /query
     });
 
     const topic = props.opsTopic;

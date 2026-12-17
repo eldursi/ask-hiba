@@ -1,5 +1,5 @@
 // The wiring file of the query Lambda (AGENTS.md rule 3). `createProductionApp` wires production from env.
-import { Router } from './modules/router/router.js';
+import { AnswerPath } from './modules/answer-path/answer-path.js';
 import { AnswerPolicy } from './modules/answering/answer-policy.js';
 import { Conversation } from './modules/conversation/conversation.js';
 import type { AuditLog } from './modules/interfaces/audit-log.js';
@@ -24,7 +24,7 @@ import { readQuerySettings } from '../contracts/query-settings.js';
 // The production app. Building the SDK clients makes no network call; calls happen only when a
 // request arrives.
 interface ProductionApp {
-  readonly router: Router;
+  readonly answerPath: AnswerPath;
   readonly auditLog: AuditLog;
   readonly feedback: Feedback; // the /feedback store
   // secret-header mode only: the expected x-rag-shared-secret value, read once per cold start.
@@ -75,7 +75,7 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
     rerankerModelArn ? { client: deadlineAwareClient(makeBedrockRerankClient()), modelArn: rerankerModelArn } : undefined,
   );
 
-  const router = new Router({
+  const answerPath = new AnswerPath({
     generation,
     // Follow-up conversations, saved after the Answer policy.
     conversation: new Conversation(
@@ -124,5 +124,5 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
     sharedSecret = extensionSecret(settings.apiProtectionSecretArn, env);
   }
 
-  return { router, auditLog, feedback, trustedOrigins: settings.allowedOrigins, ...(sharedSecret ? { sharedSecret } : {}) };
+  return { answerPath, auditLog, feedback, trustedOrigins: settings.allowedOrigins, ...(sharedSecret ? { sharedSecret } : {}) };
 }

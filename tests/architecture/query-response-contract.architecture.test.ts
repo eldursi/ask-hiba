@@ -19,7 +19,7 @@ const contract = JSON.parse(
 
 describe('architecture: /query response contract (backend side)', () => {
   // Every producer, because each reaches `body.kind`. The edge kinds were the ones nobody noticed:
-  // a request rejected before it reaches the Router is not an AppError, but on the wire it is
+  // a request rejected before it reaches the AnswerPath is not an AppError, but on the wire it is
   // indistinguishable from one. API Gateway itself is a producer too - its `THROTTLED`
   // gateway response carries `request/rate-limited` and never reaches the Lambda.
   it('every kind the wire can carry is exactly the contract error-kind set', () => {

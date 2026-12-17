@@ -17,7 +17,7 @@ The browser must never do 3 things, so the backend plugin does them. It also lim
 2. Know who is asking. Backstage's sign-in gives the backend plugin the user. It forwards a hashed user id (`x-rag-user`) for the audit record. The browser cannot be trusted to say who it is.
 3. Call the API server to server. In production `allowedOrigins` is empty, so the API accepts no cross-origin browser call. The frontend plugin talks only to its own Backstage backend.
 
-API protection is `none` by default (ADR-0019). In that mode the API has no authentication ([what that means](../../docs/system/system-map.md#read-this-first-access-and-status)).
+API protection is `none` by default (ADR-0020). In that mode the API has no authentication ([what that means](../../docs/system/system-map.md#read-this-first-access-and-status)).
 
 ## UI kits such as shadcn
 

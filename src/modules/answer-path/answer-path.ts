@@ -1,6 +1,7 @@
-// Router: the answer path. One run takes one query to one outcome (`QueryOutcome`); the serving
+// AnswerPath: the 1 fixed sequence of steps from a question to an outcome (`QueryOutcome`); the serving
 // module projects that outcome into the response and the audit record. Every question takes the
-// same steps: freshness check -> cost guard -> open the Conversation -> generate ->
+// same steps: freshness check -> cost guard -> open the Conversation -> generate (retrieve, optional
+// Rerank, Converse; `AnswerGeneration`) ->
 // Answer policy -> record the turn, so grounding, refusal and the daily cap apply to all of them, and
 // the Conversation stores only what the Answer policy let through.
 import { prependDraftSteps } from '../../core/prepend-draft-steps.js';
@@ -15,7 +16,7 @@ import type { Conversation } from '../conversation/conversation.js';
 
 // Interfaces only: the wiring file injects real or fake implementations, so the same logic runs in tests
 // and in production.
-export interface RouterDeps {
+export interface AnswerPathDeps {
   readonly generation: AnswerGeneration;
   readonly costGuard: CostGuard;
   readonly freshnessCheck: FreshnessCheck;
@@ -50,8 +51,8 @@ interface AbortedOutcome extends OutcomeDetails {
 
 export type QueryOutcome = IndexedOutcome | AbortedOutcome;
 
-export class Router {
-  constructor(private readonly deps: RouterDeps) {}
+export class AnswerPath {
+  constructor(private readonly deps: AnswerPathDeps) {}
 
   // Never throws: a deadline timeout (`signal` aborted) and an unexpected rejection from below
   // (`serving/unexpected`) both come back as an outcome.

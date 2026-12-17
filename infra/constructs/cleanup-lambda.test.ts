@@ -1,5 +1,5 @@
-// The cleanup function of each source (infra/constructs/cleanup-source-construct.ts): its IAM permissions, and its
-// bundled allowlist. The importer's own lists: source-import-construct.test.ts.
+// The cleanup function of each source (infra/constructs/cleanup-lambda.ts): its IAM permissions, and its
+// bundled allowlist. The importer's own lists: importer-lambda.test.ts.
 import { describe, it, expect } from 'vitest';
 import { synthIngestion } from '../../tests/support/synth.js';
 import { coldStart, synth } from '../../tests/support/bundled-synth.js';

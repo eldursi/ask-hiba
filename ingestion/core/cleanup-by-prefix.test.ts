@@ -1,5 +1,5 @@
 // Cleanup by prefix: no allowlist means no cleanup, a removed scope loses its content, the overlap guard and
-// the lease rule hold, and the cleanup knows no cursor shape. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so
+// the owner mark rule hold, and the cleanup knows no cursor shape. The ports are the real `StateStore` and `CorpusStore` over the fake S3, so
 // every state write and delete carries its real `If-Match` condition.
 import { describe, expect, it } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
@@ -7,12 +7,13 @@ import { StateStore } from '../aws/state-store.js';
 import {
   CleanupUnsafe, cleanupByPrefix, type CleanupDeps, type CleanupResult, type CleanupStatePort, type CorpusPrefixPort,
 } from './cleanup-by-prefix.js';
-import { ConfigError } from './config.js';
+import { ConfigError } from './env.js';
 import { ScopeOwned, StateCorruptError } from './errors.js';
 import type { ListOutcome, ScopeAdapter } from './scope-adapter.js';
-import { runScope, type ScopeRunResult, type StoredState } from './scope-run.js';
+import { runScope } from './scope-run.js';
+import { type ScopeRunResult, type StoredState } from './scope-file.js';
 import { LockLost } from './source-record.js';
-import { emptyState, parseState, serializeState, stateKey, type Lease } from './state.js';
+import { emptyState, parseState, serializeState, stateKey, type OwnerMark } from './state.js';
 import { FakeS3, md5Etag, preconditionFailed } from '../tests/support/fake-s3.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
@@ -30,9 +31,9 @@ function putObject(s3: FakeS3, key: string, text = key): void {
 }
 
 /** A scope with `n` documents (body and metadata file count as 2 objects each) and its state file. */
-function seed(s3: FakeS3, source: SyncSource, scope: string, objects: number, lease: Lease | null = null): void {
+function seed(s3: FakeS3, source: SyncSource, scope: string, objects: number, ownerMark: OwnerMark | null = null): void {
   for (let i = 0; i < objects; i += 1) putObject(s3, `${source}/${scope}/d${String(i).padStart(5, '0')}.md`);
-  putObject(s3, stateKey(source, scope), serializeState({ ...emptyState(source, scope), lease }));
+  putObject(s3, stateKey(source, scope), serializeState({ ...emptyState(source, scope), ownerMark }));
 }
 
 const objectsUnder = (s3: FakeS3, prefix: string) => [...s3.objects.keys()].filter((k) => k.startsWith(prefix));
@@ -45,11 +46,11 @@ const stateOf = (s3: FakeS3, source: SyncSource, scope: string) => {
 class States implements CleanupStatePort {
   lists = 0;
   crashOnDelete = false;
-  readonly writes: { scope: string; lease: Lease | null }[] = [];
+  readonly writes: { scope: string; ownerMark: OwnerMark | null }[] = [];
   constructor(readonly store: StateStore) {}
   read(source: SyncSource, scope: string): Promise<StoredState> { return this.store.read(source, scope); }
   write(source: SyncSource, scope: string, body: string, etag: string | null): Promise<string> {
-    this.writes.push({ scope, lease: (JSON.parse(body) as { lease: Lease | null }).lease });
+    this.writes.push({ scope, ownerMark: (JSON.parse(body) as { ownerMark: OwnerMark | null }).ownerMark });
     return this.store.write(source, scope, body, etag);
   }
   listStateFiles(source: SyncSource) { this.lists += 1; return this.store.listStateFiles(source); }
@@ -140,8 +141,8 @@ describe('cleanup by prefix: removed scopes', () => {
 
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toEqual([]);
     expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(false);
-    // The lease came first: 1 conditional state write naming `cleanup:<import owner>`, then the deletes.
-    expect(c.states.writes).toEqual([{ scope: 'g/removed', lease: { invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES } }]);
+    // The owner mark came first: 1 conditional state write naming `cleanup:<import owner>`, then the deletes.
+    expect(c.states.writes).toEqual([{ scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES } }]);
     expect(s3.deletes).toEqual([{ Key: stateKey('gitlab', 'g/removed'), IfMatch: expect.any(String) }]);
     // The configured scope: not read, not written, not deleted.
     expect(new Map(objectsUnder(s3, 'gitlab/g/kept/').map((k) => [k, s3.objects.get(k)!.etag]))).toEqual(kept);
@@ -158,7 +159,7 @@ describe('cleanup by prefix: removed scopes', () => {
     expect(s3.deleteBatches).toEqual([]);
   });
 
-  it('the source lock is checked before the lease and before every batch delete', async () => {
+  it('the source lock is checked before the owner mark and before every batch delete', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 3);
     const c = call(s3, { assertOwner: (n) => { if (n === 2) throw new LockLost('lost'); } });
@@ -168,11 +169,11 @@ describe('cleanup by prefix: removed scopes', () => {
   });
 });
 
-describe('cleanup by prefix: leases', () => {
-  it('an allowlist removal while an import call is live is deferred, then cleaned after the lease ends; the late importer fails with ScopeOwned', async () => {
+describe('cleanup by prefix: owner marks', () => {
+  it('an allowlist removal while an import call is live is deferred, then cleaned after the owner mark ends; the late importer fails with ScopeOwned', async () => {
     const s3 = new FakeS3();
-    const importerLease: Lease = { invocation: 'req-1', expiresAt: '2026-12-03T03:10:00Z' };
-    seed(s3, 'gitlab', 'g/removed', 1500, importerLease);
+    const importerOwnerMark: OwnerMark = { invocation: 'req-1', expiresAt: '2026-12-03T03:10:00Z' };
+    seed(s3, 'gitlab', 'g/removed', 1500, importerOwnerMark);
 
     const first = call(s3);
     expect(await run(first)).toEqual({ status: 'done', deferred: 1 });
@@ -180,28 +181,28 @@ describe('cleanup by prefix: leases', () => {
     expect(first.states.writes).toEqual([]);
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toHaveLength(1500);
 
-    // After the importer's lease ended: the importer read its file, then cleanup takes the lease.
-    const later = AFTER(importerLease.expiresAt);
+    // After the importer's owner mark ended: the importer read its file, then cleanup takes the owner mark.
+    const later = AFTER(importerOwnerMark.expiresAt);
     const late = lateImporter(s3, later);
     await late.reading;
     expect(await run(call(s3, { now: later, shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
-    expect(stateOf(s3, 'gitlab', 'g/removed')!.lease!.invocation).toBe(`cleanup:${OWNER}`);
-    const leased = s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag;
+    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark!.invocation).toBe(`cleanup:${OWNER}`);
+    const holdsOwnerMark = s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag;
 
-    // The late importer call: its write with the old ETag is refused, and a fresh call meets the live lease.
+    // The late importer call: its write with the old ETag is refused, and a fresh call meets the live owner mark.
     late.proceed();
     expect(await late.result).toBeInstanceOf(ScopeOwned);
     const fresh = lateImporter(s3, later);
     fresh.proceed();
     expect(await fresh.result).toBeInstanceOf(ScopeOwned);
-    expect(s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag).toBe(leased);
+    expect(s3.objects.get(stateKey('gitlab', 'g/removed'))!.etag).toBe(holdsOwnerMark);
 
     expect(await run(call(s3, { now: later }))).toEqual({ status: 'done', deferred: 0 });
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toEqual([]);
     expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(false);
   });
 
-  it('cleanup takes the lease, then a late importer state write with the old ETag is refused (also after the file is gone)', async () => {
+  it('cleanup takes the owner mark, then a late importer state write with the old ETag is refused (also after the file is gone)', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 1500);
     const late = lateImporter(s3, START);
@@ -210,7 +211,7 @@ describe('cleanup by prefix: leases', () => {
     expect(await run(call(s3, { shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
     late.proceed();
     expect(await late.result).toBeInstanceOf(ScopeOwned);
-    expect(stateOf(s3, 'gitlab', 'g/removed')!.lease!.invocation).toBe(`cleanup:${OWNER}`);
+    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark!.invocation).toBe(`cleanup:${OWNER}`);
 
     expect(await run(call(s3))).toEqual({ status: 'done', deferred: 0 });
     lateAfterDelete.proceed();
@@ -224,16 +225,16 @@ describe('cleanup by prefix: leases', () => {
 
     expect(await run(call(s3, { shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
     expect(s3.deleteBatches.map((b) => b.length)).toEqual([1000]);
-    expect(stateOf(s3, 'gitlab', 'g/removed')!.lease).toEqual({ invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES });
+    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark).toEqual({ invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES });
 
-    // Another import owner during the pause: the live lease is not its own.
+    // Another import owner during the pause: the live owner mark is not its own.
     expect(await run(call(s3, { owner: OTHER_OWNER }))).toEqual({ status: 'done', deferred: 1 });
     expect(s3.deleteBatches).toHaveLength(1);
 
-    // The very next call of the same owner, a little later: resumes, renews the lease, finishes.
+    // The very next call of the same owner, a little later: resumes, renews the owner mark, finishes.
     const next = call(s3, { now: new Date('2026-12-03T03:01:00Z') });
     expect(await run(next)).toEqual({ status: 'done', deferred: 0 });
-    expect(next.states.writes).toEqual([{ scope: 'g/removed', lease: { invocation: `cleanup:${OWNER}`, expiresAt: '2026-12-03T03:04:00Z' } }]);
+    expect(next.states.writes).toEqual([{ scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: '2026-12-03T03:04:00Z' } }]);
     expect(s3.deleteBatches.map((b) => b.length)).toEqual([1000, 1000, 500]);
     expect(s3.objects.size).toBe(0);
   });
@@ -245,13 +246,13 @@ describe('cleanup by prefix: leases', () => {
     const c = call(s3);
     expect(await run(c)).toEqual({ status: 'done', deferred: 1 });
     expect(objectsUnder(s3, 'gitlab/g/busy/')).toHaveLength(2);
-    expect(stateOf(s3, 'gitlab', 'g/busy')!.lease!.invocation).toBe('req-9');
+    expect(stateOf(s3, 'gitlab', 'g/busy')!.ownerMark!.invocation).toBe('req-9');
     expect(objectsUnder(s3, 'gitlab/g/gone/')).toEqual([]);
     expect(s3.objects.has(stateKey('gitlab', 'g/gone'))).toBe(false);
     expect(c.info.join('\n')).toContain('g/busy');
   });
 
-  it('a refused lease write defers the scope and deletes nothing', async () => {
+  it('a refused owner mark write defers the scope and deletes nothing', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 2);
     s3.failNextWrite = preconditionFailed();
@@ -268,16 +269,16 @@ describe('cleanup by prefix: leases', () => {
     expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(true);
   });
 
-  it('the state file is deleted last: a crash after the objects go leaves it with the cleanup lease, and the next call finishes', async () => {
+  it('the state file is deleted last: a crash after the objects go leaves it with the cleanup owner mark, and the next call finishes', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 3);
     const crashed = call(s3);
     crashed.states.crashOnDelete = true;
     await expect(run(crashed)).rejects.toThrow('crash');
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toEqual([]);
-    expect(stateOf(s3, 'gitlab', 'g/removed')!.lease!.invocation).toBe(`cleanup:${OWNER}`);
+    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark!.invocation).toBe(`cleanup:${OWNER}`);
 
-    // The next import, after the crashed call's lease expired.
+    // The next import, after the crashed call's owner mark expired.
     expect(await run(call(s3, { owner: OTHER_OWNER, now: AFTER(CLEANUP_EXPIRES) }))).toEqual({ status: 'done', deferred: 0 });
     expect(s3.objects.size).toBe(0);
   });

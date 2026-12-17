@@ -1,6 +1,6 @@
 // The thumbs-up / report-a-problem control under an answer, on `useRagFeedback`.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { FEEDBACK, feedbackCategoryLabel } from './answer-view.js';
+import { FEEDBACK, feedbackCategoryLabel } from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import { useRagFeedback } from './hooks.js';
 import { Icon } from './icons.js';

@@ -85,7 +85,7 @@ This section lists the alarms, with the first action for each one.
     1. `ObservabilityCapReachedAlarm`: anonymous traffic in mode `none` points to mode `secret-header` (ADR-0020).
     2. `ObservabilityRefusalsAlarm`: a stale or broken index, a changed prompt or a changed guardrail can cause it.
        `steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check`, `grounding:*`;
-       `handler.ts` `toAuditRecord`). `retrievedSources` holds only the retrieved keys, scores and a `cited` flag.
+       `query-handler.ts` `toAuditRecord`). `retrievedSources` holds only the retrieved keys, scores and a `cited` flag.
     3. `QueryApiApi5xxAlarm`: no audit record means the Lambda did not run or did not finish start-up. A Lambda throttle
        (500) or a cold-start failure (502) writes none. Then read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
     4. `QueryApiQueryFnThrottlesAlarm`: the stage burst does not stop a sudden parallel burst. The Backstage backend retries
@@ -129,7 +129,7 @@ flowchart TD
 - Answers start carrying `index.stale: true` at 48 hours, so an alarm at about 22 hours gives roughly 26 hours of warning.
 - The alarm also has an OK action, so the recovery email arrives in the same channel.
 
-Where it lives: the settings are `treatMissingData: BREACHING` (`infra/constructs/index-source-construct.ts`), `FRESHNESS_ALARM_WINDOW_HOURS` and `HEALTHY_RUN_HOURS` (`infra/constructs/sync-timing.ts`) and `indexWarnAfterHours` (`contracts/query-settings.ts`). The helper that sets the OK action is `opsAlarm`.
+Where it lives: the settings are `treatMissingData: BREACHING` (`infra/constructs/index-machine.ts`), `FRESHNESS_ALARM_WINDOW_HOURS` and `HEALTHY_RUN_HOURS` (`infra/constructs/sync-timing.ts`) and `indexWarnAfterHours` (`contracts/query-settings.ts`). The helper that sets the OK action is `opsAlarm`.
 
 ## Audit records and feedback
 
@@ -143,7 +143,7 @@ The kinds of request behave differently when the audit write fails, and this mat
 
 | Request | If the audit write fails, the user gets | A missing record means |
 |---|---|---|
-| Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused (`handler.ts`, ADR-0019) | A real defect: every delivered answer has a record |
+| Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused (`query-handler.ts`, ADR-0020) | A real defect: every delivered answer has a record |
 | Rejected at the API entry: a disallowed origin, a wrong content type, a malformed body | The rejection as usual: best effort (`AUDIT_FAILURE_POLICY` of the serving module) | Nothing: the request may still have arrived |
 | Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XX`, `5XX`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
 | Refused by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
@@ -449,7 +449,7 @@ The cost tag point of [Checks before access opens](checks-before-access.md) prov
 point has passed, assume the automatic Budget watcher does not exist, and stop spending with the command above.
 
 Where it lives: the tag is `user:project$rag-system`. The reasoning is in
-[ADR-0018](adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md), and the activation step is
+[ADR-0007](adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md), and the activation step is
 Step 14 of [Deploy to a dev account from a laptop](deploy-dev-from-a-laptop.md).
 
 ## Cost cap
@@ -457,7 +457,7 @@ The system limits the number of questions for the whole organisation each day (U
 
 | Setting | Default | Dev | Production | Where you set it |
 |---|---|---|---|---|
-| `dailyCap` | 40 (`DEFAULT_DAILY_CAP`, `contracts/query-settings.ts`) | 40 (the default) | 125 (`deployment/production.json`) | Context `dailyCap` (ADR-0005, ADR-0007) |
+| `dailyCap` | 40 (`DEFAULT_DAILY_CAP`, `contracts/query-settings.ts`) | 40 (the default) | 125 (`deployment/production.json`) | Context `dailyCap` (ADR-0007) |
 
 - The cap is shared. It is a hard ceiling that all users share, and it is not a limit per person.
   One User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
@@ -466,7 +466,7 @@ The system limits the number of questions for the whole organisation each day (U
   fires on the first request over the cap (see below).
 - Counter reset: the counter resets itself each day, because the date is part of its key.
 
-Where it lives: the counter is the item `pk=count#<YYYY-MM-DD>` in SystemStateTable, with a 2-day `ttl`. The value comes from `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` and, in production, from `deployment/production.json`. The decisions are ADR-0005 and ADR-0007.
+Where it lives: the counter is the item `pk=count#<YYYY-MM-DD>` in SystemStateTable, with a 2-day `ttl`. The value comes from `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts` and, in production, from `deployment/production.json`. The decision is ADR-0007.
 
 <a id="content-pause-blocks-every-answer"></a>
 
@@ -529,7 +529,7 @@ Urgent removal of a project, space or file:
 
 If every answer must stop during the incident, use the [Spend stop](#spend-stop-blocks-all-query-spend). Clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
 
-Where these limits live: `assertDeployableProductionConfig` in `infra/deployment-config.ts`, the configured branches in `infra/ingestion-stack.ts`, `SelectSource` in `infra/constructs/import-source-construct.ts`, and the stored passage limits in `src/modules/conversation/turn-caps.ts`.
+Where these limits live: `assertDeployableProductionConfig` in `infra/deployment-config.ts`, the configured branches in `infra/ingestion-stack.ts`, `SelectSource` in `infra/constructs/import-machine.ts`, and the stored passage limits in `src/modules/conversation/turn-caps.ts`.
 
 The removal procedure still needs a live drill in the destination account for each source.
 
@@ -663,7 +663,7 @@ sequenceDiagram
   Note over BS,C: an open conversation starts a new session (session id signed under the old secret)
 ```
 
-The [failure modes page](system/failure-modes.md) holds the matching rows Q3.0, O7 and Q7.14. The decisions are ADR-0019 for mode `none` and ADR-0020 for mode `secret-header`. The quick-check script is `scripts/quick-check.mjs`.
+The [failure modes page](system/failure-modes.md) holds the matching rows Q3.0, O7 and Q7.14. The decision for both modes is ADR-0020. The quick-check script is `scripts/quick-check.mjs`.
 
 ```bash
 SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name RagRetrievalStack \
@@ -798,7 +798,7 @@ stateDiagram-v2
   batch that was writing when an earlier call died, and writes them again. It
   deletes nothing and does not block indexing. There is no alarm and no action: the log line shows that a crash happened.
 
-Where it lives: the indexing job and lock release are in `infra/constructs/index-source-construct.ts`. The line
+Where it lives: the indexing job and lock release are in `infra/constructs/index-machine.ts`. The line
 `RAG_INGEST_SCOPE_DONE` has the fields `source`, `projectOrSpace`, the result (`status`, plus `partial`, `retryAfterSeconds` or `error`), `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.
 The recovery line is `RAG_INGEST_RECOVERED`, and it names the scope and the keys.
 

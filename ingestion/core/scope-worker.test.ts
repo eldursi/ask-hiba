@@ -8,7 +8,7 @@ import { StateStore } from '../aws/state-store.js';
 import { ImportRequestInvalid, ListingUnavailable } from './errors.js';
 import { serializeMetadata } from './metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
-import { LEASE_MARGIN_MS } from './scope-run.js';
+import { OWNER_MARK_MARGIN_MS } from './scope-file.js';
 import { BATCH_SIZE, SCOPE_DONE_LOG_TERM, TIME_MARGIN_MS } from '../../contracts/runtime-constants.js';
 import {
   scopeCall, type ImportEvent, type ScopeCallDeps,
@@ -74,7 +74,7 @@ describe('the time constants have 1 home', () => {
   it('the worker and scope run hold their time and batch constants', () => {
     expect(TIME_MARGIN_MS).toBe(120_000);
     expect(BATCH_SIZE).toBe(25);
-    expect(LEASE_MARGIN_MS).toBe(60_000);
+    expect(OWNER_MARK_MARGIN_MS).toBe(60_000);
   });
 });
 
@@ -232,9 +232,9 @@ describe('errors that cross to Step Functions keep their name', () => {
     await expect(scopeCall(EVENT, fixedContext(900_000), deps)).rejects.toMatchObject({ name: 'CorpusWriteRefused' });
   });
 
-  it('ScopeOwned: a live lease of another call stops the call and writes nothing', async () => {
+  it('ScopeOwned: a live owner mark of another call stops the call and writes nothing', async () => {
     const s3 = new FakeS3();
-    const held = { ...emptyState('gitlab', SCOPE), lease: { invocation: 'someone-else', expiresAt: '2026-12-03T05:00:00Z' } };
+    const held = { ...emptyState('gitlab', SCOPE), ownerMark: { invocation: 'someone-else', expiresAt: '2026-12-03T05:00:00Z' } };
     const body = new TextEncoder().encode(serializeState(held));
     s3.objects.set(stateKey('gitlab', SCOPE), { body, etag: md5Etag(body) });
     const { deps } = setUp({}, s3);
@@ -243,8 +243,8 @@ describe('errors that cross to Step Functions keep their name', () => {
   });
 });
 
-describe('the lease follows the Lambda request id and the call start', () => {
-  it('the lease invocation is awsRequestId and expiresAt is now + remaining + 60 s', async () => {
+describe('the owner mark follows the Lambda request id and the call start', () => {
+  it('the owner mark invocation is awsRequestId and expiresAt is now + remaining + 60 s', async () => {
     const s3 = new FakeS3();
     const states: ScopeState[] = [];
     const inner = new StateStore(s3, 'corpus');
@@ -253,8 +253,8 @@ describe('the lease follows the Lambda request id and the call start', () => {
       adapterFor: () => new FakeAdapter(() => done([ref('a.md')])),
     }, s3);
     await scopeCall(EVENT, fixedContext(600_000, 'request-77'), deps);
-    expect(states[0]!.lease).toEqual({ invocation: 'request-77', expiresAt: '2026-12-03T03:11:00Z' });
-    expect(states[states.length - 1]!.lease).toBeNull();
+    expect(states[0]!.ownerMark).toEqual({ invocation: 'request-77', expiresAt: '2026-12-03T03:11:00Z' });
+    expect(states[states.length - 1]!.ownerMark).toBeNull();
   });
 });
 

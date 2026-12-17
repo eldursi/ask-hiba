@@ -1,7 +1,7 @@
 /**
  * The client-side vocabulary for "the request stopped before the server answered": the deadline,
  * the two abort reasons that tell a deadline apart from a user cancellation, and the kinds the
- * client produces itself. The wording for them is in `answer-view.ts`.
+ * client produces itself. The wording for them is in `answer-view-model.ts`.
  */
 /**
  * Client-side deadline for a `/query` call, in milliseconds. The only home of this number in

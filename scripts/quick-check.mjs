@@ -1,6 +1,6 @@
-// Quick check for a DEPLOYED rag-system /query endpoint: a grounded question returns a cited answer,
-// an out-of-corpus question is refused, and a request with empty text is rejected. The
-// dev-only GET / console is not probed. Node stdlib only.
+// Quick check for a DEPLOYED rag-system API: 4 cases, 7 checks. A grounded question returns a cited answer,
+// an out-of-corpus question is refused, a request with empty text is rejected, and POST /feedback
+// accepts a verdict on the grounded answer's trace id. Node stdlib only.
 // Usage:  RAG_BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/" node scripts/quick-check.mjs
 // This script works against API mode `none` only; in `secret-header` mode it gets 403.
 // The API is public in that mode. Exits non-zero when ANY check fails, and runs every check before it
@@ -41,7 +41,7 @@ function check(name, ok, detail = '') {
 }
 
 async function post(text, charged = true) {
-  // A request with real text reaches the router and is charged; the empty-text check passes
+  // A request with real text reaches the answer path and is charged; the empty-text check passes
   // charged=false: the Lambda rejects it before the cost guard.
   if (charged) guardedAttempts += 1;
   let res;

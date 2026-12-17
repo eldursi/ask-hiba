@@ -44,7 +44,7 @@ A key that we leave unset keeps the stack default.
 
 | Key | Default | What it does |
 |---|---|---|
-| `apiProtection` | `none` | `none`: no authentication, anyone with the URL can read the corpus. `secret-header`: the query Lambda accepts a request only with the header `x-rag-shared-secret` equal to the `ProxySecret` secret that `RagRetrievalStack` creates; other callers get 403 `request/forbidden` before the cost guard. The owner accepted mode `none` (ADR-0019), and ADR-0020 decides mode `secret-header`. Set the secret value after the deploy, and the same value as `rag.sharedSecret` in Backstage (`frontend/packages/backstage-plugin-rag/README.md`). There is no third mode. |
+| `apiProtection` | `none` | `none`: no authentication, anyone with the URL can read the corpus. `secret-header`: the query Lambda accepts a request only with the header `x-rag-shared-secret` equal to the `ProxySecret` secret that `RagRetrievalStack` creates; other callers get 403 `request/forbidden` before the cost guard. The owner accepted mode `none` (ADR-0020), and ADR-0020 decides mode `secret-header`. Set the secret value after the deploy, and the same value as `rag.sharedSecret` in Backstage (`frontend/packages/backstage-plugin-rag/README.md`). There is no third mode. |
 | `conversationWindowTurns` | 6 | How many of the latest turns a follow-up session keeps and sends to the model, from 1 to 20. Each extra turn adds its question and answer to 2 model calls per follow-up. |
 | `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer. It alerts OpsAlerts at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
 | `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer. Alert only. |

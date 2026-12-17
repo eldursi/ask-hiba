@@ -2,7 +2,7 @@
 // proxy-refusal kinds.
 import { describe, expect, it } from 'vitest';
 import { RagClient } from '../../src/chat/client.js';
-import { ragErrorMessage } from '../../src/chat/answer-view.js';
+import { ragErrorMessage } from '../../src/chat/answer-view-model.js';
 import type { RagAnswer } from '../../src/chat/types.js';
 
 interface RecordedCall {

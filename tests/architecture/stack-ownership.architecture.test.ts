@@ -1,6 +1,6 @@
 // Architecture test: the corpus, its index and the sync live in RagIngestionStack, serving resources in
 // RagRetrievalStack, and neither drifts into the other. The sync machines' paths are pinned in
-// architecture/sync-machines (ImportSource), index-source-construct.test.ts (IndexSource) and architecture/source-record.
+// architecture/sync-machines (ImportSource), index-machine.test.ts (IndexSource) and architecture/source-record.
 import { describe, it, expect } from 'vitest';
 import { Match, type Template } from 'aws-cdk-lib/assertions';
 import { definitions } from '../support/asl-simulator.js';

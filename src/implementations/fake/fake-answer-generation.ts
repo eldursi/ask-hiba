@@ -1,4 +1,4 @@
-// Test double: returns a canned Draft, so Router and AnswerPolicy tests need no Bedrock.
+// Test double: returns a canned Draft, so AnswerPath and AnswerPolicy tests need no Bedrock.
 import { ok, type Result } from '../../core/result/result.js';
 import type { Draft, Question } from '../../core/entities/entities.js';
 import type { GenerationError, RetrievalError } from '../../core/errors/errors.js';

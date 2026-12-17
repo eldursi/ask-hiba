@@ -13,9 +13,9 @@ A custom resource is code that we write, test and patch, and CloudFormation sees
 
 ## Decision
 
-We declare every Knowledge Base, and every data source of it, as a native CloudFormation resource. The engine we run is a classic Knowledge Base on S3 Vectors ([ADR-0017](0017-owner-selects-s3-vectors-two-stack-target.md)). A Managed Knowledge Base, if the owner ever opens that option, uses `AWS::Bedrock::KnowledgeBase` with `Type: MANAGED`; the CDK version we pin has that property in its L1 types.
+We declare every Knowledge Base, and every data source of it, as a native CloudFormation resource. The engine we run is a classic Knowledge Base on S3 Vectors. A Managed Knowledge Base, if the owner ever opens that option, uses the same native resource type with the managed type set, and the CDK version we pin has that property in its low-level resource types.
 
-The rule covers the Knowledge Base and its data sources. It does not cover the vector index. 1 custom resource, `TextSearchConfig`, makes the text field of the index full-text searchable, because the CloudFormation update handler for that property fails. It configures the index and not a Knowledge Base, and it moves to the native property when the handler works.
+The rule covers the Knowledge Base and its data sources. It does not cover the vector index. 1 custom resource makes the text field of the index full-text searchable, because the CloudFormation update handler for that property fails. It configures the index and not a Knowledge Base, and it moves to the native property when the handler works.
 
 We considered a custom resource for a Knowledge Base. We did not choose it because the native type covers the need, and a custom resource adds a Lambda to maintain.
 
@@ -34,4 +34,5 @@ We revisit this decision if the native type cannot express a setting that we nee
 | CDK version with that property | the `aws-cdk-lib` version in `package.json` |
 | Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | The 1 custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
+| The engine | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |
 | Why the Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |

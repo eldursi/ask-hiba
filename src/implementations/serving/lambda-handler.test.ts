@@ -1,15 +1,15 @@
 // lambda-handler tests: prove the API Gateway event ↔ QueryRequest/QueryResponse mapping on the
-// FAKE router graph (zero AWS). There is no IP allowlist.
+// FAKE answer path graph (zero AWS). There is no IP allowlist.
 import { describe, it, expect, vi } from 'vitest';
-import { makeApiGatewayHandler, makeFeedbackHandler, type ApiGatewayProxyEvent } from './lambda-handler.js';
-import { createFakeRouter } from '../../../tests/support/fake-router.js';
+import { makeQueryHandler, makeFeedbackHandler, type ApiGatewayProxyEvent } from './lambda-handler.js';
+import { createFakeAnswerPath } from '../../../tests/support/fake-answer-path.js';
 import { FakeAuditLog } from '../fake/fake-audit-log.js';
 import { FakeFeedback } from '../fake/fake-feedback.js';
 import { FakeCostGuard } from '../fake/fake-cost-guard.js';
 import { FakeAnswerGeneration } from '../fake/fake-answer-generation.js';
 import { FakeConversationStore } from '../fake/fake-conversation-store.js';
 import { FakeGrounding } from '../fake/fake-grounding.js';
-import { Router } from '../../modules/router/router.js';
+import { AnswerPath } from '../../modules/answer-path/answer-path.js';
 import { Conversation } from '../../modules/conversation/conversation.js';
 import { AnswerPolicy } from '../../modules/answering/answer-policy.js';
 import { ConverseGeneration } from '../bedrock/converse-generation.js';
@@ -22,7 +22,7 @@ const NO_ORIGINS = { trustedOrigins: [] };
 const LAMBDA_CONTEXT = { getRemainingTimeInMillis: () => 25_000 };
 
 function handlerWith(grounded = true, trustedOrigins: readonly string[] = []) {
-  return makeApiGatewayHandler(createFakeRouter({ grounded }), new FakeAuditLog(), { trustedOrigins });
+  return makeQueryHandler(createFakeAnswerPath({ grounded }), new FakeAuditLog(), { trustedOrigins });
 }
 
 function event(body: string | null, headers: Record<string, string> = {}): ApiGatewayProxyEvent {
@@ -33,7 +33,7 @@ function event(body: string | null, headers: Record<string, string> = {}): ApiGa
   };
 }
 
-describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
+describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('answers a well-formed query as 200', async () => {
     const res = await handlerWith()(event(JSON.stringify({ text: 'how do services depend on each other?' })), LAMBDA_CONTEXT);
     expect(res.statusCode).toBe(200);
@@ -56,14 +56,14 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   // ends in a typed 504 that is still audited.
   it('answers 504 answering/timeout and audits it when the answer path outlasts the Lambda deadline', async () => {
     const audit = new FakeAuditLog();
-    const hung = new Router({
+    const hung = new AnswerPath({
       conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: { readIndex: () => new Promise(() => {}) },
       generation: new FakeAnswerGeneration(),
       costGuard: new FakeCostGuard(),
       answerPolicy: new AnswerPolicy(new FakeGrounding()),
     });
-    const handler = makeApiGatewayHandler(hung, audit, NO_ORIGINS);
+    const handler = makeQueryHandler(hung, audit, NO_ORIGINS);
     const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_005 });
     expect(res.statusCode).toBe(504);
     expect(JSON.parse(res.body).kind).toBe('answering/timeout');
@@ -99,7 +99,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
       suppressDeprecated: false,
     });
     const audit = new FakeAuditLog();
-    const router = new Router({
+    const answerPath = new AnswerPath({
       conversation: new Conversation(new FakeConversationStore(), 6),
       freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: false, partial: false } }) },
       generation: new ConverseGeneration(bedrock, {
@@ -111,7 +111,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
       costGuard: new FakeCostGuard(),
       answerPolicy: new AnswerPolicy(new FakeGrounding()),
     });
-    const handler = makeApiGatewayHandler(router, audit, NO_ORIGINS);
+    const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS);
     const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_050 });
     expect(res.statusCode).toBe(504);
     expect(JSON.parse(res.body).kind).toBe('answering/timeout');
@@ -133,7 +133,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
 
   it('rejects an untrusted browser origin before query work and records the rejection', async () => {
     const audit = new FakeAuditLog();
-    const handler = makeApiGatewayHandler(createFakeRouter({}), audit, {
+    const handler = makeQueryHandler(createFakeAnswerPath({}), audit, {
       trustedOrigins: ['https://backstage.example.test'],
     });
     const res = await handler(
@@ -181,7 +181,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   // and the source IP, so probing is still visible.
   it('audit-logs a malformed request as rejected', async () => {
     const audit = new FakeAuditLog();
-    const handler = makeApiGatewayHandler(createFakeRouter({}), audit, NO_ORIGINS);
+    const handler = makeQueryHandler(createFakeAnswerPath({}), audit, NO_ORIGINS);
     const res = await handler(event('{not json'), LAMBDA_CONTEXT);
     expect(res.statusCode).toBe(400);
     expect(audit.events).toHaveLength(1);
@@ -195,7 +195,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
     ['fails', new FakeAuditLog(true)],
     ['throws', { recordQuery: async () => { throw new Error('sink down'); } }],
   ])('still returns 400 (not 500) if the audit write for a rejected request %s', async (_name, audit) => {
-    const res = await makeApiGatewayHandler(createFakeRouter({}), audit, NO_ORIGINS)(event(JSON.stringify({ text: '   ' })), LAMBDA_CONTEXT);
+    const res = await makeQueryHandler(createFakeAnswerPath({}), audit, NO_ORIGINS)(event(JSON.stringify({ text: '   ' })), LAMBDA_CONTEXT);
     expect(res.statusCode).toBe(400);
   });
 
@@ -204,7 +204,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   it('logs audit-delivery-failed when auditing a rejected request fails', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const handler = makeApiGatewayHandler(createFakeRouter({}), new FakeAuditLog(true), NO_ORIGINS);
+      const handler = makeQueryHandler(createFakeAnswerPath({}), new FakeAuditLog(true), NO_ORIGINS);
       await handler(event('{not json'), LAMBDA_CONTEXT);
       expect(logged).toHaveBeenCalledTimes(1);
       expect(String(logged.mock.calls[0]![0])).toContain('audit-delivery-failed');
@@ -218,7 +218,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   it('logs audit-delivery-failed when the audit write of an answered query fails (the request is refused)', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      const handler = makeApiGatewayHandler(createFakeRouter({}), new FakeAuditLog(true), NO_ORIGINS);
+      const handler = makeQueryHandler(createFakeAnswerPath({}), new FakeAuditLog(true), NO_ORIGINS);
       const res = await handler(event(JSON.stringify({ text: 'how do services depend on each other?' })), LAMBDA_CONTEXT);
       expect(res.statusCode).toBeGreaterThanOrEqual(500);
       expect(logged.mock.calls.some((call) => String(call[0]).includes('audit-delivery-failed'))).toBe(true);
@@ -230,7 +230,7 @@ describe('makeApiGatewayHandler (fakes, no AWS calls)', () => {
   it('logs no audit-delivery failure when the rejected-request audit is written', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await makeApiGatewayHandler(createFakeRouter({}), new FakeAuditLog(), NO_ORIGINS)(event('{not json'), LAMBDA_CONTEXT);
+      await makeQueryHandler(createFakeAnswerPath({}), new FakeAuditLog(), NO_ORIGINS)(event('{not json'), LAMBDA_CONTEXT);
       expect(logged).not.toHaveBeenCalled();
     } finally {
       logged.mockRestore();
@@ -265,7 +265,7 @@ describe('secret-header API protection', () => {
   const question = JSON.stringify({ text: 'how do services depend on each other?' });
 
   function guarded(audit = new FakeAuditLog()) {
-    return makeApiGatewayHandler(createFakeRouter({}), audit, { trustedOrigins: [] }, sharedSecret);
+    return makeQueryHandler(createFakeAnswerPath({}), audit, { trustedOrigins: [] }, sharedSecret);
   }
 
   it.each([
@@ -313,12 +313,12 @@ describe('secret-header API protection', () => {
 });
 
 // The caller continues a conversation with the `x-rag-session-id` header. The
-// edge only carries it to the Router; a bad value is never a 4xx or a 5xx.
+// edge only carries it to the AnswerPath; a bad value is never a 4xx or a 5xx.
 describe('x-rag-session-id, the conversation header', () => {
   async function sessionSeenBy(headers: Record<string, string>): Promise<{ status: number; sessionId: string | undefined }> {
-    const router = createFakeRouter();
-    const run = vi.spyOn(router, 'run');
-    const res = await makeApiGatewayHandler(router, new FakeAuditLog(), NO_ORIGINS)(
+    const answerPath = createFakeAnswerPath();
+    const run = vi.spyOn(answerPath, 'run');
+    const res = await makeQueryHandler(answerPath, new FakeAuditLog(), NO_ORIGINS)(
       event(JSON.stringify({ text: 'and for production?' }), headers),
       LAMBDA_CONTEXT,
     );
@@ -345,23 +345,23 @@ describe('the session is bound to x-rag-user in mode secret-header', () => {
   const SECRET = 'the-shared-secret';
 
   // A fake pipeline whose every turn ends in the Bedrock session 'sess-1'.
-  function sessionRouter() {
-    const router = createFakeRouter();
-    const original = router.run.bind(router);
+  function sessionAnswerPath() {
+    const answerPath = createFakeAnswerPath();
+    const original = answerPath.run.bind(answerPath);
     const run = vi
-      .spyOn(router, 'run')
+      .spyOn(answerPath, 'run')
       .mockImplementation(async (question, signal) => ({ ...(await original(question, signal)), session: { id: 'sess-1', restarted: false } }));
-    return { router, run };
+    return { answerPath, run };
   }
 
-  function ask(handler: ReturnType<typeof makeApiGatewayHandler>, headers: Record<string, string>) {
+  function ask(handler: ReturnType<typeof makeQueryHandler>, headers: Record<string, string>) {
     return handler(event(JSON.stringify({ text: 'and for production?' }), headers), LAMBDA_CONTEXT);
   }
 
   it("continues the owner's session and starts a new one for another user's token (200, counted in the audit record)", async () => {
-    const { router, run } = sessionRouter();
+    const { answerPath, run } = sessionAnswerPath();
     const audit = new FakeAuditLog();
-    const handler = makeApiGatewayHandler(router, audit, NO_ORIGINS, async () => SECRET);
+    const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS, async () => SECRET);
     const auth = { 'x-rag-shared-secret': SECRET };
 
     const first = await ask(handler, { ...auth, 'x-rag-user': 'alice-hash' });
@@ -378,8 +378,8 @@ describe('the session is bound to x-rag-user in mode secret-header', () => {
   });
 
   it('in mode none the raw Bedrock id goes back and comes in unbound (accepted risk)', async () => {
-    const { router, run } = sessionRouter();
-    const handler = makeApiGatewayHandler(router, new FakeAuditLog(), NO_ORIGINS);
+    const { answerPath, run } = sessionAnswerPath();
+    const handler = makeQueryHandler(answerPath, new FakeAuditLog(), NO_ORIGINS);
 
     const first = await ask(handler, { 'x-rag-user': 'alice-hash' });
     expect(JSON.parse(first.body).sessionId).toBe('sess-1');

@@ -7,7 +7,7 @@ import type { Turn } from './conversation-store.js';
 // A boundary interface: 1 production implementation, wired in `compose.ts`:
 // `ConverseGeneration` (converse-generation.ts): retrieve with hybrid search, optional
 // Rerank inside the implementation, then Converse. It parses the citation markers; the Answer policy sees
-// only the resulting Draft. `FakeAnswerGeneration` is the test double the Router and module tests
+// only the resulting Draft. `FakeAnswerGeneration` is the test double the AnswerPath and module tests
 // run on. Both pass `src/implementations/bedrock/answer-generation-fake-contract.test.ts`.
 //
 // Contract: what "no usable evidence" means.
@@ -23,7 +23,7 @@ import type { Turn } from './conversation-store.js';
 // optional: the retrievers return every result with its score; the fake carries none.
 //
 // `history`: the earlier answered turns of the Conversation, oldest first (empty for a first question).
-// The Router opens the Conversation and records the turn after the Answer policy; generation never
+// The AnswerPath opens the Conversation and records the turn after the Answer policy; generation never
 // touches the conversation store.
 export interface AnswerGeneration {
   generate(question: Question, history: readonly Turn[]): Promise<Result<Draft, RetrievalError | GenerationError>>;

@@ -11,17 +11,17 @@ import { opsLogGroup } from './log-retention.js';
 import { SYNC_TIMING } from './sync-timing.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
-export interface CleanupSourceProps {
+export interface CleanupLambdaProps {
   readonly source: SyncSource;
   readonly allowlist: readonly string[];
   readonly corpusBucket: IBucket;
   readonly controlTable: ITable;
 }
 
-export class CleanupSource extends Construct {
+export class CleanupLambda extends Construct {
   readonly fn: LambdaFunction;
 
-  constructor(scope: Construct, id: string, props: CleanupSourceProps) {
+  constructor(scope: Construct, id: string, props: CleanupLambdaProps) {
     super(scope, id);
     const allowlistName = ALLOWLIST_FILES[props.source];
     const corpusPrefix = SOURCE_PREFIXES[props.source];
@@ -37,7 +37,7 @@ export class CleanupSource extends Construct {
         [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.controlTable.tableName,
       },
     });
-    // Cleanup lists both prefixes; it reads, leases (PutObject, If-None-Match / If-Match) and deletes state files
+    // Cleanup lists both prefixes; it reads, takes the owner mark on (PutObject, If-None-Match / If-Match) and deletes state files
     // on its source's state prefix, and only deletes on its corpus prefix. DeleteObjects needs s3:DeleteObject.
     const statePrefix = `${STATE_ROOT}${props.source}/`;
     const prefixes = [statePrefix, corpusPrefix];

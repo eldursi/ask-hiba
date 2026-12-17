@@ -4,17 +4,15 @@ Rules: see the root AGENTS.md.
 
 ## What lives here
 - `app.ts` - the CDK entry point. `buildApp(context)` builds `RagIngestionStack` and `RagRetrievalStack`.
-  `RagDocsStack` (`web-stack.ts`) needs `--context docsStack=true`.
-- `ingestion-stack.ts` - Ingestion: the Corpus bucket, S3 Vectors KB, importers (1 `SourceImportConstruct` per
-  configured source, `constructs/source-import-construct.ts`, configs in `SOURCE_IMPORTS`), the 2 sync machines
+  `RagDocsStack` (`docs-stack.ts`) needs `--context docsStack=true`.
+- `ingestion-stack.ts` - Ingestion: the Corpus bucket, S3 Vectors KB, importers (1 `ImporterLambda` per
+  configured source, `constructs/importer-lambda.ts`, configs in `SOURCE_IMPORTS`), the 2 sync machines
   (ImportSource, IndexSource, ADR-0022, D-265), the `SyncNoRedrive` managed policy, ops topic.
 - `retrieval-stack.ts` - Answering: `/query`, 2 guardrails (grounding, always Standard, and the in-call `InputOutputGuardrail`;
   context `guardrailTier`), cost guard, audit log, dashboard, the `ConversationTable` (Converse-path follow-ups:
   pk `sessionId`, TTL 24 h, `GetItem` and `PutItem` only), and the feedback email: the `FeedbackTable` stream feeds
   1 EventBridge Pipe to the ops topic, with its DLQ and `FeedbackNotifyDlqAlarm` (`constructs/feedback-notify-construct.ts`,
   always created; D-270).
-- `constructs/mcp-gateway-construct.ts` - the dev-only test MCP gateway (AgentCore Gateway in front of `POST /query`),
-  created only with context `mcpGateway=true`; a production build throws (D-207).
 - `constructs/` - 1 construct per concern. `lambdas/` - the Budget watcher, the opt-in scheduled answer-quality run
   (`eval-runner`, context `evalSchedule`). Every KB is native CloudFormation (rule 12). The Bedrock custom
   resources: `InvocationLoggingConstruct` (context `invocationLogging=on`), because CloudFormation has no type for
@@ -27,7 +25,7 @@ Rules: see the root AGENTS.md.
 - The dashboard prices model tokens from `../deployment/unit-prices.json`; a model without a price there
   gets no cost widgets and a synth warning.
 - `config.ts` - the other context parsers and `assertEuModelArn` (rule 1); the query settings parse in `../contracts/query-settings.ts`. `deployment-config.ts` - the production config contract.
-- `api-protection.ts` - the `apiProtection` registry: `none` (default, ADR-0019) and `secret-header`
+- `api-protection.ts` - the `apiProtection` registry: `none` (default, ADR-0020) and `secret-header`
   (a `ProxySecret` secret and the `x-rag-shared-secret` check, ADR-0020). An unknown mode fails synth.
 - `region.ts` - `assertEuWest1`, the one region check for every stack.
 - `model-region-check.ts` - the deploy-time model region check. Synth makes no AWS call.
@@ -76,8 +74,8 @@ Rules: see the root AGENTS.md.
 - `../tests/static-stacks.test.ts`, `../tests/stack-namespace.test.ts`.
 - Tests of 1 file or 1 construct sit next to it as `<file>.test.ts` (`../vitest.config.ts` includes `infra/**/*.test.ts`):
   `deployment-config`, `model-region-check`, `production-deploy-guard`, `api-protection`, the constructs
-  `import-batch-steps`, `index-source-construct`, `sync-timing`, `evaluation-schedule-construct`, `feedback-notify-construct`,
-  `invocation-logging-construct`, `query-guardrails`, `source-import-construct`, `cleanup-source-construct`, `ingestion-function`,
+  `import-batch-steps`, `index-machine`, `sync-timing`, `evaluation-schedule-construct`, `feedback-notify-construct`,
+  `invocation-logging-construct`, `query-guardrails`, `importer-lambda`, `cleanup-lambda`, `ingestion-function`,
   and the Lambdas `lambdas/budget-watcher/index.test.ts` and `lambdas/source-mock/index.test.ts` (+ `index.scenarios.test.ts`).
   A test of a whole stack or of several constructs stays in `../tests/`. A test next to a construct builds its stack with the helpers in `../tests/support/`.
 
@@ -96,19 +94,19 @@ Rules: see the root AGENTS.md.
 - Every sync timeout, retrier, ownership number, the schedule hours and the freshness window live in `SYNC_TIMING` and its
   neighbours in `constructs/sync-timing.ts`. `constructs/sync-steps.ts` holds the shared parts (`notify`, the index
   request contract, the import owner). `constructs/import-batch-steps.ts` is the child (the 5 project-or-space states).
-  `constructs/import-source-construct.ts` (`ImportSource`, 15 states) is the import machine, with 1 EventBridge Scheduler
-  schedule per source (off until context `syncSchedulesEnabled` is `true`). `constructs/cleanup-source-construct.ts`
-  (`CleanupSource`) is the cleanup Lambda; the loop is in `import-source-construct.ts`. `constructs/index-source-construct.ts` (`IndexSource`, 10 states) is the index
+  `constructs/import-machine.ts` (`ImportSource`, 15 states) is the import machine, with 1 EventBridge Scheduler
+  schedule per source (off until context `syncSchedulesEnabled` is `true`). `constructs/cleanup-lambda.ts`
+  (`CleanupLambda`) is the cleanup Lambda; the loop is in `import-machine.ts`. `constructs/index-machine.ts` (`IndexSource`, 10 states) is the index
   machine, with its SQS request queue, DLQ, consumer (`../ingestion/handlers/index-consumer.ts`), 2 Lambdas
   (`../ingestion/handlers/accept-index-request.ts`, `../ingestion/handlers/finalise-index.ts`) and the freshness alarms (ADR-0022). The CDK
   construct ids are `ImportSource` and `IndexSource`; the importers are `GitLabImport` and `ConfluenceImport` (D-266). Pinned by
-  `../tests/architecture/sync-machines.architecture.test.ts` and `constructs/index-source-construct.test.ts`.
+  `../tests/architecture/sync-machines.architecture.test.ts` and `constructs/index-machine.test.ts`.
   Per-source rate and concurrency: `sourceImportSettings` in `sync-timing.ts` (context `sourceImport`).
 - Each importer's reserved concurrency is its `concurrency` setting (default 1), a cost cap only. The account needs a Lambda concurrency limit of at
   least 122 at the default `concurrency`; the minimum grows with it (`../DEPLOYER.md`, section 2, check 8).
 - Alarms are defined in 9 files in `constructs/`: `observability-construct.ts`, `feedback-notify-construct.ts`,
-  `query-api-construct.ts`, `cost-control-construct.ts`, `ingestion-function.ts`, `import-source-construct.ts`,
-  `index-source-construct.ts`, `ops-alarm.ts` (`executionAlarms`, 2 per sync machine), `s3-vectors-kb-construct.ts`.
+  `query-api-construct.ts`, `cost-control-construct.ts`, `importer-lambda.ts`, `import-machine.ts`,
+  `index-machine.ts`, `ops-alarm.ts` (`executionAlarms`, 2 per sync machine), `s3-vectors-kb-construct.ts`.
   Full table: `../docs/RUNBOOK.md`, the alarm table. A new or renamed alarm updates
   `../tests/architecture/alarm-names.architecture.test.ts` and its `../docs/RUNBOOK.md` row (D-114, D-115).
 - `model-region-check.ts` runs in `../scripts/deploy-dev.sh --checks` and `pnpm run deploy:review`.
@@ -122,9 +120,9 @@ Rules: see the root AGENTS.md.
 - The importer allowlists are bundled files, not env vars (Lambda env vars hold 4 KB in total, 960
   GitLab paths are about 47 KB). Pass them as `bundledFiles` (`allowlistJson(...)`) to `importerFunction` (or `ingestionFunction`):
   `allowed-projects.json` and `allowed-spaces.json` in the package root. Never put a list in `environment`.
-  Pinned by `constructs/source-import-construct.test.ts` (importers) and `constructs/cleanup-source-construct.test.ts` (cleanup); the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
+  Pinned by `constructs/importer-lambda.test.ts` (importers) and `constructs/cleanup-lambda.test.ts` (cleanup); the reader is `loadAllowlist` in `ingestion/aws/allowlist.ts`,
   which fails at cold start on a missing, empty or malformed list.
-- `importerFunction` owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
+- `importerFunction` (`constructs/importer-lambda.ts`) owns the importer timeout (`SYNC_TIMING.importerLambdaTimeout`, 15 min, the Lambda maximum) and the importer memory (`IMPORT_MEMORY_MB`, which the cleanup Lambda shares).
   The Task timeout is 960 s, above it, and the drain wait is 960 s.
 - All 7 ingestion Lambdas in a 2-source setup (2 importers, 2 cleanup, acceptance, finalisation, consumer) come from `ingestionFunction` (`constructs/ingestion-function.ts`, ADR-0025): Node.js 24, entry =
   a file in `../ingestion/handlers/`, esbuild with the SDK bundled (`externalModules: []`) and `keepNames: true`, so

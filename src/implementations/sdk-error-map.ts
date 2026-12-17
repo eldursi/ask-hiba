@@ -6,7 +6,7 @@
 //  - permanent (access denied or a Legacy model = IAM/config, a missing index, quota);
 //  - invalid-input (ValidationException = our request shaping).
 // An SDK timeout is a transient failure of its step. Only the deadline on the whole answer path
-// has its own kind, `answering/timeout`, which the Router sets.
+// has its own kind, `answering/timeout`, which the AnswerPath sets.
 import { errorMessage, errorName, type GenerationError, type RetrievalError } from '../core/errors/errors.js';
 
 // A ValidationException that names a provider Legacy refusal is a permanent model configuration failure.

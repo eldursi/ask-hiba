@@ -8,7 +8,8 @@ The [README](README.md) in this folder holds the run steps, the front-matter con
 The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS SDK or the environment.
 - `core/` - the sync rules. No AWS SDK, no environment, no HTTP.
   - `plan.ts` - the pure planner: removals, refs to fetch, held-back skips, due retries, and the write order of 1 document.
-  - `scope-run.ts` - the scope run: owner mark, recovery, batches of 25 documents, corpus writes, the end of a listing.
+  - `scope-file.ts` - the open state file of 1 scope: the owner mark, the state file reads and writes, recovery, and the start of a call (list and plan).
+  - `scope-run.ts` - the scope run: `runScope`, batches of 25 documents, corpus writes, the end of a listing.
   - `scope-worker.ts` - 1 call of 1 ImportSource child: event check, source lock check, then `runScope`.
   - `state.ts` - the state file: types, strict parser, stable serialiser, key rules.
   - `scope-adapter.ts` - the port between a source and the scope run: `list` and `read`, 1 result shape.
@@ -17,9 +18,12 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
   - `gitlab-source.ts`, `confluence-source.ts` - the interfaces of the HTTP clients, so fakes replace the network.
   - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, 921 bytes), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
-  - `errors.ts` - every error class, each with an explicit `name` (it reaches Step Functions and the ops email).
+  - `errors.ts` - the error classes of the scope run (state file, listing, documents, corpus writes, the import event). Every error class has an explicit `name` (it reaches Step Functions and the ops email).
+    The source lock errors (`LockLost`, `SourceLocked`, `CommitSuperseded`, `InspectionFailed`, `LockRecordInvalid`, `InvalidEvent`) are in `source-record.ts`.
+    Each other error class sits in the 1 module that throws it: `cleanup-by-prefix.ts`, `retry.ts`, `env.ts`, `index-request.ts`, `../sources/http.ts`,
+    `../aws/transient.ts`, `../aws/state-store.ts`, `../handlers/index-consumer.ts`.
   - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `trimText`, `splitTextLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
-    `config.ts` (`required`, `requiredInt`, the allowlist parser), `index-request.ts` (the 5-key request),
+    `env.ts` (`required`, `requiredInt`, the allowlist parser), `index-request.ts` (the 5-key request),
     `source-record.ts` and `source-lock-port.ts` (the source lock, D-265).
 - `sources/` - the HTTP clients on the built-in `fetch`: `gitlab-client.ts`, `confluence-client.ts`, `http.ts`.
 - `aws/` - the AWS side: `corpus-store.ts` (conditional corpus writes), `state-store.ts` (the state file with its ETag),
@@ -27,7 +31,7 @@ The 4 folders follow the layering rule. Only `aws/` and `handlers/` touch the AW
   `freshness-metric.ts`, `transient.ts`, `send-client.ts`.
 - `handlers/` - the Lambda entry points. Each file wires dependencies and nothing else; each importer constructs its HTTP client directly:
   `gitlab-import.ts`, `confluence-import.ts` (both run `run-import.ts`), `cleanup-removed-content.ts`,
-  `accept-index-request.ts`, `finalise-index.ts`, `index-consumer.ts`, plus `config.ts`.
+  `accept-index-request.ts`, `finalise-index.ts`, `index-consumer.ts`, plus `importer-config.ts` (the importer settings).
   The infra entry file names are pinned by `../tests/ingestion-engine-synth.test.ts` and `../tests/lambda-handler-targets.test.ts`.
 
 ## How 1 call works
@@ -58,15 +62,15 @@ started by the index request on SQS (ADR-0022).
 A third source needs all of these, in 1 change:
 1. An adapter in `core/<source>-scope-adapter.ts`, its content module, its client in `sources/` and its handler in `handlers/`.
 2. Its name in `SYNC_SOURCES`, its prefix in `SOURCE_PREFIXES` and its allowlist file in `ALLOWLIST_FILES` (all in `../contracts/runtime-constants.ts`), and its defaults in `SOURCE_IMPORT_DEFAULTS` (`../infra/constructs/sync-timing.ts`).
-3. A `SOURCE_IMPORTS` entry (handler, allowlist file, S3 keys) in `../infra/constructs/source-import-construct.ts`.
-4. In `../infra/ingestion-stack.ts`: a `SourceImportConstruct`, a `branches` entry (`SyncBranch[]`, from `sync-steps.ts`) and a data source id.
+3. A `SOURCE_IMPORTS` entry (handler, allowlist file, S3 keys) in `../infra/constructs/importer-lambda.ts`.
+4. In `../infra/ingestion-stack.ts`: an `ImporterLambda`, a `branches` entry (`SyncBranch[]`, from `sync-steps.ts`) and a data source id.
 5. Its prefix constant in `../contracts/runtime-constants.ts`, its env names (base URL, secret ARN)
    in `../contracts/ingestion-env.ts`, and its prefix in `INDEXED_PREFIXES` (`../infra/config.ts`).
-   The cleanup construct reads the prefix and the allowlist file from the lists in step 2. 1 place outside `SYNC_SOURCES` still names the sources: the source folders that `../infra/constructs/index-source-construct.ts`
+   The cleanup construct reads the prefix and the allowlist file from the lists in step 2. 1 place outside `SYNC_SOURCES` still names the sources: the source folders that `../infra/constructs/index-machine.ts`
    leaves out of the index Lambda assets. The cleanup knows no cursor shape.
 6. Extended tests: `../tests/architecture/sync-alarms`, `sync-cadence`, `sync-machines` and `alarm-names`
    (+5 alarms per source: `<Source>ImportErrorsAlarm`, `DurationAlarm`, `HeldBackAlarm`, `StaleProjectAlarm` and
-   `IndexSourceSourceFreshnessAlarm<source>`), `../infra/constructs/index-source-construct.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
+   `IndexSourceSourceFreshnessAlarm<source>`), `../infra/constructs/index-machine.test.ts`, `../tests/ingestion-engine-synth.test.ts`,
    and a source-isolation case in `source-isolation.test.ts`.
 
 ## Tests
@@ -86,7 +90,7 @@ A third source needs all of these, in 1 change:
 - Sources: `core/gitlab-scope-adapter.test.ts`, `core/confluence-scope-adapter.test.ts`, `sources/confluence-client.label-phases.test.ts`,
   `sources/gitlab-client.test.ts`, `sources/confluence-client.test.ts`, `core/gitlab-content.test.ts`,
   `core/confluence-content.test.ts`, `sources/http.test.ts`, `core/retry.test.ts`.
-- Handlers: `handlers/run-import.test.ts` (the shared handler `runImport` and both importers), `handlers/cleanup-removed-content.test.ts`, `handlers/config.gitlab.test.ts`, `handlers/config.confluence.test.ts`.
+- Handlers: `handlers/run-import.test.ts` (the shared handler `runImport` and both importers), `handlers/cleanup-removed-content.test.ts`, `handlers/importer-config.gitlab.test.ts`, `handlers/importer-config.confluence.test.ts`.
 - Control path (D-265): `aws/scheduled-ownership.test.ts`, `aws/source-lock.test.ts`, `core/source-record.test.ts`, `handlers/accept-index-request.test.ts`,
   `handlers/finalise-index.test.ts`, `handlers/index-consumer.test.ts`, `aws/control-adapters.test.ts`, `core/index-request.test.ts` (the sync protocol contract).
 - Metadata: `core/metadata.test.ts`, `core/formats.test.ts` (the metadata bytes), `core/metadata-size-budget.test.ts` (also checks `../sample-corpus/` and `../sample-confluence/`),

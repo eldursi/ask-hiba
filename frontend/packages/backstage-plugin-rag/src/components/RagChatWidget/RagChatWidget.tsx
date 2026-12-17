@@ -4,7 +4,7 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import { Drawer, Fab, IconButton, Typography, makeStyles } from '@material-ui/core';
 import { AddBox as NewConversationIcon, Close as CloseIcon, QuestionAnswer as AskIcon } from '@material-ui/icons';
-import { WIDGET } from '../../chat/answer-view.js';
+import { WIDGET } from '../../chat/answer-view-model.js';
 import { ThemedRagChat } from '../ThemedRagChat/ThemedRagChat.js';
 
 const useStyles = makeStyles(

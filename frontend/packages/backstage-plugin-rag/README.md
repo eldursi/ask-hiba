@@ -16,7 +16,7 @@ The guide covers 2 private packages. Neither package is on a package registry. T
 
 The browser never calls the HIBA API itself. Instead, the backend plugin forwards the question and adds a hashed user id (a scrambled id that hides the real name) in the `x-rag-user` header. On `/query` it also forwards the `x-rag-session-id` header, which keeps a follow-up question in the same conversation. The plugin never logs that header, and it never forwards `Origin`, `Cookie` or `Authorization`.
 
-Backstage is the intended route to the API, but the API does not enforce it as a barrier (ADR-0019).
+Backstage is the intended route to the API, but the API does not enforce it as a barrier (ADR-0020).
 
 > Compatibility: the values below come from `package.json` of this package.
 >

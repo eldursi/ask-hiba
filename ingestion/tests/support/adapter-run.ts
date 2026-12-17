@@ -3,7 +3,8 @@
 import { CorpusStore } from '../../aws/corpus-store.js';
 import { StateStore } from '../../aws/state-store.js';
 import type { ScopeAdapter } from '../../core/scope-adapter.js';
-import { runScope, type RunScopeDeps, type ScopeRunResult } from '../../core/scope-run.js';
+import { runScope, type RunScopeDeps } from '../../core/scope-run.js';
+import { type ScopeRunResult } from '../../core/scope-file.js';
 import { parseState, stateKey, type ScopeState } from '../../core/state.js';
 import { FakeS3 } from './fake-s3.js';
 import type { SyncSource } from '../../../contracts/runtime-constants.js';
@@ -18,7 +19,7 @@ export interface RunOptions {
   readonly invocation?: string;
 }
 
-/** 1 fake bucket and the calls made against it. The lease of a finished call is cleared, so calls follow each other. */
+/** 1 fake bucket and the calls made against it. The owner mark of a finished call is cleared, so calls follow each other. */
 export class Bucket {
   readonly s3 = new FakeS3();
   readonly info: string[] = [];

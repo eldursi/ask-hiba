@@ -6,7 +6,7 @@ import { App, Tags } from 'aws-cdk-lib';
 import { buildIngestionStack } from './ingestion-stack.js';
 import { buildRetrievalStack } from './retrieval-stack.js';
 import { isProductionContext } from './production-deploy-guard.js';
-import { buildDocsStack, DOCS_SITE_PATH } from './web-stack.js';
+import { buildDocsStack, DOCS_SITE_PATH } from './docs-stack.js';
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COST_TAG_KEY, COST_TAG_VALUE, parseBoolean } from './config.js';

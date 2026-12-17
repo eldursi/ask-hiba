@@ -10,10 +10,8 @@
 //   `name` (`LockLost`, `ScopeOwned`, `CorpusWriteRefused`, `StateCorruptError`): the child's Catch turns any
 //   error into `unsafe` (`infra/constructs/import-batch-steps.ts`). This file maps nothing else.
 import { ImportRequestInvalid } from './errors.js';
-import {
-  consoleLogger, runScope,
-  type CallStats, type CorpusPort, type Logger, type ScopeRunResult, type StateStorePort,
-} from './scope-run.js';
+import { runScope, type CorpusPort } from './scope-run.js';
+import { consoleLogger, type CallStats, type Logger, type ScopeRunResult, type StateStorePort } from './scope-file.js';
 import type { ScopeAdapter } from './scope-adapter.js';
 import { assertOwner, isImportOwner, type SourceLockPort } from './source-lock-port.js';
 import { TIME_MARGIN_MS, type SyncSource } from '../../contracts/runtime-constants.js';

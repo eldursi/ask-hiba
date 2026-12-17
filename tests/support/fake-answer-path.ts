@@ -1,5 +1,5 @@
 // Test-only query wiring. Production composition imports no fake implementations.
-import { Router } from '../../src/modules/router/router.js';
+import { AnswerPath } from '../../src/modules/answer-path/answer-path.js';
 import { AnswerPolicy } from '../../src/modules/answering/answer-policy.js';
 import { Conversation } from '../../src/modules/conversation/conversation.js';
 import { FakeAnswerGeneration } from '../../src/implementations/fake/fake-answer-generation.js';
@@ -16,8 +16,8 @@ export interface FakeAppOptions {
   readonly freshnessState?: FakeFreshnessState;
 }
 
-export function createFakeRouter(opts: FakeAppOptions = {}): Router {
-  return new Router({
+export function createFakeAnswerPath(opts: FakeAppOptions = {}): AnswerPath {
+  return new AnswerPath({
     generation: new FakeAnswerGeneration(),
     conversation: new Conversation(new FakeConversationStore(), 6),
     costGuard: new FakeCostGuard(opts.dailyCap),

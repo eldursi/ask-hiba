@@ -9,7 +9,7 @@ The packages and the commands: `README.md`. The reasons for the layout:
 ## Entry points
 The chat code is in `packages/backstage-plugin-rag/src/chat/`.
 - `src/chat/client.ts` `RagClient` - calls `/query` and `/feedback`; it never rejects.
-- `src/chat/answer-view.ts` `toAnswerView`, `toErrorView` - every display decision.
+- `src/chat/answer-view-model.ts` `toAnswerView`, `toErrorView` - every display decision.
   A new display field goes here, not in a component.
 - `src/chat/hooks.ts` `useRagQuery` - timeout, cancel and loading state.
   `useRagConversation` builds the thread on it: turns, the session id sent as `x-rag-session-id`, and
@@ -32,7 +32,7 @@ The chat code is in `packages/backstage-plugin-rag/src/chat/`.
 - `scripts/verify-plugin-portability.mjs` (`pnpm run pack:check`) - both plugin tarballs install alone.
 
 ## Rules
-- Components only draw: wording and tones come from `answer-view.ts`.
+- Components only draw: wording and tones come from `answer-view-model.ts`.
 - The client keeps only the wire fields the chat draws or sends back (`toRagAnswer` in `client.ts`).
 - `typecheck` in each package also checks its tests (`tsconfig.test.json`).
 - Copy and comments name no Jira source and no IP allowlist.

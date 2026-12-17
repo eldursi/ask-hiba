@@ -4,7 +4,7 @@ import { bundleDir } from '../aws/allowlist.js';
 import { readConfluenceCredentials } from '../aws/secrets.js';
 import { ConfluenceScopeAdapter } from '../core/confluence-scope-adapter.js';
 import type { ImportEvent, LambdaCall } from '../core/scope-worker.js';
-import { confluenceConfig } from './config.js';
+import { confluenceConfig } from './importer-config.js';
 import { ConfluenceHttpSource } from '../sources/confluence-client.js';
 import { runImport, type BuildWiring } from './run-import.js';
 

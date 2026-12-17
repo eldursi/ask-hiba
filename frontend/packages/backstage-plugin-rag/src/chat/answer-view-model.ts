@@ -399,9 +399,9 @@ export function feedbackCategoryLabel(category: FeedbackCategory): string {
  * artefact ("signal is aborted without reason") that explains nothing.
  *
  * Everything else is passed through untouched. That is safe only because `/query` sanitises its
- * own error strings: `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` holds caller-facing
+ * own error strings: `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` holds caller-facing
  * copy and keeps internal detail (internal reason, raw AWS SDK message) in the audit record. The
- * invariant lives at the serving boundary and is pinned by `handler.test.ts` ("does not leak
+ * invariant lives at the serving boundary and is pinned by `query-handler.test.ts` ("does not leak
  * internal detail to the caller").
  */
 export function ragErrorMessage(error: RagError): string {

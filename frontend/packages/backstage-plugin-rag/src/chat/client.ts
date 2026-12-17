@@ -6,7 +6,7 @@ import {
   RAG_TIMEOUT_ABORT_REASON,
   type RagClientErrorKind,
 } from './errors.js';
-import { BUSY_TITLE } from './answer-view.js';
+import { BUSY_TITLE } from './answer-view-model.js';
 import { RAG_BACKEND_ERROR_KINDS } from './types.js';
 import type {
   RagAnswer,

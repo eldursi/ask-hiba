@@ -2,9 +2,9 @@
 // Constructing the AWS clients makes no network call.
 import { describe, it, expect } from 'vitest';
 import { createProductionApp } from './compose.js';
-import { createFakeRouter, type FakeAppOptions } from '../tests/support/fake-router.js';
+import { createFakeAnswerPath, type FakeAppOptions } from '../tests/support/fake-answer-path.js';
 import { TEST_DEADLINE_MS } from '../tests/support/query-test-values.js';
-import { handleQuery } from './modules/serving/handler.js';
+import { handleQuery } from './modules/serving/query-handler.js';
 import { FakeAuditLog } from './implementations/fake/fake-audit-log.js';
 import { ConverseGeneration, type ConverseGenerationConfig } from './implementations/bedrock/converse-generation.js';
 
@@ -34,8 +34,8 @@ describe('wiring file', () => {
     { options: { grounded: false }, status: 200, body: { refused: true, contextUsagePercent: 0 } },
     { options: { dailyCap: 0 }, status: 429, body: { kind: 'cost/over-cap' } },
     { options: { freshnessState: 'stale' }, status: 200, body: { index: { stale: true } } },
-  ])('builds and runs the fake router with $options, zero AWS', async ({ options, status, body }) => {
-    const res = await handleQuery(createFakeRouter(options), new FakeAuditLog(), { text: 'How long are logs retained?' }, { deadlineMs: TEST_DEADLINE_MS });
+  ])('builds and runs the fake answer path with $options, zero AWS', async ({ options, status, body }) => {
+    const res = await handleQuery(createFakeAnswerPath(options), new FakeAuditLog(), { text: 'How long are logs retained?' }, { deadlineMs: TEST_DEADLINE_MS });
     expect(res.status).toBe(status);
     expect(res.body).toMatchObject(body);
   });
@@ -47,7 +47,7 @@ describe('wiring file', () => {
 
   it('builds the production app graph from full env (no network)', () => {
     const app = createProductionApp(FULL_ENV);
-    expect(app.router).toBeDefined();
+    expect(app.answerPath).toBeDefined();
     expect(app.auditLog).toBeDefined();
   });
 
@@ -60,12 +60,12 @@ describe('wiring file', () => {
   ])('builds with no freshness source (%s)', (_label, value) => {
     const { FRESHNESS_REQUIRED_SOURCES: _omit, ...rest } = FULL_ENV;
     const env = value === undefined ? rest : { ...rest, FRESHNESS_REQUIRED_SOURCES: value };
-    expect(createProductionApp(env).router).toBeDefined();
+    expect(createProductionApp(env).answerPath).toBeDefined();
   });
 
   it('still builds when sources are configured', () => {
     const app = createProductionApp({ ...FULL_ENV, FRESHNESS_REQUIRED_SOURCES: 'gitlab' });
-    expect(app.router).toBeDefined();
+    expect(app.answerPath).toBeDefined();
   });
 
   // Synth allows 64 to 4096 (contracts/query-settings.ts); cold start enforces the same range.
@@ -107,12 +107,12 @@ describe('the cold-start settings read', () => {
 describe('non-answer check model selection', () => {
   const JUDGE = 'arn:aws:bedrock:eu-west-1:000000000000:inference-profile/eu.judge';
   const judgeOf = (env: NodeJS.ProcessEnv): { config: { modelArn: string } } | undefined =>
-    (createProductionApp(env).router as unknown as { deps: { answerPolicy: { nonAnswerCheck?: { config: { modelArn: string } } } } })
+    (createProductionApp(env).answerPath as unknown as { deps: { answerPolicy: { nonAnswerCheck?: { config: { modelArn: string } } } } })
       .deps.answerPolicy.nonAnswerCheck;
 
   // The 1 window setting reaches both the Conversation module and the store's retry.
   it.each(['2', '6'])('passes CONVERSATION_WINDOW_TURNS=%s to the Conversation and its store', (value) => {
-    const conversation = (createProductionApp({ ...FULL_ENV, CONVERSATION_WINDOW_TURNS: value }).router as unknown as
+    const conversation = (createProductionApp({ ...FULL_ENV, CONVERSATION_WINDOW_TURNS: value }).answerPath as unknown as
       { deps: { conversation: { windowTurns: number; store: { config: { windowTurns: number } } } } }).deps.conversation;
     expect(conversation.windowTurns).toBe(Number(value));
     expect(conversation.store.config.windowTurns).toBe(Number(value));
@@ -159,7 +159,7 @@ describe('API protection mode', () => {
 // 1 generation implementation: Converse, with or without a reranker.
 describe('the generation implementation', () => {
   const generationOf = (env: NodeJS.ProcessEnv): unknown =>
-    (createProductionApp(env).router as unknown as { deps: { generation: unknown } }).deps.generation;
+    (createProductionApp(env).answerPath as unknown as { deps: { generation: unknown } }).deps.generation;
 
   it('wires the Converse implementation, with or without a reranker', () => {
     expect(generationOf(FULL_ENV)).toBeInstanceOf(ConverseGeneration);
@@ -171,7 +171,7 @@ describe('the generation implementation', () => {
 // model. The input-output guardrail is applied on this path too.
 describe('retrieval wiring', () => {
   const configOf = (env: NodeJS.ProcessEnv): ConverseGenerationConfig =>
-    (createProductionApp(env).router as unknown as { deps: { generation: { config: ConverseGenerationConfig } } }).deps.generation.config;
+    (createProductionApp(env).answerPath as unknown as { deps: { generation: { config: ConverseGenerationConfig } } }).deps.generation.config;
 
   it('passes the input-output guardrail to ConverseGeneration', () => {
     expect(configOf(FULL_ENV).inputOutputGuardrail).toEqual({ guardrailId: 'gr-io', guardrailVersion: '1' });

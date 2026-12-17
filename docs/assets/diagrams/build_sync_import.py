@@ -1,6 +1,6 @@
 """Builds sync-import.svg: the import phase of the sync on AWS (ImportSource, the importers, the corpus).
 
-Labels follow infra/constructs/import-source-construct.ts, import-batch-steps.ts, source-import-construct.ts,
+Labels follow infra/constructs/import-machine.ts, import-batch-steps.ts, importer-lambda.ts,
 sync-timing.ts and ingestion/core/scope-run.ts (runScope) and ingestion/handlers/run-import.ts (runImport). Run: python3 docs/assets/diagrams/build_sync_import.py
 (PNG: see poster.py).
 """

@@ -14,10 +14,8 @@ import { serializeMetadata } from './metadata.js';
 import { BATCH_SIZE, HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, SOURCE_PREFIXES, type SyncSource } from '../../contracts/runtime-constants.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
-import {
-  RECOVERED_LOG_TERM, runScope,
-  type CorpusPort, type RunScopeDeps, type ScopeRunResult,
-} from './scope-run.js';
+import { runScope, type CorpusPort, type RunScopeDeps } from './scope-run.js';
+import { RECOVERED_LOG_TERM, type ScopeRunResult } from './scope-file.js';
 import { LockLost } from './source-record.js';
 import {
   emptyState, parseState, serializeState, stateKey,
@@ -28,7 +26,7 @@ import { FakeS3, md5Etag } from '../tests/support/fake-s3.js';
 const SCOPE = 'g/p';
 const RUN_A = 'import#2026-12-03T03:00:00Z-aaaa';
 const START = new Date('2026-12-03T03:00:00Z');
-const LATER = new Date('2026-12-03T04:00:00Z'); // past every lease of a call that started at START
+const LATER = new Date('2026-12-03T04:00:00Z'); // past every owner mark of a call that started at START
 const CURSOR: Cursor = { branch: 'main', sha: 'a'.repeat(40) };
 const TARGET: Cursor = { branch: 'main', sha: 'b'.repeat(40) };
 const SENTINEL = 'SENTINEL-7f3a-document-text';
@@ -159,7 +157,7 @@ describe('write order inside 1 document and the gate', () => {
     expect(written[1]!.inFlight).toEqual(['a.md']); // the keys are in flight before the first corpus write
     expect(corpusPuts(s3).map((p) => [p.IfNoneMatch, p.IfMatch])).toEqual([['*', undefined], ['*', undefined]]);
     expect(stored(s3)).toMatchObject({
-      cursor: TARGET, lease: null, inFlight: [], listing: null,
+      cursor: TARGET, ownerMark: null, inFlight: [], listing: null,
       docs: { 'a.md': { v: 'blob-a', body: { etag: md5Etag(encode('# A')) }, meta: { etag: md5Etag(encode(meta('A'))) } } },
     });
   });
@@ -257,7 +255,7 @@ describe('conditional corpus writes and the adopt rule', () => {
     await expect(go(c)).rejects.toMatchObject({ name: 'CorpusWriteRefused' });
     expect(corpusPuts(s3).map((p) => p.Key)).toEqual([bodyKey('a.md')]);
     expect(text(s3, bodyKey('a.md'))).toBe('# someone else');
-    expect(stored(s3)).toMatchObject({ inFlight: ['a.md', 'b.md'], lease: { invocation: 'call-1' } });
+    expect(stored(s3)).toMatchObject({ inFlight: ['a.md', 'b.md'], ownerMark: { invocation: 'call-1' } });
   });
 
   it('a refused If-Match whose object already holds the new bytes is adopted (no write)', async () => {
@@ -405,7 +403,7 @@ describe('the read result carries the version identity', () => {
     expect(stored(s3)).toMatchObject({
       failures: { 'x.md': { v: `commit:${'b'.repeat(40)}`, count: 1, run: RUN_A } },
       heldBack: { 'y.md': { v: 'blob-y', reason: 'not-utf8', run: RUN_A } },
-      cursor: CURSOR, listing: null, lease: null,
+      cursor: CURSOR, listing: null, ownerMark: null,
     });
   });
 });
@@ -419,7 +417,7 @@ describe('unread documents and the cursor', () => {
     const adapter = new FakeAdapter(() => delta([ref('x.md'), ref('a.md'), ref('b.md')]), (r) => { reads += 1; return answer(r); });
     const first = call(s3, adapter, { shouldStop: () => reads >= 2 });
     expect(await go(first)).toEqual({ status: 'more' });
-    expect(stored(s3)).toMatchObject({ failures: { 'x.md': { count: 1 } }, listing: { stage: 'fetching', pending: [ref('b.md')] }, lease: null });
+    expect(stored(s3)).toMatchObject({ failures: { 'x.md': { count: 1 } }, listing: { stage: 'fetching', pending: [ref('b.md')] }, ownerMark: null });
 
     const second = call(s3, new FakeAdapter(() => { throw new Error('no listing on resume'); }, answer), { invocation: 'call-2' });
     expect(await go(second)).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
@@ -484,7 +482,7 @@ describe('the source lock before each batch', () => {
   it('assertOwner throwing LockLost stops the call before the in-flight write of the batch: no corpus write', async () => {
     const s3 = new FakeS3();
     const written = recordStates(s3);
-    // 1: the start of the call; 2: the lease write; 3: the in-flight write of the first batch.
+    // 1: the start of the call; 2: the owner mark write; 3: the in-flight write of the first batch.
     const c = call(s3, new FakeAdapter(() => delta([ref('a.md')]), () => ok('# A', meta('A'), 'blob-a')), {
       assertOwner: (n) => { if (n === 3) throw new LockLost('lock#gitlab changed hands'); },
     });
@@ -501,7 +499,7 @@ describe('the source lock before each batch', () => {
       assertOwner: (n) => { checks = n; if (n === 5) throw new LockLost('lock#gitlab changed hands'); },
     });
     await expect(go(c)).rejects.toBeInstanceOf(LockLost);
-    expect(checks).toBe(5); // start, lease, batch 1 in flight, batch 1 result, batch 2 in flight
+    expect(checks).toBe(5); // start, owner mark, batch 1 in flight, batch 1 result, batch 2 in flight
     expect(corpusPuts(s3)).toHaveLength(BATCH_SIZE * 2);
     expect(stored(s3).inFlight).toEqual([]);
   });
@@ -515,7 +513,7 @@ describe('time and waits', () => {
     const answer = (r: Ref): ReadResult => { reads += 1; return ok(`# ${r.key}`, meta(r.key), `blob-${r.key}`); };
     const first = call(s3, new FakeAdapter(() => delta([ref('a.md'), ref('b.md'), ref('c.md')]), answer), { shouldStop: () => reads >= 2 });
     expect(await go(first)).toEqual({ status: 'more' });
-    expect(stored(s3)).toMatchObject({ cursor: CURSOR, lease: null, inFlight: [], listing: { stage: 'fetching', kind: 'delta', target: TARGET, pending: [ref('c.md')] } });
+    expect(stored(s3)).toMatchObject({ cursor: CURSOR, ownerMark: null, inFlight: [], listing: { stage: 'fetching', kind: 'delta', target: TARGET, pending: [ref('c.md')] } });
     const second = call(s3, new FakeAdapter(() => { throw new Error('no listing on resume'); }, answer), { invocation: 'call-2' });
     expect(await go(second)).toEqual({ status: 'complete', partial: false });
     expect(second.adapter.reads).toEqual(['c.md']);
@@ -524,13 +522,13 @@ describe('time and waits', () => {
     expect(stored(s3)).toMatchObject({ cursor: TARGET, listing: null });
   });
 
-  it('a stop before the first read writes the planned listing once, with the lease cleared', async () => {
+  it('a stop before the first read writes the planned listing once, with the owner mark cleared', async () => {
     const s3 = new FakeS3();
     const record = await storeDoc(s3, 'gone.md', 'blob-g', '# gone', meta('G'));
     seed(s3, base({ docs: { 'gone.md': record } }));
     const c = call(s3, new FakeAdapter(() => delta([ref('a.md')], ['gone.md']), () => { throw new Error('no read'); }), { shouldStop: () => true });
     expect(await go(c)).toEqual({ status: 'more' });
-    expect(stored(s3)).toMatchObject({ docs: {}, lease: null, listing: { stage: 'fetching', pending: [ref('a.md')] } });
+    expect(stored(s3)).toMatchObject({ docs: {}, ownerMark: null, listing: { stage: 'fetching', pending: [ref('a.md')] } });
   });
 
   it('WaitRequired(120) in the middle of a batch returns retry 120 and keeps what was fetched', async () => {
@@ -540,14 +538,14 @@ describe('time and waits', () => {
       return ok(`# ${r.key}`, meta(r.key), `blob-${r.key}`);
     }));
     expect(await go(c)).toEqual({ status: 'retry', retryAfterSeconds: 120 });
-    expect(stored(s3)).toMatchObject({ lease: null, docs: { 'a.md': { v: 'blob-a.md' } }, listing: { pending: [ref('b.md'), ref('c.md')] } });
+    expect(stored(s3)).toMatchObject({ ownerMark: null, docs: { 'a.md': { v: 'blob-a.md' } }, listing: { pending: [ref('b.md'), ref('c.md')] } });
   });
 
-  it('any other read error ends the call as an error and leaves the lease and the in-flight keys', async () => {
+  it('any other read error ends the call as an error and leaves the owner mark and the in-flight keys', async () => {
     const s3 = new FakeS3();
     const c = call(s3, new FakeAdapter(() => delta([ref('a.md')]), () => { throw new Error('adapter bug'); }));
     await expect(go(c)).rejects.toThrow('adapter bug');
-    expect(stored(s3).lease).toMatchObject({ invocation: 'call-1' });
+    expect(stored(s3).ownerMark).toMatchObject({ invocation: 'call-1' });
   });
 
   it('removals stop between batches when the time is up; the next call lists again and removes the rest', async () => {
@@ -560,7 +558,7 @@ describe('time and waits', () => {
     const first = call(s3, adapter(), { shouldStop: () => true }); // the first batch always runs
     expect(await go(first)).toEqual({ status: 'more' });
     expect(Object.keys(stored(s3).docs)).toHaveLength(2);
-    expect(stored(s3)).toMatchObject({ cursor: CURSOR, lease: null });
+    expect(stored(s3)).toMatchObject({ cursor: CURSOR, ownerMark: null });
     expect(await go(call(s3, adapter(), { invocation: 'call-2' }))).toEqual({ status: 'complete', partial: false });
     expect(stored(s3)).toMatchObject({ docs: {}, cursor: TARGET });
     expect([...s3.objects.keys()].filter((k) => !k.startsWith('ingestion-state/'))).toEqual([]);

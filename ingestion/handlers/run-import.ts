@@ -7,11 +7,11 @@ import { CorpusStore } from '../aws/corpus-store.js';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
 import type { SecretsSender } from '../aws/secrets.js';
 import { StateStore } from '../aws/state-store.js';
-import { required, requiredInt, type Env } from '../core/config.js';
+import { required, requiredInt, type Env } from '../core/env.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { RetryPolicy } from '../core/retry.js';
 import type { ScopeAdapter } from '../core/scope-adapter.js';
-import type { ScopeRunResult } from '../core/scope-run.js';
+import type { ScopeRunResult } from '../core/scope-file.js';
 import { scopeCall, type ImportEvent, type LambdaCall } from '../core/scope-worker.js';
 import { TIME_MARGIN_MS, type SyncSource } from '../../contracts/runtime-constants.js';
 

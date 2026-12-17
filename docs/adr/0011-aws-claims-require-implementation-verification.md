@@ -33,6 +33,6 @@ We revisit this decision if AWS documentation proves reliable for new features, 
 | What | Where |
 | --- | --- |
 | Evidence rule and the `[VERIFY]` mark | AGENTS.md rule 10 |
-| Example: contextual grounding needs the query, the source and the answer | ADR-0008 |
+| Example: contextual grounding needs the query, the source and the answer | [ADR-0008](0008-grounding-check-and-refusal.md) |
 | Example: the data source call needs a connector type | `CreateDataSource` |
-| Engine | ADR-0017 |
+| Engine | [ADR-0016](0016-two-stacks-on-s3-vectors.md) |

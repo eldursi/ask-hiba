@@ -23,9 +23,9 @@ page explains both modes, and the deployer guide describes the setup.
 |---|---|
 | Setting that picks the mode | context `apiProtection`, modes `none` (default) and `secret-header` |
 | Production settings file | `deployment/production.json` |
-| Decision to accept the risk | [ADR-0019](../adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md) |
+| Decision to accept the risk | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
 | Why employee-readable content only | [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
-| The shared secret header mode | [ADR-0020](../adr/0020-api-protection-modes-none-and-secret-header.md) |
+| The shared secret header mode | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
 | Both modes explained | [architecture.md, API protection modes](architecture.md#api-protection-modes) |
 | Setup | [deployer guide](../deployer-guide.md) |
 
@@ -61,9 +61,9 @@ flowchart TD
 | Part | Step | Its job | Main code |
 |---|---|---|---|
 | Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces. 1 scope run writes them to the Corpus bucket, with metadata files, and keeps 1 state file per project or space. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
-| Ingestion | Indexing | IndexSource starts 1 Knowledge Base ingestion job per index request. | `infra/constructs/index-source-construct.ts` |
-| Answering | Answer path | Gives 1 outcome per question: an answer or a Refusal. | `src/modules/router/router.ts` |
-| Answering | API and chat UI | The `/query` API writes the audit record and the response. The chat widget in Backstage draws the answer. | `src/modules/serving/handler.ts`, `frontend/` |
+| Ingestion | Indexing | IndexSource starts 1 Knowledge Base ingestion job per index request. | `infra/constructs/index-machine.ts` |
+| Answering | Answer path | Gives 1 outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
+| Answering | API and chat UI | The `/query` API writes the audit record and the response. The chat widget in Backstage draws the answer. | `src/modules/serving/query-handler.ts`, `frontend/` |
 | Both | Controls | Alarms, budgets, Spend stop, Evaluation, audit, source configuration. | `infra/constructs/` |
 
 ## The 3 paths
@@ -224,7 +224,7 @@ The CDK app builds every stack, and every stack deploys to eu-west-1.
 |---|---|---|
 | `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least 1 source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas (acceptance, which ImportSource also uses, and finalisation) | `infra/ingestion-stack.ts` |
 | `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
-| `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/web-stack.ts` |
+| `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/docs-stack.ts` |
 
 The answering stack depends on the ingestion stack in 1 direction only. There is no chat UI stack. The chat
 runs only inside Backstage. [AWS services used](services.md) lists every resource with its console name.
@@ -236,18 +236,18 @@ The CDK entry point is `infra/app.ts` `buildApp`.
 | Concern | Current design | Why |
 |---|---|---|
 | CDK shape | 2 stacks (ADR-0016). | Ingestion and Answering fail and deploy apart. |
-| Chunking, embedding, Index | Bedrock Knowledge Base on S3 Vectors (ADR-0017), `SEMANTIC` chunking (ADR-0021). The embedding model is context `embeddingModelArn`, which is required and has no code default; changing it replaces the Knowledge Base. | No vector cluster to operate; OpenSearch is excluded on cost. |
+| Chunking, embedding, Index | Bedrock Knowledge Base on S3 Vectors (ADR-0016), `SEMANTIC` chunking (ADR-0021). The embedding model is context `embeddingModelArn`, which is required and has no code default; changing it replaces the Knowledge Base. | No vector cluster to operate; OpenSearch is excluded on cost. |
 | Hybrid search and reranking | Hybrid search on S3 Vectors through `QueryVectors`. Rerank is optional, in eu-central-1. | A Knowledge Base on S3 Vectors has no hybrid search type, so the Lambda calls the index itself. eu-west-1 has no Bedrock reranker. |
 | Answer generation | Behind `AnswerGeneration`. `ConverseGeneration` is the 1 production implementation. | A boundary interface, not a real choice of 2 (ADR-0012, D-203). |
 | Sources | Custom import to S3 through 1 TypeScript scope run, 1 adapter per source. Confluence as rendered page HTML. No Jira, no attachments. | Bedrock Knowledge Base has no GitLab connector; the Corpus bucket can be re-indexed. |
 | Sync | 1 import per source, then 1 index request on SQS, then 1 index run (ADR-0022, D-265). | A source failure does not stop the other source. |
 | Exact identifiers | No exact lookup. Hybrid search finds identifiers in the page text (ADR-0024). | The exact index added only optional links and much consistency work. |
 | Operational storage | 3 DynamoDB tables: SystemStateTable, `ConversationTable`, `FeedbackTable` (ADR-0024). | The operational records use independent keys; the 2 data tables keep their own lifetimes. |
-| Cost | Org-wide daily cap, Spend stop, Budget watcher on the monthly budget (ADR-0005, ADR-0007). | No per-team cost logic (AGENTS.md rule 6). |
-| Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0018). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive; [AWS services used](services.md#16-aws-budgets) explains how to activate the tag and how long it takes. |
+| Cost | Org-wide daily cap, Spend stop, Budget watcher on the monthly budget (ADR-0007). | No per-team cost logic (AGENTS.md rule 6). |
+| Cost scope | Both budgets filter on `user:project$rag-system` (`COST_TAG_FILTER`, `infra/config.ts`), and `buildApp()` tags every resource (ADR-0007). | Without the filter, another project in the account could set this system's Spend stop. Trade-off: the filter matches spend only after the `project` cost-allocation tag is active in the Billing console. Until then the budget never fires, with no warning. Activation is not retroactive; [AWS services used](services.md#16-aws-budgets) explains how to activate the tag and how long it takes. |
 | Grounding | 1 `AnswerPolicy` on every answer. The in-call guardrail does no grounding. | 1 grounding check (AGENTS.md rule 5). |
 | Index age | A stale, never-synced or unreadable index still answers and says so (ADR-0027). | 1 failing component does not stop every answer. |
-| Access control | API mode `none` by default; no document-level ACL (ADR-0010, ADR-0019). | Corpus is employee-readable only. |
+| Access control | API mode `none` by default; no document-level ACL (ADR-0010, ADR-0020). | Corpus is employee-readable only. |
 | Knowledge Base resources | Every Bedrock Knowledge Base is a native CloudFormation resource. | No custom resource for a Knowledge Base (AGENTS.md rule 12). |
 
 ### AWS facts the design relies on
@@ -304,7 +304,6 @@ content to check. Model calls are metered by token; the budget still needs a rea
 | Run or change the Evaluation | `eval/AGENTS.md` |
 | Change tests or architecture rules | `tests/AGENTS.md`, `tests/architecture/`; unit tests sit next to their code as `<file>.test.ts` |
 | Call the API by hand | `bruno/README.md` (in the repository, not on this site) |
-| Ask HIBA from an AI coding tool (dev only) | [Use HIBA from an AI coding tool](../connect-ai-coding-tool.md) |
 | Pick the next ticket | The owner gives it; [Risks and open items](#risks-and-open-items) lists what is still open |
 | Find any document | The "All documentation" table on the [docs home](../index.md) |
 

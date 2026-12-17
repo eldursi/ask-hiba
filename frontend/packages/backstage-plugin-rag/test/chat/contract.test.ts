@@ -15,7 +15,7 @@ import {
   RAG_BACKEND_ERROR_KINDS,
   RAG_INDEX_FIELDS,
 } from '../../src/chat/types.js';
-import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/answer-view.js';
+import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
 
 const contract = JSON.parse(
   // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.

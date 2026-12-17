@@ -18,7 +18,7 @@ export type GenerationError =
   | { kind: 'generation/invalid-input'; message: string }
   | { kind: 'generation/permanent'; message: string };
 
-// The deadline on the whole answer path, set by the Router, whichever step was running.
+// The deadline on the whole answer path, set by the AnswerPath, whichever step was running.
 export type AnsweringError = { kind: 'answering/timeout'; message: string };
 
 
@@ -54,7 +54,7 @@ type ServingError = { kind: 'serving/unexpected'; message: string };
 export const errorMessage = (e: unknown): string => (e as { message?: string } | null)?.message ?? String(e);
 export const errorName = (e: unknown): string => (e as { name?: string } | null)?.name ?? '';
 
-// The union the Router surfaces to the serving layer. NonAnswerCheckError is not in it: the
+// The union the AnswerPath surfaces to the serving layer. NonAnswerCheckError is not in it: the
 // Answer policy consumes it and lets the request continue unchecked.
 export type AppError =
   | RetrievalError

@@ -1,8 +1,8 @@
 // Draws one answer from `toAnswerView`.
-// Must not decide wording; that is `answer-view.ts`.
+// Must not decide wording; that is `answer-view-model.ts`.
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
-import { CITATIONS_LABEL, COPY_BUTTON, citationLinker, isMarkerTitle, toAnswerView, type IndexView } from './answer-view.js';
+import { CITATIONS_LABEL, COPY_BUTTON, citationLinker, isMarkerTitle, toAnswerView, type IndexView } from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import type { RagAnswer } from './types.js';
 import { CitationCard } from './CitationCard.js';
@@ -111,7 +111,7 @@ function CopyButton({ text }: { text: string }): React.JSX.Element | null {
 }
 
 /**
- * Draws a single `/query` answer from the `answer-view.ts` view-model. A refused answer gets a
+ * Draws a single `/query` answer from the `answer-view-model.ts` view-model. A refused answer gets a
  * visually and structurally distinct block - never the normal answer with citations.
  * What to show is decided in `toAnswerView`, not here.
  */

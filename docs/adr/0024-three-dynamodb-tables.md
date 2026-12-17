@@ -13,15 +13,15 @@ DynamoDB is the AWS key-value database. Our system keeps 3 kinds of data in it, 
 - Conversations: the latest turns of each chat session, which expire after 24 hours of inactivity.
 - Feedback: user feedback, which a stream turns into notifications and which expires after 30 days.
 
-A fourth table would let us find a document by its identifier and show deterministic related links. Those features contribute only optional links, and the MVP has no demonstrated need for them. Their row ownership, checkpoint fields and repair operations also create document consistency work that the product does not need. Hybrid retrieval already supplies the evidence for generation, grounding and citations.
+Hybrid retrieval already supplies the evidence for generation, grounding and citations, so finding a document does not need a table of its own.
 
 ## Decision
 
 The application uses 3 tables.
 
-SystemStateTable holds the operational records. Its CDK construct id is `FreshnessTable`. It has only a `pk` key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production. Only counters receive TTL values. Ownership expiry is separate from physical deletion.
+SystemStateTable holds the operational records. It has a single key, on-demand billing and a time-to-live (TTL) attribute. Point-in-time recovery (PITR) is on in production. Only counters receive TTL values. Ownership expiry is separate from physical deletion.
 
-ConversationTable keeps the latest turns of a session. The session expires logically after 24 hours of inactivity. When `ttl` is expired, missing or invalid, a read returns no history, the Conversation module starts a new session and the next save uses the new session ID. Physical TTL deletion can occur later, and requests admitted before expiry can finish normally.
+ConversationTable keeps the latest turns of a session. The session expires logically after 24 hours of inactivity. When the expiry attribute is expired, missing or invalid, a read returns no history, the Conversation module starts a new session and the next save uses the new session ID. Physical TTL deletion can occur later, and requests admitted before expiry can finish normally.
 
 FeedbackTable keeps its stream, its notifications and a 30-day TTL. The writer receives only `PutItem` and stores no source IP. The feedback email has no daily cap.
 
@@ -31,7 +31,7 @@ Ownership, freshness and question limits are separate application components. IA
 
 The system has no exact lookup and no deterministic related links. Aliases that exist only in stripped front matter are not searchable. Identifier metadata stays available for Evaluation drafting.
 
-We considered a fourth table for exact lookup. We did not choose it because it serves only optional links and adds consistency and repair work.
+We considered a fourth table that finds a document by its identifier and shows deterministic related links. We did not choose it because those features contribute only optional links, the MVP has no demonstrated need for them, and the table's row ownership, checkpoint fields and repair operations create document consistency work that the product does not need.
 
 ## Consequences
 

@@ -1,4 +1,4 @@
-// Static-hosting stack: RagDocsStack publishes the built docs site (zensical). A thin wrapper over
+// The docs stack: RagDocsStack publishes the built docs site (zensical). A thin wrapper over
 // StaticSiteConstruct (private S3 + CloudFront/OAC). It is added only by `--context docsStack=true`
 //; a flag with no `site/` build fails synth, and a build folder alone changes nothing.
 // Region eu-west-1 (AGENTS.md rule 1) - CloudFront itself is global-edge, the stack resources are regional.
@@ -13,13 +13,13 @@ import { assertEuWest1 } from './region.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DOCS_SITE_PATH = join(HERE, '..', 'site'); // zensical build output (`zensical build`)
 
-interface StaticStackProps extends StackProps {
+interface DocsStackProps extends StackProps {
   readonly sourcePath: string;
   readonly isProd: boolean;
 }
 
-class StaticSiteStack extends Stack {
-  constructor(scope: Construct, id: string, props: StaticStackProps) {
+class DocsStack extends Stack {
+  constructor(scope: Construct, id: string, props: DocsStackProps) {
     super(scope, id, props);
     assertEuWest1(this);
     new StaticSiteConstruct(this, 'Site', {
@@ -30,8 +30,8 @@ class StaticSiteStack extends Stack {
 }
 
 // Publish the documentation site (multi-page HTML). Build it first: `zensical build`.
-export function buildDocsStack(app: App, isProd: boolean): StaticSiteStack {
-  return new StaticSiteStack(app, 'RagDocsStack', {
+export function buildDocsStack(app: App, isProd: boolean): DocsStack {
+  return new DocsStack(app, 'RagDocsStack', {
     env: ENV,
     terminationProtection: isProd,
     sourcePath: DOCS_SITE_PATH,

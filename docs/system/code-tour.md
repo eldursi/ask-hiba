@@ -18,7 +18,7 @@ A question passes through 10 layers. The steps below say what the layer does, wh
 
 The chat widget in Backstage sends the text of the question. A follow-up also sends the session id of the last answer in a header. When the reply arrives, the view-model turns it into what the screen shows, including the index age.
 
-**Code:** `frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts` `toAnswerView`
+**Code:** `frontend/packages/backstage-plugin-rag/src/chat/client.ts` `RagClient.query`; `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` `addTurn`; `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` `toAnswerView`
 
 **Names:** the body is `{text}`; the header is `x-rag-session-id`, which carries the `sessionId` of the last answer.
 
@@ -40,7 +40,7 @@ The API is a public REST API. By default it checks nothing, an owner-accepted ch
 
 **Code:** `infra/api-protection.ts` `MODES`; `infra/constructs/query-api-construct.ts` `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`
 
-**Names:** the default mode is `none` (ADR-0019); the other mode is `secret-header` (ADR-0020).
+**Names:** the default mode is `none`; the other mode is `secret-header` (ADR-0020).
 
 **If it stops:** 3 requests per second, burst 10: 429.
 
@@ -48,7 +48,7 @@ The API is a public REST API. By default it checks nothing, an owner-accepted ch
 
 It checks the shared secret first when the mode is `secret-header`, then the browser origin, the content type and the body. A rejected request is audited on a best-effort basis.
 
-**Code:** `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeApiGatewayHandler`; `src/modules/serving/handler.ts` `MAX_QUERY_CHARS` (4,000)
+**Code:** `src/implementations/serving/entry.ts` `handler`; `src/implementations/serving/lambda-handler.ts` `makeQueryHandler`; `src/modules/serving/query-handler.ts` `MAX_QUERY_CHARS` (4,000)
 
 **If it stops:** Wrong secret or origin: 403. Wrong content type: 415. Bad body: 400.
 
@@ -56,7 +56,7 @@ It checks the shared secret first when the mode is `secret-header`, then the bro
 
 Serving runs the pipeline under a deadline, then builds 2 views of the 1 outcome: the HTTP response and the audit record. In mode `secret-header` it also opens the session id of the caller, which is signed, and signs the returned id for the same user.
 
-**Code:** `src/modules/serving/handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession`
+**Code:** `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession`
 
 **If it stops:** `ERROR_PRESENTATION` maps each typed error into 429, 504 or 502.
 
@@ -64,7 +64,7 @@ Serving runs the pipeline under a deadline, then builds 2 views of the 1 outcome
 
 All questions take the same single answer path. It runs a freshness check, then the cost guard, then generation, and last the answer policy.
 
-**Code:** `src/modules/router/router.ts` `Router.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex`
+**Code:** `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex`
 
 **Index state:** A stale index still answers and warns. A failed status read answers with an unknown index age and records the raw failure in the audit record.
 
@@ -80,7 +80,7 @@ The cost guard makes 1 strongly consistent read to check the Spend stop, and the
 
 ### 8. Generation
 
-Generation finds the sources and writes the text, and it returns a Draft. The Router gives it the answered turns of the Conversation, and a follow-up is first rewritten into a standalone question. Then the hybrid retriever embeds the question and queries S3 Vectors with vector and keyword search, which returns the top 12 passages (`numberOfResults`). With a reranker (`rerankerModelArn`), it returns 100 candidates (`rerankCandidates`), Rerank keeps 20 (`passagesToModel`) and those go to the model. After that, `Converse` runs with the input-output guardrail inside the call. The Router saves the turn after the Answer policy.
+Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered turns of the Conversation, and a follow-up is first rewritten into a standalone question. Then the hybrid retriever embeds the question and queries S3 Vectors with vector and keyword search, which returns the top 12 passages (`numberOfResults`). With a reranker (`rerankerModelArn`), it returns 100 candidates (`rerankCandidates`), Rerank keeps 20 (`passagesToModel`) and those go to the model. After that, `Converse` runs with the input-output guardrail inside the call. The answer path saves the turn after the Answer policy.
 
 **Code:** `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved turn)
 
@@ -102,7 +102,7 @@ The answer policy resolves the citations, runs the 1 grounding check, and then r
 
 The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds 2 flags for a restarted session and for an owner mismatch. It can also add a flag for a hybrid fallback, a flag for a failed session save and the raw failure of an index age read. An answered question must have its audit record, and without the record the answer is withheld.
 
-**Code:** `src/modules/serving/handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery`
+**Code:** `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery`
 
 **Names:** the fields are `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback` and `sessionSaveFailed`.
 
@@ -157,7 +157,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 3. **Ingestion job.** An ingestion job is the step where the Knowledge Base reads the Corpus bucket and updates the index; steps 4 and 5 happen inside it. After an import, the IndexSource machine starts 1 job for the source and polls it until it ends.
 
-   **Names:** `StartIngestionJob` in `infra/constructs/index-source-construct.ts`.
+   **Names:** `StartIngestionJob` in `infra/constructs/index-machine.ts`.
 
 4. **Chunking.** The Knowledge Base cuts the body into chunks, which are the pieces of 1 document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with chunks of at most 512 tokens, a buffer of 1 sentence on each side to find the breakpoints, and a breakpoint at the 95th percentile. The repository has no chunking code.
 
@@ -173,17 +173,17 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### The question half: from the question to the answer
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The Router runs the same steps for it as for every question, in this order.
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs the same steps for it as for every question, in this order.
 
-1. **Freshness check.** The Router reads the last complete sync of each source. A stale index still answers, and the response reports the index age. A failed status read answers with an unknown index age and records the raw failure in the audit record.
+1. **Freshness check.** The answer path reads the last complete sync of each source. A stale index still answers, and the response reports the index age. A failed status read answers with an unknown index age and records the raw failure in the audit record.
 
-   **Names:** `Router.run` in `src/modules/router/router.ts`; `DynamoFreshnessCheck.readIndex` in `src/implementations/dynamo/dynamo-freshness-check.ts`.
+   **Names:** `AnswerPath.run` in `src/modules/answer-path/answer-path.ts`; `DynamoFreshnessCheck.readIndex` in `src/implementations/dynamo/dynamo-freshness-check.ts`.
 
 2. **Cost guard.** The cost guard checks the Spend stop and counts the question against the daily question cap, before any model call. The question counts also when it ends in a Refusal.
 
    **Names:** `DynamoCostGuard.authorizeAnswer` in `src/implementations/dynamo/dynamo-cost-guard.ts`; context `dailyCap`, default `DEFAULT_DAILY_CAP` (40) in `contracts/query-settings.ts`.
 
-3. **Retrieval.** The Router opens the Conversation, and then generation retrieves the passages, which are the chunks a search returns for 1 question. Hybrid search embeds the question with the same embedding model and sends 1 query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count. Without a reranker it returns the top 12 passages by default. With a reranker, which is a model that orders passages by relevance to the question, it returns 100 candidates by default and the reranker keeps 20. By default, a filter drops passages of deprecated pages.
+3. **Retrieval.** The answer path opens the Conversation, and then generation retrieves the passages, which are the chunks a search returns for 1 question. Hybrid search embeds the question with the same embedding model and sends 1 query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count. Without a reranker it returns the top 12 passages by default. With a reranker, which is a model that orders passages by relevance to the question, it returns 100 candidates by default and the reranker keeps 20. By default, a filter drops passages of deprecated pages.
 
    **Names:** `ConverseGeneration.generate` in `src/implementations/bedrock/converse-generation.ts`; `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; `rerankerModelArn`, `DEFAULT_RERANK_CANDIDATES` and `DEFAULT_PASSAGES_TO_MODEL` in `contracts/query-settings.ts`.
 
@@ -203,9 +203,9 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
    **Names:** `BedrockNonAnswerCheck` in `src/implementations/bedrock/bedrock-non-answer-check.ts`; context `nonAnswerCheck`, on by default.
 
-8. **Release.** Generation checks the citation markers in step 5. `AnswerPolicy.finalise` then resolves the citations, runs the grounding check and the non-answer check, and it is the only place that releases an answer. It puts the renumbered markers back into the text. After it, the Router records the turn in the Conversation, and serving builds the response and the audit record.
+8. **Release.** Generation checks the citation markers in step 5. `AnswerPolicy.finalise` then resolves the citations, runs the grounding check and the non-answer check, and it is the only place that releases an answer. It puts the renumbered markers back into the text. After it, the answer path records the turn in the Conversation, and serving builds the response and the audit record.
 
-   **Names:** `AnswerPolicy.finalise` in `src/modules/answering/answer-policy.ts`; `toResponse` in `src/modules/serving/handler.ts`.
+   **Names:** `AnswerPolicy.finalise` in `src/modules/answering/answer-policy.ts`; `toResponse` in `src/modules/serving/query-handler.ts`.
 
 ### The response: 1 answer and 1 Refusal
 
@@ -252,7 +252,7 @@ Illustrative output, not a recorded answer, for "what was Meridian's Q3 revenue 
 
 A Refusal is a 200 response, not an error. The reason for it, such as the step `no-evidence`, goes only to the audit record and never into the response.
 
-**Names:** `AnswerBody` and `toResponse` in `src/modules/serving/handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json`.
+**Names:** `AnswerBody` and `toResponse` in `src/modules/serving/query-handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json`.
 
 ## 3 extension points
 
@@ -268,7 +268,7 @@ The interface has 1 method. It takes the question and the history, and it return
 | The production implementation | `ConverseGeneration` in `src/implementations/bedrock/converse-generation.ts` |
 | The citation parser | `parseCitationMarkers` in the same file |
 | The retriever | `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; it maps results with `toPassage` in the same file |
-| The retrieval function type | `Retriever` |
+| The retrieval function type | `Retriever` in `src/modules/interfaces/retriever.ts` |
 | The follow-up turns | `ConversationTable`, behind `ConversationStore` |
 | The test double | `FakeAnswerGeneration` in `src/implementations/fake/fake-answer-generation.ts` |
 | The wiring | `src/compose.ts` |
@@ -309,17 +309,17 @@ On an input block, generation returns an empty Draft that carries a block flag. 
 | Change retrieval settings (top-k, the deprecated filter) | `contracts/query-settings.ts` (`QUERY_SETTINGS.numberOfResults`); `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`) | `src/implementations/s3vectors/hybrid-retrieval.test.ts` |
 | Add a generation path | A new class that implements `AnswerGeneration`, wired in `src/compose.ts` | `src/implementations/bedrock/answer-generation-fake-contract.test.ts`, `tests/architecture/interface-fake-coverage.architecture.test.ts` |
 | Change refusal or grounding rules | `src/modules/answering/answer-policy.ts` (`AnswerPolicy.finalise`) | `src/modules/answering/answer-policy.test.ts`, `tests/architecture/guardrail-version.architecture.test.ts` |
-| Add an error or change a status code | `src/core/errors/errors.ts`, then `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` | `src/modules/serving/handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
-| Add a response or audit field | `QueryOutcome` in `src/modules/router/router.ts`, then `toResponse` or `toAuditRecord` in `handler.ts` | `src/modules/router/router.test.ts`, `src/modules/serving/handler.test.ts` |
-| Change what an answer shows | `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts` (the chat widget renders it) | `frontend/packages/backstage-plugin-rag/test/chat/answer-view.test.ts` |
+| Add an error or change a status code | `src/core/errors/errors.ts`, then `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` | `src/modules/serving/query-handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
+| Add a response or audit field | `QueryOutcome` in `src/modules/answer-path/answer-path.ts`, then `toResponse` or `toAuditRecord` in `query-handler.ts` | `src/modules/answer-path/answer-path.test.ts`, `src/modules/serving/query-handler.test.ts` |
+| Change what an answer shows | `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` (the chat widget renders it) | `frontend/packages/backstage-plugin-rag/test/chat/answer-view-model.test.ts` |
 | Add an AWS resource | `infra/constructs/` | A new or extended test in `tests/architecture/` (rule 9) |
 | Add a document source | 1 adapter in `ingestion/core/<source>-scope-adapter.ts` (`list`, `read`), its content module, client and handler; follow `ingestion/AGENTS.md`, "Adding a source". | `ingestion/source-isolation.test.ts`, `tests/architecture/sync-alarms.architecture.test.ts`, `tests/architecture/sync-cadence.architecture.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`, `tests/ingestion-engine-synth.test.ts` |
 | Add an API protection mode | `infra/api-protection.ts` (`MODES`), the API entry check in `src/implementations/serving/lambda-handler.ts` (`hasSharedSecret`), the plugin side in `frontend/packages/backstage-plugin-rag-backend/src/router.ts` (`createRouter`). A new mode needs an ADR. | `infra/api-protection.test.ts`, `tests/architecture/query-api.architecture.test.ts` |
 | Add a query Lambda setting | 1 row in `contracts/query-settings.ts`; written by `toQueryLambdaEnv`, read by `readQuerySettings` | `tests/architecture/env-contract.architecture.test.ts` |
 | Change a sync timeout, retrier, ownership expiry or the schedule | `SYNC_TIMING` and its neighbours in `infra/constructs/sync-timing.ts`; the per-source rate and concurrency settings in `sourceImportSettings` (context `sourceImport.<source>`). Inside the Lambdas: `TIME_MARGIN_MS` (120 s) in `ingestion/core/scope-worker.ts` and `BATCH_SIZE` (25) in `ingestion/core/scope-run.ts`; `CLEANUP_TIME_MARGIN_MS` (60 s) in `ingestion/handlers/cleanup-removed-content.ts` and `CLEANUP_BATCH` (1,000) in `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/sync-timing.test.ts`, `tests/architecture/sync-cadence.architecture.test.ts`, `infra/constructs/import-batch-steps.test.ts`, `ingestion/core/scope-worker.test.ts`, `ingestion/handlers/cleanup-removed-content.test.ts` |
 | Change which personal data the answer masks | `OUTPUT_PII_ENTITIES` in `infra/constructs/query-guardrails.ts`; `ioGuardrailVersionDescription` changes the version description so CloudFormation publishes a new guardrail version | `tests/architecture/guardrail-version.architecture.test.ts` (block "output PII list and its version fingerprint (D-118)") |
-| Change how follow-up questions keep their session | `src/modules/serving/session-binding.ts`; `SESSION_HEADER` and `USER_HEADER` in `contracts/http-headers.ts`, read in `src/implementations/serving/lambda-handler.ts`; `src/modules/conversation/conversation.ts` (the window and what is stored), the rewrite in `src/implementations/bedrock/converse-generation.ts` and `TTL_SECONDS` in `src/implementations/dynamo/dynamo-conversation-store.ts`; the client in `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` | `src/modules/router/router.test.ts`, `src/modules/serving/handler.test.ts`, `src/implementations/serving/lambda-handler.test.ts`, `src/modules/conversation/conversation.test.ts`, `src/implementations/bedrock/converse-generation.test.ts`, `src/implementations/dynamo/dynamo-conversation-store.test.ts` |
-| Change the configured projects or spaces | `gitlabProjects` and `confluenceSpaces` in `deployment/production.json`, then a redeploy; CDK writes them into the importer package (`allowlistJson`, `bundledFiles` in `infra/constructs/ingestion-function.ts`) | `infra/constructs/source-import-construct.test.ts`, `ingestion/aws/allowlist.test.ts` |
+| Change how follow-up questions keep their session | `src/modules/serving/session-binding.ts`; `SESSION_HEADER` and `USER_HEADER` in `contracts/http-headers.ts`, read in `src/implementations/serving/lambda-handler.ts`; `src/modules/conversation/conversation.ts` (the window and what is stored), the rewrite in `src/implementations/bedrock/converse-generation.ts` and `TTL_SECONDS` in `src/implementations/dynamo/dynamo-conversation-store.ts`; the client in `frontend/packages/backstage-plugin-rag/src/chat/conversation.ts` | `src/modules/answer-path/answer-path.test.ts`, `src/modules/serving/query-handler.test.ts`, `src/implementations/serving/lambda-handler.test.ts`, `src/modules/conversation/conversation.test.ts`, `src/implementations/bedrock/converse-generation.test.ts`, `src/implementations/dynamo/dynamo-conversation-store.test.ts` |
+| Change the configured projects or spaces | `gitlabProjects` and `confluenceSpaces` in `deployment/production.json`, then a redeploy; CDK writes them into the importer package (`allowlistJson`, `bundledFiles` in `infra/constructs/ingestion-function.ts`) | `infra/constructs/importer-lambda.test.ts`, `ingestion/aws/allowlist.test.ts` |
 | Add or rename an alarm | 1 of the 9 alarm files in `infra/constructs/` (AGENTS.md, "Alarms"), plus a row in `docs/RUNBOOK.md` | `tests/architecture/alarm-names.architecture.test.ts` |
 
 ## Next

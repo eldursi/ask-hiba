@@ -37,8 +37,8 @@ Where it lives:
 | Corpus prefixes | `gitlab/`, `confluence/` |
 | Metadata file suffix | `.metadata.json` |
 | Schedule hours and poll interval | `SYNC_SCHEDULE_HOURS_UTC`, `SYNC_TIMING.pollInterval` in `infra/constructs/sync-timing.ts` |
-| Import machine | `infra/constructs/import-source-construct.ts` |
-| Index machine | `infra/constructs/index-source-construct.ts` |
+| Import machine | `infra/constructs/import-machine.ts` |
+| Index machine | `infra/constructs/index-machine.ts` |
 | Freshness alarm | `IndexSourceSourceFreshnessAlarm<source>`, window `FRESHNESS_ALARM_WINDOW_HOURS` |
 
 Failed imports and failed index jobs send their emails, and the importers have their own alarms. The freshness alarm fires after about 22 hours without a new last complete sync. IndexSource sends no failure email when the job otherwise succeeds and the import was incomplete: [Index age and sync results](RUNBOOK.md#index-age-and-sync-results) explains that case.
@@ -258,7 +258,7 @@ The table shows which list sizes fit.
 | List size | Fits? | Source |
 |---|---|---|
 | 880 GitLab paths of 48 characters | Yes. State data is 4,096 + 2 x 44,881 + 120 x 880 = 199,458 bytes, under 200,000. | `checkImportPayload` (`infra/constructs/sync-timing.ts`) |
-| 960 GitLab paths of 48 characters | No. State data is about 217,000 bytes, so synth refuses it. A list of 960 paths fits only when the paths average 39 characters or less. | `infra/constructs/source-import-construct.test.ts` uses short names |
+| 960 GitLab paths of 48 characters | No. State data is about 217,000 bytes, so synth refuses it. A list of 960 paths fits only when the paths average 39 characters or less. | `infra/constructs/importer-lambda.test.ts` uses short names |
 | About 2,500 project paths | No. The state data limit applies first. The limit of 1 command-line argument, about 128 KB on Linux, applies later. Linux limits 1 argument to 32 pages (`MAX_ARG_STRLEN`), 128 KiB with 4 KiB pages (Linux man page execve(2), https://man7.org/linux/man-pages/man2/execve.2.html). | - |
 
 The estimate is `4096 + 2 x (list bytes) + 120 x (entries)`. If synth refuses a list, stop and report.
@@ -277,7 +277,7 @@ The third command prints the estimate. It must be 200,000 or less. Use `.context
 
 We keep tokens only in Secrets Manager, and the API has 2 modes.
 
-- API mode `none` is the owner-accepted default (ADR-0019): `/query` and `/feedback` have no
+- API mode `none` is the owner-accepted default (ADR-0020): `/query` and `/feedback` have no
   authentication ([what that means](system/system-map.md#read-this-first-access-and-status)).
 - Mode `secret-header` (ADR-0020) accepts only requests that carry the shared secret the Backstage backend plugin sends.
 - There is no IP allowlist and no per-user SSO.

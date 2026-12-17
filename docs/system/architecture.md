@@ -53,7 +53,7 @@ Where it lives:
 
 #### a. Hexagonal (interfaces and implementations), strictly enforced
 
-The code has 8 interface files, and every one of them is AWS-free: each uses only the domain types and the
+The code has 9 interface files, and every one of them is AWS-free: each uses only the domain types and the
 `Result` type. All AWS SDK use stays in the implementations. 2 checks enforce the rule, an ESLint
 `no-restricted-imports` rule and an architecture test.
 
@@ -70,9 +70,9 @@ The words this page uses for that shape:
 
 #### b. 1 wiring file
 
-Only 1 file names concrete implementations. It wires the query Lambda and returns the router,
+Only 1 file names concrete implementations. It wires the query Lambda and returns the answer path,
 the audit log and the feedback object, plus the trusted browser origins and, in mode `secret-header`, the shared secret.
-The same file declares the shape of that object. The tests build their own router on fakes (`createFakeRouter` in `tests/support/fake-router.ts`), without the
+The same file declares the shape of that object. The tests build their own answer path on fakes (`createFakeAnswerPath` in `tests/support/fake-answer-path.ts`), without the
 Non-answer check, so the main query path runs with no AWS.
 
 The feedback email has no code in `src/`. An EventBridge Pipe reads the `FeedbackTable` stream.
@@ -113,15 +113,15 @@ Where it lives:
 
 | What | Exact name |
 |---|---|
-| The 8 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
+| The 9 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
 | Domain types and `Result` | `src/core/entities/entities.ts`, `src/core/result/result.ts` |
 | AWS SDK use | `src/implementations/**` |
 | The 2 enforcement checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/` |
 | Swappable rule | ADR-0012; the fake of `AnswerGeneration` is `FakeAnswerGeneration` |
-| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ router, auditLog, feedback, trustedOrigins }` (plus `sharedSecret` in mode `secret-header`) and declares `ProductionApp`; test-only fake wiring lives in `tests/support/fake-router.ts` |
+| Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }` (plus `sharedSecret` in mode `secret-header`) and declares `ProductionApp`; test-only fake wiring lives in `tests/support/fake-answer-path.ts` |
 | Feedback Pipe | D-270 |
-| Error unions | every interface returns `Promise<Result<T, SomeError>>`; `src/core/errors/errors.ts`; HTTP mapping with `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` (AGENTS.md rule 4) |
+| Error unions | every interface returns `Promise<Result<T, SomeError>>`; `src/core/errors/errors.ts`; HTTP mapping with `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` (AGENTS.md rule 4) |
 | The 2 stacks | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` (the 5 values: `RetrievalStackProps`) |
 | Region assertion | `infra/app.ts`, `infra/region.ts` `assertEuWest1`, `infra/config.ts` |
 
@@ -131,9 +131,9 @@ This section lists each top-level folder and what it owns, so you can find the f
 Each folder also has its own `AGENTS.md`.
 
 ```
-src/           core/ (result, entities, errors, assert) · modules/ (router, answering, conversation, serving, interfaces)
+src/           core/ (result, entities, errors, assert) · modules/ (answer-path, answering, conversation, serving, interfaces)
                implementations/ (bedrock, s3vectors, dynamo, cloudwatch, serving, secrets, fake, test-support) · compose.ts (the production wiring file)
-infra/         app.ts, ingestion-stack.ts, retrieval-stack.ts, web-stack.ts, constructs/, lambdas/
+infra/         app.ts, ingestion-stack.ts, retrieval-stack.ts, docs-stack.ts, constructs/, lambdas/
                (budget-watcher, eval-runner)
 ingestion/     core/ (sync rules, no AWS) · sources/ (HTTP clients) · aws/ (S3, DynamoDB, Step Functions)
                handlers/ (Lambda entry points) · tests/
@@ -150,11 +150,11 @@ implementations hold the AWS calls. The first table gives the layers, and the se
 | Layer | Path | Owns |
 |---|---|---|
 | Core | `src/core/` | `result/result.ts` (`Result` and `match`), `entities/entities.ts` (the domain words), `errors/errors.ts` (the `AppError` union), `assert.ts` (`assertNever`) |
-| Interfaces | `src/modules/interfaces/` | The 8 AWS-free interface files |
-| Router | `src/modules/router/` | `router.ts` (the 1 answer path) |
+| Interfaces | `src/modules/interfaces/` | The 9 AWS-free interface files |
+| Answer path | `src/modules/answer-path/` | `answer-path.ts` (the 1 answer path) |
 | Answering | `src/modules/answering/answer-policy.ts` | The 1 check for grounding, refusal and citation numbers |
 | Conversation | `src/modules/conversation/conversation.ts` | `Conversation`: `open(sessionId)` before generation, `record` after the Answer policy |
-| Serving | `src/modules/serving/` | `handler.ts` (`/query` logic and audit), `feedback-handler.ts` (`/feedback`), `session-binding.ts` (binds a session to `x-rag-user` in mode `secret-header`), `request-deadline.ts` |
+| Serving | `src/modules/serving/` | `query-handler.ts` (`/query` logic and audit), `feedback-handler.ts` (`/feedback`), `session-binding.ts` (binds a session to `x-rag-user` in mode `secret-header`), `request-deadline.ts` |
 | Implementations | `src/implementations/` | The AWS code, 1 folder per service (table below) |
 
 The folders of `src/implementations/`:
@@ -252,9 +252,9 @@ Where it lives:
 | Request and lock | `index-request.ts`, `source-record.ts`, `source-lock-port.ts` (key `lock#<source>`) |
 | AWS side | `aws/` holds `corpus-store.ts`, `state-store.ts`, `source-lock.ts` (`acquireImport`, `takeOver`, `commit`, `release`), `inspection.ts` (`DescribeExecution`, and `GetIngestionJob` of a recorded job or `ListIngestionJobs` of the active jobs), `allowlist.ts` (`loadAllowlist`), `secrets.ts`, `clients.ts`, `freshness-metric.ts`, `transient.ts` |
 | HTTP clients | the `sources` folder (`sources/`) holds `gitlab-client.ts` (`GitLabHttpSource`), `confluence-client.ts` (`ConfluenceHttpSource`), `http.ts` |
-| Importers | `handlers/` holds `gitlab-import.ts`, `confluence-import.ts`, both on `run-import.ts` (`runImport`); `config.ts` |
+| Importers | `handlers/` holds `gitlab-import.ts`, `confluence-import.ts`, both on `run-import.ts` (`runImport`); `importer-config.ts` |
 | Other handlers | `cleanup-removed-content.ts`, `accept-index-request.ts`, `finalise-index.ts` (`FinaliseResult`), `index-consumer.ts` |
-| Entry points | 6 exported `handler` functions; `SOURCE_IMPORTS` (`infra/constructs/source-import-construct.ts`) names the importer entry files; the 4 sync Lambdas have their own files |
+| Entry points | 6 exported `handler` functions; `SOURCE_IMPORTS` (`infra/constructs/importer-lambda.ts`) names the importer entry files; the 4 sync Lambdas have their own files |
 | Bundling | `ingestionFunction` (`infra/constructs/ingestion-function.ts`), with `externalModules: []` |
 | Allowlists | [D-121](../decision-log.md#d-121); `importerFunction` writes the file (`bundledFiles`, `allowlistJson`); context `gitlabProjects` and `confluenceSpaces`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) reads it |
 
@@ -269,8 +269,8 @@ The infrastructure code builds up to 3 stacks, and each stack owns one part of t
    only when `gitlabProjects` or `confluenceSpaces` is set.
 2. `RagRetrievalStack` owns the answer side: `ConversationTable` and `FeedbackTable`, the audit log group, `QueryApiConstruct`,
    `ObservabilityConstruct` (dashboard and query alarms), cost control and `FeedbackNotifyConstruct` (the feedback email Pipe).
-   3 constructs are opt-in: `InvocationLoggingConstruct` (context `invocationLogging`), `EvaluationScheduleConstruct`
-   (context `evalSchedule`) and `McpGatewayConstruct` (context `mcpGateway`, dev only).
+   2 constructs are opt-in: `InvocationLoggingConstruct` (context `invocationLogging`) and `EvaluationScheduleConstruct`
+   (context `evalSchedule`).
 3. `RagDocsStack` serves this docs site on CloudFront and private S3. Only `--context docsStack=true` adds it, so a build
    folder never changes `cdk synth`.
 
@@ -291,10 +291,10 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | App builder | `infra/app.ts` `buildApp()` |
-| Stack files | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts`, `infra/web-stack.ts` (`buildDocsStack`) |
-| Sources' fixed facts | `source-import-construct.ts`: `SOURCE_IMPORTS` (handler, allowlist file, the S3 keys it may touch) and `SourceImportConstruct` (1 importer Lambda with its grants and alarms) |
-| Importer builder | `ingestion-function.ts`: `importerFunction` (on `ingestionFunction`), `addImporterLogAlarms`, `grantSourceLock` |
-| Machines | `import-source-construct.ts` (`ImportSource`), `import-batch-steps.ts` (the child of the Map), `cleanup-source-construct.ts` (the cleanup Lambda), `index-source-construct.ts` (`IndexSource`) |
+| Stack files | `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts`, `infra/docs-stack.ts` (`buildDocsStack`) |
+| Sources' fixed facts | `importer-lambda.ts`: `SOURCE_IMPORTS` (handler, allowlist file, the S3 keys it may touch) and `ImporterLambda` (1 importer Lambda with its grants and alarms) |
+| Importer builder | `importer-lambda.ts`: `importerFunction` (on `ingestionFunction`), `addImporterLogAlarms`, `grantSourceLock` |
+| Machines | `import-machine.ts` (`ImportSource`), `import-batch-steps.ts` (the child of the Map), `cleanup-lambda.ts` (the cleanup Lambda), `index-machine.ts` (`IndexSource`) |
 | Shared sync parts | `sync-steps.ts`, `sync-timing.ts` |
 | Invocation logging | `invocation-logging-construct.ts` |
 | Other Lambdas | `infra/lambdas/` |
@@ -344,7 +344,7 @@ Where it lives:
 | Workspace | `frontend/package.json`, `frontend/pnpm-lock.yaml` |
 | Chat plugin | `packages/backstage-plugin-rag` (`@internal/plugin-rag`); `ThemedRagChat` is the theme bridge; code in `src/chat/` |
 | Client and types | `client.ts` `RagClient`, `types.ts` |
-| View-model | `answer-view.ts`: `toAnswerView`, `toErrorView`, remark plugin `citationLinker` (D-271) |
+| View-model | `answer-view-model.ts`: `toAnswerView`, `toErrorView`, remark plugin `citationLinker` (D-271) |
 | Hooks | `hooks.ts`: `useRagQuery`, `useRagConversation`, `useRagFeedback` |
 | Backend plugin | `packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`), `src/router.ts` (`createRouter`, `createQueryLimiter`) |
 | Limits | [D-139](../decision-log.md#d-139); `LAMBDA_MAY_RUN_MS` is the 30 s |
@@ -371,7 +371,7 @@ Where it lives:
 |---|---|
 | Set and marks | `evaluation_set.json`, `pass_marks.json` |
 | Live runner | `live-runner.mjs` (`runLiveEval`, `cloudWatchAuditReader`); CLI `run_live_eval.mjs`; scheduled run `infra/lambdas/eval-runner` |
-| Offline scorer | `score.ts`, `scoring.ts` (`scoreRun`) |
+| Offline scorer | `score-cli.ts`, `scoring.ts` (`scoreRun`) |
 | Judge | `agentcore-judges.ts` |
 | Drafting | `draft-evaluation-set.ts` |
 
@@ -509,7 +509,7 @@ A mapping function turns each vector into a Passage, and it is the 1 mapping for
 `BUILDING`, the retriever runs the same search vector-only. The audit record then has `hybridFallback: true`, so the fallback is always
 recorded. There is no query decomposition.
 
-The Router runs 1 path for every question:
+The answer path runs 1 path for every question:
 
 1. freshness check;
 2. cost guard;
@@ -526,7 +526,7 @@ Where it lives:
 | Wiring | `src/compose.ts` wires `hybridRetriever` into `ConverseGeneration` |
 | Passages | `src/implementations/s3vectors/hybrid-retrieval.ts` (`hybridRetriever`, `toPassage`); embedding call `InvokeModel` with `EMBEDDING_MODEL_ARN` |
 | Candidates | `rerankCandidates` |
-| Router | `src/modules/router/router.ts` `Router.run` |
+| Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run` |
 
 ### Stage 6: Reranking
 
@@ -552,7 +552,7 @@ Where it lives:
 
 | What | Exact name |
 |---|---|
-| Switch | context `rerankerModelArn`; ADR-0017 |
+| Switch | context `rerankerModelArn`; ADR-0016 |
 | Counts | `rerankCandidates` (default 100), `passagesToModel` (default 20), `numberOfResults` (default 12) |
 | Audit list | `retrievedSources` ([D-289](../decision-log.md#d-289)) |
 | Passage header | `passageHeader` in `src/core/passage-header.ts`; grounding source in `AnswerPolicy.finalise` |
@@ -582,10 +582,10 @@ No Bedrock feature checks citations on this answer path, so our code does:
 after the turn. A read treats an expired (`ttl <= now`), missing or invalid `ttl` as no history, so the session restarts with a new id.
 The DynamoDB TTL deletes the item later. The conversation store reads and writes by key only (`GetItem`, `PutItem`). A follow-up goes through 4 steps:
 
-1. The Router opens the `Conversation` before generation.
+1. The answer path opens the `Conversation` before generation.
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check
    model if set, else on the main model. The guardrail and the answer get the original question.
-3. The Router records the turn after the Answer policy. An answered turn stores the answer text and its cited passages, capped.
+3. The answer path records the turn after the Answer policy. An answered turn stores the answer text and its cited passages, capped.
    A refusal, a blocked turn or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again.
    On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt after this turn's passages (newest turn
    first, no repeats) and removes `[n]` markers from earlier answers. The model can cite them, and the Answer policy grounds exactly what is cited,
@@ -614,7 +614,7 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | Generation | `ConverseGeneration`; marker parser `parseCitationMarkers` ([D-209](../decision-log.md#d-209)) |
-| Citation choices | [ADR-0017](../adr/0017-owner-selects-s3-vectors-two-stack-target.md), [D-203](../decision-log.md#d-203), [D-272](../decision-log.md#d-272) |
+| Citation choices | [ADR-0016](../adr/0016-two-stacks-on-s3-vectors.md), [D-203](../decision-log.md#d-203), [D-272](../decision-log.md#d-272) |
 | Conversation | `ConversationTable` (RetrievalStack); setting `conversationWindowTurns` (1 to 20, D-273); D-268; `DynamoConversationStore`; [retention](data-flow-inventory.md); caps in `src/modules/conversation/turn-caps.ts` (D-290) |
 | Rewrite model | `NON_ANSWER_CHECK_MODEL_ARN`, else `MODEL_ARN` |
 | Model | context `modelArn` ([D-107](../decision-log.md#d-107)); `nonAnswerCheckModelArn`; `assertEuModelArn` and the grant in `infra/config.ts` and `infra/constructs/query-api-construct.ts` |
@@ -675,7 +675,6 @@ does not set the mode. In this mode:
 - Backstage is the intended route, but nothing enforces it. There is no resource policy and no IP allowlist.
 - The stage throttle, the reserved concurrency and the daily cap limit cost and abuse. They do not limit who can read.
 - A follow-up session is not bound to a user. Whoever holds a session id can continue that conversation.
-- The dev-only test MCP gateway is a second public route to `POST /query`.
 - The risk is acceptable only because the corpus holds employee-readable content.
 
 **Mode `secret-header`** accepts only requests that carry the shared `x-rag-shared-secret` header. The Backstage backend plugin sends it when
@@ -691,8 +690,8 @@ Where it lives:
 | What | Exact name |
 |---|---|
 | Modes | `infra/api-protection.ts` `MODES`; `deployment/production.json` |
-| Mode `none` | [ADR-0019](../adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md); MCP gateway [D-207](../decision-log.md#d-207); corpus content [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
-| Mode `secret-header` | [ADR-0020](../adr/0020-api-protection-modes-none-and-secret-header.md); secret read in `src/implementations/secrets/extension-secret.ts`; binding in `src/modules/serving/session-binding.ts`, [D-122](../decision-log.md#d-122) |
+| Mode `none` | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md); corpus content [ADR-0010](../adr/0010-index-only-employee-readable-corpus.md) |
+| Mode `secret-header` | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md); secret read in `src/implementations/secrets/extension-secret.ts`; binding in `src/modules/serving/session-binding.ts`, [D-122](../decision-log.md#d-122) |
 
 ### The question path, end to end
 
@@ -728,13 +727,13 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
 4. The API entry decodes the body (possibly base64). A body that is not a JSON object gets `400`
    (`src/implementations/serving/lambda-handler.ts`). `handleQuery` rejects missing text, and text over 4000 characters
    (`MAX_QUERY_CHARS`), with `400`. Each rejection goes to the audit log best effort as `outcome: 'rejected'`
-   (`auditRejected`). So audit pressure cannot turn a 400 into a 500 (ADR-0019).
-5. `handleQuery` makes or echoes a `traceId`, starts the latency clock and calls `router.run` under the request
+   (`auditRejected`). So audit pressure cannot turn a 400 into a 500 (ADR-0020).
+5. `handleQuery` makes or echoes a `traceId`, starts the latency clock and calls `answerPath.run` under the request
    deadline, which the Lambda handler always sets. In mode `secret-header` it opens the caller's signed session id with `openSession`. A session id signed for
    another user starts a new session with status 200. In mode `none` the session id goes to generation as it is.
    An unknown or expired id starts a new session.
-6. The Router runs the answer path (stage 5). The run never throws. A deadline becomes `answering/timeout`. An
-   unexpected rejection becomes `serving/unexpected` (`src/modules/router/router.ts`).
+6. The answer path runs the answer path (stage 5). The run never throws. A deadline becomes `answering/timeout`. An
+   unexpected rejection becomes `serving/unexpected` (`src/modules/answer-path/answer-path.ts`).
 7. The cost guard runs before any lookup or model call. It makes 2 DynamoDB calls, with no transaction
    ([D-138](../decision-log.md#d-138)):
    - a strongly consistent `GetItem` of the Spend stop item, through the read client (3 SDK attempts);
@@ -754,7 +753,7 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
     A session turn adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and
     `sessionOwnerMismatch`. **An answer needs its audit record.** If the audit write fails, the caller gets the audit
     error, not the answer. The API entry logs `audit-delivery-failed`, which `AuditDeliveryFailedAlarm` counts. The
-    policy per request kind is `AUDIT_FAILURE_POLICY` (`src/modules/serving/handler.ts`, ADR-0019).
+    policy per request kind is `AUDIT_FAILURE_POLICY` (`src/modules/serving/query-handler.ts`, ADR-0020).
 11. The user can `POST /feedback` with the `traceId` and an up or down verdict. It goes to `FeedbackTable` and never
     touches retrieval, cost or the answer path. Each thumbs-down write passes the filter `verdict = down` of the Pipe `FeedbackNotify`
     through the table stream (batch 1, 2 retries). The Pipe sends 1 email per report to `OpsAlerts`, with no cap (D-270).
@@ -772,7 +771,7 @@ The path has 11 steps, from the browser to the feedback table. The steps name th
 
 This subsection is the owner text for the sync design. It tells what happens from the schedule to the last complete
 sync, then what can go wrong, then the limits. The state diagrams are in [diagrams, section 6](diagrams.md#6-sync-machines-state-by-state). The
-design rests on [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) and
+design rests on [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-import.md) and
 [D-265](../decision-log.md#d-265).
 
 Four terms carry the story:
@@ -969,10 +968,10 @@ Where it lives:
 | Question path | `observability-construct.ts`, `query-api-construct.ts` |
 | Cost | `cost-control-construct.ts` |
 | Feedback | `feedback-notify-construct.ts` |
-| Importer | `ingestion-function.ts` |
+| Importer | `importer-lambda.ts` |
 | Machines | `ops-alarm.ts` (`executionAlarms`) |
-| Schedule DLQ | `import-source-construct.ts` |
-| Request DLQ, queue age, freshness | `index-source-construct.ts` |
+| Schedule DLQ | `import-machine.ts` |
+| Request DLQ, queue age, freshness | `index-machine.ts` |
 | Knowledge Base | `s3-vectors-kb-construct.ts` |
 | Alarm test | `tests/architecture/alarm-names.architecture.test.ts` |
 
@@ -1049,7 +1048,7 @@ the docs site.
 **Ingestion.** `core/` depends only on interfaces. A new source is 1 `ScopeAdapter` (`list`, `read`) plus a wiring file in `handlers/` that calls
 the import runner. No source imports another.
 
-**Router.** There are no extension points. Every question takes the same steps.
+**Answer path.** There are no extension points. Every question takes the same steps.
 
 **Fixed at creation.** A change to any of these replaces a resource: the chunking settings (the data source), the
 `nonFilterableMetadataKeys` (the index) and the embedding model (the Knowledge Base). The region is `eu-west-1`,

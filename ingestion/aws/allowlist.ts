@@ -1,7 +1,7 @@
 // The allowlist loader: reads `allowed-projects.json` or `allowed-spaces.json` from the deployment package.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseAllowlist, required, type Env } from '../core/config.js';
+import { parseAllowlist, required, type Env } from '../core/env.js';
 
 /** In the Lambda package this is `LAMBDA_TASK_ROOT` (/var/task): the folder that holds the bundle and the list files. */
 export const bundleDir = (env: Env): string => required('LAMBDA_TASK_ROOT', env);

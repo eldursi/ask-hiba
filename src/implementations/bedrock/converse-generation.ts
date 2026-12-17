@@ -13,13 +13,13 @@
 // prompt order: the per-question list in the audit record. With a reranker, retrieval fetches many
 // candidates, so the list holds only the ones the model saw.
 //
-// Follow-ups: the Router passes the earlier answered turns of the Conversation as `history`. With
+// Follow-ups: the AnswerPath passes the earlier answered turns of the Conversation as `history`. With
 // history, 1 extra Converse call rewrites the question into a standalone one for retrieval; the
 // guardrail and the answer prompt get the original question, after the earlier turns as messages.
 // The passages the earlier answered turns cited join the prompt after this turn's passages (at most
 // MAX_HISTORY_PASSAGES, newest turn first, no repeat), so a follow-up can cite and be grounded on them.
 // A failed rewrite lets the answer continue without it, never an error. All calls run inside the one
-// cost-guard unit the Router took for this question.
+// cost-guard unit the AnswerPath took for this question.
 import { randomUUID } from 'node:crypto';
 import { RerankCommand, type RerankResult } from '@aws-sdk/client-bedrock-agent-runtime';
 import { ConverseCommand, type ContentBlock, type ConverseCommandOutput, type Message } from '@aws-sdk/client-bedrock-runtime';
@@ -32,7 +32,7 @@ import type { AnswerGeneration } from '../../modules/interfaces/answer-generatio
 import type { Turn } from '../../modules/interfaces/conversation-store.js';
 import { MAX_HISTORY_PASSAGES } from '../../modules/conversation/turn-caps.js';
 import { toGenerationError, toRetrievalError } from '../sdk-error-map.js';
-import type { Retriever } from '../s3vectors/hybrid-retrieval.js';
+import type { Retriever } from '../../modules/interfaces/retriever.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../../contracts/runtime-constants.js';
 

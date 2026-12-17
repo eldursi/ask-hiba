@@ -1,4 +1,4 @@
-// IndexSource (infra/constructs/index-source-construct.ts) run in the ASL
+// IndexSource (infra/constructs/index-machine.ts) run in the ASL
 // simulator: acceptance, the native start and poll, and the routing of every finalisation outcome (plan
 // section 2). The decisions inside the Lambdas are tested in ingestion/handlers/finalise-index.test.ts and
 // scheduled-ownership.test.ts. Mocked AWS: live results are in ADR-0022.
@@ -7,7 +7,7 @@ import { Stack } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
 import { Topic } from 'aws-cdk-lib/aws-sns';
-import { IndexSource } from './index-source-construct.js';
+import { IndexSource } from './index-machine.js';
 import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import { DYNAMO_LOCK_RETRY, INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_TIMING } from './sync-timing.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };

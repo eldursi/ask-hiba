@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
-import { citationLinker, ragErrorMessage, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view.js';
+import { citationLinker, ragErrorMessage, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view-model.js';
 import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
 import type { RagAnswer, RagError } from '../../src/chat/types.js';
@@ -122,7 +122,7 @@ describe('citationLinker: citation markers', () => {
   it('uses no regex lookbehind anywhere in the plugin source', () => {
     const srcDir = join(dirname(fileURLToPath(import.meta.url)), '../../src');
     const files = readdirSync(srcDir, { recursive: true, encoding: 'utf8' }).filter((file) => /\.tsx?$/.test(file));
-    expect(files).toContain(join('chat', 'answer-view.ts'));
+    expect(files).toContain(join('chat', 'answer-view-model.ts'));
     for (const file of files) {
       const source = readFileSync(join(srcDir, file), 'utf8');
       expect(source, file).not.toContain('(?<=');

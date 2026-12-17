@@ -8,7 +8,7 @@
 //
 // A transient AWS error of the lock leaves the handler as `TransientAwsError`. A throttled Bedrock
 // inspection is not one: it keeps ownership (`retained`, `inspectionFailed`) for the next schedule.
-import { required, type Env } from '../core/config.js';
+import { required, type Env } from '../core/env.js';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../aws/clients.js';
 import { publishFreshness } from '../aws/freshness-metric.js';
 import { ENDED_JOB_STATUSES, bedrockHasActiveJob } from '../aws/inspection.js';

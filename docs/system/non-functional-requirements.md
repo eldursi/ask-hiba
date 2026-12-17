@@ -58,7 +58,7 @@ Where it lives:
 | NFR-QUAL-07 | Not built | [Roadmap](../quality-roadmap.md) R5 |
 | NFR-QUAL-08 | Not built | ADR-0008, [roadmap](../quality-roadmap.md) R1 |
 | NFR-QUAL-09 | [deployer guide](../deployer-guide.md) section 5, check 8 | [D-213](../decision-log.md#d-213), [D-226](../decision-log.md#d-226) |
-| Accepted limits | `rerankerModelArn` | [D-289](../decision-log.md#d-289), ADR-0017 |
+| Accepted limits | `rerankerModelArn` | [D-289](../decision-log.md#d-289), ADR-0016 |
 
 ---
 
@@ -78,9 +78,9 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-LAT-01 | `const queryTimeout = Duration.seconds(25)` in `infra/constructs/query-api-construct.ts` | `src/modules/serving/handler.test.ts` |
+| NFR-LAT-01 | `const queryTimeout = Duration.seconds(25)` in `infra/constructs/query-api-construct.ts` | `src/modules/serving/query-handler.test.ts` |
 | NFR-LAT-02 | `queryTimeout.toMilliseconds() * DURATION_ALARM_SHARE_OF_TIMEOUT` in `query-api-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
-| NFR-LAT-05 | `src/modules/serving/handler.ts` measures `latencyMs` | `scripts/quick-check.mjs` checks that the field is present, not a bound |
+| NFR-LAT-05 | `src/modules/serving/query-handler.ts` measures `latencyMs` | `scripts/quick-check.mjs` checks that the field is present, not a bound |
 | NFR-LAT-06 | Not built | [Roadmap](../quality-roadmap.md) R9 |
 
 ---
@@ -93,7 +93,7 @@ A stale, partial or unreadable index still answers. A failed status read reports
 | ID | Status | Requirement | Target and how |
 |---|---|---|---|
 | NFR-FRESH-01 | `Implemented` | Source content must sync at least twice a day, so 1 missed run cannot push the index past the 48-hour stale warning. | 1 EventBridge Scheduler schedule per source starts ImportSource twice a day ([times](architecture.md#the-ingestion-path-end-to-end)). The freshness alarm fires after 22 h without a new Last complete sync. ImportSource and IndexSource are the only sync owners, and the importers have no schedule of their own. |
-| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../domain-model.md), and a running owner always causes a skip. A failed GitLab import does not stop the Confluence sync. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the lock expiry, the timeouts and the recovery rules. |
+| NFR-FRESH-02 | `Implemented` | 2 runs must not write the same source at the same time. | Each source has 1 [source lock](../domain-model.md), and a running owner always causes a skip. A failed GitLab import does not stop the Confluence sync. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-import.md) holds the lock expiry, the timeouts and the recovery rules. |
 | NFR-FRESH-03 | `Planned` | A freshness SLO must exist: the most staleness allowed between a source edit and its retrieval. | No target. The domain model asks for delete and rename canary tests per source, a freshness SLO and a stale-source denylist, but names no number. Not built. |
 | NFR-FRESH-04 | `Implemented` | A Last complete sync must come only from a run that read its source completely. | The index request carries `importComplete`. When it is false, `FinaliseResult` releases the lock and keeps the old Last complete sync, and the freshness alarm fires when the source gets too old. A document held back after 3 failed reads does not make the import incomplete. That run records a Last complete sync, marked partial, and the held-back alarm fires. |
 | NFR-FRESH-05 | `Implemented` | A stale, partial or unreadable index must still answer and say so. A failed status read must report an unknown index age and record the raw failure in the audit record. | Every answer and refusal carries `index: { updatedAt, stale, partial }`. `stale` is true when the oldest Last complete sync is `null` or older than `indexWarnAfterHours` hours (default 48). The UI shows the index age. |
@@ -107,11 +107,11 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-FRESH-01 | `indexWarnAfterHours`; `infra/constructs/sync-timing.ts`, `import-source-construct.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
+| NFR-FRESH-01 | `indexWarnAfterHours`; `infra/constructs/sync-timing.ts`, `import-machine.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
 | NFR-FRESH-02 | Lock key `lock#<source>`; design and recovery rules in [architecture](architecture.md), ADR-0022, D-265 | `ingestion/aws/source-lock.test.ts`, `ingestion/aws/scheduled-ownership.test.ts`, `ingestion/source-isolation.test.ts`, `tests/architecture/sync-machines.architecture.test.ts`; accepted risk: owner, D-265 |
 | NFR-FRESH-03 | Not built | [Domain model](../domain-model.md) (I1 commentary) |
-| NFR-FRESH-04 | `infra/constructs/index-source-construct.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
-| NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
+| NFR-FRESH-04 | `infra/constructs/index-machine.ts` (`FinaliseResult`); D-276 | `tests/architecture/source-record.architecture.test.ts` |
+| NFR-FRESH-05 | `contracts/query-response.contract.json` (`indexFields`); `answer-view-model.ts` | `tests/architecture/sync-cadence.architecture.test.ts` |
 | NFR-FRESH-06 | `ingestion/core/metadata.ts`, `answer-policy.ts`, `src/chat/types.ts` in the plugin | The `modifiedAt` field in the wire type |
 | NFR-FRESH-07 | Not built | [Domain model](../domain-model.md) (I1) |
 
@@ -139,10 +139,10 @@ Where it lives:
 | NFR-SCALE-01 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` in `infra/constructs/query-api-construct.ts`; the Backstage backend total in `router.ts` | `tests/architecture/query-api.architecture.test.ts` |
 | NFR-SCALE-02 | `QUERY_RESERVED_CONCURRENCY = 20` in `query-api-construct.ts` | The same file |
 | NFR-SCALE-03 | Context `dailyCap`; `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts`; `deployment/production.json` (`dailyCap`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/query-api.architecture.test.ts`; cost guard tests on FR-OPS-01 |
-| NFR-SCALE-04 | `MAX_QUERY_CHARS` in `src/modules/serving/handler.ts` (`handleQuery`); `MAX_COMMENT_CHARS`, `MAX_TRACE_ID_CHARS` in `feedback-handler.ts` | `handler.test.ts`, `feedback-handler.test.ts` |
+| NFR-SCALE-04 | `MAX_QUERY_CHARS` in `src/modules/serving/query-handler.ts` (`handleQuery`); `MAX_COMMENT_CHARS`, `MAX_TRACE_ID_CHARS` in `feedback-handler.ts` | `query-handler.test.ts`, `feedback-handler.test.ts` |
 | NFR-SCALE-05 | `checkBudget` in `ingestion/core/metadata.ts`; `s3-vectors-kb-construct.ts`; read D-25 before you add a metadata key | `ingestion/core/metadata-size-budget.test.ts`, `ingestion/core/plan.test.ts`; [D-163](../decision-log.md#d-163) |
 | NFR-SCALE-06 | `infra/constructs/sync-timing.ts` (`SOURCE_IMPORT_DEFAULTS`), `ingestion/core/scope-worker.ts`; [failure-modes](failure-modes.md) D3.10 | No throughput is measured |
-| NFR-SCALE-07 | S3 Vectors | ADR-0017, [alternatives and cost](alternatives-and-cost.md) |
+| NFR-SCALE-07 | S3 Vectors | ADR-0016, [alternatives and cost](alternatives-and-cost.md) |
 
 ### Question path limits
 
@@ -168,7 +168,7 @@ The monthly budget is not a step in the request. It acts later: at 100 % it sets
 | Backstage backend | 1 in flight per user, 10 a minute, burst 5, 18 in total, 35 s | `frontend/packages/backstage-plugin-rag-backend/src/router.ts` (`MAX_IN_FLIGHT_PER_USER`, `MAX_IN_FLIGHT_TOTAL`, `DEFAULT_TIMEOUT_MS`) |
 | API Gateway stage | 3 requests/s, burst 10 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` (`infra/constructs/query-api-construct.ts`) |
 | API Gateway integration | 29 s | API Gateway default; [failure-modes.md](failure-modes.md) Q1.1 |
-| Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/handler.ts`) |
+| Query Lambda | 20 slots, 25 s, 4,000 characters | `QUERY_RESERVED_CONCURRENCY`, `queryTimeout` (`query-api-construct.ts`); `MAX_QUERY_CHARS` (`src/modules/serving/query-handler.ts`) |
 | Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [deployer guide](../deployer-guide.md), "The file, filled" | `deployment/production.json` |
 | AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend trips the Spend stop | `infra/constructs/cost-control-construct.ts`; `deployment/production.json` |
 | Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 TPM and 10,000 RPM. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s | AWS quotas, read live in Service Quotas |
@@ -227,11 +227,11 @@ Where it lives:
 | ID | Names | Evidence |
 |---|---|---|
 | NFR-COST-04 | `DEFAULT_MONTHLY_BUDGET_USD` = 84 in `infra/config.ts`; the budgets in `infra/constructs/cost-control-construct.ts`; `deployment/production.json` (`monthlyBudgetUsd`); values in [deployer guide](../deployer-guide.md), "The file, filled"; ADR-0007 | `tests/architecture/cost-controls.architecture.test.ts`, `infra/lambdas/budget-watcher/index.test.ts` |
-| NFR-COST-05 | `dynamo-cost-guard.ts` | ADR-0005, ADR-0007, `AGENTS.md` rule 6 |
+| NFR-COST-05 | `dynamo-cost-guard.ts` | ADR-0007, `AGENTS.md` rule 6 |
 | NFR-COST-06 | `ingestion/core/plan.ts` | `ingestion/core/plan.test.ts` |
 | NFR-COST-09 | Not measured | None |
 | NFR-COST-10 | Activate the cost tag in the company account; verify tagged model spend | ADR-0011 |
-| NFR-COST-11 | `CfnAnomalySubscription` and `dailyBudgetUsd` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.ts` | `tests/architecture/cost-controls.architecture.test.ts`, `infra/lambdas/budget-watcher/index.test.ts`; ADR-0007 (Budgets update times), ADR-0018 (tag delay) |
+| NFR-COST-11 | `CfnAnomalySubscription` and `dailyBudgetUsd` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.ts` | `tests/architecture/cost-controls.architecture.test.ts`, `infra/lambdas/budget-watcher/index.test.ts`; ADR-0007 (Budgets update times), ADR-0007 (tag delay) |
 
 ---
 
@@ -264,16 +264,16 @@ Where it lives:
 | NFR-REL-02 | SystemStateTable (CDK id `FreshnessTable`), `FeedbackTable`; `infra/ingestion-stack.ts`, `infra/retrieval-stack.ts` | [D-26](../decision-log.md#d-26) |
 | NFR-REL-03 | `ENV` in `infra/config.ts`; `AGENTS.md` rule 1 | `tests/architecture/region.architecture.test.ts` |
 | NFR-REL-04 | `modelArn` as an `eu.` profile ARN in `src/compose.ts`, `infra/retrieval-stack.ts` | `infra/model-region-check.test.ts` |
-| NFR-REL-05 | `src/core/result/result.ts`; `assertNever` on the error union in `handler.ts`; `AGENTS.md` rule 4 | `tests/architecture/no-aws-in-core.architecture.test.ts` |
-| NFR-REL-06 | `src/modules/router/router.ts`, `handler.ts` | `src/modules/router/router.test.ts` |
-| NFR-REL-07 | `src/modules/router/router.ts`; `indexReadError` | `router.test.ts`, `answer-policy.test.ts`, `dynamo-freshness-check.test.ts` |
+| NFR-REL-05 | `src/core/result/result.ts`; `assertNever` on the error union in `query-handler.ts`; `AGENTS.md` rule 4 | `tests/architecture/no-aws-in-core.architecture.test.ts` |
+| NFR-REL-06 | `src/modules/answer-path/answer-path.ts`, `query-handler.ts` | `src/modules/answer-path/answer-path.test.ts` |
+| NFR-REL-07 | `src/modules/answer-path/answer-path.ts`; `indexReadError` | `answer-path.test.ts`, `answer-policy.test.ts`, `dynamo-freshness-check.test.ts` |
 | NFR-REL-08 | `answer-policy.ts`; ADR-0008 | `answer-policy.test.ts` |
-| NFR-REL-09 | `src/modules/serving/handler.ts`, `lambda-handler.ts` | `handler.test.ts`, `lambda-handler.test.ts` |
+| NFR-REL-09 | `src/modules/serving/query-handler.ts`, `lambda-handler.ts` | `query-handler.test.ts`, `lambda-handler.test.ts` |
 | NFR-REL-10 | `ingestion/core/scope-run.ts`; ADR-0026 | `ingestion/core/scope-run.test.ts`, `ingestion/core/scope-run.batches.test.ts` |
-| NFR-REL-11 | `ScheduleDlq` in `infra/constructs/import-source-construct.ts`; `IndexSourceDlq` | `tests/architecture/sync-alarms.architecture.test.ts` |
-| NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-source-construct.ts`, `sync-timing.ts` | `infra/constructs/index-source-construct.test.ts` |
-| NFR-REL-13 | `src/compose.ts`, `ingestion/handlers/config.ts` | `src/compose.test.ts`, `tests/architecture/env-contract.architecture.test.ts` |
-| NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/ingestion-function.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/source-import-construct.ts`, `infra/constructs/ingestion-function.ts`, `sync-timing.ts` |
+| NFR-REL-11 | `ScheduleDlq` in `infra/constructs/import-machine.ts`; `IndexSourceDlq` | `tests/architecture/sync-alarms.architecture.test.ts` |
+| NFR-REL-12 | `INDEX_CAPACITY_RETRY`; `infra/constructs/index-machine.ts`, `sync-timing.ts` | `infra/constructs/index-machine.test.ts` |
+| NFR-REL-13 | `src/compose.ts`, `ingestion/handlers/importer-config.ts` | `src/compose.test.ts`, `tests/architecture/env-contract.architecture.test.ts` |
+| NFR-REL-14 | `IMPORT_MEMORY_MB` in `infra/constructs/ingestion-function.ts` (shared by the import and cleanup Lambdas); `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; the cleanup time margin in `ingestion/handlers/cleanup-removed-content.ts`; `ingestion/core/cleanup-by-prefix.ts` | `infra/constructs/importer-lambda.ts`, `infra/constructs/ingestion-function.ts`, `sync-timing.ts` |
 
 ---
 
@@ -295,7 +295,7 @@ The owner accepts these risks: no per-user authentication, no document-level ACL
 | NFR-SEC-11 | `Partial` | IAM grants must be least-privilege and name their resources. | The Knowledge Base service role and the query Lambda grants name the Knowledge Base ARN, the guardrail ARN, and the model and profile ARNs. 2 documented exceptions: `bedrock:Rerank` is granted on `*` because it has no resource type (only when `rerankerModelArn` is set); `ConversationTable` gets only `GetItem` and `PutItem`, and `FeedbackTable` gets only `PutItem`. On SystemStateTable each role gets only its own keys. The query role reads `source#<source>` and `spend-stop` and updates `count#*`. The Budget watcher puts `spend-stop`. The Pipe role reads the `FeedbackTable` stream, publishes to `OpsAlerts` and sends to `FeedbackNotifyDlq`, with no SystemStateTable grant. `s3vectors:QueryVectors` and `GetVectors` are on the 1 index ARN. The deploy role is still admin-broad: the CDK CloudFormation execution role has `AdministratorAccess` attached, read live in dev. |
 | NFR-SEC-12 | `Implemented` | Input must be validated and bounded at the API entry. | The bounds are those of NFR-SCALE-04. |
 | NFR-SEC-13 | `Implemented` | Browser origins must be an explicit list (`allowedOrigins`). CORS controls what a browser may read, not who may call. | The reason is documented. |
-| NFR-SEC-14 | `Implemented` | Audit records must be kept long enough to stand in for SSO, which ADR-0019 leaves out. | The audit log group keeps 1 month, and operational log groups keep 1 month. Feedback rows expire after 30 days. |
+| NFR-SEC-14 | `Implemented` | Audit records must be kept long enough to stand in for SSO, which ADR-0020 leaves out. | The audit log group keeps 1 month, and operational log groups keep 1 month. Feedback rows expire after 30 days. |
 | NFR-SEC-15 | `Partial` | The system must handle personal data in the corpus, Question text and feedback comments: minimise it, redact it where built, and delete it by expiry. | The owner rule is that automatic expiry deletes personal data. TTL deletion can lag. Only the Owner's AWS role reads the audit logs. Built: the expiry above, and an input-output guardrail that masks 6 types of personal data in answers (not names, emails, phones or usernames). The audit record keeps only a SHA-256 of a session id, error replies carry no internal detail, and the Backstage plugin forwards only a SHA-256 of the user. Not built: the Owner's audit-log role is not in this repo, and the full Question text goes unchanged to the audit log. |
 | NFR-SEC-16 | `Implemented` | Data residency: storage must stay in eu-west-1, and model calls must stay in the EU. | Model calls may use `eu.` cross-Region inference profiles, which keep prompts inside the EU. Synth and the production config check (`assertEuModelArn`) refuse a system inference-profile ARN with any other geography prefix. An application inference profile ARN has no prefix and passes that check; the deploy checks verify its destination Regions (`infra/model-region-check.ts`). The owner settled this. |
 | NFR-SEC-17 | `Implemented` | The grounding guardrail must do contextual grounding only (block or allow). Prompt-attack, content and PII policies must live in the separate input-output guardrail on the model call. | An explicit constraint. The grounding guardrail sets only `contextualGroundingPolicyConfig`, and `InputOutputGuardrail` sets the content and PII policies. |
@@ -304,20 +304,20 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-SEC-01 | `infra/constructs/query-api-construct.ts`, `src/implementations/serving/lambda-handler.ts`; ADR-0019, ADR-0020 | `tests/architecture/query-api.architecture.test.ts`, `infra/api-protection.test.ts` |
+| NFR-SEC-01 | `infra/constructs/query-api-construct.ts`, `src/implementations/serving/lambda-handler.ts`; ADR-0020 | `tests/architecture/query-api.architecture.test.ts`, `infra/api-protection.test.ts` |
 | NFR-SEC-02 | `query-api-construct.ts` | `tests/architecture/query-api.architecture.test.ts` |
-| NFR-SEC-04 | Not built | ADR-0019 (a change needs a new ADR) |
+| NFR-SEC-04 | Not built | ADR-0020 (a change needs a new ADR) |
 | NFR-SEC-05 | The allowlist in `ingestion/aws/allowlist.ts`; ADR-0010 | [D-269](../decision-log.md#d-269); [failure-modes](failure-modes.md) S5 |
-| NFR-SEC-06 | Not built | `GLOSSARY.md`, ADR-0005, ADR-0010 |
+| NFR-SEC-06 | Not built | `GLOSSARY.md`, ADR-0007, ADR-0010 |
 | NFR-SEC-07 | `GitlabToken` and `ConfluenceToken` in `infra/ingestion-stack.ts`; `src/implementations/secrets/extension-secret.ts` for the shared secret; `docs/sources-and-tokens.md` | `tests/no-committed-credentials.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
 | NFR-SEC-08 | `infra/ingestion-stack.ts`, `infra/constructs/static-site-construct.ts` | `tests/silent-limits.test.ts` ("denies plaintext access to the corpus bucket (enforceSSL)", "blocks public access on all four settings, not three of them", "declares encryption at rest rather than inheriting whatever the account defaults to") |
 | NFR-SEC-09 | Not built | A KMS key for `/rag/audit-retrieval` (planned) |
-| NFR-SEC-10 | Not built | ADR-0019; no ticket |
+| NFR-SEC-10 | Not built | ADR-0020; no ticket |
 | NFR-SEC-11 | `infra/constructs/query-api-construct.ts`; Pipe role `FeedbackNotify/PipeRole`; deploy role `cdk-hnb659fds-cfn-exec-role-<account>-eu-west-1` | `tests/architecture/query-api-iam.architecture.test.ts`; `ListAttachedRolePolicies` read live in dev |
 | NFR-SEC-12 | `src/implementations/serving/lambda-handler.ts` | `lambda-handler.test.ts` |
 | NFR-SEC-13 | `query-api-construct.ts`, `lambda-handler.ts` | `tests/architecture/query-api.architecture.test.ts` |
 | NFR-SEC-14 | `RetentionDays.ONE_MONTH` in `infra/retrieval-stack.ts` and `infra/constructs/log-retention.ts`; `ttl` in `dynamo-feedback.ts` | `tests/architecture/stack-ownership.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
-| NFR-SEC-15 | [D-236](../decision-log.md#d-236); periods in the [data-flow inventory](data-flow-inventory.md); `sessionHash` in `session-binding.ts` | `tests/architecture/guardrail-version.architecture.test.ts`, `handler.test.ts`, `frontend/packages/backstage-plugin-rag-backend/test/router.test.ts` |
+| NFR-SEC-15 | [D-236](../decision-log.md#d-236); periods in the [data-flow inventory](data-flow-inventory.md); `sessionHash` in `session-binding.ts` | `tests/architecture/guardrail-version.architecture.test.ts`, `query-handler.test.ts`, `frontend/packages/backstage-plugin-rag-backend/test/router.test.ts` |
 | NFR-SEC-16 | `assertEuModelArn` in `infra/config.ts`; read [D-45](../decision-log.md#d-45) before you change a model ARN | `infra/model-region-check.test.ts`, `tests/model-config.test.ts` |
 | NFR-SEC-17 | `infra/constructs/query-guardrails.ts` | ADR-0008 |
 
@@ -343,14 +343,14 @@ Where it lives:
 
 | ID | Names | Evidence |
 |---|---|---|
-| NFR-OBS-01 | `src/modules/serving/handler.ts`, `lambda-handler.ts` | `handler.test.ts`, `lambda-handler.test.ts`, `scripts/quick-check.mjs` |
+| NFR-OBS-01 | `src/modules/serving/query-handler.ts`, `lambda-handler.ts` | `query-handler.test.ts`, `lambda-handler.test.ts`, `scripts/quick-check.mjs` |
 | NFR-OBS-02 | `infra/constructs/query-api-construct.ts`, `cost-control-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
-| NFR-OBS-03 | `ingestion-function.ts`, `ops-alarm.ts`, `import-source-construct.ts`, `s3-vectors-kb-construct.ts`; alarm names and first actions in the [RUNBOOK](../RUNBOOK.md) | `tests/architecture/sync-alarms.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
-| NFR-OBS-04 | `addAlarmAction`, `addOkAction`; `infra/constructs/ops-alarm.ts`, `infra/ingestion-stack.ts`, `index-source-construct.ts` | `tests/architecture/observability.architecture.test.ts` |
+| NFR-OBS-03 | `importer-lambda.ts`, `ops-alarm.ts`, `import-machine.ts`, `s3-vectors-kb-construct.ts`; alarm names and first actions in the [RUNBOOK](../RUNBOOK.md) | `tests/architecture/sync-alarms.architecture.test.ts`, `tests/architecture/observability.architecture.test.ts` |
+| NFR-OBS-04 | `addAlarmAction`, `addOkAction`; `infra/constructs/ops-alarm.ts`, `infra/ingestion-stack.ts`, `index-machine.ts` | `tests/architecture/observability.architecture.test.ts` |
 | NFR-OBS-05 | `EmailSubscription` in `infra/ingestion-stack.ts`; `infra/deployment-config.ts` | `deployment/production.json` (`opsAlertEmail`) |
 | NFR-OBS-06 | `infra/constructs/log-retention.ts` | `tests/architecture/observability.architecture.test.ts` ("every explicit log group carries bounded retention") |
-| NFR-OBS-07 | `answer-policy.ts` puts the Draft's steps before its own; `handler.ts` writes them on refusals and answers; D-221, D-297 | `answer-policy.test.ts`, `handler.test.ts` |
-| NFR-OBS-08 | `src/modules/serving/handler.ts` | `handler.test.ts` |
+| NFR-OBS-07 | `answer-policy.ts` puts the Draft's steps before its own; `query-handler.ts` writes them on refusals and answers; D-221, D-297 | `answer-policy.test.ts`, `query-handler.test.ts` |
+| NFR-OBS-08 | `src/modules/serving/query-handler.ts` | `query-handler.test.ts` |
 | NFR-OBS-09 | `infra/constructs/observability-construct.ts` (`Dashboard`) | `tests/architecture/observability.architecture.test.ts` |
 
 ---
@@ -365,7 +365,7 @@ The architecture rules run as tests, and the whole application can run on fakes 
 | NFR-MAINT-02 | `Implemented` | Every external-boundary interface must have 1 production implementation and 1 fake. An interface swaps implementations in production only with 2 or more production implementations. | Hard invariant. |
 | NFR-MAINT-03 | `Implemented` | Architecture rules must be executable tests, not prose. | 19 architecture test suites cover Region, stack ownership, wiring, implementations, observability, alarm names, query API shape and IAM, no AWS in core, sync alarms, cadence and machines, environment and response contracts, and others. An architecture test changes only with an ADR. |
 | NFR-MAINT-04 | `Implemented` | 1 green checkpoint must check every change. | The checkpoint has 2 checks, run 1 at a time. The first is the `check` script: `typecheck`, `lint`, `lint:mermaid`, `test` (the ingestion and evaluation tests included) and `synth`. The second is the strict documentation build. No GitLab CI run of the same jobs exists yet. |
-| NFR-MAINT-05 | `Implemented` | The application layer must run end to end with no AWS (fakes only). | The test-support builder wires the whole query path on fakes (`tests/support/fake-router.ts`). |
+| NFR-MAINT-05 | `Implemented` | The application layer must run end to end with no AWS (fakes only). | The test-support builder wires the whole query path on fakes (`tests/support/fake-answer-path.ts`). |
 | NFR-MAINT-06 | `Implemented` | Ingestion tests must run with no AWS calls and no extra test packages. | The tests use vitest and in-memory fakes. The live suites are opt-in and skip without their variable. |
 | NFR-MAINT-07 | `Implemented` | A dependency must be added only when it removes more code than it adds or does platform work. No framework is banned by name. | The library strategy of ADR-0014. The dependencies are CDK, vitest, tsx, the AWS SDK clients and a few build and lint tools (`esbuild`, `eslint`, `typescript`, `jsonata`) and `htmlparser2`, the HTML parser of the draft evaluation set. |
 | NFR-MAINT-08 | `Partial` | Continuous integration must run the green checkpoint on every change. | The CI configuration runs the checks in 5 `validate` jobs. The pipeline has not run in GitLab, and GitHub does not run it. |

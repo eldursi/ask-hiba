@@ -6,7 +6,7 @@
 // Step Functions context object `$$.Execution` (`Id`, `Name`, `StartTime`).
 //
 // A transient AWS error leaves the handler as `TransientAwsError`, which CONTROL_RETRY retries.
-import { required, requiredInt, type Env } from '../core/config.js';
+import { required, requiredInt, type Env } from '../core/env.js';
 import { bedrockAgentClient, dynamoDocumentClient, stepFunctionsClient } from '../aws/clients.js';
 import { bedrockHasActiveJob, executionStatus } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';

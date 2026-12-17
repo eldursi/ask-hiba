@@ -1,6 +1,6 @@
 // Architecture test: the ImportSource machine and its wiring into
 // RagIngestionStack, run in the ASL simulator. 1 execution per source; this is the 1 home for its paths.
-// The project-or-space child: import-batch-steps.test.ts. IndexSource: index-source-construct.test.ts.
+// The project-or-space child: import-batch-steps.test.ts. IndexSource: index-machine.test.ts.
 // The schedules: architecture/sync-cadence.
 import { describe, it, expect } from 'vitest';
 import { Stack } from 'aws-cdk-lib';
@@ -9,7 +9,7 @@ import { Table, AttributeType } from 'aws-cdk-lib/aws-dynamodb';
 import { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import { Topic } from 'aws-cdk-lib/aws-sns';
-import { ImportSource } from '../../infra/constructs/import-source-construct.js';
+import { ImportSource } from '../../infra/constructs/import-machine.js';
 import { IMPORT_LOCK, INDEX_LOCK, SOURCE_IMPORT_DEFAULTS, SYNC_TIMING } from '../../infra/constructs/sync-timing.js';
 import { synthIngestion } from '../support/synth.js';
 import { definitions, simulate, TaskFailure, type AslDefinition, type AslState, type TaskCall } from '../support/asl-simulator.js';

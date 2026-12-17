@@ -3,7 +3,7 @@
 // `If-None-Match: *` for the first, so 2 writers cannot both win. The loser gets `StateConflict`.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
-import type { StateStorePort, StoredState } from '../core/scope-run.js';
+import type { StateStorePort, StoredState } from '../core/scope-file.js';
 import { stateKey } from '../core/state.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
 

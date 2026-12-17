@@ -1,11 +1,11 @@
 // The live evaluation runner: the ONLY evaluation path. It sends each evaluation case to the
-// deployed /query API (router + the configured answer path + Answer policy - what a user gets), then reads
+// deployed /query API (answer path + the configured generation + Answer policy - what a user gets), then reads
 // that request's audit record by traceId from CloudWatch Logs with IAM credentials. The
 // retrieved-sources list lives only in the audit record; the public API never returns it.
 //
 // Per case it scores Citation recall (the expected source is cited) or Refusal correctness, and
 // reports both per category against the pass marks. It also returns an observations document, which the
-// offline scorer (`score.ts`) re-scores, optionally adds the AgentCore judges to, and the CI scoring job reads.
+// offline scorer (`score-cli.ts`) re-scores, optionally adds the AgentCore judges to, and the CI scoring job reads.
 //
 // No file system, no process exit and no AWS SDK here: the CLI (`run_live_eval.mjs`) and the
 // scheduled runner Lambda (`infra/lambdas/eval-runner`) supply those.

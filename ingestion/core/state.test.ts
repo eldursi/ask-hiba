@@ -56,10 +56,10 @@ describe('state file: contract and round trip', () => {
   });
 
   it.each<[SyncSource, string]>([['gitlab', GITLAB_SCOPE], ['confluence', 'ENG']])(
-    'the empty state of %s round-trips and has no lease, cursor, record or saved listing', (source, scope) => {
+    'the empty state of %s round-trips and has no owner mark, cursor, record or saved listing', (source, scope) => {
       const empty = emptyState(source, scope);
       expect(empty).toEqual({
-        source, scope, lease: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [],
+        source, scope, ownerMark: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [],
         inFlight: [], listing: null,
       });
       expect(parseState(source, scope, serializeState(empty))).toEqual(empty);
@@ -113,7 +113,7 @@ describe('state file: the parser is strict', () => {
 
   it('an extra field is StateCorruptError, at the top and in every nested record', () => {
     corruptGitlab((s) => { s.version = 1; });
-    corruptGitlab((s) => { s.lease.owner = 'x'; });
+    corruptGitlab((s) => { s.ownerMark.owner = 'x'; });
     corruptGitlab((s) => { s.cursor.extra = 'x'; });
     corruptGitlab((s) => { s.docs['README.md'].extra = 1; });
     corruptGitlab((s) => { s.docs['README.md'].body.extra = 1; });
@@ -188,9 +188,9 @@ describe('state file: the parser is strict', () => {
     // a wrong type is StateCorruptError
     {
       corruptGitlab((s) => { s.scope = 7; });
-      corruptGitlab((s) => { s.lease = 'x'; });
-      corruptGitlab((s) => { s.lease = []; });
-      corruptGitlab((s) => { s.lease.invocation = 7; });
+      corruptGitlab((s) => { s.ownerMark = 'x'; });
+      corruptGitlab((s) => { s.ownerMark = []; });
+      corruptGitlab((s) => { s.ownerMark.invocation = 7; });
       corruptGitlab((s) => { s.cursor = 'main'; });
       corruptGitlab((s) => { s.docs = []; });
       corruptGitlab((s) => { s.docs = null; });
@@ -220,10 +220,10 @@ describe('state file: the parser is strict', () => {
       corruptGitlab((s) => { s.failures['docs/other.md'].run = ''; });
       corruptGitlab((s) => { s.heldBack['notes/latin1.md'].run = ''; });
       for (const bad of ['2026-12-03', '2026-12-03T03:21:12', '2026-12-03T03:21:12.500Z', '2026-12-03 03:21:12Z', 7, null]) {
-        corruptGitlab((s) => { s.lease.expiresAt = bad; });
+        corruptGitlab((s) => { s.ownerMark.expiresAt = bad; });
         corruptGitlab((s) => { s.heldBack['notes/latin1.md'].at = bad; });
       }
-      corruptGitlab((s) => { s.lease.invocation = ''; });
+      corruptGitlab((s) => { s.ownerMark.invocation = ''; });
       corruptConfluence((s) => { s.unreadable.since = 'yesterday'; });
       corruptConfluence((s) => { s.unreadable.lastGoodSync = 'yesterday'; });
       corruptConfluence((s) => { s.unreadable.lastGoodSync = ''; });

@@ -4,7 +4,7 @@ import { SOURCE_PREFIXES, STATE_ROOT, type SyncSource } from '../../contracts/ru
 import { StateCorruptError } from './errors.js';
 import { UTC_SECONDS_ISO, stableJson } from './formats.js';
 
-export interface Lease { readonly invocation: string; readonly expiresAt: string }
+export interface OwnerMark { readonly invocation: string; readonly expiresAt: string }
 export interface GitlabCursor { readonly branch: string; readonly sha: string }
 export interface ConfluenceCursor { readonly spaceId: string }
 export type Cursor = GitlabCursor | ConfluenceCursor;
@@ -50,7 +50,7 @@ type SavedListing = ListingStage | FetchingStage;
 export interface ScopeState {
   readonly source: SyncSource
   readonly scope: string
-  readonly lease: Lease | null
+  readonly ownerMark: OwnerMark | null
   readonly cursor: Cursor | null
   readonly docs: Readonly<Record<string, DocRecord>>
   readonly heldBack: Readonly<Record<string, HeldBackRecord>>
@@ -62,7 +62,7 @@ export interface ScopeState {
 }
 
 export const STATE_FIELDS = [
-  'source', 'scope', 'lease', 'cursor', 'docs', 'heldBack', 'failures', 'unreadable', 'refetch', 'inFlight', 'listing',
+  'source', 'scope', 'ownerMark', 'cursor', 'docs', 'heldBack', 'failures', 'unreadable', 'refetch', 'inFlight', 'listing',
 ] as const;
 
 
@@ -101,7 +101,7 @@ export const metadataKey = (objectKey: string): string => `${objectKey}.metadata
 
 export function emptyState(source: SyncSource, scope: string): ScopeState {
   checkScope(scope);
-  return { source, scope, lease: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [], inFlight: [], listing: null };
+  return { source, scope, ownerMark: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [], inFlight: [], listing: null };
 }
 
 /** `stableJson`: equal states give equal bytes, so a state write that changes nothing is detectable. */
@@ -193,7 +193,7 @@ function failureRecord(v: unknown, at: string): void {
   text(o.run, `${at}.run`);
 }
 
-function lease(v: unknown, at: string): void {
+function ownerMark(v: unknown, at: string): void {
   if (v === null) return;
   const o = exact(v, at, ['invocation', 'expiresAt']);
   text(o.invocation, `${at}.invocation`);
@@ -298,7 +298,7 @@ export function parseState(source: SyncSource, scope: string, body: string): Sco
   const o = exact(raw, 'state', STATE_FIELDS);
   if (o.source !== source) bad('state.source', `is ${JSON.stringify(o.source)}, expected ${source}`);
   if (o.scope !== scope) bad('state.scope', `is ${JSON.stringify(o.scope)}, expected ${scope}`);
-  lease(o.lease, 'state.lease');
+  ownerMark(o.ownerMark, 'state.ownerMark');
   if (o.cursor !== null) cursor(source, o.cursor, 'state.cursor');
   keyed(o.docs, 'state.docs', docRecord);
   keyed(o.heldBack, 'state.heldBack', heldBackRecord);

@@ -1,11 +1,11 @@
 {
   "_comment": "The state file of 1 scope, ingestion-state/<source>/<URL-encoded scope>.json. No format version: a strict parser fails closed. ingestion/core/state.test.ts pins the example and the field list to ingestion/core/state.ts.",
-  "fields": ["source", "scope", "lease", "cursor", "docs", "heldBack", "failures", "unreadable", "refetch", "inFlight", "listing"],
+  "fields": ["source", "scope", "ownerMark", "cursor", "docs", "heldBack", "failures", "unreadable", "refetch", "inFlight", "listing"],
   "heldBackReasons": ["not-utf8", "metadata-malformed", "metadata-over-budget", "unread-3-runs"],
   "example": {
     "source": "gitlab",
     "scope": "meridian/handbook",
-    "lease": {"invocation": "8f1c2a9e-3b7d-4c21-9a0e-5d6f7a8b9c0d", "expiresAt": "2026-12-03T03:21:12Z"},
+    "ownerMark": {"invocation": "8f1c2a9e-3b7d-4c21-9a0e-5d6f7a8b9c0d", "expiresAt": "2026-12-03T03:21:12Z"},
     "cursor": {"branch": "main", "sha": "9f2c1d0e5b7a4c3d8e6f1a2b3c4d5e6f70819a2b"},
     "docs": {
       "README.md": {
@@ -32,7 +32,7 @@
   "confluenceExample": {
     "source": "confluence",
     "scope": "ENG",
-    "lease": null,
+    "ownerMark": null,
     "cursor": {"spaceId": "12345"},
     "docs": {
       "98001.html": {

@@ -20,7 +20,7 @@ Where to start:
 
 ImportSource runs 1 execution per source, twice a day, and a child execution imports each project or space through the importer. A complete or safe import sends 1 index request to SQS, and IndexSource starts the Knowledge Base job and commits the result. Each importer call stops at its time margin and saves progress, so the next call resumes from the state file. There is no webhook.
 
-[ADR-0022](../docs/adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the steps, the ownership rules and the failure handling.
+[ADR-0022](../docs/adr/0022-queue-driven-ingestion-after-each-source-import.md) holds the steps, the ownership rules and the failure handling.
 
 Details:
 

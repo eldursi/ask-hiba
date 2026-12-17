@@ -1,5 +1,5 @@
 // Conversation (GLOSSARY): the Questions and Answers of 1 chat thread, over the ConversationStore port.
-// The Router opens it before generation and records the turn after the Answer policy, so the store
+// The AnswerPath opens it before generation and records the turn after the Answer policy, so the store
 // keeps only text the Answer policy let through: a refusal, a blocked turn or an Answer policy error is stored
 // with an empty answer, which is never sent to the model again. A session fault never errors: a
 // failed read starts a new session with a step; a failed save comes back as `saveFailed`.

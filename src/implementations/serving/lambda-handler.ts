@@ -1,15 +1,15 @@
 // API Gateway REST -> handler implementation. It owns transport only: the shared secret, the origin,
 // the content type, the JSON decode and CORS. It hands the decoded body and the header facts to the
-// transport-agnostic modules (handler.ts, feedback-handler.ts), which validate every field.
+// transport-agnostic modules (query-handler.ts, feedback-handler.ts), which validate every field.
 //
 // Access: in mode `none` the API is public and unauthenticated, with no IP
 // allowlist. In mode `secret-header` the edge accepts a request only when `x-rag-shared-secret`
 // equals the deployed secret. The Lambda event types are a minimal local interface, so no
 // dependency is needed for a few fields.
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { auditRejected, handleQuery } from '../../modules/serving/handler.js';
+import { auditRejected, handleQuery } from '../../modules/serving/query-handler.js';
 import { handleFeedback } from '../../modules/serving/feedback-handler.js';
-import type { Router } from '../../modules/router/router.js';
+import type { AnswerPath } from '../../modules/answer-path/answer-path.js';
 import type { AuditLog } from '../../modules/interfaces/audit-log.js';
 import type { Feedback } from '../../modules/interfaces/feedback.js';
 import { err, ok, type Result } from '../../core/result/result.js';
@@ -41,7 +41,7 @@ export interface LambdaInvocationContext {
   getRemainingTimeInMillis(): number;
 }
 
-// Kinds this edge emits before a request reaches the Router. They are not AppError kinds, but they
+// Kinds this edge emits before a request reaches the AnswerPath. They are not AppError kinds, but they
 // reach `body.kind` the same way, so `contracts/query-response.contract.json` pins this list too.
 export const REQUEST_ERROR_KINDS = [
   'request/disallowed-origin',
@@ -127,10 +127,10 @@ async function apiEntryChecks(
   return body;
 }
 
-// Builds the /query Lambda handler over a composed Router and AuditLog, so tests run it with
+// Builds the /query Lambda handler over a composed AnswerPath and AuditLog, so tests run it with
 // fakes and the production entry supplies real implementations.
-export function makeApiGatewayHandler(
-  router: Router,
+export function makeQueryHandler(
+  answerPath: AnswerPath,
   auditLog: AuditLog,
   browserPolicy: BrowserRequestPolicy,
   sharedSecret?: SharedSecret, // set only in secret-header mode
@@ -154,7 +154,7 @@ export function makeApiGatewayHandler(
     const binding = sharedSecret ? { owner: header(event, USER_HEADER)?.trim() ?? '', secret: await sharedSecret() } : undefined;
 
     // handleQuery validates the text and audits a rejected one.
-    const response = await handleQuery(router, reportedAuditLog, body.value, {
+    const response = await handleQuery(answerPath, reportedAuditLog, body.value, {
       sourceIp,
       ...(sessionId ? { sessionId } : {}),
       ...(binding ? { binding } : {}),

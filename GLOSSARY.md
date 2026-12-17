@@ -19,7 +19,7 @@ An employee who asks Questions, through a chat UI or another Caller.
 _Avoid_: colleague, client, caller (for a person), asker, end user
 
 **Caller**:
-Software that sends Questions to the system for a User: the Backstage backend, the Test MCP gateway, or the Evaluation.
+Software that sends Questions to the system for a User: the Backstage backend or the Evaluation.
 _Avoid_: client, user (for software)
 
 **Owner**:
@@ -105,7 +105,7 @@ The 1 JSON file per project or space in the Corpus bucket. It holds the cursor, 
 _Avoid_: checkpoint, claim, manifest
 
 **Owner mark**:
-The field in a State file (`lease` in the code) that names the importer call that may write that project or space now, and the time after which another call may take over. It is not the Source lock, which covers the whole Source.
+The field in a State file (`ownerMark` in the code) that names the importer call that may write that project or space now, and the time after which another call may take over. It is not the Source lock, which covers the whole Source.
 _Avoid_: claim, checkpoint claim
 
 **Version identity**:
@@ -253,10 +253,6 @@ _Avoid_: surface, chat app, leg, frontend (the code folder)
 **Backstage backend**:
 The server part of the Backstage plugin. It forwards each Question and adds the shared secret when configured.
 _Avoid_: proxy, BFF
-
-**Test MCP gateway**:
-A temporary dev-only entry point that lets AI coding tools ask Questions. MCP is a standard way for AI tools to call outside tools.
-_Avoid_: MCP server
 
 ### Stopping the system
 

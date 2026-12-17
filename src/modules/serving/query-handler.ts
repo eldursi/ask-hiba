@@ -6,7 +6,7 @@ import { err, match, ok, type Result } from '../../core/result/result.js';
 import { assertNever } from '../../core/assert.js';
 import type { Answer, Question } from '../../core/entities/entities.js';
 import { errorMessage, type AppError, type AuditLogError } from '../../core/errors/errors.js';
-import type { QueryOutcome, Router } from '../router/router.js';
+import type { QueryOutcome, AnswerPath } from '../answer-path/answer-path.js';
 import type { AuditLog, QueryAuditEvent } from '../interfaces/audit-log.js';
 import type { IndexStatus } from '../interfaces/freshness-check.js';
 import { withRequestDeadline } from './request-deadline.js';
@@ -253,7 +253,7 @@ function questionText(body: unknown): Result<string, { error: string; note: stri
 // `body` is the decoded request body; a body without a valid `text` is a 400 `request/malformed`,
 // audited best effort. It never throws: the answer path returns an outcome for every request, including a timeout.
 export async function handleQuery(
-  router: Router,
+  answerPath: AnswerPath,
   auditLog: AuditLog,
   body: unknown,
   facts: QueryFacts,
@@ -277,7 +277,7 @@ export async function handleQuery(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(new Error('answer deadline exceeded')), req.deadlineMs);
   try {
-    outcome = await withRequestDeadline(controller.signal, () => router.run(question, controller.signal));
+    outcome = await withRequestDeadline(controller.signal, () => answerPath.run(question, controller.signal));
   } finally {
     clearTimeout(timer);
   }

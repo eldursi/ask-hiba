@@ -1,5 +1,5 @@
 // `<RagChat>`: the conversation thread with the question box pinned under it (a chat layout). It
-// only draws what `answer-view.ts` decides; request and thread state live in `useRagConversation`.
+// only draws what `answer-view-model.ts` decides; request and thread state live in `useRagConversation`.
 // The widget renders it through `ThemedRagChat`, which themes it through `style`.
 import {
   useCallback,
@@ -13,7 +13,7 @@ import {
   type KeyboardEvent,
   type Ref,
 } from 'react';
-import { COMPOSER, COMPOSER_HINT, EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from './answer-view.js';
+import { COMPOSER, COMPOSER_HINT, EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import type { RagTurn } from './conversation.js';
 import { useRagConversation } from './hooks.js';
@@ -39,7 +39,7 @@ export interface RagChatProps {
   onNewConversationChange?: (reset: (() => void) | null) => void;
 }
 
-/** Draws an `ErrorView`; the title, tone and sentence are decided in `answer-view.ts`. */
+/** Draws an `ErrorView`; the title, tone and sentence are decided in `answer-view-model.ts`. */
 function ErrorBox({ error }: { error: ErrorView }): React.JSX.Element {
   return (
     <div className="rag-chat__error" role="alert">

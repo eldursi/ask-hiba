@@ -14,7 +14,7 @@ import {
 } from './transient.js';
 import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import { InvalidEvent, lastCompleteSyncItem, parseExecution, parseMoment } from '../core/source-record.js';
-import { requiredInt } from '../core/config.js';
+import { requiredInt } from '../core/env.js';
 import { FakeMetrics, cancelled, conditionalFailure, quietLogs } from '../tests/support/fake-control.js';
 
 const meta = { $metadata: {} };

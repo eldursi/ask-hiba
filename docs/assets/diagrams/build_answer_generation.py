@@ -1,6 +1,6 @@
 """Builds answer-generation.svg: one question on AWS, from the Backstage plugin to the audit record.
 
-Labels follow src/modules/router/router.ts (step order), src/compose.ts, src/implementations/**,
+Labels follow src/modules/answer-path/answer-path.ts (step order), src/compose.ts, src/implementations/**,
 infra/retrieval-stack.ts, infra/constructs/query-api-construct.ts and infra/api-protection.ts.
 Run: python3 docs/assets/diagrams/build_answer_generation.py (PNG: see poster.py).
 """
@@ -12,7 +12,7 @@ W, H = 1900, 1150
 p = Poster(W, H)
 p.header("Answer Generation: One Question to One Grounded Answer",
          "Backstage plugin, API Gateway, 1 query Lambda run: fixed steps, 1 search, 1 answer check",
-         "Steps in router order (src/modules/router/router.ts). No Knowledge Base call on the question path (D-235).",
+         "Steps in answer path order (src/modules/answer-path/answer-path.ts). No Knowledge Base call on the question path (D-235).",
          execution_key=False)
 
 # Outside AWS.
@@ -26,7 +26,7 @@ p.panel(190, 158, 300, 744, "Entry", "1 API, 1 query Lambda")
 p.icon("AmazonAPIGateway", 205, 245, 44)
 p.text(259, 260, ["Amazon API Gateway", "REST, REGIONAL, stage prod", "POST /query, POST /feedback", "3 req/s, burst 10"],
        size=13, weight="first-bold", gap=16)
-p.chip(205, 400, 272, 118, ["apiProtection (CDK context)", "none (default, ADR-0019): no", "authentication",
+p.chip(205, 400, 272, 118, ["apiProtection (CDK context)", "none (default, ADR-0020): no", "authentication",
                             "secret-header (ADR-0020): only", "requests with x-rag-shared-secret;",
                             "Secrets Manager ProxySecret"])
 p.icon("AWSLambda", 205, 550, 44)
@@ -39,7 +39,7 @@ p.pill(205, 690, 272, "No agent loop (D-142)")
 p.text(212, 750, ["1 question: 1 search and 1 answer,", "then 1 grounding check. No retry loop."], size=12, color=MUTED, gap=15)
 p.arrow([(227, 594), (227, 650), (500, 650), (500, 276), (523, 276)], "control", "1 run per question", at=(370, 650))
 
-# The router steps.
+# The answer path steps.
 p.panel(510, 158, 720, 744, "QueryFn: the steps of 1 question", "Every question takes the same steps")
 A = [(245, 62, ["1  API entry checks", "secret-header mode: x-rag-shared-secret;", "origin, content type, body"]),
      (321, 62, ["2  Freshness check", "SystemStateTable: index age from", "Last complete syncs; stale over 48 h"]),

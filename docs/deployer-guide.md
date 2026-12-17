@@ -12,7 +12,6 @@
 [token-procedure]: sources-and-tokens.md#put-a-token-into-its-secret
 [ci-pipeline]: ci-pipeline.md
 [owner-checklist]: owner-checklist.md
-[ai-tool]: connect-ai-coding-tool.md
 [decision-log]: decision-log.md
 [data-flow]: system/data-flow-inventory.md
 [home]: index.md

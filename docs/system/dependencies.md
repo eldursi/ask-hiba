@@ -18,7 +18,7 @@ The table gives each reason, and the Proof column names the code that shows it.
 
 | Language | Reason | Proof |
 |---|---|---|
-| TypeScript | **Typed contracts.** The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union (AGENTS.md rule 4), so the compiler finds every place that must handle a new error kind. | `src/core/errors/errors.ts`; `ERROR_PRESENTATION` exhaustively lists every error kind (`src/modules/serving/handler.ts`) |
+| TypeScript | **Typed contracts.** The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union (AGENTS.md rule 4), so the compiler finds every place that must handle a new error kind. | `src/core/errors/errors.ts`; `ERROR_PRESENTATION` exhaustively lists every error kind (`src/modules/serving/query-handler.ts`) |
 | TypeScript | **1 env contract.** The infrastructure and the Lambda share 1 language, so both read 1 file. CDK writes the variables and the Lambda reads them. | `contracts/query-settings.ts`; `toQueryLambdaEnv`; `readQuerySettings` |
 | TypeScript | **Layering is enforced.** A lint rule blocks AWS SDK imports in `src/core` and `src/modules`. An architecture test blocks the modules from importing implementations (AGENTS.md rule 3). Both checks need the code and the rule in 1 language. | `no-restricted-imports` in `eslint.config.mjs`; `tests/architecture/no-aws-in-core.architecture.test.ts` |
 | TypeScript | **CDK is TypeScript first.** Other languages reach CDK through a translation layer (jsii). The CDK tests synthesize the stacks in the same run as the Lambda tests. | `tests/architecture/` |
@@ -130,7 +130,7 @@ functions run the pinned SDK version and not the runtime's. The setting is `bund
 | `@vitest/coverage-v8` | `5.1.2` (exact) | 5.1.2 | Coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
 | `eslint` | `^10.16.0` | 10.16.0 | Flat-config lint |
 | `typescript-eslint` | `^8.74.0` | 8.74.0 | TS parser + plugin for the flat config |
-| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `infra/constructs/source-import-construct.test.ts`; owner approval, D-256). Version 1, not 2: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
+| `jsonata` | `1.8.7` (exact) | 1.8.7 | Evaluates the JSONata states of the sync machines in the ASL simulator (`tests/support/asl-simulator.ts`, `infra/constructs/importer-lambda.test.ts`; owner approval, D-256). Version 1, not 2: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
 | `@types/node` | `^24.19.4` | 24.19.4 | Matches the Node 24 Lambda runtime. `types: ["node"]` in `tsconfig.json` (node:net, node:fs, node:url, node:path are used in infra) |
 
 ---

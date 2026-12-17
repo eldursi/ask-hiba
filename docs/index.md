@@ -45,7 +45,6 @@ Each table below follows the site menu and lists every page with the question it
 |---|---|
 | [Ask a question](system/journey-employee.md) | What an employee sees: citations, refusals, feedback and the daily cap |
 | [Publish, change or remove a page](system/journey-content-owner.md) | How a content owner changes what HIBA can answer from |
-| [Use HIBA from an AI coding tool](connect-ai-coding-tool.md) | How to connect Claude Code, Cursor or Kiro to the dev test gateway |
 
 ### How it works
 

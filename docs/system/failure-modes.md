@@ -17,8 +17,6 @@ failure row further down.
 
 ### Before the Lambda (Backstage and API Gateway)
 
-The dev-only test MCP gateway sits in front of API Gateway. It turns any API 4xx into a generic `isError` result, "An internal error occurred" ([how to connect](../connect-ai-coding-tool.md)).
-
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 30}}}%%
 flowchart TD
@@ -132,12 +130,12 @@ Where it lives:
 
 | What | Where |
 |---|---|
-| HTTP status | `ERROR_PRESENTATION` in `src/modules/serving/handler.ts` |
-| API entry statuses | `makeApiGatewayHandler` in `src/implementations/serving/lambda-handler.ts` |
+| HTTP status | `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` |
+| API entry statuses | `makeQueryHandler` in `src/implementations/serving/lambda-handler.ts` |
 | API text | `ERROR_PRESENTATION`, and the `reject` calls of the API entry |
 | Backstage text | `USER_BUSY`, `USER_RATE`, `ALL_BUSY`, `STILL_BUSY`, `UNREACHABLE`, `TIMED_OUT` in `backstage-plugin-rag-backend/src/router.ts` |
-| UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts`; refusal titles in `toAnswerView` (`answer-view.ts`) |
-| Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `answer-view.ts` |
+| UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts`; refusal titles in `toAnswerView` (`answer-view-model.ts`) |
+| Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `answer-view-model.ts` |
 | Client-set kinds | `toRagError`, `isBackendRefusal` and `isBusy` in `client.ts` |
 
 ### Known issues in the error copy
@@ -151,8 +149,8 @@ The code behaves as described below. No ticket exists to change it.
    `{"message": ...}` 502 therefore reaches the client, which maps it to "busy". Only a non-JSON body becomes
    `serving/unexpected`.
 
-Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `answer-view.ts`, and
-`ERROR_PRESENTATION` in `handler.ts`.
+Where it lives: `toRagError` and `isBusy` in `client.ts`, `callApi` in `router.ts`, `errorTone` in `answer-view-model.ts`, and
+`ERROR_PRESENTATION` in `query-handler.ts`.
 
 ## How to read this page
 
@@ -193,7 +191,7 @@ run follows each index request. The states of each machine are in
 Production has not run this design yet. On dev it runs against the source mock, and the dev mock acceptance passed all 12 checks. In the dev test with the source mock, GitLab failed and Confluence succeeded, because each source runs in its own ImportSource execution.
 We have not observed a failed Map run or a timed-out task live. The AWS console shows the same names as this page.
 
-Where it lives: [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) records the queue-driven
+Where it lives: [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-import.md) records the queue-driven
 design, and D-265 records the dev mock acceptance in the [decision log](../decision-log.md).
 
 ### How 1 source run ends
@@ -283,7 +281,7 @@ stateDiagram-v2
   IndexSource start. Nothing renews the expiry.
 - "Outcome unknown" is 1 of `uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed` (D6.2a).
 
-Where it lives: the machines are in `import-source-construct.ts` and `index-source-construct.ts`. The lock expiry
+Where it lives: the machines are in `import-machine.ts` and `index-machine.ts`. The lock expiry
 values are `IMPORT_LOCK` and `INDEX_LOCK` in `sync-timing.ts`.
 
 ### When the next import can run
@@ -381,7 +379,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | Settings and the queue | `syncSchedulesEnabled`; `import-batch-steps.ts` (child executions); [D-133](../decision-log.md#d-133) and ADR-0022 (the queue) |
-| D1.1 | `CfnSchedule` and `ScheduleDlq` in `import-source-construct.ts` |
+| D1.1 | `CfnSchedule` and `ScheduleDlq` in `import-machine.ts` |
 | D1.2 | `IMPORT_LOCK` and `INDEX_LOCK` in `sync-timing.ts`; `executionAlarms` in `ops-alarm.ts` |
 | D1.4 | `sync-alarms.architecture.test.ts`, `sync-machines.architecture.test.ts` |
 | D1.5 | the `SyncNoRedrive` policy; `sync-machines.architecture.test.ts`; the [deployer guide](../deployer-guide.md), section 5, check 5 |
@@ -554,8 +552,8 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| D3.1 | `ingestion/sources/http.ts`; `GitLabHttpSource.head` in `gitlab-client.ts`; `confluence-client.ts`; `ALL_UNREADABLE` in `import-source-construct.ts` |
-| D3.2 | `ingestion/core/scope-run.ts`; `addImporterLogAlarms` in `ingestion-function.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
+| D3.1 | `ingestion/sources/http.ts`; `GitLabHttpSource.head` in `gitlab-client.ts`; `confluence-client.ts`; `ALL_UNREADABLE` in `import-machine.ts` |
+| D3.2 | `ingestion/core/scope-run.ts`; `addImporterLogAlarms` in `importer-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
 | D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
 | D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
 | D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `ingestion/core/retry.ts`; D-267; `scope-run.batches.test.ts`, `scope-worker.test.ts` |
@@ -722,12 +720,12 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | D6.0 | `ingestion/handlers/index-consumer.ts`; `index-consumer.test.ts` |
-| D6.1 | `INDEX_CAPACITY_RETRY`; `index-source-construct.test.ts`; ADR-0022 (the live result) |
+| D6.1 | `INDEX_CAPACITY_RETRY`; `index-machine.test.ts`; ADR-0022 (the live result) |
 | D6.2 | `plan.test.ts`, rule 2 (a removal marker removes the vectors) |
-| D6.2a, D6.2b | `DYNAMO_LOCK_RETRY` (D6.2b); `index-source-construct.test.ts` |
-| D6.3 | `index-source-construct.ts` |
+| D6.2a, D6.2b | `DYNAMO_LOCK_RETRY` (D6.2b); `index-machine.test.ts` |
+| D6.3 | `index-machine.ts` |
 | D6.4 | `src/implementations/sdk-error-map.ts`; D-22 (index settings cannot change in place) |
-| D6.5 | `StartIngestionJob` in `index-source-construct.ts`; AWS docs: [StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html) |
+| D6.5 | `StartIngestionJob` in `index-machine.ts`; AWS docs: [StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html) |
 | D6.6 | `KbIngestionFailures` in `s3-vectors-kb-construct.ts` |
 | Accepted risk | D-265 (Bedrock can show an earlier job after a takeover) |
 
@@ -790,7 +788,7 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q1.1 | `RAG_QUERY_TIMEOUT_MS` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `ragErrorMessage` in `answer-view.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
+| Q1.1 | `RAG_QUERY_TIMEOUT_MS` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `ragErrorMessage` in `answer-view-model.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
 | Q1.2 | `isBackendRefusal`, `toNotAllowedError` and `isBusy` in `client.ts`; `client.test.ts` |
 
 ### Q2. API Gateway
@@ -853,7 +851,7 @@ Where it lives:
 |---|---|
 | Q2.1 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` and `QueryApi` in `infra/constructs/query-api-construct.ts`; the `THROTTLED` gateway response |
 | Q2.2 | `QUERY_RESERVED_CONCURRENCY` and `QueryFn` in `query-api-construct.ts` |
-| Q2.3 | `QueryApi` with `AuthorizationType.NONE` in `query-api-construct.ts`; ADR-0019; `tests/architecture/query-api.architecture.test.ts` pins this state |
+| Q2.3 | `QueryApi` with `AuthorizationType.NONE` in `query-api-construct.ts`; ADR-0020; `tests/architecture/query-api.architecture.test.ts` pins this state |
 | Q2.4 | `createQueryLimiter` in `frontend/packages/backstage-plugin-rag-backend/src/router.ts` |
 
 ### Q3. API entry (`src/implementations/serving/lambda-handler.ts`)
@@ -905,11 +903,11 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q3.0 | `makeApiGatewayHandler` and `hasSharedSecret` in `lambda-handler.ts`; ADR-0020; `errorTitle` in `answer-view.ts`; `lambda-handler.test.ts` |
-| Q3.1 | `makeApiGatewayHandler` and `apiEntryChecks` in `lambda-handler.ts`; `lambda-handler.test.ts` |
+| Q3.0 | `makeQueryHandler` and `hasSharedSecret` in `lambda-handler.ts`; ADR-0020; `errorTitle` in `answer-view-model.ts`; `lambda-handler.test.ts` |
+| Q3.1 | `makeQueryHandler` and `apiEntryChecks` in `lambda-handler.ts`; `lambda-handler.test.ts` |
 | Q3.2 | `isJsonContentType` in `lambda-handler.ts` |
 | Q3.3 | `parseJsonObjectBody` in `lambda-handler.ts` |
-| Q3.4 | `MAX_QUERY_CHARS` in `handler.ts` |
+| Q3.4 | `MAX_QUERY_CHARS` in `query-handler.ts` |
 | Q3.6 | `reportingDeliveryFailure` and `AUDIT_DELIVERY_FAILED` (`contracts/runtime-constants.ts`) in `lambda-handler.ts`; `logEventAlarm` `AuditDeliveryFailed` in `infra/constructs/observability-construct.ts` |
 | Q3.7 | `src/implementations/serving/entry.ts`; `createProductionApp` in `src/compose.ts`; D-206 (a deploy with no source is allowed) |
 
@@ -923,7 +921,7 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q4.3 | `makeDynamoReadClient` (D-138); `readIndex` in `dynamo-freshness-check.ts`; `Router.steps` in `src/modules/router/router.ts`; `toAuditRecord` in `handler.ts` |
+| Q4.3 | `makeDynamoReadClient` (D-138); `readIndex` in `dynamo-freshness-check.ts`; `AnswerPath.steps` in `src/modules/answer-path/answer-path.ts`; `toAuditRecord` in `query-handler.ts` |
 
 ### Q5. Cost guard (`src/implementations/dynamo/dynamo-cost-guard.ts`)
 
@@ -991,8 +989,8 @@ Where it lives:
 | Q5.1 | `countOne` and `today` of `DynamoCostGuard` in `dynamo-cost-guard.ts`; the [deployer guide](../deployer-guide.md), "The file, filled" (cap values); `observability-construct.ts` |
 | Q5.2 | `readSpendStop` in `dynamo-cost-guard.ts` |
 | Q5.3 | `MAX_ATTEMPTS_FOR_DYNAMO_READS` in `aws-client-config.ts`; `countOne` in `dynamo-cost-guard.ts`; D-138 |
-| Q5.4 | `makeApiGatewayHandler` in `lambda-handler.ts`; `authorizeAnswer`; `dynamo-cost-guard.test.ts`; ADR-0007 |
-| Q5.5 | `Router.steps` in `router.ts`; `handleQuery` in `src/modules/serving/handler.ts`; ADR-0007 (refund, or count only answered requests) |
+| Q5.4 | `makeQueryHandler` in `lambda-handler.ts`; `authorizeAnswer`; `dynamo-cost-guard.test.ts`; ADR-0007 |
+| Q5.5 | `AnswerPath.steps` in `answer-path.ts`; `handleQuery` in `src/modules/serving/query-handler.ts`; ADR-0007 (refund, or count only answered requests) |
 | Q5.1 | ADR-0007 (the cap value is an owner decision) |
 | Q5.3 | ADR-0007 (the gap is deliberate) |
 
@@ -1011,7 +1009,7 @@ project in the account. Users get 502 `generation/backend-unavailable`. `Observa
 Probe: R1 with `--context dailyCap=200` (costs model tokens). Gap (test missing, Medium): live proof of
 the throttle metric.
 
-**Q7.3. Generation passes the request deadline.** The deadline is the remaining time minus 4 s. The Router returns a
+**Q7.3. Generation passes the request deadline.** The deadline is the remaining time minus 4 s. The answer path returns a
 typed timeout, and users get 504 `answering/timeout`. The request is audited, and the allowance is spent.
 `QueryApiQueryFnDurationAlarm` fires at p95 over 20 s.
 
@@ -1119,8 +1117,8 @@ Where it lives:
 |---|---|
 | Q7.1 | `sdk-error-map.ts`; `PermanentFailuresAlarm` in `observability-construct.ts`; `sdk-error-map.test.ts` |
 | Q7.2 | `MAX_ATTEMPTS_PER_APPLICATION_EXECUTION` in `aws-client-config.ts`; `sdk-error-map.ts`; `BEDROCK_THROTTLE_ALARM_THRESHOLD` in `observability-construct.ts` |
-| Q7.3 | `QUERY_DEADLINE_AUDIT_RESERVE_MS` in `lambda-handler.ts`; `Router.run` in `router.ts`; `QueryFnDurationAlarm` in `query-api-construct.ts` |
-| Q7.4 | `toDraft` and `emptyDraft` in `converse-generation.ts`; `toAnswerView` in `answer-view.ts`; `REFUSAL_ALARM_SETTINGS` in `observability-construct.ts` |
+| Q7.3 | `QUERY_DEADLINE_AUDIT_RESERVE_MS` in `lambda-handler.ts`; `AnswerPath.run` in `answer-path.ts`; `QueryFnDurationAlarm` in `query-api-construct.ts` |
+| Q7.4 | `toDraft` and `emptyDraft` in `converse-generation.ts`; `toAnswerView` in `answer-view-model.ts`; `REFUSAL_ALARM_SETTINGS` in `observability-construct.ts` |
 | Q7.5 | `toDraft` in `converse-generation.ts` |
 | Q7.6 | `toDraft` in `converse-generation.ts`; `GUARDRAIL_BLOCK_TEXT` (the block text) and `REFUSAL_TEXT`; `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH` in `query-guardrails.ts`; `converse-generation.test.ts`, `answer-policy.test.ts` |
 | Q7.7 | `createProductionApp` in `compose.ts`; `tests/architecture/env-contract.architecture.test.ts` |
@@ -1128,9 +1126,9 @@ Where it lives:
 | Q7.9, Q7.10 | `converse-generation.test.ts` |
 | Q7.15 | `hybridRetriever` and `isTextFieldNotReady` in `hybrid-retrieval.ts`; the `QueryVectors` [API reference](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) |
 | Q7.16 | `toRetrievalError` in `sdk-error-map.ts`; `hybrid-retrieval.test.ts`, `hybrid-retrieval-wiring.test.ts` |
-| Q7.17 | `conversation.ts`, `converse-generation.ts`, `DynamoConversationStore`; `conversation.test.ts`, `router.test.ts`, `converse-generation.test.ts`, `dynamo-conversation-store.test.ts` |
+| Q7.17 | `conversation.ts`, `converse-generation.ts`, `DynamoConversationStore`; `conversation.test.ts`, `answer-path.test.ts`, `converse-generation.test.ts`, `dynamo-conversation-store.test.ts` |
 | Q7.18 | `dynamo-conversation-store.ts`; D-234 |
-| Q7.14 | `handleQuery` and `openSession` in `handler.ts`; `handler.test.ts` |
+| Q7.14 | `handleQuery` and `openSession` in `query-handler.ts`; `query-handler.test.ts` |
 
 ### Q8. Answer policy (`src/modules/answering/answer-policy.ts`)
 
@@ -1178,7 +1176,7 @@ Where it lives:
 | Q8.2 | `GuardrailsGrounding.check` in `guardrails-grounding.ts` |
 | Q8.3 | `GUARD_CONTENT_MAX_CHARS` and `clamp` in `guardrails-grounding.ts`; `guardrails-grounding.test.ts` |
 | Q8.4 | `QUERY_MAX_CHARS` in `guardrails-grounding.ts` |
-| Q8.5 | `AnswerPolicy.finalise` in `answer-policy.ts`; `NO_ANSWER` verdict in `src/implementations/bedrock/bedrock-non-answer-check.ts`; `answer-policy.test.ts`, `handler.test.ts` |
+| Q8.5 | `AnswerPolicy.finalise` in `answer-policy.ts`; `NO_ANSWER` verdict in `src/implementations/bedrock/bedrock-non-answer-check.ts`; `answer-policy.test.ts`, `query-handler.test.ts` |
 | Q8.6 | `groundingThreshold` (default 0.7) in `contracts/query-settings.ts` and (0.6) in `deployment/production.json`; ADR-0008; the [deployer guide](../deployer-guide.md), section 5, check 8; D-226 |
 
 ### Q9. Audit (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`)
@@ -1198,7 +1196,7 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q9.1 | `AUDIT_FAILURE_POLICY`, `writeAudit` and `handleQuery` in `src/modules/serving/handler.ts`; `CloudWatchAuditLog`; `reportingDeliveryFailure` in `lambda-handler.ts`; `handler.test.ts`, `lambda-handler.test.ts` |
+| Q9.1 | `AUDIT_FAILURE_POLICY`, `writeAudit` and `handleQuery` in `src/modules/serving/query-handler.ts`; `CloudWatchAuditLog`; `reportingDeliveryFailure` in `lambda-handler.ts`; `query-handler.test.ts`, `lambda-handler.test.ts` |
 | Q9.2 | `infra/retrieval-stack.ts`, log group `/rag/audit-retrieval` |
 
 ### Q10. Response
@@ -1222,9 +1220,9 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| Q10.1 | `ERROR_PRESENTATION` in `handler.ts`; `toRagErrorKind` in `client.ts`; `handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
-| Q10.2 | `QueryOutcome` in `router.ts`; `toResponse` in `handler.ts`; `readIndex` in `dynamo-freshness-check.ts` |
-| API entry strings | `makeApiGatewayHandler` in `lambda-handler.ts` |
+| Q10.1 | `ERROR_PRESENTATION` in `query-handler.ts`; `toRagErrorKind` in `client.ts`; `query-handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
+| Q10.2 | `QueryOutcome` in `answer-path.ts`; `toResponse` in `query-handler.ts`; `readIndex` in `dynamo-freshness-check.ts` |
+| API entry strings | `makeQueryHandler` in `lambda-handler.ts` |
 
 ## Deploy-time
 
@@ -1470,8 +1468,8 @@ Where it lives:
 
 | Failure | Where |
 |---|---|
-| S1, S2, S10 | ADR-0019 (mode `none`); ADR-0020 (mode `secret-header`) |
-| S3 | `makeApiGatewayHandler` in `lambda-handler.ts` |
+| S1, S2, S10 | ADR-0020 (modes `none` and `secret-header`) |
+| S3 | `makeQueryHandler` in `lambda-handler.ts` |
 | S5 | `AGENTS.md` rule 7; ADR-0010 |
 | S6 | `handleFeedback` in `src/modules/serving/feedback-handler.ts`; D-226 (Evaluation set cases); D-270 (the email, accepted risk) |
 | S7 | `ingestion/core/scope-worker.ts` |
@@ -1544,7 +1542,7 @@ Where it lives:
 | Failure | Where |
 |---|---|
 | O1 | `opsAlertEmail` in `infra/ingestion-stack.ts` |
-| O2 | `TreatMissingData.BREACHING` and `SourceFreshnessAlarm-<source>` in `index-source-construct.ts` |
+| O2 | `TreatMissingData.BREACHING` and `SourceFreshnessAlarm-<source>` in `index-machine.ts` |
 | O3 | `ERROR_ALARM_THRESHOLD` in `query-api-construct.ts`; `REFUSAL_ALARM_SETTINGS` in `observability-construct.ts` |
 | O5 | the [runbook](../RUNBOOK.md#spend-stop-blocks-all-query-spend), the Spend stop section |
 | O7 | AWS docs, [Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) |

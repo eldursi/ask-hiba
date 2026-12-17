@@ -5,7 +5,7 @@ import { describe, it, expect, expectTypeOf } from 'vitest';
 import { RerankCommand } from '@aws-sdk/client-bedrock-agent-runtime';
 import { ConverseCommand } from '@aws-sdk/client-bedrock-runtime';
 import { ConverseGeneration, parseCitationMarkers, type ConverseGenerationConfig } from './converse-generation.js';
-import type { Retriever } from '../s3vectors/hybrid-retrieval.js';
+import type { Retriever } from '../../modules/interfaces/retriever.js';
 import type { Passage } from '../../core/entities/entities.js';
 import type { Turn } from '../../modules/interfaces/conversation-store.js';
 
@@ -390,7 +390,7 @@ describe('ConverseGeneration: retriever and guardrail', () => {
   });
 });
 
-// Follow-ups on the Converse path: the Router hands over the earlier answered turns as `history`
+// Follow-ups on the Converse path: the AnswerPath hands over the earlier answered turns as `history`
 // (src/modules/conversation tests which turns those are). With history, the question is rewritten
 // for retrieval only; a rewrite fault is never an error to the caller.
 describe('ConverseGeneration: follow-ups', () => {

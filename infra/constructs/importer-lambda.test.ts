@@ -2,7 +2,7 @@
 // Lambda env vars are capped at 4 KB in total, and 960 GitLab project paths join to about 47 KB.
 // A company-size list synthesizes, stays out of the environment, and lands in the bundle next to `index.js`
 // (ADR-0025). These tests bundle for real (esbuild), so they set `aws:cdk:bundling-stacks`; the other
-// synth tests skip bundling (tests/support/test-app.ts). The cleanup function's list: cleanup-source-construct.test.ts.
+// synth tests skip bundling (tests/support/test-app.ts). The cleanup function's list: cleanup-lambda.test.ts.
 import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { Template } from 'aws-cdk-lib/assertions';

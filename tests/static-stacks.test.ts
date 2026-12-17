@@ -7,7 +7,7 @@ import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildApp } from '../infra/app.js';
 import { NO_BUNDLING, TEST_EMBEDDING_MODEL_ARN, testOutdir } from './support/test-app.js';
-import { DOCS_SITE_PATH } from '../infra/web-stack.js';
+import { DOCS_SITE_PATH } from '../infra/docs-stack.js';
 
 const names = (context?: Record<string, unknown>) =>
   buildApp({ ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...context }, testOutdir())

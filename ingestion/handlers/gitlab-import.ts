@@ -4,7 +4,7 @@ import { bundleDir } from '../aws/allowlist.js';
 import { readGitLabToken } from '../aws/secrets.js';
 import { GitLabScopeAdapter } from '../core/gitlab-scope-adapter.js';
 import type { ImportEvent, LambdaCall } from '../core/scope-worker.js';
-import { gitlabConfig } from './config.js';
+import { gitlabConfig } from './importer-config.js';
 import { GitLabHttpSource } from '../sources/gitlab-client.js';
 import { runImport, type BuildWiring } from './run-import.js';
 

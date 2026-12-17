@@ -19,9 +19,9 @@ import type { Construct } from 'constructs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { S3VectorsKbConstruct } from './constructs/s3-vectors-kb-construct.js';
-import { SourceImportConstruct } from './constructs/source-import-construct.js';
-import { ImportSource } from './constructs/import-source-construct.js';
-import { IndexSource } from './constructs/index-source-construct.js';
+import { ImporterLambda } from './constructs/importer-lambda.js';
+import { ImportSource } from './constructs/import-machine.js';
+import { IndexSource } from './constructs/index-machine.js';
 import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './constructs/sync-timing.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
@@ -167,7 +167,7 @@ export class IngestionStack extends Stack {
       gitlab: sourceImportSettings(sourceImportContext, 'gitlab'),
       confluence: sourceImportSettings(sourceImportContext, 'confluence'),
     };
-    const gitlabImport = new SourceImportConstruct(this, 'GitLabImport', {
+    const gitlabImport = new ImporterLambda(this, 'GitLabImport', {
       ...importerBase,
       secret: gitlabToken,
       source: 'gitlab',
@@ -179,7 +179,7 @@ export class IngestionStack extends Stack {
       allowlist: allowedProjects,
     });
 
-    const confluenceImport = new SourceImportConstruct(this, 'ConfluenceImport', {
+    const confluenceImport = new ImporterLambda(this, 'ConfluenceImport', {
       ...importerBase,
       secret: confluenceSecret, // JSON {"email": "...", "token": "..."}: Confluence Cloud basic auth
       source: 'confluence',

@@ -66,7 +66,6 @@ nav:
       - Ask a question: system/journey-employee.md
       - Chat messages and when they show: system/chat-messages.md
       - Publish, change or remove a page: system/journey-content-owner.md
-      - Use HIBA from an AI coding tool: connect-ai-coding-tool.md
   - How it works:
       - Architecture reference: system/architecture.md
       - Diagrams: system/diagrams.md
@@ -92,27 +91,23 @@ nav:
       - Open ideas for answer quality: quality-roadmap.md
       - Decision log: decision-log.md
       - ADRs:
+          - ADR index: adr/index.md
           - ADR template: adr/template.md
-          - 0005 Org-wide cost cap only: adr/0005-org-wide-cost-cap-only-no-per-team-breakdown.md
-          - 0007 Daily cap, Spend stop and monthly budget: adr/0007-cost-control-mechanism-query-count-cap.md
-          - 0008 Grounding check and refusal: adr/0008-grounding-graceful-refusal-provisional-threshold.md
+          - 0007 Daily cap, Spend stop and budgets: adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md
+          - 0008 Grounding check and refusal: adr/0008-grounding-check-and-refusal.md
           - 0010 Index only employee-readable content: adr/0010-index-only-employee-readable-corpus.md
-          - 0011 AWS claims need a check: adr/0011-aws-claims-require-implementation-verification.md
+          - 0011 AWS claims need live evidence: adr/0011-aws-claims-require-implementation-verification.md
           - 0012 Ports, adapters and real seams: adr/0012-split-adapter-rule-boundary-vs-real-seam.md
-          - 0014 A library must remove more code than it adds: adr/0014-library-strategy-handroll-only-the-tiny-result-core.md
-          - 0016 Split into 2 stacks: adr/0016-split-ragstack-into-ingestion-and-retrieval-stacks.md
-          - 0017 S3 Vectors, 2-stack target: adr/0017-owner-selects-s3-vectors-two-stack-target.md
-          - 0018 Budgets scoped to the cost tag: adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md
-          - 0019 Public API, no IP allowlist: adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md
-          - 0020 API protection modes: adr/0020-api-protection-modes-none-and-secret-header.md
+          - 0014 A library must remove more code than it adds: adr/0014-a-library-must-remove-more-code-than-it-adds.md
+          - 0016 2 stacks on S3 Vectors: adr/0016-two-stacks-on-s3-vectors.md
+          - 0020 Public API or shared secret header: adr/0020-api-protection-none-or-secret-header.md
           - 0021 Semantic chunking: adr/0021-semantic-chunking-on-both-kb-data-sources.md
-          - 0022 Queue-driven ingestion: adr/0022-queue-driven-ingestion-after-each-source-export.md
+          - 0022 Queued index request after each import: adr/0022-queue-driven-ingestion-after-each-source-import.md
           - 0024 3 DynamoDB tables: adr/0024-three-dynamodb-tables.md
           - 0025 Ingestion runs on Node.js: adr/0025-ingestion-runs-on-nodejs.md
           - 0026 1 state file per project or space: adr/0026-ingestion-state-one-file-per-scope.md
           - 0027 A stale index still answers: adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md
           - 0028 Every Knowledge Base is native CloudFormation: adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md
-          - 0029 Architecture test upkeep: adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md
   - Contribute:
       - Rules for developers and agents: agent-rules.md
       - Writing style: writing-style.md

@@ -32,7 +32,7 @@ The owner chose a Knowledge Base on S3 Vectors in order to own the vector store.
 
 | Topic | Decision | Source |
 |---|---|---|
-| Engine | A Knowledge Base on S3 Vectors, to own the vector store. | Owner decision; [ADR-0017](../adr/0017-owner-selects-s3-vectors-two-stack-target.md) |
+| Engine | A Knowledge Base on S3 Vectors, to own the vector store. | Owner decision; [ADR-0016](../adr/0016-two-stacks-on-s3-vectors.md) |
 | Managed Knowledge Base | Closed. The store must be our own S3 vector bucket. | [D-149](../decision-log.md#d-149) |
 | Confluence connector | No new Confluence connector can feed a customer-managed Knowledge Base. | D-149 |
 | Amazon Q Business | Closed. | [D-149](../decision-log.md#d-149) |
@@ -50,9 +50,9 @@ AWS's decision guide says to try Amazon Q Business first, then Bedrock Knowledge
 
 | Option | What it gives that we lack | Why we did not choose it | Decision |
 |---|---|---|---|
-| Ours: Knowledge Base on S3 Vectors (`RagIngestionStack` + `RagRetrievalStack`) | n/a | Lowest running cost; plain CloudFormation; full control of the answer check, cost cap and audit. Retrieval is hybrid (keyword plus vector), with no reranker by default. REPO | [ADR-0017](../adr/0017-owner-selects-s3-vectors-two-stack-target.md); owner decision |
+| Ours: Knowledge Base on S3 Vectors (`RagIngestionStack` + `RagRetrievalStack`) | n/a | Lowest running cost; plain CloudFormation; full control of the answer check, cost cap and audit. Retrieval is hybrid (keyword plus vector), with no reranker by default. REPO | [ADR-0016](../adr/0016-two-stacks-on-s3-vectors.md); owner decision |
 | Bedrock Managed Knowledge Base | Hybrid search always on; a managed reranker (with the managed embedding model only); native connectors including Confluence; sync scheduling; your own KMS key. VERIFIED | It cannot use our S3 Vectors bucket (owner rule). AWS does not say where its managed models run, so the EU rule is unconfirmed. Price: about 4 USD per 1,000 agentic calls plus 5 USD per GB-month. VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
-| Knowledge Base on OpenSearch Serverless | AWS documents Knowledge Base hybrid search on RDS, OpenSearch Serverless and MongoDB, not on S3 Vectors. Our code calls the S3 Vectors hybrid query itself instead. The Confluence connector on a customer-managed Knowledge Base works only with OpenSearch Serverless. VERIFIED | OpenSearch Serverless with a minimum capacity above 0 OCUs has a standing cost, with or without questions. That did not fit about 25 daily users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0 (AWS docs: Managing capacity limits for Amazon OpenSearch Serverless, https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html). An OCU above the minimum costs 0.251 USD an hour in eu-west-1 (Price List API: SKU `2YZ5SY9HGB8A5FTN` search, `DBZRWXD8CUQAHNXK` indexing). Whether a Bedrock Knowledge Base works on a 0-OCU collection group is `[VERIFY: needs a test Knowledge Base]`. The Confluence connector is closed to new customer-managed KBs. | ADR-0017 (lowest running cost) |
+| Knowledge Base on OpenSearch Serverless | AWS documents Knowledge Base hybrid search on RDS, OpenSearch Serverless and MongoDB, not on S3 Vectors. Our code calls the S3 Vectors hybrid query itself instead. The Confluence connector on a customer-managed Knowledge Base works only with OpenSearch Serverless. VERIFIED | OpenSearch Serverless with a minimum capacity above 0 OCUs has a standing cost, with or without questions. That did not fit about 25 daily users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0 (AWS docs: Managing capacity limits for Amazon OpenSearch Serverless, https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html). An OCU above the minimum costs 0.251 USD an hour in eu-west-1 (Price List API: SKU `2YZ5SY9HGB8A5FTN` search, `DBZRWXD8CUQAHNXK` indexing). Whether a Bedrock Knowledge Base works on a 0-OCU collection group is `[VERIFY: needs a test Knowledge Base]`. The Confluence connector is closed to new customer-managed KBs. | ADR-0016 (lowest running cost) |
 | Amazon Q Business | Per-user permissions (Identity Center); connectors for Confluence, Jira, GitHub. VERIFIED | No GitLab connector; you cannot choose or pin the model; 402 USD per month fixed at 100 users. AWS calls Quick Suite its "next evolution". VERIFIED | Closed by the owner ([D-149](../decision-log.md#d-149)) |
 | AWS sample: `aws-samples/bedrock-chat` (and the Generative AI Application Builder solution) | Cognito sign-in with WAF; hybrid search through OpenSearch Serverless; multi-tenant KBs; WebSocket streaming. VERIFIED from each README | No cite-or-refuse check and no hard Daily question cap.<br>By default, anyone with the URL can sign up.<br>It defaults Bedrock to us-east-1.<br>AWS support for the Application Builder has an announced end date; AWS points to native Bedrock Knowledge Base.<br>`aws-genai-llm-chatbot` is archived.<br>VERIFIED | `AGENTS.md` rule 11: a library earns its place by removing more code than it adds. |
 
@@ -87,7 +87,7 @@ Where it lives:
 
 - [D-268](../decision-log.md#d-268): no exact-ID lookup; hybrid search finds identifiers.
 - D-235: no A/B script is kept.
-- ADR-0017: the accepted risk.
+- ADR-0016: the accepted risk.
 - [deployer guide](../deployer-guide.md) section 5, check 8: the Deployer step.
 - [D-288](../decision-log.md#d-288) and [D-289](../decision-log.md#d-289): the model-choice and reranker-measurement tasks closed without a measurement, so the comparison stays unmeasured.
 
@@ -123,7 +123,7 @@ Where it lives: metrics `InputTokenCount` and `OutputTokenCount` in `AWS/Bedrock
 
 | Input | Upper bound | Derivation |
 |---|---:|---|
-| Question | 4,000 tokens | `MAX_QUERY_CHARS` = 4,000 (`src/modules/serving/handler.ts`), at most 1 token a character `[VERIFY: needs a token count of non-Latin text, for example Bedrock CountTokens]` for non-Latin text |
+| Question | 4,000 tokens | `MAX_QUERY_CHARS` = 4,000 (`src/modules/serving/query-handler.ts`), at most 1 token a character `[VERIFY: needs a token count of non-Latin text, for example Bedrock CountTokens]` for non-Latin text |
 | Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`, `infra/constructs/s3-vectors-kb-construct.ts`). The Knowledge Base counts with the embedding tokenizer, not the Claude one `[VERIFY: AWS docs name no tokenizer for maxTokens; needs a token count of a stored chunk]`. The code also sends passage titles (`[n] title` before each passage, `passagesPrompt` in `src/implementations/bedrock/converse-generation.ts`), and this count excludes them |
 | Answer system prompt | 1,048 tokens | 1,048 characters (`SYSTEM_PROMPT`, `converse-generation.ts`) |
 | Answer output | 800 tokens | `generationMaxTokens` default (`contracts/query-settings.ts`) |
@@ -237,7 +237,7 @@ From the AWS Price List API and the AWS pricing pages.
 
 [View the steps](../assets/slides/cost-timeline.gif)
 
-Billing data arrives hours late. Therefore the daily question cap is the real-time limit, and the monthly budget is the slow limit. The Spend stop is 1 DynamoDB item that closes `/query` until a person clears it. All 3 limits apply to answers only, not to the cost of the sync. [ADR-0007](../adr/0007-cost-control-mechanism-query-count-cap.md) holds the mechanism.
+Billing data arrives hours late. Therefore the daily question cap is the real-time limit, and the monthly budget is the slow limit. The Spend stop is 1 DynamoDB item that closes `/query` until a person clears it. All 3 limits apply to answers only, not to the cost of the sync. [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md) holds the mechanism.
 
 | Limit | Values | How it works | Where |
 |---|---|---|---|

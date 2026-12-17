@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Judge, JudgeScore } from './agentcore-judges.js';
-import { main } from './score.js';
+import { main } from './score-cli.js';
 
 const tempDirs: string[] = [];
 const tempDir = (prefix: string): string => {

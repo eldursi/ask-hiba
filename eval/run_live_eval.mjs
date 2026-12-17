@@ -1,5 +1,5 @@
 // LIVE end-to-end evaluation CLI: runs the evaluation set against a DEPLOYED /query endpoint (the
-// real user path - router + the configured answer path + Answer policy). The runner itself is
+// real user path - answer path + the configured generation + Answer policy). The runner itself is
 // `live-runner.mjs`; the scheduled runner Lambda uses the same module.
 //
 // Reports Citation recall and Refusal correctness per category against `pass_marks.json` and exits

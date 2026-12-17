@@ -32,7 +32,7 @@ export class PermanentDocumentError extends Error {
 }
 
 /**
- * A scope that this call may not write: a live lease of another call, or a state write that was refused or
+ * A scope that this call may not write: a live owner mark of another call, or a state write that was refused or
  * whose answer was lost. The call stops and writes nothing more; the child result is `unsafe`.
  */
 export class ScopeOwned extends Error {

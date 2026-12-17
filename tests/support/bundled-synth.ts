@@ -1,6 +1,6 @@
 // Bundled-synth helpers: a synth that runs esbuild for real, so a test can read the bundle of an ingestion Lambda
 // (the allowlist files next to `index.js`) and run it the way Lambda does. The other synth tests skip bundling
-// (tests/support/test-app.ts). Used by infra/constructs/source-import-construct.test.ts, cleanup-source-construct.test.ts
+// (tests/support/test-app.ts). Used by infra/constructs/importer-lambda.test.ts, cleanup-lambda.test.ts
 // and ingestion-function.test.ts.
 import { afterAll } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, cpSync, writeFileSync } from 'node:fs';

@@ -77,7 +77,7 @@ Indexing uses the ingestion job APIs. Bedrock allows 1 active ingestion job acro
 | `Converse` and `Rerank` | `src/implementations/bedrock/converse-generation.ts`; `Rerank` region is `RERANK_REGION` in `contracts/runtime-constants.ts` |
 | `QueryVectors` (retrieval; D-235) | `src/implementations/s3vectors/hybrid-retrieval.ts` |
 | `InvokeModel` (embedding, `EMBEDDING_MODEL_ARN`) | `src/implementations/s3vectors/hybrid-retrieval.ts` |
-| `StartIngestionJob`, `GetIngestionJob` | `infra/constructs/index-source-construct.ts` (IndexSource); the retry setting is `INDEX_CAPACITY_RETRY` in `infra/constructs/sync-timing.ts` |
+| `StartIngestionJob`, `GetIngestionJob` | `infra/constructs/index-machine.ts` (IndexSource); the retry setting is `INDEX_CAPACITY_RETRY` in `infra/constructs/sync-timing.ts` |
 | `ListIngestionJobs` | the acceptance Lambda and `FinaliseResult` (`ingestion/aws/inspection.ts`) |
 
 ### 4. Amazon S3
@@ -114,17 +114,17 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 
 ### 7. AWS Lambda
 
-We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `SourceImportConstruct`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `importerFunction` (`infra/constructs/ingestion-function.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry the `Import` and `Index` names.
+We run the query API, the importers, the sync helpers and a few opt-in or CDK-provided functions on Lambda. The 2 importers are 2 `ImporterLambda`s with the ids `GitLabImport` and `ConfluenceImport`, and each builds its Lambda with `importerFunction` (`infra/constructs/ingestion-function.ts`). The construct ids, and so the logical IDs, of the Lambdas, log groups and alarms carry the `Import` and `Index` names.
 
 | Logical ID | Runtime | File | Purpose |
 |---|---|---|---|
 | `QueryApi/QueryFn` | `NODEJS_24_X`, 25 s, 512 MB, reserved concurrency 20 | `infra/constructs/query-api-construct.ts` → `src/implementations/serving/entry.ts` | The composed app: `/query` + `/feedback`; its application deadline reserves 4 seconds for auditing. |
 | `CostControl/BudgetWatcher` | `NODEJS_24_X`, 30 s | `infra/constructs/cost-control-construct.ts` → `infra/lambdas/budget-watcher/index.ts` | Validated Budgets notification → writes the Spend stop item |
-| `GitLabImport/Fn` | `NODEJS_24_X`, 15 min (`SYNC_TIMING.importerLambdaTimeout`), 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | `infra/constructs/source-import-construct.ts` (`SourceImportConstruct`, source `gitlab`) → `ingestion/handlers/gitlab-import.ts` | GitLab importer (the construct id is `Fn`), invoked by each project child of ImportSource (`ImportBatch`, `ingestion/core/scope-worker.ts`). Saves the state file after every batch of 25 documents and returns `more`, `retry`, `complete` or `failed` |
-| `ConfluenceImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | `infra/constructs/source-import-construct.ts` (source `confluence`) → `ingestion/handlers/confluence-import.ts` | Confluence page importer, invoked the same way when spaces are configured |
-| `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | `NODEJS_24_X`, 15 min, 512 MB | `infra/constructs/cleanup-source-construct.ts` → `ingestion/handlers/cleanup-removed-content.ts` | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured for import, by prefix. Returns `done` or `more`, and `deferred`: the number of removed scopes skipped because another call holds a live owner mark. No round cap |
-| `IndexSource/Consumer` | `NODEJS_24_X`, 30 s | `infra/constructs/index-source-construct.ts` → `ingestion/handlers/index-consumer.ts` | Reads 1 index request from SQS (batch 1) and starts the IndexSource run `<source>-<import id>` |
-| `IndexSource/AcceptFn`, `IndexSource/FinaliseFn` | `NODEJS_24_X`, 30 s | `infra/constructs/index-source-construct.ts` → `ingestion/handlers/accept-index-request.ts`, `ingestion/handlers/finalise-index.ts` | `AcceptFn` (acceptance Lambda): `acquireImport` takes the source lock for ImportSource; `acceptIndexRequest` checks the 5-key request and moves the lock to `index#<name>`. `FinaliseFn` (`FinaliseResult`): every final index outcome, and the commit with the lock delete in 1 transaction |
+| `GitLabImport/Fn` | `NODEJS_24_X`, 15 min (`SYNC_TIMING.importerLambdaTimeout`), 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` (`ImporterLambda`, source `gitlab`) → `ingestion/handlers/gitlab-import.ts` | GitLab importer (the construct id is `Fn`), invoked by each project child of ImportSource (`ImportBatch`, `ingestion/core/scope-worker.ts`). Saves the state file after every batch of 25 documents and returns `more`, `retry`, `complete` or `failed` |
+| `ConfluenceImport/Fn` | `NODEJS_24_X`, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | `infra/constructs/importer-lambda.ts` (source `confluence`) → `ingestion/handlers/confluence-import.ts` | Confluence page importer, invoked the same way when spaces are configured |
+| `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | `NODEJS_24_X`, 15 min, 512 MB | `infra/constructs/cleanup-lambda.ts` → `ingestion/handlers/cleanup-removed-content.ts` | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured for import, by prefix. Returns `done` or `more`, and `deferred`: the number of removed scopes skipped because another call holds a live owner mark. No round cap |
+| `IndexSource/Consumer` | `NODEJS_24_X`, 30 s | `infra/constructs/index-machine.ts` → `ingestion/handlers/index-consumer.ts` | Reads 1 index request from SQS (batch 1) and starts the IndexSource run `<source>-<import id>` |
+| `IndexSource/AcceptFn`, `IndexSource/FinaliseFn` | `NODEJS_24_X`, 30 s | `infra/constructs/index-machine.ts` → `ingestion/handlers/accept-index-request.ts`, `ingestion/handlers/finalise-index.ts` | `AcceptFn` (acceptance Lambda): `acquireImport` takes the source lock for ImportSource; `acceptIndexRequest` checks the 5-key request and moves the lock to `index#<name>`. `FinaliseFn` (`FinaliseResult`): every final index outcome, and the commit with the lock delete in 1 transaction |
 | `EvaluationSchedule/Runner` | `NODEJS_24_X`, 15 min | `infra/constructs/evaluation-schedule-construct.ts` → `infra/lambdas/eval-runner/index.ts` | Opt-in (context `evalSchedule`): runs the Evaluation set through `/query` and reads the audit records |
 | `SeedCorpus` / `Site/Deploy` handlers | CDK-provided | `aws-s3-deployment` | Asset uploads |
 | `AwsCustomResource` provider | CDK-provided | `infra/constructs/invocation-logging-construct.ts` (`aws-cdk-lib/custom-resources`) | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
@@ -145,7 +145,7 @@ In the default mode `none`, every method uses `AuthorizationType.NONE`, and the 
 | REST API name and stage | `rag-query-api`, stage `prod` |
 | Session header allowed on OPTIONS | `x-rag-session-id` |
 | Secret header | `x-rag-shared-secret` |
-| Access decisions | [ADR-0019](../adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md), [ADR-0020](../adr/0020-api-protection-modes-none-and-secret-header.md) |
+| Access decisions | [ADR-0020](../adr/0020-api-protection-none-or-secret-header.md) |
 
 ### 9. Amazon CloudWatch Logs
 
@@ -186,7 +186,7 @@ These alarms fire on the first event:
   `cost/over-cap`, `retrieval/permanent` or `generation/permanent`, and `grounding/backend-unavailable`, Sum >= 1 in 5 min.
 - `CostControlBudgetWatcherUnrecognisedAlarm` (`infra/constructs/cost-control-construct.ts`): the Budget watcher got a
   delivery it cannot read as a Budgets message (`RAG_BUDGET_WATCHER_UNRECOGNISED`).
-- Each importer has alarms on log events (`addImporterLogAlarms` in `infra/constructs/ingestion-function.ts`, through `logEventAlarm` in
+- Each importer has alarms on log events (`addImporterLogAlarms` in `infra/constructs/importer-lambda.ts`, through `logEventAlarm` in
   `ops-alarm.ts`). One covers an excluded document (`RAG_INGEST_HELD_BACK`) and one covers an unreadable project or space
   (`RAG_INGEST_PROJECT_STALE`). From `importerFunction`, `GitLabImportDurationAlarm` and `ConfluenceImportDurationAlarm` watch the `Duration` Maximum at 840 s, which is above the worker stop point at
   780 s and below the 900 s timeout.
@@ -210,8 +210,8 @@ The sync schedules share a DLQ with its own alarm. The feedback email has a DLQ 
 
 | Queue | Names and files |
 |---|---|
-| Index request queue | `IndexSource/Requests`; DLQ `IndexSource/Dlq` with `IndexSourceDlqAlarm`; `IndexSourceQueueAgeAlarm`; all in `infra/constructs/index-source-construct.ts` |
-| Schedule DLQ | `ImportSource/ScheduleDlq` with `ImportSourceScheduleDlqAlarm`, in `infra/constructs/import-source-construct.ts` |
+| Index request queue | `IndexSource/Requests`; DLQ `IndexSource/Dlq` with `IndexSourceDlqAlarm`; `IndexSourceQueueAgeAlarm`; all in `infra/constructs/index-machine.ts` |
+| Schedule DLQ | `ImportSource/ScheduleDlq` with `ImportSourceScheduleDlqAlarm`, in `infra/constructs/import-machine.ts` |
 | Feedback email DLQ | `FeedbackNotifyDlq` (`FeedbackNotify/Dlq`), in `infra/constructs/feedback-notify-construct.ts` |
 
 ### 13. Amazon EventBridge Scheduler
@@ -231,7 +231,7 @@ The Pipe reads the `FeedbackTable` stream from `LATEST`, in batches of 1, with 2
 
 ### 14. AWS Step Functions
 
-Two reusable **Standard** state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute cap of Express is too short for ingestion-job polling. Both write `ERROR`-level execution logs. The CDK construct ids and the AWS state machine names are `ImportSource` and `IndexSource`, and we create them only when at least 1 GitLab project or Confluence space is configured. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-export.md) holds the design.
+Two reusable **Standard** state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute cap of Express is too short for ingestion-job polling. Both write `ERROR`-level execution logs. The CDK construct ids and the AWS state machine names are `ImportSource` and `IndexSource`, and we create them only when at least 1 GitLab project or Confluence space is configured. [ADR-0022](../adr/0022-queue-driven-ingestion-after-each-source-import.md) holds the design.
 
 ImportSource runs each source as its own execution, with no barrier between sources. The machine acquires ownership of the source (`AcquireImport`), imports every project or space as its own Standard child in a Distributed Map, removes content of projects and spaces that are not configured, and then sends 1 index request to SQS. Its timeout is 12 h, which is a safety limit.
 
@@ -245,10 +245,10 @@ The acceptance Lambda has 1 extra IAM policy. It allows `states:DescribeExecutio
 
 | Item | Names and files |
 |---|---|
-| ImportSource | `ImportSource/Machine` in `infra/constructs/import-source-construct.ts`, 15 states: `SelectSource` → `AcquireImport` → `Acquired?` (or `Skipped`) → `ImportProjectsOrSpaces` → `CleanupRemovedContent` → `ImportResult?` → `SendIndexRequest` → `RequestSent` |
+| ImportSource | `ImportSource/Machine` in `infra/constructs/import-machine.ts`, 15 states: `SelectSource` → `AcquireImport` → `Acquired?` (or `Skipped`) → `ImportProjectsOrSpaces` → `CleanupRemovedContent` → `ImportResult?` → `SendIndexRequest` → `RequestSent` |
 | ImportSource, unsafe path | `MarkDraining` → `DrainBeforeRelease` → `Release` and `NotifyFailure` → `ImportFailed` |
 | ImportSource child | 5 states, in `infra/constructs/import-batch-steps.ts` |
-| IndexSource | `IndexSource/Machine` in `infra/constructs/index-source-construct.ts`, 10 states: `AcceptIndexRequest` → `StartIngestionJob` → `RecordIndexJob` → `WaitJob` / `GetJob` → `Finished?` → `FinaliseResult` → `Done`, or `Notify` and `Failed` |
+| IndexSource | `IndexSource/Machine` in `infra/constructs/index-machine.ts`, 10 states: `AcceptIndexRequest` → `StartIngestionJob` → `RecordIndexJob` → `WaitJob` / `GetJob` → `Finished?` → `FinaliseResult` → `Done`, or `Notify` and `Failed` |
 | Redrive deny policy | `SyncNoRedrive`, in `infra/ingestion-stack.ts` |
 | Ownership inspection policy | `IndexSourceOwnershipInspection` (D-265) |
 
@@ -284,7 +284,7 @@ The filter needs the `project` cost-allocation tag to be active in the Billing c
 | Tag filter | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets grammar `user:<TagKey>$<TagValue>`, built from `COST_TAG_KEY`, `COST_TAG_VALUE` and `COST_TAG_FILTER` in `infra/config.ts` |
 | Tag stamp | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()` (`infra/app.ts`) |
 | Tests | `tests/architecture/cost-controls.architecture.test.ts`, `tests/architecture/wiring.architecture.test.ts` |
-| Source and procedure | `infra/constructs/cost-control-construct.ts`; [ADR-0018](../adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md); `docs/deploy-dev-from-a-laptop.md` Step 14 |
+| Source and procedure | `infra/constructs/cost-control-construct.ts`; [ADR-0007](../adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md); `docs/deploy-dev-from-a-laptop.md` Step 14 |
 
 ### 17. Amazon CloudFront
 
@@ -315,7 +315,7 @@ The stacks use roles and inline policies throughout. The code documents the nota
 |---|---|
 | Knowledge Base trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `knowledge-base/*` |
 | Pass role | `iam:PassedToService = bedrock.amazonaws.com` |
-| S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/source-import-construct.ts`) |
+| S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/importer-lambda.ts`) |
 | Query role items | `source#<source>`, `spend-stop`, `count#*` |
 | Budget watcher item | `spend-stop` |
 | Conversation table | `ConversationTable` |
@@ -336,18 +336,6 @@ The stacks use roles and inline policies throughout. The code documents the nota
 ### 21. Amazon Bedrock AgentCore Evaluations (offline, opt-in)
 
 An evaluator can score a run offline on a laptop with `pnpm run eval:score --judge agentcore`. The script calls `Evaluate` with 4 built-in Eval judges for each answered case, and it reads the run's observations document. The built-in judges are in `eval/agentcore-judges.ts`. No stack deploys anything for it, and it is not a runtime dependency.
-
-### 22. Amazon Bedrock AgentCore Gateway (dev only, opt-in)
-
-In dev, a test MCP gateway lets an AI coding tool ask questions. It sits in front of the question endpoint, offers 1 tool, and lets every caller in without sign-in. Only dev builds it on request; a production build with it fails, and the company's own gateway replaces it.
-
-| What | Exact name |
-|---|---|
-| Construct | `McpGatewayConstruct` in `infra/constructs/mcp-gateway-construct.ts` |
-| Turn it on | `--context mcpGateway=true` |
-| Tool | `ask_the_docs`, an API Gateway target for `POST /query` |
-| Stack output | `GatewayUrl`, the MCP endpoint |
-| Decision | [D-207](../decision-log.md#d-207) |
 
 ---
 
@@ -423,7 +411,7 @@ version parameter, which is infrastructure, not app config.
 `nonAnswerCheck`, `rerankerModelArn`, `guardrailTier`, `embeddingModelArn`,
 `monthlyBudgetUsd`, `dailyBudgetUsd`, `organizationManagementAccount`, `anomalyMonitorArn`,
 `evalSchedule`, `invocationLogging` (`on` or `off`), `docsStack`, `sourceImport`, `syncSchedulesEnabled`,
-`mcpGateway` (dev only), and the dev mock keys `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`,
+and the dev mock keys `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`,
 `sourceMockSlowGitlab`, and the query keys `conversationWindowTurns`, `rerankCandidates` and `passagesToModel`. The query keys are the `context` fields in `contracts/query-settings.ts`; the others are `grep -rn tryGetContext infra`.
 
 **Query Lambda environment**: the full list, with defaults, readers and context keys, is
@@ -436,14 +424,14 @@ version parameter, which is infrastructure, not app config.
 
 **Budget watcher Lambda**: `SYSTEM_STATE_TABLE_NAME`, `BUDGET_TOPIC_ARN`, `EXPECTED_ACCOUNT_ID`.
 
-**GitLab importer Lambda** (`gitlabConfig` in `ingestion/handlers/config.ts`; the 2 rate settings are read in `ingestion/handlers/run-import.ts`)
+**GitLab importer Lambda** (`gitlabConfig` in `ingestion/handlers/importer-config.ts`; the 2 rate settings are read in `ingestion/handlers/run-import.ts`)
 `S3_BUCKET`, `GITLAB_BASE_URL`,
 `GITLAB_TOKEN_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`,
 `REQUESTS_PER_MINUTE`, `CONCURRENCY` (from context `sourceImport.<source>`; only these 2 keys), `AWS_REGION`.
 The importer has no path-prefix setting. Every `.md` path in a configured project is imported.
 The project allowlist is not an env var. It is the bundled file `allowed-projects.json`. Lambda env vars hold 4 KB in total.
 
-**Confluence importer Lambda** (`confluenceConfig` in `ingestion/handlers/config.ts`)
+**Confluence importer Lambda** (`confluenceConfig` in `ingestion/handlers/importer-config.ts`)
 `S3_BUCKET`, `CONFLUENCE_BASE_URL`, `CONFLUENCE_SECRET_ARN`, `SOURCE_NAME`, `SYSTEM_STATE_TABLE_NAME`,
 `REQUESTS_PER_MINUTE`, `CONCURRENCY`, `AWS_REGION`.
 The space allowlist is the bundled file `allowed-spaces.json`.
@@ -497,7 +485,7 @@ This list records what the system does not use, so nobody adds it by assumption.
 The system has **no OpenSearch Serverless**, **no Aurora/pgvector**, **no
 Pinecone/Neptune/RDS vector database** and **no reranking model by default** (the answer
 path calls Bedrock Rerank only when `rerankerModelArn` is set). It has **no Cognito or SSO on `/query`** and no IP
-allowlist (ADR-0019). It has **no WAF** and **no KMS CMK by default**
+allowlist (ADR-0020). It has **no WAF** and **no KMS CMK by default**
 (S3-managed encryption). The opt-in invocation logging
 (context `invocationLogging=on`) creates 1 KMS key for its log group. **No
 VPC/PrivateLink**.

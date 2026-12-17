@@ -5,7 +5,7 @@ import type { AppError, AuditLogError } from '../../core/errors/errors.js';
 import type { Result } from '../../core/result/result.js';
 
 // 'rejected' = the request failed edge validation (bad JSON/body/missing key and request id) before
-// it reached the Router. Every request is logged.
+// it reached the AnswerPath. Every request is logged.
 export type QueryAuditOutcome = 'answered' | 'refused' | 'error' | 'rejected';
 
 export interface QueryAuditEvent {

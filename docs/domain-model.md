@@ -1,6 +1,6 @@
 # Domain model
 
-This page names the code that builds each term of the [glossary](glossary.md) and lists the rules (invariants) that tests check. The [system map](system/system-map.md) describes the 2 stacks and the question path. The query Lambda runs 1 fixed pipeline, in `src/modules/router/router.ts`: freshness check, cost guard, generation through `AnswerGeneration`, then the Answer policy.
+This page names the code that builds each term of the [glossary](glossary.md) and lists the rules (invariants) that tests check. The [system map](system/system-map.md) describes the 2 stacks and the question path. The query Lambda runs 1 fixed pipeline, in `src/modules/answer-path/answer-path.ts`: freshness check, cost guard, generation through `AnswerGeneration`, then the Answer policy.
 
 ## The answer interface: `AnswerGeneration`
 
@@ -9,7 +9,7 @@ Our code calls the answer generation through an interface: a TypeScript type tha
 | Implementation | When it runs | What it does |
 |---|---|---|
 | `ConverseGeneration` | Always (the 1 production implementation, D-203) | Hybrid retrieval on the S3 Vectors index (`QueryVectors`), an optional Rerank, then `Converse` with the input-output guardrail. It rewrites a follow-up for retrieval. `Conversation` (`src/modules/conversation/`) saves the turn after the Answer policy. |
-| `FakeAnswerGeneration` | Tests only | Returns a canned Draft, so Router and module tests need no Bedrock. |
+| `FakeAnswerGeneration` | Tests only | Returns a canned Draft, so answer path and module tests need no Bedrock. |
 
 Only 1 wiring file in `src/` chooses the implementation. No implementation loops over searches, so the system has no agentic loop. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query vector-only. This is an owner decision on cost and control.
 
@@ -28,7 +28,7 @@ A Question becomes a Draft, and the Answer policy turns the Draft into an Answer
 Question → Draft (text + Evidence + steps) → Answer (+ ResponseCitations)
 ```
 
-The Knowledge Base owns chunking and indexing. Answering searches the S3 Vectors index directly, which ranks the passages, and an optional Rerank reorders them. Our domain is about routing, evidence handling and the answer policy.
+The Knowledge Base owns chunking and indexing. Answering searches the S3 Vectors index directly, which ranks the passages, and an optional Rerank reorders them. Our domain is about the fixed answer path, evidence handling and the answer policy.
 
 ## Concepts
 
@@ -36,7 +36,7 @@ Each definition is short, and the [glossary](glossary.md) holds the words to avo
 
 | Concept | Definition | Built by |
 |---|---|---|
-| **Question** | What a User asks: the text and, for a follow-up, the session id. The Backstage backend also sends a hash of the signed-in user. In the shared-secret mode the API trusts that hash and binds a conversation to it. In the default mode the API is public, so it has no trusted user identity. Names: header `x-rag-user`; modes `secret-header` and `none`; the accepted risk is ADR-0019. | ours |
+| **Question** | What a User asks: the text and, for a follow-up, the session id. The Backstage backend also sends a hash of the signed-in user. In the shared-secret mode the API trusts that hash and binds a conversation to it. In the default mode the API is public, so it has no trusted user identity. Names: header `x-rag-user`; modes `secret-header` and `none`; the accepted risk is ADR-0020. | ours |
 | **Identifier** | An exact string that names a thing. Hybrid search finds it in the page text; there is no separate lookup (ADR-0024). GitLab front matter can declare identifiers as metadata, for evaluation drafting. | ours |
 | **Passage** | One retrieved piece of text, with its source URI, title, date, S3 key and, where the API gives one, a score. | S3 Vectors result, wrapped by us |
 | **Evidence** | The passages that support an answer, and the Citations that point into them. It holds no generated text. | ours (built by `ConverseGeneration`) |
@@ -74,7 +74,7 @@ Each definition is short, and the [glossary](glossary.md) holds the words to avo
 | C1 | FR-ANS-05 |
 | G1 | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; ADR-0008 |
 | I1 | NFR-FRESH-07 (deletion speed) |
-| B1 | Context `dailyCap`; values in [deployer guide](deployer-guide.md), "The file, filled"; ADR-0005, ADR-0007 |
+| B1 | Context `dailyCap`; values in [deployer guide](deployer-guide.md), "The file, filled"; ADR-0007 |
 
 ## How the glossary terms are built
 
@@ -86,7 +86,7 @@ The [glossary](glossary.md) says what each word means. This table holds the impl
 | **Owner** | Works from `docs/RUNBOOK.md`; alarms go to `opsAlertEmail`. Allowed on the GitLab `production` environment; reads the `deployment:review` diff ([deployer guide](deployer-guide.md) section 4). |
 | **Sync machine** | The CDK construct ids are `ImportSource` and `IndexSource` (D-266), so the AWS console and the alarm names use the same words. |
 | **Index request** | The SQS message that a usable import sends last, after all its writes (`indexRequest` in the sync contract). It starts the Ingestion job of that Source (ADR-0022). Every Source sends the same versioned message. |
-| **Run** | 1 Step Functions execution of ImportSource (1 Source) or IndexSource (`infra/constructs/import-source-construct.ts`, `index-source-construct.ts`). |
+| **Run** | 1 Step Functions execution of ImportSource (1 Source) or IndexSource (`infra/constructs/import-machine.ts`, `index-machine.ts`). |
 | **Index age, Stale, Partial** | The `/query` response field `index: { updatedAt, stale, partial }`. |
 | **Ingestion** | `RagIngestionStack` (ADR-0016): the importers, the 2 Sync machines, the Corpus bucket and the Knowledge Base. |
 | **Answering** | `RagRetrievalStack` (ADR-0016): the query Lambda, the guardrails, the cost guard and the audit log. |
@@ -101,7 +101,7 @@ The [glossary](glossary.md) says what each word means. This table holds the impl
 | **Rate limit** | The `requestsPerMinute` setting per source, in `sourceImport.<source>` (`infra/constructs/sync-timing.ts`). |
 | **Skip** | The run ends in the state `Skipped`, writes nothing for that Source and sends no email. A source that another run owns, or an active source indexing job, causes a Skip. |
 | **Importer call** | ImportSource runs 1 Standard child execution per project or space (the Map state `ImportProjectsOrSpaces`). |
-| **Knowledge Base** | Amazon Bedrock Knowledge Base on S3 Vectors (ADR-0017), declared as native CloudFormation (AGENTS.md rule 12), with semantic chunking (ADR-0021). |
+| **Knowledge Base** | Amazon Bedrock Knowledge Base on S3 Vectors (ADR-0016), declared as native CloudFormation (AGENTS.md rule 12), with semantic chunking (ADR-0021). |
 | **Hybrid search** | 1 S3 Vectors `QueryVectors` call: BM25 keyword search on the field `AMAZON_BEDROCK_TEXT` plus vector search, merged with reciprocal rank fusion. While that field is still building, the search runs on vectors only and the audit record says `hybridFallback`. |
 | **SystemStateTable** | The shared DynamoDB table for operational records (CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`). Keys: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` (ADR-0024). |
 | **Conversation** | `ConversationTable` keeps the last 6 turns (setting `conversationWindowTurns`, D-273), a refused turn with an empty answer; only answered turns reach the model. A session expires 24 h after its last turn (retention: [data-flow inventory](system/data-flow-inventory.md)). A follow-up is rewritten into a standalone Question for retrieval. |
@@ -111,11 +111,10 @@ The [glossary](glossary.md) says what each word means. This table holds the impl
 | **Trace id** | `traceId` in the `/query` response and in `POST /feedback`. |
 | **Feedback** | `POST /feedback` (`src/modules/serving/feedback-handler.ts`). A thumbs-down sends 1 email through the EventBridge Pipe `FeedbackNotify` (D-270). |
 | **Backstage backend** | `frontend/packages/backstage-plugin-rag-backend`. In mode `secret-header` it sends the header `x-rag-shared-secret` (ADR-0020). |
-| **Chat UI** | The Backstage chat widget builds its screen from the answer view-model (`frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts`). |
-| **Test MCP gateway** | An Amazon Bedrock AgentCore Gateway in front of `POST /query` in dev. It offers the MCP tool `ask_the_docs`, has no sign-in, and stays until the company gateway exists (D-207). How to connect: `docs/connect-ai-coding-tool.md`. |
+| **Chat UI** | The Backstage chat widget builds its screen from the answer view-model (`frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts`). |
 | **Spend stop** | The item `pk=spend-stop` in SystemStateTable. While set, every Question gets HTTP 429 `cost/spend-stop`; the chat shows "Paused: spending limit". It stops answering, not the Sync. Set and clear by hand: `docs/RUNBOOK.md`. |
 | **Budget watcher** | The Lambda in `infra/lambdas/budget-watcher/` reads the AWS Budgets notification and sets the Spend stop at 100 % of the monthly budget. |
-| **Daily question cap** | 1 atomic counter per UTC day, `pk=count#<date>` in SystemStateTable, in `src/implementations/dynamo/dynamo-cost-guard.ts` (ADR-0005, ADR-0007). See invariant B1. |
+| **Daily question cap** | 1 atomic counter per UTC day, `pk=count#<date>` in SystemStateTable, in `src/implementations/dynamo/dynamo-cost-guard.ts` (ADR-0007). See invariant B1. |
 | **Non-answer check** | `BedrockNonAnswerCheck` asks a model for 1 word, ANSWERED or not, after Grounding passes (ADR-0008). Env `NON_ANSWER_CHECK=off` turns it off; its model is context `nonAnswerCheckModelArn`, else `modelArn`. If the check itself fails, the answer goes through. |
 | **Evaluation** | `eval/`. 3 parts: an Evaluation set, scoring with an optional Eval judge, and a Pass mark per category. It calls only `/query`. |
 
@@ -176,7 +175,7 @@ The table rows above stay short. Each term below has its full facts in a list.
 **Evaluation**
 
 - The sample set holds 28 starter cases over the sample corpus (`eval/evaluation_set.json`, `eval/pass_marks.json`).
-- The Deployer saves the company set in `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. That folder exists only in the company copy of this repository. The runner and the scorer (`eval/score.ts`) use the files when they exist (D-226).
+- The Deployer saves the company set in `eval/company/evaluation_set.json` and `eval/company/pass_marks.json`. That folder exists only in the company copy of this repository. The runner and the scorer (`eval/score-cli.ts`) use the files when they exist (D-226).
 - CI runs no live Evaluation. The `eval-gate` CI job always checks that the scorer fails on a below-pass-mark fixture. When `EVAL_OBSERVATIONS` supplies real scores, a score below a pass mark fails the job, and that blocks the deployment review. See `docs/ci-pipeline.md`.
 
 All pages: [docs home](index.md).

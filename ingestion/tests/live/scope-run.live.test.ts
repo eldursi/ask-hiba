@@ -21,7 +21,8 @@ import { StateStore } from '../../aws/state-store.js';
 import { singlePutEtag } from '../../core/formats.js';
 import { serializeMetadata } from '../../core/metadata.js';
 import type { ListOutcome, ReadResult, Ref, ScopeAdapter } from '../../core/scope-adapter.js';
-import { RECOVERED_LOG_TERM, runScope, type CorpusPort, type ScopeRunResult } from '../../core/scope-run.js';
+import { runScope, type CorpusPort } from '../../core/scope-run.js';
+import { RECOVERED_LOG_TERM, type ScopeRunResult } from '../../core/scope-file.js';
 import { emptyState, parseState, serializeState, type Cursor, type ScopeState } from '../../core/state.js';
 import { FakeS3 } from '../support/fake-s3.js';
 import { deleteAllUnder, liveSender, type LiveSender } from './support/live-s3.js';
@@ -83,7 +84,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     readonly sender: LiveSender; readonly info: string[]; readonly errors: string[];
     run(): Promise<ScopeRunResult>;
   }
-  /** 1 call of the real scope run. `later` puts the clock past every earlier lease. */
+  /** 1 call of the real scope run. `later` puts the clock past every earlier owner mark. */
   function call(scope: string, adapter: ScopeAdapter, options: {
     invocation?: string; later?: boolean; corpus?: (store: CorpusStore) => CorpusPort; sender?: (inner: LiveSender) => LiveSender;
   } = {}): Call {
@@ -136,7 +137,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
 
     const crashed = await stateOf(scope);
     expect(crashed.inFlight).toEqual(['a.md']);
-    expect(crashed.lease).not.toBeNull();
+    expect(crashed.ownerMark).not.toBeNull();
     expect(await head(k.body)).toBe(singlePutEtag(encode('# A')));
     expect(await head(k.meta)).toBeNull();
 
@@ -149,7 +150,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     expect(heads).toEqual(expect.arrayContaining([k.body, k.meta]));
 
     const done = await stateOf(scope);
-    expect(done).toMatchObject({ refetch: [], inFlight: [], lease: null, cursor: TARGET });
+    expect(done).toMatchObject({ refetch: [], inFlight: [], ownerMark: null, cursor: TARGET });
     expect(done.docs['a.md']).toMatchObject({
       v: 'blob-a', body: { etag: await head(k.body) }, meta: { etag: await head(k.meta) },
     });
@@ -189,7 +190,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     const second = call(scope, removal(), { later: true });
     expect(await second.run()).toEqual({ status: 'complete', partial: false });
     expect(await head(k.meta)).toBeNull();
-    expect(await stateOf(scope)).toMatchObject({ docs: {}, refetch: [], inFlight: [], lease: null, cursor: TARGET });
+    expect(await stateOf(scope)).toMatchObject({ docs: {}, refetch: [], inFlight: [], ownerMark: null, cursor: TARGET });
     fact('crash after the body delete of a removal: the next call deleted the metadata file and emptied docs');
   }, 120_000);
 
@@ -232,7 +233,7 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     const lost = new Error('socket hang up (test: the response of a successful put was lost)');
     const first = call(scope, adapter(), {
       invocation: 'call-lost',
-      // The 1st state put (the lease) is stored by S3; its answer never reaches the caller.
+      // The 1st state put (the owner mark) is stored by S3; its answer never reaches the caller.
       sender: (inner) => ({
         requests: inner.requests,
         send: (async (command: unknown) => {
@@ -244,17 +245,17 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
     });
     await expect(first.run()).rejects.toMatchObject({ name: 'ScopeOwned' });
     const written = await stateOf(scope);
-    expect(written.lease).toMatchObject({ invocation: 'call-lost' });
+    expect(written.ownerMark).toMatchObject({ invocation: 'call-lost' });
     expect(await head(k.body)).toBeNull(); // the call wrote nothing more
 
-    // A new invocation inside the lease is refused: the live lease holds.
+    // A new invocation inside the owner mark is refused: the live owner mark holds.
     await expect(call(scope, adapter(), { invocation: 'call-early' }).run()).rejects.toMatchObject({ name: 'ScopeOwned' });
-    // After the lease the next call carries on and finishes.
+    // After the owner mark the next call carries on and finishes.
     const next = call(scope, adapter(), { invocation: 'call-next', later: true });
     expect(await next.run()).toEqual({ status: 'complete', partial: false });
-    expect(await stateOf(scope)).toMatchObject({ lease: null, inFlight: [], cursor: TARGET, docs: { 'a.md': { v: 'blob-a' } } });
+    expect(await stateOf(scope)).toMatchObject({ ownerMark: null, inFlight: [], cursor: TARGET, docs: { 'a.md': { v: 'blob-a' } } });
     expect(await text(k.body)).toBe('# A');
-    fact('lost state-write response: the real object held the lease of the lost call; an early call got ScopeOwned; a call past the lease finished the scope');
+    fact('lost state-write response: the real object held the owner mark of the lost call; an early call got ScopeOwned; a call past the owner mark finished the scope');
   }, 120_000);
 
   it('the fake S3 answers like S3: the same requests give the same outcomes', async () => {

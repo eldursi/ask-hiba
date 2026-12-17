@@ -7,6 +7,13 @@
     "key": []
   },
   {
+    "path": "contracts/README.md",
+    "type": "file",
+    "summary": "Says what lives in contracts/ and which parts of the repository read each file.",
+    "details": "It lists each shared module and JSON contract with what it holds and who reads it, and says where a new shared value goes.",
+    "key": []
+  },
+  {
     "path": "contracts/document-metadata.contract.json",
     "type": "file",
     "summary": "Lists the metadata file keys that pass from the importers to the query side.",
@@ -28,7 +35,7 @@
     "path": "contracts/ingestion-state.contract.json",
     "type": "file",
     "summary": "Describes the state file the ingestion keeps for each source scope.",
-    "details": "It lists the fields of the state file (cursor, documents, held-back documents, failures, lease and more) and the reasons a document is held back. It gives one example file. An ingestion test checks the example and the field list against the ingestion code.",
+    "details": "It lists the fields of the state file (cursor, documents, held-back documents, failures, owner mark and more) and the reasons a document is held back. It gives one example file. An ingestion test checks the example and the field list against the ingestion code.",
     "key": []
   },
   {
@@ -120,14 +127,14 @@
     "path": "src/compose.test.ts",
     "type": "file",
     "summary": "Tests production wiring and the test-support fake query wiring.",
-    "details": "The tests check that the test-support fake router runs with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, the API protection modes, the reranker choice and the retrieval wiring.",
+    "details": "The tests check that the test-support fake answer path runs with no AWS, that production wiring builds from a full environment with no network call and that a missing or bad setting fails at cold start. They also cover the non-answer check model choice, the API protection modes, the reranker choice and the retrieval wiring.",
     "key": []
   },
   {
     "path": "src/compose.ts",
     "type": "file",
     "summary": "The one file that wires interfaces to their implementations for the query Lambda.",
-    "details": "createProductionApp reads the settings once at cold start and builds the AWS clients, the generation, the Answer policy, the Spend stop, the freshness check, the conversation store, the feedback store and the audit log. The Lambda entry calls it at cold start. Fake query wiring lives in tests/support/fake-router.ts.",
+    "details": "createProductionApp reads the settings once at cold start and builds the AWS clients, the generation, the Answer policy, the Spend stop, the freshness check, the conversation store, the feedback store and the audit log. The Lambda entry calls it at cold start. Fake query wiring lives in tests/support/fake-answer-path.ts.",
     "key": [
       "createProductionApp",
       "ProductionApp"
@@ -180,7 +187,7 @@
     "path": "src/core/errors/errors.ts",
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
-    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the Router returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
+    "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the answer path returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
     "key": [
       "AppError",
       "APP_ERROR_KINDS",
@@ -210,7 +217,7 @@
     "path": "src/core/prepend-draft-steps.ts",
     "type": "file",
     "summary": "Prepends steps to a Draft and renumbers them from 0.",
-    "details": "The Router adds conversation steps and Converse generation adds rewrite steps through this helper. An empty prefix returns the same Draft.",
+    "details": "The answer path adds conversation steps and Converse generation adds rewrite steps through this helper. An empty prefix returns the same Draft.",
     "key": [
       "prependDraftSteps"
     ]
@@ -437,7 +444,7 @@
     "path": "src/implementations/dynamo/dynamo-cost-guard.ts",
     "type": "file",
     "summary": "Enforces the Spend stop and the org-wide daily question cap.",
-    "details": "The Router calls it before any model call. It reads the Spend stop item with a strongly consistent GetItem, then adds 1 to today's counter on the condition that the count is below the cap. It retries only a throttled update, because a timeout may have already written.",
+    "details": "The answer path calls it before any model call. It reads the Spend stop item with a strongly consistent GetItem, then adds 1 to today's counter on the condition that the count is below the cap. It retries only a throttled update, because a timeout may have already written.",
     "key": [
       "DynamoCostGuard",
       "DynamoCostGuardConfig"
@@ -498,14 +505,14 @@
     "path": "src/implementations/fake/",
     "type": "folder",
     "summary": "Test doubles that stand in for each interface, so tests run with no AWS.",
-    "details": "A fake is not a production implementation. Each one keeps its state in memory and has a switch to force a failure or a chosen result. The fake router in compose.ts is built from them.",
+    "details": "A fake is not a production implementation. Each one keeps its state in memory and has a switch to force a failure or a chosen result. The fake answer path in tests/support/fake-answer-path.ts is built from them.",
     "key": []
   },
   {
     "path": "src/implementations/fake/fake-answer-generation.ts",
     "type": "file",
     "summary": "Fake answer generation that returns a canned Draft.",
-    "details": "Router and Answer policy tests use it so they need no Bedrock. It has the same Draft shape as the real generator.",
+    "details": "Answer path and Answer policy tests use it so they need no Bedrock. It has the same Draft shape as the real generator.",
     "key": [
       "FakeAnswerGeneration"
     ]
@@ -638,8 +645,7 @@
     "key": [
       "hybridRetriever",
       "toPassage",
-      "objectKey",
-      "Retriever"
+      "objectKey"
     ]
   },
   {
@@ -694,7 +700,7 @@
     "summary": "Turns an API Gateway request into a call to the query or feedback handler.",
     "details": "It runs the entry checks in order: the shared secret in secret-header mode, the browser origin, the content type and the JSON parse. It always sets a request deadline that leaves 4 seconds for the audit write, and the browser policy is required, builds the session binding from the user header and adds CORS headers. It logs audit-delivery-failed when an audit write fails.",
     "key": [
-      "makeApiGatewayHandler",
+      "makeQueryHandler",
       "makeFeedbackHandler",
       "REQUEST_ERROR_KINDS"
     ]
@@ -723,7 +729,7 @@
     "path": "src/modules/",
     "type": "folder",
     "summary": "The AWS-free logic of the query Lambda.",
-    "details": "It holds the router, the Answer policy, the conversation, the serving handlers and the interfaces they call. It imports nothing from implementations.",
+    "details": "It holds the answer path, the Answer policy, the conversation, the serving handlers and the interfaces they call. It imports nothing from implementations.",
     "key": []
   },
   {
@@ -744,7 +750,7 @@
     "path": "src/modules/answering/answer-policy.ts",
     "type": "file",
     "summary": "The Answer policy: the 1 check every answer passes before it reaches the user.",
-    "details": "finalise refuses an empty answer or one with no resolvable citation, then runs the grounding check, then the non-answer check. It returns a Refusal with a fixed text when a check fails, and otherwise adds citation markers to the text. The Router calls it after generation.",
+    "details": "finalise refuses an empty answer or one with no resolvable citation, then runs the grounding check, then the non-answer check. It returns a Refusal with a fixed text when a check fails, and otherwise adds citation markers to the text. The answer path calls it after generation.",
     "key": [
       "AnswerPolicy",
       "REFUSAL_TEXT",
@@ -837,7 +843,7 @@
     "path": "src/modules/interfaces/cost-guard.ts",
     "type": "file",
     "summary": "Interface for the Spend stop and the daily question cap.",
-    "details": "authorizeAnswer checks and counts one answer in one call. It returns success with no value, or a CostGuardError for the cap, Spend stop or backend failure. The Router runs it before opening the Conversation or calling a model. DynamoCostGuard implements it.",
+    "details": "authorizeAnswer checks and counts one answer in one call. It returns success with no value, or a CostGuardError for the cap, Spend stop or backend failure. The answer path runs it before opening the Conversation or calling a model. DynamoCostGuard implements it.",
     "key": [
       "CostGuard"
     ]
@@ -884,28 +890,38 @@
     ]
   },
   {
-    "path": "src/modules/router/",
+    "path": "src/modules/interfaces/retriever.ts",
+    "type": "file",
+    "summary": "The retrieval step that answer generation calls.",
+    "details": "Retriever takes a question and returns passages, or a retrieval error. The 1 production retriever is the hybrid search on S3 Vectors, and Converse generation calls it. It is a function type, so it needs no fake.",
+    "key": [
+      "Retriever",
+      "Retrieved"
+    ]
+  },
+  {
+    "path": "src/modules/answer-path/",
     "type": "folder",
-    "summary": "The router folder.",
-    "details": "It holds the Router, which runs the answer pipeline.",
+    "summary": "The answer path folder.",
+    "details": "It holds the 1 fixed sequence of steps every question takes.",
     "key": []
   },
   {
-    "path": "src/modules/router/router.test.ts",
+    "path": "src/modules/answer-path/answer-path.test.ts",
     "type": "file",
-    "summary": "Tests the Router pipeline on fakes.",
+    "summary": "Tests the answer path pipeline on fakes.",
     "details": "The tests check the order of the steps, failed status reads, the Spend stop and cap blocks before any model call, conversation open and record, the deadline, unexpected failures and the fields of the outcome.",
     "key": []
   },
   {
-    "path": "src/modules/router/router.ts",
+    "path": "src/modules/answer-path/answer-path.ts",
     "type": "file",
-    "summary": "The Router: runs one question through the whole answer pipeline and returns one outcome.",
+    "summary": "The answer path: runs one question through the whole answer pipeline and returns one outcome.",
     "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the turn. run always takes an abort signal and never throws: a passed deadline becomes answering/timeout and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
     "key": [
-      "Router",
+      "AnswerPath",
       "QueryOutcome",
-      "RouterDeps"
+      "AnswerPathDeps"
     ]
   },
   {
@@ -933,17 +949,17 @@
     ]
   },
   {
-    "path": "src/modules/serving/handler.test.ts",
+    "path": "src/modules/serving/query-handler.test.ts",
     "type": "file",
     "summary": "Tests the /query handler on fakes.",
     "details": "The tests cover answers and diagnostics, Refusals, the daily cap and Spend stop statuses, stale and partial indexes, audit failures, no leak of internal detail, unexpected failures, the audit record fields, one outcome in two projections, conversations with session binding and question validation.",
     "key": []
   },
   {
-    "path": "src/modules/serving/handler.ts",
+    "path": "src/modules/serving/query-handler.ts",
     "type": "file",
-    "summary": "Handles one /query request: runs the Router and builds the response and the audit record from the one outcome.",
-    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the Router under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. An answered or failed routed request is refused if its audit write fails, while a rejected request is audited best effort.",
+    "summary": "Handles one /query request: runs the answer path and builds the response and the audit record from the one outcome.",
+    "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the answer path under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. An answered or failed routed request is refused if its audit write fails, while a rejected request is audited best effort.",
     "key": [
       "handleQuery",
       "auditRejected",
@@ -1424,7 +1440,7 @@
     ]
   },
   {
-    "path": "infra/web-stack.ts",
+    "path": "infra/docs-stack.ts",
     "type": "file",
     "summary": "The optional docs hosting stack (RagDocsStack) for the built documentation site.",
     "details": "Wraps StaticSiteConstruct to serve the site/ folder from a private S3 bucket through CloudFront. It exists only with --context docsStack=true, and synth fails when no site/ build exists.",
@@ -1441,7 +1457,7 @@
     "key": []
   },
   {
-    "path": "infra/constructs/cleanup-source-construct.test.ts",
+    "path": "infra/constructs/cleanup-lambda.test.ts",
     "type": "file",
     "summary": "Checks the cleanup function of each source: its own lock and storage permissions, and its bundled allowlist.",
     "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source, and that the bundled function fails at cold start without its allowlist file. It runs with pnpm run check and in CI.",
@@ -1451,12 +1467,12 @@
     ]
   },
   {
-    "path": "infra/constructs/cleanup-source-construct.ts",
+    "path": "infra/constructs/cleanup-lambda.ts",
     "type": "file",
     "summary": "Builds the cleanup Lambda that removes deleted content for one source.",
     "details": "Runs as a step of the import workflow and works in bounded batches. It deletes removed documents from the Corpus bucket for its own source only.",
     "key": [
-      "CleanupSource"
+      "CleanupLambda"
     ]
   },
   {
@@ -1533,7 +1549,7 @@
     ]
   },
   {
-    "path": "infra/constructs/index-source-construct.test.ts",
+    "path": "infra/constructs/index-machine.test.ts",
     "type": "file",
     "summary": "Runs the index workflow state machine in the simulator and pins its paths.",
     "details": "It checks the 10 states, the clean path of accept, start, poll and finalise, that the job id is recorded only while this execution owns the lock and that transient errors retry. It runs with pnpm run check and in CI.",
@@ -1557,18 +1573,16 @@
   {
     "path": "infra/constructs/ingestion-function.ts",
     "type": "file",
-    "summary": "Helpers that create the ingestion Lambdas and their log groups, alarms and lock permissions.",
-    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. importerFunction creates an importer with reserved concurrency, a 15 minute timeout and alarms on errors, duration and logged events. Allowlists ship as bundled files, not environment variables.",
+    "summary": "Helper that creates every ingestion Lambda.",
+    "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. Allowlists ship as bundled files, not environment variables. It also holds the importer memory size and the allowlist file writer, which the importer and cleanup Lambdas share.",
     "key": [
       "ingestionFunction",
-      "importerFunction",
       "allowlistJson",
-      "addImporterLogAlarms",
-      "grantSourceLock"
+      "IMPORT_MEMORY_MB"
     ]
   },
   {
-    "path": "infra/constructs/import-source-construct.ts",
+    "path": "infra/constructs/import-machine.ts",
     "type": "file",
     "summary": "The import workflow (AWS Step Functions) that imports one source and requests indexing.",
     "details": "A 15-state machine started by one EventBridge Scheduler schedule per source (off until context syncSchedulesEnabled is true). It takes ownership of the source, imports each project or space in parallel, runs cleanup and sends one indexing request to the index workflow SQS queue. It emails the ops topic on failure.",
@@ -1577,7 +1591,7 @@
     ]
   },
   {
-    "path": "infra/constructs/index-source-construct.ts",
+    "path": "infra/constructs/index-machine.ts",
     "type": "file",
     "summary": "The index workflow (AWS Step Functions) and SQS queue that start and watch knowledge base ingestion jobs.",
     "details": "A 10-state machine takes each indexing request from an SQS queue, starts one Bedrock ingestion job, polls it and finalises the result. It creates the queue, a dead-letter queue, the consumer, acceptance and finalisation Lambdas and the freshness alarms.",
@@ -1623,16 +1637,6 @@
     "details": "opsLogGroup gives each Lambda and state machine log group a bounded retention (a month), so logs do not grow forever.",
     "key": [
       "opsLogGroup"
-    ]
-  },
-  {
-    "path": "infra/constructs/mcp-gateway-construct.ts",
-    "type": "file",
-    "summary": "Dev-only test gateway that exposes the query API as an MCP tool (a standard way for AI tools to call a service).",
-    "details": "Uses an AgentCore Gateway in front of POST /query with one tool, ask_the_docs. It exists only with context mcpGateway=true, and a production build throws.",
-    "key": [
-      "McpGatewayConstruct",
-      "MCP_TOOL_NAME"
     ]
   },
   {
@@ -1711,7 +1715,7 @@
     ]
   },
   {
-    "path": "infra/constructs/source-import-construct.test.ts",
+    "path": "infra/constructs/importer-lambda.test.ts",
     "type": "file",
     "summary": "Checks that importer allowlists ship as bundled JSON files, not as environment variables, and the 960-project import map.",
     "details": "Lambda environment variables are capped at 4 KB, so a 960-project list would not fit. The test checks that large lists synthesize, stay out of the environment and land next to index.js, each in its own importer. It runs a real bundle. It also runs the ImportSource machine with 960 projects at concurrency 5 and checks that each project gets 1 child execution. It runs with pnpm run check and in CI.",
@@ -1722,13 +1726,16 @@
     ]
   },
   {
-    "path": "infra/constructs/source-import-construct.ts",
+    "path": "infra/constructs/importer-lambda.ts",
     "type": "file",
-    "summary": "Creates the importer Lambda and settings for one text source (GitLab or Confluence).",
-    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. Its role may list the bucket and get, put and delete objects only under its own source prefix and state folder. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
+    "summary": "Creates the importer Lambda, its alarms and its permissions for one text source (GitLab or Confluence).",
+    "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. Its role may list the bucket and get, put and delete objects only under its own source prefix and state folder, and read only its own source lock and last complete sync. It has reserved concurrency, a 15 minute timeout and alarms on errors, duration and logged events. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
     "key": [
-      "SourceImportConstruct",
-      "SOURCE_IMPORTS"
+      "ImporterLambda",
+      "SOURCE_IMPORTS",
+      "importerFunction",
+      "addImporterLogAlarms",
+      "grantSourceLock"
     ]
   },
   {
@@ -2067,8 +2074,8 @@
   {
     "path": "ingestion/core/cleanup-by-prefix.test.ts",
     "type": "file",
-    "summary": "Tests cleanup by prefix: removal, lease handling and the safety guards.",
-    "details": "It uses the real state and corpus stores over a fake S3. Cases cover content removal for a removed scope, lease take and resume, the overlap guard and the empty allowlist stop.",
+    "summary": "Tests cleanup by prefix: removal, owner mark handling and the safety guards.",
+    "details": "It uses the real state and corpus stores over a fake S3. Cases cover content removal for a removed scope, owner mark take and resume, the overlap guard and the empty allowlist stop.",
     "key": []
   },
   {
@@ -2165,8 +2172,8 @@
   {
     "path": "ingestion/core/scope-run.test.ts",
     "type": "file",
-    "summary": "Tests scope run ownership and state writes: lease, ETag chain and lock checks.",
-    "details": "Every case runs the whole call through runScope. Cases cover the fast path (1 read, 0 writes for an unchanged scope), reading the state file, the lease, the ETag chain that fences a scope, the lock check before every state write, and the work a call does under the lease.",
+    "summary": "Tests scope run ownership and state writes: owner mark, ETag chain and lock checks.",
+    "details": "Every case runs the whole call through runScope. Cases cover the fast path (1 read, 0 writes for an unchanged scope), reading the state file, the owner mark, the ETag chain that fences a scope, the lock check before every state write, and the work a call does under the owner mark.",
     "key": []
   },
   {
@@ -2320,14 +2327,14 @@
     "key": []
   },
   {
-    "path": "ingestion/handlers/config.confluence.test.ts",
+    "path": "ingestion/handlers/importer-config.confluence.test.ts",
     "type": "file",
     "summary": "Tests the Confluence handler configuration: required variables and the bundled space list.",
     "details": "A missing variable gives a clear error, and the space list comes from allowed-spaces.json.",
     "key": []
   },
   {
-    "path": "ingestion/handlers/config.gitlab.test.ts",
+    "path": "ingestion/handlers/importer-config.gitlab.test.ts",
     "type": "file",
     "summary": "Tests the GitLab handler configuration: the project list comes from allowed-projects.json.",
     "details": "It checks the config reader with a bundled list file.",
@@ -2524,7 +2531,7 @@
     "path": "ingestion/core/cleanup-by-prefix.ts",
     "type": "file",
     "summary": "Removes the content of scopes that left the allowlist, by S3 prefix.",
-    "details": "It finds state files whose scope is no longer allowed, takes a lease on each, deletes the corpus objects in batches of 1000 and then the state file. It refuses the whole call if a removed scope overlaps a configured one, and it stops at once on an empty allowlist.",
+    "details": "It finds state files whose scope is no longer allowed, takes the owner mark on each, deletes the corpus objects in batches of 1000 and then the state file. It refuses the whole call if a removed scope overlaps a configured one, and it stops at once on an empty allowlist.",
     "key": [
       "cleanupByPrefix",
       "CleanupUnsafe",
@@ -2532,7 +2539,7 @@
     ]
   },
   {
-    "path": "ingestion/core/config.ts",
+    "path": "ingestion/core/env.ts",
     "type": "file",
     "summary": "Reads required environment variables and parses allowlist text.",
     "details": "The readers (required, requiredInt) and the allowlist parser fail at cold start with a clear ConfigError instead of mid-run. The allowlist parser rejects a missing, empty or malformed list.",
@@ -2699,15 +2706,26 @@
     ]
   },
   {
+    "path": "ingestion/core/scope-file.ts",
+    "type": "file",
+    "summary": "The open state file of 1 scope: who may write it, and how it is read and written.",
+    "details": "It checks the source lock, reads the state file, takes the owner mark only when the call has documents to fetch or remove, lists and plans. An unchanged scope costs 1 state read and 0 writes; a call that only saves a listing or moves the cursor writes the state file once, with no owner mark. The cleanup reuses openScope and takeOwnerMark.",
+    "key": [
+      "openScope",
+      "takeOwnerMark",
+      "startScope",
+      "StateStorePort"
+    ]
+  },
+  {
     "path": "ingestion/core/scope-run.ts",
     "type": "file",
-    "summary": "The scope run: ownership, state file reads and writes, recovery, batches and corpus writes.",
-    "details": "It checks the source lock, lists, plans, takes a lease in the state file when it has documents to fetch or remove, writes them in batches of 25, then moves the cursor and clears the lease. An unchanged scope costs 1 state read and 0 writes; a call that only saves a listing or moves the cursor writes the state file once, with no lease. It reaches S3 through the state and corpus ports.",
+    "summary": "The scope run: 1 whole call of 1 scope, with the batches and the corpus writes.",
+    "details": "It starts the call through scope-file.ts, applies the removals, writes the documents in batches of 25 in a fixed order with conditional writes, then ends the listing and clears the owner mark. It reaches S3 through the state and corpus ports.",
     "key": [
       "runScope",
-      "openScope",
-      "takeLease",
-      "StateStorePort"
+      "CorpusPort",
+      "RunScopeDeps"
     ]
   },
   {
@@ -2781,7 +2799,7 @@
     ]
   },
   {
-    "path": "ingestion/handlers/config.ts",
+    "path": "ingestion/handlers/importer-config.ts",
     "type": "file",
     "summary": "Reads the importer settings from the environment and the bundled allowlist.",
     "details": "It returns the GitLab or Confluence settings (base URL, secret ARN, allowlist, rate settings) and fails at cold start when a variable or list is missing. The GitLab base URL has no default.",
@@ -3256,7 +3274,7 @@
     ]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view.ts",
+    "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts",
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
     "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the tone, title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
@@ -3304,7 +3322,7 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/errors.ts",
     "type": "file",
     "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
-    "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself. The wording for them is in answer-view.ts.",
+    "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself. The wording for them is in answer-view-model.ts.",
     "key": [
       "RAG_QUERY_TIMEOUT_MS",
       "RAG_ERROR_KIND"
@@ -3350,7 +3368,7 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/types.ts",
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
-    "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The tone, title and message of each error kind are in answer-view.ts.",
+    "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The tone, title and message of each error kind are in answer-view-model.ts.",
     "key": [
       "RagAnswer",
       "RagResult",
@@ -3485,7 +3503,7 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-view.test.ts",
+    "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-view-model.test.ts",
     "type": "file",
     "summary": "Tests the display rules: answers, markers, refusals, errors and the index line.",
     "details": "Covers [n] marker linking in many Markdown cases, refusal and guardrail titles, error titles and copy for each tone, and the age wording.",
@@ -3789,7 +3807,7 @@
     ]
   },
   {
-    "path": "eval/score.test.ts",
+    "path": "eval/score-cli.test.ts",
     "type": "file",
     "summary": "Tests the exit codes and usage errors of the offline scoring command.",
     "details": "It checks a run at its bars, a run below a bar, an unanswered case, that no AWS client is created without the judge option, the errors for bad flags and that the company set and pass marks are used when they exist. It runs with pnpm run check.",
@@ -3801,7 +3819,7 @@
     ]
   },
   {
-    "path": "eval/score.ts",
+    "path": "eval/score-cli.ts",
     "type": "file",
     "summary": "Offline scoring command that scores a saved run against the evaluation set and pass marks.",
     "details": "It exits 0 at the pass marks, 1 below one and 2 when inconclusive. It makes no AWS call unless --judge agentcore is set. The CI eval-gate job runs it with the fixtures.",
@@ -4317,18 +4335,6 @@
     ]
   },
   {
-    "path": "tests/mcp-gateway-synth.test.ts",
-    "type": "file",
-    "summary": "Checks the optional MCP gateway and the POST /query request model.",
-    "details": "The default synth has no gateway. With mcpGateway=true it adds 1 gateway without authentication and 1 target named ask_the_docs that waits for the API stage. It runs with pnpm run check and in CI.",
-    "key": [
-      "requires only text in the request",
-      "default synth has no AgentCore resource",
-      "mcpGateway=true adds 1 gateway and 1 target",
-      "target waits for the API stage"
-    ]
-  },
-  {
     "path": "tests/model-config.test.ts",
     "type": "file",
     "summary": "Checks model selection by CDK context on the dev and default path.",
@@ -4532,12 +4538,12 @@
     ]
   },
   {
-    "path": "tests/support/fake-router.ts",
+    "path": "tests/support/fake-answer-path.ts",
     "type": "file",
-    "summary": "Builds the query Router on fakes for tests.",
+    "summary": "Builds the query answer path on fakes for tests.",
     "details": "The shared test builder wires generation, cost guard, freshness, Conversation and Answer policy without AWS. Tests can set grounding, the daily cap and the freshness state. Production composition imports none of these fakes.",
     "key": [
-      "createFakeRouter",
+      "createFakeAnswerPath",
       "FakeAppOptions"
     ]
   },
@@ -4722,10 +4728,10 @@
     ]
   },
   {
-    "path": "docs/adr/0005-org-wide-cost-cap-only-no-per-team-breakdown.md",
+    "path": "docs/adr/0007-one-org-wide-daily-cap-spend-stop-and-budgets.md",
     "type": "file",
-    "summary": "ADR-0005 - Cost control is org-wide only, with no per-team breakdown.",
-    "details": "Decision in plain words: Cost control applies to this project only, not the whole AWS account, with no per-team breakdown. Budgets filter on the project cost tag. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0007 - 1 org-wide daily question cap, a Spend stop and budgets on the project cost tag control cost.",
+    "details": "Decision in plain words: 3 independent layers control cost for this project as a whole: a daily question cap, a Spend stop and monthly and daily budgets that filter on the project cost tag. There is no per-team cost logic and no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4733,18 +4739,7 @@
     ]
   },
   {
-    "path": "docs/adr/0007-cost-control-mechanism-query-count-cap.md",
-    "type": "file",
-    "summary": "ADR-0007 - Cost control: a daily question cap, a Spend stop and a monthly budget.",
-    "details": "Decision in plain words: 3 independent layers control cost: a daily question cap, a Spend stop and a monthly budget. The system makes no per-call cost reserve. Developers and reviewers read it; it overrides prose pages.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
-  },
-  {
-    "path": "docs/adr/0008-grounding-graceful-refusal-provisional-threshold.md",
+    "path": "docs/adr/0008-grounding-check-and-refusal.md",
     "type": "file",
     "summary": "ADR-0008 - Every answer passes 1 grounding check and a refusal is a normal reply.",
     "details": "Decision in plain words: Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail. Developers and reviewers read it; it overrides prose pages.",
@@ -4788,9 +4783,9 @@
     ]
   },
   {
-    "path": "docs/adr/0014-library-strategy-handroll-only-the-tiny-result-core.md",
+    "path": "docs/adr/0014-a-library-must-remove-more-code-than-it-adds.md",
     "type": "file",
-    "summary": "ADR-0014 - A library is added only when it removes more code than it adds; only Result is hand-written.",
+    "summary": "ADR-0014 - A library must remove more code than it adds, and only the result type is hand-written.",
     "details": "Decision in plain words: A library is added only when it removes more code than it adds or does work the platform already does, and the owner is asked first. Only the small Result type is hand-written. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
@@ -4799,10 +4794,10 @@
     ]
   },
   {
-    "path": "docs/adr/0016-split-ragstack-into-ingestion-and-retrieval-stacks.md",
+    "path": "docs/adr/0016-two-stacks-on-s3-vectors.md",
     "type": "file",
-    "summary": "ADR-0016 - 2 stacks, ingestion and retrieval; Step Functions owns the sync.",
-    "details": "Decision in plain words: The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion. Step Functions owns the sync. An optional docs stack builds only on request. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0016 - The system is 2 stacks around a Knowledge Base on our own S3 vector bucket.",
+    "details": "Decision in plain words: The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion, around a Knowledge Base whose vectors live in an S3 vector bucket we own. Step Functions runs the sync, and every answer comes from hybrid search and 1 model call. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4810,43 +4805,10 @@
     ]
   },
   {
-    "path": "docs/adr/0017-owner-selects-s3-vectors-two-stack-target.md",
+    "path": "docs/adr/0020-api-protection-none-or-secret-header.md",
     "type": "file",
-    "summary": "ADR-0017 - The engine is a Knowledge Base on our own S3 vector bucket, in 2 stacks.",
-    "details": "Decision in plain words: The engine is a classic vector Bedrock Knowledge Base on our own S3 vector bucket with Titan Text Embeddings V2, built in 2 stacks as native CloudFormation. Developers and reviewers read it; it overrides prose pages.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
-  },
-  {
-    "path": "docs/adr/0018-scope-the-daily-budget-to-this-projects-cost-allocation-tag.md",
-    "type": "file",
-    "summary": "ADR-0018 - Budgets filter on this project's cost-allocation tag, not on the whole account.",
-    "details": "Decision in plain words: Every resource carries the tag project=rag-system, and both budgets filter on that tag instead of the whole account. Developers and reviewers read it; it overrides prose pages.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
-  },
-  {
-    "path": "docs/adr/0019-public-unauthenticated-query-api-no-ip-allowlist.md",
-    "type": "file",
-    "summary": "ADR-0019 - The query API is public and unauthenticated; no IP allowlist.",
-    "details": "Decision in plain words: The query API is public with no authorizer and no IP allowlist, and the default protection mode is none. The owner accepts that risk. Developers and reviewers read it; it overrides prose pages.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
-  },
-  {
-    "path": "docs/adr/0020-api-protection-modes-none-and-secret-header.md",
-    "type": "file",
-    "summary": "ADR-0020 - The API has 2 protection modes: `none` and `secret-header`.",
-    "details": "Decision in plain words: The API has exactly 2 protection modes: none, and secret-header, which needs a shared secret header and binds follow-up sessions to a user header. Developers and reviewers read it; it overrides prose pages.",
+    "summary": "ADR-0020 - The API is public by default, and a shared secret header can protect it.",
+    "details": "Decision in plain words: The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4865,10 +4827,10 @@
     ]
   },
   {
-    "path": "docs/adr/0022-queue-driven-ingestion-after-each-source-export.md",
+    "path": "docs/adr/0022-queue-driven-ingestion-after-each-source-import.md",
     "type": "file",
     "summary": "ADR-0022 - Each source import ends with a queued index request.",
-    "details": "Decision in plain words: Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. The ADR states 10 testable rules. Developers and reviewers read it; it overrides prose pages.",
+    "details": "Decision in plain words: Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. 1 owner per source, recovery that inspects Bedrock and conditional writes hold the design together. Developers and reviewers read it; it overrides prose pages.",
     "key": [
       "Decision",
       "Context",
@@ -4931,14 +4893,12 @@
     ]
   },
   {
-    "path": "docs/adr/0029-architecture-test-imports-and-comments-change-without-an-adr.md",
+    "path": "docs/adr/index.md",
     "type": "file",
-    "summary": "ADR-0029 - Architecture test imports and comments change without an ADR.",
-    "details": "Decision in plain words: an architecture test's import lines and comments can change without an ADR when the rule it asserts and the values it checks stay the same. It also records the fixes the code audit made to the architecture tests.",
+    "summary": "The ADR index: every ADR grouped by theme, with the rule it sets.",
+    "details": "Start here to find an ADR. It also says why ADR numbers have gaps: a number is never reused.",
     "key": [
-      "Decision",
-      "Context",
-      "Consequences"
+      "ADR list"
     ]
   },
   {
@@ -5297,17 +5257,6 @@
       "Job graph",
       "Rules for the production jobs",
       "What the deployer must set"
-    ]
-  },
-  {
-    "path": "docs/connect-ai-coding-tool.md",
-    "type": "file",
-    "summary": "Guide to ask HIBA from an AI coding tool such as Claude Code, Cursor or Kiro through a test gateway.",
-    "details": "Gives connect steps, limits and how a developer deploys and removes the test gateway. Developers and test users read it.",
-    "key": [
-      "Connect",
-      "Limits",
-      "Deploy and remove"
     ]
   },
   {

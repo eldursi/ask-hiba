@@ -23,8 +23,8 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
 - `evaluation_set.json`: the sample cases by category (28 today). `pass_marks.json`: per-category pass marks (placeholders).
 - `company/evaluation_set.json` and `company/pass_marks.json`: the company set and its pass marks (D-226). They exist
   only in the company GitLab copy of this repo; the Deployer makes them with the owner (`../DEPLOYER.md`, section 5).
-  When a company file exists, `run_live_eval.mjs` and `score.ts` use it instead of the sample file
-  (`evalSetFiles` in `live-runner.mjs`, the same rule in `score.ts`). `runLiveEval` checks the set's format and stops with the list of problems.
+  When a company file exists, `run_live_eval.mjs` and `score-cli.ts` use it instead of the sample file
+  (`evalSetFiles` in `live-runner.mjs`, the same rule in `score-cli.ts`). `runLiveEval` checks the set's format and stops with the list of problems.
 - `live-runner.mjs`: `/query` per case, then the audit record by `traceId`. Each case uses 1 unit of the daily cap.
   An unreadable body, invalid JSON or a body without a string `answer`, boolean `refused` and `citations` array
   of entries with string `sourceUri` is inconclusive (exit 2), including HTTP 200. It records the case id and HTTP
@@ -32,7 +32,7 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
   `run_live_eval.mjs` is its CLI. It holds the 1 copy of `parseBaseUrl`, `REQUEST_TIMEOUT_MS`, `diagnose` and
   `citesSource` (a path-boundary suffix match); `../scripts/quick-check.mjs` imports them,
   and `scoring.ts` calls `citesSource`, so the rule exists once.
-- `score.ts` and `scoring.ts`: the offline scorer over an observations document. Exit 0 at the pass marks, 1 below
+- `score-cli.ts` and `scoring.ts`: the offline scorer over an observations document. Exit 0 at the pass marks, 1 below
   a pass mark, 2 inconclusive. `--set` and `--pass-marks` name other files.
 - `agentcore-judges.ts`: the opt-in Eval judge. It builds 3 spans per case (question and
   answer, the passages as a tool call, the model call) and sends them to `Evaluate`. The pipeline
@@ -79,7 +79,7 @@ DRAFT_MODEL_ARN=<eu. Haiku inference profile ARN> pnpm run eval:draft \
   to `evaluation_set.json` (or `company/evaluation_set.json`) by hand. Synthetic cases never replace harvested real questions.
 
 ## Tests that pin the rules
-- `scoring.test.ts`, `score.test.ts`, `agentcore-judges.test.ts` (fake client, no AWS) and
+- `scoring.test.ts`, `score-cli.test.ts`, `agentcore-judges.test.ts` (fake client, no AWS) and
   `draft-evaluation-set.test.ts` (fake Converse client; 10,000 pages with 0 and 5 pairs each fit a 128 MiB heap).
   They run with `pnpm run check`.
 - `../tests/live-eval-script.test.ts`: the live runner against a stub API, including unreadable and invalid bodies.

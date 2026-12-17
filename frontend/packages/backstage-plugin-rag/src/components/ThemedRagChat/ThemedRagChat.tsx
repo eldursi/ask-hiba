@@ -1,5 +1,5 @@
 // The Material-UI v4 theme bridge: `<RagChat>`, themed by the host app. The widget renders it.
-// It decides no wording: that is `src/chat/answer-view.ts`.
+// It decides no wording: that is `src/chat/answer-view-model.ts`.
 import { useMemo, type CSSProperties } from 'react';
 import { darken, lighten, useTheme, type Theme } from '@material-ui/core';
 import { RagChat, type RagChatProps } from '../../chat/RagChat.js';

@@ -46,8 +46,8 @@
       "responsibility": "Checks the index age and the cost limit, opens the conversation, generates the answer, applies the Answer policy and writes the audit record.",
       "citations": [
         {"path": "infra/constructs/query-api-construct.ts", "anchor": "const queryFn = new NodejsFunction(this, 'QueryFn', {", "role": "definition"},
-        {"path": "src/modules/router/router.ts", "anchor": "private async steps(question: Question, signal: AbortSignal): Promise<IndexedOutcome> {", "role": "definition"},
-        {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "definition"},
+        {"path": "src/modules/answer-path/answer-path.ts", "anchor": "private async steps(question: Question, signal: AbortSignal): Promise<IndexedOutcome> {", "role": "definition"},
+        {"path": "src/modules/serving/query-handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "definition"},
         {"path": "src/compose.ts", "anchor": "answerPolicy: new AnswerPolicy(", "role": "definition"}
       ]
     },
@@ -122,7 +122,7 @@
       "views": ["sync"],
       "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedules stay off until the deployer turns them on after a manual sync.",
       "citations": [
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {", "role": "definition"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {", "role": "definition"}
       ]
     },
     {
@@ -134,7 +134,7 @@
       "views": ["sync", "ops"],
       "responsibility": "AWS Step Functions runs the project or space imports, then cleanup, then publishes an index request.",
       "citations": [
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "export class ImportSource extends Construct {", "role": "definition"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "export class ImportSource extends Construct {", "role": "definition"}
       ]
     },
     {
@@ -147,7 +147,7 @@
       "responsibility": "AWS Lambda runs the shared scope worker with a GitLab or Confluence adapter.",
       "citations": [
         {"path": "ingestion/handlers/run-import.ts", "anchor": "export async function runImport(", "role": "definition"},
-        {"path": "infra/constructs/source-import-construct.ts", "anchor": "export class SourceImportConstruct extends Construct {", "role": "definition"}
+        {"path": "infra/constructs/importer-lambda.ts", "anchor": "export class ImporterLambda extends Construct {", "role": "definition"}
       ]
     },
     {
@@ -184,7 +184,7 @@
       "views": ["sync"],
       "responsibility": "Amazon SQS buffers 1 index request for each usable source import.",
       "citations": [
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "this.queue = new Queue(this, 'Requests', {", "role": "definition"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "this.queue = new Queue(this, 'Requests', {", "role": "definition"}
       ]
     },
     {
@@ -208,7 +208,7 @@
       "views": ["sync", "ops"],
       "responsibility": "AWS Step Functions accepts the request, starts and polls an ingestion job, then finalises ownership and freshness.",
       "citations": [
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "export class IndexSource extends Construct {", "role": "definition"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "export class IndexSource extends Construct {", "role": "definition"}
       ]
     },
     {
@@ -320,7 +320,7 @@
       "citations": [
         {"path": "infra/constructs/ops-alarm.ts", "anchor": "const alarm = new Alarm(scope, id, {", "role": "definition"},
         {"path": "infra/constructs/query-api-construct.ts", "anchor": "opsAlarm(this, 'Api5xxAlarm', {", "role": "definition"},
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "for (const { name } of sources) {", "role": "definition"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "for (const { name } of sources) {", "role": "definition"}
       ]
     },
     {
@@ -419,7 +419,7 @@
       "citations": [
         {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "new PutCommand({", "role": "call / write"},
         {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "const out = (await this.client.send(", "role": "read"},
-        {"path": "src/modules/router/router.ts", "anchor": "? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed", "role": "call"}
+        {"path": "src/modules/answer-path/answer-path.ts", "anchor": "? (await conversation.record(opened, question.text, result, draft.evidence.passages)).saveFailed", "role": "call"}
       ]
     },
     {
@@ -433,7 +433,7 @@
       "detail": "Amazon CloudWatch Logs `PutLogEvents` writes the serialized audit record. A failed audit write withholds an answered response.",
       "citations": [
         {"path": "src/implementations/cloudwatch/cloudwatch-audit-log.ts", "anchor": "(await this.client.send(", "role": "call / write"},
-        {"path": "src/modules/serving/handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "call"}
+        {"path": "src/modules/serving/query-handler.ts", "anchor": "const logged = await writeAudit(auditLog, served);", "role": "call"}
       ]
     },
     {
@@ -461,7 +461,7 @@
       "payload": "source name",
       "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. The schedules stay off until the deployer turns them on after a manual sync.",
       "citations": [
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "target: {", "role": "call / write"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "target: {", "role": "call / write"}
       ]
     },
     {
@@ -475,7 +475,7 @@
       "detail": "Each Step Functions Distributed Map child repeatedly invokes its source importer with `source`, `projectOrSpace` and `owner` until the worker finishes.",
       "citations": [
         {"path": "infra/constructs/import-batch-steps.ts", "anchor": "const batch = jsonataState(scope, 'ImportBatch', {", "role": "call / write"},
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const importItems = DistributedMap.jsonata(this, 'ImportProjectsOrSpaces', {", "role": "dispatch"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "const importItems = DistributedMap.jsonata(this, 'ImportProjectsOrSpaces', {", "role": "dispatch"}
       ]
     },
     {
@@ -517,7 +517,7 @@
       "payload": "index request",
       "detail": "The Amazon SQS message has `source`, `importId`, `snapshotCapturedAt`, `importComplete` and `partial`. It is published after the children and the cleanup finish.",
       "citations": [
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const sendRequest = SqsSendMessage.jsonata(this, 'SendIndexRequest', {", "role": "call / write"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "const sendRequest = SqsSendMessage.jsonata(this, 'SendIndexRequest', {", "role": "call / write"}
       ]
     },
     {
@@ -530,7 +530,7 @@
       "payload": "wiring · queue message",
       "detail": "`SqsEventSource` connects Amazon SQS to the consumer with `batchSize` 1. This line defines event-source wiring, so the connection is static.",
       "citations": [
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "consumer.addEventSource(new SqsEventSource(this.queue, { batchSize: 1 }));", "role": "wiring"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "consumer.addEventSource(new SqsEventSource(this.queue, { batchSize: 1 }));", "role": "wiring"}
       ]
     },
     {
@@ -556,8 +556,8 @@
       "payload": "Knowledge Base + data source",
       "detail": "Amazon Bedrock `StartIngestionJob` receives the Knowledge Base id, the data source id and a client token. `GetIngestionJob` polls the returned job id.",
       "citations": [
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const startJob = CallAwsService.jsonata(this, 'StartIngestionJob', {", "role": "call / write"},
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const getJob = CallAwsService.jsonata(this, 'GetJob', {", "role": "call"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "const startJob = CallAwsService.jsonata(this, 'StartIngestionJob', {", "role": "call / write"},
+        {"path": "infra/constructs/index-machine.ts", "anchor": "const getJob = CallAwsService.jsonata(this, 'GetJob', {", "role": "call"}
       ]
     },
     {
@@ -598,7 +598,7 @@
       "citations": [
         {"path": "ingestion/aws/source-lock.ts", "anchor": "await this.client.send(new TransactWriteCommand({", "role": "call / write"},
         {"path": "ingestion/handlers/finalise-index.ts", "anchor": "await lock.commit(source, owner, request, job.IngestionJobId);", "role": "call"},
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {", "role": "dispatch"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {", "role": "dispatch"}
       ]
     },
     {
@@ -804,7 +804,7 @@
       "detail": "The import workflow's failure task publishes `{source,error,execution}` and a subject to the ops alerts topic. Publication can fail after its retries, so email delivery is not guaranteed.",
       "citations": [
         {"path": "infra/constructs/sync-steps.ts", "anchor": "const task = SnsPublish.jsonata(scope, id, {", "role": "call / write"},
-        {"path": "infra/constructs/import-source-construct.ts", "anchor": "const notifyFailure = notify(this, 'NotifyFailure', { topic, subject: 'RAG sync: import failed', source: '{% $states.input.source %}' });", "role": "call"}
+        {"path": "infra/constructs/import-machine.ts", "anchor": "const notifyFailure = notify(this, 'NotifyFailure', { topic, subject: 'RAG sync: import failed', source: '{% $states.input.source %}' });", "role": "call"}
       ]
     },
     {
@@ -818,7 +818,7 @@
       "detail": "The index workflow's failure task publishes `{source,error,execution}` and a subject to the ops alerts topic.",
       "citations": [
         {"path": "infra/constructs/sync-steps.ts", "anchor": "const task = SnsPublish.jsonata(scope, id, {", "role": "call / write"},
-        {"path": "infra/constructs/index-source-construct.ts", "anchor": "const notifyFailure = notify(this, 'Notify', {", "role": "call"}
+        {"path": "infra/constructs/index-machine.ts", "anchor": "const notifyFailure = notify(this, 'Notify', {", "role": "call"}
       ]
     },
     {

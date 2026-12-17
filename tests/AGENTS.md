@@ -3,7 +3,7 @@
 Rules: see the root AGENTS.md.
 
 ## What lives here
-- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR (rule 9).
+- `architecture/*.architecture.test.ts` - architecture rules. They change only with an ADR (rule 9). An edit that changes only import lines or comments, and keeps the asserted rule and values, needs no ADR.
 - `*.test.ts` - repo guards: CDK synth checks, deploy scripts, docs that must match the code, toolchain, contracts.
 - Unit tests do not live here: they sit next to their code, as `<file>.test.ts`, in `../src/`, `../contracts/`, `../infra/` and `../ingestion/` (`../vitest.config.ts` includes them all).
   What stays here: tests of a whole stack or of several areas, repo and doc guards, deploy-script and `scripts/` tests, and `support/`.
@@ -15,7 +15,7 @@ Rules: see the root AGENTS.md.
   `asDeployedEnv`, `grantCovers`, `PRODUCTION_CONTEXT`. A new synth test uses these, not its own copy.
 - `test-app.ts` - `testApp(props)` and `testOutdir()`, the 1 way to make a CDK `App` (or to call `buildApp`): its own `outdir`, removed when the test file ends (D-232).
   It adds `embeddingModelArn` (`TEST_EMBEDDING_MODEL_ARN`) to every context, because the setting is required; a test can override it.
-  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/source-import-construct.test.ts`; its helpers are in `bundled-synth.ts`).
+  `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas (9 with 2 configured sources); `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/importer-lambda.test.ts`; its helpers are in `bundled-synth.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
 - `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the deployer owns.
@@ -40,9 +40,9 @@ Rules: see the root AGENTS.md.
 - Access (rule 8): `architecture/query-api` (API entry shape, modes list), `../infra/api-protection.test.ts` (what each mode synthesizes).
 - Stacks: `architecture/stack-ownership`, `architecture/wiring`, `stack-namespace`, `static-stacks`, `production-data-protection`.
 - Sync machines, 1 home per fact: ImportSource paths and wiring in `architecture/sync-machines`; IndexSource paths in
-  `../infra/constructs/index-source-construct.test.ts`; the commit and release graph in `architecture/source-record`; timing numbers in
+  `../infra/constructs/index-machine.test.ts`; the commit and release graph in `architecture/source-record`; timing numbers in
   `../infra/constructs/sync-timing.test.ts` (settings, history and time bounds, D-265); deployed cadence and the schedule in `architecture/sync-cadence`; alarms in `architecture/sync-alarms`.
-  Importers: `ingestion-engine-synth`; the bundled allowlists: `../infra/constructs/source-import-construct.test.ts`, `../infra/constructs/cleanup-source-construct.test.ts`.
+  Importers: `ingestion-engine-synth`; the bundled allowlists: `../infra/constructs/importer-lambda.test.ts`, `../infra/constructs/cleanup-lambda.test.ts`.
 - Ingestion code (`../ingestion/`): its unit tests sit next to the code (`../ingestion/core/`, `aws/`, `handlers/`, `sources/`); the live suites in `../ingestion/tests/live/` are opt-in and
   need a dev bucket or table (see `../ingestion/AGENTS.md`). There is no Python and no oracle test: `no-python-ingestion` fails on a `.py` file.
 - Alarms: `architecture/alarm-names` pins the alarm logical ids and a runbook row per id (D-114, D-115);

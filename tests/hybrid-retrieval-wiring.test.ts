@@ -70,7 +70,7 @@ describe('the conversation table', () => {
   it('composes the conversation store and the rewrite model on the Converse path', () => {
     const { env } = synth();
     const app = createProductionApp({ ...asDeployedEnv(env), NON_ANSWER_CHECK_MODEL_ARN: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.cheap' } as NodeJS.ProcessEnv);
-    const deps = (app.router as unknown as { deps: { conversation?: unknown; generation: { config: { rewriteModelArn?: string } } } }).deps;
+    const deps = (app.answerPath as unknown as { deps: { conversation?: unknown; generation: { config: { rewriteModelArn?: string } } } }).deps;
     expect(deps.conversation).toBeDefined();
     const config = deps.generation.config;
     expect(config.rewriteModelArn).toBe('arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.cheap');

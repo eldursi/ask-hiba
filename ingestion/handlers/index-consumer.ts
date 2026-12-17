@@ -14,7 +14,7 @@ import type { SendClient } from '../aws/send-client.js';
 import { stableJson } from '../core/formats.js';
 import { RequestRejected, executionName } from '../core/index-request.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
-import { required } from '../core/config.js';
+import { required } from '../core/env.js';
 
 export interface SqsEvent {
   readonly Records: ReadonlyArray<{ readonly messageId?: string; readonly body: string }>;

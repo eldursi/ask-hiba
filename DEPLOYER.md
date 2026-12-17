@@ -838,9 +838,6 @@ before it and a random suffix after it.
 
 ## 7. Where the details live
 
-- [Use HIBA from an AI coding tool][ai-tool]: Cursor is the intended coding client, but its connection has not been tested.
-  The test gateway is development-only and exists only when a developer deploys it. Production builds refuse it.
-  A company gateway needs client identity, access controls and approval before use.
 - Agent skill: `skills/ask-hiba/SKILL.md` reads the API URL from `ASK_THE_DOCS_URL` and works only in mode
   `none`. It has no default URL: a User sets `ASK_THE_DOCS_URL` to the URL of the API to ask.
 - `frontend/packages/backstage-plugin-rag/README.md` (in the repository, not on this site): the Backstage install and the shared secret (section 4, step 9).
@@ -851,7 +848,7 @@ before it and a random suffix after it.
 - [Operations runbook][runbook]: each alarm and its first action, after the handover.
 - [Owner checklist][owner-checklist]: the Owner's open decisions, and the review of the Non-answer check 1 month after go-live.
 - The [decision log][decision-log] and the ADRs hold the decisions behind the rules on this page:
-  - ADR-0019 and ADR-0020: API mode `none` and API mode `secret-header`.
+  - ADR-0020: API modes `none` and `secret-header`.
   - ADR-0010 and D-269: everyone with Backstage access can read what is indexed.
   - D-213: evaluation scores block nothing.
   - D-267: the `sourceImport` rate rule.
@@ -889,7 +886,6 @@ work around a refusal.
 [release-checks]: docs/release-checks.md
 [ci-pipeline]: docs/ci-pipeline.md
 [owner-checklist]: docs/owner-checklist.md
-[ai-tool]: docs/connect-ai-coding-tool.md
 [decision-log]: docs/decision-log.md
 [data-flow]: docs/system/data-flow-inventory.md
 [home]: docs/index.md

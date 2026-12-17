@@ -25,8 +25,6 @@ The [overview illustrations](assets/rag-system-overview-illustrations/README.md)
 
 The query API has no sign-in by default, so anyone who has its URL can ask questions and read the answers. The owner has accepted this risk. The [system map](docs/system/system-map.md#access) explains the risk and the option to require a shared secret header.
 
-In dev, a test gateway also lets AI coding tools such as Claude Code, Cursor and Kiro ask HIBA. That gateway has no sign-in either, and the company gateway does not exist yet. [Use HIBA from an AI coding tool](docs/connect-ai-coding-tool.md) explains how to connect a tool.
-
 ## Repository layout
 
 | Path | What |

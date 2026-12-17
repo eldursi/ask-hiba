@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gitlabConfig } from './config.js';
+import { gitlabConfig } from './importer-config.js';
 
 const ENV = { GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x', GITLAB_BASE_URL: 'https://gitlab.example.com' };
 
