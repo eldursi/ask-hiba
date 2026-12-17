@@ -29,7 +29,7 @@ The Owner decides where model calls are allowed to run in the company account.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 3.1 | In the company account, model calls route within the EU geography (6 Regions through the `eu.` profile), not only in eu-west-1 | The dev account already routes model calls this way. The company account needs the same decision in writing | | |
+| 3.1 | In the company account, model calls route within the EU geography (6 Regions through the `eu.` profile), not only in eu-west-1 | We accepted this for the dev account. The company account needs the same acceptance in writing | | |
 
 ## Cost
 
@@ -37,10 +37,10 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below that minimum, normal use reaches 100 % of the budget, AWS Budgets starts the Budget watcher, and the Budget watcher sets the Spend stop, which refuses every question until a person clears it. The production values go in the deployment file, as [Fill the deployment file](deploy/prepare.md#fill-the-deployment-file) describes | | |
+| 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system refuse questions. The production values go in the deployment file, as [Fill the deployment file](deploy/prepare.md#fill-the-deployment-file) describes | | |
 | 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) | | |
 | 4.3 | Does the dev account stay deployed after the handover? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
-| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | 3 CloudWatch log groups written by the Lambda functions that CloudFormation runs while it deploys `RagIngestionStack` remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 10 KB in total [VERIFY: read in the dev account]. The Owner runs the delete commands | | |
+| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 10 KB in total [VERIFY: read in the dev account]. The Owner runs the delete commands | | |
 
 | What | Exact name |
 |---|---|
@@ -54,10 +54,10 @@ The Owner decides who receives alerts and who acts on them.
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
 | 5.1 | Alert address for the company account (a team address or channel, not a person) and a named Owner for the alarms | Dev alerts go to the Owner's personal email. The [runbook](RUNBOOK.md) says what to do, not who does it | | |
-| 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. When a user gives a thumbs-down, an EventBridge Pipe sends one email through the ops topic, the SNS topic that emails the alert address | | |
+| 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. Each new thumbs-down sends 1 email to the alert address | | |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes | | |
-| 5.4 | Put a real GitLab token in the dev GitLab token secret before dev syncs a real GitLab | In the dev account the sync reads a mock GitLab source and uses its own secret, so the dev GitLab token secret holds a placeholder. If dev syncs a real GitLab with the placeholder, each sync fails with HTTP 401 and the failure and freshness alarms send emails to the ops topic | | |
-| 5.5 | Review the Non-answer check 1 month after go-live | We keep the Non-answer check. After 1 month of real use, the Owner reads the counts of its calls and refusals and decides whether to reopen the decision to keep it. To see how the counts are made, read [the review of the Non-answer check](#the-review-of-the-non-answer-check) | | |
+| 5.4 | Put a real GitLab token in the dev GitLab token secret before dev syncs a real GitLab | In the dev account the sync reads a mock GitLab source with its own secret, and the dev GitLab token secret holds a placeholder. The schedules stay off until they are turned on. If dev syncs a real GitLab with the placeholder, each sync fails with HTTP 401 and the failure and freshness alarms send emails to the ops topic, the SNS topic that emails the alert address | | |
+| 5.5 | Review the Non-answer check 1 month after go-live | We keep the Non-answer check, the model call that refuses an answer that only says the documents hold no answer. After 1 month of real use, the Owner or the Deployer counts its calls and refusals, and the Owner decides whether to reopen the decision to keep it. To see how the counts are made, read [the review of the Non-answer check](#the-review-of-the-non-answer-check) | | |
 
 | What | Exact name |
 |---|---|
@@ -79,7 +79,7 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 | # | Check | How to check | Checked on | Result |
 |---|---|---|---|---|
 | 7.1 | When the API requires the shared secret, a signed session id (the id of one conversation) that belongs to another user does not continue that conversation. It starts a new session | Send user A's `sessionId` with user B's `x-rag-user`. Expect status 200 and an audit record with `sessionOwnerMismatch: true` | | Not run: dev runs without the shared secret. Unit tests cover it |
-| 7.2 | A sync reads the list of allowed projects and spaces that is packaged with the importer | Start one sync with a real token. The sync reads the list of allowed GitLab projects, and the list of allowed Confluence spaces when Confluence is on. Expect the importer Lambda log to show the projects, and the spaces when Confluence is on, that these lists name | | The package and the environment were checked. No sync with a real token has run |
+| 7.2 | A sync reads the list of allowed projects and spaces that is packaged with the importer | Start one sync with a real token. Expect the importer Lambda log to show the projects in `allowed-projects.json`, and the spaces in `allowed-spaces.json` when Confluence is on | | The package and the environment were checked. No sync with a real token has run |
 
 | What | Exact name |
 |---|---|
@@ -88,6 +88,6 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 ## The review of the Non-answer check
 
-In order to decide whether to keep the Non-answer check, we review it 1 month after go-live. The Non-answer check is the model call that reads an answer after the grounding check, and it refuses the answer when the answer only says that the documents hold no answer. Without it, such a reply would pass as a sourced answer, and the decision is to keep the check. After 1 month of real use we count how often it runs and refuses. The Owner or the Deployer counts its calls and its refusals and reports the 2 numbers with the time range, and the Owner then judges them and decides whether to reopen the decision.
+In order to decide whether to keep the Non-answer check, we review it 1 month after go-live. The Non-answer check is the model call that reads an answer after the grounding check, and it refuses the answer when the answer only says that the documents hold no answer. We keep the check. After 1 month of real use, the Owner or the Deployer counts how often it runs and refuses and reports the 2 numbers with the time range, and the Owner then judges them and decides whether to reopen the decision.
 
-The audit log keeps records for 1 month, so the count must run no later than 1 month after go-live. To run the count, follow the procedure and its query in the [operations procedures](operations.md#review-the-non-answer-check). To see why we keep the check, read decision D-298 in the [decision log](decision-log.md#d-298).
+The audit log keeps records for 1 month, so the count must run no later than 1 month after go-live. To run the count, follow the procedure and its query in the [operations procedures](operations.md#review-the-non-answer-check). To see why we keep the check, read its entry in the [decision log](decision-log.md#d-298).

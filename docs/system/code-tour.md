@@ -1,8 +1,6 @@
 # Code tour: a question through the code
 
-In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record. A symbol is a function, class or constant name.
-
-We name symbols and not line numbers, because a symbol stays correct after a refactor and a line number does not. Therefore, if you cannot find a symbol, the code has moved: search for it and trust the code. The [architecture reference](architecture.md) explains this rule.
+In order to show which code does each step of an answer, we follow one question from the employee's browser to the audit record, and we name the functions, classes and constants that do the work, because a name stays correct after a refactor and a line number does not. If a name is not found, search for it and trust the code. The [architecture reference](architecture.md) explains this rule.
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
@@ -20,39 +18,39 @@ The chat widget in Backstage sends the text of the question, and a follow-up als
 
 ### 2. Backstage backend
 
-The backend plugin forwards the body and adds the identity of the caller, a SHA-256 hash of the user. When a shared secret is set, it also adds the secret. On a query it also forwards the session id, and it limits each user to 1 question at a time and 10 questions a minute, and all users together to 18 questions in flight.
+The backend plugin forwards the body and adds the identity of the caller, a SHA-256 hash of the user. When a shared secret is set, it also adds the secret. On a query it also forwards the session id, and it limits each user to 1 question at a time, with a burst of 5 questions and then 10 questions a minute, and all users together to 18 questions in flight. These limits are fixed in the backend plugin code.
 
 When the API gives no answer before the plugin's deadline, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
 
 ### 3. API Gateway
 
-In order to control who can call the API, we run it in one of 2 protection modes, `none` and `secret-header`. The API is a public REST API, and in the default mode, `none`, it checks nothing. This is an accepted risk because the corpus holds only content every employee can read. In `secret-header`, the Backstage backend plugin sends a shared secret in a header, and the API entry Lambda, described next, checks it. The stage throttle, the request limit set on the API Gateway stage, limits the request rate and answers 429 above that rate.
+In order to control who can call the API, we run it in one of 2 protection modes, `none` and `secret-header`. The API is a public REST API, and in the default mode, `none`, it checks nothing. In this mode anyone with the URL can read the corpus. In `secret-header`, the Backstage backend plugin sends a shared secret in a header, and the API entry Lambda, the function that receives each request from the API, checks it. The stage throttle, the request limit set on the API Gateway stage, limits the request rate and answers 429 above that rate.
 
-### 4. API entry (the Lambda entry)
+### 4. API entry
 
-The Lambda entry checks the shared secret first when the mode is `secret-header`, and then the browser origin, the content type and the body. A question has a length limit. A wrong secret or origin gets 403, a wrong content type gets 415, and a bad body gets 400.
+The API entry Lambda checks the shared secret first when the mode is `secret-header`, and then the browser origin, the content type and the body. A question has a length limit. A wrong secret or origin gets 403, a wrong content type gets 415, and a bad body gets 400.
 
-The Lambda entry also writes an audit record for a rejected request, but this write is best effort: if it fails, the response does not change.
+The API entry Lambda also writes an audit record for a rejected request. If that write fails, the response stays the same.
 
 ### 5. Serving
 
-Serving, the module that turns a request into a response, runs the pipeline under a deadline and then builds 2 views of the one outcome: the HTTP response and the audit record. In mode `secret-header` it also opens the session id of the caller, which is signed, and signs the returned id for the same user. When a step fails, serving maps each typed error into 429, 504 or 502.
+Serving, the module that turns a request into a response, runs the answer path under a deadline and then builds 2 views of one outcome: the HTTP response and the audit record. In mode `secret-header` it also checks the signature of the caller's session id, and signs the returned id for the same user. When a step fails, serving turns the error into an HTTP status: 429 for a limit, 504 for a timeout and 502 for a backend failure or an input the backend rejects.
 
 ### 6. Answer path
 
-Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the DynamoDB system state table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then opens the Conversation, runs generation and the Answer policy, and last it records the turn.
+Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the DynamoDB system state table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier turns of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the turn.
 
-A stale index still answers and warns. A failed status read answers with an unknown index age and records the raw failure in the audit record.
+A stale index still answers and warns. If the read of the index age from the DynamoDB system state table fails, the question is still answered, with an unknown index age, and the error text goes into the audit record.
 
 ### 7. Cost guard
 
-The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the DynamoDB system state table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal. To find the cap values, see the [configuration reference](../deploy/configuration-reference.md).
+The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the DynamoDB system state table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal. The daily question cap is configurable, and the [configuration reference](../deploy/configuration-reference.md) shows where its default is set.
 
 ### 8. Generation
 
 Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered turns of the Conversation, and a follow-up is first rewritten into a standalone question.
 
-The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates instead, the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call. The answer path saves the turn after the Answer policy.
+The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates instead, the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
 
 Generation has one production implementation. When it stops, the result depends on the cause:
 
@@ -67,13 +65,13 @@ The Answer policy resolves the citations, runs the single grounding check, and t
 
 ### 10. Audit
 
-The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session token that was not signed for it. It can also add a flag for a hybrid fallback, a flag for a failed session save and the raw failure of an index age read.
+The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
 
 An answered question must have its audit record. Therefore, when the write fails, the response is 502 and the answer is withheld.
 
 ### The wiring
 
-In order to connect each interface to its implementation, we use one file, `src/compose.ts`, and it is the only file that names implementations.
+We wire each interface to its implementation in one file, the only wiring file that names implementations.
 
 ### Where each layer lives
 
@@ -111,7 +109,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 1. When the page sits in a configured GitLab project, the scope run reads it. The scope run is the shared import loop that lists one project or space, reads the changed documents and writes them in batches.
 
-   First the importer Lambda, which the scope run calls to read each document, removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
+   First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
 
    - no stored copy exists;
    - the SHA differs from the stored one;
@@ -119,7 +117,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
    The importer checks the metadata file the same way, separately. A metadata file is the JSON file that the Knowledge Base reads to attach attributes, such as the title and the page URL, to every chunk of the document. Then the importer writes the body and, next to it, the metadata file to the Corpus bucket.
 
-   In a dev deploy with no configured project, the scope run does not touch this page. Instead, CDK copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
+   In a dev deploy with no configured project, the scope run does not touch this page. Instead, the AWS CDK deployment, the infrastructure code that builds the stacks, copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
 
 2. The importer also writes the identifiers of the page into the metadata file. An identifier is an exact string that names a thing, such as a route or a feature flag. The importer turns each declared `kind:value` pair into `kind#value`, keeps only the 4 known kinds and at most 10 identifiers, and writes them as one string list. For this page, the metadata file holds:
 
@@ -132,9 +130,9 @@ The body below it says, among other things, that `checkout-api` serves the publi
    }
    ```
 
-   The identifiers help us write Evaluation set questions, and the answer path does not read them, because hybrid search finds `/api/payments` in the page text. The test `ingestion/core/metadata-identifiers.test.ts` uses this exact page.
+   The identifiers are metadata for evaluation drafting, and the answer path does not read them. Hybrid search finds `/api/payments` in the page text. A test uses this exact page.
 
-3. After an import, the IndexSource step function starts one ingestion job for the source and polls it until it ends. An ingestion job is the step where the Bedrock Knowledge Base, the managed service that builds the vector index from the Corpus bucket, reads the bucket and updates the index, and steps 4 and 5 happen inside it.
+3. When the import of a source ends, the IndexSource step function, the AWS Step Functions workflow that updates the index, starts one ingestion job for the source and polls it until it ends. An ingestion job is the step where the Bedrock Knowledge Base, the managed service that builds the vector index from the Corpus bucket, reads the bucket and updates the index, and steps 4 and 5 happen inside it.
 
 4. The Bedrock Knowledge Base cuts the body into chunks, which are the pieces of one document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with a maximum chunk size, a buffer of sentences on each side to find the breakpoints, and a breakpoint percentile. The repository has no chunking code, and the [chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) gives the settings.
 
@@ -144,7 +142,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### How the question about the page is answered
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#the-rag-pipeline-stage-by-stage) gives the rule and the default count of each step. For this page, retrieval, the generation of the Draft and the Non-answer check work as follows:
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [architecture reference](architecture.md#the-rag-pipeline-stage-by-stage) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
 
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.
@@ -152,7 +150,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 ### The response for an answer and for a Refusal
 
-The 2 bodies below are illustrative output, not a recorded answer, and they show the real field names of the response. The `snippet` is the full passage text, shortened here. Every answer and Refusal also carries `sessionId`, which the chat sends back for a follow-up.
+In order to show the shape of a response, we give one answer and one Refusal below, with the field names the API returns. The `snippet` is the full passage text, shortened here. Every answer and Refusal also carries `sessionId`, which the chat sends back for a follow-up.
 
 For "what service serves /api/payments?":
 

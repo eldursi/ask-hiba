@@ -1,8 +1,9 @@
 # 2. Deploy through GitLab CI
 
-In order to create the 2 stacks in the company AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: a person reviews the diff, the Owner approves it in writing, and then a person starts the deploy. You start with the Owner's answers, the replies to the questions in [Ask the Owner the questions](prepare.md#ask-the-owner-the-questions), and a deployment file that passes the structure check in [1. Prepare](prepare.md). When a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
+In order to create the 2 stacks in the company AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: a person reviews the diff, the Owner approves it in writing, and then a person starts the deploy.
+We start from the Owner's answers to the questions in [Ask the Owner the questions](prepare.md#ask-the-owner-the-questions) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. When a step gives a result that is not described here, we stop and report, as the [deployer guide](../deployer-guide.md) says. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
 
-The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, including a hash of the synthesised templates. A person clicks Run on each in the GitLab pipeline page, so the Owner's yes applies to exactly the diff the Owner read. To see what each CI job does, read the [GitLab CI pipeline](../ci-pipeline.md) page.
+The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, including a hash of the synthesised templates, so the Owner's yes applies to exactly the diff the Owner read. A person clicks Run on each job in the GitLab pipeline page. Besides these, the pipeline runs 5 validation jobs on every branch, such as `dependency-audit`, which asks an audit service about the npm packages, and `documentation`, which builds these pages. To see what each CI job does, read the [GitLab CI pipeline](../ci-pipeline.md) page.
 
 We deploy in this order: set up the GitLab project, push the repository and merge the filled file, review the diff, get the Owner's written yes, and then run the deploy.
 
@@ -20,11 +21,11 @@ We deploy in this order: set up the GitLab project, push the repository and merg
 
 ## Set up the GitLab project
 
-In order to let the pipeline run, a person with the Maintainer role in the GitLab project that the Owner named for this repository sets up the runner, the project settings and the CI/CD variables, because `.gitlab-ci.yml` cannot set these itself.
+In order to let the pipeline run, a person with the Maintainer role in the GitLab project that the Owner named in [question 9](prepare.md#ask-the-owner-the-questions) sets up the runner, the project settings and the CI/CD variables, because `.gitlab-ci.yml` cannot set these itself.
 
 ### The runner
 
-In order to run the pipeline jobs, GitLab needs a runner, the GitLab component that runs the jobs in Docker containers, that can reach these hosts:
+In order to run the pipeline jobs, GitLab needs a runner that uses the Docker executor, so that it runs each job in a Docker container, and that can reach these hosts:
 
 | Host | Used by |
 |---|---|
@@ -41,27 +42,27 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 ### The project settings
 
 1. Check that the default branch is protected, in Settings, Repository, Protected branches. GitLab protects the default branch when it creates a project. The Owner merges to it in step 2 of "Run the deploy" below.
-2. Create a protected environment named `production`, with the people whom the Owner named as allowed to deploy to production.
+2. Create a protected environment named `production`, with the people whom the Owner named in [question 8](prepare.md#ask-the-owner-the-questions) as allowed to deploy to production.
 3. Add the CI/CD variables in the table below.
 
 | Variable | Value | Settings |
 |---|---|---|
 | `DEPLOYMENT_ENABLED` | `true` | Protected. Without it the 2 deploy jobs do not exist. If it is not protected, the deploy job appears on every branch. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Short-lived credentials for the AWS identity below, when the runner has no role of its own. These are the standard names that the AWS CLI and CDK read. | Protected, so that only jobs on protected branches receive them |
-| `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, it holds the path of the file with the answers recorded in an [Evaluation](../glossary.md) run against the deployed system, and the `eval-gate` job scores it. The job reports the score and blocks nothing, whether the variable is set or not. |
-
-The comment in the header of `.gitlab-ci.yml` about the destination project has no effect, so leave it as it is.
+| `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, it holds the path of an observations file, the recorded answers of a live [Evaluation](../glossary.md) run, and the `eval-gate` job, one of the 5 validation jobs, scores it. The job reports the score and blocks nothing, whether the variable is set or not. |
 
 ### The AWS identity
 
-In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights, whom the Owner named, creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
+In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights, whom the Owner named in [question 7](prepare.md#ask-the-owner-the-questions), creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
 
-- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy. The Owner's answer about the runner names who sets them.
+- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy. The Owner named who sets them in [question 9](prepare.md#ask-the-owner-the-questions).
 - As a role that the runner already has. Then every job on that runner receives the role, on every branch. To limit this, the runner admin marks the runner as protected. On an EC2 runner, the instance metadata hop limit must be 2 or more, because only then do the Docker containers reach the instance role.
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
 
-In order to keep the deployed system as the repository describes it, the review and deploy jobs run checks: that the model profile points only to EU Regions, that the cost tag is active, that the vector index is in the mode `ENHANCED`, and that the grounding guardrail is correct. The identity needs the rights below for these checks and for the deploy itself. `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hnb659fds`, and a bootstrap role is a role that the CDK bootstrap creates in the account.
+In order to stop a deploy that breaks a rule, the `deployment:review` job runs the model Region check, which verifies that the model profile points only to EU Regions, and it checks that the cost tag, the cost allocation tag of this system, is active and that the vector index is in the mode `ENHANCED`, and both jobs check that the grounding guardrail is correct. The identity needs the rights below for these checks and for the deploy itself.
+
+In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hnb659fds`, and a bootstrap role is a role that the CDK bootstrap creates in the account.
 
 | Right | Resource | Job that needs it | Why |
 |---|---|---|---|
@@ -70,21 +71,23 @@ In order to keep the deployed system as the repository describes it, the review 
 | `sts:AssumeRole` | `arn:aws:iam::<ACCOUNT_ID>:role/cdk-<Q>-file-publishing-role-<ACCOUNT_ID>-eu-west-1` | both | Uploads the Lambda code and the templates. |
 | `sts:AssumeRole` | `arn:aws:iam::<ACCOUNT_ID>:role/cdk-<Q>-lookup-role-<ACCOUNT_ID>-eu-west-1` | both | CDK reads the deployed template through it when it cannot use the deploy role. |
 | `bedrock:GetInferenceProfile` | The `modelArn` profile, and the `nonAnswerCheckModelArn` profile when it is set | `deployment:review` | The check that the model profile points only to EU Regions. |
-| `cloudformation:DescribeStacks` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagIngestionStack/*` and `.../stack/RagRetrievalStack/*` | `deployment:review` | Finds out if the stacks exist. Without it, the cost tag check and the index mode check only warn, so the review passes while the cost tag is inactive. |
+| `cloudformation:DescribeStacks` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagIngestionStack/*` and `.../stack/RagRetrievalStack/*` | `deployment:review` | Finds out if the stacks exist. The right is required: without it, the cost tag check and the index mode check only warn, so the review passes while the cost tag is inactive. |
 | `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagIngestionStack/*` | `deployment:review` | Finds the vector index, so the job can read its mode. Without it, every review after the first deploy fails with `vector index mode is unreadable`. |
 | `s3vectors:GetIndex` | `arn:aws:s3vectors:eu-west-1:<ACCOUNT_ID>:bucket/*/index/*` | `deployment:review` | Reads the index mode. Without it, a review after the first deploy fails. |
-| `ce:ListCostAllocationTags` | `*` (Region us-east-1) | `deployment:review` | Reads whether the cost tag, the cost allocation tag of this system, is active. Without it, the cost tag check only warns. |
+| `ce:ListCostAllocationTags` | `*` (Region us-east-1) | `deployment:review` | Reads whether the cost tag is active. Without it, the cost tag check only warns. |
 | `cloudformation:ListStackResources` | `arn:aws:cloudformation:eu-west-1:<ACCOUNT_ID>:stack/RagRetrievalStack/*` | both | Finds the query function, so the job can read back the grounding guardrail that it uses. In the review job a failure only warns; in the deploy job it fails the job. |
 | `lambda:GetFunctionConfiguration` | `arn:aws:lambda:eu-west-1:<ACCOUNT_ID>:function:RagRetrievalStack-*` | both | Reads `GUARDRAIL_ID` and `GUARDRAIL_VERSION` of the query function. |
-| `bedrock:GetGuardrail` | `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:guardrail/*` | both | Reads the published grounding guardrail version and checks that it is on the Standard tier. |
+| `bedrock:GetGuardrail` | `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:guardrail/*` | both | Reads the published grounding guardrail version and checks its tier. |
 
-The CDK bootstrap image-publishing role is not needed, because the stacks publish no container image, and the 5 validation jobs need no AWS rights.
+The CDK bootstrap image-publishing role is not needed, and the 5 validation jobs need no AWS rights.
+
+The header of `.gitlab-ci.yml` has a comment that says the destination project is a placeholder. GitLab ignores a comment, so leave it as it is.
 
 ## Run the deploy
 
 In order to create the 2 stacks, we push the repository to the company GitLab, merge the filled file, review the diff and deploy after a written yes.
 
-1. Put this repository into the company GitLab. Push your clone from [1. Prepare](prepare.md#fill-the-deployment-file) to the GitLab project that the Owner named. If the project does not exist, the Owner creates it and gives you access. Push `main` before you commit the filled file, so that `main` still holds the placeholder file:
+1. Push your clone from [1. Prepare](prepare.md#fill-the-deployment-file) to the GitLab project that the Owner named in [question 9](prepare.md#ask-the-owner-the-questions), so that the repository is in the company GitLab. If the project does not exist, the Owner creates it and gives you access. Push `main` before you commit the filled file, so that `main` still holds the placeholder file:
 
    ```bash
    git remote add company <URL of the company GitLab project>
@@ -94,12 +97,12 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    Then make sure the settings of "Set up the GitLab project" above are in place.
    - After the push, the pipeline of `main` starts and shows the 5 validation jobs.
    - If `DEPLOYMENT_ENABLED` is set already, this pipeline also shows the 2 manual deploy jobs. Do not run them yet. `deployment:review` fails here because `main` still holds the placeholder file.
-2. Commit the configuration. Put the filled `deployment/production.json` on a new branch, push the branch to `company` and open a merge request. The Owner reviews it and merges it to the protected branch.
+2. Put the filled `deployment/production.json` on a new branch, push the branch to `company` and open a merge request, so that the Owner can review it and merge it to the protected branch.
    - The pipeline of your branch shows 5 green jobs.
    - The 2 deploy jobs do not appear on this branch, because `DEPLOYMENT_ENABLED` is protected and only protected branches receive it.
 3. Open the pipeline of the protected branch. After the merge, GitLab runs the same 5 jobs on the protected branch.
    - You see 5 green jobs, and the jobs `deployment:review` and `deployment:production` show as manual. If they are missing, check that `DEPLOYMENT_ENABLED` is available to this pipeline, is protected and equals `true`, and that the pipeline is the protected-branch pipeline, not a merge-request pipeline.
-   - If a validation job fails, stop and report, because the pipeline file has not run in the company GitLab before.
+   - If a validation job fails, stop and report, because local tests are the only check of the pipeline file before it runs in the company GitLab.
 4. Run `deployment:review` by clicking Run on it.
    - You see a green job. The log shows the model Region check report and the diff, and the job has the artifact `deployment-review.json`.
    - The log also shows a line about the vector index mode. Before the first deploy it is a `WARN` (`no index yet`). After the first deploy it must be `PASS vector index mode is ENHANCED`. A `FAIL` stops the review. To see what to do, read [When a deploy step fails](when-a-step-fails.md).
@@ -107,10 +110,10 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
 5. Read the whole diff in the job log.
    - The diff names only `RagIngestionStack` and `RagRetrievalStack`, and every resource is an addition. In a new account nothing is replaced or destroyed. If anything is, stop and report.
    - When the stacks exist already, follow "Deploy a new version to stacks that exist" below instead.
-6. Get the approval. Send the diff to the Owner and wait for a written yes.
+6. Send the diff to the Owner and wait for a written yes.
    - The review artifact expires 1 day after the review job ran. Get the yes and run the next step within that day. After that, run the review again and send the new diff.
-   - The click on `deployment:production` in the next step is the approval: CDK does not ask again. If you are the person who clicks, click only after the yes.
-7. Run `deployment:production`. A person that the `production` environment allows clicks Run. The first deploy takes about 15 to 30 minutes [VERIFY: estimate].
+   - Keep that yes for this pipeline.
+7. Run `deployment:production`: a person that the `production` environment allows clicks Run. That click is the approval, because CDK does not ask again, so click only after the yes. The first deploy takes 15 to 30 minutes [VERIFY: no production deploy has run; the figure is an estimate].
 
    The job is green, and each command prints `CREATE_COMPLETE`:
 
@@ -132,21 +135,21 @@ In order to deploy a newer revision of the repository or a changed `deployment/p
    - `pnpm run deploy:validate --config deployment/production.json` prints `Deployment configuration is structurally valid`.
 2. Merge the change to the protected branch and run `deployment:review`, as in steps 2 to 4 above.
 3. Read the diff. It can update resources in place, and a change to the API creates a new API Gateway deployment, which replaces the old one.
-   - Stop and report when the diff replaces or destroys anything the change did not intend, above all the Knowledge Base, a data source, the vector index, a table or a bucket. To see which replacements to look for first, read the [release checks](../release-checks.md): they name 2, the REST API and the feedback table.
+   - Stop and report when the diff replaces or destroys anything the change did not intend, above all the Knowledge Base, a data source, the vector index, a table or a bucket. The [release checks](../release-checks.md) name the 2 replacements to look for first: API-1, the REST API, and FB-1, the feedback table.
 4. Get the Owner's written yes, then run `deployment:production`, as in steps 6 and 7 above.
    - The job is green and both stacks show `UPDATE_COMPLETE`. The job reads the grounding guardrail back and fails if it is wrong.
-5. Check the API URL. Read it with the command below. It must equal the value of `rag.apiBaseUrl` in the Backstage `app-config.yaml`, without the last `/`. If it differs, the person who runs Backstage updates `rag.apiBaseUrl` as the Backstage plugin guide in the repository describes (`frontend/packages/backstage-plugin-rag/README.md`).
+5. Read the API URL with the command below. It must equal the value of `rag.apiBaseUrl` in the Backstage `app-config.yaml`, without the last `/`. If it differs, the Backstage owner, named in [question 10](prepare.md#ask-the-owner-the-questions), updates `rag.apiBaseUrl` as the Backstage plugin guide in the repository describes (`frontend/packages/backstage-plugin-rag/README.md`).
 
    ```bash
    aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
      --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text
    ```
 
-6. Run the quick check with a question that worked before, as [3. Hand over](hand-over.md#ask-1-question-and-run-the-quick-check) shows. The check exits 0.
+6. Run the quick check, the script that [3. Hand over](hand-over.md#ask-1-question-and-run-the-quick-check) describes, with a question that worked before. The check exits 0.
 7. Check the alarms and the email with the commands of [3. Hand over](hand-over.md#check-the-alarms-and-the-alert-email).
    - No alarm is in `ALARM` that was not in `ALARM` before the deploy.
-   - The alarms send to the topic `OpsAlerts`, which the deploy does not replace, so the email subscription stays. Confirm that the subscription check prints an ARN, not `PendingConfirmation`.
-8. Check Backstage. Ask a question on the Backstage page that holds the chat. Backstage shows an answer with at least 1 citation.
+   - The alarms send to the ops topic `OpsAlerts`, the SNS topic that emails the alert address, which the deploy does not replace, so the email subscription stays. Confirm that the subscription check prints an ARN, not `PendingConfirmation`.
+8. Ask a question on the Backstage demo page, the page that holds the chat. Backstage shows an answer with at least 1 citation.
 
 ## Add a project or a space
 
@@ -157,16 +160,16 @@ In order to add a GitLab project or a Confluence space to a system that runs, we
 3. If the source has no entry yet, for example Confluence on a system that started with GitLab only, put the token into its secret before the deploy that adds the first entry, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) shows. When `syncSchedulesEnabled` is on (set in `deployment/production.json`), the deploy creates the schedule of the source at once. While the secret holds its placeholder, each run of that schedule sends the email "RAG sync: import failed".
 4. On a new branch, add the path to `gitlabProjects` or the key to `confluenceSpaces` in `deployment/production.json`. For the first entry of a source, also replace its placeholder base URL, as [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) shows. Run `pnpm run deploy:validate --config deployment/production.json`.
 5. Deploy as "Deploy a new version to stacks that exist" above describes, with the Owner's written yes.
-6. Start the ImportSource step function for that source, the Step Functions state machine that imports the pages of one source into the Corpus bucket, by hand as [Start a sync by hand](../operations.md#start-a-sync-by-hand) shows, or wait for its schedule.
-7. Read the importer Lambda's log as step 2 of "Run the first sync" in [3. Hand over](hand-over.md#run-the-first-sync) shows. The importer writes a `RAG_INGEST_SCOPE_DONE` line at the end of each call for a project or space, and the last such line of the new project or space must show `"status":"complete"` and `"partial":false`.
+6. Start the ImportSource step function for that source by hand as [Start a sync by hand](../operations.md#start-a-sync-by-hand) shows, or wait for its schedule.
+7. Read the importer Lambda's log as step 2 of "Run the first sync" in [3. Hand over](hand-over.md#run-the-first-sync) shows. The last `RAG_INGEST_SCOPE_DONE` line of the new project or space must show `"status":"complete"` and `"partial":false`.
 
 ## Change the chat model
 
-In order to move the answer model to another model, we change `modelArn` in `deployment/production.json` and deploy. A model change creates a new cost-tagged copy of the inference profile and changes the answers, so we ask for a written yes from the Owner before the deploy.
+In order to move the answer model to another model, we change `modelArn` in `deployment/production.json` and deploy. A model change replaces the tagged copy of the model profile and changes the answers, so the Owner approves it before the deploy.
 
-1. Check that the new model works in the account, with the checks of step 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account): the model access, and an `eu.` system inference profile in the state `ACTIVE`. We have used only Claude Haiku 4.5, so we do not know how another model answers [VERIFY: only Claude Haiku 4.5 has been used]; step 6 runs the [Evaluation](../glossary.md), our set of questions with expected answers, to measure it.
+1. Check that the new model works in the account, with the checks of step 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account): the model access, and an `eu.` system inference profile in the state `ACTIVE`. Whether a model other than Claude Haiku 4.5 answers well is unknown [VERIFY: only Claude Haiku 4.5 has been used]; step 6 runs the [Evaluation](../glossary.md), our set of questions with expected answers, to measure it.
 2. On a new branch, set `modelArn` to the new profile ARN. The parser accepts only an inference-profile or application-inference-profile ARN in eu-west-1, and it refuses an ARN of a system profile that does not start with `eu.`. Run `pnpm run deploy:validate --config deployment/production.json`; a refusal names the key.
 3. Ask the person with AWS admin rights to add the new profile ARN to the right `bedrock:GetInferenceProfile` of the CI identity, in the table in "The AWS identity" above. Without it, the model Region check of `deployment:review` fails.
-4. Deploy as "Deploy a new version to stacks that exist" above describes. The diff replaces the generation profile of `RagRetrievalStack` with a new one whose name holds a hash of the profile definition, so a changed model gets a new name. The model Region check in the review log must list only EU Regions, and it refuses any other Region.
+4. Deploy as "Deploy a new version to stacks that exist" above describes. The diff replaces the generation profile of `RagRetrievalStack` with a new one whose name holds a hash of the source ARN of the model profile. The model Region check in the review log must list only EU Regions, and it refuses any other Region.
 5. After the deploy, run "Check that the model profile has the cost tag" and the quick check in [3. Hand over](hand-over.md#check-that-the-model-profile-has-the-cost-tag). The first command must print the new profile ARN.
 6. Run the Evaluation and calibrate `groundingThreshold`, as steps 5 and 7 of [Company evaluation set](company-evaluation-set.md) describe. The Owner confirms the result in writing.

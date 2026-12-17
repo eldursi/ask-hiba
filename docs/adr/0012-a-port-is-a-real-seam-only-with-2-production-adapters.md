@@ -7,11 +7,13 @@
 
 ## Context
 
-In order to keep AWS and SaaS products (hosted outside services) out of the core and the modules, the folders that hold the business logic of the query code, we put each one behind a port, an interface that hides an outside system. An adapter connects a port to that system, a fake is a stand-in used in tests that never counts as a production adapter, and a seam is a place where one implementation can be replaced by another.
+In order to keep AWS and SaaS products, which are services hosted outside our system, out of the core and the modules of the query code (the folders that hold the business logic), we put each one behind a port, an interface that hides an outside system.
+
+An adapter connects a port to that system. A fake is a stand-in used in tests, and it never counts as a production adapter. A seam is a place where one implementation can be replaced by another.
 
 A port has no AWS types, so the core stays testable. That gives us 2 separate concerns: keeping AWS out of the core, and real substitution in production.
 
-A fake looks like a second adapter. Answer generation, the step that asks the Bedrock model for the answer through the Converse API, shows this: it has 1 production adapter, the Converse adapter, and 1 fake, which together only look like 2 adapters. If a test counts the fake, the architecture claims a substitution point that production code does not have, and a reader plans a substitution that no production code supports. The cost is a wrong picture of the architecture: the test passes, and the code claims flexibility it does not have.
+A fake looks like a second adapter. Answer generation, the step that asks a model on Bedrock, the AWS service for AI models, for the answer through its Converse API, the call that sends a prompt and returns the reply, shows this: it has 1 production adapter, the Converse adapter, and 1 fake, which together only look like a seam with 2 adapters. If a test counts the fake, the architecture claims a substitution point that production code does not have, and a reader plans a substitution that no production code supports. The cost is a wrong picture of the architecture: the test passes, and the code claims flexibility it does not have.
 
 ## Decision
 
@@ -20,9 +22,11 @@ We apply 2 separate checks.
 1. Every dependency of the core or the modules on AWS or a SaaS product sits behind an interface with no AWS types, which we call a boundary port. The port has exactly 1 production adapter and 1 fake. This keeps AWS out of the core and keeps the code testable.
 2. A port is a real seam only if it has 2 or more production adapters. A fake never counts. In the query code, no port is a real seam.
 
-The query code has 8 boundary ports, listed in the table at the end, and each hides DynamoDB, Bedrock or CloudWatch. Answer generation has 1 production adapter, and a second model service is a new adapter behind it. None of these ports is a real seam, so we keep the interface and the fake for the boundary and for tests, and we do not treat the port as a place to substitute another system. An EventBridge Pipe, the AWS service that forwards feedback events to an SNS topic, sends the feedback email, so the query code needs no port for SNS.
+The query code has 8 boundary ports, listed in the table at the end, and each hides DynamoDB (the AWS database), Bedrock or CloudWatch (the AWS monitoring service). Answer generation has 1 production adapter, and a second model service is a new adapter behind it. None of these ports is a real seam today: the interface and the fake stay, and they are not places to substitute another system.
 
-An architecture test checks the rule. Every interface that declares a method must have a fake, and the test derives the port and fake lists from the folders. The Converse adapter and its fake share a test suite, so the fake returns the same unchecked answer, before the answer policy runs, that the real adapter returns.
+An EventBridge Pipe, the AWS service that connects an event source to a target, sends the feedback email, so the query code needs no SNS port.
+
+An architecture test checks the rule. Every interface that declares a method must have a fake, and the test derives the port and fake lists from the folders. The Converse adapter and its fake share a test suite, so the fake returns the same shape of unchecked answer, one that has not yet passed the Answer policy, the single check before an answer is released, as the real adapter returns.
 
 We considered a rule that counts a fake as a second adapter. We did not choose it because it merges the boundary concern with the seam concern, and it reports seams that production code does not have.
 
@@ -31,7 +35,7 @@ We considered a rule that counts a fake as a second adapter. We did not choose i
 - A fake never makes a port a real seam, so the test does not report false seams.
 - Every boundary port needs 1 production adapter and 1 fake, and the architecture test fails when a fake is missing.
 - In the query code, no port is a real seam, so no port offers a way to substitute another system in production. A second production adapter turns a boundary port into a real seam.
-- Ingestion has a real seam for sources: the GitLab and Confluence adapters are 2 production adapters behind the one scope engine, the code that imports a single project or space. The engine writes through 2 S3 adapters, the corpus store for the documents and the state store for the sync state.
+- Ingestion has a real seam for sources: the GitLab and Confluence adapters are 2 production adapters behind the one scope engine, the code that imports a single project or space. The engine uses 2 S3 adapters, the corpus store, which holds the documents, and the state store, which holds the state file of each project or space.
 - We revisit this decision if the test cannot tell a fake from a production adapter, or if a port gains 2 production adapters and needs its own check.
 
 ## Where it lives

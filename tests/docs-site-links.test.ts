@@ -39,7 +39,8 @@ const linkTargets = (text: string): string[] => [
 const linksFrom = (page: string): Set<string> => {
   const sources = [join(DOCS, page)];
   const text = readFileSync(sources[0]!, 'utf8');
-  for (const [, included] of text.matchAll(/^--8<-- "([^"]+)"/gm)) sources.push(join(REPO, included!));
+  // A snippet can name a line range after the path (`AGENTS.md:3:`); the file is the part before it.
+  for (const [, included] of text.matchAll(/^--8<-- "([^":]+)(?::\d*)*"/gm)) sources.push(join(REPO, included!));
   const out = new Set<string>();
   for (const source of sources) {
     for (const target of linkTargets(readFileSync(source, 'utf8'))) {

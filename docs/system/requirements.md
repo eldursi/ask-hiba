@@ -1,6 +1,6 @@
 # Requirements
 
-On this page we list what HIBA must do and how well it must do it, in plain words and with no code. Each row describes what the system does. You will find the requirements we do not meet yet, and the live tests that are outstanding, on [Status and risks](status-and-risks.md), where each requirement keeps its id.
+On this page we list what HIBA must do and how well it must do it, in plain words and with no code. Each row describes what the system does. You will find what is outstanding on [Status and risks](status-and-risks.md), where each requirement keeps its id: the requirements we do not meet yet, and the requirements, such as CHAT-9 and SEC-2, that have not yet run in the company account or Backstage host.
 
 To find the files, tests and decisions behind each row, read the [requirements evidence](requirements-evidence.md). The [architecture reference](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [sync design](sync-design.md#limits-and-trade-offs).
 
@@ -8,7 +8,7 @@ A requirement id is a theme and a number, such as ANS-3. The ids stay stable, an
 
 ## Answering
 
-For each question, HIBA finds passages, writes an answer and decides whether to refuse. A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs." A blocked question gets its own text, and when the second check judges a reply to be a non-answer, the reply keeps the model's wording.
+For each question, HIBA finds passages, writes an answer and decides whether to refuse. A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs." A blocked question gets its own text, and when the second check, which tests whether a grounded reply actually answers the question, judges a reply to be a non-answer, the reply keeps the model's wording.
 
 | Id | Requirement | Limit or note |
 |---|---|---|
@@ -27,7 +27,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 
 ## Chat and API
 
-Employees ask in the chat in Backstage, and the question API returns what the chat shows. The chat runs only inside Backstage, through a backend plugin that checks sign-in.
+Employees ask in the chat in Backstage, which calls the question API. The requirements below cover what the API returns and what the chat shows. The chat runs only inside Backstage, through a backend plugin that checks sign-in. The Spend stop is the switch that blocks every question once the monthly budget is spent.
 
 | Id | Requirement | Limit or note |
 |---|---|---|
@@ -78,7 +78,7 @@ Bedrock parses, chunks and embeds the stored pages, and an S3 Vectors index hold
 
 ## Cost
 
-In order to keep spend inside a limit that the Owner sets, we cap the daily questions and set budgets. The Spend stop is the switch that blocks every question once the monthly budget is spent.
+In order to keep spend inside a limit that the Owner sets, we cap the daily questions and set budgets. The Spend stop is the switch that blocks every question once the monthly budget is spent. The Budget watcher is the Lambda function that AWS Budgets notifies, and that sets the Spend stop.
 
 | Id | Requirement | Limit or note |
 |---|---|---|
@@ -106,7 +106,7 @@ In order to measure answer quality, we use an evaluation set and pass marks. An 
 
 ## Speed and scale
 
-The target for response time and load is an internal tool for about 25 daily users at the lowest running cost.
+In order to serve about 25 daily users at the lowest running cost, we run the system as an internal tool.
 
 | Id | Requirement | Limit or note |
 |---|---|---|
@@ -118,7 +118,7 @@ The target for response time and load is an internal tool for about 25 daily use
 
 ## Reliability
 
-When a part fails, the system behaves as the requirements below describe. We state no uptime figure: we left it out by decision, and it is listed under "Left out by decision" below.
+When a part fails, the system behaves as the requirements below describe. We set no uptime figure. To see what else we left out and why, read Left out by decision below.
 
 | Id | Requirement | Limit or note |
 |---|---|---|
@@ -205,7 +205,7 @@ We left these out on purpose, and adding one starts with a new decision.
 We plan these after the first release, and each one starts with a new decision.
 
 - Attachments. We would index the text of a page's attachments (PDF, Word, Excel) and diagram source files (draw.io). The importer accepts only UTF-8 text, so attachments need their own path for binary files, and each one needs a metadata file that points to its parent page.
-- Images. We excluded images and video, and the parser keeps only an image's alt text. These questions must be answered before we add images:
+- Images. We excluded images and video, and the parser keeps only an image's alt text. These questions are open before we add images:
     - The answer has no field for an image, and no signed-in route serves one. Public image links are not acceptable while the API is open.
     - Each vision-model call adds cost and run time, with no limit per run.
     - The page check misses an image that changes while the page text stays the same.

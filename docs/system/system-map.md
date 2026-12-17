@@ -69,7 +69,7 @@ In order to keep the index in line with the pages, the sync copies the configure
 5. When every project or space is imported, ImportSource sends an index request to an SQS queue.
 6. A consumer Lambda reads the request and starts the IndexSource step function, which indexes the imported documents.
 7. IndexSource starts a Bedrock Knowledge Base ingestion job and waits for it to finish.
-8. When the job finishes clean after a complete import, the finalisation Lambda of IndexSource commits the last complete sync to the DynamoDB system state table and releases the source lock.
+8. When the job finishes with no failed documents after a complete import, the finalisation Lambda of IndexSource commits the last complete sync to the DynamoDB system state table and releases the source lock.
 
 If a sync fails, it sends an email to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. If the email step still fails after its retries, no email arrives, and the freshness alarm of that source detects the failure later, once the source has gone too long without a complete sync.
 
@@ -79,13 +79,13 @@ If a sync fails, it sends an email to the ops topic, the SNS topic that emails t
 
     The animation shows the indexing steps. To step through the whole sync, from the schedule to the last complete sync, open the [repo explorer](repo-explorer.html).
 
-If you write pages, read [Publish, change or remove a page](journey-content-owner.md) for how a change reaches the answers. To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [sync design](sync-design.md). [Diagrams](diagrams.md#the-sync-ragingestionstack) shows the sync on AWS and every state of its [step functions](diagrams.md#6-sync-machines-state-by-state).
+If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [sync design](sync-design.md). [Diagrams](diagrams.md#the-sync-ragingestionstack) shows the sync on AWS and every state of its [step functions](diagrams.md#6-sync-machines-state-by-state).
 
 ## Alarms and the Spend stop
 
 In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first.
 
-The refusals alarm fires when the number of refused questions within a time window reaches a set count, however many questions were answered. The count and the length of the window are configurable, and you can find their defaults in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). Each source also has a freshness alarm, which fires when the source has no recent last complete sync. An optional schedule runs the Evaluation set through `/query`. When a user marks an answer with a thumbs-down, the feedback pipe `FeedbackNotify` sends an email with the report to the ops topic. To see how each part fails, read [failure modes](failure-modes.md).
+The refusals alarm fires when the number of refused questions within a time window reaches a set count, however many questions were answered. The count and the length of the window are configurable, and you can find their defaults in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). Each source also has a freshness alarm, which fires when the source has no recent last complete sync. To see how each part fails, read [failure modes](failure-modes.md).
 
 In order to stop spending when the monthly budget is used up, we set a monthly AWS budget. When the actual spend reaches 100 % of it, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop, an item in the DynamoDB system state table. From then on, every question is refused with HTTP 429 until a person clears the Spend stop. To see more about these limits, see the [cost control diagrams](diagrams.md#7-cost-control).
 
@@ -112,7 +112,7 @@ In order to control who can call the API, we run it in one of 2 protection modes
 
 ## The CloudFormation stacks
 
-We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. Every stack deploys to eu-west-1. You will find every resource with its name in the AWS console on [AWS services used](services.md).
+We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. You will find every resource with its name in the AWS console on [AWS services used](services.md).
 
 | Stack | Owns | Entry point |
 |---|---|---|

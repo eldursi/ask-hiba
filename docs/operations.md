@@ -1,8 +1,15 @@
 # Operations
 
-We operate the deployed system, in dev and in production, with the procedures on this page: reading an audit record, stopping spend, stopping the sync, removing withdrawn content, rolling back, recovering a resource and tearing down the stacks. When an alarm fires, we start at the [alarms page](RUNBOOK.md) instead, and what it says to check or do first links here when a procedure is needed.
+In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md) instead, and what it says to check or do first links here when a procedure is needed.
 
-Each deployment runs 2 stacks: `RagIngestionStack` holds the sync and `RagRetrievalStack` answers questions. To see what each stack owns, read the [system map](system/system-map.md#the-cloudformation-stacks). The company account is deployed through the [deployer guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks). Users ask their questions in Backstage, the company's documentation website, which shows the chat.
+Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage, the company's documentation website, shows, and the stacks below serve that chat. To see what each stack owns, read the [system map](system/system-map.md#the-cloudformation-stacks).
+
+| Stack | What it holds |
+|---|---|
+| `RagIngestionStack` | The sync |
+| `RagRetrievalStack` | The answering of questions |
+
+The company account is deployed through the [deployer guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 
@@ -25,7 +32,7 @@ When a record is missing, it matters which kind of request it was, because the k
 |---|---|---|
 | Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused | A real defect: every delivered answer has a record |
 | Rejected at the API entry: a disallowed origin, a wrong content type, a malformed body | The rejection as usual: best effort | Nothing: the request can still have arrived |
-| Refused by API Gateway: throttle, Lambda throttle or cold-start failure | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
+| Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
 | Refused by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
 
 The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [architecture reference](system/architecture.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
@@ -38,7 +45,7 @@ The API entry ignores an audit failure on purpose, so that a flood of malformed 
 
 ### A thumbs-down report
 
-A thumbs-down report is negative feedback from a user. We find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields:
+A thumbs-down report is negative feedback from a user. We find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields, and the table names each one:
 
 | Field | What it holds |
 |---|---|
@@ -47,54 +54,72 @@ A thumbs-down report is negative feedback from a user. We find the audit record 
 | `outcome`, `status` | The result and the HTTP status |
 | `traceId` | The id that the thumbs-down report also carries |
 | `errorDetail` | The internal failure message |
+| `citedUris` | For an answer, the page URLs that it cites, or the S3 URI when a page has no `url` |
+| `contextUsagePercent` | For an answer, the share of the context that the retrieved passages filled |
+| `retrievedSources[].key` | The key of each retrieved source |
 
-For an answer, the record also carries `citedUris` and `contextUsagePercent`. `citedUris` are page URLs, or the S3 URI when a page has no `url`, so we match a cited page to the retrieved sources by `retrievedSources[].key` and do not compare strings with `citedUris`. `citedUris` and `contextUsagePercent` tell a retrieval problem from a generation problem:
+For an answer, the record also carries the cited pages and the share of the context that the answer used. A cited URL can differ from the key of a retrieved source, so we match a cited page to the retrieved sources by their key and do not compare strings. These 2 fields tell a retrieval problem from a generation problem:
 
 | What you see | What it means |
 |---|---|
 | `citedUris` are the wrong documents | A retrieval problem. Check the corpus, the embedding and the deprecation filter |
 | `citedUris` are the right documents | A generation problem. The model had the evidence and misread it |
 | `contextUsagePercent` very low | The answer used a small share of the retrieved passages. Check the ranking and the number of results |
-| `citedUris` empty on an answer | It answered without citing anything; check `AnswerPolicy` and the refusal path |
+| `citedUris` empty on an answer | It answered without citing anything; check the code that decides to answer or refuse, and the refusal path |
 
 The record deliberately holds no text snippets, because the URI identifies the document. Copying document text into a second store would give that text a second retention policy.
 
 ### A refusal with the block text
 
-When a user sees the guardrail block message, the guardrail blocked the question. The [chat messages page](system/chat-messages.md#guardrail-block-outside-what-i-can-answer) shows its title and text, and the audit record has `outcome: refused` with the step `guardrail-intervened/input`, which means the question was blocked as a prompt attack or as harmful content. A fair question that was blocked is a false positive, and for that case we do these steps:
+The guardrail is the Amazon Bedrock Guardrails check on the question. A guardrail block message means the guardrail blocked the question; it is not a missing answer. The [chat messages page](system/chat-messages.md#guardrail-block-outside-what-i-can-answer) shows its title and text, and the audit record has `outcome: refused` with the step `guardrail-intervened/input`, which means the question was blocked as a prompt attack or as harmful content. A fair question that was blocked is a false positive, and for that case we do these steps:
 
 1. We read the `queryText` in the audit record.
 2. We change the filter strength.
 3. We deploy, which creates a new guardrail version.
 
-No alarm fires for a single block, but `ObservabilityRefusalsAlarm` fires when many questions are refused.
+No single block raises an alarm, but an alarm fires when many questions are refused.
 
 | What | Where it lives |
 |---|---|
+| Alarm for many refused questions | `ObservabilityRefusalsAlarm` |
 | Filter strengths | `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH` in `infra/constructs/query-guardrails.ts` |
 
 ### A follow-up question
 
-A turn that ran in a conversation also carries `sessionHash`, `sessionRestarted` and `sessionOwnerMismatch`. The session is an item in `ConversationTable`, and `sessionHash` is the SHA-256 of the session id, so the record never holds the id. To find every turn of one conversation:
+The audit record of a turn that ran in a conversation shows whether the turn started a new conversation, whether the session belonged to another user, and a hash of the session id. The session is an item in the conversation table, and the hash is the SHA-256 of the session id, so the record never holds the id. To find every turn of one conversation:
 
 1. Take the `sessionId` that the user's browser received.
 2. In mode `secret-header`, keep only the part before the `~`.
 3. Hash it: `printf '%s' '<session id>' | shasum -a 256`.
 4. Search `/rag/audit-retrieval` for that hash.
 
-The flags then say what happened to the turn:
+The record then says what happened to the turn:
 
-- `sessionRestarted: true` means the turn did not continue the earlier conversation, because the id expired or does not belong to the User.
-- `sessionOwnerMismatch: true` means the session id was signed for another user or under an old shared secret. The reader sees no message (failure mode Q7.14).
-- `sessionSaveFailed: true` means the answer was served but the turn was not saved, so the next follow-up lacks it (failure mode Q7.17).
+- A restarted session means the turn did not continue the earlier conversation, because the id expired or does not belong to the User.
+- An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message (failure mode Q7.14).
+- A failed save means the answer was served but the turn was not saved, so the next follow-up lacks it (failure mode Q7.17).
+
+| What | Where it lives |
+|---|---|
+| Hash of the session id | `sessionHash` in the audit record |
+| The turn did not continue the earlier conversation | `sessionRestarted: true` |
+| The session belongs to another user or an old shared secret | `sessionOwnerMismatch: true` |
+| The turn was not saved | `sessionSaveFailed: true` |
+| Conversation items | `ConversationTable` |
 
 ### The index status read and the retriever
 
-`indexReadError` and `hybridFallback` explain an answer that looks normal but used a fallback. `indexReadError` holds the raw failure message when the status table could not be read, and the answer then continues with an unknown index age. `hybridFallback: true` means the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
+Two audit fields explain an answer that looks normal but used a fallback. The record shows the raw failure message when the index status could not be read, and the answer then continues with an unknown index age. The record also shows when the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
+
+| What | Where it lives |
+|---|---|
+| The index status could not be read | `indexReadError` in the audit record |
+| Search fell back to vector-only | `hybridFallback: true` in the audit record |
+| The code that decides to answer or refuse | `AnswerPolicy` |
 
 ## Spend stop
 
-We have 3 controls that stop spending, and none of them stops everything:
+The Spend stop is an item in the DynamoDB system state table. When actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher Lambda, which sets the Spend stop. ImportSource and IndexSource are the Step Functions state machines that import the documents and index them, and a Knowledge Base ingestion job is the Bedrock job that embeds the documents into the index. The schedules start the ImportSource runs. We have 3 controls that stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
@@ -102,7 +127,7 @@ We have 3 controls that stop spending, and none of them stops everything:
 | Disable the sync schedules | New scheduled ImportSource runs (1 per source) | A run already in progress; answering | `update-schedule --state DISABLED` in [Stop the sync](#stop-the-sync) | The same command with `--state ENABLED` | Nothing at once; `index.stale: true` once the index passes `indexWarnAfterHours` |
 | Stop a run | One running ImportSource or IndexSource run | Its Knowledge Base ingestion job | `stop-execution` in [Stop the sync](#stop-the-sync) | Start a new run | As for the schedule |
 
-The cost guard is the code that limits spending, and on every question it reads a DynamoDB item with `pk=spend-stop`. DynamoDB is the AWS key-value database. The Spend stop has 2 states, and the guard reads the item the same way on every question:
+The cost guard is the code that limits spending, and on every question it reads a DynamoDB item with `pk=spend-stop`. The Spend stop has 2 states, and the guard reads the item the same way on every question:
 
 - Off: the item is absent, its `engaged` field is absent, or `engaged` is exactly `false`.
 - Engaged: any other value, such as `true` or a string.
@@ -122,7 +147,7 @@ aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
   --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
 ```
 
-While the Spend stop is engaged, `/query` returns HTTP 429 `cost/spend-stop`, and the chat shows the spending limit message from the [chat messages page](system/chat-messages.md#errors). Only the monthly budget engages it by itself, through the Budget watcher Lambda at 100 % of actual spend, and only a person resets it. The other budget alerts send email to `OpsAlerts` and stop nothing, and you will find them listed on [Cost](system/cost.md#the-3-cost-limits).
+While the Spend stop is engaged, `/query` returns HTTP 429 `cost/spend-stop`, and the chat shows the spending limit message from the [chat messages page](system/chat-messages.md#errors). Only the monthly budget engages it by itself, through the Budget watcher Lambda at 100 % of actual spend, and only a person resets it. The other budget alerts send email to `OpsAlerts` and stop nothing, and you will find them listed on [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 The cost guard checks the Spend stop on each question, so the Spend stop stops answering only. The sync keeps running on its schedule, and it keeps paying for embeddings and ingestion jobs. An embedding is a list of numbers that stands for the meaning of a text, and an ingestion job reads the documents into the Knowledge Base. As a result, in a runaway-cost incident the Spend stop alone leaves the ingestion spend running until the next scheduled sync finishes, and [Stop the sync](#stop-the-sync) stops that part.
 
@@ -144,7 +169,7 @@ In order to stop the ingestion spend and the ingestion writes, which the Spend s
 1. Disable the schedule of each source (the first part of the block below).
 2. List the ImportSource and IndexSource runs that are in progress (`RagIngestionStack-import-source`, `RagIngestionStack-index-source`).
 3. Stop each run with `stop-execution`. Disabling the schedule does not stop a run in flight.
-4. List the child executions of a stopped ImportSource run (1 per project or space) and stop any that still run. Step Functions aborts the Map Run, and its running children, when the parent stops, so this step is a check ([AWS docs: Troubleshooting issues in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/troubleshooting.html)).
+4. List the runs that ImportSource started for each project or space, and stop any that still run. When ImportSource stops, Step Functions stops these runs too, so this step is a check ([AWS docs: Troubleshooting issues in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/troubleshooting.html)).
 5. Stop the Knowledge Base ingestion job of a stopped IndexSource run (`aws bedrock-agent stop-ingestion-job`).
 6. Re-enable the schedules when the cost cause is fixed. The corpus does not update while a schedule is off. Run the same `update-schedule` command with `--state ENABLED`.
 
@@ -169,7 +194,7 @@ for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
   aws stepfunctions list-executions --state-machine-arn "$SM" --status-filter RUNNING
 done
 aws stepfunctions stop-execution --execution-arn "<execution-arn>"
-# Step 4: the child executions of 1 stopped ImportSource run.
+# Step 4: the runs that 1 stopped ImportSource run started.
 for RUN in $(aws stepfunctions list-map-runs --execution-arn "<execution-arn>" --query 'mapRuns[].mapRunArn' --output text); do
   aws stepfunctions list-executions --map-run-arn "$RUN" --status-filter RUNNING --query 'executions[].executionArn' --output text
 done
@@ -177,10 +202,10 @@ done
 
 Stop if reading a schedule fails. Keep each temporary file until you re-enable that schedule, then remove it.
 
-A stop part-way leaves state behind, mainly the source lock, which is the claim that one run holds on one source:
+A stop part-way leaves state behind: the source lock (the claim that one run holds on one source), the last complete sync, and the Knowledge Base ingestion job:
 
 - The source lock stays in place until a later schedule recovers it, as [Source lock and manual syncs](#source-lock-and-manual-syncs) describes.
-  - After a stopped ImportSource run, the source is skipped until the lock expires and drains ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)).
+  - After a stopped ImportSource run, the source is skipped until the lock expires ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)).
   - After a stopped IndexSource run, the next schedule recovers the source once its ingestion job is not active.
 - The run advances no last complete sync. A last complete sync records when a source was last captured and fully indexed. The index then turns stale, and every answer carries `index.stale: true`, but answering keeps working.
 - A stopped IndexSource run leaves its Knowledge Base ingestion job running (step 5).
@@ -194,7 +219,7 @@ In order to limit the number of questions for the whole organisation each day, w
 |---|---|---|---|---|
 | `dailyCap` | `DEFAULT_DAILY_CAP` | The default | The value in `deployment/production.json` | Context `dailyCap` |
 
-- All users share one cap, so one User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
+- All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
 - Each question counts 1 against the cap when it passes the Spend stop check, before the model runs. A question that the system then refuses to answer still counts. A question refused because the cap or the Spend stop is on does not count.
 - Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap.
 - The counter resets itself each day, because the date is part of its key.
@@ -208,9 +233,10 @@ In order to limit the number of questions for the whole organisation each day, w
 
 ## Withdrawn content
 
-Some withdrawn content leaves the index with the next sync, and we remove the rest by hand. To follow how content leaves, we use these terms:
+In order to take withdrawn content out of the answers, we rely on the sync for the cases in the table marked Yes, and we follow the procedure below for the cases that the sync does not remove. To follow how content leaves, we use these terms:
 
-- Cleanup by prefix removes a scope that left the configured list. It deletes the documents under the scope's prefix and then its state file, under an owner mark.
+- A scope is one GitLab project or Confluence space. Its state file records what the importer has already imported for it, and its owner mark is the lock record that stops 2 calls from cleaning the same scope.
+- Cleanup by prefix removes a scope that left the configured list. It deletes the documents under the scope's prefix and then its state file, while it holds the owner mark.
 - A removal marker deletes a document from S3, and its vectors can remain until a successful Knowledge Base ingestion job.
 - A metadata file is a small JSON file next to each document that holds its metadata.
 
@@ -238,7 +264,7 @@ We use this procedure when a project, a space or a file must leave the answers b
    - A project or space, with another of the same source remaining: remove it from `gitlabProjects` or `confluenceSpaces` and deploy.
    - The final project or space of a source: stop and report to the Developer. Do not deploy this removal. The deploy removes that source's workflow branch, so the later ImportSource step cannot run for it. Production also rejects an empty source list with a real base URL, and it rejects a configuration with no sources even when both base URLs are placeholders. This procedure does not support that case.
 
-   For a supported project or space removal, deploy as follows. In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`. Each deploy replaces the whole configuration, so pass the rest of `$CTX` too, as [Deploy](deploy-dev-from-a-laptop.md#deploy) explains. In production, use the reviewed GitLab CI path:
+   For a supported project or space removal, deploy as follows. In development, change `gitlabProjects` (or `confluenceSpaces`) in your `$CTX` array and run `./scripts/deploy-dev.sh --deploy $CTX`. Each deploy replaces the whole configuration, so pass the rest of `$CTX` too, as [Deploy](deploy-dev-from-a-laptop.md#deploy-a-change) explains. In production, use the reviewed GitLab CI path:
 
    1. Remove the project or space in `deployment/production.json` on a new branch and push it.
    2. Open a merge request. The Owner reviews it and merges it to the protected branch.
@@ -291,7 +317,7 @@ For both, we use the urgent removal procedure above. The sync handles a held-bac
 We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused`. A scope is one project or one space, and it has a state file and documents. A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings. The state file is `ingestion-state/<source>/<URL-encoded scope>.json`, and the documents sit under `gitlab/<project>/` or `confluence/<space>/`.
 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
-2. Wait until the source is drained: no ImportSource or IndexSource run is open for it, and no `lock#<source>` item exists.
+2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists.
 3. Delete the scope's objects under its prefix, then its state file (the commands below).
 4. Resume the schedule. Start ImportSource for the source once and watch it to the end.
 
@@ -304,7 +330,7 @@ aws s3 rm "s3://$CORPUS_BUCKET/<source>/<scope>/" --recursive                  #
 aws s3 rm "s3://$CORPUS_BUCKET/ingestion-state/<source>/<encoded scope>.json"
 ```
 
-To reset a whole source, we pause the sync, wait until it is drained, delete its state prefix and its corpus prefix, and then run one full sync, as for a first run. The source is `gitlab` or `confluence`, and its corpus prefix is `gitlab/` or `confluence/`.
+To reset a whole source, we pause the sync, wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists, delete its state prefix and its corpus prefix, and then run one full sync, as for a first run. The source is `gitlab` or `confluence`, and its corpus prefix is `gitlab/` or `confluence/`.
 
 | What | Where it lives |
 |---|---|
@@ -333,7 +359,7 @@ To re-index the existing S3 content only, for example after we regenerate metada
 | Start ImportSource | Yes | Yes | Yes: IndexSource records it | Refresh from the source |
 | `start-ingestion-job` | No: it re-indexes what is already in S3 and never runs the importers | No | No | Re-index the existing S3 content |
 
-A manual `start-ingestion-job` takes no lock, and `AcquireImport` checks Bedrock only for an `index#` holder. As a result, a scheduled import can write while the manual job reads. Before a manual job, we therefore disable the schedules and confirm that no `lock#<source>` item exists:
+A manual `start-ingestion-job` does not lock the source, and the import's lock check looks only for a running index job that IndexSource started. As a result, a scheduled import can write while the manual job reads. Before a manual job, we therefore disable the schedules and confirm that no `lock#<source>` item exists:
 
 ```bash
 KB=<kb id>; DS=$(aws bedrock-agent list-data-sources --knowledge-base-id $KB \
@@ -352,10 +378,10 @@ aws bedrock-agent start-ingestion-job --knowledge-base-id $KB --data-source-id $
 
 ## Replay an index request
 
-We replay an index request after `IndexSourceDlqAlarm`. Redrive is denied, and a run name is never reused, so we start a new IndexSource run with the same request:
+In order to index again an import that IndexSource never received, we replay the index request that landed in `IndexSourceDlq`, the SQS dead-letter queue that holds requests the consumer could not process. This follows `IndexSourceDlqAlarm`. We start a new IndexSource run with the same request, because redrive is denied and a run name is never reused:
 
 ```bash
-# REQUEST: the DLQ message body.
+# REQUEST: the dead-letter queue message body.
 REQUEST='<index request JSON>'
 SM=$(aws stepfunctions list-state-machines \
   --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
@@ -363,9 +389,9 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
   --name "replay-$(date -u +%Y%m%dT%H%M%SZ)" --input "{\"request\":$REQUEST}"
 ```
 
-- A replay works only while the import that sent the request still owns the source lock, which is the DLQ case. A replay also works when the import's lock has expired and no other run has taken it over. Any other owner, or a free record, ends the replay with `LockLost`, because the request can be older than the S3 content.
-- Do not replay a failed IndexSource run. Its acceptance moved the lock to `index#<old run>`, or the run freed it, so a replay always ends with `LockLost`. To retry a failed index run, we [start ImportSource](#start-a-sync-by-hand) for that source again, which rewrites only changed content and sends a fresh request.
-- After a DLQ replay, delete the message from `IndexSourceDlq`.
+- A replay works only while the import that sent the request still owns the source lock, which is the dead-letter queue case. A replay also works when the import's lock has expired and no other run has taken it over. Any other owner, or a free record, ends the replay with `LockLost`, the state that means the request is out of date, because the request can be older than the S3 content.
+- Do not replay a failed IndexSource run. It has already taken the source lock over for itself (the owner becomes `index#<old run>`) or has released it, so the replay finds a lock that the import that sent the request does not hold and ends with `LockLost`. To retry a failed index run, we [start ImportSource](#start-a-sync-by-hand) for that source again, which rewrites only changed content and sends a fresh request.
+- After a replay from the dead-letter queue, delete the message from `IndexSourceDlq`.
 
 | What | Where it lives |
 |---|---|
@@ -374,7 +400,7 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
 
 ## Source lock and manual syncs
 
-Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock: a record in SystemStateTable that names its owner, either an import run or an index run, and one hold lasts from the import to the end of its indexing job. To understand the lock, its expiries and its recovery, read the [sync design](system/sync-design.md#step-6-the-source-lock-and-recovery), and to see the machines that take and release it, see [Diagrams](system/diagrams.md#6-sync-machines-state-by-state).
+Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock: a record in SystemStateTable that names its owner, either an import run or an index run, and one hold lasts from the import to the end of its indexing job. To understand the lock, its expiries and its recovery, read the [sync design](system/sync-design.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Diagrams](system/diagrams.md#6-sync-machines-state-by-state).
 
 - A run that finds the record held skips. It ends in the state `Skipped`, writes nothing and sends no email. To see which run owns the record, read the `lock#<source>` item.
 - A skipped source is normal while another run owns it, for example during a long first import. It is not a failure to retry, because that run finishes the work.
@@ -389,11 +415,11 @@ for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
 done
 ```
 
-The repository names no role that starts or stops a sync by hand. Redrive is denied on both machines, because a redrive resets the machine timeout, which breaks the fixed lock expiry. The managed policy `SyncNoRedrive` denies redrive on both machines and on their Map child executions, and the deployer attaches it to the roles that the Owner and the Deployer use. We start a new run instead.
+The repository names no role that starts or stops a sync by hand. Redrive is denied on both machines, because a redrive resets the machine timeout, which breaks the fixed lock expiry. A managed policy denies redrive on both machines and on the runs that ImportSource starts for each project or space, and the person with AWS admin rights attaches it to each role that the Owner or the Deployer uses. We start a new run instead.
 
 ### Recovery is automatic
 
-A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed `MarkDraining`. The next schedule inspects the record once and recovers it when that is safe, as the [sync design](system/sync-design.md#step-6-the-source-lock-and-recovery) describes, so we do not delete it.
+A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [sync design](system/sync-design.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
 
 - A running owner always causes a skip. Nothing stops an execution or a job.
 - An ended import run needs its expiry plus 960 s ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)). With the schedules at 03:00 and 12:00 UTC, the sync usually resumes with the 03:00 UTC run of the next day.
@@ -413,13 +439,13 @@ aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
 | The item and its owner | `lock#<source>`, with the owner `import#<run>` or `index#<run>` |
 | The code | `ingestion/aws/source-lock.ts`, with `acquireImport` for the takeover and the safe-recovery check |
 | The settings | `SYNC_SCHEDULE_HOURS_UTC` and `syncSchedulesEnabled` |
-| The step that attaches `SyncNoRedrive` | [Create the Owner's AWS role](deploy/hand-over.md#create-the-owners-aws-role) |
+| The policy `SyncNoRedrive` and the step that attaches it | [Create the Owner's AWS role](deploy/hand-over.md#create-the-owners-aws-role) |
 | The queue design | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
 | The lock design and its accepted risks | [D-265](decision-log.md#d-265) and [D-287](decision-log.md#d-287) |
 
 ## Rotate the shared secret
 
-We rotate the shared secret only in API mode `secret-header`. In that mode the query Lambda accepts only requests whose `x-rag-shared-secret` header equals the `ProxySecret` secret in `RagRetrievalStack`. The default mode is `none`, with no authentication, and [API protection modes](system/architecture.md#api-protection-modes) describes both modes. The quick-check script, the live evaluation and the opt-in scheduled evaluation send no header, so they get 403 in this mode.
+In order to replace the shared secret that Backstage sends to the API, we rotate the `ProxySecret` secret in AWS Secrets Manager. We rotate it only in API mode `secret-header`, where the query Lambda accepts only requests whose `x-rag-shared-secret` header equals it. The secret sits in `RagRetrievalStack`. The default mode is `none`, with no authentication, and [API protection modes](system/architecture.md#api-protection-modes) describes both modes. The quick-check script, the live evaluation and the opt-in scheduled evaluation send no header, so they get 403 in this mode.
 
 Each Lambda execution environment reads the secret on the first request that needs it, and it keeps the first successful read until the environment is recycled. A failed read is not kept, so the next request tries again.
 
@@ -485,7 +511,7 @@ The script reports a failure as follows, which we tested against a local server 
 - Status `502` gives exit code 1 and the message *"a backend failure - check the query Lambda logs and the traceId"*.
 - A missing `RAG_BASE_URL` gives exit code 2, and the message names the variable.
 
-We repeat this test the same way if `quick-check.mjs` changes. For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. You will find the jobs that CI runs on every change in the [GitLab CI pipeline](ci-pipeline.md#job-graph).
+We repeat this test the same way if `quick-check.mjs` changes. For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. You will find the jobs that CI runs on every change in the [GitLab CI pipeline](ci-pipeline.md#jobs-and-stages).
 
 | What | Where it lives |
 |---|---|
@@ -523,7 +549,7 @@ The CI jobs deploy both stacks at the reviewed revision, so in production we rol
 
 No old API endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.
 
-For the corpus and the ingestion state, the next sync brings the S3 objects and the sync state forward to the correct state. If we doubt the integrity of the corpus, we set the [Spend stop](#spend-stop) first, because it blocks every answer. Then we investigate, and answering stays closed until we clear the Spend stop on purpose.
+For the corpus and the ingestion state, the next sync brings the S3 objects and the sync state forward to the correct state. If we doubt the integrity of the corpus, we set the [Spend stop](#spend-stop) first, because it blocks every answer. Then we investigate, and answering stays closed until we clear the Spend stop on purpose. We test the snapshot and rebuild procedure that we plan to rely on.
 
 ## Recover
 
@@ -633,17 +659,18 @@ Retained resources keep costing money and keep their data, which includes person
 
 Leave the `CDKToolkit` stack, because every later deploy to the account needs it. Never delete a stack whose name does not start with `Rag`.
 
-Termination protection and the removal policy are set from `isProd` in these 3 functions, and the production guard is `infra/production-deploy-guard.ts`.
+The stack builders set termination protection and the removal policy for production, and a production guard refuses the production context outside the CI pipeline.
 
-| Function | File |
+| What | Where it lives |
 |---|---|
-| `buildIngestionStack` | `infra/ingestion-stack.ts` |
-| `buildRetrievalStack` | `infra/retrieval-stack.ts` |
-| `buildDocsStack` | `infra/docs-stack.ts` |
+| Ingestion stack builder, which reads `isProd` | `buildIngestionStack` in `infra/ingestion-stack.ts` |
+| Retrieval stack builder, which reads `isProd` | `buildRetrievalStack` in `infra/retrieval-stack.ts` |
+| Docs stack builder, which reads `isProd` | `buildDocsStack` in `infra/docs-stack.ts` |
+| Production guard | `infra/production-deploy-guard.ts` |
 
 ## Review the Non-answer check
 
-In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner checklist](owner-checklist.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
+The Non-answer check is the step after retrieval where a model judges whether the retrieved passages are enough to answer, and refuses when they are not. In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner checklist](owner-checklist.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
 
 1. Take the go-live date, the day Users got access, and do the count 1 month after it. The audit log keeps records for 1 month, so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
@@ -662,7 +689,7 @@ The check runs on every answered record and on every record that it refused, so 
 
 ## Weekly report
 
-In order to investigate unanswered questions, we read a weekly report that lists selected ones. They are the questions the system refused with a `no-evidence` or `non-answer-check` step, and the report leaves out refusals that also carry a `guardrail-intervened` step. The Owner runs it by hand every Monday in the CloudWatch console:
+In order to find the questions the system could not answer, the Owner runs a CloudWatch Logs Insights saved query every Monday, by hand in the CloudWatch console. It lists the questions refused with a `no-evidence` or `non-answer-check` step and leaves out refusals that also carry a `guardrail-intervened` step:
 
 1. Open CloudWatch, Logs Insights, "Queries", and choose "RAG unanswered questions (run for 7 days)".
 2. Set the time range to the last 7 days. A saved query keeps no time range, so you must set it.
@@ -682,9 +709,9 @@ The result shows question text, so we read it in the console only and do not cop
 | The evaluation set | `eval/evaluation_set.json` |
 | The decision that no answer path runs an agentic loop | [D-142](decision-log.md#d-142) |
 
-## Tear down
+## Tear down the dev stacks
 
-We tear down the dev stacks in a set order, because a plain destroy of the dev stacks stops: AWS deletes a vector bucket only when it is empty, and each data source deletes its data when it is deleted. CloudFormation then reports `DELETE_FAILED` on `RagIngestionStack`. In detail, each Knowledge Base data source has the deletion policy `DELETE`, so deleting it first deletes its vectors from the index, and once the index is gone, that step fails with "Unable to delete data from vector store". Therefore we set each data source to keep its data, delete the index (which empties the bucket), and then destroy the stacks. `delete-vectors` is the wrong tool here, because it requires `--keys` and has no delete-all option.
+In order to remove the dev stacks, we empty the vector index before we destroy them, because a plain destroy stops: AWS deletes a vector bucket only when it is empty, and each data source deletes its data when it is deleted. CloudFormation then reports `DELETE_FAILED` on `RagIngestionStack`. In detail, each Knowledge Base data source has the deletion policy `DELETE`, so deleting it first deletes its vectors from the index, and once the index is gone, that step fails with "Unable to delete data from vector store". Therefore we set each data source to keep its data, delete the index (which empties the bucket), and then destroy the stacks. `delete-vectors` is the wrong tool here, because it requires `--keys` and has no delete-all option.
 
 ```bash
 # 1. the Knowledge Base, its data sources, the vector bucket and its index
@@ -705,7 +732,7 @@ aws bedrock-agent update-data-source --cli-input-json file://ds.json --data-dele
 aws s3vectors delete-index --vector-bucket-name <BUCKET_NAME> --index-name <INDEX_NAME>
 
 # 4. now the stacks can go. RetrievalStack first: it depends on IngestionStack.
-#    Pass the same settings as the deploy (the CTX array), so the app synthesizes.
+#    Pass the same settings as the deploy (the CTX array), so the app synthesises.
 pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
 
 # 5. 2 log groups (3 with `invocationLogging=on`) come back after the destroy, with no retention: the Lambda behind each AwsCustomResource

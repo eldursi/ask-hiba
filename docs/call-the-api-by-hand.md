@@ -26,19 +26,19 @@ To check a deploy and to read the raw response to a question or to feedback, we 
 
 ### Against production
 
-To check production, run the collection against it, but only when the API has no authentication (mode `none`, described in the next section).
+In order to check production, we can run the same collection against it, but only when the API runs in mode `none` (described in the next section).
 
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Leave `sharedSecret` empty. Do not commit the copy.
 2. From the `bruno/rag-system` folder, run `bru run --env prod`.
-3. "Query - out of corpus", "Query - empty text", "Feedback - thumbs up" and "Query - prompt attack blocked" pass. The run counts 4 questions against the [daily question limit](deploy/configuration-reference.md), and "Feedback - thumbs down" also sends an email to the ops topic, the SNS topic that emails the alert address.
+3. "Query - out of corpus", "Query - empty text", "Feedback - thumbs up" and "Query - prompt attack blocked" pass. The run counts 4 questions against the [daily question limit](deploy/configuration-reference.md), and "Feedback - thumbs down" also sends an email to the ops topic, the SNS topic that emails the address in `opsAlertEmail`.
 4. In production, "Query - wrong shared secret" is skipped. "Query - grounded question" and "Query - identifier" ask about the dev sample pages, so they can fail on company pages.
 
 ## The shared secret header
 
-In order to control who can call the API, we run it in mode `none` or mode `secret-header`, set by context `apiProtection`:
+In order to control who can call the API, we run it in one of 2 protection modes, `none` or `secret-header`, and the table at the end of this section names the setting that picks the mode:
 
 - In mode `none`, the default, the API has no authentication. To see what no authentication means for who can read the indexed corpus, see [Who can call the API](system/system-map.md#who-can-call-the-api).
-- In mode `secret-header`, the API accepts a request only when it carries the header `x-rag-shared-secret` with the right value. Otherwise it answers 403 with the error kind `request/forbidden`.
+- In mode `secret-header`, the API accepts a request only when it carries the header `x-rag-shared-secret` with the right value. Otherwise it answers 403, and the field `kind` of the body holds the error code `request/forbidden`.
 
 By default the collection sends the shared secret header on every request, and "Query - wrong shared secret" overrides it with a wrong value on purpose. The environment variable `sharedSecret` is empty in `dev` and `template`. In mode `none` the API ignores the header, so you change nothing.
 
@@ -52,35 +52,35 @@ In mode `secret-header`, set `sharedSecret` to the secret value in the Bruno app
 
 ## What each request checks
 
-In order to see what each request checks and what it costs, read the table below. Each request that we have not stopped at the daily question limit counts as 1 question, and a request that is refused for a wrong secret or because spending is stopped for the month counts none. To see the limit and how to change it, see the [configuration reference](deploy/configuration-reference.md).
+In order to see what each request checks and what it costs, read the table below. Each request that passes the check of the daily question limit spends 1 question of the org-wide daily limit, and a request that is refused for a wrong secret or because spending is stopped for the month spends none. To see the default of the limit and the setting that changes it, read the [configuration reference](deploy/configuration-reference.md).
 
 | seq | Request | What it checks | Spends a question |
 | --- | --- | --- | --- |
-| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId`, the id of the audit record for that question, and the `index` fields, which give the age of the index. The body has no `trace` field, because the guardrail trace goes only to the audit record. It captures `sessionId` for request 3. | yes |
+| 1 | `Query - grounded question` | A normal question gets status 200, `refused: false`, at least 1 citation, a `traceId`, the id that identifies the request, and the `index` fields, which give the age of the index. The body has no `trace` field, because the guardrail trace goes only to the audit record, the entry that the query Lambda writes to the audit log group for each answered request. It captures `sessionId` for request 3. | yes |
 | 2 | `Query - out of corpus` | A question the docs cannot answer gets status 200, `refused: true` and no citations. | yes |
-| 3 | `Query - identifier` | A question with an error code gets status 200. The search uses both the meaning of the question and its exact words, so it finds the error code. It is a follow-up: it sends request 1's `sessionId` in the `x-rag-session-id` header. | yes |
-| 4 | `Query - empty text` | A body with empty text gets 400 `request/malformed` at the API entry. | no |
+| 3 | `Query - identifier` | A question with an error code gets status 200. The search uses both the meaning of the question and its exact words, and there is no exact lookup, so the identifier is found by that search. It is a follow-up: it sends request 1's `sessionId` in the `x-rag-session-id` header. | yes |
+| 4 | `Query - empty text` | A body with empty text gets 400 with the error code `request/malformed` from the query Lambda, before any question is answered. | no |
 | 5 | `Feedback - thumbs up` | `POST /feedback` accepts the `traceId` from request 1 and answers `ok: true`. | no |
-| 7 | `Query - wrong shared secret` | In mode `secret-header`, a wrong secret gets 403 `request/forbidden`. When `sharedSecret` is empty (mode `none`), Bruno skips this request. | no |
+| 7 | `Query - wrong shared secret` | In mode `secret-header`, a wrong secret gets 403 with the error code `request/forbidden`. When `sharedSecret` is empty (mode `none`), Bruno skips this request. | no |
 | 8 | `Query - prompt attack blocked` | The input guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
-| 9 | `Feedback - thumbs down` | `POST /feedback` accepts a thumbs-down with a `category` and a `comment` and answers `ok: true`. It also sends an email to the ops topic within about 1 minute. Check the inbox of the alert address by hand. A second run with the same `traceId` sends another email. | no |
+| 9 | `Feedback - thumbs down` | `POST /feedback` accepts a thumbs-down with a `category` and a `comment` and answers `ok: true`. It also sends an email to the ops topic within about 1 minute. Check the inbox of the address in `opsAlertEmail` by hand. A second run with the same `traceId` sends another email. | no |
 
 Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on purpose, so it answers 400 and spends none, even if the API is in mode `none`. The `seq` column has no 6.
 
 ## The session header
 
-A follow-up question keeps the earlier turn through the session header. An answer can carry `sessionId`. When you send it back in the header `x-rag-session-id` with the next question, the API answers the new question with the earlier turn as context. Request 3 does this with the value that request 1 captured.
+In order to let a follow-up question use the earlier question and answer as context, the API can return a `sessionId` with an answer, and you send it back in the header `x-rag-session-id` with the next question. The API then answers the new question with the earlier question and answer as context, which it keeps in the ConversationTable, the DynamoDB table that holds conversations. Request 3 sends the value that request 1 captured.
 
-In mode `secret-header` the value is a token signed for the user in the `x-rag-user` header that asked. The collection sends no `x-rag-user`, so the token is signed for an empty user, and Bruno can send it back for request 3.
+In mode `secret-header` the value is a token signed for the user in the `x-rag-user` header that asked. The collection sends no `x-rag-user`, so the API signs the token for an empty user, and the same token works when Bruno sends it back in request 3.
 
-The API can return a `sessionId` with an answer and keeps the turns in the ConversationTable, the DynamoDB table that holds conversations. A `sessionId` that the API cannot continue starts a new conversation and still answers 200. When request 1 returned no `sessionId`, for example after a 429, request 3 sends no header.
+If the API cannot continue the `sessionId` that you send, it starts a new conversation and still answers 200. If request 1 returned no `sessionId`, for example after a 429, Bruno sends request 3 without the header.
 
 ## What a refusal can mean
 
-In order to read a refusal, note that the reply is a 200 with `refused: true` and no citations, and its text is one of these:
+In order to tell why a question was refused, we read the audit record, because the body of a refusal never says the cause. A refusal is a 200 with `refused: true` and no citations, and its text is one of these:
 
 - A refusal from the grounding check, which tests that the passages support the answer, or any other refusal that is not one of the next 2, says "I couldn't find an answer to this in the docs."
-- When the non-answer check, a Bedrock model call that tests whether the answer says nothing, judges the answer a non-answer, the body shows the model's own reply, counted as refused.
+- When the non-answer check, a Bedrock model call that tests whether the reply answers the question or is a non-answer, such as a reply that says it could not find the information, judges the answer a non-answer, the body shows the model's own reply, counted as refused.
 - A block by the input guardrail, the Bedrock Guardrails check on the question, says "I can't help with this request."
 
 These causes look the same in the body:
@@ -88,7 +88,7 @@ These causes look the same in the body:
 - The docs hold no passage that answers the question.
 - The grounding check failed: the passages did not support the answer.
 - The non-answer check said the answer is a non-answer.
-- The input guardrail blocked the question as a prompt attack or harmful content. The audit record, the DynamoDB item we write for every request, keeps the step `guardrail-intervened/input`.
-- The answer was very long. The grounding check reads only the start of an answer, up to a fixed length set in the grounding implementation (`GUARD_CONTENT_MAX_CHARS` in `guardrails-grounding.ts`), so for a longer answer the service refuses instead of returning an answer that the check did not read. The audit record keeps the step `grounding:input-truncated`.
+- The input guardrail blocked the question as a prompt attack or harmful content. The audit record keeps the step `guardrail-intervened/input`.
+- The answer was very long. The grounding check reads only the first 5,000 characters of an answer, so for a longer answer the service refuses instead of returning an answer that the check did not read. The audit record keeps the step `grounding:input-truncated`.
 
-The reason for a refusal, and on any request the guardrail and session steps, go to the `steps` field of the audit record, the list of processing steps, only. They never appear in the body. To see the message the chat shows for each kind of refusal, see [Chat messages](system/chat-messages.md).
+The reason for a refusal, and on any request the guardrail and session steps, go only to the `steps` field of the audit record, the list of diagnostic steps, and never appear in the body. To see the message the chat shows for each kind of refusal, read [Chat messages](system/chat-messages.md).

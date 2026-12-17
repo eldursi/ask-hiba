@@ -1,10 +1,14 @@
 # Languages and dependencies
 
-In order to keep the code easy to check and the dependency list short, we write everything we run in TypeScript, and Python only builds the docs site.
+On this page we list the languages we use, the packages the code depends on directly and the risks of each dependency. We write everything we run in TypeScript, and Python only builds the docs site. The lock files hold the exact resolved versions, so this page names a version only where we hold a package back on purpose.
 
 ## The languages
 
-We write the query Lambda that answers questions, the ingestion Lambdas that import and index the pages, the stacks of the AWS CDK (the Cloud Development Kit that defines our infrastructure), the scripts and the 2 Backstage plugins in TypeScript, and every Node Lambda runs Node.js 24. Python builds only the docs site. None of our own Lambdas runs Python. The CDK `BucketDeployment` helper Lambda does; it exists only in `RagDocsStack`, the optional stack that publishes this docs site, and runs on `python3.13`, the runtime that the installed `aws-cdk-lib` sets.
+We write the query Lambda that answers questions, the ingestion Lambdas that import and index the pages, the stacks of the AWS CDK (the Cloud Development Kit that defines our infrastructure), the scripts and the 2 plugins for Backstage, the company's documentation website, in TypeScript.
+
+Every Node Lambda runs Node.js 24.
+
+None of our own Lambdas runs Python. The CDK `BucketDeployment` helper Lambda does; it exists only in `RagDocsStack`, the optional stack that publishes this docs site, and runs on `python3.13`, the runtime that the installed `aws-cdk-lib` sets.
 
 | Language | Where | Runtime |
 |---|---|---|
@@ -21,7 +25,7 @@ TypeScript lets 1 language hold the contracts, the infrastructure and the layeri
 - CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesise the stacks in the same run as the Lambda tests.
 - Backstage, the company's documentation website, is built with TypeScript and React, so its plugins are TypeScript.
 
-Python stays only because Zensical, which builds this site, is a Python package, so we keep two toolchains, and one script, `./scripts/toolchain-check.sh`, checks both and prints the fix for each failure.
+Python stays only because Zensical, which builds this site, is a Python package, so we keep 2 toolchains, and 1 script checks both and prints the fix for each failure.
 
 | What | Where |
 |---|---|
@@ -33,7 +37,7 @@ Python stays only because Zensical, which builds this site, is a Python package,
 
 ### The rule for a new dependency
 
-We add a library or framework only when it removes more code than it adds. We do not ban any framework by name, and we ask the Owner before we add any new dependency. Before we change a package, we check the lock files, which hold the resolved versions; this page names a version only where we pin a package or hold it back on purpose.
+We add a library or framework only when it removes more code than it adds. We do not ban any framework by name, and a new dependency needs the Owner's approval.
 
 | What | Where |
 |---|---|
@@ -41,7 +45,7 @@ We add a library or framework only when it removes more code than it adds. We do
 
 ## Install roots and toolchain
 
-In order to install the code and its tools, we use pnpm, a package manager, with 2 independent install roots. Each root is a folder with its own `package.json`, its own lock file and an install that fails when the lock file is out of date. The root builds the backend and the CDK app, and `frontend/` builds the 2 Backstage plugins. The setting `minimumReleaseAge` in both `pnpm-workspace.yaml` files sets how old a release must be before we install it, and every dependency is the newest release that passes it, except where the Lambda runtime or the Backstage host decides the major version.
+In order to install the code and its tools, we use pnpm, a package manager, with 2 independent install roots. Each root is a folder with its own `package.json`, its own lock file and an install that fails when the lock file is out of date. The root builds the backend and the CDK app, and `frontend/` builds the 2 Backstage plugins. The setting `minimumReleaseAge` in both `pnpm-workspace.yaml` files sets how old a release must be before we install it (10080 minutes, 7 days), and every dependency is the newest release that passes it, except where the Lambda runtime or the Backstage host decides the major version.
 
 ??? example "The pnpm install roots"
 
@@ -58,18 +62,15 @@ In order to install the code and its tools, we use pnpm, a package manager, with
 | Backend and infra | `package.json`, `pnpm-lock.yaml` | `src/`, `ingestion/`, `infra/`, `eval/`, `scripts/` |
 | Frontend | `frontend/package.json`, `frontend/pnpm-workspace.yaml`, `frontend/pnpm-lock.yaml` | Both Backstage plugins (`packages/*`) |
 | Docs | `requirements-docs.txt` (pip, no lock file) | The Zensical docs site |
-| Release age | `minimumReleaseAge: 10080` in both `pnpm-workspace.yaml` files | |
-| Python docs builder | A pip requirements file with no lock file; it pins each package with `==` | |
 
 | Concern | Choice | Declared in |
 |---|---|---|
+| Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
 | Package manager | pnpm, pinned by `packageManager`; `pnpm install --frozen-lockfile` in CI | `package.json`, `.gitlab-ci.yml` |
 | Node | `node:24` image in CI; `engines.node >= 24` in the frontend; `Runtime.NODEJS_24_X` on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
 | TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
 | Test runner | Vitest; globs `src/**/*.test.ts`, `contracts/**/*.test.ts`, `ingestion/**/*.test.ts`, `eval/**/*.test.ts`, `infra/**/*.test.ts`, `tests/**/*.test.ts` | `vitest.config.ts` |
-| Linter | ESLint flat config with `typescript-eslint` | `eslint.config.mjs` |
-| Linter rule | `no-restricted-imports` bans AWS SDK and CDK imports in `src/core/**`, `src/modules/**` and `ingestion/core/**`; see the layering checks row above | `eslint.config.mjs` |
-| Frontend linter | Root lint excludes `frontend/**`, which has its own config with the `jsx-a11y` and `react-hooks` plugins | `frontend/eslint.config.mjs` |
+| Linter | ESLint flat config with `typescript-eslint`. The root config has 1 rule, `no-restricted-imports`, which bans AWS SDK and CDK imports in `src/core/**`, `src/modules/**` and `ingestion/core/**`; the architecture test `tests/architecture/no-aws-in-core.architecture.test.ts` covers the rest of the layering. Root lint excludes `frontend/**`, which has its own config with the `jsx-a11y` and `react-hooks` plugins | `eslint.config.mjs`, `frontend/eslint.config.mjs` |
 | Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` (`pnpm exec tsx infra/app.ts`) |
 | Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements-docs.txt` |
 | CI | GitLab CI: 5 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](../ci-pipeline.md) |
@@ -93,7 +94,7 @@ The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Nod
 | `@aws-sdk/client-secrets-manager` | `GetSecretValue` for the source tokens (`ingestion/aws/secrets.ts`) |
 | `@aws-sdk/client-sfn` | `DescribeExecution` and `StartExecution` (`ingestion/aws/inspection.ts`, `ingestion/handlers/index-consumer.ts`) |
 | `@aws-sdk/client-s3vectors` | `QueryVectors` for hybrid search, which ranks by the meaning of the question and by its exact words (`src/implementations/s3vectors/`); `GetIndex` for the index mode check of the deploy review (`scripts/deploy-production.ts`) |
-| `htmlparser2` | HTML parsing when the script generates candidate questions for the evaluation set from the Confluence pages, which are stored as HTML (`eval/draft-evaluation-set.ts`) |
+| `htmlparser2` | HTML parsing in `eval/draft-evaluation-set.ts`, which drafts candidate evaluation questions from the Confluence pages, stored as HTML |
 
 The development dependencies build, test and lint the code.
 
@@ -106,7 +107,7 @@ The development dependencies build, test and lint the code.
 | `tsx` | Runs `infra/app.ts` directly as the CDK app |
 | `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
 | `eslint`, `typescript-eslint` | The flat-config lint |
-| `jsonata` | Evaluates the JSONata expressions of the sync step functions in our test simulator of them (`tests/support/asl-simulator.ts`). Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
+| `jsonata` | Evaluates the JSONata expressions of the sync step functions in the test simulator that runs those step functions locally (`tests/support/asl-simulator.ts`). Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
 | `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
 
 ## Frontend packages
@@ -125,6 +126,8 @@ The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScri
 | `express` (exact pin) | backend | The Backstage backend router |
 
 ## Python package
+
+The Python docs builder is a pip requirements file with no lock file; it pins each package with `==`.
 
 | Package | Pin | Why we use it |
 |---|---|---|
@@ -145,7 +148,7 @@ We rate each risk. High means a change can lose data or break production, medium
 
 ### S3 Vectors has only raw CloudFormation resources (high)
 
-S3 Vectors holds the production index, and CDK has no higher-level construct for it, so we use the raw resources for the vector bucket and the index, and CDK makes no checks on them. Chunking, the way the Knowledge Base splits each document into pieces for the index, cannot change after the data source exists, and a change to the non-filterable metadata keys replaces the index. Root `AGENTS.md` lists the settings that cannot change in place.
+Amazon S3 Vectors, the AWS service that stores the vector index, holds the production index. CDK has no higher-level construct for it, so we use the raw resources for the vector bucket (the container that holds the index) and the index (the searchable store of document vectors), and CDK makes no checks on them. Chunking, the way the Knowledge Base splits each document into pieces for the index, cannot change after the data source exists, and a change to the non-filterable metadata keys replaces the index. Root `AGENTS.md` lists the settings that cannot change in place.
 
 | What | Where |
 |---|---|
@@ -177,7 +180,13 @@ In order to find known vulnerabilities, CI runs `pnpm audit --prod --audit-level
 
 ### Every Node Lambda bundles its own AWS SDK (low)
 
-The query Lambda that answers questions, the Budget watcher Lambda that sets the Spend stop, the eval runner that scores the evaluation set, and the 7 Lambdas of the sync (2 importers, 2 cleanup functions, and the functions that accept, finalise and consume an index request) bundle the pinned AWS SDK clients. The artefacts are larger, and an AWS SDK security fix needs a redeploy of every function, not only a runtime update. We accept this, because the functions then run the pinned SDK version.
+The query Lambda that answers questions, the Budget watcher Lambda that sets the Spend stop, the eval runner that scores the evaluation set, and the 7 ingestion Lambdas bundle the pinned AWS SDK clients. The artefacts are larger, and an AWS SDK security fix needs a redeploy of every function, not only a runtime update. We accept this, because the functions then run the pinned SDK version.
+
+The 7 ingestion Lambdas are:
+
+- 2 importer Lambdas that copy pages into the Corpus bucket.
+- 2 cleanup Lambdas that remove the stored content of a source by prefix (its state files, Corpus objects and source lock).
+- 3 Lambdas that accept, finalise and consume an index request, the queue message that an import sends after its last write.
 
 | What | Where |
 |---|---|

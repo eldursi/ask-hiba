@@ -1,20 +1,22 @@
 # Release checks
 
-We run these checks on each deploy, first in the dev account and then in production, and before Users get access we also check each point of the list "Before access opens". In production you run the checks at the end of [3. Hand over](deploy/hand-over.md), and you run them again after a later deploy. A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence.
+In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production. In production you run the checks at the end of [3. Hand over](deploy/hand-over.md), and you run them again after a later deploy.
+
+Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence.
 
 ## What the checks cover
 
-In order to find a check quickly, we group the checks by area. The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1.
+The checks cover query role IAM, the API endpoint, feedback emails, the metadata file and regression. Each check has an id, which is the first part of its heading. The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1.
 
 | Area | What it checks |
 |---|---|
 | Query role IAM | Foundation models in 6 EU Regions; no DynamoDB `Scan` or `Query`; actions on the system state DynamoDB table (`SystemStateTable`) limited by key |
 | API endpoint and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 only, access mode `BASIC` |
-| Feedback emails | A thumbs-down sends 1 email through the `OpsAlerts` SNS topic, which emails the alert address |
+| Feedback emails | A thumbs-down sends one email to `OpsAlerts` |
 | Identifiers in the metadata file | The `STRING_LIST` attribute `identifiers` |
 | Regression | The hand-over checks and the alarm list |
 
-You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pipeline.md#what-only-a-real-run-proves).
+You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
 ## Set the names the checks use
 
@@ -127,9 +129,9 @@ Expect "no peer certificate available" and "SSL handshake has read 7 bytes", whi
 
 A User asks one question in Backstage.
 
-Expect an answer with at least 1 citation, and no header-name error in the Backstage backend log. Header case does not matter: the query function reads header names without regard to case, in `header()`, and `infra/` sets no `requestParameters`.
+Expect an answer with at least 1 citation, and no header-name error in the Backstage backend log. Header case does not matter: the query function reads header names without regard to case, and API Gateway runs no header check of its own.
 
-If the check fails, a `403` in mode `secret-header` points to a secret value that differs between Backstage and the shared secret that the Secrets Manager secret `ProxySecret` holds, not to header case. Stop and report with the backend log.
+If the check fails, a `403` in mode `secret-header` points to a secret value that differs between Backstage and `ProxySecret`, not to header case. Stop and report with the backend log.
 
 | What | Exact name |
 |---|---|
@@ -162,7 +164,7 @@ Expect 1 `email` subscription with an ARN, not `PendingConfirmation`.
 
 If the check fails with `PendingConfirmation`, the Deployer confirms the email, as [3. Hand over](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
 
-### FB-3: a thumbs-down sends 1 email
+### FB-3: a thumbs-down sends one email
 
 Send a thumbs-down for an answered question, with the `traceId` of that answer:
 
@@ -196,7 +198,7 @@ DLQ_URL=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack
 aws sqs get-queue-attributes --region eu-west-1 --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
 ```
 
-The physical id of a queue is its URL, so `DLQ_URL` holds the URL. Expect the alarm to be `OK`, or `INSUFFICIENT_DATA` before the first call, and the queue to have `0` messages. Live alarm names are `<stack>-<logical id>-<suffix>`, so the command uses a prefix.
+The physical id of a queue is its URL, so `DLQ_URL` holds the URL. Expect the alarm to be `OK`, or `INSUFFICIENT_DATA` before the first call, and the queue to have `0` messages. Deployed alarm names are `<stack>-<logical id>-<suffix>`, so the command uses a prefix.
 
 If the check fails with `ALARM`, read the `FeedbackNotifyDlqAlarm` row in the [alarm runbook](RUNBOOK.md#feedback-alarm) and in [When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy).
 
@@ -299,7 +301,7 @@ The Deployer checks these points after the checks above, with the names from [Se
 
 ### Point 1: an untrusted browser origin
 
-The query function refuses a request that carries a browser `Origin` header it does not trust before it does any question work or feedback write. `allowedOrigins` in `deployment/production.json` lists the trusted origins, and with none listed, every `Origin` is untrusted. Send one request to each route with an invented origin:
+The query function refuses a request that carries a browser `Origin` header it does not trust before it does any question work or feedback write. In production `allowedOrigins` is empty, so every `Origin` is untrusted. To see where the list is set, read the [configuration reference](deploy/configuration-reference.md). Send one request to each route with an invented origin:
 
 ```bash
 curl -sS -w '\n%{http_code}\n' -X POST -H 'Origin: https://untrusted.example' -H 'Content-Type: application/json' \
@@ -325,7 +327,7 @@ The Backstage owner, or a person with a Backstage sign-in, does this point, beca
    Expect `401` or `403`, which the plugin guide lists as "Access refused" with no user sign-in.
 3. Signed in, ask one question in the chat. Expect an answer or a Refusal, which shows that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [3. Hand over](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
 
-The Backstage host route, the sidebar, the Backstage backend and the authentication settings have their own guide in the repository, the Backstage plugin README.
+To set up the Backstage host route, the sidebar, the Backstage backend and the authentication settings, follow the Backstage plugin README.
 
 | What | Exact name |
 |---|---|
@@ -396,13 +398,15 @@ Expect a group `project$rag-system` with an amount above 0. Until this point pas
 
 ### Point 11: a restore and re-index drill
 
-The drill runs with the Spend stop set, on a disposable test source that is configured for import. First we save a snapshot of the sync state and the documents. Then we test the restore and the re-index, verify S3, clear the Spend stop and ask a verification question in a new conversation. The CloudFormation `RETAIN` deletion policy keeps resources when a stack is deleted; it is not a backup or a restore procedure.
+In order to confirm that we can restore and re-index after a loss, we run a drill. The drill runs with the Spend stop set, on a disposable test source that is configured for import. First we save a snapshot of the sync state and the documents. Then we test the restore and the re-index, verify S3, clear the Spend stop and ask a verification question in a new conversation. `RETAIN` is not a backup or a restore procedure.
 
 The repository has no procedure for this drill. [Recover](operations.md#recover) covers the recovery of a table and of the Knowledge Base, not a drill, and a test source needs a change to `deployment/production.json` and a deploy. The Deployer does not add a test source on their own, so report this point to the Owner as outstanding, and the Owner decides who runs the drill and when.
 
 ### Point 12: the Budget watcher and the Spend stop
 
-The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion. Check the Spend stop by hand with the 3 commands of [Spend stop](operations.md#spend-stop): ENGAGE sets the item, CHECK reads it back and RESET clears it.
+In order to confirm that the Spend stop refuses questions, we engage it by hand, ask a question and reset it. The commands are in [Spend stop](operations.md#spend-stop).
+
+The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion.
 
 1. Engage it with the ENGAGE command, and read it back with the CHECK command. Expect `true`.
 2. Ask one question, as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.

@@ -1,6 +1,10 @@
 # Chat messages and when they show
 
-In order to help readers and the people who support the chat, we list the 3 kinds of message the HIBA chat in Backstage shows, with their exact wording and what makes each one show. HIBA is our internal question-answering system over the GitLab and Confluence docs, and Backstage is our documentation website:
+In order to help readers and the people who support the chat, we describe each message the HIBA chat in Backstage shows, its exact wording and what makes it show.
+
+HIBA is our internal question-answering system over the GitLab and Confluence docs, and [Backstage](https://backstage.dunqa.io) is our documentation website.
+
+The chat shows 3 kinds of message:
 
 - A reply is an answer with its sources, a refusal that says why there is no answer, or a guardrail block.
 - A warning under a reply is a line that says how old the indexed docs are and warns when they can be out of date or incomplete. The reply above it still shows.
@@ -14,9 +18,9 @@ The chat gives an answer, a refusal or a guardrail block, and each one carries t
 
 ![An answer with numbered citations](../assets/chat-messages/answer.png)
 
-The chat shows an answer when the Knowledge Base search finds passages, the model writes an answer that cites at least one of them, and the grounding check, the final test that every statement in the answer is supported by the retrieved passages, confirmed it.
+The chat shows an answer when the search of the vector index finds passages, the model writes an answer that cites at least one of them, and the grounding check, the final check that the retrieved passages support the answer, confirmed it.
 
-The answer text carries numbered markers such as `[1]`, and a row of numbered source chips sits under it. A chip shows the source title and, when the source has a date, "updated" with that date. Below that, an action row holds "Copy answer", the feedback buttons and the age line. Under the question box, the chat always says "Answers can be wrong: check the source." So open the cited sources to check an answer.
+The answer text carries numbered markers such as `[1]`, and a row of numbered source chips sits under it. A chip shows the source title and, when the source has a date, "updated" with that date. Below that, an action row holds "Copy answer", the feedback buttons and the age line, which says how old the indexed docs are (see [Warnings and the age line](#warnings-and-the-age-line)). Under the question box, the chat always says "Answers can be wrong: check the source." So open the cited sources to check an answer.
 
 ### Refusal: "Couldn't find an answer"
 
@@ -31,7 +35,7 @@ The chat refuses when one of these is true:
 
 The refusal shows the title "Couldn't find an answer", the sentence "I couldn't find an answer to this in the docs.", and the hint "Try other words, or name the project or space." It has no sources. In the fourth case, the chat shows the model's own sentence in place of the fixed one, still under the same title and hint. If a refusal arrives with no text at all, the chat shows "This question could not be answered from the docs."
 
-Ask again with other words, or name the GitLab project or Confluence space. If you know the page exists, check that it is in a project or space set up for import, and tell the Owner, who runs HIBA, with "Report a problem".
+Ask again with other words, or name the GitLab project or Confluence space. If you know the page exists, check that it is in a project or space set up for import, and tell the Owner, the person who makes the decisions for HIBA, with "Report a problem".
 
 ### Guardrail block: "Outside what I can answer"
 
@@ -63,30 +67,30 @@ The line reads "Docs not refreshed yet" when the age is unknown. This happens in
 
 1. At least 1 configured source has no complete sync yet. After a first deploy, this is true until every configured source finishes its first sync, even when the other source has finished.
 2. A source's sync record is unreadable or has an impossible time, for example a time in the future.
-3. The API could not read the index status. Answering goes on, and the audit log in CloudWatch Logs keeps the read failure.
+3. The API could not read the index status. Answering goes on, and the audit record keeps the read failure.
 
 An unknown age always comes with the out-of-date warning below.
 
 ### "These docs may be out of date. Recent edits could be missing."
 
-This warning shows on every reply while the age is unknown, or while the oldest source's last complete sync started longer ago than the warning threshold, which is configurable. To see where the default is set, read the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). The warning never blocks an answer, and the reply still shows.
+This warning shows on every reply while the age is unknown, or while the oldest source's last complete sync started longer ago than the `indexWarnAfterHours` setting allows. To see where its default is set, read the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). The warning never blocks an answer, and the reply still shows.
 
 After a first deploy, every reply shows this warning, answers and refusals alike, until every configured source finishes its first complete sync. The age is the oldest source's age, and a source with no complete sync has no age, so 1 finished source is not enough.
 
 The warning clears on the next question after every configured source has a complete sync that started within that age. A sync that fails leaves the old record in place, so the warning stays until a later sync completes.
 
-After a first deploy, the Deployer, who configures and deploys HIBA, runs the first sync of each source. Later, when a source has no recent complete sync, a freshness alarm reaches the Owner before readers see the warning. To see the steps for this alarm, read the [runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+After a first deploy, the Deployer, who configures and deploys HIBA, runs the first sync of each source. Later, a freshness alarm reaches the Owner when a source has no recent complete sync, before readers see the warning, and the Owner acts on it. To see the steps for this alarm, read the [runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ### "Some docs could not be refreshed."
 
 This warning shows on every reply while the last complete sync of at least 1 source is partial. A sync is partial when it completed but left something out:
 
-- It held back at least 1 document, because the text is not valid UTF-8, the metadata file is malformed or too large, or the document could not be read in 3 runs. Answers leave a held-back document out.
+- It held back (left out of the index) at least 1 document, because the text is not valid UTF-8, the metadata file is malformed or too large, or the document could not be read in 3 runs of the import. The count of 3 is fixed in code. Answers leave a held-back document out.
 - It could not list at least 1 GitLab project or Confluence space. Answers use that project's or space's older text.
 
 The reply still shows. The warning clears after a later complete sync of that source leaves nothing out. An unreadable project or space and an unread document recover without an edit, while invalid text or an oversized metadata file needs a fix at the source.
 
-When a document is held back, the Owner gets an alarm, and when the cause is in the page, its Content owner, who owns the source page, fixes the page. To see the steps for this alarm, read the [runbook](../RUNBOOK.md#a-document-is-held-back).
+For either cause, the Owner gets an alarm and acts on it. When a document is held back and the cause is in the page, its Content owner, who owns the source page, fixes the page. To see the steps for the held-back alarm, read the [runbook](../RUNBOOK.md#a-document-is-held-back).
 
 Both warnings can show together.
 
@@ -97,22 +101,22 @@ An error box replaces the reply: its title says what kind of problem it is, and 
 | Title shown | Message | When it shows | What the reader does |
 |---|---|---|---|
 | Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today, by UTC date, has reached the daily question cap. | Ask again after 00:00 UTC. |
-| Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop, the DynamoDB item that makes us refuse every question, is on. When the actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher Lambda, which sets it, or the Owner sets it by hand. It stays on until the Owner resets it. | Wait. The Owner announces when it is back. |
+| Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop, the DynamoDB item that makes us refuse every question, is on. When the actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher Lambda, the function that sets the Spend stop, which sets it, or the Owner sets it by hand. It stays on until the Owner resets it. | Wait. The Owner announces when it is back. |
 | HIBA is busy | "You already have a question in progress. Wait for its answer, then ask again." | You have 1 question in flight already, for example in another tab. | Wait for the other answer. |
-| HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You asked more questions in a short time than the per-user limit of the Backstage backend allows. The allowance holds up to 5 questions in quick succession and refills steadily at 10 questions a minute. These values are fixed in code, listed in the [limits on the question path](architecture.md#limits-on-the-question-path). | Wait a few seconds. |
-| HIBA is busy | "HIBA is busy. Try again in a few seconds." | There are already 18 questions in flight on that Backstage server (a limit fixed in code), or the API was at its limit of concurrent answers on the first try and on 1 retry. | Wait a few seconds. |
+| HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You asked more questions in a short time than the per-user limit of the Backstage backend allows. The allowance holds up to 5 questions in quick succession and refills steadily at 10 questions a minute. To see the limit at each hop of a question, read the [limits on the question path](architecture.md#limits-on-the-question-path). | Wait a few seconds. |
+| HIBA is busy | "HIBA is busy. Try again in a few seconds." | There are already 18 questions in flight on that Backstage server, or the API had no free slot on the first try and on 1 retry. | Wait a few seconds. |
 | HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The request limit of API Gateway, the AWS service that receives the API's requests, or a gateway error or timeout, returned no message. | Wait and ask again. |
 | Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, grounding or audit call failed, or the code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. |
 | Something went wrong | Same as the row above | The cost check, the step that tests whether we have reached the daily question limit or stopped spending for the month, could not read the Spend stop or update the daily count. | Try again shortly. |
 | Something went wrong | "The answer took too long and was stopped. Try again." | The answer did not finish within the API's deadline of about 21 seconds. | Try again. |
 | Something went wrong | "Backstage could not reach HIBA. Try again in a few minutes." | The plugin could not reach the API, or the API answered with something that is not JSON. | Try again in a few minutes. |
-| Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout, set by `rag.timeoutMs`, ran out before the API answered. Its default is in the [limits on the question path](architecture.md#limits-on-the-question-path). Otherwise the browser deadline comes first. | Try again. |
+| Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout, set by `rag.timeoutMs`, is lower than the 35 seconds the chat waits, and the API took longer. If the timeout is not lower, the browser deadline comes first. To see the default timeout, read the [limits on the question path](architecture.md#limits-on-the-question-path). | Try again. |
 | Something went wrong | The browser's own text, such as "Failed to fetch", or "Request failed with status N" | The browser lost the connection, or a response had a status the chat does not expect and no message, such as an HTTP 500. A newer API error kind that this chat version does not know also shows here, with the API's message. | Check your connection and try again. |
 | Couldn't answer that | "That question could not be processed. Try rephrasing it." | The search or the model refused the request as invalid. | Ask with other words. |
 | Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4000 characters. The chat box sets no limit. | Shorten the question. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or the page it came from. The plugin never causes these, so through Backstage they point to a changed setup. | Report it. |
 | Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended or Backstage refused the request. It also shows when the API requires a shared secret and the plugin sent none or an old one. | Sign in to Backstage again. Report it if it stays. |
-| Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within the plugin timeout, 35 seconds by default. | Try again. |
+| Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within 35 seconds. | Try again. |
 | Request stopped | "Request cancelled." | You selected Stop while the question was running. | Ask again if you still need the answer. |
 
 "New conversation" while a question runs also stops the request, but it clears the thread, so no error box shows.
@@ -121,7 +125,11 @@ An error that comes after the index status read also shows the age line and its 
 
 ### The technical detail of each error
 
-In order to find who fixes an error, the next table names the layer that raised it, whether the question used a unit of the daily question cap, and who fixes the cause. To see which HTTP status each error returns and how the API names the failure, read [what each failure returns](failure-modes.md#what-each-failure-returns). A daily cap unit is one of the questions the daily cap allows each day; the section after the table explains how a question uses one. In the table below, the layer is one of 3:
+In order to find who fixes an error, we list for each error the layer that raised it, whether the question used a unit of the daily question cap, and who fixes the cause.
+
+To see which HTTP status each error returns and how the API names the failure, read [what each failure returns](failure-modes.md#what-each-failure-returns).
+
+The layer is one of 3:
 
 - Browser: the chat code in your browser.
 - Plugin: the HIBA backend plugin inside Backstage, which signs you in and forwards the question.
@@ -135,7 +143,7 @@ In order to find who fixes an error, the next table names the layer that raised 
 | HIBA is busy: "many questions in a short time" | Plugin | No | Nobody: this limit is by design. |
 | HIBA is busy: "Try again in a few seconds" | Plugin | No | The Owner, if it is frequent. |
 | HIBA is busy: "Try again in N seconds" | Browser | No for the request limit of API Gateway. Yes for a gateway error or timeout, because the API ran. | The Owner, if it is frequent. |
-| Something went wrong: "on our side" | API | Yes | The Owner; the Developer for a code fault. |
+| Something went wrong: "on our side" | API | Yes | The Owner; the Developer, the person who changes the HIBA code, for a code fault. |
 | Something went wrong: the cost check failed | API | No when the Spend stop read failed. Unknown when the count update failed: it can have counted. | The Owner. |
 | Something went wrong: "took too long" | API | Yes | The Owner, if it is frequent. |
 | Something went wrong: "could not reach HIBA" | Plugin | No when the API was unreachable. Yes when the API ran. | The Deployer: the plugin's `rag.apiBaseUrl` or the network between Backstage and AWS. |
@@ -150,7 +158,7 @@ In order to find who fixes an error, the next table names the layer that raised 
 
 ### How a question uses the daily cap
 
-The daily question cap limits how many questions the system accepts each day, across the whole organisation. The cost check runs after the index status read and before the search, and every question that passes it uses 1 unit, whatever happens after it. Therefore a cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
+The daily question cap limits how many questions the system accepts each day, across the whole organisation. A daily cap unit is one of the questions the cap allows each day. The cost check runs after the index status read and before the search, and every question that passes it uses 1 unit, whatever happens after it. Therefore a cited answer, a refusal and a guardrail block each use 1 unit, and so does a fault after the cost check. A busy response, a daily cap stop or a Spend stop does not use a unit.
 
 ### Screenshots of errors
 

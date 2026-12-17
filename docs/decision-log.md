@@ -1,6 +1,6 @@
 # Decision log
 
-In order to keep a record of every settled choice that is too small for an ADR, and of every change to an ADR, we add an entry here for each decision. The ADRs hold the decisions that are hard to reverse, and the [ADR index](adr/index.md) groups them by theme. Before you argue a choice again, look for it on the [Current decisions](current-decisions.md) page, which gives each choice in force in 1 row and links to the entries and ADRs that hold the reasons.
+In order to keep a record of the settled choices that are too small for an ADR, and of the changes to an ADR, we add an entry here for each decision. The ADRs hold the decisions that are hard to reverse, and the [ADR index](adr/index.md) groups them by theme. Before you argue a choice again, look for it on the [Current decisions](current-decisions.md) page, which gives each choice in force in one row and links to the entries and ADRs that hold the reasons.
 
 A new entry takes the next free number and goes at the end. In about 150 words it says the decision, the reason and what it replaces, in the [entry form](writing-style.md#decision-log-entries) of the writing style, and its row on the Current decisions page changes with it. When a later entry replaces the whole rule of an earlier one, we delete the earlier entry and do not reuse its id ([D-306](#d-306)).
 
@@ -47,7 +47,7 @@ grounding runs only in `AnswerPolicy`.)*
 <a id="d-09"></a>
 ### D-09 🟢 No reranker in eu-west-1 - accepted handicap (ADR-0015 amendment)
 Not a to-do. If quality demands it: larger top-k + prompt-side ordering first ([D-01](#d-01) risk 2).
-*(Replaced by [D-289](#d-289): the reranker is on when `rerankerModelArn` is set.)*
+*(Replaced by [D-289](#d-289).)*
 
 <a id="d-10"></a>
 ### D-10 🟡 `eu.` Haiku profile routes EU-wide (ADR-0015 fact-check)
@@ -1943,7 +1943,9 @@ Each forwarded request carries `x-rag-user`, the lowercase hex SHA-256 of the Ba
 <a id="d-155"></a>
 ### D-155 🟢 AgentCore built-in judges only, and refusals graded by the exact `refused` flag
 
-*(Also in this entry: the custom judge dropped; denied topics tried and removed, 1 block text with its own title; the `lane` value renamed to `answer`; feedback category built. 2026-11-25 night, owner; follows [D-154](#d-154))*
+*(2026-11-25 night, owner; follows [D-154](#d-154))*
+
+This entry also drops the custom judge, removes the denied topics that were tried (1 block text with its own title), renames the `lane` value to `answer` and adds the feedback category.
 
 *Update 2026-11-30:* The trial details below record the original experiment. The final outcome is that denied topics were removed.
 
@@ -3414,7 +3416,7 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Consequences.** A list above about 1,145 paths of 48 characters still fails synth; reading the list from S3 would remove the limit and was not chosen. The owner decided the evaluation wording, the ADR renames, the removal of "Worked when" and the 2 page splits. `infra/constructs/sync-timing.test.ts` and `infra/constructs/importer-lambda.test.ts` pin the new estimate and the Map output.
 
 <a id="d-341"></a>
-### D-341 The repo explorer has its 5 removed views back, 3 of them step-by-step players
+### D-341 The repo explorer has its 5 step-by-step views back
 
 - **Decision.** The repo explorer shows 7 views again: Overview, Ask a question, Sync, Ops and alarms, People and journeys, Files and Code path map. Ask a question pairs a mockup of the Backstage chat with a boxes-and-arrows diagram that lights up each layer a question passes, in 8 scenarios: an answer with citations, a follow-up, no supported answer, a guardrail block, the daily limit, the Spend stop, an old index with a warning and too many requests. Sync and Ops and alarms use the same player for the sync and alarm scenarios. The Overview names the prose page that holds the same facts as each view. Every step, label, chat message, file path and symbol in the restored views was checked against the current code, `docs/system/chat-messages.md` and the chat plugin.
 - **Reason.** D-339 removed these views as copies of prose pages. The owner uses the step-by-step players to follow a question through the guardrails, Bedrock and the query endpoint, and the prose pages alone are harder to follow. A visual that covers the same facts as a prose page is not a duplicate.

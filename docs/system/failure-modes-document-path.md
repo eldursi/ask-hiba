@@ -2,20 +2,20 @@
 
 In order to keep the index in line with the pages, the sync copies the configured pages into the corpus and indexes them, and it can fail anywhere from the schedule to the last complete sync. On this page we list each of those failures, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment. Each failure has a stable id in its heading, which other pages and tickets cite.
 
-At the end of each stage, a table gives for each failure what users see, what reports it, its probe and any gap, where a gap is a risk that nothing covers yet. The gap types and the severity levels are explained in [how to read the failure pages](failure-modes.md#how-to-read-this-page).
+Under each stage, a table gives for each failure what users see, what reports it, its probe and any gap, where a gap is a risk that nothing covers yet. The gap types and the severity levels are explained in [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity).
 
 Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see why we put a queue between the 2 step functions, read [ADR-0022](../adr/0022-each-source-import-ends-with-a-queued-index-request.md). To see how the sync works when nothing fails, read the [sync design](sync-design.md#the-ingestion-path-end-to-end), and to see the states of each step function, see [Diagrams](diagrams.md#6-sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
 
 ## How a source run ends
 
-A source run ends in one of several ways, and each ending decides what happens to the source lock, the item in SystemStateTable that says which run owns a source. To see the lock itself, its fixed expiry and its recovery, read [the source lock and recovery](sync-design.md#step-6-the-source-lock-and-recovery) in the sync design.
+A source run ends in one of several ways, and each ending decides what happens to the source lock, the item in SystemStateTable that says which run owns a source. To see the lock itself, its fixed expiry and its recovery, read [the source lock and recovery](sync-design.md#the-source-lock-and-its-recovery) in the sync design.
 
-ImportSource first takes the source lock for its run, and then imports each project or space in its own child execution, which calls the importer Lambda, the code that copies documents from the source into S3. A failed import ends in one of 3 ways. Each way sends one email, "RAG sync: import failed", and ends in the state `ImportFailed`.
+ImportSource first takes the source lock for its run (below, "the machine" means the ImportSource step function), and then imports each project or space in its own child execution, which calls the importer Lambda, the code that copies documents from the source into S3. A failed import ends in one of 3 ways. Each way sends one email, "RAG sync: import failed", and ends in the state `ImportFailed`.
 
 - When an importer call can still run, the machine waits, then releases: it marks the lock as draining, waits 960 s and then deletes it. The wait of 960 s is the 900 s importer Lambda timeout plus 60 s. The machine waits in 4 cases:
     - a child execution returned `unsafe` (an importer Lambda error or timeout);
     - cleanup skipped a removed project or space that another call still holds (`CleanupDeferred`);
-    - the Map failed;
+    - the Map state that runs the child executions failed;
     - the cleanup failed.
 - When no importer call can still run, the machine releases at once and deletes the lock with no wait. It releases at once in 4 cases:
     - taking the lock failed;
@@ -23,7 +23,7 @@ ImportSource first takes the source lock for its run, and then imports each proj
     - the result was malformed (`InvalidImportResult`);
     - sending the index request failed after 3 retries (4 attempts).
 
-    An `unsafe` answer of a child execution carries the same error name, `InvalidImportResult`, but it takes the first way and waits.
+    An `unsafe` answer of a child execution carries the same error name, `InvalidImportResult`, but it waits and then releases, as in the first bullet.
 - When marking the lock as draining fails, the machine keeps the lock: it neither waits nor releases, and its email names the original error and says that this step failed. The lock stays held until its expiry plus 960 s.
 
 A usable import sends one index request, keeps the source lock for IndexSource and ends in `RequestSent`. An unread document does not stop the request, but the request then says that the import is incomplete. To see these endings state by state, see [ImportSource, state by state](diagrams.md#importsource).
@@ -50,7 +50,7 @@ After a failed run, the state of the source lock decides when a later ImportSour
 
 A run that finds the lock held ends in `Skipped` and sends no email. To see what to check or do first for each email, read [Sync failure emails](../RUNBOOK.md#sync-failure-emails) on the alarms page.
 
-## An unread document stops the last complete sync of its source
+## Why an unread document keeps the last complete sync from moving
 
 One unreadable document, in one project or space, makes the index request of the whole source say that the import is incomplete (D4.3). The job still runs and indexes the new content, but the last complete sync of that source does not move, run after run, until the file reads again. No email goes out, and only the freshness alarm of the source (`IndexSourceSourceFreshnessAlarm<source>`) shows it.
 
@@ -80,12 +80,21 @@ How a source run ends decides its last complete sync, and only some endings coun
       VerifiedPartial: Verified, partial true
       NotMovedNoEmail: Not moved, no email
       NotMovedEmail: Not moved, 1 email
-      NotMovedNoEmail --> Stale: after indexWarnAfterHours, default 48
-      NotMovedEmail --> Stale: after indexWarnAfterHours, default 48
+      NotMovedNoEmail --> Stale: after indexWarnAfterHours
+      NotMovedEmail --> Stale: after indexWarnAfterHours
       Verified --> [*]
       VerifiedPartial --> [*]
       Stale --> [*]
     ```
+
+| What | Where it lives |
+|---|---|
+| The response fields | `index: { updatedAt, stale, partial }`; `indexReadError` in the audit record |
+| The metrics | `StaleProjects-<source>`, `HeldBackDocuments-<source>` |
+| The recovery line | `RAG_INGEST_RECOVERED`, which names the scope and the keys |
+| The indexing job and the lock release | `infra/constructs/index-machine.ts` |
+
+## The summary log line of a scope run
 
 Each scope run, the import of one project or space, ends with one summary log line. It holds paths, ids and counts, and never document text. It records the result of the run, the number of calls and 429 answers, the rate left, how much state was kept, and how many documents were written, removed, unread or held back.
 
@@ -96,13 +105,6 @@ Each scope run, the import of one project or space, ends with one summary log li
 | The calls | `calls`, `http429`, `rateRemaining` |
 | The state | `stateBytes` |
 | The documents | `written`, `removed`, `unread`, `heldBack` |
-
-| What | Where it lives |
-|---|---|
-| The response fields | `index: { updatedAt, stale, partial }`; `indexReadError` in the audit record |
-| The metrics | `StaleProjects-<source>`, `HeldBackDocuments-<source>` |
-| The recovery line | `RAG_INGEST_RECOVERED`, which names the scope and the keys |
-| The indexing job and the lock release | `infra/constructs/index-machine.ts` |
 
 ## Which error fails a source
 
@@ -152,7 +154,7 @@ Each source is its own ImportSource execution, and each index request is its own
 
 ### D1.5 A failed run is not redriven
 
-A redrive resets the machine timeout, so the fixed lock expiry could pass while the run still works. Therefore redrive is denied for every role: the managed policy `SyncNoRedrive` denies it on both step functions and on the Map child executions, and we start a new run instead.
+A redrive resets the machine timeout, so the fixed lock expiry could pass while the run still works. Therefore we attach a managed policy that denies redrive on both step functions and on the Map child executions to the roles that carry it, and we start a new run instead.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -172,7 +174,7 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 
 ## D2. Source lock
 
-The source lock is one item in SystemStateTable that says which run owns a source, and the [domain model](../domain-model.md) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](sync-design.md#step-6-the-source-lock-and-recovery) in the sync design.
+The source lock is one item in SystemStateTable that says which run owns a source, and the [domain model](../domain-model.md) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](sync-design.md#the-source-lock-and-its-recovery) in the sync design.
 
 ### D2.1 A run finds the source lock held
 
@@ -180,7 +182,7 @@ Taking the lock skips when the holder execution still runs, and also when the ho
 
 ### D2.2 A run ends without its release
 
-A timeout, an abort or a failed release leaves the lock in place. The next run then inspects it once, as [the source lock and recovery](sync-design.md#step-6-the-source-lock-and-recovery) describes, and users see nothing once the takeover runs.
+A timeout, an abort or a failed release leaves the lock in place. The next run then inspects it once, as [the source lock and recovery](sync-design.md#the-source-lock-and-its-recovery) describes, and users see nothing once the takeover runs.
 
 ### D2.3 SystemStateTable fails when the run takes the lock
 
@@ -188,7 +190,7 @@ A DynamoDB throttle or outage fails the call, and Step Functions retries the Lam
 
 ### D2.4 The run lost the source lock
 
-A later run took an expired lock before this run wrote its state file or handed over. The importer checks the owner, the expiry and the draining mark before it takes the owner mark on the state file and before each batch, and on a mismatch it raises `LockLost` and writes nothing more. In IndexSource, the acceptance step raises `LockLost`, and that run writes no last complete sync.
+A later run took an expired lock before this run wrote its state file or handed over. The importer checks the owner, the expiry and the draining mark before it takes the owner mark and before each batch, and on a mismatch it raises `LockLost` and writes nothing more. In IndexSource, the acceptance step raises `LockLost`, and that run writes no last complete sync.
 
 ### D2.5 Marking the lock as draining fails
 
@@ -225,7 +227,7 @@ These failures happen while the importer lists the projects or spaces and their 
 
 ### D3.1 A bad, expired or revoked token (HTTP 401)
 
-Every listing call gets 401, and the client turns the error into `ListingUnavailable`. Each child logs a stale-project line and returns `failed` with `ListingUnavailable`, so no importer Lambda fails. Every project or space is unreadable, so the machine releases the lock at once, with no wait. The run sends 1 email with the error `ListingUnavailable` and ends in `ImportFailed`. Users see nothing until the last complete sync is older than `indexWarnAfterHours`, and then every answer shows the stale warning. The other source still refreshes (D1.4).
+Every listing call gets 401, and the client turns the error into `ListingUnavailable`. Each child execution (the run for one project or space) logs a stale-project line and returns `failed` with `ListingUnavailable`, so no importer Lambda fails. Every project or space is unreadable, so the machine releases the lock at once, with no wait. The run sends 1 email with the error `ListingUnavailable` and ends in `ImportFailed`. Users see nothing until the last complete sync is older than `indexWarnAfterHours`, and then every answer shows the stale warning. The other source still refreshes (D1.4).
 
 ### D3.2 One project or space cannot be listed
 
@@ -233,7 +235,7 @@ A 404, a 403 for that project only, or a GitLab project with no default branch (
 
 ### D3.3 A GitLab project is renamed or moved
 
-Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path. The importer uses the built-in `fetch`, which follows a GET redirect by default. Therefore the importer keeps importing under the old keys `[VERIFY: needs a live rename]`. When another project claims the old path, the API returns that project or 404, and a 404 makes the project unreadable (D3.2) until the allowlist changes. Then the importer fetches the new path in full, and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
+Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path. The importer uses the built-in `fetch`, which follows a GET redirect by default. Therefore the importer keeps importing under the old keys `[VERIFY: no rename has been run on a deployed system]`. When another project claims the old path, the API returns that project or 404, and a 404 makes the project unreadable (D3.2) until the allowlist changes. Then the importer fetches the new path in full, and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
 
 ### D3.4 GitLab `compare` fails
 
@@ -257,7 +259,7 @@ Each space listing also reads the labels of the space: one call, plus one when t
 
 ### D3.8 A state file is corrupt
 
-A state file does not parse, has an unknown shape, or names another scope. The file has no format version number, and its strict parser rejects invalid state, so the importer raises `StateCorruptError` before it asks the source anything and before it writes. The child execution returns `unsafe`, so the whole source run waits and fails, and every later run fails the same way. Therefore the whole source stops refreshing, and later the stale warning shows. The fix is to [reset 1 scope](../operations.md#reset-1-scope). A removed scope with a corrupt state file also stops the cleanup with the same error.
+A state file does not parse, has an unknown shape, or names another scope. The file has no format version number, and its strict parser rejects invalid state, so the importer raises `StateCorruptError` before it asks the source anything and before it writes. The child execution returns `unsafe`, so the whole source run waits and fails, and every later run fails the same way. Therefore the whole source stops refreshing, and later the stale warning shows. The fix is to [reset a scope](../operations.md#reset-a-scope-or-a-source). A removed scope with a corrupt state file also stops the cleanup with the same error.
 
 ### D3.9 A Confluence page carries more than 50 labels
 
@@ -275,7 +277,7 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 | D3.4 | Nothing | A warning log only | Force-push a test branch, run R5 | none |
 | D3.5 | The stale warning later | History limit: the freshness alarm only, after about 22 h. Long call: `<Source>ImportDurationAlarm`. Importer timeout: `<Source>ImportErrorsAlarm` and the email. | No dev fixture of real size. After the first real run, read `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` in the importer log. | Low: nobody has measured the rate settings |
 | D3.6 | The citation URL changes | Nothing | Move a page between 2 allowlisted test spaces, run R5, list `confluence/` in the corpus bucket | none |
-| D3.7 | A deprecated page until the next run | Nothing | Add the `deprecated` label to a test page, run R5, read its metadata file in S3 | [VERIFY] at the first live run that `content/labels` lists the global `deprecated` label |
+| D3.7 | A deprecated page until the next run | Nothing | Add the `deprecated` label to a test page, run R5, read its metadata file in S3 | [VERIFY] not yet checked that `content/labels` lists the global `deprecated` label |
 | D3.8 | The stale warning later | `<Source>ImportErrorsAlarm`, and the email "RAG sync: import failed" names `StateCorruptError` | Upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket, never the live one | none |
 | D3.9 | Nothing | Nothing | The adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored metadata and checks that the next import reads no body and writes no corpus object | none |
 | D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `RAG_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
@@ -307,7 +309,7 @@ The read raises `PermanentDocumentError`. The scope run holds the document back 
 
 ### D4.3 One file still fails after retries
 
-A read error persists after the retries, or a response has no valid base64 content. The read returns `unread`, the document is kept, and the state file counts the failure per document. The call returns `failed` with the error `DocumentReadFailed`, and the index request goes out with the import marked incomplete. The job runs, and FinaliseResult releases the lock with the reason `importIncomplete`. The last complete sync does not move, and later the whole source shows the stale warning, as [An unread document stops the last complete sync of its source](#an-unread-document-stops-the-last-complete-sync-of-its-source) describes. No email goes out.
+A read error persists after the retries, or a response has no valid base64 content. The read returns `unread`, the document is kept, and the state file counts the failure per document. The call returns `failed` with the error `DocumentReadFailed`, and the index request goes out with the import marked incomplete. The job runs, and FinaliseResult releases the lock with the reason `importIncomplete`. The last complete sync does not move, and later the whole source shows the stale warning, as [Why an unread document keeps the last complete sync from moving](#why-an-unread-document-keeps-the-last-complete-sync-from-moving) describes. No email goes out.
 
 A document that fails to read in 3 runs is held back with the reason `unread-3-runs`. The import is then complete with `partial: true`, and every later import reads the document again.
 
@@ -396,7 +398,7 @@ The loop polls every 60 s until the IndexSource timeout, with no poll limit. A t
 
 ### D6.4 The vector index or Knowledge Base is deleted or replaced
 
-The sync then fails when it starts the job. The query path maps the error to `retrieval/permanent` or `retrieval/invalid-input` (inferred). Index settings cannot change in place. Deleting the Knowledge Base breaks ingestion only, because the retriever calls the embedding model and S3 Vectors directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502. The vector index runs in the `ENHANCED` mode, and hybrid search runs only on an `ENHANCED` index, so a replacement index must also be `ENHANCED`.
+The sync then fails when it starts the job. The query path maps the error to `retrieval/permanent` or `retrieval/invalid-input` (inferred). Index settings cannot change in place. Deleting the Knowledge Base breaks ingestion only, because the retriever calls the embedding model and S3 Vectors directly. Deleting the vector index breaks retrieval, and every question that reaches retrieval gets 502. The vector index is in the `ENHANCED` mode.
 
 ### D6.5 A retried job start relies on untested `ClientToken` behaviour
 
@@ -421,7 +423,7 @@ For example, a metadata file is over the metadata cap. The Knowledge Base log th
 | Failure | Where it lives |
 |---|---|
 | D6.0 | `ingestion/handlers/index-consumer.ts`; `IndexSourceDlq`; `index-consumer.test.ts` |
-| D6.1 | `StartIngestionJob`; `INDEX_CAPACITY_RETRY`; `index-machine.test.ts`; ADR-0022 (the live result) |
+| D6.1 | `StartIngestionJob`; `INDEX_CAPACITY_RETRY`; `index-machine.test.ts`; ADR-0022 (the result on the dev deployment) |
 | D6.2 | `ingestion/handlers/finalise-index.ts`; `plan.test.ts`, rule 2, tests that a removal clears the document from the state. The ingestion job removes the vectors, and no unit test covers that. |
 | D6.2a, D6.2b | `GetIngestionJob`; `indexJobId`; `RecordIndexJob`; `DYNAMO_LOCK_RETRY` (D6.2b); `index-machine.test.ts` |
 | D6.3 | `GetJob` polling in `index-machine.ts` |
@@ -436,13 +438,13 @@ These failures happen when IndexSource records the last complete sync and releas
 
 ### D7.1 The commit transaction fails
 
-A throttle fails the commit transaction, which writes the last complete sync and deletes the source lock in one transaction. Step Functions retries FinaliseResult 3 times, and the write is idempotent, so a repeated write gives the same result. When the retries run out, the machine sends an email and keeps the lock. Users see a delay only.
+The failure is a throttle and not a failed condition check. The throttle fails the commit transaction, which writes the last complete sync and deletes the source lock in one transaction. Step Functions retries FinaliseResult 3 times, and the write is idempotent, so a repeated write gives the same result. When the retries run out, the machine sends an email and keeps the lock. Users see a delay only.
 
 ### D7.2 Publishing the freshness metric fails after the commit
 
 FinaliseResult publishes the freshness metric after the commit, best effort. A failure logs a metric-failed line, the result marks the metric as not published, and the run still succeeds. Users see nothing, but the freshness alarm can go into alarm falsely once.
 
-### D7.3 The last complete sync is older than 48 h
+### D7.3 The last complete sync is older than `indexWarnAfterHours`
 
 The freshness check still answers and marks the index stale, so every answer shows `index.stale: true`. The freshness alarm of the source goes into alarm before that.
 

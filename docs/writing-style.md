@@ -1,16 +1,18 @@
 # Writing style
 
-In order to keep every page readable from start to end by a colleague who has not seen the system, we write the documents in `docs/` and the architecture decision records (ADRs) by these rules. The decision log follows them in its opener and in its Current decisions table, and its entries follow the [entry form](#decision-log-entries) below. The `AGENTS.md` files keep their own form, because agents read them as instructions.
+In order to keep every page readable from start to end by a colleague who has not seen the system, we write the documents in `docs/` and the architecture decision records (ADRs) by these rules. The decision log follows them in its opener and in its Current decisions table, and its entries follow the [entry form](#decision-log-entries) below. The `AGENTS.md` files keep their own form.
 
 ## Voice and tone
 
-We write as a team member who explains the system aloud to a colleague: "To understand more about the terms we use, see the glossary." "You will find what is outstanding on Status and risks." The tone is plain, calm and practical, so a page neither sells the system nor dramatises a problem.
+We write as a team member who explains the system aloud to a colleague: "To understand more about the terms we use, see the glossary." "You will find what is outstanding on Status and risks." The tone is plain and practical. A page does not sell the system or dramatise a problem.
 
 - Write in the team voice, "we" for what we built and chose, and give the reason in the same sentence: "In order to stop spending when the monthly budget is used up, we set a monthly AWS budget."
 - Describe what the system and the code do. Do not use status words such as "proven", "proven live", "prove", "proof", "still open" or "live check". Call what remains "outstanding", and list it on [Status and risks](system/status-and-risks.md).
 - State a decision with its reason in the team voice. Do not write "the owner accepted", "the owner decided" or "the owner chose". For an accepted risk, write "This is an accepted risk because ..." with the reason, or "This is an accepted risk." when the risk has no stated reason. The Decided by field of an ADR is the only place that names who decided.
 
 ## Sentences
+
+In order to make each sentence say exactly what happens, we write it by these rules.
 
 - Use the active voice.
 - State facts and decisions in the present tense: "Ingestion runs on Node.js", not "Ingestion will run on Node.js". Use the past tense only for events, such as a release or a test result.
@@ -36,24 +38,30 @@ In order to let a reader follow a section without stopping, each paragraph walks
 
 ## Clarity
 
+In order to let a reader decode every term, we introduce each component and define each term at its first mention.
+
 - Introduce every component by what it is at its first mention on the page: "the ImportSource step function", "the cleanup Lambda", "the ops topic, the SNS topic that emails the address in `opsAlertEmail`".
-- Define each technical term in a short sentence the first time it appears on the page, and use the glossary term for it.
+- Define each technical term in a short sentence the first time it appears on the page.
 - Do not use internal shorthand that a reader cannot decode, such as "draft", "child" or "error kind". Say what happens: "locks the source, so that only one sync of that source runs at a time", not "takes the lock"; "what to check or do first", not "first action"; "in line", not "in step".
 - Say whether a value is configurable, and link to the page where its default is set. Do not repeat the default in prose, and do not state counts that change with configuration, such as the number of GitLab projects or Confluence spaces.
-- Keep an overview page an overview: no error kind names, no setup history and no detail that a reference page owns. The reader meets a deployed system.
+- Keep an overview page an overview: no names of error types from the code, no setup history and no detail that a reference page owns. The reader meets a deployed system.
 
 ## Pages and links
+
+In order to let a reader follow a page without leaving it, we explain the point on the page and link only to the detail.
 
 - Explain the point on the page itself, so a reader does not need to open another page to follow the argument.
 - Write a link as part of the narrative, and say why the reader goes there: "To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the sync design." Do not write a bare "See X", and do not break an argument with a link.
 - Keep file paths, setting names, decision ids, ADR numbers and test names out of the middle of a sentence, because they break the reading. Explain in plain words, and then list the exact names in a short table after the prose. That table needs no lead-in sentence.
-- End a page with its last section. Do not add a Related pages list, a Next link or a recap, because the site menu and search take the reader to the next page.
+- End a page with its last section. Do not add a Related pages list, a Next link, an All pages footer or a recap, because the site menu and search take the reader to the next page.
 - Do not describe the page's own sections in a paragraph. The site shows the table of contents.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids, because git holds the history of a change.
-- Do not record when something happened, such as "removed on 2026-12-04" or "until December 2026". Describe the system as it is. The only date on a page is the Date field of an ADR.
+- Do not record when something happened, such as "removed on 2026-12-04" or "until December 2026". Describe the system as it is. The only dates on a page are the Date field of an ADR and the date line of a decision log entry.
 
 ## Headings, steps and visuals
+
+In order to let a reader find a topic and follow a procedure, we name each section by its topic and write steps and visuals in a fixed form.
 
 - Write headings in sentence case. A heading names its topic or the question its section answers, such as "Alarms and the Spend stop" or "How a question becomes an answer". Do not use counted labels, such as "The 2 parts", or slogans and taglines.
 - Write steps as a numbered list, with the command in the step and the result the reader checks after it. Write options as a bulleted list, and use a table for a mapping or a comparison.
@@ -82,11 +90,11 @@ When a decision changes, we rewrite the ADR, and change the Decision field and t
 
 The title of an ADR states the rule as a sentence, such as "ADR-0014: A library must remove more code than it adds", because a topic label such as "Library policy" does not say what the rule is.
 
-The file name is the number, a hyphen and the title in lower case with hyphens: `0014-a-library-must-remove-more-code-than-it-adds.md`. The file name always matches the title, so when the title changes, rename the file, then update the links to it and the entry in the [ADR index](adr/index.md).
+The file name is the number, a hyphen and the title in lower case with hyphens: `0014-a-library-must-remove-more-code-than-it-adds.md`. The file name always matches the title. When the title changes, rename the file, then update the links to it and the entry in the [ADR index](adr/index.md).
 
 ### Where it lives
 
-The table "Where it lives" comes after the Consequences section and lists the exact names behind the decision: settings, files, tests and decision log entries. Because the table holds them, the Context, Decision and Consequences sections do not carry those names in their sentences. The table lists names and does not add reasoning that the argument lacks.
+The table "Where it lives" comes after the Consequences section and lists the exact names behind the decision: settings, files, tests and decision log entries. The Context, Decision and Consequences sections do not carry those names in their sentences. The table comes after the argument and lists them. The table lists names and does not add reasoning that the argument lacks.
 
 ### Retiring or merging an ADR
 
@@ -111,11 +119,11 @@ New entries carry no status emoji.
 
 ## Words and patterns to avoid
 
-In order to keep the prose plain, we do not use these words and patterns in documents, in ADRs or in the replies and summaries that go with them.
+In order to keep the prose plain and not machine-written, we do not use these words and patterns in documents, in ADRs or in the replies and summaries that go with them.
 
 - Sentences about the page or the section, such as "This page ..." or "This section ...".
 - Sentences about the words themselves, such as "Words with a capital letter have 1 meaning in this project". State the meaning of the word.
-- Statements that a page is the only description of something. The [upkeep guide](when-you-change-something.md#1-home-for-each-fact) records which page holds each fact.
+- Statements that a page is the only description of something. The [upkeep guide](when-you-change-something.md#where-each-fact-is-written) records which page holds each fact.
 - Slogans and tagline headings, such as "Ask, sync, operate."
 - Rhetorical questions in prose. State the point.
 - Run-in labels at the start of a paragraph or a list item, bold or plain, such as "**Backstage:** ..." or "Backstage. Install ...". Use a heading, or open with a plain sentence.
@@ -123,7 +131,7 @@ In order to keep the prose plain, we do not use these words and patterns in docu
 - "Not X, but Y" and "not just X, it is Y". Say Y.
 - Groups of 3 for rhythm, such as "fast, simple and reliable". List what is true, however many items that is.
 - Stock words: robust, seamless, comprehensive, powerful, leverage, harness, crucial, vital, pivotal, essential and "key" as filler. Give the number, the consequence or the trade-off instead.
-- Metaphors that the first rule already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
+- Metaphors that the idiom rule under Sentences already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
 - Filler openers and recaps: "It is important to note", "Overall", "In conclusion", and a closing paragraph that repeats the page.
 - The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" for the Owner or the Deployer and "KB" in prose. Use the [glossary](glossary.md) term.
 

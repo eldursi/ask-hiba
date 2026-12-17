@@ -11,7 +11,7 @@ We answer questions from a corpus of GitLab Markdown and Confluence pages, and e
 
 Source systems restrict content. A Confluence space or a GitLab project can be readable by a single team. If such content enters the corpus, any employee can read it through an answer, because retrieval does not know who asks. Access control per document would need identity-aware retrieval, which means copying source permissions, filtering documents by user and splitting retrieval by team. We do not have these.
 
-In order to bring pages into the corpus, the importer, the code that copies pages from a source into the corpus, reads every page that the source's service account (the account it signs in with) can read in the configured projects and spaces. The service account therefore bounds what enters the corpus.
+In order to bring pages into the corpus, we run the importer, the code that copies pages from a source into the corpus. It reads every page that the source's service account, the account it signs in with, can read in the configured projects and spaces. The service account therefore bounds what enters the corpus.
 
 ## Decision
 
@@ -26,14 +26,14 @@ The service account of each source has the read rights of an ordinary employee, 
 
 We do not copy source permissions, we do not filter documents by user and we do not split retrieval by team. Jira is out of scope.
 
-The API has 2 protection modes. When it runs without protection, anyone who learns the URL can read the corpus. The shared-secret mode, in which the API accepts only requests that carry a shared secret header, keeps out callers who know only the URL. It is one secret for everyone, so it gives no access per user. The corpus rule therefore applies in both modes.
+In order to show that the corpus rule does not depend on network protection, we compare the 2 protection modes of the API. When it runs without protection, anyone who learns the URL can read the corpus. The shared-secret mode, in which the API accepts only requests that carry a shared secret header, keeps out callers who know only the URL. It is one secret for everyone, so it gives no access per user. The corpus rule therefore applies in both modes.
 
-We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the access token that the importer uses decide what is imported. When that token cannot read a configured project, the stale-project alarm of that source, the alarm for a project or space that cannot be read, already fires.
+We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the access token that the importer uses decide what is imported. When that token cannot read a configured project, the stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`), which fires when a project or space cannot be listed, already fires.
 
 ## Consequences
 
 - A move to restricted content needs a new ADR and identity-aware retrieval.
-- Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check, the check that an answer is supported by its cited sources, passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail, the Bedrock check on the question and the answer. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
+- Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check, the contextual grounding check of Bedrock Guardrails, passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail, the Bedrock check on the question and the answer. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
 - Correctness of the corpus depends on the service-account rights, which no code checks.
 - We revisit this decision if we want restricted content in the corpus.
 

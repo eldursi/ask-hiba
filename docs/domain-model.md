@@ -1,18 +1,18 @@
 # Domain model
 
-The query Lambda runs one fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out. On this page we show how the [glossary](glossary.md) terms fit together in the code, which rules (invariants) tests check, and which code builds each of the main terms.
+In order to go from a [glossary](glossary.md) term to the code that builds it, this page shows how the terms fit together in the code, which rules (invariants) tests check, and which code builds each glossary term. The query Lambda, the AWS Lambda function that answers each question, runs one fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out.
 
 ## The chain from question to answer
 
-A Question becomes a Draft, and the Answer policy turns the Draft into an Answer:
+A Question becomes a Draft, and the Answer policy, the code that decides whether a Draft becomes an Answer, turns the Draft into an Answer:
 
 ```
 Question → Draft (text + Evidence + steps) → Answer (+ ResponseCitations)
 ```
 
-The path reads the index age, runs the cost guard, generates through the `AnswerGeneration` interface and then runs the Answer policy. The Knowledge Base cuts and indexes the documents, but answering searches the S3 Vectors index directly: the index ranks the passages, and an optional rerank step reorders them.
+For each question the answer path reads how old the index is, runs the cost guard, generates a Draft, the generated text with its Evidence and steps, through the `AnswerGeneration` interface, and then runs the Answer policy. The Knowledge Base is the Bedrock service that owns chunking and indexing. Answering searches the S3 Vectors index directly, which ranks the passages, and an optional Rerank model reorders them.
 
-Our code calls the answer generation through an interface, a TypeScript type that names the operation and hides which AWS service does it. The production implementation and its test fake both return a Draft, and only the wiring file chooses the implementation. No implementation loops over searches, so the system has no agentic loop, a choice we made on cost and control. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query with vectors only.
+Our code calls the answer generation through an interface, a TypeScript type that names the operation and hides which AWS service does it. The production implementation and its test fake both return a Draft, and only the wiring file chooses the implementation. No implementation loops over searches, so the system has no agentic loop, where the model decides by itself to search again before it answers, a choice we made on cost and control. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query with vectors only.
 
 | Implementation | When it runs | What it does |
 |---|---|---|
@@ -33,7 +33,7 @@ Each concept on the chain is a type or a value that the code passes from step to
 
 | Concept | What it holds | Built by |
 |---|---|---|
-| Question | The text and, for a follow-up, the session id. The Backstage backend plugin also sends a hash of the signed-in user, which the API trusts only in mode `secret-header`. | The chat client and the backend plugin |
+| Question | The text and, for a follow-up, the session id. The Backstage backend plugin, the server-side part of the chat that runs inside Backstage, also sends a hash of the signed-in user, which the API trusts only when the API runs in protection mode `secret-header`, the mode that accepts only requests with the shared secret header. | The chat client and the backend plugin |
 | Passage | 1 retrieved piece of text, with its source URI, title, date, S3 key and, where the API gives one, a score | `toPassage`, from an S3 Vectors result |
 | Evidence | The passages that support an answer, and the Citations that point into them. It holds no generated text. | `ConverseGeneration` |
 | Draft | The generated text, its Evidence and its steps. An empty text means "nothing to cite" and leads to a Refusal. | Each implementation of `AnswerGeneration` |
@@ -47,7 +47,7 @@ Each concept on the chain is a type or a value that the code passes from step to
 
 These 6 rules must always hold, and tests check each one.
 
-| Invariant | Rule | Checked by |
+| Invariant | Rule | Evidence |
 |---|---|---|
 | C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](system/requirements.md#answering) |
 | G1, grounding | An Answer passes the contextual grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
@@ -56,14 +56,14 @@ These 6 rules must always hold, and tests check each one.
 | I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](system/requirements.md#left-out-by-decision) |
 | B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
-## Where the main terms are built
+## Where each glossary term is built
 
-To go from a term to its code, find the term below with the code, resource or setting that builds it. To see how these parts work together, including the source lock, the state file and follow-ups, read the [architecture reference](system/architecture.md).
+In order to find the code behind a glossary term, look up the term in the table below, which lists the code, resource or setting that builds it. To see how these parts work together, such as how a sync locks a source so that only one sync of it runs at a time, how it keeps the state of each project or space in one file, and how a follow-up question continues a conversation, read the [architecture reference](system/architecture.md).
 
 | Term | Built by |
 |---|---|
 | Developer, Deployer | AGENTS.md "Two roles"; the Deployer starts at the [deployer guide](deployer-guide.md) |
-| Owner | Receives the alarms at context `opsAlertEmail`; acts from `docs/RUNBOOK.md` |
+| Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
 | Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`, [D-266](decision-log.md#d-266)) |
 | Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48, [D-75](decision-log.md#d-75)); partial [D-74](decision-log.md#d-74) |
@@ -79,7 +79,7 @@ To go from a term to its code, find the term below with the code, resource or se
 | Held-back document | `heldBack` in the state file; reasons `unread-3-runs`, `not-utf8`, `metadata-malformed`, `metadata-over-budget`; alarms `GitLabImportHeldBackAlarm` and `ConfluenceImportHeldBackAlarm` |
 | Rate limit | `requestsPerMinute` in context `sourceImport.<source>` (`infra/constructs/sync-timing.ts`) |
 | Skip | The state `Skipped` of ImportSource |
-| Importer call | The `ImportBatch` state, in 1 child execution of the Map state `ImportProjectsOrSpaces` |
+| Importer call | The `ImportBatch` state, which runs inside the separate execution that the Map state `ImportProjectsOrSpaces` starts for each project or space |
 | Knowledge Base | `S3VectorsKbConstruct` (`infra/constructs/s3-vectors-kb-construct.ts`), native CloudFormation (AGENTS.md rule 12), semantic chunking ([ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md)) |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | SystemStateTable | CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`; keys `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |

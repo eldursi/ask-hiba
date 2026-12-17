@@ -28,16 +28,16 @@ The deployer edits no file in the repository. It sets the values below as enviro
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
 | `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 9 FAIL on the anomaly check; its `fix:` line prints the value. The stack then subscribes the `OpsAlerts` topic, the SNS topic that emails the alert address, to that monitor and creates none. |
 
-The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`), never sets `env=prod`, and sets only `groundingThreshold=0.6`, as Step 9 shows. The setting `apiProtection` stays at its default `none` during this setup, which means no authentication and no IP allowlist, because the quick check sends no secret header.
+The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 9 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
 
 ### Optional settings
 
 The settings below belong after the first deploy, and the deployer sets each one only when the person with AWS admin rights asks. The [configuration reference](deploy/configuration-reference.md) gives the range, the default and the effect of each.
 
 - `apiProtection=secret-header`: the API refuses requests without the shared secret header. The steps are under [Once the dev account works](#once-the-dev-account-works).
-- `conversationWindowTurns=N`: how many of the latest turns a follow-up session keeps.
+- `conversationWindowTurns=N`: how many of the latest questions and answers a follow-up session keeps.
 - `--context refusalAlarmCount=N` and `--context refusalAlarmMinutes=N`: when the refusals alarm emails.
-- `evalSchedule=<EventBridge schedule expression>`: a scheduled Evaluation run, which can spend the whole Daily question cap.
+- `evalSchedule=<EventBridge schedule expression>`: a scheduled Evaluation run, which can use the whole daily limit of questions.
 - `rerankerModelArn=<foundation-model ARN in eu-central-1>`: a Rerank step in eu-central-1.
 - `guardrailTier=standard`: the Standard tier for the input-output guardrail.
 - `invocationLogging=on`: Bedrock model invocation logging. The account and Region hold only 1 such configuration, so the deploy replaces any existing one and overwrites the logging setting of another workload in the account, and nothing reports it. The log also holds unmasked prompts and answers.
@@ -47,7 +47,7 @@ The settings below belong after the first deploy, and the deployer sets each one
 A dev account has few conventions. The deployer marks each answer it still needs with the label DEPLOYER-FILL.
 
 - Tags, name prefixes, KMS keys, log retention, the permissions boundary and the CDK bootstrap qualifier do not apply to a dev account. Report any that you meet (DEPLOYER-FILL). For the company account, the [deployer guide](deployer-guide.md) answers these.
-- The alert destination is 1 email address from the person with AWS admin rights (DEPLOYER-FILL). The company account answers this in the [deployer guide](deployer-guide.md).
+- The alert destination is one email address from the person with AWS admin rights (DEPLOYER-FILL). The company account answers this in the [deployer guide](deployer-guide.md).
 - This setup does not use CI (DEPLOYER-FILL). The company account uses CI as the [deployer guide](deployer-guide.md) describes.
 
 ### What a no-source deploy gives you
@@ -160,7 +160,7 @@ The second command prints `rag-system`.
 pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
 ```
 
-Bootstrap creates the IAM roles and the S3 bucket that CDK uses to deploy into the account. It runs once per account and Region, and because it creates IAM roles, it needs AWS admin rights. If the account conventions above name a bootstrap qualifier, apply it.
+Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. If the account conventions above name a bootstrap qualifier, apply it.
 
 This command prints `CREATE_COMPLETE` or `UPDATE_COMPLETE`:
 
@@ -170,7 +170,7 @@ aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --
 
 ## Part 3: Deploy
 
-We check the inputs, preview the change and deploy the 2 stacks: the ingestion stack, `RagIngestionStack`, which holds the Corpus bucket, the Knowledge Base and the sync, and the answering stack. To see what each stack holds, see [AWS services used](system/services.md).
+We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. To see what each stack holds, see [AWS services used](system/services.md).
 
 ### Step 9: Run the pre-deploy checks
 
@@ -289,7 +289,7 @@ In order to recover from a failed first deploy, find what you see in the table b
 | Deploy fails on a Bedrock resource | Model access is missing. | Step 6, then run Step 11 again. |
 | The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 10 diff. Then run Step 11 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
-| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is lower than the concurrency that the Lambdas reserve, which follows the `concurrency` setting of the importer of each source (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) for the setting and its default). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 11 again. |
+| Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) for the account limit check). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 11 again. |
 | `Cannot update export ... in use by RagRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
 | A fix needs a code change | Outside the deployer role. | Stop and report. |
 
@@ -297,21 +297,21 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 
 ## Cost guards in a dev account
 
-In order to limit spending, a dev account uses the monthly budget and the daily question limit. The monthly budget works only after Step 14, because until the cost-allocation tag is active nothing sets the Spend stop, the item that makes the system refuse every question. To see how each guard works, read the [operations procedures](operations.md).
+In order to limit spending, a dev account uses the monthly budget and the daily limit of questions. When the actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher, the Lambda function that sets the Spend stop, the item that makes the system refuse every question. Until Step 14 activates the cost-allocation tag, the budget matches no spend, so the Spend stop is never set. To see how each guard works, read the [operations procedures](operations.md).
 
 ## Tear down
 
-In order to remove HIBA from a dev account, follow "Tear down" in the [operations procedures](operations.md#tear-down), which sets each data source to keep its data, deletes the S3 Vectors index, destroys the 2 stacks and then deletes the 2 log groups that come back. Never destroy a stack that holds real data.
+In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks), which sets each data source to keep its data, deletes the S3 Vectors index, destroys the 2 stacks and then deletes the 2 log groups that come back. Never destroy a stack that holds real data.
 
 ## Once the dev account works
 
 - Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-rag/README.md`, and the setting is `rag.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
-- Add the secret header only when the person with AWS admin rights asks for it. The steps, the 403 effect on the quick check and the rotation are under "Rotate the shared secret" in the [operations procedures](operations.md#rotate-the-shared-secret).
-- Connect the employee-readable GitLab projects and Confluence spaces that we choose to import. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
+- Add the secret header only when the person with AWS admin rights asks for it. The steps, the way the quick check returns HTTP 403 once the header is required, and the rotation of the secret are under "Rotate the shared secret" in the [operations procedures](operations.md#rotate-the-shared-secret).
+- The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
 - With real sources the 2 sync step functions, which import the sources on a schedule, exist, and a GitLab project also turns the sample corpus off.
 - The schedules of the sync step functions stay off until `--context syncSchedulesEnabled=true`, which you set only after a manual sync with real tokens completes.
 - To deploy production, follow the [deployer guide](deployer-guide.md).
-- A working deploy does not decide to open access. To see the checks that come before access opens, read the [release checks](release-checks.md).
+- Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).
 
 ## Where it lives
 
@@ -325,3 +325,4 @@ In order to remove HIBA from a dev account, follow "Tear down" in the [operation
 | Index age unknown with no source | D-206 |
 | Sync step functions absent with no source | `infra/ingestion-stack.ts` |
 | Stacks and what each holds | [AWS services used](system/services.md) |
+| The guide test | `tests/deploy-guide.test.ts` |

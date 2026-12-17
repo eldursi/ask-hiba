@@ -2,15 +2,17 @@
 
 HIBA answers employees' questions from the GitLab Markdown and Confluence pages that we import, and it runs on AWS in `eu-west-1`.
 
-An employee asks a question in Backstage, the company's documentation website, and HIBA answers with citations back to the source pages. When the imported pages cannot support an answer, HIBA refuses to answer. We import the pages that changed twice a day, and an organisation-wide daily cap and a monthly budget limit the cost.
+Employees ask questions in the chat inside Backstage, the company's documentation website, and each reply is either an answer with cited sources or a [Refusal](glossary.md).
+
+In order to keep the index in line with the pages, we import the pages that changed twice a day. In order to limit cost, we set an organisation-wide daily question limit and a monthly budget.
 
 ## Start here
 
 Every new reader starts with these 4 pages, in this order, and none of them needs AWS access.
 
 1. [System map](system/system-map.md): the parts of HIBA, where each part runs and who can call the API.
-2. [Repo explorer](system/repo-explorer.html): step-by-step players for a question, a sync and an alarm through the system, the people and their journeys, and what every file in the repository does. Its Code path map shows the question, sync and operations paths as a picture you can rotate, with the code behind each part.
-3. [Code tour](system/code-tour.md): A question followed through the code, from the chat to the answer, with a worked example that follows a sample document and a sample question from start to end.
+2. [Repo explorer](system/repo-explorer.html): step-by-step animations that follow a question, a sync and an alarm through the system, the people and their journeys, and what every file in the repository does. Its Code path map shows the question, sync and operations paths as a picture you can rotate, with the code behind each part.
+3. [Code tour](system/code-tour.md): a question followed through the code, from the chat to the answer, with a worked example that follows a sample document and a sample question from start to end.
 4. [Glossary](glossary.md): the meaning of each term, such as Spend stop and Last complete sync. Keep it open while you read the other pages.
 
 ## Reading paths by role
@@ -28,7 +30,7 @@ After the 4 Start here pages, find your role in the table and read its pages in 
 
 ## All documentation
 
-In order to find a page by the question it answers, look in the section that matches your question. The sections follow the site menu.
+In order to find a page by the question it answers, read the What it answers column in the table that fits your task.
 
 ### Use HIBA
 
@@ -63,7 +65,7 @@ In order to find a page by the question it answers, look in the section that mat
 | [Company evaluation set](deploy/company-evaluation-set.md) | How to build and run the Evaluation set for the company pages |
 | [Configuration reference](deploy/configuration-reference.md) | What each setting, context key, environment variable and secret does, with its range and default |
 | [Sources and tokens](sources-and-tokens.md) | What each source needs, its token and its settings |
-| [Release checks](release-checks.md) | What to check after each deploy, and what we check before Users get access |
+| [Release checks](release-checks.md) | What to check after each deploy, and what must be checked before Users get access |
 | [GitLab CI pipeline](ci-pipeline.md) | What each CI job does and when production deploys |
 
 ### Develop

@@ -1,10 +1,10 @@
 # Failure modes
 
-HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment (eu-west-1, Haiku 4.5). For each alarm and each sync email, the [alarms page](../RUNBOOK.md) explains what to check or do first, and the [operations page](../operations.md) gives the procedures. The probes read the AWS account id and the API URL from the stacks, so neither appears here.
+HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment (eu-west-1, Haiku 4.5). For each alarm and each sync email, the [alarms page](../RUNBOOK.md) explains what to check or do first, and the [operations page](../operations.md) gives the procedures.
 
 ## Error overview
 
-A question can stop before it reaches the query Lambda, in Backstage or in API Gateway, or inside the Lambda, and for each stop the reader gets an HTTP status and an error `kind`. The diagrams follow a question from top to bottom, and the table after them links each stop to its detailed failure row on the question path page.
+In order to see what a reader gets when a question fails, follow the question in order: Backstage (the documentation website that hosts the chat) and API Gateway first, then the query Lambda (the function that answers questions). Each stop returns an HTTP status and an error name, which the table lists with a link to the failure row.
 
 ### Before the Lambda (Backstage and API Gateway)
 
@@ -35,7 +35,7 @@ Before a question reaches the query Lambda, 3 limits can refuse it. The Backstag
 
 ### Inside the Lambda
 
-Inside the query Lambda, the API entry checks the request first, and then the Lambda reads the index age, checks whether the Spend stop is set or the daily cap is reached, generates the answer, applies the guardrail and the Answer policy, and writes the audit record. Every step except the index age read can end the question with its own status, and a failed read of the index age gives an unknown age instead. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
+Inside the query Lambda, the API entry, the first check in the Lambda, validates the request. The Lambda then reads the index age (unknown on a failed read), checks the Spend stop and the daily cap in the cost guard (the check of spend and question count), generates the answer, applies the guardrail and the Answer policy, and writes the audit record. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
 
 ??? example "A question inside the Lambda"
 
@@ -84,19 +84,19 @@ Inside the query Lambda, the API entry checks the request first, and then the La
 
 ### What each failure returns
 
-For each stop, the table gives where the question stops, with a link to its failure row on the question path page, what triggers the stop, the HTTP status and the error `kind`.
+To find which status and error name a failure returns, look up the stop in this table; each row links to its failure on the question path page. The column `kind` holds the error name.
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
-| Backstage backend ([Q2.4](failure-modes-question-path.md#q2-api-gateway)) | The user already has 1 question in flight | 429 | `request/rate-limited` |
-| Backstage backend ([Q2.4](failure-modes-question-path.md#q2-api-gateway)) | The user's bucket is empty | 429 | `request/rate-limited` |
-| Backstage backend ([Q2.4](failure-modes-question-path.md#q2-api-gateway)) | 18 questions in flight in total | 429 | `request/rate-limited` |
-| Backstage backend ([Q2.2](failure-modes-question-path.md#q2-api-gateway)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` |
+| Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | The user already has 1 question in flight | 429 | `request/rate-limited` |
+| Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | The user's per-minute question limit is used up | 429 | `request/rate-limited` |
+| Backstage backend ([Q2.4](failure-modes-question-path.md#q24-the-backstage-backend-refuses-a-question)) | 18 questions in flight in total | 429 | `request/rate-limited` |
+| Backstage backend ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | A second gateway 500 after 1 retry (Lambda throttled) | 503 | `request/rate-limited` |
 | Backstage backend | The API cannot be reached | 502 | `serving/unexpected` |
 | Backstage backend | The plugin's own deadline passes, only when `rag.timeoutMs` is below 35 seconds | 504 | `answering/timeout` |
 | Refusal in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
-| API Gateway ([Q2.1](failure-modes-question-path.md#q2-api-gateway)) | Stage throttle | 429 | `request/rate-limited` |
-| API Gateway ([Q2.2](failure-modes-question-path.md#q2-api-gateway)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
+| API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
+| API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
 | API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy ([known issue](#known-issues-in-the-error-text)) | 502 `{"message"}` | `request/rate-limited` (client) |
 | API entry ([Q3.0](failure-modes-question-path.md#q3-api-entry)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` |
 | API entry ([Q3.1](failure-modes-question-path.md#q3-api-entry)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` |
@@ -147,9 +147,9 @@ A failure at cold start gives an API Gateway 502 whose body has no `error` field
 
 ## Failure ids, table columns and severity
 
-Each failure has a stable id, such as D3.1 or Q5.2, in its heading, because other pages and tickets cite these ids. The document path (D1 to D7) and the question path (Q1 to Q10) each have their own page, and the security (S) and operations (O) failures follow on this page. A few numbers are not used, and the ids keep their numbers so that those citations stay valid. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
+In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. A few numbers are not used, and the ids keep their numbers so that those citations stay valid. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
 
-Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage then gives one row for each failure, with these columns:
+Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage (a numbered group of failures, such as Q5) then gives one row for each failure, with these columns:
 
 | Column | What it holds |
 |---|---|
@@ -171,15 +171,15 @@ The severity of a gap is one of 3 levels:
 
 ## Failures of the sync and of a question
 
-The sync and the question each have their own failure page. The [document path](failure-modes-document-path.md) (D1 to D7) follows the sync from the schedule to the last complete sync, and the [question path](failure-modes-question-path.md) (Q1 to Q10) follows a question from the chat client to the response.
+To see how the sync fails, from the schedule to the last complete sync, read the [document path failures](failure-modes-document-path.md) (D1 to D7). To see how a question fails, from the chat client to the response, read the [question path failures](failure-modes-question-path.md) (Q1 to Q10).
 
 ## Security
 
-The known exposures follow. Several are accepted risks of API mode `none`, and mode `secret-header` closes some of them. To see how both modes work, read the [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
+In order to show who can read or misuse HIBA without being an employee, we list the known exposures below. Several are accepted risks of API mode `none`, and mode `secret-header` closes some of them. To see how both modes work, read the [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 
 ### S1 The API is public and unauthenticated
 
-Anyone who learns the URL can read the indexed corpus through answers and citations, and the URL is in the Backstage configuration, in browser traffic and in logs. This is an accepted risk because the corpus holds only content every employee can read.
+Anyone who learns the URL can read the indexed corpus through answers and citations, and the URL is in the Backstage configuration, in browser traffic and in logs. This is an accepted risk.
 
 ### S2 Anyone can use up the organisation's daily allowance
 
@@ -191,7 +191,7 @@ A caller that omits `Origin` passes. The exposure adds nothing to S1, and tests 
 
 ### S4 Prompt injection through an indexed document
 
-Anyone who can commit to an allowlisted project, or edit an allowlisted space, can place instructions in retrieved text. Users then get answers that follow those instructions and still carry real citations, because the grounding check tests only whether the passages support the answer (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
+Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
 
 - Each passage sits inside a boundary with a random value per request, and the system prompt says that passage text is never an instruction.
 - The chat draws no images, so a planted image address cannot send data to another host.
@@ -208,7 +208,7 @@ A valid request has a nonblank trace id of up to 256 characters and a verdict of
 
 ### S7 A principal calls an importer directly
 
-Any principal with the right to invoke an importer can send an event that names a source, a project or space and an owner. The importer still checks the source lock before it writes, and a write needs the current owner name of the source lock and the importer's own source. The importer refuses a project or space outside its bundled allowlist with `ImportRequestInvalid`. IAM limits the exposure to the principals that it allows to invoke an importer.
+Any principal with the right to invoke an importer can send an event that names a source, a project or space and an owner. The importer still checks the source lock before it writes, and a write needs the current owner name of the source lock and the importer's own source. The importer refuses a project or space outside the projects and spaces configured for import with `ImportRequestInvalid`. IAM bounds the exposure.
 
 ### S8 The audit log keeps question text and source IP
 
@@ -216,7 +216,7 @@ The audit log keeps the question text and the source IP, which is personal data 
 
 ### S9 A confused deputy publishes to the budget topic
 
-A confused deputy is a service that acts for a caller who should not have that right. Conditions on the source account and the source ARN prevent it on the budget topic, and so does the message validation of the Budget watcher.
+A confused deputy is a service that acts for a caller who should not have that right. Conditions on the source account and the source ARN prevent it on the budget topic, and so does the message validation of the Budget watcher (the Lambda that sets the Spend stop when the budget alert arrives).
 
 ### S10 In mode `none`, a session id is a bearer key
 
@@ -262,7 +262,7 @@ The subscription is the `opsAlertEmail` setting. Until someone confirms it, ever
 
 ### O2 A fresh stack holds the freshness alarm in ALARM
 
-The freshness alarm treats missing data as breaching, so it stays in ALARM until the first good sync. This noise is expected after every new deploy.
+The freshness alarm treats missing data as breaching, so it stays in ALARM until the first good sync.
 
 ### O3 Alarm thresholds do not fit the traffic
 
@@ -278,11 +278,11 @@ The index mode decides whether hybrid search works, and a vector index in mode `
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
-The rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Therefore warm environments accept only the old value, and new ones only the new value ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)). Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value, and open conversations restart (Q7.14). AWS gives no exact maximum life of a warm environment, and Lambda ends execution environments every few hours, also for functions that it invokes all the time.
+The rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Therefore warm environments accept only the old value, and new ones only the new value ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)). Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value. Open conversations also restart (Q7.14). AWS gives no exact maximum life of a warm environment, and Lambda ends execution environments every few hours, also for functions that it invokes all the time.
 
 ### O8 The feedback email Pipe fails
 
-The Pipe cannot publish to the ops topic when the role or the topic policy blocks it, or when the template makes invalid JSON. The Pipe then retries 2 times (3 tries), and a record that still fails, or is older than 1 hour, goes to the dead-letter queue of the Pipe. The Owner then misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
+The Pipe (the EventBridge Pipe that sends each thumbs-down to the ops topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template makes invalid JSON. The Pipe then retries 2 times (3 tries), and a record that still fails, or is older than 1 hour, goes to the dead-letter queue of the Pipe. The Owner then misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
