@@ -10,11 +10,15 @@ In the code, an interface is a type in `src/modules/interfaces/` that hides whic
 
 ## How a question passes through the code
 
-A question passes through 10 layers, which we follow below in the order of the code. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
+A question passes through 10 layers, which we follow below in the order of the code. Under each layer, a collapsible box plays the steps of that layer in the question player. To read the exact rule of each check, see the [Answering page](answering.md#the-question-path-end-to-end).
 
 ### 1. Browser
 
 The chat widget in Backstage sends the text of the question, and a follow-up also sends the session id of the last answer in a header. When the reply arrives, the answer view-model, the code that makes every display decision for a reply, turns it into what the screen shows, including the index age. When the call fails, the client returns an error result and does not throw.
+
+??? example "Step through the browser"
+
+    <div class="hiba-player" data-player="question" data-steps="ui,reply"></div>
 
 ### 2. Backstage backend
 
@@ -22,9 +26,17 @@ The backend plugin forwards the body and adds the identity of the caller, a SHA-
 
 When the API gives no answer before the plugin's deadline, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
 
+??? example "Step through the Backstage backend"
+
+    <div class="hiba-player" data-player="question" data-steps="be"></div>
+
 ### 3. API Gateway
 
 In order to control who can call the API, we run it in one of 2 protection modes, `none` and `secret-header`. The API is a public REST API, and in the default mode, `none`, it checks nothing. In this mode anyone with the URL can read the corpus. In `secret-header`, the Backstage backend plugin sends a shared secret in a header, and the API entry Lambda, the function that receives each request from the API, checks it. The stage throttle, the request limit set on the API Gateway stage, limits the request rate and answers 429 above that rate.
+
+??? example "Step through API Gateway"
+
+    <div class="hiba-player" data-player="question" data-steps="apigw"></div>
 
 ### 4. API entry
 
@@ -32,9 +44,17 @@ The API entry Lambda checks the shared secret first when the mode is `secret-hea
 
 The API entry Lambda also writes an audit record for a rejected request. If that write fails, the response stays the same.
 
+??? example "Step through the API entry"
+
+    <div class="hiba-player" data-player="question" data-steps="entry"></div>
+
 ### 5. Serving
 
 Serving, the module that turns a request into a response, runs the answer path under a deadline and then builds 2 views of one outcome: the HTTP response and the audit record. In mode `secret-header` it also checks the signature of the caller's session id, and signs the returned id for the same user. When a step fails, serving turns the error into an HTTP status: 429 for a limit, 504 for a timeout and 502 for a backend failure or an input the backend rejects.
+
+??? example "Step through serving"
+
+    <div class="hiba-player" data-player="question" data-steps="entry,reply"></div>
 
 ### 6. Answer path
 
@@ -42,9 +62,17 @@ Every question takes the same single answer path. The path first runs the freshn
 
 A stale index still answers and warns. If the read of the index age from the DynamoDB system state table fails, the question is still answered, with an unknown index age, and the error text goes into the audit record.
 
+??? example "Step through the answer path"
+
+    <div class="hiba-player" data-player="question" data-steps="fresh,cost,history,embed,search,llm,policy,judge,save"></div>
+
 ### 7. Cost guard
 
 The cost guard checks whether we have stopped spending for the month or reached the daily question cap. It reads the Spend stop item in the DynamoDB system state table with a strongly consistent read, which sees the latest write, and then counts the question in the same table with an update that fails once the daily limit is reached. A question over the daily cap, or any question while the Spend stop is set, gets 429. A question counts also when it ends in a Refusal. The daily question cap is configurable, and the [configuration reference](../deploy/configuration-reference.md) shows where its default is set.
+
+??? example "Step through the cost guard"
+
+    <div class="hiba-player" data-player="question" data-steps="cost"></div>
 
 ### 8. Generation
 
@@ -59,15 +87,27 @@ Generation has one production implementation. When it stops, the result depends 
 - Empty model text is a backend error (502).
 - A conversation-store fault lets the answer continue without a saved turn, and the audit record shows `sessionSaveFailed`.
 
+??? example "Step through generation"
+
+    <div class="hiba-player" data-player="question" data-steps="history,embed,search,llm"></div>
+
 ### 9. Answer policy
 
 The Answer policy resolves the citations, runs the single grounding check, and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
+
+??? example "Step through the Answer policy"
+
+    <div class="hiba-player" data-player="question" data-steps="policy,judge"></div>
 
 ### 10. Audit
 
 The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
 
 An answered question must have its audit record. Therefore, when the write fails, the response is 502 and the answer is withheld.
+
+??? example "Step through the audit"
+
+    <div class="hiba-player" data-player="question" data-steps="audit"></div>
 
 ### The wiring
 
@@ -109,36 +149,52 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 1. When the page sits in a configured GitLab project, the scope run reads it. The scope run is the shared import loop that lists one project or space, reads the changed documents and writes them in batches.
 
-   First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
+    First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
 
-   - no stored copy exists;
-   - the SHA differs from the stored one;
-   - the key is marked for a fresh write.
+    - no stored copy exists;
+    - the SHA differs from the stored one;
+    - the key is marked for a fresh write.
 
-   The importer checks the metadata file the same way, separately. A metadata file is the JSON file that the Knowledge Base reads to attach attributes, such as the title and the page URL, to every chunk of the document. Then the importer writes the body and, next to it, the metadata file to the Corpus bucket.
+    The importer checks the metadata file the same way, separately. A metadata file is the JSON file that the Knowledge Base reads to attach attributes, such as the title and the page URL, to every chunk of the document. Then the importer writes the body and, next to it, the metadata file to the Corpus bucket.
 
-   In a dev deploy with no configured project, the scope run does not touch this page. Instead, the AWS CDK deployment, the infrastructure code that builds the stacks, copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
+    In a dev deploy with no configured project, the scope run does not touch this page. Instead, the AWS CDK deployment, the infrastructure code that builds the stacks, copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
+
+    ??? example "Step through the import of the page"
+
+        <div class="hiba-player" data-player="sync" data-steps="child,read,list,write"></div>
 
 2. The importer also writes the identifiers of the page into the metadata file. An identifier is an exact string that names a thing, such as a route or a feature flag. The importer turns each declared `kind:value` pair into `kind#value`, keeps only the 4 known kinds and at most 10 identifiers, and writes them as one string list. For this page, the metadata file holds:
 
-   ```json
-   "identifiers": {
-     "value": {
-       "stringListValue": ["service-repo#payments/checkout-api", "route#/api/payments", "feature-flag#new_checkout_v2"],
-       "type": "STRING_LIST"
-     }
-   }
-   ```
+    ```json
+    "identifiers": {
+      "value": {
+        "stringListValue": ["service-repo#payments/checkout-api", "route#/api/payments", "feature-flag#new_checkout_v2"],
+        "type": "STRING_LIST"
+      }
+    }
+    ```
 
-   The identifiers are metadata for evaluation drafting, and the answer path does not read them. Hybrid search finds `/api/payments` in the page text. A test uses this exact page.
+    The identifiers are metadata for evaluation drafting, and the answer path does not read them. Hybrid search finds `/api/payments` in the page text. A test uses this exact page.
 
 3. When the import of a source ends, the IndexSource step function, the AWS Step Functions workflow that updates the index, starts one ingestion job for the source and polls it until it ends. An ingestion job is the step where the Bedrock Knowledge Base, the managed service that builds the vector index from the Corpus bucket, reads the bucket and updates the index, and steps 4 and 5 happen inside it.
+
+    ??? example "Step through the start of the ingestion job"
+
+        <div class="hiba-player" data-player="sync" data-steps="send,consume,takeover,job"></div>
 
 4. The Bedrock Knowledge Base cuts the body into chunks, which are the pieces of one document that the index stores. It uses semantic chunking: it splits between sentences where the meaning changes most, with a maximum chunk size, a buffer of sentences on each side to find the breakpoints, and a breakpoint percentile. The repository has no chunking code, and the [chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) gives the settings.
 
 5. The Knowledge Base then turns each chunk into an embedding, a list of numbers that stands for the meaning of the text, with the configured embedding model, and stores the chunk text, the embedding and the metadata in the S3 Vectors index. The embedding model has no default in code: dev reads it from `cdk.json`, and production from `deployment/production.json`.
 
+    ??? example "Step through the chunks reaching the index"
+
+        <div class="hiba-player" data-player="sync" data-steps="job,vectors"></div>
+
 6. When the job ends, the finalisation Lambda of IndexSource checks the result. Only a job that ends `COMPLETE` with 0 failed documents, after a complete import, makes it record a last complete sync for the source in the DynamoDB system state table, with the time the import captured the source. Every response reports the oldest of these times across the configured sources as the index age, and an unknown age when a record is missing or invalid.
+
+??? example "Step through the last complete sync"
+
+    <div class="hiba-player" data-player="sync" data-steps="commit"></div>
 
 ### How the question about the page is answered
 
@@ -147,6 +203,10 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.
 3. A reply such as "the docs do not say" passes grounding but fails the Non-answer check, and becomes a Refusal that shows the model's own reply.
+
+??? example "Step through the search, the draft and the Answer policy"
+
+    <div class="hiba-player" data-player="question" data-steps="search,llm,policy,judge"></div>
 
 ### The response for an answer and for a Refusal
 
