@@ -72,11 +72,18 @@ describe('shared importer code: one deployment per source', () => {
         expect(policy).not.toContain(`lock#${e.source === 'gitlab' ? 'confluence' : 'gitlab'}`);
       });
 
-      it('can list the bucket (a missing key answers 404, not 403) and read, write and delete objects only on its prefixes', () => {
+      // The importer calls GetObject and HeadObject (s3:GetObject), PutObject and DeleteObject, each conditional.
+      // ListBucket has no prefix condition: S3 answers a GET or HEAD of a missing key with 404 only to a caller
+      // that may list the bucket, and a HEAD request carries no prefix.
+      it('lists the bucket and only gets, puts and deletes objects on its prefixes: no other S3 action', () => {
         const doc = policyOf(e.fn)!.Properties.PolicyDocument as { Statement: { Action: string | string[]; Resource: unknown; Condition?: unknown }[] };
-        const actions = doc.Statement.flatMap((st) => [st.Action].flat());
-        expect(actions.some((a) => a === 's3:List*' || a === 's3:ListBucket')).toBe(true);
-        for (const needed of ['s3:GetObject*', 's3:PutObject', 's3:DeleteObject*']) expect(actions, needed).toContain(needed);
+        const s3 = doc.Statement.filter((st) => [st.Action].flat().some((a) => a.startsWith('s3:')));
+        expect(s3.map((st) => ({ actions: [st.Action].flat().sort(), resource: JSON.stringify(st.Resource), condition: st.Condition }))).toEqual([
+          { actions: ['s3:ListBucket'], resource: expect.not.stringContaining('/*'), condition: undefined },
+          { actions: ['s3:DeleteObject', 's3:GetObject', 's3:PutObject'], resource: expect.any(String), condition: undefined },
+        ]);
+        expect(s3[1]!.Resource as unknown[]).toHaveLength(e.prefixes.length);
+        for (const prefix of e.prefixes) expect(JSON.stringify(s3[1]!.Resource)).toContain(prefix);
       });
 
       it('keeps its own errors alarm', () => {
@@ -96,6 +103,18 @@ describe('shared importer code: one deployment per source', () => {
       && JSON.stringify(r.Properties).includes('AES256') && (r.Properties.VersioningConfiguration as { Status?: string } | undefined)?.Status === 'Enabled');
     expect(buckets).toHaveLength(1);
     expect(JSON.stringify(buckets[0]!.Properties.BucketEncryption)).not.toContain('aws:kms');
+  });
+
+  // With the dev source mock, the importers read the mock's secrets, so the stack creates no real token secret.
+  // Without the mock, both real secrets exist, also for a source with no configured projects or spaces.
+  it('creates the 2 real token secrets without the source mock, and none with it', () => {
+    const realSecrets = (r: Record<string, Resource>) => Object.entries(r)
+      .filter(([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && /^(GitlabToken|ConfluenceToken)/.test(id)).map(([id]) => id.replace(/[0-9A-F]{8}$/, ''));
+    expect(realSecrets(resources).sort()).toEqual(['ConfluenceToken', 'GitlabToken']);
+    expect(realSecrets((synthIngestion({}).toJSON() as { Resources: Record<string, Resource> }).Resources).sort()).toEqual(['ConfluenceToken', 'GitlabToken']);
+    const mocked = (synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG', sourceMock: 'true' }).toJSON() as { Resources: Record<string, Resource> }).Resources;
+    expect(realSecrets(mocked)).toEqual([]);
+    expect(Object.entries(mocked).filter(([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && id.startsWith('SourceMock'))).toHaveLength(2);
   });
 
   it('no importer writes a DynamoDB item: no exact index exists (D-268)', () => {

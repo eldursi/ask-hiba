@@ -1,5 +1,6 @@
 {
   "app": "pnpm exec tsx infra/app.ts",
+  "versionReporting": false,
   "watch": {
     "exclude": ["node_modules", "dist", "cdk.out", "src", "tests", "docs"]
   },

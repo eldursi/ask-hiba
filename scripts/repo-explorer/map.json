@@ -1661,6 +1661,16 @@
     ]
   },
   {
+    "path": "infra/constructs/query-api-construct.test.ts",
+    "type": "file",
+    "summary": "Checks the query API's Lambda permissions and the query role's Bedrock actions.",
+    "details": "API Gateway may invoke the query Lambda from the deployed stage only: the 2 methods have 1 permission each and none for the console's test button. The query role has no bedrock:GetInferenceProfile, which no runtime code calls. It runs with pnpm run check and in CI.",
+    "key": [
+      "grants API Gateway invoke from the deployed stage only, with no test-invoke-stage permission",
+      "grants the query role no bedrock:GetInferenceProfile"
+    ]
+  },
+  {
     "path": "infra/constructs/query-api-construct.ts",
     "type": "file",
     "summary": "The /query edge: API Gateway REST API, the query Lambda and its permissions.",

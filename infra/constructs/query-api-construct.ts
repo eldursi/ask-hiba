@@ -156,11 +156,9 @@ export class QueryApiConstruct extends Construct {
     // Bedrock grants: ApplyGuardrail (grounding, and the in-call
     // guardrail on Converse), and model invocation (Converse, the query embedding, the non-answer check). The eu.
     // inference profile routes across EU Regions, so the foundation-model grant names the 6 EU Regions
-    // (EU_INFERENCE_REGIONS). `bedrock:GetInferenceProfile` stays granted; Converse was measured on dev with it in place.
-    // AWS docs list only bedrock:InvokeModel* for inference on a profile; GetInferenceProfile is a management
-    // action (AWS docs: Prerequisites for inference profiles,
-    // https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html).
-    // [VERIFY: needs 1 dev Converse call without it] before removing it.
+    // (EU_INFERENCE_REGIONS). Inference on a profile needs only bedrock:InvokeModel (AWS docs: Prerequisites for
+    // inference profiles, https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html);
+    // no runtime code calls GetInferenceProfile. The deploy-time model check uses the deployer's credentials.
     // 1 statement for guardrails and models: splitting it would change the deployed role policy.
     queryFn.addToRolePolicy(
       new PolicyStatement({
@@ -168,7 +166,6 @@ export class QueryApiConstruct extends Construct {
         actions: [
           'bedrock:ApplyGuardrail',
           'bedrock:InvokeModel',
-          'bedrock:GetInferenceProfile',
         ],
         resources: [
           ...guardrails.applyResources,
@@ -262,7 +259,8 @@ export class QueryApiConstruct extends Construct {
         },
       },
     });
-    queryResource.addMethod('POST', new LambdaIntegration(queryFn), {
+    // allowTestInvoke false: no Lambda permission for the API Gateway console's test button, on both methods.
+    queryResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {
       authorizationType: AuthorizationType.NONE, // public by owner decision
       requestModels: { 'application/json': queryRequestModel },
       // Documentation only (Lambda proxy integration): AgentCore needs `responses` in the stage export.
@@ -273,7 +271,7 @@ export class QueryApiConstruct extends Construct {
     const feedbackResource = cors
       ? api.root.addResource('feedback', { defaultCorsPreflightOptions: cors })
       : api.root.addResource('feedback');
-    feedbackResource.addMethod('POST', new LambdaIntegration(queryFn), {
+    feedbackResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {
       authorizationType: AuthorizationType.NONE,
       methodResponses: [{ statusCode: '200', responseModels: { 'application/json': Model.EMPTY_MODEL } }], // see /query
     });

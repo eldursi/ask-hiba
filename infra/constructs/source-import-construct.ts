@@ -4,6 +4,7 @@
 // `{source, projectOrSpace, owner}` per Map item; it has no schedule of its own and starts no KB job.
 // The allowlist ships as a bundled file (D-121); `loadAllowlist` (ingestion/aws/allowlist.ts) refuses a missing or
 // empty list at cold start, so an importer with no configured project or space refuses the request.
+import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ISecret } from 'aws-cdk-lib/aws-secretsmanager';
@@ -92,8 +93,14 @@ export class SourceImportConstruct extends Construct {
       source: props.source, allowlist: props.allowlist, corpusBucket: props.corpusBucket, controlTable: props.controlTable,
     }).fn;
 
-    // ListBucket stays bucket-wide: the grant helper adds no s3:prefix condition.
-    for (const pattern of spec.objectKeyPatterns) props.corpusBucket.grantReadWrite(fn, pattern);
+    // Only the S3 actions the importer calls: GetObject and HeadObject (s3:GetObject), PutObject and DeleteObject.
+    // ListBucket has no s3:prefix condition: with it, S3 answers a GET or HEAD of a missing key with 404, not 403,
+    // and a HEAD request carries no prefix to match.
+    fn.addToRolePolicy(new PolicyStatement({ actions: ['s3:ListBucket'], resources: [props.corpusBucket.bucketArn] }));
+    fn.addToRolePolicy(new PolicyStatement({
+      actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+      resources: spec.objectKeyPatterns.map((pattern) => props.corpusBucket.arnForObjects(pattern)),
+    }));
     props.secret.grantRead(fn);
     grantSourceLock(fn, props.controlTable, props.source);
     addImporterLogAlarms(this, fn, props.opsTopic, props.source);

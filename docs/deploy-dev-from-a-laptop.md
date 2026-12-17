@@ -53,7 +53,7 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
    Pick 1 of the 3 variants. Each sets `groundingThreshold=0.6`, the production value; without it, the stack uses the default 0.7.
 
    Mock sources. The mock replaces GitLab and Confluence with 2 small fake sources. It needs no token and no
-   `confluenceBaseUrl`. The allowlist must name the mock project and space. The mock cannot combine with
+   `confluenceBaseUrl`, and the stack creates no real token secret. The allowlist must name the mock project and space. The mock cannot combine with
    `syncSchedulesEnabled=true`, so you start each sync by hand.
 
    ```bash
@@ -91,7 +91,7 @@ A deploy without the source settings, for example, deletes the 2 sync machines (
      existing one. Without the setting, the pre-deploy checks fail with
      `the account already holds an AWS-services Cost Anomaly monitor`.
    - A source setting creates the 2 sync machines. With no source, the stack has no sync machines, by design.
-   - With a GitLab project set, the deploy does not upload the sample corpus. The token secrets exist either way.
+   - With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates both token secrets, also for a source with nothing configured. With the mock, it creates only the mock's 2 secrets.
 
    **Worked when:** `print -l -- $CTX` shows `anomalyMonitorArn=arn:aws:ce::...`, not `None`. A real-sources array has no `sourceMock` line.
 

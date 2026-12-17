@@ -374,7 +374,7 @@
       "payload": "invoke Lambda",
       "detail": "Amazon API Gateway Lambda proxy integration, declared in the infrastructure.",
       "citations": [
-        {"path": "infra/constructs/query-api-construct.ts", "anchor": "queryResource.addMethod('POST', new LambdaIntegration(queryFn), {", "role": "call / write"}
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "queryResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {", "role": "call / write"}
       ]
     },
     {
@@ -638,7 +638,7 @@
       "payload": "invoke Lambda",
       "detail": "The feedback resource invokes the same Query Lambda. Recording feedback is separate from generating answers.",
       "citations": [
-        {"path": "infra/constructs/query-api-construct.ts", "anchor": "feedbackResource.addMethod('POST', new LambdaIntegration(queryFn), {", "role": "call / write"}
+        {"path": "infra/constructs/query-api-construct.ts", "anchor": "feedbackResource.addMethod('POST', new LambdaIntegration(queryFn, { allowTestInvoke: false }), {", "role": "call / write"}
       ]
     },
     {

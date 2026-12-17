@@ -49,6 +49,12 @@ describe('pnpm replaces npm', () => {
     expect(app).toBe('pnpm exec tsx infra/app.ts');
   });
 
+  // The CDK CLI reads cdk.json for every synth, diff and deploy (dev script and CI). With version reporting off,
+  // no stack gets the AWS::CDK::Metadata resource (CDKMetadata), which only reports library versions to AWS.
+  it('cdk.json turns version reporting off, so no stack has a CDKMetadata resource', () => {
+    expect((JSON.parse(read('cdk.json')) as { versionReporting?: boolean }).versionReporting).toBe(false);
+  });
+
   it('CI installs with a frozen lock file and never calls npm', () => {
     const ci = read('.gitlab-ci.yml');
     expect(ci).toContain('pnpm install --frozen-lockfile');

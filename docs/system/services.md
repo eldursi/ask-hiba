@@ -254,7 +254,7 @@ The acceptance Lambda has 1 extra IAM policy. It allows `states:DescribeExecutio
 
 ### 15. AWS Secrets Manager
 
-Secrets Manager holds the source tokens and, in one access mode, the shared API secret. CDK creates `GitlabToken` and `ConfluenceToken` in `RagIngestionStack` with random placeholder values, and an operator fills them with `put-secret-value` after the deploy. Rotation is manual.
+Secrets Manager holds the source tokens and, in one access mode, the shared API secret. CDK creates `GitlabToken` and `ConfluenceToken` in `RagIngestionStack` with random placeholder values, also for a source with nothing configured, and an operator fills them with `put-secret-value` after the deploy. A dev deploy with the source mock creates neither; the importers read the mock's own 2 secrets. Rotation is manual.
 
 `ProxySecret` exists in `RagRetrievalStack` only in `apiProtection` mode `secret-header`, and CDK generates its value. The query Lambda reads it once per cold start through the Parameters and Secrets Lambda Extension. After a rotation, warm Lambdas keep the old value until they recycle.
 
@@ -302,7 +302,8 @@ The stacks use roles and inline policies throughout. The code documents the nota
 
 - The Knowledge Base service role trust has a condition on the source account and a condition on the Knowledge Base ARN pattern, a guard against the confused deputy problem.
 - `iam:PassRole` has a condition that the role is passed only to `bedrock.amazonaws.com`.
-- S3 grants are per prefix. Each importer gets only its own state files.
+- S3 grants are per prefix. Each importer gets only its own state files, and only the actions it calls: `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on its prefixes, and `s3:ListBucket` on the bucket, so a missing key answers 404.
+- The API Gateway methods have no Lambda permission for the console's test button; API Gateway invokes the query Lambda from the deployed stage only.
 - The query role may read the source records and the Spend stop, and may update only the question counters.
 - The Budget watcher may put only the Spend stop item.
 - The Pipe role has no grant on the system state table, so it cannot touch the Spend stop or the question counter.

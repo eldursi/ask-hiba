@@ -596,8 +596,8 @@ The DynamoDB TTL deletes the item later. The conversation store reads and writes
 
 `MODEL_ARN` is the ARN of the stack's tagged application inference profile, and the stack copies it from the
 `eu.` profile in context `modelArn`. Because of that copy, model spend carries `project=rag-system`. If `MODEL_ARN` is missing, the Lambda
-fails at cold start. The profile routes across EU Regions, so the role has a foundation-model grant in each of the 6 Regions of `EU_INFERENCE_REGIONS`, with a wildcard on model names. The role also keeps
-`bedrock:GetInferenceProfile`. Whether Converse needs it is not known `[VERIFY]`: a dev deploy without the grant would show it. The AWS prerequisites page for inference profiles is in the References at the end of this page.
+fails at cold start. The profile routes across EU Regions, so the role has a foundation-model grant in each of the 6 Regions of `EU_INFERENCE_REGIONS`, with a wildcard on model names. The role has no
+`bedrock:GetInferenceProfile`: inference on a profile needs only `bedrock:InvokeModel` (the AWS prerequisites page for inference profiles is in the References at the end of this page), and only the deploy-time model Region check reads the profile, with the deployer's own credentials.
 The Non-answer check model defaults to the main model. `assertEuModelArn` rejects an inference-profile ARN whose geographic prefix is not `eu`, and it lets other ARN forms pass. The main and Non-answer check models come from context, and the one model ID in code is the default embedding model in the Knowledge Base construct.
 
 #### The input-output guardrail

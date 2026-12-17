@@ -125,14 +125,6 @@ export class IngestionStack extends Stack {
       });
     }
 
-    // GitLab token for the importer: populated by hand by the owner, manual rotation.
-    const gitlabToken = new Secret(this, 'GitlabToken', {
-      description: 'GitLab personal access token (read_api) for the importer Lambda (IngestionStack)',
-      // Populated by hand from a source owner, so losing it costs a conversation with GitLab admins,
-      // not a re-sync. It follows the same removalPolicy as every other stateful resource here.
-      removalPolicy,
-    });
-
     // When any source is configured, the 2 sync machines are the only callers of the importers.
     const allowedSpaces = parseCsv(this.node.tryGetContext('confluenceSpaces'));
     const workflowActive = allowedProjects.length > 0 || allowedSpaces.length > 0;
@@ -151,6 +143,19 @@ export class IngestionStack extends Stack {
       : undefined;
     if (mock && removalPolicy !== RemovalPolicy.DESTROY) throw new Error('context sourceMock=true is for dev only');
 
+    // The real source credentials, populated by hand by the owner, manual rotation. Without the mock both exist, also
+    // for a source with nothing configured; with the mock the importers read the mock's secrets instead.
+    const gitlabToken = mock?.gitlabSecret ?? new Secret(this, 'GitlabToken', {
+      description: 'GitLab personal access token (read_api) for the importer Lambda (IngestionStack)',
+      // Populated by hand from a source owner, so losing it costs a conversation with GitLab admins,
+      // not a re-sync. It follows the same removalPolicy as every other stateful resource here.
+      removalPolicy,
+    });
+    const confluenceSecret = mock?.confluenceSecret ?? new Secret(this, 'ConfluenceToken', {
+      description: 'Confluence Cloud credentials JSON {"email","token"} for the importer Lambda (IngestionStack)',
+      removalPolicy,
+    });
+
     // Shared by both importers: 1 lock item per source in the freshness table.
     const importerBase = {
       corpusBucket,
@@ -164,28 +169,24 @@ export class IngestionStack extends Stack {
     };
     const gitlabImport = new SourceImportConstruct(this, 'GitLabImport', {
       ...importerBase,
-      secret: mock?.gitlabSecret ?? gitlabToken,
+      secret: gitlabToken,
       source: 'gitlab',
       settings: settings.gitlab,
       environment: {
         [INGESTION_ENV.GITLAB_BASE_URL]: mock?.gitlabBaseUrl ?? this.node.tryGetContext('gitlabBaseUrl') ?? 'https://gitlab.com',
-        [INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN]: (mock?.gitlabSecret ?? gitlabToken).secretArn,
+        [INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN]: gitlabToken.secretArn,
       },
       allowlist: allowedProjects,
     });
 
-    const confluenceSecret = new Secret(this, 'ConfluenceToken', {
-      description: 'Confluence Cloud credentials JSON {"email","token"} for the importer Lambda (IngestionStack)',
-      removalPolicy,
-    });
     const confluenceImport = new SourceImportConstruct(this, 'ConfluenceImport', {
       ...importerBase,
-      secret: mock?.confluenceSecret ?? confluenceSecret, // JSON {"email": "...", "token": "..."}: Confluence Cloud basic auth
+      secret: confluenceSecret, // JSON {"email": "...", "token": "..."}: Confluence Cloud basic auth
       source: 'confluence',
       settings: settings.confluence,
       environment: {
         [INGESTION_ENV.CONFLUENCE_BASE_URL]: mock?.confluenceBaseUrl ?? this.node.tryGetContext('confluenceBaseUrl') ?? 'https://example.atlassian.net',
-        [INGESTION_ENV.CONFLUENCE_SECRET_ARN]: (mock?.confluenceSecret ?? confluenceSecret).secretArn,
+        [INGESTION_ENV.CONFLUENCE_SECRET_ARN]: confluenceSecret.secretArn,
       },
       allowlist: allowedSpaces,
     });
