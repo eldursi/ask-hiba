@@ -6,10 +6,10 @@ The title states the decision, for example "Ingestion runs on Node.js", not "Ing
 Delete these comments before you publish. Writing rules: `docs/writing-style.md`, section ADRs.
 -->
 
-- **Status:** <proposed | accepted>
-- **Date:** <YYYY-MM-DD>
-- **Decision:** <1 sentence, present tense: the rule in force. No reasoning, no references.>
-- **Decided by:** <the owner, or the person who decided>
+- **Status:** `<proposed | accepted>`
+- **Date:** `<YYYY-MM-DD>`
+- **Decision:** `<1 sentence, present tense: the rule in force. No reasoning, no references.>`
+- **Decided by:** `<the owner, or the person who decided>`
 
 ## Context
 
@@ -22,11 +22,11 @@ Explain each point here. Do not send the reader to another page for the argument
 Define each term the first time it appears.
 -->
 
-<Today the system ... >
+`<Today the system ... >`
 
-<This breaks when ... For example, ... >
+`<This breaks when ... For example, ... >`
 
-<The cost is ... >
+`<The cost is ... >`
 
 ## Decision
 
@@ -36,11 +36,11 @@ Then state where the decision does not apply.
 Name the options that were not chosen, in 1 or 2 sentences each. Do not write full option sections.
 -->
 
-<The rule, in full.>
+`<The rule, in full.>`
 
-<This decision does not apply to ... >
+`<This decision does not apply to ... >`
 
-We considered <option>. We did not choose it because <reason>.
+We considered `<option>`. We did not choose it because `<reason>`.
 
 ## Consequences
 
@@ -49,9 +49,9 @@ List every consequence, including the negative ones and the knock-on consequence
 Say what evidence would make us revisit the decision.
 -->
 
-- <What changes, and what it costs.>
-- <What gets harder.>
-- <We revisit this decision if ... >
+- `<What changes, and what it costs.>`
+- `<What gets harder.>`
+- `<We revisit this decision if ... >`
 
 ## Where it lives
 
@@ -61,7 +61,7 @@ Optional. A table of the names behind the decision: settings, files, tests and t
 
 | What | Where |
 | --- | --- |
-| <the thing> | <its name, path or entry> |
+| `<the thing>` | `<its name, path or entry>` |
 
 ## Related pages
 
@@ -70,4 +70,4 @@ The ADR index first, then the 1 to 3 pages that implement the decision, each wit
 -->
 
 - [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- <a link to the page>: <why a reader goes there next>.
+- `<a link to the page>`: `<why a reader goes there next>`.

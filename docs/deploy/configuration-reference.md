@@ -187,7 +187,7 @@ To count and size a list before a deploy, with no AWS call:
 ```bash
 jq '.context.gitlabProjects | length' deployment/production.json
 jq -r '.context.gitlabProjects | join(",")' deployment/production.json | wc -c
-jq '.context.gitlabProjects | 4096 + 2 * (tojson | utf8bytelength) + 120 * length' deployment/production.json
+jq '.context.gitlabProjects | 4096 + (tojson | utf8bytelength) + 120 * length' deployment/production.json
 ```
 
 The third command prints the estimate, which must be 200,000 or less. Use `.context.confluenceSpaces` for Confluence.
