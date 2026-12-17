@@ -105,7 +105,7 @@ The table lists each kind of change, the pages it touches and the check that fai
 
 ### 1 home for each fact
 
-Each fact has 1 home page, and other pages link to that page instead of repeating the fact. Wrong facts come from copies: when a value is written on several pages, a change updates some of them and misses the rest. Therefore other pages describe a limit in plain words, such as "the daily cap", and link to the home page.
+Each fact has 1 home page, and other pages link to that page instead of repeating the fact. Wrong facts come from copies: when a value is written on several pages, a change updates some of them and misses the rest. Therefore other pages describe a limit in plain words, such as "the daily cap", and link to the home page. Do not write on any page that it is the only description of a fact.
 
 The first table gives the home page of each fact that has a number. When you change one of these values in the code, update its home page.
 

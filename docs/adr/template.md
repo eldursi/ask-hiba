@@ -1,7 +1,7 @@
-# ADR-NNNN - The decision, stated as a rule
+# ADR-NNNN: The decision, stated as a rule
 
 <!--
-Copy this file to `docs/adr/NNNN-short-slug.md`. Replace every line in angle brackets.
+Copy this file to `docs/adr/NNNN-title-in-lower-case-with-hyphens.md`, using the title on the first line. Replace every line in angle brackets.
 The title states the decision, for example "Ingestion runs on Node.js", not "Ingestion runtime".
 Delete these comments before you publish. Writing rules: `docs/writing-style.md`, section ADRs.
 -->
@@ -9,7 +9,7 @@ Delete these comments before you publish. Writing rules: `docs/writing-style.md`
 - **Status:** `<proposed | accepted>`
 - **Date:** `<YYYY-MM-DD>`
 - **Decision:** `<1 sentence, present tense: the rule in force. No reasoning, no references.>`
-- **Decided by:** `<the owner, or the person who decided>`
+- **Decided by:** Hiba Eldursi
 
 ## Context
 
@@ -56,18 +56,9 @@ Say what evidence would make us revisit the decision.
 ## Where it lives
 
 <!--
-Optional. A table of the names behind the decision: settings, files, tests and the decision-log entries that hold its detail.
+Optional, and the last section of the ADR. A table of the names behind the decision: settings, files, tests and the decision log entries that hold its detail.
 -->
 
 | What | Where |
 | --- | --- |
 | `<the thing>` | `<its name, path or entry>` |
-
-## Related pages
-
-<!--
-The ADR index first, then the 1 to 3 pages that implement the decision, each with 1 line that says why.
--->
-
-- [ADR index](index.md): every ADR by theme, and the entry point to the decisions.
-- `<a link to the page>`: `<why a reader goes there next>`.
