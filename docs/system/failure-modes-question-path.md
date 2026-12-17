@@ -324,7 +324,7 @@ These failures happen in the checks that release or refuse an answer.
 
 ### Q8.1 The grounding guardrail has no grounding filter
 
-The grounding guardrail is the Bedrock guardrail whose contextual grounding filter scores the answer against its sources. It returns no grounding filter, because the id or version is wrong or the filter is off. The grounding check then returns an error, so the request is refused. Every answer that gets past the intervention check gets 502 `grounding/backend-unavailable`, because a response with an intervention is refused as not grounded before the filter check.
+The grounding guardrail is the Bedrock guardrail whose contextual grounding filter scores the answer against its sources. It returns no grounding filter, because the id or version is wrong or the filter is off. The guardrail grounding check then returns an error, so the request is refused. Every answer that gets past the intervention check gets 502 `grounding/backend-unavailable`, because a response with an intervention is refused as not grounded before the filter check.
 
 ### Q8.2 The grounding call throttles or fails
 
@@ -332,11 +332,11 @@ When the grounding call fails, users get 502 `grounding/backend-unavailable` aft
 
 ### Q8.3 An answer over 5,000 characters
 
-Only the first 5,000 characters reach the grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. A long answer is refused instead of answering with an unchecked tail.
+Only the first 5,000 characters reach the guardrail grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. A long answer is refused instead of answering with an unchecked tail.
 
 ### Q8.4 A question over 1,000 characters
 
-The grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The refusal carries the step `grounding:input-truncated`.
+The guardrail grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The refusal carries the step `grounding:input-truncated`.
 
 ### Q8.5 The Non-answer check fails
 

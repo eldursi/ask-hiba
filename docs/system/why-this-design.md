@@ -11,7 +11,7 @@ The prices on this page come from the AWS Price List API for eu-west-1 and from 
 The AWS decision guide says to try Amazon Q Business first, then Bedrock Knowledge Bases, then a custom build. Our choice is a Knowledge Base with custom code around it, between the second and the third option, and each option must meet the requirements of our situation:
 
 - About 25 people use HIBA each day, and a daily cap limits the questions of all of them together.
-- Storage, vectors and embeddings stay in eu-west-1. Generation and the grounding check use `eu.` cross-Region profiles, which stay in EU Regions, and the deploy refuses a model whose destination Regions leave the EU.
+- Storage, vectors and embeddings stay in eu-west-1. Generation and the guardrail grounding check use `eu.` cross-Region profiles, which stay in EU Regions, and the deploy refuses a model whose destination Regions leave the EU.
 - We want to own the index, so the index must be in our own S3 vector bucket.
 - Every answer must cite its sources or refuse, show the index age, count against a hard daily cap and leave an audit record.
 - No framework is excluded by name, and we add a library or framework only when it removes more code than it adds.
@@ -61,16 +61,16 @@ To see the decision and its accepted risks, read [ADR-0016](../adr/0016-the-syst
 
 ## Why not native AWS agents or a framework
 
-Most of the answer path is already native AWS. S3 Vectors runs the search, Bedrock does the generation, the masking of personal data and the grounding check, AWS Budgets reports the spend and API Gateway throttles requests. Our own code holds the parts no AWS service offers. These are the hybrid retriever that calls the S3 Vectors search and the Budget watcher Lambda, which sets the Spend stop. They also include the index age on every answer, the daily question cap, the audit record and the importers. Therefore the question is whether a native agent service or a framework would replace those parts, and for each option below the answer is no. To see what would change that, read the next section.
+Most of the answer path is already native AWS. S3 Vectors runs the search, Bedrock does the generation, the masking of personal data and the guardrail grounding check, AWS Budgets reports the spend and API Gateway throttles requests. Our own code holds the parts no AWS service offers. These are the hybrid retriever that calls the S3 Vectors search and the Budget watcher Lambda, which sets the Spend stop. They also include the index age on every answer, the daily question cap, the audit record and the importers. Therefore the question is whether a native agent service or a framework would replace those parts, and for each option below the answer is no. To see what would change that, read the next section.
 
 AgentCore is the AWS family of services for running agents.
 
-- An AgentCore Harness or Runtime runs an agent loop, in which the model decides step by step what to do next. The model decides when to search, so the number of model calls per question varies, and our estimate from the price model puts a question at 1.6 to 3.5 times the current cost. This is a calculation, not a measurement `[VERIFY]`. The cap, the grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
-- AgentCore Memory would add a second store of user questions and answers, while the conversation table in DynamoDB already keeps the last turns. We do not use it.
-- AgentCore Gateway needs a per-user token for per-user limits, and Backstage does not send one. Its limits fail open and are weak below about 1 request a second, and it cannot run the grounding check, which needs the source, the question and the answer together. We do not use it in the answer path. It can only expose our own MCP server (MCP, the Model Context Protocol, is the standard for giving AI tools access to data), which is a separate decision.
+- An AgentCore Harness or Runtime runs an agent loop, in which the model decides step by step what to do next. The model decides when to search, so the number of model calls per question varies, and our estimate from the price model puts a question at 1.6 to 3.5 times the current cost. This is a calculation, not a measurement `[VERIFY]`. The cap, the guardrail grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
+- AgentCore Memory would add a second store of user questions and answers, while the conversation table in DynamoDB already keeps the last questions and answers. We do not use it.
+- AgentCore Gateway needs a per-user token for per-user limits, and Backstage does not send one. Its limits fail open and are weak below about 1 request a second, and it cannot run the guardrail grounding check, which needs the source, the question and the answer together. We do not use it in the answer path. It can only expose our own MCP server (MCP, the Model Context Protocol, is the standard for giving AI tools access to data), which is a separate decision.
 - AgentCore Evaluations grades answers outside the answer path, so nothing speaks against it. We use it for evaluation.
 - Bedrock Agents (classic) is in maintenance mode and closed to new customers. We do not use it.
-- Strands, LangChain, LangGraph and LlamaIndex would sit around our single model call and still leave the cap, the grounding check and the audit to us. They therefore add more code than they remove, and we do not use them.
+- Strands, LangChain, LangGraph and LlamaIndex would sit around our single model call and still leave the cap, the guardrail grounding check and the audit to us. They therefore add more code than they remove, and we do not use them.
 - Amazon Quick, Atlassian Rovo, GitLab Duo and Glean are separate products, each with its own UI, and not our Backstage chat. We found no documentation of EU-only model processing for both GitLab and Confluence in any of them. This is unverified `[VERIFY]`. We do not use them.
 
 ## What would change the decision

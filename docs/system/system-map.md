@@ -19,7 +19,7 @@ In order to answer from the configured pages, we import them, index them, answer
 
 ## Ingestion and answering
 
-To be able to answer from the configured pages, we first ingest them: ingestion copies the changed documents into the Corpus bucket and keeps the index up to date. Answering then searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the grounding check. Ingestion and answering fail and deploy separately.
+To be able to answer from the configured pages, we first ingest them: ingestion copies the changed documents into the Corpus bucket and keeps the index up to date. Answering then searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the guardrail grounding check. Ingestion and answering fail and deploy separately.
 
 <div class="grid cards">
 <ul>
@@ -47,7 +47,7 @@ To be able to answer from the configured pages, we first ingest them: ingestion 
 
         subgraph P2["Answering"]
             API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
-            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the turn]
+            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the question and answer]
         end
 
         SRC --> BUCKET --> KB --> QLAMBDA
@@ -68,7 +68,7 @@ To be able to answer from the configured pages, we first ingest them: ingestion 
 
 A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits. The plugin then makes a `POST /query` request to the system's API on API Gateway, which passes it to the query Lambda, the AWS Lambda function that answers questions.
 
-The query Lambda checks the request and runs the same steps for every question. It first checks how old the document index is, and whether we have reached the daily question limit or stopped spending for the month. It then opens the conversation, searches the vector index that the Bedrock Knowledge Base built for the passages closest to the question, using both the meaning of the question and its exact words, and asks a Bedrock model to write an answer from those passages. Before the answer goes back, the Answer policy checks that the answer is grounded in the retrieved passages. The Lambda then records the conversation turn, writes the audit record and returns the answer to the user. If a step fails, the response carries an error and the chat shows a message for it. To see the message for each error, read [Chat messages](chat-messages.md).
+The query Lambda checks the request and runs the same steps for every question. It first checks how old the document index is, and whether we have reached the daily question limit or stopped spending for the month. It then opens the conversation, searches the vector index that the Bedrock Knowledge Base built for the passages closest to the question, using both the meaning of the question and its exact words, and asks a Bedrock model to write an answer from those passages. Before the answer goes back, the Answer policy checks that the answer is grounded in the retrieved passages. The Lambda then records the question and answer in the conversation, writes the audit record and returns the answer to the user. If a step fails, the response carries an error and the chat shows a message for it. To see the message for each error, read [Chat messages](chat-messages.md).
 
 ??? example "Watch a question go through the system"
 

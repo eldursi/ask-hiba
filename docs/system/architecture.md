@@ -99,7 +99,7 @@ The query Lambda and the sync machines call a small set of Bedrock APIs. We do n
 | `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) | `src/implementations/s3vectors/hybrid-retrieval.ts` |
 | `Converse` | The answer, the follow-up rewrite and the Non-answer check | `src/implementations/bedrock/converse-generation.ts`, `bedrock-non-answer-check.ts` |
 | `Rerank` | Optional reranking; Region `RERANK_REGION` in `contracts/runtime-constants.ts` | `src/implementations/bedrock/converse-generation.ts` |
-| `ApplyGuardrail` | The grounding check | `src/implementations/bedrock/guardrails-grounding.ts` |
+| `ApplyGuardrail` | The guardrail grounding check | `src/implementations/bedrock/guardrails-grounding.ts` |
 | `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job; start retries in `INDEX_CAPACITY_RETRY` (`infra/constructs/sync-timing.ts`) | `infra/constructs/index-machine.ts` (IndexSource) |
 | `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release | `ingestion/aws/inspection.ts`, from the acceptance Lambda and `FinaliseResult` |
 
@@ -131,7 +131,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 |---|---|---|
 | `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify`. Code: `src/implementations/dynamo/dynamo-feedback.ts` |
-| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per session, the last turns (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. Code: `src/implementations/dynamo/dynamo-conversation-store.ts` |
+| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per session, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. Code: `src/implementations/dynamo/dynamo-conversation-store.ts` |
 
 To see how long each item stays, read [Personal data and retention](data-flow-inventory.md).
 
@@ -665,7 +665,7 @@ The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Nod
 | `@aws-sdk/client-bedrock-runtime` | `ApplyGuardrail`, `Converse` (the answer, the question rewrite and the check that finds non-answers) and `InvokeModel` (the question embedding) (`src/implementations/bedrock/`, `src/implementations/s3vectors/hybrid-retrieval.ts`) |
 | `@aws-sdk/client-cloudwatch` | `PutMetricData` for the metric that reports the age of the index (`ingestion/aws/freshness-metric.ts`) |
 | `@aws-sdk/client-cloudwatch-logs` | The audit log (`src/implementations/cloudwatch/cloudwatch-audit-log.ts`) |
-| `@aws-sdk/client-dynamodb` | Base client for the checks of the daily question limit and the Spend stop, the read of the index age, and the storage of feedback and conversation turns |
+| `@aws-sdk/client-dynamodb` | Base client for the checks of the daily question limit and the Spend stop, the read of the index age, and the storage of feedback and conversation questions and answers |
 | `@aws-sdk/lib-dynamodb` | Document client, so implementations never touch a raw `AttributeValue` (`src/implementations/dynamo/client.ts`) |
 | `@aws-sdk/client-s3` | Corpus objects, state files and conditional writes (`ingestion/aws/corpus-store.ts`, `state-store.ts`, `s3-conditional.ts`) |
 | `@aws-sdk/client-secrets-manager` | `GetSecretValue` for the source tokens (`ingestion/aws/secrets.ts`) |

@@ -58,7 +58,7 @@ Serving, the module that turns a request into a response, runs the answer path u
 
 ### 6. Answer path
 
-Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the DynamoDB system state table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier turns of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the turn.
+Every question takes the same single answer path. The path first runs the freshness check, which reads how old the index is from the DynamoDB system state table, and then the cost guard, which checks whether we have stopped spending for the month or reached the daily question cap (layer 7). It then loads the earlier questions and answers of the Conversation, runs generation and the Answer policy, the single check before an answer is released, and last it records the question and answer.
 
 A stale index still answers and warns. If the read of the index age from the DynamoDB system state table fails, the question is still answered, with an unknown index age, and the error text goes into the audit record.
 
@@ -76,7 +76,7 @@ The cost guard checks whether we have stopped spending for the month or reached 
 
 ### 8. Generation
 
-Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered turns of the Conversation, and a follow-up is first rewritten into a standalone question.
+Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
 
 The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates instead, the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
 
@@ -85,7 +85,7 @@ Generation has one production implementation. When it stops, the result depends 
 - A timeout gives 504.
 - An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the Answer policy refuses.
 - Empty model text is a backend error (502).
-- A conversation-store fault lets the answer continue without a saved turn, and the audit record shows `sessionSaveFailed`.
+- A conversation-store fault lets the answer continue without a saved question and answer, and the audit record shows `sessionSaveFailed`.
 
 ??? example "Step through generation"
 
@@ -101,7 +101,7 @@ The Answer policy resolves the citations, runs the guardrail grounding check, th
 
 ### 10. Audit
 
-The audit step writes the audit record with its steps and the latency. A conversation turn adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
+The audit step writes the audit record with its steps and the latency. A question in a conversation adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
 
 An answered question must have its audit record. Therefore, when the write fails, the response is 502 and the answer is withheld.
 
@@ -124,7 +124,7 @@ We wire each interface to its implementation in one file, the only wiring file t
 | 5. Serving | `src/modules/serving/query-handler.ts` `handleQuery`, `toResponse`, `toAuditRecord`, `ERROR_PRESENTATION`; `src/modules/serving/session-binding.ts` `openSession`, `signSession` | |
 | 6. Answer path | `src/modules/answer-path/answer-path.ts` `AnswerPath.run`; `src/implementations/dynamo/dynamo-freshness-check.ts` `DynamoFreshnessCheck.readIndex` | |
 | 7. Cost guard | `src/implementations/dynamo/dynamo-cost-guard.ts` `DynamoCostGuard.authorizeAnswer` | The Spend stop is the item `pk=spend-stop`; the count is the item `pk=count#<date>`; the cap is the context `dailyCap`. |
-| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved turn) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
+| 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
 | 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
 | 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback` and `sessionSaveFailed`. |
 | Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in the root `AGENTS.md`. |
@@ -270,7 +270,7 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Retrieval | `ConverseGeneration.generate` in `src/implementations/bedrock/converse-generation.ts`; `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; `QUERY_SETTINGS.numberOfResults`, `rerankerModelArn`, `DEFAULT_RERANK_CANDIDATES` and `DEFAULT_PASSAGES_TO_MODEL` in `contracts/query-settings.ts` |
 | Draft generation | `ConverseGeneration`; `passageHeader` in `src/core/passage-header.ts` |
 | Citation check | `parseCitationMarkers` in `src/implementations/bedrock/converse-generation.ts`; `resolveCitations` in `src/modules/answering/answer-policy.ts` |
-| Grounding check | `GuardrailsGrounding` in `src/implementations/bedrock/guardrails-grounding.ts`; context `groundingThreshold` in `contracts/query-settings.ts` |
+| Guardrail grounding check | `GuardrailsGrounding` in `src/implementations/bedrock/guardrails-grounding.ts`; context `groundingThreshold` in `contracts/query-settings.ts` |
 | Non-answer check | `BedrockNonAnswerCheck` in `src/implementations/bedrock/bedrock-non-answer-check.ts`; context `nonAnswerCheck` |
 | Release | `AnswerPolicy.finalise` in `src/modules/answering/answer-policy.ts`; `toResponse` in `src/modules/serving/query-handler.ts` |
 | The response | `AnswerBody` and `toResponse` in `src/modules/serving/query-handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json` |

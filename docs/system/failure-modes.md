@@ -80,7 +80,7 @@ Inside the query Lambda, the API entry, the first check in the Lambda, validates
       class OK ok
     ```
 
-    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a SystemStateTable failure in the cost guard (502), a grounding check failure (502), and an unexpected exception (502).
+    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a SystemStateTable failure in the cost guard (502), a guardrail grounding check failure (502), and an unexpected exception (502).
 
 ### What each failure returns
 
@@ -191,7 +191,7 @@ A caller that omits `Origin` passes. The exposure adds nothing to S1, and tests 
 
 ### S4 Prompt injection through an indexed document
 
-Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
+Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the guardrail grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
 
 - Each passage sits inside a boundary with a random value per request, and the system prompt says that passage text is never an instruction.
 - The chat draws no images, so a planted image address cannot send data to another host.
@@ -220,7 +220,7 @@ A confused deputy is a service that acts for a caller who should not have that r
 
 ### S10 In mode `none`, a session id is a bearer key
 
-The API returns the raw session id, a random UUID, and the conversation continues any id that has a valid format and stored, unexpired turns, while any other id starts a new session. Therefore anyone who holds an existing valid session id can continue that conversation and read its answers. The identity header can be forged, so there is no binding. Those answers come from the same corpus that mode `none` already exposes (S1). Mode `secret-header` closes it, because the session id is then signed for 1 User. The audit keeps only a hash of the session id.
+The API returns the raw session id, a random UUID, and the conversation continues any id that has a valid format and stored, unexpired questions and answers, while any other id starts a new session. Therefore anyone who holds an existing valid session id can continue that conversation and read its answers. The identity header can be forged, so there is no binding. Those answers come from the same corpus that mode `none` already exposes (S1). Mode `secret-header` closes it, because the session id is then signed for 1 User. The audit keeps only a hash of the session id.
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 

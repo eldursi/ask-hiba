@@ -21,13 +21,13 @@ A question passes 11 steps from the browser to the feedback table, and each step
     3. open the conversation;
     4. retrieve and generate;
     5. the Answer policy;
-    6. record the turn.
+    6. record the question and answer.
 7. The cost guard runs before any lookup or model call. It makes 2 DynamoDB calls, with no transaction: first it reads the Spend stop item with a strongly consistent read, and then it makes one conditional update that adds 1 to the day counter while the counter is under the cap. The read client makes up to 3 attempts, and the update client makes 1; the code retries only a throttled update, at most 2 times, with a random wait. A blocked question gets a 429.
 
     An allowed question goes on to generation. Generation makes the embedding call, the vector search, the optional Rerank and the model call, with one rewrite call first for a follow-up, and all these calls use the one cap unit of this question. The Budget watcher Lambda, which AWS Budgets starts when the monthly budget is used up, writes the same Spend stop item that the cost guard reads. The budget is filtered to this project. To see how the 3 cost limits work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 8. The Answer policy runs the 4 checks of stage 8.
-9. The pipeline returns one outcome, and the serving module builds 2 views of it. The response always has `latencyMs` and `traceId`. An answer adds `contextUsagePercent` (cited passages divided by retrieved passages), and a turn in a session adds `sessionId`. The second view is the audit record.
-10. The audit record goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed, and [Personal data and retention](data-flow-inventory.md) lists the field names. A session turn adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and `sessionOwnerMismatch`. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts.
+9. The pipeline returns one outcome, and the serving module builds 2 views of it. The response always has `latencyMs` and `traceId`. An answer adds `contextUsagePercent` (cited passages divided by retrieved passages), and a question in a session adds `sessionId`. The second view is the audit record.
+10. The audit record goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed, and [Personal data and retention](data-flow-inventory.md) lists the field names. A question in a session adds `sessionHash` (a SHA-256 of the session id, never the id), `sessionRestarted` and `sessionOwnerMismatch`. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts.
 11. The user can rate the answer with the trace id and an up or down verdict. The verdict goes to the feedback table and never touches retrieval, cost or the answer path. Each thumbs-down write passes the filter of the feedback Pipe through the table stream (batch 1, 2 retries), and the Pipe sends one email per report to the ops topic, with no cap. A record that still fails, or is older than 1 hour, goes to the Pipe's dead-letter queue (14 days).
 
 | Step | Exact name |
@@ -117,15 +117,15 @@ No Bedrock feature checks citations on this answer path, so our code does it.
 
 #### Follow-ups
 
-A follow-up question continues a session, and the session id links the turns. When the API requires the shared secret, the session id is signed with a keyed hash, so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a hash of the session id, and "New conversation" in the chat drops the id.
+A follow-up question continues a session, and the session id links the questions and answers. When the API requires the shared secret, the session id is signed with a keyed hash, so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a hash of the session id, and "New conversation" in the chat drops the id.
 
-The conversation table holds one item per session with the last turns of the conversation window. Each save sets the expiry a fixed time after the turn, and [Personal data and retention](data-flow-inventory.md) gives that time. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later. The conversation store reads and writes by key only.
+The conversation table holds one item per session with the last questions and answers of the conversation window. Each save sets the expiry a fixed time after the question and answer, and [Personal data and retention](data-flow-inventory.md) gives that time. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later. The conversation store reads and writes by key only.
 
 A follow-up goes through 4 steps:
 
 1. The answer path opens the conversation before generation.
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
-3. The answer path records the turn after the Answer policy. An answered turn stores the answer text and up to 5 of its cited passages, and only the 3 newest answered turns keep passages (the caps are in `turn-caps.ts`, listed in the table). A refusal, a blocked turn or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this turn's passages. It takes the newest turn first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. `retrievedSources` lists this turn's passages only.
+3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages (the caps are in `turn-caps.ts`, listed in the table). A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. `retrievedSources` lists this question's passages only.
 4. A store fault lets the answer continue, either as a new session or as an answer with `sessionSaveFailed` on the audit record.
 
 | What | Exact name |
@@ -216,7 +216,7 @@ Each hop of a question sets its own limit, and the daily cap applies before retr
       F --> C["Cost guard (DynamoDB)<br/>daily question cap<br/>Spend stop"]
       C --> R["Embedding, S3 Vectors QueryVectors, Converse"]
       R --> M["Generation model (context modelArn)<br/>dev default Claude Haiku 4.5:<br/>5,000,000 tokens/min<br/>10,000 calls/min"]
-      M --> Q["Grounding check (ApplyGuardrail)<br/>106 text units/s"]
+      M --> Q["Guardrail grounding check (ApplyGuardrail)<br/>106 text units/s"]
       Q --> A["Answer or refusal"]
     ```
 
@@ -270,7 +270,7 @@ flowchart TD
         GRIO["Bedrock InputOutputGuardrail, in the Converse call -<br/>prompt attack and content filters on the question,<br/>PII mask on the answer: 6 types,<br/>not names, emails, phones or usernames"]
         GR["Bedrock grounding Guardrail -<br/>contextual grounding only, ApplyGuardrail"]
         SEC["Secrets Manager ProxySecret<br/>secret-header mode only"]
-        CONV[("DynamoDB ConversationTable<br/>last turns, logical expiry")]
+        CONV[("DynamoDB ConversationTable<br/>last questions and answers, logical expiry")]
         FB[("DynamoDB FeedbackTable")]
         AUD["CloudWatch Logs<br/>/rag/audit-retrieval"]
     end
@@ -289,7 +289,7 @@ flowchart TD
     QFN -->|"ApplyGuardrail"| GR
     QFN -.->|"read once per<br/>cold start"| SEC
     QFN -.->|"optional"| RRK
-    QFN -->|"GetItem, PutItem -<br/>follow-up turns"| CONV
+    QFN -->|"GetItem, PutItem -<br/>earlier questions and answers"| CONV
     QFN -->|"read source records<br/>and Spend stop, update count"| STATE
     QFN -->|"PutItem verdicts"| FB
     QFN -->|"1 audit record"| AUD
@@ -453,7 +453,7 @@ sequenceDiagram
     participant RR as Bedrock Rerank - eu-central-1
 
     opt a sessionId was sent
-        R->>CT: GetItem - the last turns, an expired ttl or a fault starts a new session
+        R->>CT: GetItem - the last questions and answers, an expired ttl or a fault starts a new session
         R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
     end
     R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model
@@ -479,12 +479,12 @@ sequenceDiagram
     participant CT as DynamoDB ConversationTable
     participant A as CloudWatch audit log
 
-    R->>G: Answer policy - the single grounding check, ApplyGuardrail with source, Question and answer
+    R->>G: Answer policy - the guardrail grounding check, ApplyGuardrail with source, Question and answer
     G-->>R: grounded or intervened - an answer clamped at 5000 characters counts as not grounded -
     opt Non-answer check wired
         R->>B: does the answer answer the Question - on a fault the answer continues, with a step -
     end
-    R->>CT: PutItem - record the turn after the Answer policy, a refused turn with an empty answer, a fault sets sessionSaveFailed
+    R->>CT: PutItem - record the question and answer after the Answer policy, a refused question with an empty answer, a fault sets sessionSaveFailed
     R-->>L: one QueryOutcome - result, index, retrievedSources
     L->>A: toAuditRecord - outcome, status, citedUris, retrievedSources, steps, latencyMs, sessionHash, hybridFallback, sessionSaveFailed
     alt audit write fails
@@ -499,6 +499,6 @@ sequenceDiagram
 
 | Section | Exact names |
 |---|---|
-| Sequence: question to answer | The outcome of the answer path is `QueryOutcome` (`result`, `index`, `retrievedSources`). The grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
+| Sequence: question to answer | The outcome of the answer path is `QueryOutcome` (`result`, `index`, `retrievedSources`). The guardrail grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
 | Cost control | The cap is context `dailyCap` (production value: [1. Prepare, "Fill the deployment file"](../deploy/prepare.md#fill-the-deployment-file)). The org-wide decision is ADR-0007. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0007). Alarms: `ObservabilityCapReachedAlarm`, `CostControlBudgetWatcherUnrecognisedAlarm`, `CostControlBudgetWatcherErrorsAlarm`, `CostControlSpendStopSetAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
 | Mermaid check | `pnpm run lint:mermaid` (`scripts/lint-mermaid.mjs`) checks every diagram on this page. |

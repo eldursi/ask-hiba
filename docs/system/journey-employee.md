@@ -15,7 +15,7 @@ HIBA (Home of Intelligent Business Answers) answers your questions from the GitL
 
 To answer, the query Lambda, the AWS Lambda function that handles each question, searches the index for the pages that match your question, the Bedrock model we use for generation writes an answer from them, and the [Answer policy](../glossary.md), the single check before release, compares that answer with those pages before the chat shows it. If the pages cannot support the answer, the query Lambda returns a Refusal.
 
-A follow-up question uses the latest turns of the conversation, which we keep in the DynamoDB ConversationTable. A conversation becomes eligible for deletion in DynamoDB a fixed time after its last turn; the deletion runs in the background, so the data can remain longer. To see how long we keep conversation data, read [personal data and retention](data-flow-inventory.md).
+A follow-up question uses the latest questions and answers of the conversation, which we keep in the DynamoDB ConversationTable. A conversation becomes eligible for deletion in DynamoDB a fixed time after its last question and answer; the deletion runs in the background, so the data can remain longer. To see how long we keep conversation data, read [personal data and retention](data-flow-inventory.md).
 
 ## Give feedback
 

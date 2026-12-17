@@ -17,7 +17,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
       L --> RR["Bedrock Rerank, eu-central-1: question and passages, only with rerankerModelArn"]
       L --> F["Feedback table: verdict and comment, no source IP, 30 days"]
       F --> E["Thumbs-down email to the alarm inbox: comment, kept by the inbox"]
-      L --> C["Conversation table: last turns, unreadable after 24 h, deleted later"]
+      L --> C["Conversation table: last questions and answers, unreadable after 24 h, deleted later"]
       B --> I["Invocation log, only if invocationLogging=on: 1 month"]
       classDef personal stroke:#c53030,stroke-width:3px
       classDef transit stroke:#2b6cb0,stroke-width:3px
@@ -55,7 +55,7 @@ Notes on the table:
 |---|---|---|---|---|
 | Question text (`queryText`) | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | 1 month (`RetentionDays.ONE_MONTH`) | Query Lambda role (`QueryFn`, `AuditLogGroup.grantWrite`) | Only the Owner's AWS role (D-236) |
 | Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow the 1-month rule | Query Lambda | The User |
-| Conversation turns | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last turns of each session (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write (`DynamoConversationStore`); no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
+| Conversation questions and answers | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last questions and answers of each session (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write (`DynamoConversationStore`); no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
 | Feedback comments | DynamoDB `FeedbackTable` (`RagRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write (`DynamoFeedback`, `RETENTION_SECONDS`); TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases (D-238); the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
 | Source copies in S3 | `CorpusBucket` (`RagIngestionStack`, eu-west-1), prefixes `gitlab/` and `confluence/`; SSE-S3, public access blocked, SSL enforced (note 5) | Versioned; old versions 30 days (note 6) | GitLab and Confluence importer Lambdas and their cleanup Lambdas (`GitLabImport`, `ConfluenceImport`, both `ImporterLambda`) | Same Lambdas, and the Knowledge Base role (`S3VectorsKb/KbRole`, read on the indexed prefixes) |
@@ -135,7 +135,7 @@ We treat the whole audit log group as personal data, because a User can type per
 
 - About the question, the record holds a timestamp, the source IP, the Question text, the outcome, the status, the Trace
   id, the cited URIs, the retrieved keys, the steps, the latency in ms and the context usage percent.
-- About the session, a conversation turn adds a SHA-256 hash of the session id, a flag for a restarted session and a flag
+- About the session, a question in a conversation adds a SHA-256 hash of the session id, a flag for a restarted session and a flag
   for an owner mismatch, which means that a user other than the one who started the session sent its id. We never store the raw id. The record also holds 2 more flags with no text: whether the retrieval fell back from hybrid (keyword plus vector) search to vector-only search, and whether the session save failed.
 - About errors, the record holds the name of the error and a note that says why API Gateway refused the request. The error detail
   field holds the internal failure text that the response withholds: the raw AWS error message, which can name an account
@@ -148,7 +148,7 @@ We treat the whole audit log group as personal data, because a User can type per
 
 ### 8. Bedrock calls
 
-Each question makes one call that embeds the question. An optional rerank call follows in eu-central-1, with the question and the passages, and only when a reranker is configured. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier turns. Every answer also sends the grounding check, and the Non-answer check sends the question and the answer to a generation call.
+Each question makes one call that embeds the question. An optional rerank call follows in eu-central-1, with the question and the passages, and only when a reranker is configured. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the guardrail grounding check, and the Non-answer check sends the question and the answer to a generation call.
 
 | What | Where it lives |
 |---|---|
@@ -176,7 +176,7 @@ The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. Th
 
 ### 12. Session storage in the browser
 
-The browser keeps the session value and the turns it shows in memory only, and nothing goes into browser storage. No conversation is stored at Bedrock, and the system does not use `RetrieveAndGenerate` sessions.
+The browser keeps the session value and the questions and answers it shows in memory only, and nothing goes into browser storage. No conversation is stored at Bedrock, and the system does not use `RetrieveAndGenerate` sessions.
 
 ### 13. "New conversation"
 
@@ -190,15 +190,15 @@ In mode `secret-header` the session belongs to one signed-in User. The User gets
 |---|---|
 | Decisions | [D-122](../decision-log.md#d-122), [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 
-### 15. Conversation turns
+### 15. Conversation questions and answers
 
-The table keeps one item per session with the last turns (setting `conversationWindowTurns`). Each turn holds the question text and the final answer text with its `[n]` citation markers. Turn text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
+The table keeps one item per session with the last questions and answers (setting `conversationWindowTurns`). For each question, the item holds the question text and the final answer text with its `[n]` citation markers. This text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
 
 ### 16. Cited passages in the conversation
 
-An answered turn stores the raw text of its cited passages: at most 5 per turn, for the last 3 answered turns, 60,000 bytes in all, and at most 300,000 bytes for the whole item. The next follow-up sends at most 5 distinct earlier passages to the model (newest turn first), and the grounding check receives only the passages the new answer cites.
+An answered question stores the raw text of its cited passages: at most 5 per question, for the last 3 answered questions, 60,000 bytes in all, and at most 300,000 bytes for the whole item. The next follow-up sends at most 5 distinct earlier passages to the model (newest question first), and the guardrail grounding check receives only the passages the new answer cites.
 
-Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. We accept this for an internal tool. A read ignores an expired, missing or invalid `ttl`, so the next turn starts a new session, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
+Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. We accept this for an internal tool. A read ignores an expired, missing or invalid `ttl`, so the next question starts a new session, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
 
 | What | Where it lives |
 |---|---|
@@ -207,7 +207,7 @@ Each write sets `ttl` again, so a conversation that keeps citing a passage keeps
 
 ### 17. Other copies of the question
 
-The question text is also kept in `ConversationTable` (row "Conversation turns") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results"). Those rows give their own retention and readers, and the row "Question text" covers the audit record only.
+The question text is also kept in `ConversationTable` (row "Conversation questions and answers") and, with `evalSchedule`, in `RunnerLogs` (row "Scheduled evaluation results"). Those rows give their own retention and readers, and the row "Question text" covers the audit record only.
 
 ### 18. State files
 
@@ -253,7 +253,7 @@ No record holds the identity of a single user. The `x-rag-user` header from the 
 
 ### How personal data is deleted
 
-Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after 1 month, feedback after 30 days, and conversation turns 24 hours after the last turn. TTL deletion is asynchronous, so an item can outlive its expiry.
+Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after 1 month, feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
 
 A withdrawn source document leaves the index when the next sync successfully indexes its deletion.
 

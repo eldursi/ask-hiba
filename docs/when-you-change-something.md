@@ -19,7 +19,7 @@ The production implementation retrieves the passages, runs an optional Rerank (t
 | The citation parser | `parseCitationMarkers` in the same file |
 | The retriever | `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; it maps results with `toPassage` in the same file |
 | The retrieval function type | `Retriever` in `src/modules/interfaces/retriever.ts` |
-| The follow-up turns | `ConversationTable`, behind `ConversationStore` |
+| The earlier questions and answers of a conversation | `ConversationTable`, behind `ConversationStore` |
 | The test double | `FakeAnswerGeneration` in `src/implementations/fake/fake-answer-generation.ts` |
 | The wiring | `src/compose.ts` |
 | The implementation's test | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
@@ -42,7 +42,7 @@ A guardrail is a Bedrock filter that checks text. The system has 2 guardrails: t
 
 When the guardrail blocks the input, generation returns an empty Draft that carries a block flag, and the answer policy then refuses with a fixed text, "I can't help with this request.", in place of the usual refusal text. An input block records the step `guardrail-intervened/input`, and an output intervention records `guardrail-intervened/output`.
 
-A cited answer that the input-output guardrail masked goes on to the grounding check, and the answer policy keeps that step in the audit record, whether it answers or refuses. An output intervention that blocks the answer carries no citation marker, so the answer policy refuses it before grounding.
+A cited answer that the input-output guardrail masked goes on to the guardrail grounding check, and the answer policy keeps that step in the audit record, whether it answers or refuses. An output intervention that blocks the answer carries no citation marker, so the answer policy refuses it before grounding.
 
 | What | Where it lives |
 |---|---|

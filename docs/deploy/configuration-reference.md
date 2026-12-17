@@ -66,7 +66,7 @@ A key that we leave unset keeps the stack default.
 | Key | Default | What it does |
 |---|---|---|
 | `apiProtection` | `none` | Who can call the API. See "API protection" below. |
-| `conversationWindowTurns` | 6 | How many of the latest turns a follow-up session keeps and sends to the model, from 1 to 20. Each extra turn adds its question and answer to 2 model calls per follow-up. |
+| `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up session keeps and sends to the model, from 1 to 20. Each extra question and answer goes into 2 model calls per follow-up. |
 | `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer. It alerts the ops topic at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
 | `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer. Alert only. |
 | `refusalAlarmCount` | 3 | The number of refused questions within the window that sends the refusals alarm email, however many questions were answered. A whole number from 1 to 100. Example: `5`. |

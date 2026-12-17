@@ -3442,3 +3442,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** Under each of the 10 layers of the code tour, a collapsible box plays the steps of that layer in the Ask a question player, which lights up the boxes and arrows of those steps. In the worked example, the steps that bring the sample page into the index have the same boxes with the Sync player, and the answer to the question about the page has one with the Ask a question player. The tour text stays as it was, apart from one sentence that introduces the boxes. Cost appears as layer 7, the cost guard; the tour has no ops section, so no Ops player is embedded.
 - **Reason.** The owner asked for the tour text and the players side by side (2026-12-17), so a reader follows one flow through the text and the picture.
 - **Consequences.** Each box names its steps with `data-steps`, so a renamed step id in `scripts/repo-explorer/players.js` must also change in the code tour; the player shows an "Unknown step" message where a name no longer matches. The worked-example list now indents its continuation lines by 4 spaces, so it renders as one list of 6 steps.
+
+<a id="d-345"></a>
+### D-345 The docs say "questions and answers" for conversation turns and "the guardrail grounding check" for the Bedrock check
+
+- **Decision.** Where the documentation and the repo explorer meant one stored question with its answer, they now say "question and answer" (or "question" where only the question is meant) instead of "turn". Where they meant the Amazon Bedrock Guardrails contextual grounding check, they say "the guardrail grounding check". Code names such as `conversationWindowTurns` and `turn-caps.ts` stay, and so do generic phrases such as "the only grounding check".
+- **Reason.** The owner asked for plain words that a reader can decode without the code (2026-12-17): "turn" is chat jargon, and "grounding check" alone does not say which service does the check.
+- **Consequences.** The RUNBOOK section for `ObservabilityGroundingUnavailableAlarm` is now "The guardrail grounding check fails", with a new anchor.

@@ -132,15 +132,15 @@ A test checks only the refusal and error text at 4.5:1, in the Material UI v4 de
 
 ## How the chat behaves
 
-The chat shows a thread of turns, each one a question with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only draw what it gives them.
+The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only draw what it gives them.
 
 ### Before a question
 
-An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first turn. It starts 1 row high and grows with the text up to 9rem. The "Ask" button stays disabled while the box is empty or holds only spaces. Under the box, a hint says "Answers can be wrong: check the source."
+An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first question. It starts 1 row high and grows with the text up to 9rem. The "Ask" button stays disabled while the box is empty or holds only spaces. Under the box, a hint says "Answers can be wrong: check the source."
 
 ### While a question runs
 
-When the reader sends a question, the box clears and the question shows as a bubble with a "Thinking…" indicator. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new turn scrolls to the top of the thread. If the request fails, the question goes back in the box.
+When the reader sends a question, the box clears and the question shows as a bubble with a "Thinking…" indicator. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new question scrolls to the top of the thread. If the request fails, the question goes back in the box.
 
 ### An answer
 
@@ -153,7 +153,7 @@ From top to bottom, an answer has these parts:
 
 The answer view has no related links, because the API response has no `related` field.
 
-Each question stays above its answer, so the thread shows the whole conversation. "New conversation" stops a request in flight, forgets the turns and the session, and moves focus to the box.
+Each question stays above its answer, so the thread shows the whole conversation. "New conversation" stops a request in flight, forgets the questions, the answers and the session, and moves focus to the box.
 
 ### A Refusal, a warning or an error
 
@@ -176,7 +176,7 @@ When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBri
 | View-model | `src/chat/answer-view-model.ts`: `toAnswerView`, `toErrorView`, `toIndexView`, `errorTone`, the wording constants `EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET` |
 | Marker links | remark plugin `citationLinker` in `answer-view-model.ts` |
 | Loading state | `useRagConversation().loading`, built on `useRagQuery` (`src/chat/hooks.ts`) |
-| Turns | `useRagConversation().conversation.turns` |
+| Questions and answers | `useRagConversation().conversation.turns` |
 | Box growth | CSS `field-sizing: content`, with a `scrollHeight` fallback |
 | No related links | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
 | Feedback email | [D-270](../decision-log.md#d-270) |
@@ -187,7 +187,7 @@ The panel can be used with the keyboard alone, and a screen reader hears each re
 
 The tab order in the open panel is:
 
-1. "New conversation", once a turn exists, then the close button.
+1. "New conversation", once a question exists, then the close button.
 2. The thread, in reading order: marker links, citation chips, the copy button, the feedback buttons or the report form.
 3. The question box.
 4. "Ask", skipped while disabled, or "Stop" while a request runs.
@@ -212,13 +212,13 @@ The thread itself does not announce changes. Instead, the pending bubble announc
 
 A reader can ask a follow-up, such as "and for production?", in the same thread. The memory lives on the server, and the chat keeps only what it needs to show the thread.
 
-The first answer returns a session id, and the chat sends it back with the next question. The API stores the last turns of each session, and rewrites a follow-up into a standalone question for retrieval. Turn text is personal data, and [Personal data and retention](data-flow-inventory.md) says how long it stays.
+The first answer returns a session id, and the chat sends it back with the next question. The API stores the last questions and answers of each session, and rewrites a follow-up into a standalone question for retrieval. The text of the questions and answers is personal data, and [Personal data and retention](data-flow-inventory.md) says how long it stays.
 
-In the browser, the chat keeps the turns and the session id in memory only. A page reload starts a new conversation, and nothing goes into browser storage, because questions can hold personal data. The backend plugin forwards the session id on `/query` only and never logs it.
+In the browser, the chat keeps the questions, the answers and the session id in memory only. A page reload starts a new conversation, and nothing goes into browser storage, because questions can hold personal data. The backend plugin forwards the session id on `/query` only and never logs it.
 
 In mode `secret-header`, the API binds a session to the signed-in user, so another user's session id starts a new conversation. In mode `none`, the API cannot tell users apart, so whoever holds a session id can continue that conversation. The chat needs no change between the modes, because it sends back what it got.
 
-Every turn counts as 1 question against the daily question cap, and every answer still passes the grounding check.
+Every follow-up counts as 1 question against the daily question cap, and every answer still passes the guardrail grounding check.
 
 | What | Where |
 |---|---|

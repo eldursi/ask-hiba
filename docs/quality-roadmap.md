@@ -12,7 +12,7 @@ A question makes a search of that index and an answer `Converse` call, the Bedro
 
 A top-1 retrieval-score threshold cannot decide whether the docs hold the answer on this corpus, because the scores of questions inside and outside the corpus overlap. In our test, questions inside the corpus scored from 0.588 to 0.882, and questions outside it scored from 0.516 to 0.631. For example, a question "Q3 revenue" scored 0.631, which is above a real question inside the corpus at 0.588. As a result, no floor separates the 2 groups without false refusals.
 
-Therefore we use a narrow Non-answer check instead. It is a `Converse` call that answers with 1 word, ANSWERED or NO_ANSWER, and the Answer policy, the single check before an answer is released, refuses only on an explicit non-answer, after the answer has passed the grounding check, which tests that the retrieved sources support the answer. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use. We can turn the check off with one setting.
+Therefore we use a narrow Non-answer check instead. It is a `Converse` call that answers with 1 word, ANSWERED or NO_ANSWER, and the Answer policy, the single check before an answer is released, refuses only on an explicit non-answer, after the answer has passed the guardrail grounding check, which tests that the retrieved sources support the answer. When the check's model call fails, the answer continues unchecked. The check stays on, and we review its cost after the first month of real use. We can turn the check off with one setting.
 
 | What | Name |
 |---|---|

@@ -391,9 +391,9 @@ In order to let a User ask follow-ups, rate answers and let us look back at what
 
     A Conversation is the Questions and Answers in one chat thread.
 
-    The system keeps the latest turns of each Conversation in a database table. The number of turns we keep is a setting (`conversationWindowTurns`); see the [configuration reference](deploy/configuration-reference.md).
+    The system keeps the latest questions and answers of each Conversation in a database table. The number of questions and answers we keep is a setting (`conversationWindowTurns`); see the [configuration reference](deploy/configuration-reference.md).
 
-    A follow-up Question can build on earlier turns. The system forgets a Conversation after a short time.
+    A follow-up Question can build on earlier questions and answers. The system forgets a Conversation after a short time.
 
 ??? note "Session id"
 

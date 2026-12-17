@@ -88,6 +88,6 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 ## The review of the Non-answer check
 
-In order to decide whether to keep the Non-answer check, we review it 1 month after go-live. The Non-answer check is the model call that reads an answer after the grounding check, and it refuses the answer when the answer only says that the documents hold no answer. We keep the check. After 1 month of real use, the Owner or the Deployer counts how often it runs and refuses and reports the 2 numbers with the time range, and the Owner then judges them and decides whether to reopen the decision.
+In order to decide whether to keep the Non-answer check, we review it 1 month after go-live. The Non-answer check is the model call that reads an answer after the guardrail grounding check, and it refuses the answer when the answer only says that the documents hold no answer. We keep the check. After 1 month of real use, the Owner or the Deployer counts how often it runs and refuses and reports the 2 numbers with the time range, and the Owner then judges them and decides whether to reopen the decision.
 
 The audit log keeps records for 1 month, so the count must run no later than 1 month after go-live. To run the count, follow the procedure and its query in the [operations procedures](operations.md#review-the-non-answer-check). To see why we keep the check, read its entry in the [decision log](decision-log.md#d-298).

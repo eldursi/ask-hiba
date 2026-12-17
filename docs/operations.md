@@ -86,25 +86,25 @@ No single block raises an alarm, but an alarm fires when many questions are refu
 
 ### A follow-up question
 
-The audit record of a turn that ran in a conversation shows whether the turn started a new conversation, whether the session belonged to another user, and a hash of the session id. The session is an item in the conversation table, and the hash is the SHA-256 of the session id, so the record never holds the id. To find every turn of one conversation:
+The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the session belonged to another user, and a hash of the session id. The session is an item in the conversation table, and the hash is the SHA-256 of the session id, so the record never holds the id. To find every question of one conversation:
 
 1. Take the `sessionId` that the user's browser received.
 2. In mode `secret-header`, keep only the part before the `~`.
 3. Hash it: `printf '%s' '<session id>' | shasum -a 256`.
 4. Search `/rag/audit-retrieval` for that hash.
 
-The record then says what happened to the turn:
+The record then says what happened to the question and its answer:
 
-- A restarted session means the turn did not continue the earlier conversation, because the id expired or does not belong to the User.
+- A restarted session means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
 - An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message (failure mode Q7.14).
-- A failed save means the answer was served but the turn was not saved, so the next follow-up lacks it (failure mode Q7.17).
+- A failed save means the answer was served but the question and answer were not saved, so the next follow-up lacks it (failure mode Q7.17).
 
 | What | Where it lives |
 |---|---|
 | Hash of the session id | `sessionHash` in the audit record |
-| The turn did not continue the earlier conversation | `sessionRestarted: true` |
+| The question did not continue the earlier conversation | `sessionRestarted: true` |
 | The session belongs to another user or an old shared secret | `sessionOwnerMismatch: true` |
-| The turn was not saved | `sessionSaveFailed: true` |
+| The question and answer were not saved | `sessionSaveFailed: true` |
 | Conversation items | `ConversationTable` |
 
 ### The index status read and the retriever
@@ -563,7 +563,7 @@ Production uses point-in-time recovery (PITR: a continuous DynamoDB backup that 
 | --- | --- |
 | SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. See the warning below. |
 | `FeedbackTable` | PITR restores verdicts that still exist within its 35-day window. Raw verdicts carry a 30-day TTL by design, so nothing older exists to restore. |
-| `ConversationTable` | Open conversations restart. Each item expires after its last turn anyway. |
+| `ConversationTable` | Open conversations restart. Each item expires after its last question and answer anyway. |
 
 For production, we stop and report. We do not delete state files or stacks without an approved recovery plan.
 

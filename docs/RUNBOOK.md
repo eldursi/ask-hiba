@@ -28,7 +28,7 @@ In order to respond to an alarm email, we find its id in the table below and do 
 | [`ObservabilityAuditDeliveryFailedAlarm`](#an-audit-record-cannot-be-written) | The query Lambda could not write an audit record. | Read the log line in the query Lambda's log group. |
 | [`ObservabilityBedrockThrottlesAlarm`](#bedrock-throttles-model-calls) | Bedrock refused 5 or more model calls in 5 minutes for a rate limit. | Check `QueryApiApi5xxAlarm`. |
 | [`ObservabilityCapReachedAlarm`](#the-daily-question-cap-is-spent) | The daily question cap is spent, and every user gets 429 until 00:00 UTC. | Find the senders in the audit log. |
-| [`ObservabilityGroundingUnavailableAlarm`](#the-grounding-check-fails) | The grounding check itself fails, and every answer fails with 502. | Read `errorDetail` in the audit record. |
+| [`ObservabilityGroundingUnavailableAlarm`](#the-guardrail-grounding-check-fails) | The guardrail grounding check itself fails, and every answer fails with 502. | Read `errorDetail` in the audit record. |
 | [`ObservabilityPermanentFailuresAlarm`](#every-question-fails-with-a-permanent-error) | Every question fails with a permanent error. | Read `errorDetail` in the audit record. |
 | [`ObservabilityRefusalsAlarm`](#many-questions-are-refused) | The number of refused questions in the window reached the threshold. | Check the source freshness alarms and the last sync. |
 | [`QueryApiApi5xxAlarm`](#the-api-returns-server-errors) | The API returned 5 or more server errors in 5 minutes. | Read the audit records with `status` 500 to 504. |
@@ -90,9 +90,9 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 1. Read `errorDetail` in the audit record.
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
 
-### The grounding check fails
+### The guardrail grounding check fails
 
-The grounding check itself fails: an audit record has `errorKind = grounding/backend-unavailable`. The grounding check is the Bedrock guardrail that checks that each answer is grounded in its sources. The cause is a missing guardrail, a GROUNDING filter that did not run, or an `ApplyGuardrail` error. Every answer path then fails with 502, and no answer goes out unchecked.
+The guardrail grounding check itself fails: an audit record has `errorKind = grounding/backend-unavailable`. The guardrail grounding check is the Bedrock guardrail that checks that each answer is grounded in its sources. The cause is a missing guardrail, a GROUNDING filter that did not run, or an `ApplyGuardrail` error. Every answer path then fails with 502, and no answer goes out unchecked.
 
 1. Read `errorDetail` in the audit record.
 2. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`.

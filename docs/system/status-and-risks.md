@@ -44,7 +44,7 @@ In dev tests, with the API in mode `none`, a question, a guardrail block and an 
 The follow-up test had 3 cases:
 
 1. A made-up session id answered 200 with a new session and the restart flag set.
-2. "What is its escalation path?", asked after a question on the incident process, answered in context with 1 citation. The conversation table held 2 turns, and the audit record said the session was not restarted.
+2. "What is its escalation path?", asked after a question on the incident process, answered in context with 1 citation. The conversation table held 2 questions and answers, and the audit record said the session was not restarted.
 3. An expired session started a new session with the restart flag set.
 
 | What | Exact name |
@@ -246,7 +246,7 @@ The design relies on these AWS facts, and a change to any of them means we revie
 | Amazon Rerank and Cohere Rerank do not list eu-west-1. | Reranking, which uses a foundation model in eu-central-1. | [Reranking Regions](https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html) |
 | Titan Text Embeddings V2 is supported for Knowledge Base embeddings in eu-west-1. | The embedding model. | [Knowledge Base supported models and Regions](https://docs.aws.amazon.com/bedrock/latest/userguide/knowledge-base-supported.html) |
 | The `eu.` inference profiles route only across EU Regions. | Generation and judge calls, which must stay in the EU. | [Inference profiles](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) |
-| Contextual grounding in the `ApplyGuardrail` call, the Bedrock API that checks an answer against its sources, needs the source, the query and the content to check. | The single grounding check that every answer passes. | [Contextual grounding check](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html) |
+| Contextual grounding in the `ApplyGuardrail` call, the Bedrock API that checks an answer against its sources, needs the source, the query and the content to check. | The single guardrail grounding check that every answer passes. | [Contextual grounding check](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html) |
 | Model calls are metered by token. | The budget, which still needs a real bill to confirm the estimate. | [Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/) |
 
 More sources:

@@ -73,7 +73,7 @@ In order to show where the cost limits fall short, we list each gap and what we 
 
 A first question costs at most about 3 US cents and a follow-up at most about 10 US cents. At the production cap of 125 questions a day, a month of first questions costs at most 110.82 USD and a month of follow-ups at most 380.52 USD.
 
-The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the 6-turn window does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
+The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
 
 The projection covers the answer path: the search, then the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the deployer fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
 
@@ -112,11 +112,11 @@ CloudWatch holds measured token counts for each Haiku call. In a 14-day dev wind
 | Answer output | 800 tokens | `generationMaxTokens` default (`contracts/query-settings.ts`) |
 | Earlier passages (follow-up) | 2,560 tokens | 5 passages (`MAX_HISTORY_PASSAGES`, `earlierPassages`) × 512 tokens, counted like the passages above, so without their headers |
 | Answer call input | 11,192 tokens | 1,048 + 6,144 + 4,000 |
-| Earlier turns (follow-up) | 28,800 tokens | 6 turns (`conversationWindowTurns` default) × (4,000 + 800) |
+| Earlier questions and answers (follow-up) | 28,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (4,000 + 800) |
 | Follow-up answer call input | 42,552 tokens | 11,192 + 2,560 + 28,800 |
 | Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; `REWRITE_MAX_TOKENS` = 200 |
 | Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; `maxTokens: 8` (`bedrock-non-answer-check.ts`) |
-| Grounding check | 56 text units | Clamps in `guardrails-grounding.ts`: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
+| Guardrail grounding check | 56 text units | Clamps in `guardrails-grounding.ts`: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
 | Content and prompt-attack filters | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
 | Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer (`guardrailConfig` in `converse-generation.ts`; `outputEnabled: true` in `infra/constructs/query-guardrails.ts`), before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less `[VERIFY: needs characters per output token]` |
 
@@ -131,7 +131,7 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | Answer | 11,192 (follow-up: 42,552) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.016711 | 0.051207 |
 | Content and prompt-attack filters | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
-| Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
+| Guardrail grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
 | Non-answer check | 5,250 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.005819 | 0.005819 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
 | Lambda | 0.5 GB (`QUERY_MEMORY_MB`) × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
@@ -157,7 +157,7 @@ At the cap of 125 questions a day (`dailyCap`, `deployment/production.json`), a 
 | Mix | Arithmetic | USD a month |
 |---|---|---:|
 | Every question a first question, every size at its maximum | 3,750 × 0.029552 | 110.82 |
-| Every question a follow-up with 6 full earlier turns | 3,750 × 0.101471 | 380.52 |
+| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.101471 | 380.52 |
 
 The production budget that these totals compare with is `monthlyBudgetUsd`.
 

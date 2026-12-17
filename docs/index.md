@@ -117,5 +117,5 @@ In order to read the pages that are not on the site, open them in your clone or 
 | `skills/ask-hiba/SKILL.md` | The agent skill that sends a question to HIBA and returns the cited answer |
 | `sample-corpus/README.md` | The invented Meridian handbook. A dev deploy with no GitLab project configured copies it into the Corpus bucket |
 | `sample-confluence/README.md` | The 10 invented Confluence pages. A dev deploy does not load them: a person copies them into the Corpus bucket by hand |
-| `assets/rag-system-overview-illustrations/README.md` | 3 pictures of the sync, the answer and the grounding check |
+| `assets/rag-system-overview-illustrations/README.md` | 3 pictures of the sync, the answer and the guardrail grounding check |
 | `presentation/README.md` | The design review deck and how to present it |

@@ -84,7 +84,7 @@
       "layer": "Storage",
       "lane": -2,
       "views": ["query"],
-      "responsibility": "Amazon DynamoDB keeps the recent recorded turns of each session.",
+      "responsibility": "Amazon DynamoDB keeps the recent questions and answers of each session.",
       "citations": [
         {"path": "infra/retrieval-stack.ts", "anchor": "const conversationTable = new Table(this, 'ConversationTable', {", "role": "definition"}
       ]
@@ -414,8 +414,8 @@
       "channel": "data",
       "wiring": false,
       "views": ["query"],
-      "payload": "session + recent turns",
-      "detail": "Amazon DynamoDB `PutCommand` stores the recorded turns after the Answer policy. `GetCommand` reads by session id earlier in the request; the response contains the recent turns.",
+      "payload": "session + recent questions and answers",
+      "detail": "Amazon DynamoDB `PutCommand` stores the question and answer after the Answer policy. `GetCommand` reads by session id earlier in the request; the response contains the recent questions and answers.",
       "citations": [
         {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "new PutCommand({", "role": "call / write"},
         {"path": "src/implementations/dynamo/dynamo-conversation-store.ts", "anchor": "const out = (await this.client.send(", "role": "read"},

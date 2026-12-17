@@ -14,10 +14,10 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 |---|---|---|
 | ANS-1 | Every answer must pass 1 final check, and no path may return an answer that skipped it. | |
 | ANS-2 | When we cannot ground an answer, the system must return a refusal, not a guess or an error page. | A refusal is a normal reply with its own text. |
-| ANS-3 | The grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. | Neither the code default of the threshold nor the production value is calibrated, so a borderline question can be refused on one run and answered on another. |
+| ANS-3 | The guardrail grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. | Neither the code default of the threshold nor the production value is calibrated, so a borderline question can be refused on one run and answered on another. |
 | ANS-4 | When a grounded reply does not answer the question, a second check must turn it into a refusal. | When that check is unavailable, the grounded answer goes out unchecked. |
 | ANS-5 | Every citation must point to a passage we retrieved, each source must get 1 number, and the system must refuse when no citation resolves. | |
-| ANS-6 | A follow-up question must be answered with the earlier turns of the conversation as context. | We use a window of the latest turns, and a conversation expires a set time after its last saved turn. |
+| ANS-6 | A follow-up question must be answered with the earlier questions and answers of the conversation as context. | We use a window of the latest questions and answers, and a conversation expires a set time after its last saved question and answer. |
 | ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. | The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. |
 | ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. | Names, email addresses, phone numbers and usernames are not masked. |
 | ANS-9 | Retrieval must combine keyword search and vector search. | |
@@ -32,7 +32,7 @@ Employees ask in the chat in Backstage, which calls the question API. The requir
 | Id | Requirement | Limit or note |
 |---|---|---|
 | CHAT-1 | Every response must carry its time taken and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. | A request rejected at the API entry carries only an error and its kind. |
-| CHAT-2 | The API must check each request and reject one that is not valid. | A question has a length limit, and the grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. |
+| CHAT-2 | The API must check each request and reject one that is not valid. | A question has a length limit, and the guardrail grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. |
 | CHAT-3 | Each error must map to a fixed HTTP status, and no error may be thrown between modules. | Over the cost limit gives 429, a backend failure 502, a timeout 504 and an invalid request 400. |
 | CHAT-4 | The chat client must never throw, and must return a result that the caller checks. | |
 | CHAT-5 | The chat must run as a Backstage plugin. | |
@@ -188,7 +188,7 @@ In order to keep the code testable and the documents correct, we meet the requir
 
 We left these out on purpose, and adding one starts with a new decision.
 
-- Streaming answers. The grounding check needs the complete answer, so a streamed answer would reach the employee before it was checked.
+- Streaming answers. The guardrail grounding check needs the complete answer, so a streamed answer would reach the employee before it was checked.
 - A retrieval-score floor that decides whether to answer. In-corpus and out-of-corpus scores overlap, and the second answer check does that job.
 - A guarantee of how fast a deleted document stops being cited. Bedrock controls that speed.
 - An uptime target, a recovery point or a recovery time. Recovery is a manual restore or rebuild in eu-west-1.
