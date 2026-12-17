@@ -43,12 +43,12 @@ With both sources configured, the table lists all 32 alarms: 18 in the ingestion
 
 Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, and `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is `PendingConfirmation`. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
-The AWS console names contain the CDK ids plus generated parts, and the plain names we use in prose differ from them:
+The plain names we use in prose differ from the AWS console names. The 2 state machines have fixed names, and the other console names contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |
 |---|---|
-| ImportSource state machine | `ImportSourceMachine` |
-| IndexSource state machine | `IndexSourceMachine` |
+| ImportSource state machine | `RagIngestionStack-import-source` |
+| IndexSource state machine | `RagIngestionStack-index-source` |
 | GitLab and Confluence importer Lambdas | `GitLabImportFn`, `ConfluenceImportFn` |
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 

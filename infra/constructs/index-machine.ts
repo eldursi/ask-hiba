@@ -29,7 +29,7 @@ import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
-import { EXECUTION, EXECUTION_EXPR, LAST_COMPLETE_SYNC_METRIC_NAME, OWNERS, SYNC_METRIC_NAMESPACE, jsonataState, notify } from './sync-steps.js';
+import { EXECUTION, EXECUTION_EXPR, LAST_COMPLETE_SYNC_METRIC_NAME, OWNERS, SYNC_METRIC_NAMESPACE, jsonataState, notify, syncMachineIdentity } from './sync-steps.js';
 import {
   CONTROL_RETRY, DYNAMO_LOCK_RETRY, FRESHNESS_ALARM_EVALUATION_PERIODS, FRESHNESS_ALARM_PERIOD, FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_LOCK,
   INDEX_CAPACITY_RETRY, INDEX_LOCK, SYNC_TIMING, TRANSIENT_INDEX_READ_ERRORS,
@@ -200,6 +200,7 @@ export class IndexSource extends Construct {
     accept.next(startJob);
 
     this.stateMachine = new StateMachine(this, 'Machine', {
+      ...syncMachineIdentity(this, 'index-source'),
       stateMachineType: StateMachineType.STANDARD,
       queryLanguage: QueryLanguage.JSONATA,
       definitionBody: DefinitionBody.fromChainable(accept),

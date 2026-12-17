@@ -20,7 +20,6 @@ const slides = [
   { name: 'architecture-full', title: 'HIBA: the full architecture', crop: '.core-map', lastClick: 0 },
   { name: 'sync-path-2', title: 'We run the job; Bedrock does the indexing', crop: '.anim-stage', lastClick: 9 },
   { name: 'question-path', title: 'Asking a question, end to end', crop: '.slidev-layout', lastClick: 1 },
-  { name: 'question-path-2', title: 'When a question is refused', crop: '.anim-stage', lastClick: 0, auto: { steps: 8, ms: 6000 } },
   { name: 'guardrails', title: 'The guardrails we enabled', crop: '.slidev-layout', lastClick: 1 },
   { name: 'refusal', title: 'When a question is refused', crop: '.anim-stage', lastClick: 0, auto: { steps: 8, ms: 6000 } },
   { name: 'cost-timeline', title: 'Staleness and cost management', crop: '.slidev-layout', lastClick: 4 },

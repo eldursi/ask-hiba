@@ -47,7 +47,7 @@ This procedure is for the person with AWS admin rights. These resources stay aft
 | `RagIngestionStack` | `CorpusBucket`, SystemStateTable (logical id `FreshnessTable`), the S3 Vectors `VectorBucket` and `VectorIndex`, the Knowledge Base role, the Knowledge Base `rag-s3v-kb` and its data sources, `GitlabToken`, `ConfluenceToken` |
 | `RagRetrievalStack` | `FeedbackTable`, `ConversationTable` (it holds question text), the log group `/rag/audit-retrieval` |
 
-The names `rag-s3v-kb` and `/rag/audit-retrieval` are fixed, and so are the names of the data sources (`rag-s3v-kb-s3-<prefix>-sem`). A second deploy fails while they exist. All other names are generated, so a second deploy creates new ones beside the old ones.
+The names `rag-s3v-kb` and `/rag/audit-retrieval` are fixed, and so are the names of the data sources (`rag-s3v-kb-s3-<prefix>-sem`). A second deploy fails while they exist. The 2 state machines also have fixed names, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`, but the stack deletes them with itself, so they do not block a second deploy. The other names in the table are generated, so a second deploy creates new ones beside the old ones.
 
 Before deletion, identify each retained resource and verify its contents. If it contains data or its contents are unknown, stop and get the Owner's decision. Confirm the backup and recovery plan before you delete any retained resource. Then:
 

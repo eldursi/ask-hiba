@@ -428,7 +428,7 @@ This subsection is the only full description of the sync design. It tells what h
 - The source lock is 1 DynamoDB item per source in SystemStateTable. It names its owner, an import run or an index run, and only the owner writes the source's documents or indexes them.
 - An index request is the SQS message that ImportSource sends after a usable import. It has 5 keys.
 
-The console names of the 2 machines contain the construct ids plus generated parts, so we search the console for `ImportSource` and `IndexSource`. The sync parts exist only when at least 1 GitLab project or Confluence space is configured.
+The 2 machines have fixed console names, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`. The sync parts exist only when at least 1 GitLab project or Confluence space is configured.
 
 | What | Exact name |
 |---|---|

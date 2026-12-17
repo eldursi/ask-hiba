@@ -125,7 +125,7 @@ Where it lives: the read is `readSpendStop` in `src/implementations/dynamo/dynam
 This section stops ingestion spend and ingestion writes, which the Spend stop leaves running. No single command stops ingestion, so we do these steps:
 
 1. Disable the schedule of each source (the first part of the block below).
-2. List the ImportSource and IndexSource runs that are in progress (`ImportSourceMachine`, `IndexSourceMachine`).
+2. List the ImportSource and IndexSource runs that are in progress (`RagIngestionStack-import-source`, `RagIngestionStack-index-source`).
 3. Stop each run with `stop-execution`. Disabling the schedule does not stop a run in flight.
 4. List the child executions of a stopped ImportSource run (1 per project or space) and stop any that still run. Step Functions aborts the Map Run, and its running children, when the parent stops, so this step is a check ([AWS docs: Troubleshooting issues in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/troubleshooting.html)).
 5. Stop the Knowledge Base ingestion job of a stopped IndexSource run (`aws bedrock-agent stop-ingestion-job`).
@@ -146,9 +146,9 @@ for NAME in $(aws scheduler list-schedules \
 done
 
 # A run already in flight is not stopped by disabling its schedule:
-for M in ImportSourceMachine IndexSourceMachine; do
+for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
   SM=$(aws stepfunctions list-state-machines \
-    --query "stateMachines[?contains(name,'$M')].stateMachineArn" --output text)
+    --query "stateMachines[?name=='$M'].stateMachineArn" --output text)
   aws stepfunctions list-executions --state-machine-arn "$SM" --status-filter RUNNING
 done
 aws stepfunctions stop-execution --execution-arn "<execution-arn>"
@@ -285,7 +285,7 @@ This section brings the corpus up to date outside the schedule. To import again 
 ```bash
 # Derived here: this is a section an Owner jumps straight to.
 SM=$(aws stepfunctions list-state-machines \
-  --query "stateMachines[?contains(name,'ImportSourceMachine')].stateMachineArn" --output text)
+  --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
 for SOURCE in gitlab confluence; do
   aws stepfunctions start-execution --state-machine-arn "$SM" \
     --name "manual-$SOURCE-$(date -u +%Y%m%dT%H%M%SZ)" --input "{\"source\":\"$SOURCE\"}"
@@ -323,7 +323,7 @@ We use this after `IndexSourceDlqAlarm`. Redrive is denied, and a run name is ne
 # REQUEST: the DLQ message body.
 REQUEST='<index request JSON>'
 SM=$(aws stepfunctions list-state-machines \
-  --query "stateMachines[?contains(name,'IndexSourceMachine')].stateMachineArn" --output text)
+  --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
 aws stepfunctions start-execution --state-machine-arn "$SM" \
   --name "replay-$(date -u +%Y%m%dT%H%M%SZ)" --input "{\"request\":$REQUEST}"
 ```
@@ -344,9 +344,9 @@ We read this section before any manual ingestion, because the source lock decide
 ImportSource starts twice a day for each source, at 03:00 and 12:00 UTC, when the schedules are on. A manual run at any time is safe, because the ownership check decides. This command shows what runs now:
 
 ```bash
-for M in ImportSourceMachine IndexSourceMachine; do
+for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
   SM=$(aws stepfunctions list-state-machines \
-    --query "stateMachines[?contains(name,'$M')].stateMachineArn" --output text)
+    --query "stateMachines[?name=='$M'].stateMachineArn" --output text)
   aws stepfunctions list-executions --state-machine-arn "$SM" --status-filter RUNNING
 done
 ```

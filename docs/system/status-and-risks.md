@@ -109,6 +109,7 @@ This section lists what no live test has shown yet.
 - Cost: no budget value has been checked against a real bill, and a real budget notification has not reached the Budget watcher. Tagged spend has not reached the budgets yet. No Spend stop drill has run in production.
 - Bruno: the wrong-shared-secret request (mode `secret-header`) and the thumbs-down request have not run live.
 - Sync: no failed Map run and no timed-out task has been observed live. The importer duration alarm is read from the code and not yet seen live. The expected result of probe R6 has not run on the current sync design.
+- Sync machine trust: the fixed machine names and the trust policies that accept Step Functions for 1 named machine only are not deployed to dev yet. The next dev deploy must show that both machines start and that the ImportSource Map children run under that trust policy. [VERIFY]
 - Urgent removal: the procedure needs a live drill in the destination account for each source.
 - Scale: the metadata limit is not measured against a real corpus, and throughput is not measured. [Architecture](architecture.md) gives the inferred 3 to 4 questions a second.
 - Answer quality on the real corpus: the Evaluation set has only starter cases over the sample corpus, and no company-corpus evaluation run is recorded. The Deployer builds the real-corpus Evaluation set after the first sync, and the owner then sets the pass marks. The owner spot check of about 30 real questions has not run. We did not measure the chosen engine against another engine.

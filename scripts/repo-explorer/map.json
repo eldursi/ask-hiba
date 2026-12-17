@@ -1760,12 +1760,13 @@
     "path": "infra/constructs/sync-steps.ts",
     "type": "file",
     "summary": "Parts shared by the import and index workflows.",
-    "details": "Holds the freshness metric names, the indexing request contract, the owner names, the JSONata (a query language used inside Step Functions) expressions and the one email both machines send. The email holds only the source, the error name and the execution ARN.",
+    "details": "Holds the freshness metric names, the indexing request contract, the owner names, the JSONata (a query language used inside Step Functions) expressions the one email both machines send, and each machine's fixed name and execution role, which trusts Step Functions only for that machine. The email holds only the source, the error name and the execution ARN.",
     "key": [
       "SYNC_METRIC_NAMESPACE",
       "INDEX_REQUEST",
       "OWNERS",
-      "EXECUTION"
+      "EXECUTION",
+      "syncMachineIdentity"
     ]
   },
   {
@@ -1997,8 +1998,8 @@
   {
     "path": "scripts/repo-explorer/template.html",
     "type": "file",
-    "summary": "The explorer page without its data: layout, styles, the flows, the Code path map tab and the scripts.",
-    "details": "Holds the step-by-step flows, the code that draws the file map, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
+    "summary": "The explorer page without its data: layout, styles, the overview, the Files view, the Code path map tab and the scripts.",
+    "details": "Holds the short overview that links to the docs pages, the code that draws the file map, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
     "key": []
   },
   {
@@ -4597,6 +4598,16 @@
     ]
   },
   {
+    "path": "tests/sync-machine-trust-synth.test.ts",
+    "type": "file",
+    "summary": "Checks that each sync machine has its fixed name and that its execution role trusts Step Functions only for that machine.",
+    "details": "The fixed names let each role's trust policy name 1 machine ARN in aws:SourceArn, with aws:SourceAccount, which guards against the confused deputy problem. It runs with pnpm run check and in CI.",
+    "key": [
+      "fixed name per machine",
+      "trust policy has aws:SourceArn and aws:SourceAccount"
+    ]
+  },
+  {
     "path": "tests/test-app-outdir.test.ts",
     "type": "file",
     "summary": "Fails when a test creates a CDK App without an outdir.",
@@ -5165,20 +5176,6 @@
     "key": []
   },
   {
-    "path": "docs/assets/slides/question-path-2.gif",
-    "type": "file",
-    "summary": "Animated slide picture of the answer checks in order: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
-    "details": "Animated version of the matching PNG, recorded from the deck, for use in slides or docs.",
-    "key": []
-  },
-  {
-    "path": "docs/assets/slides/question-path-2.png",
-    "type": "file",
-    "summary": "Slide picture of the answer checks in order: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
-    "key": []
-  },
-  {
     "path": "docs/assets/slides/question-path.gif",
     "type": "file",
     "summary": "Animated slide picture of the path a question takes through the system.",
@@ -5195,15 +5192,15 @@
   {
     "path": "docs/assets/slides/refusal.gif",
     "type": "file",
-    "summary": "Animated slide picture of when and how a question is refused.",
-    "details": "The same picture as question-path-2.gif, byte for byte, kept under a second name. Animated version of the matching PNG, recorded from the deck.",
+    "summary": "Animated slide picture of when and how a question is refused: the answer checks in order and the text each refusal shows.",
+    "details": "Animated version of the matching PNG, recorded from the deck.",
     "key": []
   },
   {
     "path": "docs/assets/slides/refusal.png",
     "type": "file",
-    "summary": "Slide picture of when and how a question is refused.",
-    "details": "The same picture as question-path-2.png, byte for byte, kept under a second name: the answer checks in order and the text each refusal shows. Captured from the deck in presentation/slidev.",
+    "summary": "Slide picture of when and how a question is refused: the guardrail on the question, the citation check, the grounding check and the non-answer check, with the text each refusal shows.",
+    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration for developers, owners and reviewers.",
     "key": []
   },
   {
@@ -6283,7 +6280,7 @@
   {
     "path": "presentation/slidev/sections/04-core-architecture.md",
     "type": "file",
-    "summary": "Section 4: the core architecture map of the system at Dunelm.",
+    "summary": "Section 4: the core architecture map of the system.",
     "details": "Slides for one section of the deck, with speaker notes in comments. Deck authors edit it.",
     "key": []
   },

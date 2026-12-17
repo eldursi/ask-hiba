@@ -41,7 +41,7 @@ Rules: see the root AGENTS.md.
 - Stacks: `architecture/stack-ownership`, `architecture/wiring`, `stack-namespace`, `static-stacks`, `production-data-protection`.
 - Sync machines, 1 home per fact: ImportSource paths and wiring in `architecture/sync-machines`; IndexSource paths in
   `../infra/constructs/index-machine.test.ts`; the commit and release graph in `architecture/source-record`; timing numbers in
-  `../infra/constructs/sync-timing.test.ts` (settings, history and time bounds, D-265); deployed cadence and the schedule in `architecture/sync-cadence`; alarms in `architecture/sync-alarms`.
+  `../infra/constructs/sync-timing.test.ts` (settings, history and time bounds, D-265); deployed cadence and the schedule in `architecture/sync-cadence`; alarms in `architecture/sync-alarms`; the fixed machine names and each machine role's trust policy in `sync-machine-trust-synth` (D-339).
   Importers: `ingestion-engine-synth`; the bundled allowlists: `../infra/constructs/importer-lambda.test.ts`, `../infra/constructs/cleanup-lambda.test.ts`.
 - Ingestion code (`../ingestion/`): its unit tests sit next to the code (`../ingestion/core/`, `aws/`, `handlers/`, `sources/`); the live suites in `../ingestion/tests/live/` are opt-in and
   need a dev bucket or table (see `../ingestion/AGENTS.md`). There is no Python and no oracle test: `no-python-ingestion` fails on a `.py` file.

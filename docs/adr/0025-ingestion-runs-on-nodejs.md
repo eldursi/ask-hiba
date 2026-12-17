@@ -9,13 +9,13 @@
 
 Ingestion is the part of the system that copies GitLab and Confluence pages into the corpus and asks the Knowledge Base to index them. It runs as 6 Lambdas: the GitLab importer, the Confluence importer, the cleanup of removed projects or spaces, the acceptance Lambda, the finalisation Lambda and the index queue consumer. The cleanup Lambda is deployed once per source, so an account with both sources runs 7 functions.
 
-Node.js and TypeScript are Dunelm's main programming language and runtime, and the query Lambda and every other Lambda in the system already use them. Ingestion needs nothing that only another language provides: it calls the GitLab and Confluence REST APIs and a small set of AWS services.
+TypeScript is the language the team uses most and is most comfortable with, and the query Lambda, the infrastructure code and every other Lambda in the system are already TypeScript on Node.js. Ingestion needs nothing that only another language provides: it calls the GitLab and Confluence REST APIs and a small set of AWS services.
 
 A second language for ingestion would add a second toolchain, a second test runner and a second layering rule. Additionally, the query Lambda and ingestion share contracts, such as the shape of an index request. With 2 languages, each of those contracts exists twice, and 2 test suites must keep the copies in step.
 
 ## Decision
 
-We run the 7 ingestion Lambdas on Node.js 24, write them in TypeScript and bundle them like every other Lambda in the system. The reason is consistency with Dunelm's main language and with the rest of the system.
+We run the 7 ingestion Lambdas on Node.js 24, write them in TypeScript and bundle them like every other Lambda in the system. The reason is that TypeScript is the language the team knows best, and the rest of the system is TypeScript.
 
 All ingestion code lives in 1 top-level folder with 4 parts:
 
@@ -24,7 +24,7 @@ All ingestion code lives in 1 top-level folder with 4 parts:
 - The AWS part holds the adapters for S3, DynamoDB, Step Functions, Bedrock, CloudWatch and Secrets Manager.
 - The handlers part holds 1 entry file per Lambda. These are the only files that read the process environment.
 
-We considered Python. We did not choose it because it is not Dunelm's main language, and it adds a second toolchain and a second copy of every shared contract.
+We considered Python. We did not choose it because the team is less comfortable with it, and it adds a second toolchain and a second copy of every shared contract.
 
 We also considered putting the code in the query Lambda's folder. We did not choose that, because the query Lambda has its own rule for environment variables and 1 wiring file.
 
@@ -36,7 +36,7 @@ Ingestion depends on 5 AWS SDK packages that the owner approved, and on the 2 Dy
 
 The HTTP client for the source APIs refuses redirects. So no access token follows a redirect to another host.
 
-We revisit this decision if Dunelm changes its main language, or if ingestion needs a library that exists only for another language.
+We revisit this decision if the team moves to another language, or if ingestion needs a library that exists only for another language.
 
 ## Where it lives
 

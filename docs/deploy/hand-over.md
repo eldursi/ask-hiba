@@ -204,14 +204,14 @@ sequenceDiagram
 
 Any failure that a machine handles ends in 1 email to `OpsAlerts`: "RAG sync: import failed" or "RAG sync: index failed". A machine timeout or a manual stop sends no such email. Instead, these alarms notify `OpsAlerts`: `ImportSourceTimedOutExecutionsAlarm`, `ImportSourceAbortedExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` and `IndexSourceAbortedExecutionsAlarm`.
 
-1. Start the GitLab sync and read its result. The state machine names start with `ImportSourceMachine` and `IndexSourceMachine`.
+1. Start the GitLab sync and read its result. The state machines are named `RagIngestionStack-import-source` and `RagIngestionStack-index-source`.
 
    ```bash
    RUN="manual-$(date -u +%Y%m%dT%H%M%SZ)"
    IMPORT_SM=$(aws stepfunctions list-state-machines --region eu-west-1 \
-     --query "stateMachines[?contains(name,'ImportSourceMachine')].stateMachineArn" --output text)
+     --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
    INDEX_SM=$(aws stepfunctions list-state-machines --region eu-west-1 \
-     --query "stateMachines[?contains(name,'IndexSourceMachine')].stateMachineArn" --output text)
+     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
    aws stepfunctions start-execution --region eu-west-1 --state-machine-arn "$IMPORT_SM" \
      --name "$RUN" --input '{"source":"gitlab"}'
    # Later: the ImportSource run first, then the IndexSource run named gitlab-$RUN.

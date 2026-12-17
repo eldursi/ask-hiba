@@ -36,7 +36,7 @@ import sourceRecord from '../../contracts/source-record.contract.json' with { ty
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { buildImportProcessor } from './import-batch-steps.js';
-import { EXECUTION, IMPORT_OWNER, INDEX_REQUEST, ISO_SECONDS, jsonataState, notify } from './sync-steps.js';
+import { EXECUTION, IMPORT_OWNER, INDEX_REQUEST, ISO_SECONDS, jsonataState, notify, syncMachineIdentity } from './sync-steps.js';
 import {
   checkImportPayload, CONTROL_RETRY, DYNAMO_LOCK_RETRY, IMPORT_THROTTLE_RETRY, SEND_RETRY, SYNC_SCHEDULE_EXPRESSION,
   SYNC_TIMING, type SourceImportSettings,
@@ -232,6 +232,7 @@ export class ImportSource extends Construct {
     select.next(acquire);
 
     this.stateMachine = new StateMachine(this, 'Machine', {
+      ...syncMachineIdentity(this, 'import-source'),
       queryLanguage: QueryLanguage.JSONATA,
       definitionBody: DefinitionBody.fromChainable(select),
       timeout: SYNC_TIMING.importTimeout,

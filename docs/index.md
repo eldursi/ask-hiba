@@ -9,7 +9,7 @@ An employee asks a question in Backstage, the company's documentation website, a
 Every new reader reads the same 4 pages first, in this order. None of them needs AWS access, and each page links to the next one.
 
 1. [System map](system/system-map.md): the parts of HIBA, where each part runs and who can call the API.
-2. [Repo explorer](system/repo-explorer.html): a question, a sync and an alarm step by step, and what every file in the repository does. Its Code path map tab shows the same paths as a picture that you can rotate.
+2. [Repo explorer](system/repo-explorer.html): what every file in the repository does, and a Code path map that draws the question, sync and operations paths as a picture you can rotate, with the code behind each part.
 3. [Code tour](system/code-tour.md): 1 question followed through the code, from the chat to the answer, with a worked example that follows a sample document and a sample question from start to end.
 4. [Glossary](glossary.md): the meaning of each word, such as Spend stop and Last complete sync. Keep it open while you read. The site shows the file `GLOSSARY.md` from the repository root.
 

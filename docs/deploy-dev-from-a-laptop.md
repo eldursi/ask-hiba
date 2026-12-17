@@ -136,7 +136,7 @@ aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')
 aws stepfunctions list-state-machines --query "stateMachines[].name" --output text
 ```
 
-**Worked when:** both stacks show `UPDATE_COMPLETE` (`CREATE_COMPLETE` on a first deploy). With a source set, the second command lists the ImportSource and IndexSource machines (`ImportSourceMachine...` and `IndexSourceMachine...` in AWS). Then run the [Test](#test) steps.
+**Worked when:** both stacks show `UPDATE_COMPLETE` (`CREATE_COMPLETE` on a first deploy). With a source set, the second command lists the ImportSource and IndexSource machines (`RagIngestionStack-import-source` and `RagIngestionStack-index-source` in AWS). Then run the [Test](#test) steps.
 
 ## When a deploy fails on an export in use
 

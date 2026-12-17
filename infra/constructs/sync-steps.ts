@@ -1,7 +1,10 @@
 // The shared parts of ImportSource and IndexSource: the indexing request contract,
-// the freshness metric, the 1 email both machines send, and the JSONata expressions both use.
+// the freshness metric, the 1 email both machines send, the JSONata expressions both use, and each machine's
+// fixed name and execution role.
 // Both machines are JSONata state machines. Rules: every email holds only the source, the error name
 // and the execution ARN; the `error` variable is assigned on every path into the email.
+import { ArnFormat, Stack } from 'aws-cdk-lib';
+import { Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { CustomState, QueryLanguage, TaskInput } from 'aws-cdk-lib/aws-stepfunctions';
 import { SnsPublish } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
@@ -58,4 +61,24 @@ export function jsonataState(scope: Construct, id: string, stateJson: Record<str
   const state = new CustomState(scope, id, { stateJson });
   (state as unknown as { queryLanguage: QueryLanguage }).queryLanguage = QueryLanguage.JSONATA;
   return state;
+}
+
+/**
+ * The fixed name of a sync machine, `<stack name>-<suffix>`, unique per account and Region like the stack name.
+ * Its execution role trusts Step Functions only for this 1 machine of this account (confused-deputy guard,
+ * `aws:SourceArn` and `aws:SourceAccount`, AWS Step Functions Developer Guide, "Creating an IAM role for your
+ * state machine"). The ARN is built from the name, so the role does not depend on the machine.
+ */
+export function syncMachineIdentity(scope: Construct, suffix: string): { stateMachineName: string; role: Role } {
+  const stack = Stack.of(scope);
+  const stateMachineName = `${stack.stackName}-${suffix}`;
+  const machineArn = stack.formatArn({
+    service: 'states', resource: 'stateMachine', resourceName: stateMachineName, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+  });
+  const role = new Role(scope, 'MachineRole', {
+    assumedBy: new ServicePrincipal('states.amazonaws.com', {
+      conditions: { ArnLike: { 'aws:SourceArn': machineArn }, StringEquals: { 'aws:SourceAccount': stack.account } },
+    }),
+  });
+  return { stateMachineName, role };
 }

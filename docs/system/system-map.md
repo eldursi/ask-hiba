@@ -122,4 +122,4 @@ This section points to the reasons behind the design. The "Current decisions" ta
 
 ## Next
 
-The next Start here page is the [repo explorer](repo-explorer.html), which plays each flow step by step and explains every file. The [docs home](../index.md) gives the reading path for each role.
+The next Start here page is the [repo explorer](repo-explorer.html), which explains every file and draws the code behind each path. The [docs home](../index.md) gives the reading path for each role.

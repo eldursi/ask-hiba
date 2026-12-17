@@ -1094,6 +1094,6 @@ The sections above explain the design in plain words. This table holds the exact
 
 ## Related pages
 
-- [Repo explorer](repo-explorer.html): the flows step by step and every file.
+- [Repo explorer](repo-explorer.html): every file explained, and the code path map.
 - [Code tour](code-tour.md): 1 question followed through the code.
 - [Architecture reference](architecture.md): the entry page of How it works.

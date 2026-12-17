@@ -201,13 +201,14 @@ The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 
 
 ### AWS Step Functions
 
-2 reusable Standard state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute limit of Express is too short to poll an ingestion job. Both write `ERROR`-level execution logs. We create them only when at least 1 GitLab project or Confluence space is configured. ImportSource and IndexSource each have a timeout as a safety limit. A managed policy denies redrive on both machines' executions and on the Map children, because a redrive resets the machine timeout, and the deployer attaches it to the Owner's roles. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
+2 reusable Standard state machine definitions run the sync, ImportSource and IndexSource. We chose Standard because the 5-minute limit of Express is too short to poll an ingestion job. Both write `ERROR`-level execution logs. We create them only when at least 1 GitLab project or Confluence space is configured. ImportSource and IndexSource each have a timeout as a safety limit. Each machine has a fixed name, the stack name followed by `import-source` or `index-source`, so its execution role can trust Step Functions for that 1 machine only. A managed policy denies redrive on both machines' executions and on the Map children, because a redrive resets the machine timeout, and the deployer attaches it to the Owner's roles. [The ingestion path](architecture.md#the-ingestion-path-end-to-end) tells the whole story, and [Diagrams](diagrams.md#6-sync-machines-state-by-state) draws every state.
 
 | Item | Names and files |
 |---|---|
-| ImportSource | `ImportSource/Machine` in `infra/constructs/import-machine.ts`, 15 states |
+| ImportSource | `ImportSource/Machine` in `infra/constructs/import-machine.ts`, 15 states; name `RagIngestionStack-import-source` |
 | ImportSource child | 5 states, in `infra/constructs/import-batch-steps.ts` |
-| IndexSource | `IndexSource/Machine` in `infra/constructs/index-machine.ts`, 10 states |
+| IndexSource | `IndexSource/Machine` in `infra/constructs/index-machine.ts`, 10 states; name `RagIngestionStack-index-source` |
+| Fixed names and execution roles | `syncMachineIdentity` in `infra/constructs/sync-steps.ts` |
 | Redrive denial | `SyncNoRedrive`, in `infra/ingestion-stack.ts` |
 | Ownership inspection policy | `IndexSourceOwnershipInspection` ([D-265](../decision-log.md#d-265)) |
 
@@ -255,6 +256,7 @@ CloudFront serves the docs site, and only the docs stack uses it. The distributi
 The stacks use roles and inline policies throughout, and the code documents each notable scoping choice in its file. The main scopes are these:
 
 - The Knowledge Base service role trusts Bedrock only for this account and only for Knowledge Base ARNs, which guards against the confused deputy problem.
+- Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name, for the same reason.
 - A role can be passed only to Bedrock.
 - S3 grants are per prefix. Each importer gets only its own prefix and state files, and only the actions it calls, plus a bucket listing so that a missing key answers 404.
 - The API Gateway methods have no Lambda permission for the console's test button, so API Gateway invokes the query Lambda only from the deployed stage.
@@ -266,6 +268,7 @@ The stacks use roles and inline policies throughout, and the code documents each
 | Item | Names and files |
 |---|---|
 | Knowledge Base trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `knowledge-base/*` |
+| Sync machine trust | `aws:SourceAccount`, and `ArnLike aws:SourceArn` on `stateMachine:RagIngestionStack-import-source` or `stateMachine:RagIngestionStack-index-source` |
 | Pass role | `iam:PassedToService = bedrock.amazonaws.com` |
 | S3 prefixes | `gitlab/*`, `confluence/*`; state files `ingestion-state/gitlab/*` and `ingestion-state/confluence/*` (`objectKeyPatterns` in `SOURCE_IMPORTS`, `infra/constructs/importer-lambda.ts`); `s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`, `s3:ListBucket` |
 | Query role items | `source#<source>`, `spend-stop`, `count#*`; `dynamodb:GetItem` and `dynamodb:PutItem` on `ConversationTable`; `s3vectors:QueryVectors` and `s3vectors:GetVectors` on the index ARN |
