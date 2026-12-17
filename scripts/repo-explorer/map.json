@@ -1998,8 +1998,8 @@
   {
     "path": "scripts/repo-explorer/template.html",
     "type": "file",
-    "summary": "The explorer page without its data: layout, styles, the overview, the Files view, the Code path map tab and the scripts.",
-    "details": "Holds the short overview that links to the docs pages, the code that draws the file map, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
+    "summary": "The explorer page without its data: layout, styles, the 7 views and the scripts.",
+    "details": "Holds the Overview, the step-by-step players of Ask a question (with a mockup of the Backstage chat), Sync and Ops and alarms with their scenario data, People and journeys, the code that draws the Files tree, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
     "key": []
   },
   {
