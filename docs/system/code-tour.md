@@ -93,7 +93,7 @@ Generation has one production implementation. When it stops, the result depends 
 
 ### 9. Answer policy
 
-The Answer policy resolves the citations, runs the single grounding check, and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
+The Answer policy resolves the citations, runs the guardrail grounding check, the only grounding check in the system, and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
 
 ??? example "Step through the Answer policy"
 
