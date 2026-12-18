@@ -23,7 +23,7 @@ After the 4 Start here pages, find your role in the table and read its pages in 
 |---|---|
 | Employee, who asks questions | You ask in the Backstage chat, which needs no documentation. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap for employees and the people who support them, and [Chat messages](system/chat-messages.md) lists every message the chat shows. |
 | Content owner, who writes the source pages | 1. [Publish, change or remove a page](system/journey-content-owner.md)<br>2. [Sources and tokens](sources-and-tokens.md) |
-| Owner, who decides scope, cost and risk | 1. [Requirements](system/requirements.md)<br>2. [Status and risks](system/status-and-risks.md)<br>3. [Owner checklist](owner-checklist.md)<br>Then: [Why this design](system/why-this-design.md), [Cost](system/cost.md) and the [Current decisions](current-decisions.md) |
+| Owner, who decides scope, cost and risk | 1. [Requirements](system/requirements.md)<br>2. [Status, risks and owner actions](system/status-and-risks.md)<br>Then: [Why this design](system/why-this-design.md), [Cost](system/cost.md) and the [Current decisions](current-decisions.md) |
 | Owner, when an alarm fires | 1. [Alarms](RUNBOOK.md)<br>2. [Operations procedures](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
 | Developer, who changes the code | 1. The [domain model](domain-model.md)<br>2. [Rules for developers and agents](agent-rules.md), then the `AGENTS.md` of the folder you change<br>3. [When you change something](when-you-change-something.md)<br>4. [Code](system/code.md), then [Architecture](system/architecture.md), [Importing and indexing](system/importing-and-indexing.md) and [Answering](system/answering.md)<br>5. [Writing style](writing-style.md) before you write docs<br>To deploy your change: [Set up a new dev account](new-dev-account.md) the first time, then [Update the dev account](deploy-dev-from-a-laptop.md). The README section "Developer setup" lists the commands that run the code. |
 | Deployer, who configures and deploys | 1. [Deployer guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Hand over](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result<br>Then: [Release checks](release-checks.md) and the [company evaluation set](deploy/company-evaluation-set.md) |
@@ -94,10 +94,8 @@ In order to find a page by the question it answers, read the What it answers col
 
 | Page | What it answers |
 |---|---|
-| [Requirements](system/requirements.md) | What HIBA must do and how well |
-| [Requirements evidence](system/requirements-evidence.md) | Which code, settings, tests and decisions meet each requirement |
-| [Status and risks](system/status-and-risks.md) | What runs where, what is outstanding, and which risks remain |
-| [Owner checklist](owner-checklist.md) | The outstanding decisions and actions that only the Owner can take |
+| [Requirements](system/requirements.md) | What HIBA must do and how well, how we meet each requirement and where it is checked |
+| [Status, risks and owner actions](system/status-and-risks.md) | What runs where, what is outstanding, which risks remain, and the decisions and actions only the Owner can take |
 | [Why this design](system/why-this-design.md) | Why we built HIBA on a Bedrock Knowledge Base on S3 Vectors, and not on another option |
 | [Cost](system/cost.md) | How we limit spend, and what a question and a month cost |
 | [Current decisions](current-decisions.md) | Which choices are current, each in one row |

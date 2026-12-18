@@ -1,6 +1,6 @@
 # Alarms
 
-In order to respond to an alarm email, we find its id in the table below and do what the row says to check or do first. The link in the row leads to the steps and the detail for that alarm.
+In order to respond to an alarm email, we find its id in the table below and do what the row says to check or do first. The link in the row leads to the steps and the detail for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, with the probes, and [Operations](operations.md) holds the procedures that this page links to. The reasons for the design are in [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) (one email for a failed sync) and [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) (the 2 API modes).
 
 | Alarm | Meaning | First action |
 |---|---|---|
@@ -43,7 +43,7 @@ In order to find an alarm in the AWS console, we search for the id that the alar
 
 Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The alarms on timed-out and stopped runs of the ImportSource and IndexSource step functions, which import and index a source, use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
-Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, and `./scripts/deploy-dev.sh --checks` shows a warning while the subscription is `PendingConfirmation`. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
+Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
 In order to find a component in the AWS console, we use the names below. The step functions have fixed names, and the other console names contain the CDK ids plus generated parts:
 
@@ -81,7 +81,7 @@ The org-wide daily question cap is spent: an audit record has `errorKind = cost/
 1. Search `/rag/audit-retrieval` for the senders by `sourceIp`.
 2. Raise `dailyCap` only after a cost review, as [Daily question cap](operations.md#daily-question-cap) describes.
 
-In order to stop anonymous traffic, we can switch the API from mode `none`, which has no authentication, to mode `secret-header`, in which the API accepts only requests that carry the shared secret.
+In order to stop anonymous traffic, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes.
 
 ### Every question fails with a permanent error
 
@@ -107,7 +107,7 @@ The query Lambda could not write an audit record, and it logged `audit-delivery-
 2. Check that `/rag/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-The kinds of request behave differently when the audit write fails. An answered request is refused with 502 `audit/backend-unavailable`, so every delivered answer has a record. A request that the API entry rejects keeps its rejection, because that write is best effort. [Diagnose a user report](operations.md#diagnose-a-user-report) explains what a missing record means.
+An answered request is refused with 502 `audit/backend-unavailable`, so every delivered answer has a record. [Diagnose a user report](operations.md#diagnose-a-user-report) explains what a missing record means for each kind of request.
 
 ### Many questions are refused
 
@@ -150,7 +150,7 @@ All reserved query Lambda instances were busy. API Gateway then returns HTTP 500
 1. Search `/rag/audit-retrieval` for the senders by `sourceIp`.
 2. If it is real demand, report it, because more concurrency is a code change.
 
-The stage burst does not stop a sudden parallel burst. The Backstage backend retries that 500 once and then returns 503. In order to stop one heavy sender, we can switch the API from mode `none`, which has no authentication, to mode `secret-header`, in which the API accepts only requests that carry the shared secret.
+The stage burst does not stop a sudden parallel burst. The Backstage backend retries that 500 once and then returns 503. In order to stop one heavy sender, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes.
 
 ### Answers are slow
 
@@ -192,7 +192,7 @@ This alarm watches the email that each thumbs-down sends.
 
 ### A thumbs-down email is lost
 
-A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in the `FeedbackTable` DynamoDB table that stores each report. A record that the Pipe cannot deliver goes to the dead-letter queue `FeedbackNotifyDlq`.
+A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in the `FeedbackTable` DynamoDB table that stores each report. A record that the Pipe cannot deliver goes to the dead-letter queue `FeedbackNotifyDlq`, which keeps it for 14 days.
 
 1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason. [VERIFY: read from the code; no lost email has been observed]
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
@@ -204,7 +204,7 @@ A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost.
 
 These alarms watch the ImportSource and IndexSource step functions, the importer Lambdas and the Knowledge Base ingestion job.
 
-ImportSource runs the importer Lambda once for each project or space in a Map step, which is the state that runs the importer once per project or space. Each of those runs is a child execution. The source lock is the lock that lets only one sync of a source run at a time. When an importer call cannot continue safely, it returns `unsafe`, the result that tells ImportSource to stop the import. ImportSource then marks the source lock draining, which makes late importer calls stop, and waits 960 s before it releases the lock.
+ImportSource runs the importer Lambda once for each project or space in a Map step, which is the state that runs the importer once per project or space. Each of those runs is a child execution. The source lock is the lock that lets only one sync of a source run at a time. When an importer call cannot continue safely, it returns `unsafe`, the result that tells ImportSource to stop the import. ImportSource then marks the source lock draining, which makes late importer calls stop, and waits before it releases the lock, as [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends) describes.
 
 ### An importer fails
 
@@ -271,7 +271,7 @@ An ImportSource run hit its 12-hour timeout. No email went out, because a step f
 1. Read the last child executions in the run history.
 2. Do not redrive. The managed policy `SyncNoRedrive` denies redrive on both step functions, and the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) attaches it to the roles that the Owner and the Deployer use. We start a new run instead.
 
-The next schedule recovers the lock only after the expiry, which is 45,000 s from the run's start, plus the 960 s drain. Each project or space then resumes from its state file. [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives the timing.
+The next schedule recovers the lock only after its expiry plus the drain, as [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives. Each project or space then resumes from its state file.
 
 ### An ImportSource run is stopped
 
@@ -400,7 +400,7 @@ A repeated thumbs-down on the same answer sends another email. There is no daily
 
 To read the full report, open `FeedbackTable` in the console and get the item `pk = <traceId>`. To read the question, search `/rag/audit-retrieval` for the `traceId`, as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
-A record that fails 3 tries, or is older than 1 hour, goes to the queue `FeedbackNotifyDlq`, which keeps it for 14 days. The report itself stays in `FeedbackTable`, and `FeedbackNotifyDlqAlarm` fires on 1 message.
+A record that cannot be delivered goes to the queue `FeedbackNotifyDlq`, as [A thumbs-down email is lost](#a-thumbs-down-email-is-lost) describes.
 
 The Pipe writes errors to its own log group at level `ERROR`, without the record, so no comment text goes into logs.
 
@@ -417,19 +417,3 @@ To see the flow, open the diagram, and to watch it step by step, open the animat
 ??? example "Steps of a thumbs-down email"
 
     ![A thumbs-down goes from the feedback table through the Pipe to the alarm inbox](assets/slides/feedback-flow.gif)
-
-## Where it lives
-
-| What | Where |
-|---|---|
-| The test that fails when a pinned alarm has no row in the table | `tests/architecture/alarm-names.architecture.test.ts` |
-| Freshness alarm settings | `treatMissingData: BREACHING` in `infra/constructs/index-machine.ts`; `FRESHNESS_ALARM_WINDOW_HOURS` and `HEALTHY_RUN_HOURS` in `infra/constructs/sync-timing.ts`; `indexWarnAfterHours` in `contracts/query-settings.ts`; the OK action is set by `opsAlarm` |
-| Importer stop point and batch size | `TIME_MARGIN_MS` and `BATCH_SIZE` in `contracts/runtime-constants.ts`; [D-266](decision-log.md#d-266) |
-| Metadata size limits | `AGENTS.md`, "Cannot change in place"; `ingestion/core/metadata-size-budget.test.ts` tests the margin |
-| Why a failed sync sends one email | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
-| Why a failed sync can send no email | [D-287](decision-log.md#d-287) |
-| API modes `none` and `secret-header` | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| Why a thumbs-down sends an email to the alarm inbox | [D-270](decision-log.md#d-270) |
-| Why a change to the list of projects or spaces needs a redeploy | [D-121](decision-log.md#d-121) |
-| What each failure returns, and the probes | [Failure modes](system/failure-modes.md) |
-| The procedures this page links to | [Operations](operations.md) |

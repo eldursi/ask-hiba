@@ -354,7 +354,7 @@ In ingestion, the core code depends only on interfaces, and no source imports an
 
 ### The answer path and fixed points
 
-The answer path has no extension points: every question takes the same steps ([D-212](../decision-log.md#d-212)). A change to any of these replaces a resource: the chunking settings (the data source), the non-filterable metadata keys (the index) and the embedding model (the Knowledge Base). The Region is `eu-west-1`, asserted per stack.
+The answer path has no extension points: every question takes the same steps. A change to any of these replaces a resource: the chunking settings (the data source), the non-filterable metadata keys (the index) and the embedding model (the Knowledge Base). The Region is `eu-west-1`, asserted per stack.
 
 ## Where the exact names live
 

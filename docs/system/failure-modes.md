@@ -8,7 +8,7 @@ In order to see what a reader gets when a question fails, follow the question in
 
 ### Before the Lambda (Backstage and API Gateway)
 
-Before a question reaches the query Lambda, 3 limits can refuse it. The Backstage backend limits questions per user and in total, the API Gateway stage has a throttle, and the query Lambda has a reserved concurrency, which is the number of Lambda instances kept for it. The [Answering page](answering.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
+Before a question reaches the query Lambda, the Backstage backend, the API Gateway stage throttle and the reserved concurrency of the Lambda can refuse it. The [Answering page](answering.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
 
 ??? example "A question before the Lambda"
 
@@ -28,14 +28,9 @@ Before a question reaches the query Lambda, 3 limits can refuse it. The Backstag
       class IN ok
     ```
 
-| What | Where it lives |
-|---|---|
-| The Backstage limits | `createQueryLimiter` in `backstage-plugin-rag-backend/src/router.ts` |
-| The Lambda concurrency | `QUERY_RESERVED_CONCURRENCY` in `query-api-construct.ts` |
-
 ### Inside the Lambda
 
-Inside the query Lambda, the API entry, the first check in the Lambda, validates the request. The Lambda then reads the index age (unknown on a failed read), checks the Spend stop and the daily cap in the cost guard (the check of spend and question count), generates the answer, applies the guardrail and the Answer policy, and writes the audit record. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
+The query Lambda answers in the order that [the question path](answering.md#the-question-path-end-to-end) describes, and the diagram shows where each step can stop it. A malformed generation request gives 502 `retrieval/invalid-input` or `generation/invalid-input`, which the chat shows with its own title.
 
 ??? example "A question inside the Lambda"
 
@@ -121,29 +116,11 @@ To find which status and error name a failure returns, look up the stop in this 
 
 The mark "(client)" on a kind means that the browser client sets it, because the response body has no `error` field. A non-answer shows the model's own reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
-| What | Where it lives |
-|---|---|
-| HTTP status | `ERROR_PRESENTATION` in `src/modules/serving/query-handler.ts` |
-| API entry statuses | `makeQueryHandler` in `src/implementations/serving/lambda-handler.ts` |
-| API text | `ERROR_PRESENTATION`, and the `reject` calls of the API entry |
-| Backstage text | `USER_BUSY`, `USER_RATE`, `ALL_BUSY`, `STILL_BUSY`, `UNREACHABLE`, `TIMED_OUT` in `backstage-plugin-rag-backend/src/router.ts` |
-| UI title | `errorTitle` in `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts`; refusal titles in `toAnswerView` (`answer-view-model.ts`) |
-| Client text for `timeout` and `not_allowed` | `ragErrorMessage` in `answer-view-model.ts` |
-| A non-answer shows the model's own reply | D-294 |
-| Client-set kinds | `toRagError`, `isBackendRefusal` and `isBusy` in `client.ts` |
-
 ### Known issues in the error text
 
 One mapping in the client reads wrong to a user: a configuration error reads as "busy". The code behaves as described, and no ticket exists to change it.
 
 A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
-
-| Behaviour | Where it lives |
-|---|---|
-| The client maps a status to a kind | `toRagError` and `isBusy` in `client.ts` |
-| The Backstage backend passes the body through | `callApi` in `router.ts` |
-| The tone of the error box | `errorTone` in `answer-view-model.ts` |
-| The status and kind of each server error | `ERROR_PRESENTATION` in `query-handler.ts` |
 
 ## Failure ids, table columns and severity
 
@@ -200,15 +177,15 @@ A model can still follow a planted sentence (inferred).
 
 ### S5 No document-level access control
 
-A page that the Confluence service account can read is indexed, even when most employees cannot read it, and its restricted text then reaches every User.
+A page that the Confluence service account can read is indexed, even when most employees cannot read it, and its restricted text then reaches every User. The [corpus readability rule](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) records this.
 
 ### S6 In mode `none`, the feedback endpoint takes any valid trace id and verdict
 
-A valid request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. In mode `secret-header`, the edge also needs the shared secret. Spam can add false reports to the Feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
+A valid `POST /feedback` request has a nonblank trace id of up to 256 characters and a verdict of `up` or `down`, and a made-up trace id passes. In mode `secret-header`, the edge also needs the shared secret. Spam can add false reports to the Feedback that Evaluation set cases come from. Each thumbs-down also sends 1 email with no cap, so spam can fill the ops mailbox. This is an accepted risk.
 
 ### S7 A principal calls an importer directly
 
-Any principal with the right to invoke an importer can send an event that names a source, a project or space and an owner. The importer still checks the source lock before it writes, and a write needs the current owner name of the source lock and the importer's own source. The importer refuses a project or space outside the projects and spaces configured for import with `ImportRequestInvalid`. IAM bounds the exposure.
+Any principal with the right to invoke an importer (`lambda:InvokeFunction`) can send an event that names a source, a project or space and an owner. The importer still checks the source lock before it writes, and a write needs the current owner name of the source lock and the importer's own source. The importer refuses a project or space outside the projects and spaces configured for import with `ImportRequestInvalid`. IAM bounds the exposure.
 
 ### S8 The audit log keeps question text and source IP
 
@@ -216,15 +193,15 @@ The audit log keeps the question text and the source IP, which is personal data 
 
 ### S9 A confused deputy publishes to the budget topic
 
-A confused deputy is a service that acts for a caller who should not have that right. Conditions on the source account and the source ARN prevent it on the budget topic, and so does the message validation of the Budget watcher (the Lambda that sets the Spend stop when the budget alert arrives).
+A confused deputy is a service that acts for a caller who should not have that right. Conditions on the source account and the source ARN (`aws:SourceAccount` and `aws:SourceArn`) in the policy of the budget topic `BudgetAlarmTopic` prevent it, and so does the message validation of the Budget watcher (the Lambda that sets the Spend stop when the budget alert arrives).
 
 ### S10 In mode `none`, a session id is a bearer key
 
-The API returns the raw session id, a random UUID, and the conversation continues any id that has a valid format and stored, unexpired questions and answers, while any other id starts a new session. Therefore anyone who holds an existing valid session id can continue that conversation and read its answers. The identity header can be forged, so there is no binding. Those answers come from the same corpus that mode `none` already exposes (S1). Mode `secret-header` closes it, because the session id is then signed for 1 User. The audit keeps only a hash of the session id.
+The API returns the raw session id, a random UUID, and the conversation continues any id that has a valid format and stored, unexpired questions and answers, while any other id starts a new session. Therefore anyone who holds an existing valid session id can continue that conversation and read its answers. The identity header `x-rag-user` can be forged, so there is no binding. Those answers come from the same corpus that mode `none` already exposes (S1). Mode `secret-header` closes it, because the session id is then signed for 1 User. The audit keeps only a hash of the session id.
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
-The invocation log holds full prompts (the question and the retrieved passages) and answers before the guardrail masks them. It also logs the Bedrock calls of other workloads in the account, as the [data-flow inventory](data-flow-inventory.md) records. Personal data in questions and answers is kept for the log retention, and readers with the unmask right see it unmasked.
+The invocation log, the log group `/rag/bedrock-invocations`, holds full prompts (the question and the retrieved passages) and answers before the guardrail masks them. It also logs the Bedrock calls of other workloads in the account, as the [data-flow inventory](data-flow-inventory.md) records. Personal data in questions and answers is kept for the log retention, and readers with the `logs:Unmask` right see it unmasked.
 
 | Row | Reported by | Probe | Gap |
 |---|---|---|---|
@@ -239,18 +216,6 @@ The invocation log holds full prompts (the question and the retrieved passages) 
 | S9 | The Budget watcher declines | R3 with a wrong `TopicArn` | none |
 | S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm (owner checklist row 2.1) |
 | S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off in dev. The Owner names who may hold `logs:Unmask` (data-flow inventory). |
-
-| Failure | Where it lives |
-|---|---|
-| S1, S2, S10 | ADR-0020 (modes `none` and `secret-header`); `x-rag-shared-secret` |
-| S3 | `makeQueryHandler` in `lambda-handler.ts` |
-| S5 | `AGENTS.md` rule 7; ADR-0010 |
-| S6 | `POST /feedback`; `handleFeedback` in `src/modules/serving/feedback-handler.ts`; D-226 (Evaluation set cases); D-270 (the email, accepted risk) |
-| S7 | `lambda:InvokeFunction`; the event `{source, projectOrSpace, owner}`; `ingestion/core/scope-worker.ts` |
-| S8 | [D-238](../decision-log.md) (data-flow inventory) |
-| S9 | `aws:SourceAccount` and `aws:SourceArn` in the `BudgetAlarmTopic` policy in `cost-control-construct.ts`; `identifyBudgetNotification` in `infra/lambdas/budget-watcher/index.ts`; `infra/lambdas/budget-watcher/index.test.ts`, `tests/architecture/cost-controls.architecture.test.ts` |
-| S10 | `Conversation.open`; `x-rag-user`; `sessionHash`; `src/modules/serving/session-binding.ts` |
-| S11 | the log group `/rag/bedrock-invocations`; `logs:Unmask` |
 
 ## Operations
 
@@ -278,11 +243,11 @@ The index mode decides whether hybrid search works, and a vector index in mode `
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
-The rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Therefore warm environments accept only the old value, and new ones only the new value ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)). Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value. Open conversations also restart (Q7.14). AWS gives no exact maximum life of a warm environment, and Lambda ends execution environments every few hours, also for functions that it invokes all the time.
+A rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value, and open conversations restart (Q7.14). [Rotate the shared secret](../operations.md#rotate-the-shared-secret) gives the steps and explains how long the window lasts.
 
 ### O8 The feedback email Pipe fails
 
-The Pipe (the EventBridge Pipe that sends each thumbs-down to the ops topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template makes invalid JSON. The Pipe then retries 2 times (3 tries), and a record that still fails, or is older than 1 hour, goes to the dead-letter queue of the Pipe. The Owner then misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
+The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to the `OpsAlerts` topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template makes invalid JSON. The record then goes to the dead-letter queue `FeedbackNotifyDlq` ([the alarm](../RUNBOOK.md#a-thumbs-down-email-is-lost) gives the retry rules). The Owner misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -293,16 +258,6 @@ The Pipe (the EventBridge Pipe that sends each thumbs-down to the ops topic) can
 | O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
 | O7 | 403 `request/forbidden`, and restarted conversations | Nothing | Rotate in dev, then ask through Backstage | Design, Low: plan a rotation as a short outage |
 | O8 | Nothing | `FeedbackNotifyDlqAlarm` on 1 message in 5 min | Give a thumbs-down in dev, then read the Pipe error log and the queue | Low: what to check or do first is in the [alarm table](../RUNBOOK.md#a-thumbs-down-email-is-lost) |
-
-| Failure | Where it lives |
-|---|---|
-| O1 | `opsAlertEmail` in `infra/ingestion-stack.ts`; the email states `NotifyFailure` (ImportSource) and `Notify` (IndexSource) |
-| O2 | `TreatMissingData.BREACHING` and `SourceFreshnessAlarm-<source>` in `index-machine.ts` |
-| O3 | `ERROR_ALARM_THRESHOLD` in `query-api-construct.ts`; `REFUSAL_ALARM_SETTINGS` in `observability-construct.ts`; `ObservabilityRefusalsAlarm` |
-| O5 | [Spend stop](../operations.md#spend-stop) |
-| O6 | `indexModeVerdict` and `assertIndexMode` in `scripts/deploy-production.ts`; `defaultIndexMode` |
-| O7 | `ProxySecret`, `put-secret-value`; AWS docs, [Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) |
-| O8 | the Pipe `FeedbackNotify`, `OpsAlerts`, `FeedbackNotifyDlq`, `FeedbackTable`; `infra/constructs/feedback-notify-construct.ts`; D-270 (the design) |
 
 ## The failures we expect first
 

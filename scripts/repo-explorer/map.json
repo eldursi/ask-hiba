@@ -5303,22 +5303,15 @@
   {
     "path": "docs/system/status-and-risks.md",
     "type": "file",
-    "summary": "What runs where, the results of the dev tests, the outstanding live tests and requirements, and the risks.",
-    "details": "Other pages describe how the system works and link here for its status. A passed live test or a closed risk changes this page and the decision log.",
-    "key": []
-  },
-  {
-    "path": "docs/system/requirements-evidence.md",
-    "type": "file",
-    "summary": "The code, settings, tests and decisions behind each requirement.",
-    "details": "1 table per theme, keyed by requirement id. Developers and agents read it to find the code and test behind a rule.",
+    "summary": "What runs where, the results of the dev tests, the outstanding live tests and requirements, the risks, and the decisions and actions that only the Owner can take.",
+    "details": "Other pages describe how the system works and link here for its status. The owner actions are numbered rows grouped by topic; a row is deleted once the Owner decides it.",
     "key": []
   },
   {
     "path": "docs/system/requirements.md",
     "type": "file",
-    "summary": "What the system does and how well, grouped by theme.",
-    "details": "Groups the requirements by theme, then lists what is left out by decision and future work. It names no code.",
+    "summary": "What the system must do and how well, how we meet each requirement and where it is checked, grouped by theme.",
+    "details": "1 table per theme with the requirement id, the requirement and its target, how we meet it and the test that checks it. Then what is left out by decision and future work.",
     "key": []
   },
   {
@@ -5432,16 +5425,6 @@
     "summary": "Copy of scripts/repo-explorer/players.js that the docs site and the explorer page load.",
     "details": "Written by node scripts/repo-explorer/build.mjs; edit the source, not this copy. A test fails when the copy differs from the build.",
     "key": []
-  },
-  {
-    "path": "docs/owner-checklist.md",
-    "type": "file",
-    "summary": "List of open decisions and actions that only the Owner can take, grouped by topic.",
-    "details": "Each row gets a decision and a date, then moves to the decision log. Topics: access and security, privacy and data, cost, operations, sync at company scale, the checks on a deployed system and the review of the Non-answer check.",
-    "key": [
-      "Access and security",
-      "Cost"
-    ]
   },
   {
     "path": "docs/probe-recipes.md",

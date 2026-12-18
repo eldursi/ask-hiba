@@ -110,9 +110,7 @@ nav:
       - Personal data and retention: system/data-flow-inventory.md
   - Decide:
       - Requirements: system/requirements.md
-      - Requirements evidence: system/requirements-evidence.md
-      - Status and risks: system/status-and-risks.md
-      - Owner checklist: owner-checklist.md
+      - Status, risks and owner actions: system/status-and-risks.md
       - Why this design: system/why-this-design.md
       - Cost: system/cost.md
       - Current decisions: current-decisions.md

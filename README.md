@@ -6,17 +6,6 @@ HIBA answers employees' questions in Backstage, the company's documentation webs
 
 Start at the [docs home](docs/index.md). It lists the 4 pages every new reader reads first, the reading path for each role and a table of all documentation. To read the docs as a site, with the repo explorer, install the docs tools first, as [Documentation](#documentation) below shows. To run the code, follow [Developer setup](#developer-setup).
 
-These pages answer the questions a newcomer asks first:
-
-- [What HIBA cannot answer](docs/system/journey-employee.md#what-hiba-cannot-answer).
-- [Code tour](docs/system/code-tour.md): 1 question from the chat to the answer, step by step, with the code.
-- [Architecture](docs/system/architecture.md): the system on AWS, the services and the dependencies. [Importing and indexing](docs/system/importing-and-indexing.md) and [Answering](docs/system/answering.md) follow the sync and the question path, and [Code](docs/system/code.md) gives the code by folder.
-- [Chat widget](docs/system/chat-widget.md): the 2 Backstage plugins and why there are 2.
-- [Cost](docs/system/cost.md): what a question costs and what stops overspend.
-- [Why this design](docs/system/why-this-design.md): the options we rejected.
-- [Status and risks](docs/system/status-and-risks.md): what is not finished or not proven.
-- [Glossary](docs/glossary.md): the words with a capital letter, such as Refusal and Spend stop.
-
 The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 
 ## Who can call HIBA

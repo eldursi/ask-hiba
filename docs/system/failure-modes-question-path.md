@@ -4,7 +4,7 @@ In order to show what a reader sees when a question fails and how we test it, we
 
 Each failure has a stable id in its heading, which other pages and tickets cite. The stages are numbered Q1 to Q5 and Q7 to Q10, and the number Q6 is not used. Item numbers inside a stage are fixed ids, so they are not always consecutive (Q7.14 follows Q7.18).
 
-A table at the end of each stage lists each failure with what users see, what reports it, its probe and any gap, and a second table names the code, settings and tests behind it. To see what each column holds and how a gap is rated, read [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity). To see every status and kind in one table, read [What each failure returns](failure-modes.md#what-each-failure-returns).
+A table at the end of each stage lists each failure with what users see, what reports it, its probe and any gap. To see what each column holds and how a gap is rated, read [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity). To see every status and kind in one table, read [What each failure returns](failure-modes.md#what-each-failure-returns).
 
 ## Q1. Client
 
@@ -12,7 +12,7 @@ These failures happen in the chat client, before a request reaches the server. T
 
 ### Q1.1 The client stops waiting
 
-The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values and never rejects. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](answering.md#limits-on-the-question-path) give the 3 waiting times.
+The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](answering.md#limits-on-the-question-path) give the 3 waiting times.
 
 ### Q1.2 A status without a JSON `error`
 
@@ -23,14 +23,9 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 | Q1.1 | The timeout or network message | Nothing | Browser devtools offline mode | none |
 | Q1.2 | The mapped message | Nothing | None needed | none |
 
-| Failure | Where it lives |
-|---|---|
-| Q1.1 | `RAG_QUERY_TIMEOUT_MS` in `frontend/packages/backstage-plugin-rag/src/chat/errors.ts`; `ragErrorMessage` in `answer-view-model.ts`; `RagClient.query` in `client.ts`; `backstage-plugin-rag/test/chat/client.test.ts` |
-| Q1.2 | `isBackendRefusal`, `toNotAllowedError` and `isBusy` in `client.ts`; `client.test.ts` |
-
 ## Q2. Limits in front of the Lambda
 
-The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. They sit in 3 layers: the Backstage backend plugin, which calls the API for the chat; the API Gateway stage; and the reserved concurrency, the number of Lambda instances kept for this function. The [Answering page](answering.md#limits-on-the-question-path) gives the value of each limit.
+The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. The [Answering page](answering.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
 
 | Layer | Limit | Status | `kind` |
 |---|---|---|---|
@@ -41,13 +36,13 @@ The query Lambda is the Lambda function that answers a question. Before a questi
 
 ### Q2.1 The stage throttle rejects the excess
 
-The stage throttle, the request limit that API Gateway applies to the whole API stage, is set below the reserved Lambda slots, and it rejects the excess before the Lambda. The throttle is best effort, so a parallel burst can pass it and reach a Lambda throttle (Q2.2). The burst is half the slots, and [status and risks](status-and-risks.md#answering) records the dev burst test.
+The stage throttle, the request limit that API Gateway applies to the whole API stage, rejects the excess before the Lambda. The throttle is best effort, so a parallel burst can pass it and reach a Lambda throttle (Q2.2). [Status and risks](status-and-risks.md#answering) records the dev burst test.
 
 The caller gets 429 with `Retry-After: 5` and a contract body with the kind `request/rate-limited`. The response has no CORS headers, so a browser that calls the API directly sees a CORS error instead. That route needs `allowedOrigins`, which is empty in dev and production. No audit record is written, and `/feedback` requests count against the same stage limit. Only the API 4xx graph on the dashboard shows the throttle.
 
 ### Q2.2 All reserved Lambda slots are busy
 
-When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel burst can pass the stage burst. This happens less through Backstage, because each user can have 1 question in flight and 18 can be in flight in total. Excess callers get the untyped HTTP 500 `{"message": "Internal server error"}` from API Gateway. The Backstage backend retries that 500 once, then returns 503 with `Retry-After: 5` and the kind `request/rate-limited`. No audit record is written.
+When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel burst can pass the stage burst. This happens less through Backstage, because it limits the questions in flight. Excess callers get the untyped HTTP 500 `{"message": "Internal server error"}` from API Gateway. The Backstage backend retries that 500 once, then returns 503 with `Retry-After: 5` and the kind `request/rate-limited`. No audit record is written.
 
 ### Q2.3 Anyone with the URL reaches the Lambda
 
@@ -70,20 +65,13 @@ That user gets 429 with `Retry-After: 5` and the kind `request/rate-limited`, th
 | Q2.3 | Nothing | Nothing | `curl` from any network without an `Origin` header | See S1 |
 | Q2.4 | 429 `request/rate-limited` | The Backstage log line `rag request limited` | Open 2 tabs and ask in both at once | none |
 
-| Failure | Where it lives |
-|---|---|
-| Q2.1 | `STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST` and `QueryApi` in `infra/constructs/query-api-construct.ts`; the `THROTTLED` gateway response |
-| Q2.2 | `QUERY_RESERVED_CONCURRENCY` and `QueryFn` in `query-api-construct.ts` |
-| Q2.3 | `QueryApi` with `AuthorizationType.NONE` in `query-api-construct.ts`; ADR-0020; `tests/architecture/query-api.architecture.test.ts` pins this state |
-| Q2.4 | `createQueryLimiter` and `BUSY_KIND` in `frontend/packages/backstage-plugin-rag-backend/src/router.ts`; the per-user limit is a token bucket, set by `BUCKET_BURST` and `BUCKET_REFILL_PER_MS` |
-
 ## Q3. API entry
 
 The query Lambda's handler runs these checks on every request before it starts the answer path, the sequence of steps that turns a question into an answer or a Refusal.
 
 ### Q3.0 A missing or wrong shared secret
 
-This check exists only in the API protection mode `secret-header` (context `apiProtection`). A missing or wrong shared secret header gets 403 `request/forbidden` with the text "forbidden". The check runs before every other check, the rejection is audited best effort, and the chat shows it with the tone `blocked`. After a secret rotation, warm Lambdas still expect the old value (O7).
+This check exists only in the API protection mode `secret-header` (context `apiProtection`; see [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)). A missing or wrong `x-rag-shared-secret` header gets 403 `request/forbidden` with the text "forbidden". The check runs before every other check, the rejection is audited best effort, and the chat shows it with the tone `blocked`. After a secret rotation, warm Lambdas still expect the old value (O7).
 
 ### Q3.1 An untrusted browser origin
 
@@ -119,17 +107,6 @@ When a required variable is missing, for example `MODEL_ARN`, the Lambda's start
 | Q3.6 | Nothing | `ObservabilityAuditDeliveryFailedAlarm` | No safe trigger | none |
 | Q3.7 | "Busy" on every question | `QueryApiQueryFnErrorsAlarm` and `QueryApiApi5xxAlarm` at 5 per 5 min, and `pnpm run quick-check` fails | Remove `MODEL_ARN` from the dev query Lambda, then run `pnpm run quick-check` | none |
 
-| Failure | Where it lives |
-|---|---|
-| The stage | `src/implementations/serving/lambda-handler.ts` |
-| Q3.0 | `x-rag-shared-secret`; `makeQueryHandler` and `hasSharedSecret` in `lambda-handler.ts`; ADR-0020; `errorTitle` in `answer-view-model.ts`; `lambda-handler.test.ts` |
-| Q3.1 | `makeQueryHandler` and `apiEntryChecks` in `lambda-handler.ts`; `lambda-handler.test.ts` |
-| Q3.2 | `isJsonContentType` in `lambda-handler.ts` |
-| Q3.3 | `parseJsonObjectBody` in `lambda-handler.ts`; `text` |
-| Q3.4 | `MAX_QUERY_CHARS` in `query-handler.ts` |
-| Q3.6 | `reportingDeliveryFailure` and `AUDIT_DELIVERY_FAILED` (`contracts/runtime-constants.ts`) in `lambda-handler.ts`; `logEventAlarm` `AuditDeliveryFailed` in `infra/constructs/observability-construct.ts` |
-| Q3.7 | `src/implementations/serving/entry.ts`; `createProductionApp` in `src/compose.ts`; D-206 (a deploy with no source is allowed) |
-
 ## Q4. Freshness check
 
 In order to tell the reader how old the index is, the answer path reads the time of the last successful sync from DynamoDB. These failures happen in that read.
@@ -141,11 +118,6 @@ When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some req
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q4.3 | The stale warning | The audit field `indexReadError` only | No safe trigger on a deployment. The mock-client tests cover a failed read and a read where DynamoDB leaves some requested items unread. | none |
-
-| Failure | Where it lives |
-|---|---|
-| The stage | `src/implementations/dynamo/dynamo-freshness-check.ts` |
-| Q4.3 | `makeDynamoReadClient` (D-138); `readIndex` in `dynamo-freshness-check.ts`; `AnswerPath.steps` in `src/modules/answer-path/answer-path.ts`; `toAuditRecord` in `query-handler.ts` |
 
 ## Q5. Cost guard
 
@@ -175,11 +147,11 @@ Before any model call, the cost guard checks whether we have stopped spending fo
 
 ### Q5.1 The daily counter reaches the cap
 
-When the daily counter reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting, and [Daily question cap](../operations.md#daily-question-cap) gives its values. The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with this kind appears within 5 minutes.
+When the daily counter (the item `count#<UTC date>`) reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting, and [Daily question cap](../operations.md#daily-question-cap) gives its values. The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with this kind appears within 5 minutes.
 
 ### Q5.2 The Spend stop is set
 
-The strongly consistent read finds the stop engaged: the field is present and not exactly `false`. An absent item or field, or exactly `false`, means off. The counter is not touched, and every user gets 429 `cost/spend-stop`. An alarm reports the stop only when the Budget watcher, the Lambda that sets the Spend stop when the monthly budget is used up, set it, and nothing reports it when a person sets it.
+The strongly consistent read finds the stop engaged: the field `engaged` is present and not exactly `false`. An absent item or field, or exactly `false`, means off. The counter is not touched, and every user gets 429 `cost/spend-stop`. An alarm reports the stop only when the Budget watcher, the Lambda that sets the Spend stop when the monthly budget is used up, set it, and nothing reports it when a person sets it.
 
 ### Q5.3 The system state table call fails
 
@@ -187,7 +159,7 @@ The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK a
 
 ### Q5.4 A repeated request is not deduplicated
 
-Each request takes a new allowance and writes its own audit record, so a user retry after a 502 or 504 costs 1 more of the deployed `dailyCap` (Q5.1).
+Each request takes a new allowance and writes its own audit record, so a user retry after a 502 or 504 costs 1 more of the deployed `dailyCap` (Q5.1). The [cost-control ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) records that every attempt counts against the cap, including a retry.
 
 ### Q5.5 The allowance is spent before work that can still fail
 
@@ -201,22 +173,13 @@ Generation, grounding, the timeout and the audit write all run after the increme
 | Q5.4 | Nothing | Nothing | R9 (repeated request) | Deliberate |
 | Q5.5 | Nothing | Nothing | R9, then read the counter item | Design, Medium: a refund, or counting only answered requests |
 
-| Failure | Where it lives |
-|---|---|
-| The call order | `authorizeAnswer` in `src/implementations/dynamo/dynamo-cost-guard.ts`; D-138 |
-| Q5.1 | `countOne` of `DynamoCostGuard` (the `count#<UTC date>` key) in `dynamo-cost-guard.ts`; `errorKind = cost/over-cap`; `observability-construct.ts`; ADR-0007 (the cap value) |
-| Q5.2 | `readSpendStop` in `dynamo-cost-guard.ts`; the field `engaged` |
-| Q5.3 | `MAX_ATTEMPTS_FOR_DYNAMO_READS` in `aws-client-config.ts`; `countOne` in `dynamo-cost-guard.ts`; D-138; ADR-0007 (the gap is deliberate) |
-| Q5.4 | `makeQueryHandler` in `lambda-handler.ts`; `authorizeAnswer`; `dynamo-cost-guard.test.ts`; ADR-0007 |
-| Q5.5 | `AnswerPath.steps` in `answer-path.ts`; `handleQuery` in `src/modules/serving/query-handler.ts`; ADR-0007 (refund, or count only answered requests) |
-
 ## Q7. Generation
 
-These failures happen in retrieval, in the conversation store and in the model calls that write the answer. The generation code turns the model reply into a Draft, which holds the answer text, the passages it cites and the steps taken. The Answer policy, the check that releases or refuses an answer, then checks the Draft, and it refuses an empty Draft.
+These failures happen in retrieval, in the conversation store and in the model calls that write the answer. The generation step turns the model reply into a Draft, which holds the answer text, the passages it cites and the steps taken. The Answer policy, the check that releases or refuses an answer, then checks the Draft, and it refuses an empty Draft.
 
 ### Q7.1 The model goes Legacy or loses access
 
-Bedrock refuses the call, and the SDK error map, the code that turns an AWS error into an error kind, returns `generation/permanent`. Every question that reaches the model call gets 502 `generation/permanent`, while a question with no passages is refused before it. The model probe of the pre-deploy checks catches this at deploy time. At run time, the permanent-failures alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with a permanent error kind appears within 5 minutes.
+Bedrock refuses the call, and the mapping from an AWS error to an error kind gives `generation/permanent`. Every question that reaches the model call gets 502 `generation/permanent`, while a question with no passages is refused before it. The model probe of the pre-deploy checks catches this at deploy time. At run time, the permanent-failures alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with a permanent error kind appears within 5 minutes.
 
 ### Q7.2 Bedrock throttles the model call
 
@@ -228,7 +191,7 @@ The deadline is the remaining time of the Lambda minus 4 s. When generation pass
 
 ### Q7.4 The model reply cites no passage
 
-When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation code returns an empty Draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 gives the rules for what counts as a marker.
+When the model writes a reply with no citation marker, the bracketed number such as `[1]` that points to a passage, the generation step returns an empty Draft with the step `no-evidence`, and the Answer policy refuses it. Users get 200 `refused: true`. Q7.8 gives the rules for what counts as a marker.
 
 ### Q7.5 Converse returns no answer text
 
@@ -242,31 +205,31 @@ Users get 200 `refused: true` with the guardrail block message instead of the or
 
 ### Q7.7 The input-output guardrail settings are missing
 
-The guardrail id or version is missing from the Lambda's environment variables. The Lambda's start-up code requires both, so it throws when a new instance starts, and every request fails.
+The guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is missing from the Lambda's environment variables. The Lambda requires both at start-up, so it fails when a new instance starts, and every request fails.
 
 ### Q7.8 The model cites an unknown marker, or no marker
 
-Code, inline or fenced, holds no marker. A bracketed number glued to a word that names no passage (`rows[0]`) is text, while a glued valid marker (`Friday[1]`) still counts as a marker. The marker parser gives an empty Draft, with the step `converse-unknown-marker` for an unknown marker and `no-evidence` for no marker, and users get 200 `refused: true`.
+Code, inline or fenced, holds no marker. A bracketed number glued to a word that names no passage (`rows[0]`) is text, while a glued valid marker (`Friday[1]`) still counts as a marker. The citation check gives an empty Draft, with the step `converse-unknown-marker` for an unknown marker and `no-evidence` for no marker, and users get 200 `refused: true`.
 
 ### Q7.9 Rerank fails (with a reranker only)
 
-When Rerank, the Bedrock call that reorders the passages, in eu-central-1 fails or returns nothing, the generation code returns an error for the question at the rerank step instead of skipping Rerank without a signal. An empty rerank result gives 502 `retrieval/backend-unavailable`. A thrown error goes through the SDK error map: access errors give 502 `retrieval/permanent`, a validation error gives 502 `retrieval/invalid-input`, and an SDK timeout gives 502 `retrieval/backend-unavailable`.
+When Rerank, the Bedrock call that reorders the passages, in eu-central-1 fails or returns nothing, the generation step returns an error for the question at the rerank step instead of skipping Rerank without a signal. An empty rerank result gives 502 `retrieval/backend-unavailable`. A thrown error goes through the same mapping: access errors give 502 `retrieval/permanent`, a validation error gives 502 `retrieval/invalid-input`, and an SDK timeout gives 502 `retrieval/backend-unavailable`.
 
 ### Q7.10 Generation runs the input-output guardrail
 
-The generation code sends the guardrail in the Converse call, with the trace on. Only the question is guard content, and the passages are not. An input block is the same refusal as Q7.6, and a masked answer goes on to grounding.
+The generation step sends the guardrail in the Converse call, with the trace on. Only the question is guard content, and the passages are not. An input block is the same refusal as Q7.6, and a masked answer goes on to grounding.
 
 ### Q7.15 The full-text field is not `ACTIVE` yet
 
-The retriever finds passages with a vector search on the embedding of the question, and with a keyword search on the full-text field (hybrid search). The full-text field is the field of the vector index that the keyword search uses. After the field is added, it is `BUILDING` for a time, and the vector query rejects the keyword part, so the retriever runs the vector search alone. Answers then come from vector search only, and exact identifiers rank lower.
+The retriever runs a hybrid search through the S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) call, which [Stage 5: Retrieval](answering.md#stage-5-retrieval) describes. After the full-text field is added, it is `BUILDING` for a time, and the vector query rejects the keyword part, so the retriever runs the vector search alone. Answers then come from vector search only, and exact identifiers rank lower.
 
 ### Q7.16 The embedding or the vector query fails
 
-When the embedding of the question, the list of numbers that stands for the question, or the vector query fails for another reason, the error goes through the SDK error map, the code that turns an AWS error into an error kind, and a missing index (`NotFoundException`) is `retrieval/permanent`. Users get 502 `retrieval/backend-unavailable`, `retrieval/permanent` or `retrieval/invalid-input` (a validation error). The fix is a [rollback](../operations.md#roll-back).
+When the embedding of the question, the list of numbers that stands for the question, or the vector query fails for another reason, the error goes through the same mapping from AWS errors to error kinds, and a missing index (`NotFoundException`) is `retrieval/permanent`. Users get 502 `retrieval/backend-unavailable`, `retrieval/permanent` or `retrieval/invalid-input` (a validation error). The fix is a [rollback](../operations.md#roll-back).
 
 ### Q7.17 The conversation store or the follow-up rewrite fails
 
-The conversation read or write fails, or the follow-up rewrite fails. None of them stops the answer:
+The read or write of the conversation in `ConversationTable` fails, or the follow-up rewrite fails. None of them stops the answer:
 
 - A failed read starts a new session.
 - A failed rewrite searches with the original question.
@@ -300,24 +263,6 @@ This applies in mode `secret-header` only. A session id signed for another user,
 | Q7.18 | The answer; its question and answer can be unsaved | The audit field `sessionSaveFailed` | Send 2 follow-ups with the same `sessionId` at once in dev | Low: see Q7.17 |
 | Q7.14 | A new session with no message | The audit fields `sessionOwnerMismatch: true` and `sessionRestarted: true`; no alarm | Ask once, then send the returned `sessionId` with another `x-rag-user` | Low: by design |
 
-| Failure | Where it lives |
-|---|---|
-| The stage | `src/implementations/bedrock/converse-generation.ts` |
-| Q7.1 | `sdk-error-map.ts`; `PermanentFailuresAlarm` in `observability-construct.ts`; `sdk-error-map.test.ts` |
-| Q7.2 | `Converse`; `MAX_ATTEMPTS_PER_APPLICATION_EXECUTION` in `aws-client-config.ts`; `sdk-error-map.ts`; `BEDROCK_THROTTLE_ALARM_THRESHOLD` in `observability-construct.ts` |
-| Q7.3 | `QUERY_DEADLINE_AUDIT_RESERVE_MS` in `lambda-handler.ts`; `AnswerPath.run` in `answer-path.ts`; `QueryFnDurationAlarm` in `query-api-construct.ts` |
-| Q7.4 | `ConverseGeneration`; `toDraft` and `emptyDraft` in `converse-generation.ts`; `AnswerPolicy.finalise` in `answer-policy.ts`; `toAnswerView` in `answer-view-model.ts`; `REFUSAL_ALARM_SETTINGS` in `observability-construct.ts` |
-| Q7.5 | `toDraft` in `converse-generation.ts` |
-| Q7.6 | `toDraft` in `converse-generation.ts`; `GUARDRAIL_BLOCK_TEXT` (the block text) and `REFUSAL_TEXT`; `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH` in `query-guardrails.ts`; `converse-generation.test.ts`, `answer-policy.test.ts` |
-| Q7.7 | `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`; `createProductionApp` in `compose.ts`; `tests/architecture/env-contract.architecture.test.ts` |
-| Q7.8 | `parseCitationMarkers`; D-209 (a bracketed number glued to a word that names no passage is text); `converse-generation.test.ts` |
-| Q7.9, Q7.10 | `toRetrievalError`; `guardrailConfig`; `converse-generation.test.ts` |
-| Q7.15 | `QueryVectors`; `hybridRetriever` and `isTextFieldNotReady` in `hybrid-retrieval.ts`; the `QueryVectors` [API reference](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) |
-| Q7.16 | `InvokeModel` on `EMBEDDING_MODEL_ARN`; `toRetrievalError` in `sdk-error-map.ts`; `hybrid-retrieval.test.ts`, `hybrid-retrieval-wiring.test.ts` |
-| Q7.17 | `ConversationTable`; `conversation.ts`, `converse-generation.ts`, `DynamoConversationStore`; `conversation.test.ts`, `answer-path.test.ts`, `converse-generation.test.ts`, `dynamo-conversation-store.test.ts` |
-| Q7.18 | `dynamo-conversation-store.ts`; D-234 |
-| Q7.14 | `handleQuery` and `openSession` in `query-handler.ts`; `query-handler.test.ts` |
-
 ## Q8. Answer policy
 
 These failures happen in the checks that release or refuse an answer.
@@ -344,7 +289,7 @@ The Non-answer check is the model call that finds an answer that only says the q
 
 ### Q8.6 The grounding threshold is not calibrated
 
-The value is the `groundingThreshold` default in the query settings, or the value in the production deployment file. The result can be wrong refusals or wrong answers.
+The value is the default of the setting `groundingThreshold` in the query settings, or the value in the production deployment file ([Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file)). [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) gives the reason for the check. The result can be wrong refusals or wrong answers.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -355,39 +300,22 @@ The value is the `groundingThreshold` default in the query settings, or the valu
 | Q8.5 | A non-answer | The step in the audit record only; no alarm | No safe trigger | Rule 5 |
 | Q8.6 | Wrong refusals or wrong answers | `ObservabilityRefusalsAlarm` can go into alarm (see O3) | Run the Evaluation set through `/query` | Design, Medium: the real-corpus Evaluation set |
 
-| Failure | Where it lives |
-|---|---|
-| The stage | `src/modules/answering/answer-policy.ts` |
-| Q8.1 | `GuardrailsGrounding.check`; `GUARDRAIL_INTERVENED`; `src/implementations/bedrock/guardrails-grounding.ts`; `guardrails-grounding.test.ts`, `tests/architecture/guardrail-version.architecture.test.ts` |
-| Q8.1, Q8.2 alarm | `GroundingUnavailableAlarm` in `observability-construct.ts` |
-| Q8.2 | `ApplyGuardrail`; `GuardrailsGrounding.check` in `guardrails-grounding.ts` |
-| Q8.3 | `GUARD_CONTENT_MAX_CHARS` and `clamp` in `guardrails-grounding.ts`; `guardrails-grounding.test.ts` |
-| Q8.4 | `QUERY_MAX_CHARS` in `guardrails-grounding.ts` |
-| Q8.5 | `AnswerPolicy.finalise` in `answer-policy.ts`; `NO_ANSWER` verdict in `src/implementations/bedrock/bedrock-non-answer-check.ts`; `steps`; rule 5 of `AGENTS.md`; `answer-policy.test.ts`, `query-handler.test.ts` |
-| Q8.6 | `groundingThreshold` in `contracts/query-settings.ts` and in `deployment/production.json`; ADR-0008; the threshold check in [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file); D-226 |
-
 ## Q9. Audit
 
 These failures happen when the audit record is written.
 
 ### Q9.1 The audit write fails for a request that reached the answer path
 
-When the write fails or is rejected, the answer is withheld, and users get 502 `audit/backend-unavailable` after paid work. The API entry wraps the audit log with `reportingDeliveryFailure` and passes it to the query handler.
+When the write fails or is rejected, the answer is withheld, and users get 502 `audit/backend-unavailable` after paid work. The API entry logs the failed write as `audit-delivery-failed`.
 
 ### Q9.2 The audit record keeps personal data
 
-The record stores the full question and the source IP, and personal data in a question stays for the retention time that the [data-flow inventory](data-flow-inventory.md) gives.
+The record in the log group `/rag/audit-retrieval` stores the full question and the source IP, and personal data in a question stays for the retention time that the [data-flow inventory](data-flow-inventory.md) gives.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q9.1 | 502 `audit/backend-unavailable` | `ObservabilityAuditDeliveryFailedAlarm` and `QueryApiApi5xxAlarm` | Unit tests cover it. A probe on a deployment needs an IAM change. | none |
 | Q9.2 | Nothing | Nothing | `aws logs tail /rag/audit-retrieval --since 10m` | See S8 |
-
-| Failure | Where it lives |
-|---|---|
-| The stage | `src/implementations/cloudwatch/cloudwatch-audit-log.ts` |
-| Q9.1 | `AUDIT_FAILURE_POLICY`, `writeAudit` and `handleQuery` in `src/modules/serving/query-handler.ts`; `CloudWatchAuditLog`; `reportingDeliveryFailure` in `lambda-handler.ts`; `query-handler.test.ts`, `lambda-handler.test.ts` |
-| Q9.2 | `infra/retrieval-stack.ts`, log group `/rag/audit-retrieval` |
 
 ## Q10. Response
 
@@ -399,19 +327,13 @@ The error text never repeats the detail, and an unknown kind becomes `unknown_er
 
 ### Q10.2 The index status read fails
 
-The answer still carries an index status, because every run that passes the index read carries one and the type of the outcome requires it on an answer. A failed read reports `updatedAt: null, stale: true`, and the UI shows a stale warning. An error from a run that timed out or threw has no index status.
+The answer still carries an index status, because every answer carries one. A failed read reports `updatedAt: null, stale: true`, and the UI shows a stale warning. An error from a run that timed out or threw has no index status.
 
 ### The API entry rejections show raw strings
 
-API entry rejections pass raw strings to the UI, except `forbidden`, which the chat UI replaces with its own sentence. The [chat messages page](chat-messages.md#errors) lists the raw strings. The `ERROR_PRESENTATION` table in the query handler covers only the error kinds of the answer path, not the API entry rejections.
+API entry rejections pass raw strings to the UI, except `forbidden`, which the chat UI replaces with its own sentence. The [chat messages page](chat-messages.md#errors) lists the raw strings. The error text of the answer path covers only its own error kinds, not the API entry rejections.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q10.1 | A fixed error text | Nothing | Any error probe. Compare the body and the audit record. | none |
 | Q10.2 | A stale warning | Nothing | R7 | none |
-
-| Failure | Where it lives |
-|---|---|
-| Q10.1 | `ERROR_PRESENTATION` in `query-handler.ts`; `toRagErrorKind` in `client.ts`; `query-handler.test.ts`, `tests/architecture/query-response-contract.architecture.test.ts` |
-| Q10.2 | `QueryOutcome` in `answer-path.ts`; `toResponse` in `query-handler.ts`; `readIndex` in `dynamo-freshness-check.ts` |
-| API entry strings | `makeQueryHandler` in `lambda-handler.ts` |

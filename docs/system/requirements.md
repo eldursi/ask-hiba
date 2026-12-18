@@ -1,188 +1,201 @@
 # Requirements
 
-On this page we list what HIBA must do and how well it must do it, in plain words and with no code. Each row describes what the system does. You will find what is outstanding on [Status and risks](status-and-risks.md), where each requirement keeps its id: the requirements we do not meet yet, and the requirements, such as CHAT-9 and SEC-2, that have not yet run in the company account or Backstage host.
+On this page we list what HIBA must do and how well it must do it, in plain words and with no code. For each requirement the page gives how we meet it and where it is checked, which is the test that checks it or "not checked yet". Each row describes what the system does. You will find what is outstanding on [Status and risks](status-and-risks.md), where each requirement keeps its id: the requirements we do not meet yet, and the requirements, such as CHAT-9 and SEC-2, that have not yet run in the company account or Backstage host.
 
-To find the files, tests and decisions behind each row, read the [requirements evidence](requirements-evidence.md). The [Architecture page](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [Importing and indexing page](importing-and-indexing.md#limits-and-trade-offs).
+The [Architecture page](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [Importing and indexing page](importing-and-indexing.md#limits-and-trade-offs).
 
-A requirement id is a theme and a number, such as ANS-3. The ids stay stable, and a new requirement takes the next free number in its theme. A requirement marked "Off by default" is built and tested, but it runs only after a deploy setting turns it on.
+A requirement id is a theme and a number, such as ANS-3. The ids stay stable, and a new requirement takes the next free number in its theme. A requirement marked "Off by default" is built and tested, but it runs only after a deploy setting turns it on. A path in the last column is relative to the repository root, and a path with no folder names a test file under `tests/` or next to the code it tests.
 
 ## Answering
 
 For each question, HIBA finds passages, writes an answer and decides whether to refuse. A refusal is a reply that gives no answer instead of a guess. Most refusals use the fixed text "I couldn't find an answer to this in the docs." A blocked question gets its own text, and when the second check, which tests whether a grounded reply actually answers the question, judges a reply to be a non-answer, the reply keeps the model's wording.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| ANS-1 | Every answer must pass 1 final check, and no path may return an answer that skipped it. | |
-| ANS-2 | When we cannot ground an answer, the system must return a refusal, not a guess or an error page. | A refusal is a normal reply with its own text. |
-| ANS-3 | The guardrail grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. | Neither the code default of the threshold nor the production value is calibrated, so a borderline question can be refused on one run and answered on another. |
-| ANS-4 | When a grounded reply does not answer the question, a second check must turn it into a refusal. | When that check is unavailable, the grounded answer goes out unchecked. |
-| ANS-5 | Every citation must point to a passage we retrieved, each source must get 1 number, and the system must refuse when no citation resolves. | |
-| ANS-6 | A follow-up question must be answered with the earlier questions and answers of the conversation as context. | We use a window of the latest questions and answers, and a conversation expires a set time after its last saved question and answer. |
-| ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. | The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. |
-| ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. | Names, email addresses, phone numbers and usernames are not masked. |
-| ANS-9 | Retrieval must combine keyword search and vector search. | |
-| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. | [Stage 6: Reranking](answering.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). |
-| ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | |
-| ANS-12 | The system must rerank the retrieved passages before it writes the answer. | Off by default, and a deploy setting turns it on. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| ANS-1 | Every answer must pass 1 final check, and no path may return an answer that skipped it. | The answer path sends every answer through one answer policy, the only grounding check. | `src/modules/serving/query-handler.test.ts` |
+| ANS-2 | When we cannot ground an answer, the system must return a refusal, not a guess or an error page. A refusal is a normal reply with its own text. | An empty answer, no passages or no resolvable citation refuses before any guardrail call. A blocked question and a non-answer also return a normal reply with `refused` set, and the chat shows the blocked text under "Outside what I can answer". | `src/modules/serving/query-handler.test.ts` |
+| ANS-3 | The guardrail grounding check must block an answer whose grounding score is below a set threshold, and it must check the answer against the sources and the question together. Neither the code default of the threshold nor the production value is calibrated, so a borderline question can be refused on one run and answered on another. | The grounding guardrail has one grounding filter that blocks, and it sends the source, the question and the answer together. Production sets its own threshold. | `tests/architecture/guardrail-version.architecture.test.ts` |
+| ANS-4 | When a grounded reply does not answer the question, a second check must turn it into a refusal. When that check is unavailable, the grounded answer goes out unchecked. | After grounding passes, a second check classifies the reply as an answer or a non-answer, and only an explicit non-answer refuses. | `src/implementations/bedrock/bedrock-non-answer-check.test.ts` |
+| ANS-5 | Every citation must point to a passage we retrieved, each source must get 1 number, and the system must refuse when no citation resolves. | We drop a citation with no passage, give passages from one source the same number and write the number into the answer text. | `src/modules/answering/answer-policy.test.ts` |
+| ANS-6 | A follow-up question must be answered with the earlier questions and answers of the conversation as context. We use a window of the latest questions and answers, and a conversation expires a set time after its last saved question and answer. | A follow-up carries a session id. We read the window from the conversation table and rewrite the question into a standalone question for retrieval. A stale id starts a new session. | `src/modules/answer-path/answer-path.test.ts` |
+| ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. | Every answer and refusal carries the index age and flags for stale and partial. A failed read of the sync status gives an unknown age and an entry in the audit record. | `src/implementations/dynamo/dynamo-freshness-check.test.ts` |
+| ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. Names, email addresses, phone numbers and usernames are not masked. | A guardrail on the model call blocks prompt attacks and masks address, password, AWS access key, AWS secret key, card number and UK National Insurance number. | `tests/architecture/guardrail-version.architecture.test.ts` |
+| ANS-9 | Retrieval must combine keyword search and vector search. | One query sends a vector part and a keyword part, and we fuse the two rankings. | `src/implementations/s3vectors/hybrid-retrieval.test.ts` |
+| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. [Stage 6: Reranking](answering.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). | A deploy setting sets the number, with a default for a cold start. | `tests/architecture/stack-ownership.architecture.test.ts` |
+| ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | Every indexed document carries a deprecated attribute, and the query filter drops the ones marked true. | `src/implementations/s3vectors/hybrid-retrieval.test.ts` |
+| ANS-12 | The system must rerank the retrieved passages before it writes the answer. Off by default, and a deploy setting turns it on. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. | Bedrock Rerank runs only when a reranking model is configured. | not checked yet |
 
 ## Chat and API
 
 Employees ask in the chat in Backstage, which calls the question API. The requirements below cover what the API returns and what the chat shows. The chat runs only inside Backstage, through a backend plugin that checks sign-in. The Spend stop is the switch that blocks every question once the monthly budget is spent.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| CHAT-1 | Every response must carry its time taken and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. | A request rejected at the API entry carries only an error and its kind. |
-| CHAT-2 | The API must check each request and reject one that is not valid. | A question has a length limit, and the guardrail grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. |
-| CHAT-3 | Each error must map to a fixed HTTP status, and no error may be thrown between modules. | Over the cost limit gives 429, a backend failure 502, a timeout 504 and an invalid request 400. |
-| CHAT-4 | The chat client must never throw, and must return a result that the caller checks. | |
-| CHAT-5 | The chat must run as a Backstage plugin. | |
-| CHAT-6 | Each citation must show its number and its title, linked to the source. | The citation shows no snippet. It shows the date when the source has one, as CHAT-10 on [Status and risks](status-and-risks.md#outstanding-requirements) describes. |
-| CHAT-7 | A user must be able to rate an answer and report a problem with it. | Thumbs up or down, an optional category and a comment. |
-| CHAT-8 | The chat must show the Spend stop under its own title, apart from the daily limit. | |
-| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. | Limits on questions at a time and a minute per user, and on questions at a time in total. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| CHAT-1 | Every response must carry its time taken and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. A request rejected at the API entry carries only an error and its kind. | The handler adds the time and the trace id to every routed response. The share is the cited passages divided by the retrieved passages, and it is 0 on a refusal or when the question retrieved or cited nothing. | `src/modules/serving/query-handler.test.ts` |
+| CHAT-2 | The API must check each request and reject one that is not valid. A question has a length limit, and the guardrail grounding check reads the first 1,000. A feedback comment has at most 2,000 characters and a trace id at most 256. | The API entry accepts a JSON object with a non-empty question text within the limit, and rejects anything else with a 400. | `src/implementations/serving/lambda-handler.test.ts` |
+| CHAT-3 | Each error must map to a fixed HTTP status, and no error may be thrown between modules. Over the cost limit gives 429, a backend failure 502, a timeout 504 and an invalid request 400. | Fallible interfaces return a result, and one table maps each error type to a status. | `tests/architecture/no-aws-in-core.architecture.test.ts` |
+| CHAT-4 | The chat client must never throw, and must return a result that the caller checks. | The plugin's client for questions and feedback returns a result that is either a reply or an error. | `frontend/packages/backstage-plugin-rag/test/chat/client.test.ts` |
+| CHAT-5 | The chat must run as a Backstage plugin. | One plugin package holds the chat. | `frontend/packages/backstage-plugin-rag/test/plugin.test.ts` |
+| CHAT-6 | Each citation must show its number and its title, linked to the source. The citation shows no snippet. It shows the date when the source has one, as CHAT-10 on [Status and risks](status-and-risks.md#outstanding-requirements) describes. | Each source is a chip under the answer, and a number marker in the answer text links to that source. | `frontend/packages/backstage-plugin-rag/test/chat/RagChat.test.tsx` |
+| CHAT-7 | A user must be able to rate an answer and report a problem with it: thumbs up or down, an optional category and a comment. | A feedback control sits with each answer, and a thumbs down offers 4 categories. | `frontend/packages/backstage-plugin-rag/test/chat/RagChat.test.tsx` |
+| CHAT-8 | The chat must show the Spend stop under its own title, apart from the daily limit. | The plugin titles the Spend stop error "Paused: spending limit" and the daily cap error "Daily limit reached". | `frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts` |
+| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. The limits are questions at a time and a minute per user, and questions at a time in total. | The backend plugin checks sign-in and applies the limits, retries a gateway 500 once, then returns 503, and has its own deadline. | `frontend/packages/backstage-plugin-rag-backend/test/router.test.ts` |
+| CHAT-10 | Each citation must show how fresh its source is. | The citation shows "updated <date>" when the source carried a date, and no date otherwise. The chat also shows the index age. No rule covers a cited source that has no date. | not checked yet |
 
 ## Sync
 
 In order to answer from the GitLab and Confluence pages, we copy them into storage with a sync. A sync must write only what changed, and it must never treat a page it cannot read as deleted.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| SYNC-1 | The system must import Markdown only from the GitLab projects on an explicit list. | An empty list is an error. |
-| SYNC-2 | The system must import the selected Confluence spaces with the same rules as GitLab. | Off by default, and a deploy setting turns it on. Nothing imports until spaces are configured. |
-| SYNC-3 | The system must write a document only when its content changed, so an unchanged document is never embedded again. | |
-| SYNC-4 | The system must remove a document from storage when it leaves the source. | |
-| SYNC-5 | The system must never treat a document it cannot read as deleted. | An unreadable project or space keeps its documents. The import fails, with 1 email, only when every one is unreadable. |
-| SYNC-6 | The system must stop citing withdrawn content. | A page labelled deprecated, a confirmed deletion, and an old version whose newer version could not be read. |
-| SYNC-7 | The system must hold back a document it cannot use, raise an alarm and sync the rest. | A body has no size cap. |
-| SYNC-8 | The system must write a metadata file for each document, in the shape Bedrock requires. | |
-| SYNC-9 | Each document's metadata must fit the store's limits. | We hold a document back before its metadata reaches the store's size limit. |
-| SYNC-10 | The system must split a source that is too large for one call into projects or spaces, and resume each one after a call stops. | Progress is saved after every batch. An import has a time limit. |
-| SYNC-11 | A stopped call must leave no half-written document that a later run misses. | |
-| SYNC-12 | The system must sync every configured source twice a day. | The schedules stay off until the Deployer turns them on. |
-| SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | |
-| SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. | A run with held-back documents still counts, marked partial. |
-| SYNC-16 | Failed run starts must be kept for inspection and retry. | Kept in a dead-letter queue. |
-| SYNC-17 | Every sync call must stop before its time limit. | An importer call stops 2 minutes before its 15-minute limit. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| SYNC-1 | The system must import Markdown only from the GitLab projects on an explicit list. An empty list is an error. | Deployment writes the project list into the importer package, and the importer reads only those projects. | `ingestion/aws/allowlist.test.ts` |
+| SYNC-2 | The system must import the selected Confluence spaces with the same rules as GitLab. Off by default, and a deploy setting turns it on. Nothing imports until spaces are configured. | One Confluence adapter applies the same rules to the configured spaces and stores each page as rendered HTML. | `ingestion/core/confluence-scope-adapter.test.ts` |
+| SYNC-3 | The system must write a document only when its content changed, so an unchanged document is never embedded again. | We compare a content hash per document and per metadata file, and write only the one that changed. A cosmetic change does not rewrite the body. | `ingestion/core/scope-run.test.ts` |
+| SYNC-4 | The system must remove a document from storage when it leaves the source. | When a document is absent from a complete listing, we delete its object and its metadata file. A document that failed to fetch in that run is kept. | `ingestion/core/scope-run.test.ts` |
+| SYNC-5 | The system must never treat a document it cannot read as deleted. An unreadable project or space keeps its documents. The import fails, with 1 email, only when every one is unreadable. | A project or space that cannot be listed keeps its documents, and the import ends marked partial. | `ingestion/source-isolation.test.ts` |
+| SYNC-6 | The system must stop citing withdrawn content: a page labelled deprecated, a confirmed deletion, and an old version whose newer version could not be read. | We mark such a document deprecated, and retrieval drops it. | `ingestion/core/plan.test.ts` |
+| SYNC-7 | The system must hold back a document it cannot use, raise an alarm and sync the rest. A body has no size cap. | We hold back a document that is not UTF-8, has a malformed or oversize metadata file, or fails to read in 3 runs, and an event raises the alarm. | `tests/architecture/sync-alarms.architecture.test.ts` |
+| SYNC-8 | The system must write a metadata file for each document, in the shape Bedrock requires. | The importer writes a metadata file next to each document with its title, modified time, deprecated flag and source. | `ingestion/core/metadata.test.ts` |
+| SYNC-9 | Each document's metadata must fit the store's limits. We hold a document back before its metadata reaches the store's size limit. | A Bedrock Knowledge Base on S3 Vectors caps custom metadata per vector in size and in keys, and the importer holds a document back at a safe size. | `ingestion/core/metadata-size-budget.test.ts` |
+| SYNC-10 | The system must split a source that is too large for one call into projects or spaces, and resume each one after a call stops. Progress is saved after every batch. An import has a time limit. | One execution of the import state machine handles each project or space, and the importer saves its state file after every batch of documents. | `ingestion/core/scope-worker.test.ts` |
+| SYNC-11 | A stopped call must leave no half-written document that a later run misses. | Writes and deletes are idempotent. The state file records a batch as in flight before the first write, and the next call fetches those documents again. | `ingestion/core/scope-run.batches.test.ts` |
+| SYNC-12 | The system must sync every configured source twice a day. The schedules stay off until the Deployer turns them on. | One schedule per source starts the import, and each usable import sends 1 index request. | `tests/architecture/sync-cadence.architecture.test.ts` |
+| SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Each source has 1 lock, and a running owner always causes a skip. | `ingestion/aws/source-lock.test.ts` |
+| SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | `tests/architecture/source-record.architecture.test.ts` |
+| SYNC-16 | Failed run starts must be kept for inspection and retry, in a dead-letter queue. | The schedule and the index request queue each have a dead-letter queue with an alarm. | `tests/architecture/sync-alarms.architecture.test.ts` |
+| SYNC-17 | Every sync call must stop before its time limit. An importer call stops 2 minutes before its 15-minute limit. | Each importer call stops a fixed margin before its timeout, and the cleanup function does the same. | `infra/constructs/importer-lambda.test.ts` |
 
 ## Indexing
 
 Bedrock parses, chunks and embeds the stored pages, and an S3 Vectors index holds the result. The requirements below set how that happens.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| INDEX-1 | Bedrock must parse, chunk and embed the documents with fixed settings. | Semantic chunking and Titan Text Embeddings V2. A change to them replaces the data source or the index. |
-| INDEX-2 | Vectors must live in an S3 Vectors index, with 1 data source per source folder. | |
-| INDEX-3 | The sync state files must stay outside the indexed folders. | |
-| INDEX-4 | The system must start 1 indexing job for each index request, so a failed job heals on the next run. | Bedrock runs 1 indexing job at a time. |
-| INDEX-5 | Starting an indexing job must be safe to repeat and must survive throttling. | A busy or throttled start retries 3 times, 5 minutes apart. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| INDEX-1 | Bedrock must parse, chunk and embed the documents with fixed settings: semantic chunking and Titan Text Embeddings V2. A change to them replaces the data source or the index. | The Knowledge Base uses fixed chunking settings and the configured embedding model. | `tests/architecture/stack-ownership.architecture.test.ts` |
+| INDEX-2 | Vectors must live in an S3 Vectors index, with 1 data source per source folder. | One Knowledge Base on an S3 Vectors index has 1 data source for each indexed folder. | `tests/architecture/stack-ownership.architecture.test.ts` |
+| INDEX-3 | The sync state files must stay outside the indexed folders. | The list of indexed folders leaves out the state folder. | not checked yet |
+| INDEX-4 | The system must start 1 indexing job for each index request, so a failed job heals on the next run. Bedrock runs 1 indexing job at a time. | The index state machine starts the job for each request, and the importers start none. | `infra/constructs/index-machine.test.ts` |
+| INDEX-5 | Starting an indexing job must be safe to repeat and must survive throttling. A busy or throttled start retries 3 times, 5 minutes apart. | Each run uses a fixed token derived from the execution name, so a repeated start does not create a second job. | `infra/constructs/index-machine.test.ts` |
 
 ## Cost
 
 In order to keep spend inside a limit that the Owner sets, we cap the daily questions and set budgets. The Spend stop is the switch that blocks every question once the monthly budget is spent. The Budget watcher is the Lambda function that AWS Budgets notifies, and that sets the Spend stop.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. | The cap is a deployment setting. The count resets at 00:00 UTC. |
-| COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. | A question takes 1 unit, however many model calls it makes. |
-| COST-3 | The system must block every paid question as soon as the Spend stop is set. | It does not stop sync spend. |
-| COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. | The monthly budget is a deployment setting. |
-| COST-5 | Cost alerts must reach the Owner before the monthly stop. | A daily budget and an anomaly alert. AWS updates budget data up to 3 times a day. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. The cap is a deployment setting. The count resets at 00:00 UTC. | The cost guard makes 1 atomic counter update per UTC day, and past the cap every question gets a 429. | `src/implementations/dynamo/dynamo-cost-guard.test.ts` |
+| COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. A question takes 1 unit, however many model calls it makes. | The answer path runs the cost guard first. Each attempt takes 1 unit, and a retry of the same question takes another. | `src/modules/answer-path/answer-path.test.ts` |
+| COST-3 | The system must block every paid question as soon as the Spend stop is set. It does not stop sync spend. | The cost guard reads the Spend stop first and returns a 429. Import, embedding and indexing keep running. | `src/implementations/dynamo/dynamo-cost-guard.test.ts` |
+| COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. The monthly budget is a deployment setting. | A monthly budget notifies the Budget watcher at 100 percent of actual spend, and the watcher sets the Spend stop. | `infra/lambdas/budget-watcher/index.test.ts` |
+| COST-5 | Cost alerts must reach the Owner before the monthly stop. AWS updates budget data up to 3 times a day. | A daily budget and a cost anomaly subscription send alerts to the shared alert topic. | `tests/architecture/cost-controls.architecture.test.ts` |
+| COST-8 | The Owner must be able to stop all spend within minutes. | The Spend stop blocks questions. Sync keeps running until someone stops it by hand. | not checked yet |
 
 ## Evaluation and feedback
 
 In order to measure answer quality, we use an evaluation set and pass marks. An evaluation set is a list of questions, each with the source that should answer it, and a pass mark is the lowest score a category of questions may reach.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| EVAL-2 | The scorer must check that the expected source is among the cited sources. | |
-| EVAL-3 | The scorer must check refusals, and must count a refusal case that did not run as failed. | |
-| EVAL-4 | The scorer must compare each category with its pass mark, and fail the run when one falls below it. | |
-| EVAL-6 | We must be able to run the evaluation set end to end against a deployed system. | A reply that cannot be read makes the run inconclusive. |
-| EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. | Off by default, and a deploy setting turns it on. Dev only. Each case takes 1 unit of the daily cap. A run has 15 minutes, which fits about 25 cases at the 35-second limit per question; the starter set holds 28. The run sends no shared secret, so the protected mode refuses it. |
-| EVAL-9 | CI must run the evaluation scorer on every change. | It scores live results only when a live run's results are supplied. The Evaluation reports and blocks nothing. |
-| EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. | No source IP is stored. Feedback expires. |
-| EVAL-11 | A quick check must test the contract of a deployed system. | 4 cases with 7 checks. |
-| EVAL-13 | An out-of-corpus question must be refused on every repeated run. | The refusal comes from the check in ANS-4. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| EVAL-1 | We must keep an evaluation set of real company questions in 4 categories, each with its expected source. | The repo holds 28 starter cases over sample pages. The Deployer drafts the real set and the Owner approves each case. | not checked yet |
+| EVAL-2 | The scorer must check that the expected source is among the cited sources. | The scorer reaches the system through the question API only and looks for a citation hit. | `eval/scoring.test.ts` |
+| EVAL-3 | The scorer must check refusals, and must count a refusal case that did not run as failed. | An observation with no refusal value fails. | `eval/scoring.test.ts` |
+| EVAL-4 | The scorer must compare each category with its pass mark, and fail the run when one falls below it. | The scorer compares each category's accuracy with its pass mark, and the command exits non-zero when one falls below. | `eval/score-cli.test.ts` |
+| EVAL-5 | The pass marks must be calibrated on the company evaluation set. | The marks are factual 0.8, exact identifier 0.9, multi-hop 0.6 and refusal 1.0, all placeholders. | not checked yet |
+| EVAL-6 | We must be able to run the evaluation set end to end against a deployed system. A reply that cannot be read makes the run inconclusive. | A live runner posts each case's question to the deployed API. A non-refusal case passes only when it is not refused and cites the expected source. | `tests/live-eval-script.test.ts` |
+| EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. Off by default, and a deploy setting turns it on. Dev only. Each case takes 1 unit of the daily cap. A run has 15 minutes, which fits about 25 cases at the 35-second limit per question; the starter set holds 28. The run sends no shared secret, so the protected mode refuses it. | A schedule rule starts a runner function that runs the bundled set through the live runner and logs the result. | `infra/lambdas/eval-runner/index.test.ts` |
+| EVAL-8 | We must score answer quality: faithfulness, relevance, context precision and context recall. | Opt-in judges score faithfulness, correctness and relevance, uncalibrated. Nothing scores context precision or recall. | not checked yet |
+| EVAL-9 | CI must run the evaluation scorer on every change. It scores live results only when a live run's results are supplied. The Evaluation reports and blocks nothing. | A CI job checks that the scorer fails on a fixture below the pass mark, and scores a live run's observations when they are supplied. | not checked yet |
+| EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. No source IP is stored. Feedback expires. | A feedback endpoint writes one row per answer with an expiry of 30 days. | `src/modules/serving/feedback-handler.test.ts` |
+| EVAL-11 | A quick check must test the contract of a deployed system, with 4 cases and 7 checks. | The quick check tests a grounded question, an out-of-corpus question, empty text and a feedback post. | `tests/quick-check-script.test.ts` |
+| EVAL-12 | A live run must meet an overall pass rate. | No overall floor exists. | not checked yet |
+| EVAL-13 | An out-of-corpus question must be refused on every repeated run. The refusal comes from the check in ANS-4. | The second answer check refuses the question. | not checked yet |
 
 ## Speed and scale
 
 In order to serve about 25 daily users at the lowest running cost, we run the system as an internal tool.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. | The question Lambda has a timeout. Our handler ends the request 4 seconds before it, so it can still return its own error and write the audit record. |
-| SPEED-2 | Slow answers must raise an alarm before users see timeouts. | When the slowest 5 percent of answers take 20 seconds or more over 5 minutes. |
-| SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. | The API Gateway stage throttle. |
-| SPEED-6 | The question Lambda must run a bounded number of copies at a time. | 20 at a time. |
-| SPEED-7 | The index must suit low traffic at the lowest running cost. | |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. Our handler ends the request 4 seconds before the Lambda timeout, so it can still return its own error and write the audit record. | The API entry cancels the request before the Lambda times out. If the hard timeout fires first, the caller gets a gateway 504. | `src/modules/serving/query-handler.test.ts` |
+| SPEED-2 | Slow answers must raise an alarm before users see timeouts: when the slowest 5 percent of answers take 20 seconds or more over 5 minutes. | The alarm threshold is 80 percent of the query timeout, so it follows a timeout change. | `tests/architecture/observability.architecture.test.ts` |
+| SPEED-3 | Questions must meet a stated end-to-end time budget. | Every response measures its time, but no budget exists. | not checked yet |
+| SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. The limit is the API Gateway stage throttle. | The stage allows a fixed rate and burst below the reserved Lambda slots. A sudden parallel burst still reaches the Lambda and throttles there. | `tests/architecture/query-api.architecture.test.ts` |
+| SPEED-6 | The question Lambda must run a bounded number of copies at a time: 20 at a time. | The query Lambda has a reserved concurrency of 20. | `tests/architecture/query-api.architecture.test.ts` |
+| SPEED-7 | The index must suit low traffic at the lowest running cost. | S3 Vectors fits an internal tool of about 25 daily users. | not checked yet |
+| SPEED-8 | The system must handle a stated corpus size and throughput. | No target exists. The company holds about 960 GitLab projects and 127 Confluence spaces. | not checked yet |
 
 ## Reliability
 
 When a part fails, the system behaves as the requirements below describe. We set no uptime figure. To see what else we left out and why, read Left out by decision below.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| REL-1 | A missing part of an answer must be visible, never silent. | |
-| REL-2 | A step may fail without stopping the answer only when the answer does not depend on it. Every other failure must be reported. | The second answer check, the index age read and the conversation steps may fail. |
-| REL-3 | Bad configuration must fail when the Lambda starts, not later as an error to a user. | No model id is made up. |
-| REL-4 | Answers must survive a model outage in 1 Region. | The model call routes across EU Regions. |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| REL-1 | A missing part of an answer must be visible, never silent. | A stale or partial index shows in the answer. A vector-only search and a failed session save show in the audit record. Every other failure is a typed error with a status. | `src/modules/answer-path/answer-path.test.ts` |
+| REL-2 | A step may fail without stopping the answer only when the answer does not depend on it. Every other failure must be reported. The second answer check, the index age read and the conversation steps may fail. | A retrieval, cost, grounding or audit failure is a typed error: 504 on timeout, 429 on the daily cap or Spend stop, and 502 otherwise. | `src/modules/answer-path/answer-path.test.ts` |
+| REL-3 | Bad configuration must fail when the Lambda starts, not later as an error to a user. No model id is made up. | Missing environment variables and non-positive integers throw when the Lambda starts. | `src/compose.test.ts` |
+| REL-4 | Answers must survive a model outage in 1 Region. | The model call uses an EU cross-Region inference profile. | `infra/model-region-check.test.ts` |
 
 ## Operations
 
 The Owner and the Deployer need the following to run the system.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| OPS-1 | The system must audit every question request, including the ones it rejects. | An answered request is refused when its audit write fails. A rejected request is logged as far as possible. |
-| OPS-2 | Every response must lead to its server logs. | |
-| OPS-3 | Serving failures must raise alarms. | 5 server errors or 5 Lambda errors in 5 minutes, any throttle, and any Budget watcher error. |
-| OPS-4 | Sync failures must raise alarms. | |
-| OPS-5 | Every alarm and its recovery must go to 1 shared alert topic. | |
-| OPS-7 | Every log group must keep its logs for a bounded time. | |
-| OPS-8 | Each refusal must be logged with the steps that led to it. | |
-| OPS-9 | An operations dashboard must show the question metrics. | |
-| OPS-10 | Documented procedures must let a person start a sync by hand and roll back a deploy. | |
-| OPS-11 | A runbook must give each alarm its meaning and what to check or do first, and a list must say what can fail and what catches it. | |
-| OPS-12 | A change to an index setting that cannot change in place must follow a documented maintenance window. | |
-| OPS-13 | A new machine, a target account and a deployment must each have a check. | |
-| OPS-14 | A collection of 8 requests must let a person call the deployed API by hand. | |
-| OPS-15 | Production must deploy only through CI, after a reviewed diff and a manual approval. Laptops deploy dev only. | |
-| OPS-16 | Production stacks must resist accidental deletion. | |
-| OPS-17 | Every deploy must name the model, and a deploy without it must fail. | |
-| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployer guide. | |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| OPS-1 | The system must audit every question request, including the ones it rejects. An answered request is refused when its audit write fails. A rejected request is logged as far as possible. | Each record holds the time, source IP, question text, outcome and status. A request rejected at the API entry writes a best-effort record. | `src/modules/serving/query-handler.test.ts` |
+| OPS-2 | Every response must lead to its server logs. | The trace id is the API Gateway request id when present, otherwise a new id, and it matches the audit record. | `src/modules/serving/query-handler.test.ts` |
+| OPS-3 | Serving failures must raise alarms: 5 server errors or 5 Lambda errors in 5 minutes, any throttle, and any Budget watcher error. | Alarms on the API, the query Lambda, the answer duration and the Budget watcher. | `tests/architecture/observability.architecture.test.ts` |
+| OPS-4 | Sync failures must raise alarms. | Each importer has error and duration alarms, each sync state machine alarms on timed-out and aborted runs, and the dead-letter queues and the Knowledge Base failure count each have an alarm. | `tests/architecture/sync-alarms.architecture.test.ts` |
+| OPS-5 | Every alarm and its recovery must go to 1 shared alert topic. | Both stacks use 1 alert topic with an alarm action and an OK action. | `tests/architecture/observability.architecture.test.ts` |
+| OPS-6 | A person must receive the alerts. | The production file holds a placeholder address. | not checked yet |
+| OPS-7 | Every log group must keep its logs for a bounded time. | A test checks every explicit log group across the stacks. | `tests/architecture/observability.architecture.test.ts` |
+| OPS-8 | Each refusal must be logged with the steps that led to it. | The handler writes the recorded steps on refusals and answers. | `src/modules/answering/answer-policy.test.ts` |
+| OPS-9 | An operations dashboard must show the question metrics. | A CloudWatch dashboard shows the query metrics. | `tests/architecture/observability.architecture.test.ts` |
+| OPS-10 | Documented procedures must let a person start a sync by hand and roll back a deploy. | The operations page has the procedures "Start a sync by hand" and "Roll back". | not checked yet |
+| OPS-11 | A runbook must give each alarm its meaning and what to check or do first, and a list must say what can fail and what catches it. | The runbook has 1 row per alarm id. | `tests/architecture/alarm-names.architecture.test.ts` |
+| OPS-12 | A change to an index setting that cannot change in place must follow a documented maintenance window. | The procedure empties the index, destroys it and deploys it again. | not checked yet |
+| OPS-13 | A new machine, a target account and a deployment must each have a check. | A toolchain script, a read-only account check and a quick check cover them in that order. | `tests/toolchain-check-script.test.ts` |
+| OPS-14 | A collection of 8 requests must let a person call the deployed API by hand. | The Bruno collection holds the 8 requests. | `tests/bruno-collection.test.ts` |
+| OPS-15 | Production must deploy only through CI, after a reviewed diff and a manual approval. Laptops deploy dev only. | The pipeline has 2 manual jobs, a review job that shows the diff and a deploy job. | `infra/production-deploy-guard.test.ts` |
+| OPS-16 | Production stacks must resist accidental deletion. | A production deploy sets the retain removal policy and termination protection. | not checked yet |
+| OPS-17 | Every deploy must name the model, and a deploy without it must fail. | The retrieval stack deploy takes the model as a required setting. | `infra/model-region-check.test.ts` |
+| OPS-18 | Answers must come from a model the Owner approved, set as configuration and inside the EU. | The production model is not chosen. | not checked yet |
+| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployer guide. | The deployer guide and its phase pages mark the steps that only a person with AWS admin rights can do. | `tests/deploy-guide.test.ts` |
 
 ## Security and data
 
 In order to control who can reach the system and what happens to the data, we meet the requirements below. We accept 3 risks: no per-user sign-in at the API, no access control per document, and a public API in the open mode.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| SEC-1 | In the open mode, the API must be public with no IP allowlist, bounded only by throttling, the Lambda limit and the daily cap. | Anyone with the address can read the indexed content. |
-| SEC-2 | In the protected mode, the API must accept only callers that send the shared secret, and a conversation must belong to the user who started it. | |
-| SEC-3 | The system must index only GitLab projects and Confluence spaces that every employee can read and that are configured for import. | The configuration is the record. |
-| SEC-4 | Credentials must live in Secrets Manager, and the code must read them at run time. | |
-| SEC-5 | Stored pages must be private, encrypted and reachable only over TLS. | |
-| SEC-7 | Browser origins must be an explicit list. | This controls what a browser may read, not who may call. |
-| SEC-8 | Audit records must be kept long enough to stand in for sign-in records. | Audit and operational logs, and feedback, expire after the periods that [Personal data and retention](data-flow-inventory.md) gives. |
-| SEC-10 | Storage must stay in eu-west-1 and model calls must stay in the EU. | A deploy outside the EU fails. |
-| SEC-11 | The grounding guardrail must check grounding only, and a separate guardrail on the model call must hold the prompt-attack, content and personal-data rules. | |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| SEC-1 | In the open mode, the API must be public with no IP allowlist, bounded only by throttling, the Lambda limit and the daily cap. Anyone with the address can read the indexed content. | The mode defaults to open, and the API has no resource policy. Backstage is the intended route, not an enforced boundary. | `tests/architecture/query-api.architecture.test.ts` |
+| SEC-2 | In the protected mode, the API must accept only callers that send the shared secret, and a conversation must belong to the user who started it. | The API checks the shared secret header and binds a follow-up session to the user header. Another user's session id starts a new session. | `src/modules/answer-path/answer-path.test.ts` |
+| SEC-3 | The system must index only GitLab projects and Confluence spaces that every employee can read and that are configured for import. The configuration is the record. | The allowlists enforce the technical part. | `ingestion/aws/allowlist.test.ts` |
+| SEC-4 | Credentials must live in Secrets Manager, and the code must read them at run time. | The GitLab and Confluence tokens are Secrets Manager secrets, and environment variables hold only their ARNs. | `tests/no-committed-credentials.test.ts` |
+| SEC-5 | Stored pages must be private, encrypted and reachable only over TLS. | The bucket blocks all public access, uses managed encryption and enforces TLS. | `tests/silent-limits.test.ts` |
+| SEC-6 | Each permission must be the smallest that works and must name its resource. | The deploy role has administrator access. Reranking is granted on all resources, because it has no resource type. | not checked yet |
+| SEC-7 | Browser origins must be an explicit list. This controls what a browser may read, not who may call. | A setting lists the allowed origins. | `tests/architecture/query-api.architecture.test.ts` |
+| SEC-8 | Audit records must be kept long enough to stand in for sign-in records. Audit and operational logs, and feedback, expire after the periods that [Personal data and retention](data-flow-inventory.md) gives. | The audit and operational log groups keep their logs for 1 month, and feedback rows carry an expiry. | `tests/architecture/observability.architecture.test.ts` |
+| SEC-9 | Personal data in the pages, the questions and the feedback must be kept to a minimum, masked where we built masking, and deleted by expiry. | The full question text goes to the audit log unchanged. | not checked yet |
+| SEC-10 | Storage must stay in eu-west-1 and model calls must stay in the EU. A deploy outside the EU fails. | Every stack asserts eu-west-1, and synth refuses a model profile with a non-EU prefix. | `tests/architecture/region.architecture.test.ts` |
+| SEC-11 | The grounding guardrail must check grounding only, and a separate guardrail on the model call must hold the prompt-attack, content and personal-data rules. | The grounding guardrail sets only the grounding policy, and the other guardrail sets the content and personal-data policies. | `tests/architecture/guardrail-version.architecture.test.ts` |
 
 ## Code and documents
 
 In order to keep the code testable and the documents correct, we meet the requirements below.
 
-| Id | Requirement | Limit or note |
-|---|---|---|
-| CODE-1 | Only the AWS code folders may import AWS packages. | |
-| CODE-2 | Every outside service must sit behind 1 interface with 1 production version and 1 fake. | |
-| CODE-3 | The architecture rules must run as tests. | 19 test suites. |
-| CODE-4 | One checkpoint must check every change. | 2 commands, run 1 at a time. |
-| CODE-5 | The question path must run end to end with fakes and no AWS. | |
-| CODE-6 | The sync tests must run with no AWS calls. | The live suites are opt-in. |
-| CODE-7 | A dependency must be added only when it removes more code than it adds or does platform work. | |
-| CODE-8 | CI must run the checkpoint on every change. | |
-| CODE-9 | Decisions must be recorded, in line with the documents and the glossary. | |
-| CODE-10 | The API response and the source record must each have 1 contract file that both sides test against. | |
+| Id | Requirement and target | How we meet it | Checked by |
+|---|---|---|---|
+| CODE-1 | Only the AWS code folders may import AWS packages. | A lint rule and an architecture test check the imports. | `tests/architecture/no-aws-in-core.architecture.test.ts` |
+| CODE-2 | Every outside service must sit behind 1 interface with 1 production version and 1 fake. | Each interface has 1 production version and 1 fake, and both pass 1 shared suite. | `tests/architecture/interface-fake-coverage.architecture.test.ts` |
+| CODE-3 | The architecture rules must run as tests: 19 test suites. | The suites named architecture test hold the rules, and they change only with a new decision. | `tests/architecture/` |
+| CODE-4 | One checkpoint must check every change: 2 commands, run 1 at a time. | The `pnpm run check` command, then the strict documentation build. | not checked yet |
+| CODE-5 | The question path must run end to end with fakes and no AWS. | A test builder wires the whole query path on fakes. | `src/compose.test.ts` |
+| CODE-6 | The sync tests must run with no AWS calls. The live suites are opt-in. | The tests use in-memory fakes, and a live suite skips without its variable. | not checked yet |
+| CODE-7 | A dependency must be added only when it removes more code than it adds or does platform work. | We keep the dependencies to the CDK, the test and build tools, the AWS clients and an HTML parser. | not checked yet |
+| CODE-8 | CI must run the checkpoint on every change. | The CI file defines 5 validate jobs. | not checked yet |
+| CODE-9 | Decisions must be recorded, in line with the documents and the glossary. | Decisions live in the architecture decision records, and a record wins over prose. | not checked yet |
+| CODE-10 | The API response and the source record must each have 1 contract file that both sides test against. | One contract file describes the response and one the source record. | `tests/architecture/query-response-contract.architecture.test.ts` |
+| CODE-11 | The documents must build with no broken links, state the numbers the code uses and use plain words. | No automatic check covers plain words. | not checked yet |
 
 ## Left out by decision
 

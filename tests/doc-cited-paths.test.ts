@@ -15,7 +15,7 @@ const PAGES = [
   'docs/system/code-tour.md',
   'docs/system/system-map.md',
   'docs/when-you-change-something.md',
-  'docs/system/requirements-evidence.md',
+  'docs/system/requirements.md',
 ];
 
 const TOP_FOLDERS = /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;

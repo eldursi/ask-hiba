@@ -4,7 +4,7 @@ In order to keep the index in line with the pages, the sync copies the configure
 
 Under each stage, a table gives for each failure what users see, what reports it, its probe and any gap, where a gap is a risk that nothing covers yet. The gap types and the severity levels are explained in [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity).
 
-Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see why we put a queue between the 2 step functions, read [ADR-0022](../adr/0022-each-source-import-ends-with-a-queued-index-request.md). To see how the sync works when nothing fails, read the [Importing and indexing page](importing-and-indexing.md#the-ingestion-path-end-to-end), and to see the states of each step function, see [Sync machines, state by state](importing-and-indexing.md#sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
+Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see why we put a queue between the 2 step functions, read the [ADR on the queued index request](../adr/0022-each-source-import-ends-with-a-queued-index-request.md). To see how the sync works when nothing fails, read the [Importing and indexing page](importing-and-indexing.md#the-ingestion-path-end-to-end), and to see the states of each step function, see [Sync machines, state by state](importing-and-indexing.md#sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
 
 ## How a source run ends
 
@@ -26,19 +26,18 @@ ImportSource first takes the source lock for its run (below, "the machine" means
     An `unsafe` answer of a child execution carries the same error name, `InvalidImportResult`, but it waits and then releases, as in the first bullet.
 - When marking the lock as draining fails, the machine keeps the lock: it neither waits nor releases, and its email names the original error and says that this step failed. The lock stays held until its expiry plus 960 s.
 
-A usable import sends one index request, keeps the source lock for IndexSource and ends in `RequestSent`. An unread document does not stop the request, but the request then says that the import is incomplete. To see these endings state by state, see [ImportSource, state by state](importing-and-indexing.md#importsource).
+A usable import sends one index request, keeps the source lock for IndexSource and ends in `RequestSent`. An unread document does not stop the request, but the request then says that the import is incomplete (`importComplete: false`). To see these endings state by state, see [ImportSource, state by state](importing-and-indexing.md#importsource).
 
 IndexSource takes the same lock over from the import. It then starts one ingestion job, records the job id, polls the job every 60 s and ends in FinaliseResult, the step that records the result. A failure sends one email, "RAG sync: index failed", and ends in the state `Failed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](importing-and-indexing.md#indexsource), and for the lock and the email of each outcome, see [the outcomes of FinaliseResult](importing-and-indexing.md#the-outcomes-of-finaliseresult).
 
-A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. The lock then stays until its fixed expiry: 45,000 s from the ImportSource start, or 86,400 s from the IndexSource start. An unknown outcome is one of `uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed` (D6.2a).
+The states that the AWS console shows are listed below:
 
-| What | Where it lives |
+| Step function | States |
 |---|---|
-| The lock owners | `lock#<source>` held by `import#<run>`, then `index#<run>` |
-| ImportSource states | `AcquireImport`, `MarkDraining`, `DrainBeforeRelease`, `Release`, `SendIndexRequest`, `NotifyFailure`, `RequestSent` in `import-machine.ts` |
-| IndexSource states | `AcceptIndexRequest`, `RecordIndexJob`, `FinaliseResult`, `Notify`, `Failed` in `index-machine.ts` |
-| The lock expiries | `IMPORT_LOCK` and `INDEX_LOCK` in `sync-timing.ts` |
-| The incomplete import | `importComplete: false` in the index request |
+| ImportSource | `AcquireImport`, `MarkDraining`, `DrainBeforeRelease`, `Release`, `SendIndexRequest`, `NotifyFailure`, `RequestSent` |
+| IndexSource | `AcceptIndexRequest`, `RecordIndexJob`, `FinaliseResult`, `Notify`, `Failed` |
+
+A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. The lock then stays until its fixed expiry: 45,000 s from the ImportSource start, or 86,400 s from the IndexSource start. An unknown outcome is one of `uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed` (D6.2a).
 
 ## When the next import can run
 
@@ -92,7 +91,6 @@ How a source run ends decides its last complete sync, and only some endings coun
 | The response fields | `index: { updatedAt, stale, partial }`; `indexReadError` in the audit record |
 | The metrics | `StaleProjects-<source>`, `HeldBackDocuments-<source>` |
 | The recovery line | `RAG_INGEST_RECOVERED`, which names the scope and the keys |
-| The indexing job and the lock release | `infra/constructs/index-machine.ts` |
 
 ## The summary log line of a scope run
 
@@ -128,13 +126,9 @@ The sync machines have no failed-run alarm, so the email is the signal, and its 
 | A newer import is already recorded (D7.5) | - | `Done` | Released | none | none |
 | 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | Kept until its fixed expiry | none | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
 
-| What | Where it lives |
-|---|---|
-| The alarms of both step functions | `executionAlarms` in `ops-alarm.ts` |
-
 ## D1. Schedule (EventBridge Scheduler and Step Functions)
 
-We run one EventBridge Scheduler schedule per source, and each schedule starts ImportSource at 03:00 and 12:00 UTC. The schedules run only when they are enabled in the settings. ImportSource runs one child execution per project or space, and one SQS queue joins the 2 step functions, with a consumer Lambda that starts IndexSource.
+We run one EventBridge Scheduler schedule per source, and each schedule starts ImportSource at 03:00 and 12:00 UTC. The schedules run only when the context setting `syncSchedulesEnabled` is on. [Importing and indexing](importing-and-indexing.md#the-ingestion-path-end-to-end) explains how the schedule, the child executions and the queue between the 2 step functions work.
 
 ### D1.1 The schedule cannot start ImportSource
 
@@ -154,7 +148,7 @@ Each source is its own ImportSource execution, and each index request is its own
 
 ### D1.5 A failed run is not redriven
 
-A redrive resets the machine timeout, so the fixed lock expiry could pass while the run still works. Therefore we attach a managed policy that denies redrive on both step functions and on the Map child executions to the roles that carry it, and we start a new run instead.
+A redrive resets the machine timeout, so the fixed lock expiry could pass while the run still works. Therefore we attach the managed policy `SyncNoRedrive`, which denies `states:RedriveExecution` on both step functions and on the Map child executions, to the roles that carry it ([Create the Owner's AWS role](../deploy/hand-over.md#create-the-owners-aws-role)), and we start a new run instead.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -164,17 +158,9 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 | D1.4 | The stale warning for that source only | One email, and the freshness alarm of that source only | R4 with both sources configured. Then start a Confluence run with `--input '{"source":"confluence"}'`. `aws dynamodb get-item --table-name "$STATE" --key '{"pk":{"S":"source#confluence"}}'` shows a new `indexedAt`. | none |
 | D1.5 | Nothing | `AccessDenied` on the redrive | `aws stepfunctions redrive-execution` as a role with the policy attached gives `AccessDenied` | Design, Low: the deny works only on the roles that the deployer attached it to |
 
-| Failure | Where it lives |
-|---|---|
-| Settings and the queue | `syncSchedulesEnabled`; `import-batch-steps.ts` (child executions); [D-133](../decision-log.md#d-133) and ADR-0022 (the queue) |
-| D1.1 | `CfnSchedule` and `ScheduleDlq` in `import-machine.ts`; the queue `ImportSource/ScheduleDlq` |
-| D1.2 | `IMPORT_LOCK` and `INDEX_LOCK` in `sync-timing.ts`; `executionAlarms` in `ops-alarm.ts` |
-| D1.4 | `sync-alarms.architecture.test.ts`, `sync-machines.architecture.test.ts` |
-| D1.5 | the `SyncNoRedrive` policy, which denies `states:RedriveExecution`; `sync-machines.architecture.test.ts`; the policy step in [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role) |
-
 ## D2. Source lock
 
-The source lock is one item in SystemStateTable that says which run owns a source, and the [domain model](../domain-model.md) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](importing-and-indexing.md#the-source-lock-and-its-recovery) on the Importing and indexing page.
+The source lock is one item `lock#<source>` in SystemStateTable that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [domain model](../domain-model.md) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](importing-and-indexing.md#the-source-lock-and-its-recovery) on the Importing and indexing page.
 
 ### D2.1 A run finds the source lock held
 
@@ -211,16 +197,6 @@ Sending the index request can fail after its message arrived, and we then get 2 
 | D2.5 | The stale warning later | 1 email; later `IndexSourceSourceFreshnessAlarm<source>` | none | Low |
 | D2.6 | A delay only | The email | none | none |
 
-| Failure | Where it lives |
-|---|---|
-| The lock | `lock#<source>` in SystemStateTable; `ingestion/aws/source-lock.ts` (`acquireImport`, and `takeOver` for the IndexSource acceptance) |
-| D2.1 | `source-record.test.ts`, `scheduled-ownership.test.ts` |
-| D2.2 | `GetIngestionJob` of `indexJobId`, `drainUntil`; `scheduled-ownership.test.ts`, `sync-machines.architecture.test.ts`; D-265 (the accepted risk) |
-| D2.3 | `AcquireImport`, `Release`, `NotifyFailure`; `CONTROL_RETRY` |
-| D2.4 | `assertOwner` in `ingestion/core/source-lock-port.ts`; `scope-worker.test.ts`, `accept-index-request.test.ts` |
-| D2.5 | `MarkDraining`, the `draining` flag |
-| D2.6 | `MarkDraining`, `drainUntil`, `DrainBeforeRelease`, `SendIndexRequest`; `sync-machines.architecture.test.ts` |
-
 ## D3. List (source inventory)
 
 These failures happen while the importer lists the projects or spaces and their files.
@@ -235,7 +211,7 @@ A 404, a 403 for that project only, or a GitLab project with no default branch (
 
 ### D3.3 A GitLab project is renamed or moved
 
-Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path. The importer uses the built-in `fetch`, which follows a GET redirect by default. Therefore the importer keeps importing under the old keys `[VERIFY: no rename has been run on a deployed system]`. When another project claims the old path, the API returns that project or 404, and a 404 makes the project unreadable (D3.2) until the allowlist changes. Then the importer fetches the new path in full, and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
+Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path ([GitLab docs: Repository path changes](https://docs.gitlab.com/user/project/repository/#repository-path-changes)). The importer uses the HTTP client built into Node.js, which follows a GET redirect by default. Therefore the importer keeps importing under the old keys `[VERIFY: no rename has been run on a deployed system]`. When another project claims the old path, the API returns that project or 404, and a 404 makes the project unreadable (D3.2) until the allowlist changes. Then the importer fetches the new path in full, and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
 
 ### D3.4 GitLab `compare` fails
 
@@ -267,7 +243,7 @@ We read the deprecated flag from the complete space-label listing and carry it t
 
 ### D3.10 A first GitLab import at company size is long
 
-The company's GitLab projects run as one child execution each, `concurrency` at a time. Each importer call paces at `requestsPerMinute / concurrency`, so a higher `concurrency` does not raise the request rate of the source. Synth refuses a `concurrency` above `requestsPerMinute` / 50 for GitLab (25 documents x 2 requests) and `requestsPerMinute` / 25 for Confluence (25 documents x 1 request), as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows. The same reference gives how many project paths the allowlist can hold. Nobody has measured the time of a first import. Until it ends, GitLab has no last complete sync, so every answer is stale.
+The company's GitLab projects run as one child execution each, `concurrency` at a time. Each importer call paces at `requestsPerMinute / concurrency` (settings `sourceImport.<source>`), so a higher `concurrency` does not raise the request rate of the source. Synth refuses a `concurrency` above `requestsPerMinute` / 50 for GitLab (25 documents x 2 requests) and `requestsPerMinute` / 25 for Confluence (25 documents x 1 request), as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows. The same reference gives how many project paths the allowlist can hold. Nobody has measured the time of a first import. Until it ends, GitLab has no last complete sync, so every answer is stale.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -282,19 +258,6 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 | D3.9 | Nothing | Nothing | The adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored metadata and checks that the next import reads no body and writes no corpus object | none |
 | D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `RAG_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
 
-| Failure | Where it lives |
-|---|---|
-| D3.1 | `ingestion/sources/http.ts`; `GitLabHttpSource.head` in `gitlab-client.ts`; `confluence-client.ts`; `ALL_UNREADABLE` and `ImportResult?` in `import-machine.ts`; the log line `RAG_INGEST_PROJECT_STALE` |
-| D3.2 | `ingestion/core/scope-run.ts`; the stale-project line and the `unreadable` record in `ingestion/core/scope-file.ts`; `addImporterLogAlarms` in `importer-lambda.ts`; D-74 (an unreadable project keeps its documents); `scope-run.test.ts`, `source-isolation.test.ts` |
-| D3.3 | `documentKey` in `ingestion/core/state.ts`; `ingestion/sources/http.ts`; GitLab docs, "Repository path changes" (https://docs.gitlab.com/user/project/repository/#repository-path-changes) |
-| D3.4 | `GitLabHttpSource.compare` in `gitlab-client.ts`; `ingestion/core/gitlab-scope-adapter.ts`; `refetch`; `COMPARE_MAX_PATHS`; `gitlab-scope-adapter.test.ts` |
-| D3.5 | `BATCH_SIZE` and `TIME_MARGIN_MS` in `contracts/runtime-constants.ts`, used by `scope-run.ts` and `scope-worker.ts`; `retryAfterSeconds`; `ingestion/core/retry.ts`; D-267; `scope-run.batches.test.ts`, `scope-worker.test.ts` |
-| D3.6 | `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts` (a moved page) |
-| D3.7 | `findDeprecatedLabel` and `labelPagesPage` called in `ingestion/core/confluence-scope-adapter.ts`; `confluence-scope-adapter.test.ts`, `confluence-client.label-phases.test.ts` |
-| D3.8 | `parseState` and `StateCorruptError` in `ingestion/core/state.ts`; `scope-run.test.ts` ("a bad file is StateCorruptError, and nothing is written") |
-| D3.9 | `ConfluenceScopeAdapter.read`; `ConfluenceHttpSource.readPage` |
-| D3.10 | `sourceImport.<source>` (`requestsPerMinute`, `concurrency`); `IMPORT_STEP_HEADROOM_SECONDS` in `sync-timing.ts`; `ingestion/handlers/run-import.ts`; D-267 |
-
 ## D4. Fetch
 
 These failures happen while the importer reads each file or page.
@@ -305,7 +268,7 @@ There is no size cap on a body, so a 2 MB file is written like any other. The me
 
 ### D4.2 A file that is not UTF-8
 
-The read raises `PermanentDocumentError`. The scope run holds the document back with the reason `not-utf8` and keeps its stored object. A new document is never indexed. A changed document keeps its old object, but its metadata file marks it as deprecated, so retrieval drops it. Answers carry `index.partial: true`.
+The read fails for good. The scope run holds the document back with the reason `not-utf8` and keeps its stored object. A new document is never indexed. A changed document keeps its old object, but its metadata file marks it as deprecated, so retrieval drops it. Answers carry `index.partial: true`.
 
 ### D4.3 One file still fails after retries
 
@@ -324,13 +287,6 @@ The state file keeps a held-back record per document with its version identity. 
 | D4.3 | The stale warning later | `IndexSourceSourceFreshnessAlarm<source>` only | No safe dev trigger; the unit tests cover it | none |
 | D4.4 | `index.partial: true` | `<Source>ImportHeldBackAlarm` once | R11, then R5 twice. The second run logs no held-back line. | Alarm missing, Low: count the held-back documents per run |
 
-| Failure | Where it lives |
-|---|---|
-| D4.1 | No size cap; `ingestion/core/gitlab-scope-adapter.test.ts` ("a 2 MB body is read and written, with no cap") |
-| D4.2 | `gitlab-client.ts`; `ingestion/core/plan.ts`, rule 7; `plan.test.ts`, `scope-run.batches.test.ts`; the metadata field `deprecated: true` |
-| D4.3 | `GitLabHttpSource.readFile` in `gitlab-client.ts`; `scope-run.ts`; `importComplete: false`, `released`; `plan.test.ts`, `scope-run.batches.test.ts` ("unread documents and the cursor") |
-| D4.4 | `heldBack` and `HELD_BACK_REASONS` (`not-utf8`, `metadata-malformed`, `metadata-over-budget`, `unread-3-runs`) in `ingestion/core/state.ts`; `retryHeldBack` in `ingestion/core/plan.ts` (D-276) |
-
 ## D5. Write (S3 objects, metadata files)
 
 These failures happen while the importer writes documents and their metadata files to the Corpus bucket.
@@ -345,7 +301,7 @@ A timeout or a crash stops a batch in the middle. Before the first corpus write,
 
 ### The write order and the torn pair
 
-A document is 2 objects, the body and its metadata file. A crash can leave only one of them written, which we call a torn pair. The write order inside a document makes every torn pair safe to index:
+A document is 2 objects, the body and its metadata file. A crash can leave only one of them written, which we call a torn pair. The write order inside a document makes every torn pair safe to index ([ADR-0026](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md)):
 
 | Case | Order | What a crash leaves | What retrieval does |
 |---|---|---|---|
@@ -359,12 +315,6 @@ No Knowledge Base job runs while an import holds the source lock, so a torn pair
 |---|---|---|---|---|
 | D5.1 | `index.partial: true` | `<Source>ImportHeldBackAlarm` | R11 (a 1,100-character front-matter title) | none |
 | D5.2 | A late refresh | `<Source>ImportErrorsAlarm` and `<Source>ImportDurationAlarm` | none | none |
-
-| Failure | Where it lives |
-|---|---|
-| D5.1 | D-25 (the cap); `checkBudget` in `ingestion/core/metadata.ts`; `plan.test.ts`, `metadata-size-budget.test.ts` |
-| D5.2 | `inFlight`, `refetch` and the recovery step in `ingestion/core/scope-file.ts`; `RAG_INGEST_RECOVERED`; `ingestion/core/scope-run.ts`; `scope-run.test.ts` (the recovery tests), `scope-run.batches.test.ts` ("recovery after a crash") |
-| The write order | ADR-0026; `ingestion/core/plan.ts` |
 
 ## D6. Index request and ingestion job
 
@@ -402,7 +352,7 @@ The sync then fails when it starts the job. The query path maps the error to `re
 
 ### D6.5 A retried job start relies on untested `ClientToken` behaviour
 
-The token is the SHA-256 of the execution name, 64 characters. AWS accepts 33 to 256 characters and ignores a request whose token matches a previous request, with no error. That a retry after a started job starts no second job comes from the AWS docs only (inferred).
+The token is the SHA-256 of the execution name, 64 characters. AWS accepts 33 to 256 characters and ignores a request whose token matches a previous request, with no error. That a retry after a started job starts no second job comes from the AWS docs only ([StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html); inferred).
 
 ### D6.6 The job cannot index some documents but ends `COMPLETE`
 
@@ -420,18 +370,6 @@ For example, a metadata file is over the metadata cap. The Knowledge Base log th
 | D6.5 | Nothing | Nothing | Read `ListIngestionJobs` after R5 | Test missing, Low |
 | D6.6 | Missing documents, or old vectors | `S3VectorsKbKbIngestionFailureAlarm` on the first such event, and the email "RAG sync: index failed" | As D6.2 | none |
 
-| Failure | Where it lives |
-|---|---|
-| D6.0 | `ingestion/handlers/index-consumer.ts`; `IndexSourceDlq`; `index-consumer.test.ts` |
-| D6.1 | `StartIngestionJob`; `INDEX_CAPACITY_RETRY`; `index-machine.test.ts`; ADR-0022 (the result on the dev deployment) |
-| D6.2 | `ingestion/handlers/finalise-index.ts`; `plan.test.ts`, rule 2, tests that a removal clears the document from the state. The ingestion job removes the vectors, and no unit test covers that. |
-| D6.2a, D6.2b | `GetIngestionJob`; `indexJobId`; `RecordIndexJob`; `DYNAMO_LOCK_RETRY` (D6.2b); `index-machine.test.ts` |
-| D6.3 | `GetJob` polling in `index-machine.ts` |
-| D6.4 | `/query`; `src/implementations/sdk-error-map.ts`; D-22 (index settings cannot change in place) |
-| D6.5 | `StartIngestionJob` in `index-machine.ts`; AWS docs: [StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html) |
-| D6.6 | `KbIngestionFailures` in `s3-vectors-kb-construct.ts` |
-| Accepted risk | D-265 (Bedrock can show an earlier job after a takeover) |
-
 ## D7. FinaliseResult (last complete sync)
 
 These failures happen when IndexSource records the last complete sync and releases the source.
@@ -442,7 +380,7 @@ The failure is a throttle and not a failed condition check. The throttle fails t
 
 ### D7.2 Publishing the freshness metric fails after the commit
 
-FinaliseResult publishes the freshness metric after the commit, best effort. A failure logs a metric-failed line, the result marks the metric as not published, and the run still succeeds. Users see nothing, but the freshness alarm can go into alarm falsely once.
+FinaliseResult publishes the freshness metric after the commit, best effort. A failure logs `RAG_SYNC_METRIC_FAILED`, the result marks the metric as not published, and the run still succeeds. Users see nothing, but the freshness alarm can go into alarm falsely once.
 
 ### D7.3 The last complete sync is older than `indexWarnAfterHours`
 
@@ -463,11 +401,3 @@ The commit finds that a newer import of the source is already recorded as the la
 | D7.3 | `index.stale: true` | `IndexSourceSourceFreshnessAlarm<source>` first | R7 | none |
 | D7.4 | `index.updatedAt: null` and `stale: true` | Nothing | R7 with `snapshotCapturedAt` set to a future date | none |
 | D7.5 | Nothing | Nothing | none | none |
-
-| Failure | Where it lives |
-|---|---|
-| D7.1 | `commit` in `source-lock.ts`; `finalise-index.ts`; `CONTROL_RETRY` |
-| D7.2 | `PutMetricData`; `finalise` in `ingestion/handlers/finalise-index.ts`; `publishFreshness` and `LastCompleteSyncUpdated` in `ingestion/aws/freshness-metric.ts` |
-| D7.3 | `indexStatus` in `dynamo-freshness-check.ts`; `FRESHNESS_ALARM_WINDOW_HOURS` in `sync-timing.ts` |
-| D7.4 | `jobId`; `indexStatus` in `dynamo-freshness-check.ts`; `dynamo-freshness-check.test.ts` |
-| D7.5 | `CommitSuperseded` in `ingestion/core/source-record.ts`; `finalise` in `finalise-index.ts`; `SUCCESSFUL` in `index-machine.ts` |
