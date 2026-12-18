@@ -3463,3 +3463,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** The repo explorer shows 6 views: Overview, Ask a question, Sync, Ops and alarms, Files and Code path map. The People and journeys view is gone, and the Overview no longer opens with a paragraph that lists the views.
 - **Reason.** The owner asked for the view to be removed (2026-12-17). The Employee journey and Content owner journey pages hold the same steps as text, and the sidebar already lists the views.
 - **Consequences.** This replaces the list of 7 views in D-343.
+
+<a id="d-348"></a>
+### D-348 The Code path map marks where each path starts
+
+- **Decision.** In the Code path map, each part that starts a path (Backstage chat, Sync schedules, Cost budgets and Alarms) has an amber ring on the ground and an amber label that begins with "▶ Start:". The legend explains the ring. The ring pulses while the animation runs and stays still when the reader turns animation off or the browser asks for reduced motion.
+- **Reason.** The owner asked for the starting steps to stand out (2026-12-18). The stepped tower shape alone did not show a reader where each path begins.
+- **Consequences.** The change is display-only: the map data already marks these parts as entrypoints, and the build already refuses a connection into an entrypoint.
