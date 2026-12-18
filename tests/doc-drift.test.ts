@@ -80,14 +80,28 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
     return out;
   };
 
-  it('documents every context key from QUERY_SETTINGS and PRODUCTION_CONTEXT_KEYS', () => {
+  it('documents every context key from QUERY_SETTINGS and PRODUCTION_CONTEXT_KEYS in the right section', () => {
     const queryKeys = Object.values(QUERY_SETTINGS).flatMap((r) => ('context' in r && r.context ? [r.context] : []));
-    const prodKeys = PRODUCTION_CONTEXT_KEYS.map((k) => k.key);
     expect(queryKeys.length).toBeGreaterThan(10);
-    expect(prodKeys.length).toBeGreaterThan(20);
+    expect(PRODUCTION_CONTEXT_KEYS.length).toBeGreaterThan(20);
 
-    const missing = [...new Set([...queryKeys, ...prodKeys])].filter((key) => !doc.includes(`\`${key}\``));
-    expect(missing, 'Add missing context keys to docs/deploy/configuration-reference.md').toEqual([]);
+    const missingQuery = queryKeys.filter((key) => !doc.includes(`\`${key}\``));
+    expect(missingQuery, 'Add missing QUERY_SETTINGS context keys to docs/deploy/configuration-reference.md').toEqual([]);
+
+    const sectionOf = (heading: string): string => {
+      const start = doc.indexOf(`### ${heading}`);
+      expect(start, `missing ### ${heading} in docs/deploy/configuration-reference.md`).toBeGreaterThan(-1);
+      const next = doc.indexOf('\n### ', start + 4);
+      return doc.slice(start, next === -1 ? undefined : next);
+    };
+    const requiredSection = sectionOf('Required context keys');
+    const optionalSection = sectionOf('Optional context keys');
+
+    const misplaced = PRODUCTION_CONTEXT_KEYS.flatMap(({ key, required }) => {
+      const section = required ? requiredSection : optionalSection;
+      return section.includes(`| \`${key}\` |`) ? [] : [`${key} (expected under ${required ? 'Required' : 'Optional'} context keys)`];
+    });
+    expect(misplaced).toEqual([]);
   });
 
   it('states the code default for every defaulted QUERY_SETTINGS context key', () => {
@@ -102,7 +116,13 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
       if (!('context' in row) || !row.context) continue;
       const rawDefault = 'default' in row ? row.default : 'coldStartDefault' in row ? row.coldStartDefault : undefined;
       if (rawDefault === undefined || Array.isArray(rawDefault)) continue;
-      if (row.context === 'nonAnswerCheck') continue; // `on` / `off` flag, documented in the non-production table
+      if (row.context === 'nonAnswerCheck') {
+        const expectedFlag = rawDefault ? 'on' : 'off';
+        if (!doc.includes(`| \`nonAnswerCheck\` | \`${expectedFlag}\` (default)`)) {
+          mismatches.push(`nonAnswerCheck: expected \`${expectedFlag}\` (default) in configuration-reference.md`);
+        }
+        continue;
+      }
       const docKey = cliToProdKey.get(row.context) ?? row.context;
       const actual = defaults.get(docKey);
       const expected = String(rawDefault);

@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIVE_DOCS, readDoc } from './support/live-docs.js';
+import { LIVE_DOCS, TOP_FOLDERS, readDoc } from './support/live-docs.js';
 import { repoPath } from './support/repo.js';
 
 const PAGES = LIVE_DOCS.filter(
@@ -17,8 +17,6 @@ const PAGES = LIVE_DOCS.filter(
     doc.endsWith('/AGENTS.md') ||
     doc.endsWith('/README.md'),
 ).filter((doc) => !doc.startsWith('sample-corpus/') && !doc.startsWith('sample-confluence/'));
-
-const TOP_FOLDERS = /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;
 
 /**
  * Backticked strings that look like a path but live outside this repository (company copy, Backstage host,

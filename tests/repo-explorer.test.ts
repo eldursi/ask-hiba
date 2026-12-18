@@ -3,26 +3,26 @@
 // page and the player copies are the output of scripts/repo-explorer/build.mjs.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { relative } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain .mjs script with no type declarations
 import { PAGE, PLAYER_FILES, anchorLines, buildExplorer, buildPlayerFile } from '../scripts/repo-explorer/build.mjs';
-import { walkFiles } from './support/repo.js';
+import { TOP_FOLDERS } from './support/live-docs.js';
+import { REPO, repoPath, walkFiles } from './support/repo.js';
 
-const ROOT = join(import.meta.dirname, '..');
 type Citation = { path: string; anchor: string };
 type Item = { id: string; citations: Citation[] };
-const codePath = JSON.parse(readFileSync(join(ROOT, 'scripts/repo-explorer/code-path-map.json'), 'utf8')) as { nodes: Item[]; edges: Item[] };
+const codePath = JSON.parse(readFileSync(repoPath('scripts/repo-explorer/code-path-map.json'), 'utf8')) as { nodes: Item[]; edges: Item[] };
 const citations = [...codePath.nodes, ...codePath.edges].flatMap((item) => item.citations.map((c) => ({ owner: item.id, ...c })));
-const map = JSON.parse(readFileSync(join(ROOT, 'scripts/repo-explorer/map.json'), 'utf8')) as { path: string }[];
+const map = JSON.parse(readFileSync(repoPath('scripts/repo-explorer/map.json'), 'utf8')) as { path: string }[];
 const mapped = new Set(map.map((entry) => entry.path.replace(/\/$/, '')));
 // The files of the working tree: tracked files and files not yet added (not ignored), so a new file is
 // checked before it is staged. A tracked file deleted in the working tree is gone, so it is left out.
-const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' })
+const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: REPO, encoding: 'utf8' })
   .trim()
   .split('\n')
-  .filter((file, i, all) => all.indexOf(file) === i && existsSync(join(ROOT, file)));
+  .filter((file, i, all) => all.indexOf(file) === i && existsSync(repoPath(file)));
 const trackedSet = new Set(tracked);
 // Every folder that holds a tracked file: "a/b/c.ts" gives "a" and "a/b".
 const trackedFolders = new Set(
@@ -70,15 +70,19 @@ describe('repo explorer', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('every hiba-player embed in docs names a valid player and step ids, and players.js cites only existing repo paths', () => {
+  const loadPlayers = () => {
     type StepDef = { id?: string; code?: string };
     type PlayerDef = { scenarios: { steps: StepDef[] }[] };
     const win: { HibaPlayers?: { players: Record<string, PlayerDef> } } = {};
-    runInNewContext(readFileSync(join(ROOT, 'scripts/repo-explorer/players.js'), 'utf8'), {
+    runInNewContext(readFileSync(repoPath('scripts/repo-explorer/players.js'), 'utf8'), {
       window: win,
       document: { readyState: 'complete', querySelectorAll: () => [] },
     });
-    const players = win.HibaPlayers!.players;
+    return win.HibaPlayers!.players;
+  };
+
+  it('every hiba-player embed in docs names a valid player and step ids', () => {
+    const players = loadPlayers();
     const stepsByPlayer = Object.fromEntries(
       Object.entries(players).map(([name, def]) => [
         name,
@@ -86,16 +90,19 @@ describe('repo explorer', () => {
       ]),
     );
 
-    const docFiles = walkFiles(join(ROOT, 'docs'), (name) => name.endsWith('.md'));
+    const docFiles = walkFiles(repoPath('docs'), (name) => name.endsWith('.md'));
     const embeds: string[] = [];
     const badEmbeds: string[] = [];
     for (const file of docFiles) {
-      const rel = relative(ROOT, file).split('\\').join('/');
+      const rel = relative(REPO, file).split('\\').join('/');
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(/<div\s+[^>]*class="[^"]*\bhiba-player\b[^"]*"[^>]*>/g)) {
         const tag = m[0];
-        const player = /\bdata-player="([^"]+)"/.exec(tag)?.[1];
-        if (!player) continue;
+        const player = /\bdata-player="([^"]*)"/.exec(tag)?.[1]?.trim();
+        if (!player) {
+          badEmbeds.push(`${rel}: hiba-player div missing data-player`);
+          continue;
+        }
         embeds.push(`${rel}:${player}`);
         const validSteps = stepsByPlayer[player];
         if (!validSteps) {
@@ -112,22 +119,24 @@ describe('repo explorer', () => {
     }
     expect(embeds.length).toBeGreaterThan(10);
     expect(badEmbeds).toEqual([]);
+  });
 
-    const topFolders = /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;
+  it('players.js cites only existing repo paths', () => {
+    const players = loadPlayers();
     const missingPaths: string[] = [];
-    const citedCount = { n: 0 };
+    let citedCount = 0;
     for (const [player, def] of Object.entries(players)) {
       for (const step of def.scenarios.flatMap((s) => s.steps)) {
         if (!step.code) continue;
         for (const [, raw] of step.code.matchAll(/`([^`\n]+)`/g)) {
           const p = raw!.trim();
-          if (!topFolders.test(p)) continue;
-          citedCount.n++;
-          if (!existsSync(join(ROOT, p))) missingPaths.push(`${player}/${step.id ?? '?'}: ${p}`);
+          if (!TOP_FOLDERS.test(p)) continue;
+          citedCount++;
+          if (!existsSync(repoPath(p))) missingPaths.push(`${player}/${step.id ?? '?'}: ${p}`);
         }
       }
     }
-    expect(citedCount.n).toBeGreaterThan(20);
+    expect(citedCount).toBeGreaterThan(20);
     expect(missingPaths).toEqual([]);
   });
 });

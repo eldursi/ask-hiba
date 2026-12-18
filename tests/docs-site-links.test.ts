@@ -5,6 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LIVE_DOCS, readDoc } from './support/live-docs.js';
 import { REPO, repoPath, walkFiles } from './support/repo.js';
 
 const DOCS = repoPath('docs');
@@ -94,7 +95,13 @@ const slugify = (heading: string): string =>
 const headingSlugs = (filePath: string): Set<string> => {
   const counts = new Map<string, number>();
   const out = new Set<string>();
+  let inFence = false;
   for (const line of readFileSync(filePath, 'utf8').split('\n')) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
     const m = /^#{1,6}\s+(.+?)\s*$/.exec(line);
     if (!m) continue;
     const base = slugify(m[1]!);
@@ -107,15 +114,13 @@ const headingSlugs = (filePath: string): Set<string> => {
 
 describe('non-docs Markdown files have no broken relative links', () => {
   // Zensical checks links inside docs/; this covers root and per-area Markdown files outside docs/.
-  const nonDocsMarkdown = walkFiles(REPO, (name) => name.endsWith('.md'))
-    .map((full) => relative(REPO, full).split('\\').join('/'))
-    .filter(
-      (rel) =>
-        !rel.startsWith('docs/') &&
-        !rel.startsWith('sample-corpus/') &&
-        !rel.startsWith('sample-confluence/') &&
-        !rel.startsWith('presentation/'),
-    );
+  const nonDocsMarkdown = LIVE_DOCS.filter(
+    (rel) =>
+      !rel.startsWith('docs/') &&
+      !rel.startsWith('sample-corpus/') &&
+      !rel.startsWith('sample-confluence/') &&
+      !rel.startsWith('presentation/'),
+  );
 
   it('finds root and per-area Markdown files to check', () => {
     expect(nonDocsMarkdown).toContain('README.md');
@@ -126,10 +131,17 @@ describe('non-docs Markdown files have no broken relative links', () => {
   it('every relative link and Markdown heading anchor resolves to an existing file', () => {
     const broken: string[] = [];
     for (const rel of nonDocsMarkdown) {
-      const full = join(REPO, rel);
-      const text = readFileSync(full, 'utf8');
+      const full = repoPath(rel);
+      const text = readDoc(rel);
       for (const target of linkTargets(text)) {
-        if (/^[a-z]+:/i.test(target) || target.startsWith('#') || target.startsWith('/')) continue;
+        if (/^[a-z]+:/i.test(target) || target.startsWith('/')) continue;
+        if (target.startsWith('#')) {
+          const anchor = target.slice(1);
+          if (anchor && !headingSlugs(full).has(anchor.toLowerCase())) {
+            broken.push(`${rel} -> ${target} (heading #${anchor} not found)`);
+          }
+          continue;
+        }
         const [rawPath, anchor] = target.split('#');
         const resolved = normalize(join(dirname(full), rawPath!));
         if (!existsSync(resolved)) {

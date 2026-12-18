@@ -394,23 +394,37 @@ body,
   margin: 1.5rem 0 2.25rem;
 }
 
-.md-typeset .hiba-role-cards table {
+/* Zensical's runtime bundle wraps table:not([class]) in scrollwrap/table divs; override both and beat
+   the theme's table:not([class]) td / tbody tr:hover specificity. */
+.md-typeset .hiba-role-cards .md-typeset__scrollwrap {
+  display: block;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+}
+
+.md-typeset .hiba-role-cards .md-typeset__table {
+  display: block;
+  padding: 0;
+}
+
+.md-typeset .hiba-role-cards table:not([class]) {
   display: block;
   border: 0;
   background: transparent;
 }
 
-.md-typeset .hiba-role-cards thead {
+.md-typeset .hiba-role-cards table:not([class]) thead {
   display: none;
 }
 
-.md-typeset .hiba-role-cards tbody {
+.md-typeset .hiba-role-cards table:not([class]) tbody {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
-.md-typeset .hiba-role-cards tr {
+.md-typeset .hiba-role-cards table:not([class]) tbody tr {
   display: block;
   border: 1px solid var(--docs-line);
   border-radius: 0.6rem;
@@ -418,7 +432,7 @@ body,
   background: var(--docs-paper);
 }
 
-.md-typeset .hiba-role-cards td {
+.md-typeset .hiba-role-cards table:not([class]) td {
   display: block;
   border: 0;
   padding: 0;
@@ -427,14 +441,14 @@ body,
   line-height: 1.5;
 }
 
-.md-typeset .hiba-role-cards td:first-child {
+.md-typeset .hiba-role-cards table:not([class]) td:first-child {
   margin-bottom: 0.5rem;
   color: var(--docs-ink);
   font-size: 1rem;
 }
 
-.md-typeset .hiba-role-cards tr:hover,
-.md-typeset .hiba-role-cards tr:focus-within {
+.md-typeset .hiba-role-cards table:not([class]) tbody tr:hover,
+.md-typeset .hiba-role-cards table:not([class]) tbody tr:focus-within {
   border-color: var(--docs-accent);
   background: var(--docs-accent-soft);
 }
@@ -520,7 +534,7 @@ body,
     padding-left: 1rem;
   }
 
-  .md-typeset .hiba-role-cards tbody {
+  .md-typeset .hiba-role-cards table:not([class]) tbody {
     grid-template-columns: 1fr;
   }
 }

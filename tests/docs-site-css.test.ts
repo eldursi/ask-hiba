@@ -16,7 +16,9 @@ describe('home page role cards CSS matches docs/index.md', () => {
 
     expect(mkdocs).toMatch(/^\s*-\s+md_in_html\s*$/m);
     expect(index).toContain('<div class="hiba-role-cards" markdown>');
-    expect(css).toContain('.md-typeset .hiba-role-cards');
+    expect(css).toContain('.md-typeset .hiba-role-cards .md-typeset__scrollwrap');
+    expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) td');
+    expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) tbody tr:hover');
     expect(css).not.toContain('#who-are-you');
   });
 });

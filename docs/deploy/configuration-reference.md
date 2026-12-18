@@ -214,7 +214,7 @@ A deploy re-supplies each context key with `--context key=value`, because CDK do
 |---|---|
 | `env` | `prod` turns on `RETAIN` and termination protection. The production deploy job sets it. |
 | `generationMaxTokens` | The CDK name of `generationMaxOutput`. |
-| `nonAnswerCheck` | `on` or `off`: whether the Non-answer check runs. |
+| `nonAnswerCheck` | `on` (default) or `off`: whether the Non-answer check runs. |
 | `rerankCandidates`, `passagesToModel` | The Rerank sizes, which apply only with a reranker (see the code defaults above). |
 | `evalSchedule` | An EventBridge schedule expression, for example `rate(1 day)`, for a scheduled Evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. In mode `secret-header` its requests get 403. |
 | `invocationLogging` | `on` or `off`: Bedrock model invocation logging. Only a dev deploy sets it. |
