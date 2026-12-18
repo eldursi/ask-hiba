@@ -60,7 +60,7 @@ The [System map](system/system-map.md) explains where each part runs and who can
 
 <div class="hiba-explorer-copy" markdown>
 
-<span class="hiba-eyebrow hiba-eyebrow--teal">Interactive walkthroughs</span>
+<span class="hiba-eyebrow">Interactive walkthroughs</span>
 
 ## Step through a question, a sync, an alarm or every file
 

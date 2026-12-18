@@ -407,34 +407,7 @@ body,
 }
 
 .md-typeset .hiba-home {
-  --home-dot: #cbd5e1;
-  --home-hero-bg: #f8fafc;
-  --home-start-bg: linear-gradient(135deg, #eff6ff 0%, #ffffff 62%);
-  --home-start-line: #bfdbfe;
-  --home-arch-line: #dbeafe;
-  --home-banner-bg: #0f172a;
-  --home-banner-line: #1e293b;
-  --home-banner-ink: #f8fafc;
-  --home-banner-muted: #cbd5e1;
-  --home-banner-btn-bg: #1e293b;
-  --home-banner-btn-line: #334155;
-  --home-teal: #0d9488;
   max-width: none;
-}
-
-body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
-  --home-dot: #263449;
-  --home-hero-bg: #141e30;
-  --home-start-bg: linear-gradient(135deg, #172a4a 0%, #162033 65%);
-  --home-start-line: #2e4a7d;
-  --home-arch-line: #2b436e;
-  --home-banner-bg: #0b1220;
-  --home-banner-line: #27344d;
-  --home-banner-ink: #f8fafc;
-  --home-banner-muted: #cbd5e1;
-  --home-banner-btn-bg: #182230;
-  --home-banner-btn-line: #344054;
-  --home-teal: #2dd4bf;
 }
 
 .md-typeset .hiba-home > :is(h2, p, details, .admonition) {
@@ -447,8 +420,8 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
   padding: 2.4rem 2rem 2.2rem;
   margin-bottom: 1.4rem;
   text-align: center;
-  background-color: var(--home-hero-bg);
-  background-image: radial-gradient(var(--home-dot) 1px, transparent 1px);
+  background-color: var(--docs-surface);
+  background-image: radial-gradient(var(--docs-line) 1.2px, transparent 1.2px);
   background-size: 20px 20px;
 }
 
@@ -468,7 +441,7 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
 
 .md-typeset .hiba-kicker {
   display: inline-block;
-  border: 1px solid var(--home-start-line);
+  border: 1px solid var(--docs-diagram-group-line);
   border-radius: 999px;
   padding: 0.22rem 0.75rem;
   background: var(--docs-paper);
@@ -516,14 +489,10 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
   text-transform: uppercase;
 }
 
-.md-typeset .hiba-eyebrow--teal {
-  color: var(--home-teal);
-}
-
 .md-typeset .hiba-tile--start {
   grid-column: span 7;
-  border-color: var(--home-start-line);
-  background: var(--home-start-bg);
+  border-color: var(--docs-diagram-group-line);
+  background: linear-gradient(135deg, var(--docs-accent-soft) 0%, var(--docs-paper) 65%);
 }
 
 .md-typeset .hiba-tile--specs {
@@ -538,28 +507,24 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
   align-items: center;
   justify-content: space-between;
   gap: 1.5rem;
-  border-color: var(--home-banner-line);
-  background: var(--home-banner-bg);
+  border-color: var(--docs-diagram-group-line);
+  background: var(--docs-accent-soft);
 }
 
 .md-typeset .hiba-tile--explorer h2 {
-  color: var(--home-banner-ink);
+  color: var(--docs-ink);
 }
 
 .md-typeset .hiba-tile--explorer p {
   margin: 0;
-  color: var(--home-banner-muted);
-}
-
-.md-typeset .hiba-tile--explorer .hiba-explorer-copy a {
-  color: #93c5fd;
+  color: var(--docs-muted);
 }
 
 .md-typeset .hiba-mini-arch {
   display: flex;
   align-items: stretch;
   gap: 0.55rem;
-  border: 1px solid var(--home-arch-line);
+  border: 1px solid var(--docs-line);
   border-radius: 0.65rem;
   padding: 0.75rem;
   margin-bottom: 1rem;
@@ -649,9 +614,9 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
 }
 
 .md-typeset .hiba-actions a:first-child {
-  border: 1px solid #2563eb;
-  background: #2563eb;
-  color: #ffffff;
+  border: 1px solid var(--docs-accent);
+  background: var(--docs-accent);
+  color: var(--docs-paper);
 }
 
 .md-typeset .hiba-actions a:not(:first-child) {
@@ -660,21 +625,9 @@ body[data-md-color-scheme="slate"] .md-typeset .hiba-home {
   color: var(--docs-ink);
 }
 
-.md-typeset .hiba-tile--explorer .hiba-actions a:first-child {
-  border-color: #2563eb;
-  background: #2563eb;
-  color: #ffffff;
-}
-
-.md-typeset .hiba-tile--explorer .hiba-actions a:not(:first-child) {
-  border-color: var(--home-banner-btn-line);
-  background: var(--home-banner-btn-bg);
-  color: var(--home-banner-ink);
-}
-
 .md-typeset .hiba-actions a:hover,
 .md-typeset .hiba-actions a:focus-visible {
-  opacity: 0.92;
+  opacity: 0.9;
 }
 
 .md-typeset .hiba-role-cards {
