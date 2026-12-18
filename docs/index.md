@@ -1,23 +1,85 @@
 ---
 hide:
   - navigation
+  - toc
 ---
+
+<div class="hiba-home" markdown>
+
+<div class="hiba-home-hero" markdown>
+
+<span class="hiba-kicker">AWS eu-west-1 · Bedrock and S3 Vectors</span>
 
 # Home of Intelligent Business Answers (HIBA)
 
-HIBA answers employees' questions from the GitLab Markdown and Confluence pages that we import, and it runs on AWS in `eu-west-1`.
+HIBA answers employees' questions in Backstage, the company's documentation website, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a [Refusal](glossary.md).
 
-Employees ask questions in the chat inside Backstage, the company's documentation website, and each reply is either an answer with cited sources or a [Refusal](glossary.md).
+</div>
 
-In order to keep the index in line with the pages, we import the pages that changed twice a day. In order to limit cost, we set an organisation-wide daily question limit and a monthly budget.
+<div class="hiba-bento" markdown>
 
-## Start here
+<div class="hiba-tile hiba-tile--start" markdown>
 
-Every reader starts with 2 pages, and neither needs AWS access. The [System map](system/system-map.md) explains the parts of HIBA, where each part runs and who can call the API, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Keep the glossary open while you read the other pages.
+<span class="hiba-eyebrow">Start here · 2 pages, no AWS access needed</span>
+
+## How the 2 stacks fit together
+
+The [System map](system/system-map.md) explains where each part runs and who can call the API, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Keep the glossary open while you read the other pages.
+
+<div class="hiba-mini-arch">
+  <div class="hiba-arch-box"><strong>RagIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
+  <span class="hiba-arch-arrow" aria-hidden="true">→</span>
+  <div class="hiba-arch-box"><strong>S3 Vectors</strong><span>Semantic chunks and hybrid search</span></div>
+  <span class="hiba-arch-arrow" aria-hidden="true">→</span>
+  <div class="hiba-arch-box"><strong>RagRetrievalStack</strong><span>Query Lambda, Answer policy and audit</span></div>
+</div>
+
+<div class="hiba-actions" markdown>
+[Read System map](system/system-map.md)
+[Open Glossary](glossary.md)
+</div>
+
+</div>
+
+<div class="hiba-tile hiba-tile--specs" markdown>
+
+<span class="hiba-eyebrow">At a glance</span>
+
+## Fixed rules of the system
+
+<div class="hiba-specs">
+  <div class="hiba-spec"><span class="hiba-spec-val">eu-west-1</span><span class="hiba-spec-lbl">EU-only stacks</span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">03:00 / 12:00 UTC</span><span class="hiba-spec-lbl">Twice-daily sync</span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">1 check</span><span class="hiba-spec-lbl">Answer policy grounding</span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">3 layers</span><span class="hiba-spec-lbl">Cap, Spend stop and budget</span></div>
+</div>
+
+</div>
+
+<div class="hiba-tile hiba-tile--explorer" markdown>
+
+<div class="hiba-explorer-copy" markdown>
+
+<span class="hiba-eyebrow hiba-eyebrow--teal">Interactive walkthroughs</span>
+
+## Step through a question, a sync, an alarm or every file
+
+The offline [Repo explorer](system/repo-explorer.html) traces every component, message and live code citation box by box.
+
+</div>
+
+<div class="hiba-actions" markdown>
+[Open Repo explorer](system/repo-explorer.html)
+[Code tour](system/code-tour.md)
+</div>
+
+</div>
+
+</div>
 
 ## Reading paths by role
 
-After Start here, find your role in the table and read its pages in the order given.
+After Start here, find your role below and read its pages in the order given.
 
 <div class="hiba-role-cards" markdown>
 
@@ -60,3 +122,5 @@ In order to read the pages that are not on the site, open them in your clone or 
 | `sample-confluence/README.md` | The 10 invented Confluence pages. A dev deploy does not load them: a person copies them into the Corpus bucket by hand |
 | `assets/rag-system-overview-illustrations/README.md` | 3 pictures of the sync, the answer and the guardrail grounding check |
 | `presentation/README.md` | The design review deck and how to present it |
+
+</div>
