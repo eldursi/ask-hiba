@@ -2,7 +2,7 @@
 
 In order to respond to an alarm email, we find its id in the table below and do what the row says to check or do first. The link in the row leads to the steps and the detail for that alarm. [Failure modes](system/failure-modes.md) lists what each failure returns, with the probes, and [Operations](operations.md) holds the procedures that this page links to. The reasons for the design are in [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) (one email for a failed sync) and [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) (the 2 API modes).
 
-| Alarm | Meaning | First action |
+| Alarm | Meaning | What to check or do first |
 |---|---|---|
 | [`ConfluenceImportDurationAlarm`](#an-importer-call-runs-long) | A Confluence importer call ran 840 s or more of its 900 s timeout. | Act only if `ConfluenceImportErrorsAlarm` fires with it. |
 | [`ConfluenceImportErrorsAlarm`](#an-importer-fails) | The Confluence importer Lambda failed, and the import fails. | Read the importer log and the "import failed" email. |

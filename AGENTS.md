@@ -39,7 +39,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
 - **Deploying** → `DEPLOYER.md` (company account, also a new AWS account); `docs/deploy-dev-from-a-laptop.md` and `docs/new-dev-account.md` (dev only).
   Backstage install: `frontend/packages/backstage-plugin-rag/README.md`.
 - **CI pipeline** → `docs/ci-pipeline.md` (D-103).
-- **Operating** → `docs/RUNBOOK.md` (each alarm and its first action); `docs/operations.md` (procedures); `docs/system/failure-modes.md`.
+- **Operating** → `docs/RUNBOOK.md` (each alarm and what to check or do first); `docs/operations.md` (procedures); `docs/system/failure-modes.md`.
 - **Status** (what is proven live, open risks) → `docs/system/status-and-risks.md`.
 - **Personal data and retention** → `docs/system/data-flow-inventory.md`.
 - **Querying the API directly** → `docs/call-the-api-by-hand.md`.

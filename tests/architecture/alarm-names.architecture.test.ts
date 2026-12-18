@@ -77,7 +77,7 @@ describe('architecture: the alarm set is pinned by name', () => {
   it('every pinned alarm id has a row in the docs/RUNBOOK.md alarm table', () => {
     const runbook = readFileSync(new URL('../../docs/RUNBOOK.md', import.meta.url), 'utf8');
     const lines = runbook.split('\n');
-    const header = lines.findIndex((l) => /^\s*\| Alarm \| Meaning \| First action \|/.test(l));
+    const header = lines.findIndex((l) => /^\s*\| Alarm \| Meaning \| What to check or do first \|/.test(l));
     expect(header, 'the runbook alarm table header is missing').toBeGreaterThan(-1);
     const end = lines.findIndex((l, i) => i > header && !/^\s*\|/.test(l));
     const table = lines.slice(header, end === -1 ? undefined : end).join('\n');
