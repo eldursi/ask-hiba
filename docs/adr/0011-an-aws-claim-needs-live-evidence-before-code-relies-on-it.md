@@ -20,9 +20,9 @@ In order to avoid code built on wrong claims, we use documentation and blog post
 3. We make a live call, to check that the API returns the documented shape.
 4. We compare the measured cost with the estimate, in the bill or in Cost Explorer, the AWS cost report.
 
-Until that evidence exists, a claim that code relies on stays marked `[VERIFY]`, so a reader can see which claims have no evidence yet.
+Until that evidence exists, we list a claim that code relies on in Status and risks, with what would settle it, so a reader can see which claims have no evidence yet. The page that states the claim says only what we know, with words such as "an estimate" or "we have not measured it".
 
-The rule covers claims that code relies on. A claim that only appears in a document needs no live test, but it carries the `[VERIFY]` mark until we have evidence.
+The rule covers claims that code relies on. A claim that only appears in a document needs no live test, but it stays on that list until we have evidence.
 
 We considered trusting the AWS documentation without a live test. We did not choose it because the documentation is often wrong in detail for the new Bedrock features we use.
 
@@ -35,7 +35,8 @@ We considered trusting the AWS documentation without a live test. We did not cho
 
 | What | Where |
 | --- | --- |
-| Evidence rule and the `[VERIFY]` mark | AGENTS.md rule 10 |
+| Evidence rule | AGENTS.md rule 10 |
+| The list of claims without evidence | [Status and risks](../system/status-and-risks.md) |
 | The EU-only rule for Regions | AGENTS.md rule 1 |
 | Example: contextual grounding needs the query, the source and the answer | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
 | Example: creating a data source needs a connector type | `dataSourceConfiguration` of the `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts` |

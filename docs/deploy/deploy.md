@@ -113,7 +113,7 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
 6. Send the diff to the Owner and wait for a written yes.
    - The review artifact expires 1 day after the review job ran. Get the yes and run the next step within that day. After that, run the review again and send the new diff.
    - Keep that yes for this pipeline.
-7. Run `deployment:production`: a person that the `production` environment allows clicks Run. That click is the approval, because CDK does not ask again, so click only after the yes. The first deploy takes 15 to 30 minutes [VERIFY: no production deploy has run; the figure is an estimate].
+7. Run `deployment:production`: a person that the `production` environment allows clicks Run. That click is the approval, because CDK does not ask again, so click only after the yes. The first deploy takes 15 to 30 minutes, an estimate, because no production deploy has run yet.
 
    The job is green, and each command prints `CREATE_COMPLETE`:
 
@@ -167,7 +167,7 @@ In order to add a GitLab project or a Confluence space to a system that runs, we
 
 In order to move the answer model to another model, we change `modelArn` in `deployment/production.json` and deploy. A model change replaces the tagged copy of the model profile and changes the answers, so the Owner approves it before the deploy.
 
-1. Check that the new model works in the account, with the checks of step 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account): the model access, and an `eu.` system inference profile in the state `ACTIVE`. Whether a model other than Claude Haiku 4.5 answers well is unknown [VERIFY: only Claude Haiku 4.5 has been used]; step 6 runs the [Evaluation](../glossary.md), our set of questions with expected answers, to measure it.
+1. Check that the new model works in the account, with the checks of step 2 and 3 of "Check the AWS account" in [1. Prepare](prepare.md#check-the-aws-account): the model access, and an `eu.` system inference profile in the state `ACTIVE`. We have used only Claude Haiku 4.5, so whether another model answers well is unknown; step 6 runs the [Evaluation](../glossary.md), our set of questions with expected answers, to measure it.
 2. On a new branch, set `modelArn` to the new profile ARN. The parser accepts only an inference-profile or application-inference-profile ARN in eu-west-1, and it refuses an ARN of a system profile that does not start with `eu.`. Run `pnpm run deploy:validate --config deployment/production.json`; a refusal names the key.
 3. Ask the person with AWS admin rights to add the new profile ARN to the right `bedrock:GetInferenceProfile` of the CI identity, in the table in "The AWS identity" above. Without it, the model Region check of `deployment:review` fails.
 4. Deploy as "Deploy a new version to stacks that exist" above describes. The diff replaces the generation profile of `RagRetrievalStack` with a new one whose name holds a hash of the source ARN of the model profile. The model Region check in the review log must list only EU Regions, and it refuses any other Region.

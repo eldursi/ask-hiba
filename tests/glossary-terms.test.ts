@@ -69,7 +69,7 @@ describe('live docs use the glossary words', () => {
 
   it('names the same terms, in the same order, in the agent file and the reader glossary', () => {
     const agentTerms = [...readDoc('GLOSSARY.md').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]);
-    const readerTerms = [...readDoc('docs/glossary.md').matchAll(/^\?\?\? note "(.+)"$/gm)].map((m) => m[1]);
+    const readerTerms = [...readDoc('docs/glossary.md').matchAll(/^\?\?\? note "(.+)"$/gm)].map((m) => m[1].split(': ')[0]); // title is "Term: short definition"
     expect(agentTerms.length).toBeGreaterThan(0);
     expect(agentTerms).toEqual(readerTerms);
   });

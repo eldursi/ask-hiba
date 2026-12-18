@@ -43,7 +43,7 @@ Our choice keeps the state of a project or space in 1 object, where each write d
 
 ## Where it lives
 
-To see the format of the state file, the write order, the version identity of each document, the held-back rules and the removal steps, read the [state file section of Importing and indexing](../system/importing-and-indexing.md#the-state-file-of-a-scope). To see how to reset the state of a project or space, read the operations procedure [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source).
+To see the format of the state file, the write order, the version identity of each document, the held-back rules and the removal steps, read the [state file section of the Sync reference](../system/sync-reference.md#the-state-file-of-a-scope). To see how to reset the state of a project or space, read the operations procedure [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source).
 
 | What | Where |
 | --- | --- |

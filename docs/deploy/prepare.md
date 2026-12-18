@@ -92,7 +92,7 @@ In order to confirm that the account can take the deploy, do each of these check
 
 2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
    1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
-   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes [VERIFY: not measured in the company account].
+   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes, a figure that we have not measured in the company account.
 
    Titan Text Embeddings V2 is an Amazon model and needs neither step. Then run:
 
@@ -103,7 +103,7 @@ In order to confirm that the account can take the deploy, do each of these check
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   Each command prints `AUTHORIZED AVAILABLE AVAILABLE` [VERIFY: the agreement status of Titan Text Embeddings V2 is not measured; report the 3 values it prints]. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. We have not seen the agreement status of Titan Text Embeddings V2, so report the 3 values that its command prints. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 

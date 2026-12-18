@@ -58,7 +58,7 @@ In the sync tables below, `AcquireImport` is the step that checks ownership of t
 
 The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
-The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm. [VERIFY: the Owner decides both.]
+The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm.
 
 ## When no alarm fired
 
@@ -194,7 +194,7 @@ This alarm watches the email that each thumbs-down sends.
 
 A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in the `FeedbackTable` DynamoDB table that stores each report. A record that the Pipe cannot deliver goes to the dead-letter queue `FeedbackNotifyDlq`, which keeps it for 14 days.
 
-1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason. [VERIFY: read from the code; no lost email has been observed]
+1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason, as we read it from the code; we have not yet seen a lost email.
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
 3. Find the missed reports in `FeedbackTable`, which keeps them for 30 days: look for items with `verdict = down` by `timestamp`.
 
@@ -204,7 +204,7 @@ A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost.
 
 These alarms watch the ImportSource and IndexSource step functions, the importer Lambdas and the Knowledge Base ingestion job.
 
-ImportSource runs the importer Lambda once for each project or space in a Map step, which is the state that runs the importer once per project or space. Each of those runs is a child execution. The source lock is the lock that lets only one sync of a source run at a time. When an importer call cannot continue safely, it returns `unsafe`, the result that tells ImportSource to stop the import. ImportSource then marks the source lock draining, which makes late importer calls stop, and waits before it releases the lock, as [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends) describes.
+ImportSource runs the importer Lambda once for each project or space, and each of those runs is a child execution. When an importer call returns `unsafe` because it cannot continue safely, ImportSource marks the source lock, which lets only one sync of a source run at a time, as draining and releases it after a wait; to see how a run ends in each case, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
 
 ### An importer fails
 
@@ -241,7 +241,7 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `RAG_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/importing-and-indexing.md#stage-4-index).
+A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/sync-reference.md#stage-4-index).
 
 ### The ingestion job cannot index some documents
 
@@ -260,7 +260,7 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
      --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics,failureReasons]'
    ```
 
-2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `RagIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. [VERIFY: the field that holds the per-document reason has not been read on a deployed log group.]
+2. Read the reason for each failed document in the Knowledge Base log group, whose name starts with `RagIngestionStack-S3VectorsKbKbLogs`. Filter for events with `number_of_resources_failed` above 0 or for the failed document key. We have not yet read this log group on a deployed system, so we do not know which field holds the reason for each document.
 3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
 4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
@@ -347,7 +347,7 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 A failed sync sends no email in 2 cases, and this is an accepted risk:
 
 - The `NotifyFailure` SNS publish itself fails after its retries.
-- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/importing-and-indexing.md#limits-and-trade-offs) describes.
+- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs) describes.
 
 The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 

@@ -27,14 +27,14 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 
 - We considered fixed-size chunking. We did not choose it because its chunks cut across the sections that our documentation is split into.
 - We considered hierarchical chunking. We did not choose it because AWS states "Hierarchical chunking is not recommended when using S3 vector bucket as your vector store", and because it splits at fixed token counts, not by meaning.
-- We considered semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda that creates the overlap, a second S3 bucket `[VERIFY: purpose of the second bucket is not recorded in the repo]`, the IAM permissions for both, and tests, and adding it later replaces the data sources again.
+- We considered semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda that creates the overlap, a second S3 bucket, whose purpose the repository does not record, the IAM permissions for both, and tests, and adding it later replaces the data sources again.
 
 ## Consequences
 
 - The chunking strategy does not touch the rest of the index. The vector index and the Knowledge Base stay as they are, and the Where it lives table lists the index settings.
 - Deleting a data source deletes its vectors but not the S3 vector bucket (ADR-0016 describes it). In production, a replacement of a data source keeps the replaced data source and its vectors in the index. After such a deploy we delete each replaced data source by hand.
-- Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings `[VERIFY: needs the bill after the first full ingestion]`.
-- Adjacent chunks of one document can repeat text. We checked this on the index of our development deployment and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements `[VERIFY: dev measurements that no file in the repo records]`.
+- Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings, an estimate that we have not compared with the bill of a first full ingestion.
+- Adjacent chunks of one document can repeat text. We checked this on the index of our development deployment and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements from that check, and no other file in the repository records them.
 
 | Measurement | Value |
 | --- | --- |

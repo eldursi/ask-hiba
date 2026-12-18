@@ -35,7 +35,7 @@ When a record is missing, it matters which kind of request it was, because the k
 | Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
 | Refused by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
 
-The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Answering page](system/answering.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
+The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
 
 ### A thumbs-down report
 
@@ -141,7 +141,7 @@ The Spend stop stops answering only, as the table shows. The sync keeps paying f
 
 We engage the Spend stop by hand and do not wait for the automatic path. The command requires access to the correct table and a successful DynamoDB write. We read the item back with the check above, and if the write or the read fails, we stop and report the AWS error.
 
-The automatic path does not work at first, because the budget filters on a cost-allocation tag. Until someone activates the `project` tag in Billing, that filter matches no spend, so the alarm never fires and the Budget watcher never runs. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) gives the step and its waits, and the cost tag check in [Release checks](release-checks.md) shows that the automatic path works. Until that check has passed, we assume the automatic Budget watcher does not exist and stop spending with the command above.
+Until someone activates the `project` cost-allocation tag in Billing, the budget matches no spend and never starts the Budget watcher, as the [cost page](system/cost.md#what-the-limits-do-not-cover) explains. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) gives the step and its waits, and until the cost tag check in [Release checks](release-checks.md) has passed, we assume the automatic Budget watcher does not exist and stop spending with the command above.
 
 | What | Where it lives |
 |---|---|
@@ -365,7 +365,7 @@ aws stepfunctions start-execution --state-machine-arn "$SM" \
 
 ## Source lock and manual syncs
 
-Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in SystemStateTable that names its owner, either an import run or an index run. To understand the lock, its expiries and its recovery, read the [Importing and indexing page](system/importing-and-indexing.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Sync machines, state by state](system/importing-and-indexing.md#sync-machines-state-by-state).
+Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in SystemStateTable that names its owner, either an import run or an index run. To understand the lock, its expiries and its recovery, read the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state).
 
 - A run that finds the record held skips. It ends in the state `Skipped`, writes nothing and sends no email. To see which run owns the record, read the `lock#<source>` item.
 - A skipped source is normal while another run owns it, for example during a long first import. It is not a failure to retry, because that run finishes the work.
@@ -384,7 +384,7 @@ The repository names no role that starts or stops a sync by hand. Redrive is den
 
 ### Recovery is automatic
 
-A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Importing and indexing page](system/importing-and-indexing.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
+A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
 
 - A running owner always causes a skip. Nothing stops an execution or a job.
 - An ended import run needs its expiry plus 960 s, as [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives.
@@ -561,7 +561,7 @@ Before this sequence, we identify the resources and their contents and confirm a
 
 We delete the production stacks on purpose. A deletion is not a rollback and not a way to recreate a resource; for those, use [Roll back](#roll-back) and [Replace the Knowledge Base in production](#replace-the-knowledge-base-in-production). The Owner must approve the deletion in writing, and we stop and report if the Owner has not.
 
-Production deploys run only in the protected company GitLab pipeline, and the CDK entry point refuses the production context outside it, so `cdk destroy` is not available for production. The pipeline has no deletion job, and the identity of the deploy jobs holds no right to delete a stack ([The AWS identity](deploy/deploy.md#the-aws-identity) lists its rights). The person with AWS admin rights therefore runs the CloudFormation commands below, as [Clear a failed stack](deploy/when-a-step-fails.md#clear-a-failed-stack) does for a failed first deploy. Adding a deletion job to the pipeline is a code change for the Developer. [VERIFY: which of the 2 paths the company uses is not decided.]
+Production deploys run only in the protected company GitLab pipeline, and the CDK entry point refuses the production context outside it, so `cdk destroy` is not available for production. The pipeline has no deletion job, and the identity of the deploy jobs holds no right to delete a stack ([The AWS identity](deploy/deploy.md#the-aws-identity) lists its rights). The person with AWS admin rights therefore runs the CloudFormation commands below, as [Clear a failed stack](deploy/when-a-step-fails.md#clear-a-failed-stack) does for a failed first deploy. Adding a deletion job to the pipeline is a code change for the Developer, and we have not decided which of the 2 paths the company uses.
 
 The deletion removes some resources with each stack and retains others:
 
@@ -633,7 +633,7 @@ The Non-answer check is the step after retrieval where a model judges whether th
 
 The check runs on every answered record and on every record that it refused, so those 2 together are its calls. A record that it refused has a step of type `non-answer-check` in its steps. An answered record whose check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call, and the query does not count it as a refusal. A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes the counts, so report the range you used.
 
-[VERIFY] The query has not run against a deployed log group. If it returns an error or a row of 0, report the exact output and stop.
+We have not yet run the query against a deployed log group, so if it returns an error or a row of 0, report the exact output and stop.
 
 ## Weekly report
 

@@ -12,7 +12,7 @@ These failures happen in the chat client, before a request reaches the server. T
 
 ### Q1.1 The client stops waiting
 
-The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](answering.md#limits-on-the-question-path) give the 3 waiting times.
+The chat client waits longer than API Gateway, the service that fronts the API, and API Gateway waits longer than the query Lambda, the function that answers. A timeout gives the kind `timeout`, and a network drop gives `network_error`. The client returns these kinds as values. The [chat messages page](chat-messages.md#errors) shows what the reader sees for each, and the [limits on the question path](question-path-reference.md#limits-on-the-question-path) give the 3 waiting times.
 
 ### Q1.2 A status without a JSON `error`
 
@@ -25,7 +25,7 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 
 ## Q2. Limits in front of the Lambda
 
-The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. The [Answering page](answering.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
+The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
 
 | Layer | Limit | Status | `kind` |
 |---|---|---|---|
@@ -60,7 +60,7 @@ That user gets 429 with `Retry-After: 5` and the kind `request/rate-limited`, th
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
-| Q2.1 | 429 `request/rate-limited`, or a CORS error in a browser that calls the API directly | Nothing; only the API 4xx graph on the dashboard | R1 (100-question burst) | Alarm missing, Low. The rate assumes about 6 s per answer; [VERIFY] the p95 of `QueryFn` `Duration` after real use in production. |
+| Q2.1 | 429 `request/rate-limited`, or a CORS error in a browser that calls the API directly | Nothing; only the API 4xx graph on the dashboard | R1 (100-question burst) | Alarm missing, Low. The rate assumes about 6 s per answer, which we have not checked; the p95 of `QueryFn` `Duration` after real use in production settles it. |
 | Q2.2 | 503 through Backstage; 500 for a direct caller | `QueryApiQueryFnThrottlesAlarm` | R1 | none |
 | Q2.3 | Nothing | Nothing | `curl` from any network without an `Origin` header | See S1 |
 | Q2.4 | 429 `request/rate-limited` | The Backstage log line `rag request limited` | Open 2 tabs and ask in both at once | none |
@@ -121,7 +121,7 @@ When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some req
 
 ## Q5. Cost guard
 
-Before any model call, the cost guard checks whether we have stopped spending for the month and whether we have reached the daily question limit: it reads the Spend stop and counts the question against the daily cap.
+Before any model call, the cost guard checks whether we have stopped spending for the month and whether we have reached the daily question limit: it reads the Spend stop and counts the question against the daily cap. To see how the cap, the Spend stop and the monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 ??? example "The order of the cost guard's calls"
 
@@ -221,7 +221,7 @@ The generation step sends the guardrail in the Converse call, with the trace on.
 
 ### Q7.15 The full-text field is not `ACTIVE` yet
 
-The retriever runs a hybrid search through the S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) call, which [Stage 5: Retrieval](answering.md#stage-5-retrieval) describes. After the full-text field is added, it is `BUILDING` for a time, and the vector query rejects the keyword part, so the retriever runs the vector search alone. Answers then come from vector search only, and exact identifiers rank lower.
+The retriever runs a hybrid search through the S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) call, which [Stage 5: Retrieval](question-path-reference.md#stage-5-retrieval) describes. After the full-text field is added, it is `BUILDING` for a time, and the vector query rejects the keyword part, so the retriever runs the vector search alone. Answers then come from vector search only, and exact identifiers rank lower.
 
 ### Q7.16 The embedding or the vector query fails
 
@@ -257,7 +257,7 @@ This applies in mode `secret-header` only. A session id signed for another user,
 | Q7.8 | 200 `refused: true` | `ObservabilityRefusalsAlarm` can go into alarm | Ask a question in dev | none |
 | Q7.9 | 502 `retrieval/*` | `QueryApiApi5xxAlarm` | No safe trigger | none |
 | Q7.10 | As Q7.6 | As Q7.6 | As Q7.6 | none |
-| Q7.15 | Answers from vector search only | The audit field `hybridFallback: true`; no alarm | Read the index with the S3 Vectors `GetIndex` call while the field builds | Test missing, Low: [VERIFY] the exact S3 Vectors error message. The `QueryVectors` API reference lists no error for this case (only generic `ValidationException` and others), so it needs a query on a deployed index while a field builds. `TEXT_FIELD_NOT_READY` matches it narrowly until that query confirms the message. |
+| Q7.15 | Answers from vector search only | The audit field `hybridFallback: true`; no alarm | Read the index with the S3 Vectors `GetIndex` call while the field builds | Test missing, Low: we do not know the exact S3 Vectors error message. The `QueryVectors` API reference lists no error for this case (only generic `ValidationException` and others), so it needs a query on a deployed index while a field builds. `TEXT_FIELD_NOT_READY` matches it narrowly until that query confirms the message. |
 | Q7.16 | 502 `retrieval/*` | `QueryApiApi5xxAlarm`, and `ObservabilityPermanentFailuresAlarm` on a permanent error | No safe trigger | Code, Medium: if the `s3vectors:QueryVectors` grant depends on the `rerankerModelArn` check, every hybrid question gets 502 `retrieval/permanent` (AccessDenied). A wiring test pins the grant on the default path. See [Status and risks](status-and-risks.md). |
 | Q7.17 | The answer; a later follow-up can lack a question and answer | The audit field `sessionSaveFailed: true`; no alarm | No safe trigger | Low: by design |
 | Q7.18 | The answer; its question and answer can be unsaved | The audit field `sessionSaveFailed` | Send 2 follow-ups with the same `sessionId` at once in dev | Low: see Q7.17 |

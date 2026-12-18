@@ -28,7 +28,7 @@ In both modes, the plugin does 5 things:
 
 1. It calls the API from server to server. In production we list no browser origin as allowed in `allowedOrigins`, so the API accepts no cross-origin call from a browser, and API Gateway, the AWS service in front of the API, has no CORS route. The frontend plugin talks only to its own Backstage backend, and the API URL never reaches the code the browser loads.
 2. It checks the Backstage sign-in. Only a signed-in user gets through. The plugin builds new headers, so nothing the browser sent reaches the API, including its `Origin`, `Cookie` and `Authorization` headers.
-3. It limits questions on `/query`. Each user has a limit on questions in flight and on questions a minute, and all users together have a limit on questions in flight that is below the reserved slots, the number of copies of the query Lambda (the function that answers questions) that we let run at once. Therefore one user with several tabs cannot take all of them, and some slots stay free for other callers. The [Answering page](answering.md#limits-on-the-question-path) gives the values. Over a limit, the plugin answers 429 with `Retry-After: 5`. The counts live in memory, per backend process.
+3. It limits questions on `/query`. Each user has a limit on questions in flight and on questions a minute, and all users together have a limit on questions in flight that is below the reserved slots, the number of copies of the query Lambda (the function that answers questions) that we let run at once. Therefore one user with several tabs cannot take all of them, and some slots stay free for other callers. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the values. Over a limit, the plugin answers 429 with `Retry-After: 5`. The counts live in memory, per backend process.
 4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the daily question limit. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
 5. It aborts the API call when the browser tab closes. API Gateway does not stop a Lambda that already runs, so the question keeps counting in the plugin's limit on questions in flight across all users for 30 seconds. The plugin also stops waiting at its deadline.
 
@@ -37,7 +37,7 @@ When the API requires a shared secret (mode `secret-header`), the plugin does 2 
 | What | Where |
 |---|---|
 | Sign-in check | `httpAuth.credentials(req, { allow: ['user'] })` in `router.ts` |
-| Limits (the values are in the [Answering page](answering.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `RETRY_AFTER_SECONDS`, `createQueryLimiter` |
+| Limits (the values are in the [Question path reference](question-path-reference.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `RETRY_AFTER_SECONDS`, `createQueryLimiter` |
 | Slot kept after a closed tab or timeout | `LAMBDA_MAY_RUN_MS` (30 s) |
 | Throttle retry | `GATEWAY_THROTTLE_BODY`, `THROTTLE_RETRY_MIN_MS`, `THROTTLE_RETRY_JITTER_MS` |
 | Deadline | `rag.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |

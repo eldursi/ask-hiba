@@ -27,9 +27,6 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
 
 ## EU residency
 
-
-## EU residency
-
 EU residency means the data stays in the EU. For each call, the table below gives the Region it runs in. An inference profile is a setting that lets Bedrock pick a Region for a call, and a reranker is a model that puts the found passages in a better order.
 
 | Call or resource | Region(s) | When | Remark |
@@ -45,7 +42,7 @@ EU residency means the data stays in the EU. For each call, the table below give
 Notes on the table:
 
 - A. The production config accepts the reranker settings, but the production model Region check does not resolve the reranker ARN.
-- B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. In the dev account, `GetModelInvocationLoggingConfiguration` in eu-west-1 returned no configuration. `[VERIFY: read it in the production account.]`
+- B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. In the dev account, `GetModelInvocationLoggingConfiguration` in eu-west-1 returned no configuration, and we have not read it in the production account.
 
 ## Inventory
 
@@ -66,7 +63,7 @@ Notes on the table:
 | Cost counter and Spend stop | DynamoDB SystemStateTable (`RagIngestionStack`): `count#<date>`, `spend-stop` | `ttl`; daily counters expire after 2 days | Query Lambda, only keys `count#*`; Budget watcher Lambda (`CostControl`), only `spend-stop` | Query Lambda |
 | Model prompts and completions at Bedrock | Sent from the query Lambda to Bedrock; the model call runs in an EU Region through the `eu.` profile (note 8) | Not stored by this repo unless `invocationLogging=on`; Bedrock keeps no invocation log unless the account enables one | Query Lambda role | Bedrock service |
 | Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/rag/bedrock-invocations` (`RagRetrievalStack`, eu-west-1) (note 9) | 1 month; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
-| Answer-quality Eval judge data | Only when an Owner runs `pnpm run eval:score --judge agentcore` (note 11) | Not stored by this repo. AWS retention of on-demand `Evaluate` input `[VERIFY: AWS docs do not say; needs an AWS answer]`. | The scorer with Owner credentials (`bedrock-agentcore:Evaluate`) | Owner |
+| Answer-quality Eval judge data | Only when an Owner runs `pnpm run eval:score --judge agentcore` (note 11) | Not stored by this repo. AWS retention of on-demand `Evaluate` input is not known, because the AWS docs do not say. | The scorer with Owner credentials (`bedrock-agentcore:Evaluate`) | Owner |
 | CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), KB logs | 1 month, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
 | Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`RagRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 1 month, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
 | Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 20) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 20) | Owner |
@@ -86,7 +83,7 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 The Pipe `FeedbackNotify`, an EventBridge Pipe that reads the DynamoDB stream of the feedback table (DynamoDB keeps the stream for 24 hours), sends one email for each thumbs-down report to the address behind the ops topic, which we call the alarm inbox. The email copies 4 fields from the item into the body as JSON: the trace id, the timestamp, the category and the comment. It never copies the question text, and there is no SMS. The email is a copy outside the 30-day rule: it sits in an inbox this repo does not control, and it cannot be edited later. There is no daily cap counter.
 
-The pipe error log (level ERROR) holds the error, not the record. A failed record leaves only its stream position in the dead-letter queue, which keeps it for 14 days `[VERIFY]`. The EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and on [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) say that a stream source can send failed events to an SQS dead-letter queue, but they do not say whether the message holds the record or only its position. One forced pipe failure in dev and a read of the queue message would confirm it.
+The pipe error log (level ERROR) holds the error, not the record. A failed record leaves its stream position in the dead-letter queue, which keeps it for 14 days, and we have not checked whether the message also holds the record. The EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and on [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) say that a stream source can send failed events to an SQS dead-letter queue, but they do not say whether the message holds the record or only its position. One forced pipe failure in dev and a read of the queue message would confirm it.
 
 | Resource | Name |
 |---|---|
@@ -146,7 +143,7 @@ The data protection policy masks names, emails, addresses, IP addresses, UK phon
 
 The judge is off by default, and CI does not run it. For each answered Evaluation set case, the scorer sends the question, our answer and the cited passages (the sample corpus) to the AgentCore evaluation as 3 hand-built spans. It then makes 4 calls per case: Faithfulness, Correctness, ResponseRelevance and Refusal.
 
-The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. The call returns the scores, labels and explanations in its response, and the scorer prints them and writes no file. The results page says that online evaluation results go to CloudWatch Logs and metrics, but it does not say what AWS keeps after an on-demand `Evaluate` call `[VERIFY]`.
+The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. The call returns the scores, labels and explanations in its response, and the scorer prints them and writes no file. The results page says that online evaluation results go to CloudWatch Logs and metrics, but it does not say what AWS keeps after an on-demand `Evaluate` call, so we do not know it.
 
 | What | Where it lives |
 |---|---|
@@ -198,7 +195,7 @@ A dead-letter queue is a queue that holds messages that could not be processed. 
 
 - The schedule queue, `ImportSource/ScheduleDlq`, holds a schedule event that EventBridge Scheduler could not deliver after its retries.
 - The index request queue, `IndexSource/Dlq`, holds an index request that the consumer received 5 times without success.
-- The feedback queue, `FeedbackNotifyDlq`, holds the stream position of a record that the Pipe could not deliver, after 2 retries or 1 hour (note 3). `[VERIFY: the Pipes docs do not describe the DLQ message body; needs one forced failure]`
+- The feedback queue, `FeedbackNotifyDlq`, holds the stream position of a record that the Pipe could not deliver, after 2 retries or 1 hour (note 3). The Pipes docs do not describe the message body, and we have not forced a failure to read one.
 
 ### Who asked
 

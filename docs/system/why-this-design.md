@@ -4,7 +4,7 @@ We built HIBA on a Bedrock Knowledge Base that stores its vectors in S3 Vectors,
 
 A Knowledge Base is the Bedrock service that cuts documents into chunks and turns them into vectors, and it also stores and searches them. S3 Vectors is the AWS service that stores vectors in a bucket, and ours is a customer-managed Knowledge Base on S3 Vectors in eu-west-1. A Managed Knowledge Base is a newer Bedrock Knowledge Base type in which Bedrock picks and runs its own index, so it cannot use our S3 Vectors bucket. Hybrid search combines keyword search with vector search, and a reranker reorders the retrieved passages by relevance.
 
-The prices on this page come from the AWS Price List API for eu-west-1 and from the AWS pricing pages. The date we read the Price List API values is not recorded. A claim that is not yet confirmed carries the mark `[VERIFY]`, and a claim that is our own calculation says so.
+The prices on this page come from the AWS Price List API for eu-west-1 and from the AWS pricing pages. The date we read the Price List API values is not recorded. A claim that is our own calculation says so.
 
 ## What AWS recommends and what we require
 
@@ -32,7 +32,7 @@ A Managed Knowledge Base gives more than ours: hybrid search is always on, a man
 
 A customer-managed Knowledge Base on OpenSearch Serverless, the AWS search service, is the nearest custom option. AWS documents Knowledge Base hybrid search on RDS, OpenSearch Serverless and MongoDB, but not on S3 Vectors, so our code calls the S3 Vectors hybrid query itself. The Confluence connector for a customer-managed Knowledge Base also works only with OpenSearch Serverless, and it is closed to new customer-managed Knowledge Bases.
 
-The problem with OpenSearch Serverless is the standing cost. It bills in OCUs (OpenSearch Compute Units), its unit of compute. A collection is the unit that holds an index, and a collection group shares capacity between collections. A collection with a minimum capacity above 0 OCUs costs money with or without questions, which did not fit about 25 daily users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0, and an OCU above the minimum costs 0.251 USD an hour in eu-west-1. Whether a Bedrock Knowledge Base works on a collection group with 0 OCUs is unknown `[VERIFY]`, and finding out needs a test Knowledge Base.
+The problem with OpenSearch Serverless is the standing cost. It bills in OCUs (OpenSearch Compute Units), its unit of compute. A collection is the unit that holds an index, and a collection group shares capacity between collections. A collection with a minimum capacity above 0 OCUs costs money with or without questions, which did not fit about 25 daily users. A collection group accepts a minimum of 0 OCUs for indexing and for search, so idle compute can cost 0, and an OCU above the minimum costs 0.251 USD an hour in eu-west-1. Whether a Bedrock Knowledge Base works on a collection group with 0 OCUs is unknown, and finding out needs a test Knowledge Base.
 
 The AWS samples, such as `aws-samples/bedrock-chat` and the Generative AI Application Builder solution, give sign-in through Amazon Cognito, the AWS user sign-in service, together with WAF, the AWS web application firewall. They also give hybrid search through OpenSearch Serverless, multi-tenant Knowledge Bases and WebSocket streaming. However, they have no cite-or-refuse check and no hard daily question cap. By default anyone with the URL can sign up, and they default Bedrock to us-east-1. AWS support for the Application Builder has an announced end date, and AWS points to the native Bedrock Knowledge Base instead. `aws-genai-llm-chatbot` is archived. Because we add a library only when it removes more code than it adds, we do not take these samples as a base.
 
@@ -65,13 +65,13 @@ Most of the answer path is already native AWS. S3 Vectors runs the search, Bedro
 
 AgentCore is the AWS family of services for running agents.
 
-- An AgentCore Harness or Runtime runs an agent loop, in which the model decides step by step what to do next. The model decides when to search, so the number of model calls per question varies, and our estimate from the price model puts a question at 1.6 to 3.5 times the current cost. This is a calculation, not a measurement `[VERIFY]`. The cap, the guardrail grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
+- An AgentCore Harness or Runtime runs an agent loop, in which the model decides step by step what to do next. The model decides when to search, so the number of model calls per question varies, and our estimate from the price model puts a question at 1.6 to 3.5 times the current cost. This is a calculation, not a measurement. The cap, the guardrail grounding check and the audit would still need our Lambda in front. We do not run an agent loop.
 - AgentCore Memory would add a second store of user questions and answers, while the conversation table in DynamoDB already keeps the last questions and answers. We do not use it.
 - AgentCore Gateway needs a per-user token for per-user limits, and Backstage does not send one. Its limits fail open and are weak below about 1 request a second, and it cannot run the guardrail grounding check, which needs the source, the question and the answer together. We do not use it in the answer path. It can only expose our own MCP server (MCP, the Model Context Protocol, is the standard for giving AI tools access to data), which is a separate decision.
 - AgentCore Evaluations grades answers outside the answer path, so nothing speaks against it. We use it for evaluation.
 - Bedrock Agents (classic) is in maintenance mode and closed to new customers. We do not use it.
 - Strands, LangChain, LangGraph and LlamaIndex would sit around our single model call and still leave the cap, the guardrail grounding check and the audit to us. They therefore add more code than they remove, and we do not use them.
-- Amazon Quick, Atlassian Rovo, GitLab Duo and Glean are separate products, each with its own UI, and not our Backstage chat. We found no documentation of EU-only model processing for both GitLab and Confluence in any of them. This is unverified `[VERIFY]`. We do not use them.
+- Amazon Quick, Atlassian Rovo, GitLab Duo and Glean are separate products, each with its own UI, and not our Backstage chat. We found no documentation of EU-only model processing for both GitLab and Confluence in any of them, and we have not asked the vendors. We do not use them.
 
 ## What would change the decision
 
@@ -83,6 +83,6 @@ Anthropic measured 49 % fewer failed retrievals with contextual embeddings plus 
 
 The system has no separate exact-identifier lookup. Anthropic's example failure ("Error code TS-999") therefore depends on the keyword part of hybrid search, which uses BM25, a keyword-matching formula, to match the identifier in the page text.
 
-We compared semantic search with hybrid search on our index in dev, on a 25-case version of the Evaluation set. The comparison reported recall at 12, 5 and 1, and we do not know how it scored a case `[VERIFY]`, because we did not keep the script. Recall at 12 was equal in every category, exact-identifier recall at 1 went from 4 to 5, and recall at 5 went from 7 to 8.
+We compared semantic search with hybrid search on our index in dev, on a 25-case version of the Evaluation set. The comparison reported recall at 12, 5 and 1, and we do not know how it scored a case, because we did not keep the script. Recall at 12 was equal in every category, exact-identifier recall at 1 went from 4 to 5, and recall at 5 went from 7 to 8.
 
 We have not measured one engine against another, such as our Knowledge Base on S3 Vectors against a Managed Knowledge Base. We did not run such a comparison, because the need to own the index decided the choice, as the [ADR on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) records. We have not compared models or measured the reranker. The only planned evidence is the real-corpus Evaluation set, which the Deployer builds by following the [Company evaluation set](../deploy/company-evaluation-set.md) page.

@@ -8,7 +8,7 @@ In order to see what a reader gets when a question fails, follow the question in
 
 ### Before the Lambda (Backstage and API Gateway)
 
-Before a question reaches the query Lambda, the Backstage backend, the API Gateway stage throttle and the reserved concurrency of the Lambda can refuse it. The [Answering page](answering.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
+Before a question reaches the query Lambda, the Backstage backend, the API Gateway stage throttle and the reserved concurrency of the Lambda can refuse it. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives each limit. Nothing in this part writes an audit record, because the Lambda did not run.
 
 ??? example "A question before the Lambda"
 
@@ -136,7 +136,7 @@ Each failure is a short paragraph that says what breaks, what the code does next
 | Probe | A command or fixture that shows the failure on the dev deployment. `R<n>` is a recipe on the [probe recipes](../probe-recipes.md) page. |
 | Gap | A risk that nothing covers yet. Its type is `test missing`, `alarm missing`, `pre-deploy check missing`, `doc` or `design`, and it also names a severity and the decision that would close it. |
 
-In an alarm name, `<Source>` stands for `GitLab` or `Confluence`, and `<source>` for `gitlab` or `confluence`. "Goes into alarm" means that an alarm changes to the ALARM state and emails the ops address. "(inferred)" marks a conclusion from code or AWS documentation that nobody has observed yet, and `[VERIFY]` marks a fact that we have not checked.
+In an alarm name, `<Source>` stands for `GitLab` or `Confluence`, and `<source>` for `gitlab` or `confluence`. "Goes into alarm" means that an alarm changes to the ALARM state and emails the ops address. "(inferred)" marks a conclusion from code or AWS documentation that nobody has observed yet.
 
 The severity of a gap is one of 3 levels:
 
@@ -239,7 +239,7 @@ Answering stays off until the Owner clears the Spend stop, and the Spend stop al
 
 ### O6 A vector index in `CLASSIC` mode breaks hybrid search
 
-The index mode decides whether hybrid search works, and a vector index in mode `CLASSIC` makes every hybrid search fail. AWS CLI 2.36.43 hides the `indexMode` field, but the raw `GetIndex` and `GetVectorBucket` bodies show that the dev index is `ENHANCED` and that its bucket's default mode is `ENHANCED`. CloudFormation has no index-mode property, so code cannot pin it. A bucket that defaults to `CLASSIC` needs the `UpdateIndexMode` API. That API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect. `[VERIFY: the S3 Vectors UpdateIndexMode API reference]` Production review refuses a vector index that is not `ENHANCED`, and a first deploy only warns, because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
+The index mode decides whether hybrid search works, and a vector index in mode `CLASSIC` makes every hybrid search fail. AWS CLI 2.36.43 hides the `indexMode` field, but the raw `GetIndex` and `GetVectorBucket` bodies show that the dev index is `ENHANCED` and that its bucket's default mode is `ENHANCED`. CloudFormation has no index-mode property, so code cannot pin it. A bucket that defaults to `CLASSIC` needs the `UpdateIndexMode` API. That API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect, which we have not checked against the S3 Vectors `UpdateIndexMode` API reference. Production review refuses a vector index that is not `ENHANCED`, and a first deploy only warns, because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
@@ -253,7 +253,7 @@ The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to t
 |---|---|---|---|---|
 | O1 | Nothing until users report | `./scripts/deploy-dev.sh --checks` WARNs on a redeploy while the subscription is `PendingConfirmation`; nothing between deploys | R12 (SNS subscription check) | Alarm missing, Low: a new account repeats the risk until its owner confirms. Low: make the quick check fail while the subscription is pending. |
 | O2 | Nothing | `IndexSourceSourceFreshnessAlarm<source>` in ALARM | R13 after a deploy | Low |
-| O3 | Server errors with no alarm | See the text | R13 after R2 shows that `QueryApiApi5xxAlarm` and `QueryApiQueryFnErrorsAlarm` stay OK, while `ObservabilityCapReachedAlarm` goes into alarm | Alarm missing, Medium: an alarm for the other error kinds, such as `generation/backend-unavailable` and `cost/backend-unavailable`. The code marks the thresholds `[VERIFY]`. |
+| O3 | Server errors with no alarm | See the text | R13 after R2 shows that `QueryApiApi5xxAlarm` and `QueryApiQueryFnErrorsAlarm` stay OK, while `ObservabilityCapReachedAlarm` goes into alarm | Alarm missing, Medium: an alarm for the other error kinds, such as `generation/backend-unavailable` and `cost/backend-unavailable`. The code marks the thresholds as not verified. |
 | O5 | 429 `cost/spend-stop` until the Owner clears it | `CostControlSpendStopSetAlarm` for a Budget watcher stop only | R3 | Low |
 | O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
 | O7 | 403 `request/forbidden`, and restarted conversations | Nothing | Rotate in dev, then ask through Backstage | Design, Low: plan a rotation as a short outage |

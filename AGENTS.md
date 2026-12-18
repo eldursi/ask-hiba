@@ -18,7 +18,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, when a cited line moves, or when you change a player in `scripts/repo-explorer/players.js` or `players.css`, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/code.md` (cites files by symbol); the question path → `docs/system/answering.md`; the sync → `docs/system/importing-and-indexing.md`; AWS services and dependencies → `docs/system/architecture.md`.
+- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, when a cited line moves, or when you change a player in `scripts/repo-explorer/players.js` or `players.css`, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/code.md` (cites files by symbol); the question path → `docs/system/answering.md`, detail in `docs/system/question-path-reference.md`; the sync → `docs/system/importing-and-indexing.md`, detail in `docs/system/sync-reference.md`; the architecture → `docs/system/architecture.md`; AWS services → `docs/system/aws-resources.md`; dependencies → `docs/languages-and-dependencies.md`.
 - **Naming things** → `GLOSSARY.md` (the terms and their _Avoid_ lists; respect them); meaning of each term: `docs/glossary.md`; implementation of each term: `docs/domain-model.md`.
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table in `docs/current-decisions.md`. **Changing a decision** →
@@ -80,8 +80,8 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
    Answered requests refuse the request when the audit write fails; rejected requests log best effort. There is no IP allowlist.
 9. **Tests are author-owned.** Make code meet the tests; `*.architecture.test.ts` encode architecture
    rules and change only with an ADR. An edit that changes only import lines or comments, and keeps the asserted rule and values, needs no ADR.
-10. **Fact-check.** Ground each change in command output, an ADR or official docs. Mark an unproven
-    claim `[VERIFY]`. An empty grep result is a question: check the pattern and the file set.
+10. **Fact-check.** Ground each change in command output, an ADR or official docs. List an unproven
+    claim under "Claims we have not verified" in `docs/system/status-and-risks.md`, with its page and what would settle it; reader pages state only what is known. An empty grep result is a question: check the pattern and the file set.
 11. **A library must remove more code than it adds.** Add a library or framework when it removes more code than it adds, and ask the
     owner first (D-151).
 12. **No custom-resource KB.** Declare every Bedrock KB as a native CloudFormation resource (D-109). A future Managed KB

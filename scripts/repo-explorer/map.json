@@ -4713,6 +4713,20 @@
     ]
   },
   {
+    "path": "docs/developer-getting-started.md",
+    "type": "file",
+    "summary": "A developer's first day: clone, check the toolchain, run the checks, deploy to dev and what to read next.",
+    "details": "",
+    "key": []
+  },
+  {
+    "path": "docs/languages-and-dependencies.md",
+    "type": "file",
+    "summary": "The languages, runtimes and packages the code depends on.",
+    "details": "",
+    "key": []
+  },
+  {
     "path": "docs/sources-and-tokens.md",
     "type": "file",
     "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",
@@ -5514,13 +5528,16 @@
   {
     "path": "docs/system/architecture.md",
     "type": "file",
-    "summary": "The system on AWS: the stacks, the RAG pipeline in short, every AWS service, model and outside service and why we use it, the deployment, the deploy-time checks, and the languages and dependencies.",
+    "summary": "The architecture overview: the system on AWS, the 2 stacks, EU residency, the RAG pipeline stages and the deployment checks.",
     "details": "A developer reads it before adding a library, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
-    "key": [
-      "The system on AWS",
-      "AWS services used and why",
-      "Languages and dependencies"
-    ]
+    "key": []
+  },
+  {
+    "path": "docs/system/aws-resources.md",
+    "type": "file",
+    "summary": "Reference for every AWS service, model and outside service the system uses, with its console names.",
+    "details": "The overview is on Architecture.",
+    "key": []
   },
   {
     "path": "docs/system/code-tour.md",
@@ -5543,13 +5560,16 @@
   {
     "path": "docs/system/answering.md",
     "type": "file",
-    "summary": "Developer reference for the question path: how the query Lambda answers, the RAG pipeline stages 5 to 8, the limits, the cost controls and the diagrams of the question path.",
+    "summary": "How the query Lambda answers a question, in the order it happens, what the reader sees and the API protection modes.",
     "details": "It embeds the Ask a question player and describes the API protection modes.",
-    "key": [
-      "The question path, end to end",
-      "Stages 5 to 8 of the RAG pipeline",
-      "Diagrams of the question path"
-    ]
+    "key": []
+  },
+  {
+    "path": "docs/system/question-path-reference.md",
+    "type": "file",
+    "summary": "Reference for the question path: request checks, RAG pipeline stages 5 to 8, the audit record, the index age, the limits and the resources.",
+    "details": "The explanation of the question path is on Answering.",
+    "key": []
   },
   {
     "path": "docs/system/code.md",
@@ -6886,13 +6906,16 @@
   {
     "path": "docs/system/importing-and-indexing.md",
     "type": "file",
-    "summary": "Developer reference for the sync: how each source import runs and ends with an index request, the state file of a scope, the source lock, the limits, the RAG pipeline stages 1 to 4 and the diagrams of the sync.",
+    "summary": "How the sync imports each source and indexes it, in the order it happens, and what content owners and the Owner see.",
     "details": "It is the only full description of the sync design and embeds the Sync player. It also gives the allowlist size limit and the limits on the sync path at company size.",
-    "key": [
-      "The ingestion path, end to end",
-      "The state file of a scope",
-      "Diagrams of the sync"
-    ]
+    "key": []
+  },
+  {
+    "path": "docs/system/sync-reference.md",
+    "type": "file",
+    "summary": "Reference for the sync: the states of ImportSource and IndexSource, the source lock, the state file of a scope, the limits and RAG pipeline stages 1 to 4.",
+    "details": "The explanation of the sync is on Importing and indexing.",
+    "key": []
   },
   {
     "path": "presentation/",

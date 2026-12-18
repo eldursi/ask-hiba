@@ -79,7 +79,7 @@ The query Lambda checks the request and runs the same steps for every question. 
 
     <div class="hiba-player" data-player="question"></div>
 
-To follow a question through the code, read the [code tour](code-tour.md). The [Answering page](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](answering.md#a-question-ragretrievalstack) shows the request path on AWS.
+To follow a question through the code, read the [code tour](code-tour.md). The [Answering page](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](question-path-reference.md#resources-on-the-question-path) shows the request path on AWS.
 
 ## How a sync keeps the index up to date
 
@@ -106,7 +106,7 @@ If a sync fails, it sends an email to the ops topic, the SNS topic that emails t
 
     <div class="hiba-player" data-player="sync"></div>
 
-If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [Importing and indexing page](importing-and-indexing.md). [The sync](importing-and-indexing.md#the-sync-ragingestionstack) shows the sync on AWS and every state of its [step functions](importing-and-indexing.md#sync-machines-state-by-state).
+If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [Importing and indexing page](importing-and-indexing.md). [The sync](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) shows the sync on AWS and every state of its [step functions](sync-reference.md#sync-machines-state-by-state).
 
 ## Alarms and the Spend stop
 
@@ -114,7 +114,7 @@ In order to send a notification when something breaks, CloudWatch alarms publish
 
 The refusals alarm fires when the number of refused questions within a time window reaches a set count, however many questions were answered. The count and the length of the window are configurable, and you can find their defaults in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). Each source also has a freshness alarm, which fires when the source has no recent last complete sync. To see how each part fails, read [failure modes](failure-modes.md).
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget. When the actual spend reaches 100 % of it, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop, an item in the DynamoDB system state table. From then on, every question is refused with HTTP 429 until a person clears the Spend stop. To see more about these limits, see the [cost control diagrams](answering.md#cost-control).
+In order to stop spending when the monthly budget is used up, the Budget watcher Lambda sets the Spend stop, an item in the DynamoDB system state table, when AWS Budgets reports that the actual spend has reached 100 % of the budget, and from then on every question is refused with HTTP 429 until a person clears it. To see how the Spend stop works with the daily question cap and the monthly budget, and how a person clears it, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 | What | Exact name |
 |---|---|
@@ -127,7 +127,7 @@ In order to stop spending when the monthly budget is used up, we set a monthly A
 
 ## The CloudFormation stacks
 
-We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. You will find every resource with its name in the AWS console on [AWS services used](architecture.md#aws-services-used-and-why).
+We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. You will find every resource with its name in the AWS console on [AWS resources](aws-resources.md).
 
 | Stack | Owns | Entry point |
 |---|---|---|

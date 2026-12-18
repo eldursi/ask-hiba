@@ -118,7 +118,7 @@ The concurrency is also the importer's reserved Lambda concurrency. Therefore th
 
 ### Budgets and the cost tag
 
-Both budgets see spend only after the `project` cost-allocation tag is active. The tag key can take up to 24 hours to appear on the Cost allocation tags page, and after activation the cost data shows the change after up to 24 more hours. Budget data then updates up to 3 times a day. As a result, the Daily question cap stays the real-time limit.
+Both budgets see spend only after the `project` cost-allocation tag is active, and the tag key and then the cost data can each take up to 24 hours to appear, as [Activate the cost tag](hand-over.md#activate-the-cost-tag) describes. To see why the Daily question cap stays the real-time limit while budget data arrives late, read the [cost page](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 The answer model is an EU system inference profile. The retrieval stack copies it into an application inference profile that carries the cost tag `project=rag-system`, and the query function calls that copy. The setting is `modelArn`. Do not create that copy by hand. A `nonAnswerCheckModelArn` that names a different model gets its own copy. A `modelArn` that is already an application inference profile is used as it is.
 
@@ -128,13 +128,13 @@ A sync run and the project and space lists have size limits, but a deployer need
 
 ### What one run covers
 
-ImportSource, the step function that imports a source, starts a separate run for each project or space, and Step Functions starts the next run when one ends. The concurrency setting decides how many run at once. Each of these runs loops an importer call of up to 15 minutes, which is the Lambda maximum, and the importer returns one of 4 results: more to import, retry, complete or failed.
+ImportSource, the step function that imports a source, starts a separate run for each project or space, the concurrency setting decides how many run at once, and each of these runs loops an importer call of up to 15 minutes, which is the Lambda maximum.
 
-There is no cap on the number of importer calls in a run. The timeout of ImportSource bounds a run, and the AWS limit of 25,000 events per execution history is a second limit. The list size does not bound the run, because each of these runs has its own execution history. Only changed documents are read, so after the first sync an unchanged project or space costs few calls. The `RAG_INGEST_SCOPE_DONE` log lines give the real request numbers per project or space after the first run [VERIFY: needs a real GitLab or Confluence sync].
+There is no cap on the number of importer calls in a run. The timeout of ImportSource bounds a run, and the AWS limit of 25,000 events per execution history is a second limit. The list size does not bound the run, because each of these runs has its own execution history. Only changed documents are read, so after the first sync an unchanged project or space costs few calls. The `RAG_INGEST_SCOPE_DONE` log lines give the real request numbers per project or space after the first run, and we do not have these numbers yet, because no real GitLab or Confluence sync has run.
 
 When a run takes too long, the saved progress survives, but the source stays busy for a while. When ImportSource times out, a first import loses about 1 day per timeout. [When the next import can run](../system/failure-modes-document-path.md#when-the-next-import-can-run) gives the lock timings. To resume sooner than the next scheduled run, start ImportSource by hand once per source, as the first sync in [3. Hand over](hand-over.md#run-the-first-sync) does. A source that another run owns is skipped.
 
-When an importer call times out, the run for that project or space returns that it has unsafe writes, so the cleanup Lambda, which removes the documents of projects and spaces that left the allowlist, does not run. ImportSource then marks the lock as draining, waits 960 s so that an importer call that is still running can finish, releases the lock and sends one ImportFailed email, with no index request. The next run goes on from the state files, the S3 objects that record the import progress of each project or space. If marking the source as draining fails, ImportSource sends one email and keeps the lock, so the source stays locked until the lock expiry plus 960 s. The importer saves a state file after every batch, and the importer duration alarm warns shortly before the importer timeout.
+When an importer call times out, ImportSource waits 960 s, releases the lock and sends one ImportFailed email with no index request, and the next run goes on from the state files, the S3 objects that record the import progress of each project or space; to see each step, including the case where marking the lock as draining fails, read [How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends). The importer saves a state file after every batch, and the importer duration alarm warns shortly before the importer timeout.
 
 ??? example "What happens when an importer call times out"
 
@@ -158,7 +158,7 @@ When an importer call times out, the run for that project or space returns that 
 | Duration alarms | `GitLabImportDurationAlarm`, `ConfluenceImportDurationAlarm` |
 | Sync switch | `syncSchedulesEnabled` |
 
-The [Importing and indexing page](../system/importing-and-indexing.md#the-ingestion-path-end-to-end) gives the schedule, each timeout, the batch size and the 960 s wait.
+The [Sync reference](../system/sync-reference.md) gives the schedule, each timeout, the batch size and the 960 s wait.
 
 ### Long project and space lists
 

@@ -163,7 +163,7 @@ The recovery below is for dev only. In the company account, stop and report, as 
    aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
    ```
 
-   The get-item command prints nothing when no Spend stop is set. If it prints an engaged item, set the Spend stop again after step 3, as "Spend stop" in the [operations procedures](operations.md) describes.
+   The get-item command prints nothing when no Spend stop is set. If it prints an engaged item, set the Spend stop again after step 3, as "Spend stop" in the [operations procedures](operations.md#spend-stop) describes.
 
 2. Wait until `RagIngestionStack` finishes its rollback, then delete `RagRetrievalStack`, so that nothing reads the export any more. The delete also removes the query API, the conversation and feedback tables, and the `/rag/audit-retrieval` log group, while `RagIngestionStack` keeps the corpus and the Knowledge Base, the Bedrock Knowledge Base that builds the vector index.
 
@@ -195,7 +195,7 @@ Then `aws stepfunctions list-state-machines --query "stateMachines[].name" --out
 
 ## Roll back a bad deploy
 
-When `/query` behaves badly after a deploy, you redeploy `RagRetrievalStack`, the answering stack, from the last good commit. This rolls back the answering stack only. To repair the corpus or the ingestion state, fix the source and start a sync again, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
+When `/query` behaves badly after a deploy, you redeploy `RagRetrievalStack`, the answering stack, from the last good commit with the laptop script; in production we roll back with a revert commit through GitLab CI instead, and the corpus has no rollback in either account, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
 
 1. Find the last good commit and check it out.
 
@@ -345,7 +345,7 @@ AWS_PROFILE=<your dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/tr
 
 The wizard waits for Enter after each stage, and you can stop it at any time with Ctrl-C. To run it without stops, add `--yes`, and the wizard then uses the suggested questions and answers No to the optional sync stage.
 
-The whole organisation shares a daily question cap. Every call to `POST /query` that is not refused because the Spend stop is set or the daily question cap is reached counts as 1 question. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the Spend stop. Stage 1 reads the cap from the deployed query Lambda and shows it. When the daily question cap is reached, the API answers 429 until midnight UTC. A normal run spends 8 questions: 4 in stages 2 to 4 and 4 in the Bruno run.
+Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and when the cap is reached the API answers 429 until midnight UTC; to see which questions count, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget). Stage 1 reads the cap from the deployed query Lambda and shows it. A normal run spends 8 questions: 4 in stages 2 to 4 and 4 in the Bruno run.
 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
@@ -395,7 +395,7 @@ To remove the stack, run `pnpm exec cdk destroy RagDocsStack --context docsStack
 | Employee-readable sources only | ADR-0010 |
 | Sync machines absent with no source | `infra/ingestion-stack.ts` |
 | Query Lambda settings and their context keys | `contracts/query-settings.ts` |
-| Stacks and what each holds | [AWS services used](system/architecture.md#aws-services-used-and-why) |
+| Stacks and what each holds | [AWS resources](system/aws-resources.md) |
 | Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
 | Quick check lines test | `tests/deploy-guide.test.ts` |
 | The wizard script | `scripts/try-it.sh` |

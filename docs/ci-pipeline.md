@@ -116,7 +116,7 @@ If the key is missing, the job ran an old revision, so run `deployment:review` a
 1. Run the deploy job after the review job, on the same revision.
 2. Check that the job does not print "the synthesized templates differ from the reviewed templates".
 
-The hash in CI should match the hash computed locally [VERIFY: needs a CI run].
+The hash in CI must match the hash computed locally, and we have not yet compared the 2 in a CI run.
 
 If the job refuses, the templates changed, so run the review job again and approve the new diff. If the revision did not change, the CI output is not repeatable, so stop and report both hashes.
 

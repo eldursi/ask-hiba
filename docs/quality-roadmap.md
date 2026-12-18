@@ -6,7 +6,7 @@ In order to improve retrieval and answer quality, we keep a backlog of ideas for
 
 In order to give each idea below a starting point, we describe what the answer path does and the measurements behind it. We run a customer-managed Bedrock Knowledge Base of the classic vector type in eu-west-1, which builds the vector index from the imported documents, and the index is stored in an S3 Vectors bucket, the AWS vector store. The embeddings come from Titan V2, the Amazon embedding model. Chunking is semantic: the Knowledge Base splits each document at changes of topic.
 
-A question makes a search of that index and an answer `Converse` call, the Bedrock API call that runs a model, to a Claude model through an EU inference profile. The Non-answer check, a second model call that asks whether the answer actually answers the question, adds another `Converse` call, and a follow-up question adds a rewrite call.
+A question makes a search of that index and an answer `Converse` call, the Bedrock API call that runs a model, to a Claude model through an EU inference profile, and the Non-answer check and the rewrite of a follow-up add one `Converse` call each; to see every step of the question path, read [Answering](system/answering.md#the-question-path-end-to-end).
 
 ### Why a score threshold cannot refuse a question
 
@@ -102,7 +102,7 @@ The S3 Vectors `QueryVectors` call filters on metadata, and we use one filter, w
 | The edit date | `modified_at` |
 | Where the filter lives | `hybrid-retrieval.ts` |
 
-The prefix match needs an `ENHANCED` index in S3 Vectors. The deploy review requires that mode for hybrid search. Whether the prefix match runs while our code leaves `queryMode` unset is not checked [VERIFY]. One option is to test Bedrock implicit metadata filtering, in which a model call works out the filter from the question.
+The prefix match needs an `ENHANCED` index in S3 Vectors. The deploy review requires that mode for hybrid search. We have not checked whether the prefix match runs while our code leaves `queryMode` unset. One option is to test Bedrock implicit metadata filtering, in which a model call works out the filter from the question.
 
 ### R6. Cost and latency (ongoing)
 

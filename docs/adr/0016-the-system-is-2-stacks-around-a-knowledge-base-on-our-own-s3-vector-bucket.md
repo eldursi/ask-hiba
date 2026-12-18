@@ -91,7 +91,7 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 
 - The reranker is in eu-central-1, so the Rerank call leaves eu-west-1 but stays in the EU. A deploy without a reranker model gets results in hybrid-score order.
 - No answer path runs agentic multi-hop retrieval, the repeated search where a model plans sub-queries and decides the next query. Every path is single pass.
-- Each vector carries a size limit and a key limit for its metadata. The importer holds back a document whose metadata exceeds its size budget. Because the size budget is reached first, the key limit cannot be reached. To see the size and key limits and how the importer applies them, read the [index stage](../system/importing-and-indexing.md#stage-4-index).
+- Each vector carries a size limit and a key limit for its metadata. The importer holds back a document whose metadata exceeds its size budget. Because the size budget is reached first, the key limit cannot be reached. To see the size and key limits and how the importer applies them, read the [index stage](../system/sync-reference.md#stage-4-index).
 - Model calls use `eu.` inference profiles, which route across EU Regions. An inference profile is a Bedrock model address that can serve a request from several Regions. The data stays in the EU, in any of the Regions the inference profile covers.
 - We keep no fallback pipeline. If Bedrock Knowledge Bases fail to meet a need, we have no second pipeline to switch to.
 - Each stack has its own deployment scope: a change to the importers deploys without the API.

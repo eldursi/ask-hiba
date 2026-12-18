@@ -38,7 +38,7 @@ Every setting of the query Lambda has one row in one file. A row holds the envir
 
 ### The input-output guardrail
 
-A guardrail is a Bedrock filter that checks text. The system has 2 guardrails: the grounding guardrail, which checks the finished answer against the retrieved sources and which the answer policy calls after generation, and the input-output guardrail. The input-output guardrail runs inside the `Converse` call and checks only the question. To see the filters and the types of personal data that the input-output guardrail masks, read the guardrails section of [AWS services used](system/architecture.md#2-amazon-bedrock-guardrails).
+A guardrail is a Bedrock filter that checks text. The system has 2 guardrails: the grounding guardrail, which checks the finished answer against the retrieved sources and which the answer policy calls after generation, and the input-output guardrail. The input-output guardrail runs inside the `Converse` call and checks only the question. To see the filters and the types of personal data that the input-output guardrail masks, read the guardrails section of [AWS resources](system/aws-resources.md#2-amazon-bedrock-guardrails).
 
 When the guardrail blocks the input, generation returns an empty Draft that carries a block flag, and the answer policy then refuses with a fixed text, "I can't help with this request.", in place of the usual refusal text. An input block records the step `guardrail-intervened/input`, and an output intervention records `guardrail-intervened/output`.
 
@@ -111,19 +111,19 @@ The table below gives the home page of each fact that has a number. When you cha
 | Fact | Home page | Code home |
 |---|---|---|
 | The alarms, their ids and their count | [Alarms](RUNBOOK.md) | the alarm constructs in `infra/constructs/` |
-| The sync schedule hours | [Importing and indexing page](system/importing-and-indexing.md#step-1-the-schedule-starts-an-import-for-each-source) | `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts` |
-| Sync timing: the timeouts, how long a source stays locked, the drain (the wait for importer calls that can still be writing, after the lock is marked as draining), how many documents a batch holds, and when the importer stops and saves its checkpoint | [Importing and indexing page](system/importing-and-indexing.md#the-ingestion-path-end-to-end) | `infra/constructs/sync-timing.ts`, `contracts/runtime-constants.ts` |
+| The sync schedule hours | [Importing and indexing page](system/importing-and-indexing.md#how-a-sync-starts) | `SYNC_SCHEDULE_HOURS_UTC` in `infra/constructs/sync-timing.ts` |
+| Sync timing: the timeouts, how long a source stays locked, the drain (the wait for importer calls that can still be writing, after the lock is marked as draining), how many documents a batch holds, and when the importer stops and saves its checkpoint | [Sync reference](system/sync-reference.md) | `infra/constructs/sync-timing.ts`, `contracts/runtime-constants.ts` |
 | The freshness alarm window of about 22 hours | [Alarms](RUNBOOK.md#a-source-has-no-recent-complete-sync) | `FRESHNESS_ALARM_WINDOW_HOURS` in `infra/constructs/sync-timing.ts`, derived from `SYNC_SCHEDULE_HOURS_UTC` and `HEALTHY_RUN_HOURS` |
 | Import rates, the default concurrency and its cap | [Configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) | `SOURCE_IMPORT_DEFAULTS`, `MAX_IMPORT_CONCURRENCY` in `infra/constructs/sync-timing.ts` |
 | Code defaults of the query settings, the budgets and the alarm settings | [Configuration reference](deploy/configuration-reference.md) | `contracts/query-settings.ts`, `infra/config.ts` |
 | Production values: the daily cap, the grounding threshold, the budgets | [1. Prepare](deploy/prepare.md#fill-the-deployment-file) | `deployment/production.json` |
 | The Cost Anomaly alert amount | [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) | `infra/constructs/cost-control-construct.ts` |
-| Question path limits: stage throttle, reserved slots, Lambda timeout, question length, the Backstage limits and deadline | [Answering](system/answering.md#limits-on-the-question-path) | `infra/constructs/query-api-construct.ts`, `src/modules/serving/query-handler.ts`, `frontend/packages/backstage-plugin-rag-backend/src/router.ts` |
+| Question path limits: stage throttle, reserved slots, Lambda timeout, question length, the Backstage limits and deadline | [Question path reference](system/question-path-reference.md#limits-on-the-question-path) | `infra/constructs/query-api-construct.ts`, `src/modules/serving/query-handler.ts`, `frontend/packages/backstage-plugin-rag-backend/src/router.ts` |
 | Retention of logs, feedback, conversations, queues and old S3 versions | [Personal data and retention](system/data-flow-inventory.md) | the stacks and `src/implementations/dynamo/` |
-| The metadata budget | [Importing and indexing](system/importing-and-indexing.md#stage-4-index) | `ingestion/core/metadata.ts` |
-| The embedding dimensions | [Importing and indexing](system/importing-and-indexing.md#stage-3-embedding) | `EMBEDDING_DIMENSIONS` in `contracts/runtime-constants.ts` |
+| The metadata budget | [Sync reference](system/sync-reference.md#stage-4-index) | `ingestion/core/metadata.ts` |
+| The embedding dimensions | [Sync reference](system/sync-reference.md#stage-3-embedding) | `EMBEDDING_DIMENSIONS` in `contracts/runtime-constants.ts` |
 | Semantic chunking settings | [ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) | `infra/constructs/s3-vectors-kb-construct.ts` |
-| The company corpus size | [Importing and indexing page](system/importing-and-indexing.md#limits-on-the-sync-path-at-company-size) | none |
+| The company corpus size | [Sync reference](system/sync-reference.md#limits-on-the-sync-path-at-company-size) | none |
 | The starter Evaluation set size | [Requirements](system/requirements.md) | `eval/evaluation_set.json` |
 | The wording of every chat message | [Chat messages](system/chat-messages.md) | `frontend/packages/backstage-plugin-rag/src/chat/`, `src/modules/answering/answer-policy.ts` |
 | What works in a live account and what is outstanding | [Status and risks](system/status-and-risks.md) | none |
@@ -134,8 +134,8 @@ The facts in the table below are written on more than one page on purpose: a pro
 
 | Fact | Also stated on, and why |
 |---|---|
-| The sync schedule hours | [System map](system/system-map.md), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#diagrams-of-the-sync) (the schedule labels). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
-| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (how long a source stays locked), [Importing and indexing](system/importing-and-indexing.md#diagrams-of-the-sync) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| The sync schedule hours | [System map](system/system-map.md), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) (the schedule labels). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
+| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (how long a source stays locked), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
 | The stale age of 48 hours (`indexWarnAfterHours`) | [Alarms](RUNBOOK.md) (the warning the freshness alarm gives); 2 headings in [Failure modes: document path](system/failure-modes-document-path.md), whose anchors other pages link. |
 | Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md) (what the defaults mean when the Owner gives numbers); [Failure modes: document path](system/failure-modes-document-path.md) (the rule per source). |
 | Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) (the quick check output) and `scripts/quick-check.mjs`, which prints it. |
@@ -146,7 +146,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Rerank sizes 100 and 20 | [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) (the decision names them). |
 | 12 results | [Ideas for answer quality](quality-roadmap.md) (the starting point of a proposal). |
 | Question length 4,000 characters and the 35 s deadline | [Chat messages](system/chat-messages.md) and [Failure modes: question path](system/failure-modes-question-path.md) (the message text quotes them); `skills/ask-hiba/SKILL.md` (the limit the agent must respect); [Requirements](system/requirements.md) and `eval/AGENTS.md` (how many cases fit one scheduled run). |
-| The Backstage limits (burst 5, refill 10 a minute, 18 in flight) and the API deadline (home: [Answering](system/answering.md#limits-on-the-question-path)) | [Chat messages](system/chat-messages.md) (when each message shows), [Failure modes](system/failure-modes.md) ("What each failure returns"), [Answering](system/answering.md#the-request-is-checked) (the request-check sequence). |
+| The Backstage limits (burst 5, refill 10 a minute, 18 in flight) and the API deadline (home: [Question path reference](system/question-path-reference.md#limits-on-the-question-path)) | [Chat messages](system/chat-messages.md) (when each message shows), [Failure modes](system/failure-modes.md) ("What each failure returns"), [Question path reference](system/question-path-reference.md#request-checks) (the request-check sequence). |
 | Session expiry 24 hours and window 6 | `skills/ask-hiba/SKILL.md` (when the agent can reuse a session). |
 | Retention: feedback 30 days, dead-letter queues 14 days, audit log 1 month | [Alarms](RUNBOOK.md) (how far back to look), [Owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) (the deadline of the Non-answer check review). |
 | Refusals alarm defaults, 3 in 15 minutes | [Alarms](RUNBOOK.md) (the alarm definition). |

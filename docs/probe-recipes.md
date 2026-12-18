@@ -148,7 +148,7 @@ aws dynamodb put-item --table-name "$STATE" --condition-expression 'attribute_no
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-expired-$(date +%s)" --input '{"source":"gitlab"}'
 ```
 
-The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireImport` takes the lock over with a single conditional write `[VERIFY]`. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
+The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireImport` takes the lock over with a single conditional write, which we have not yet seen in a run of this probe. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
 
 To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
 
@@ -221,7 +221,7 @@ In order to check that the account allows the reserved concurrency, we read its 
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-The stacks reserve concurrent executions for the query Lambda (20) and, for each importer, its `concurrency` setting (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). Lambda refuses a reservation that leaves fewer than 100 concurrent executions unreserved ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). Therefore the account limit must be at least 20, plus the concurrency of each importer, plus 100. The formula for the minimum is in [1. Prepare](deploy/prepare.md#check-the-aws-account). An account below that fails to create the stacks. [VERIFY: run this in the production account.]
+The stacks reserve concurrent executions for the query Lambda (20) and, for each importer, its `concurrency` setting (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). Lambda refuses a reservation that leaves fewer than 100 concurrent executions unreserved ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). Therefore the account limit must be at least 20, plus the concurrency of each importer, plus 100. The formula for the minimum is in [1. Prepare](deploy/prepare.md#check-the-aws-account). An account below that fails to create the stacks. We have not yet run this probe in the production account.
 
 ## Deploy and cost checks
 
@@ -238,7 +238,7 @@ In order to check the failures that a deploy or the cost setup can meet, run the
 | Model invocation logging | `aws bedrock get-model-invocation-logging-configuration` before and after a deploy with `invocationLogging=on` | The deploy replaces the account's configuration |
 | The cost tag | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | `Active`, or the budgets match nothing |
 
-[VERIFY: run the approval prompt row in a new account.]
+We have not yet run the approval prompt row in a new account.
 
 ### Where the checks live
 

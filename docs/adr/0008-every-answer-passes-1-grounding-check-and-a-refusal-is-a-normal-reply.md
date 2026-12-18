@@ -61,7 +61,7 @@ This decision does not cover the index status read, which never stops an answer.
 
 | What | Where |
 | --- | --- |
-| The grounding check | `AnswerPolicy.finalise`; the only grounding check; [Answer policy](../system/answering.md#stage-8-answer-policy) |
+| The grounding check | `AnswerPolicy.finalise`; the only grounding check; [Answer policy](../system/question-path-reference.md#stage-8-answer-policy) |
 | Grounding call | `ApplyGuardrail` |
 | Grounding adapter and input limits | `src/implementations/bedrock/guardrails-grounding.ts` |
 | Refused reply | `refused: true` |

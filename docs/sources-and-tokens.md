@@ -26,17 +26,11 @@ The review lists every unconfigured field at once. A separate structure check, w
 
 ## How a sync keeps the index up to date
 
-Each source has its own importer, the ImportSource step function, and it runs on a schedule. It copies the changed pages into the Corpus bucket (the S3 bucket that holds the documents) under the prefix of that source, and it writes a metadata file next to each page (a small JSON file that gives the search the page's title, date and identifiers).
-
-When the import finishes, the IndexSource step function starts an ingestion job of the Bedrock Knowledge Base, the managed index that answers search, and the job indexes what the importer wrote. To see the full flow, including how a sync resumes and how it ends, read the [ingestion path, end to end](system/importing-and-indexing.md#the-ingestion-path-end-to-end).
+In order to keep the index up to date, a schedule starts a sync of each source: the ImportSource step function copies the changed pages and a metadata file for each into the Corpus bucket under the prefix of that source, and the IndexSource step function then runs a Bedrock Knowledge Base ingestion job that indexes them. To see the full flow, including how a sync resumes and how it ends, read [How the sync keeps the index up to date](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date).
 
 The sync deletes a removed document and its metadata file from S3, but the vectors of that document (the numeric form of its text that the search uses) can remain until a successful indexing job. For an urgent removal, use [Withdrawn content](operations.md#withdrawn-content).
 
-A failed import or index job sends an email. Each importer also has its own alarms.
-
-The freshness alarm is a CloudWatch alarm that goes off when a source has had no complete sync within its freshness window.
-
-When the indexing job succeeds but the import was incomplete, IndexSource sends no failure email, and the freshness alarm reports it instead.
+A failed import or index job sends an email, and each importer also has its own alarms. When the indexing job succeeds but the import was incomplete, IndexSource sends no failure email, and the freshness alarm, the CloudWatch alarm that goes off when a source has had no complete sync within its freshness window, reports it instead.
 
 | Item | Name |
 |---|---|
@@ -73,7 +67,7 @@ To remove a project, take it out of the list and deploy. While GitLab keeps at l
 
 The GitLab token is the credential the importer uses to read the configured projects. The token must be a group or project access token of a service account (a bot user) with the Reporter role, not a person's token. For several projects, we use a group access token on a group that holds all of them.
 
-The token needs the `read_api` scope and no other. The `read_repository` scope is not enough, because GitLab limits it to Git over HTTP and the repository files API, and the importer also calls `/projects/:id` and `/repository/tree` ([GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/)). A gitlab.com token expires after at most 365 days [VERIFY: GitLab documentation, not checked here], and the sync then fails with HTTP 401 until the token is replaced.
+The token needs the `read_api` scope and no other. The `read_repository` scope is not enough, because GitLab limits it to Git over HTTP and the repository files API, and the importer also calls `/projects/:id` and `/repository/tree` ([GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/)). A gitlab.com token expires after at most 365 days, according to the GitLab documentation, which we have not checked, and the sync then fails with HTTP 401 until the token is replaced.
 
 | Item | Name |
 |---|---|

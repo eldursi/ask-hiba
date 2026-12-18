@@ -2,7 +2,7 @@
 
 HIBA (Home of Intelligent Business Answers) answers employees' questions in a chat inside Backstage, the company documentation website, from the GitLab and Confluence pages configured for import, with links to those pages.
 
-The pages of this guide write some words with a capital letter, such as the Owner, a Refusal, the Daily question cap and the Spend stop, because each one has 1 meaning in this project. The [glossary][glossary] defines them.
+To understand the terms we use, such as the Owner, a Refusal, the Daily question cap and the Spend stop, see the [glossary][glossary].
 
 This guide is for the Deployer, the person or agent who configures HIBA and deploys it to the company AWS account. You configure and deploy; you do not change code. A Developer with a dev account uses [Update the dev account][dev-guide] instead, and never for the company account. The Owner uses the [alarm runbook][runbook] after the hand-over, and every other page starts at the [docs home][home].
 
@@ -28,7 +28,7 @@ Stop and report when anything else would need to change, and when:
 
 Report the page and the step, the exact command and its full output. Do not guess, and do not work around a refusal.
 
-A `[VERIFY]` marker on a page marks a claim that nobody has measured in the company account yet, such as a duration. It is not a reason to stop: carry on with the step, and report what you observed for that claim.
+When a step says that we have not measured or checked something in the company account yet, such as a duration, it is not a reason to stop: carry on with the step, and report what you observed.
 
 ## Who does what
 

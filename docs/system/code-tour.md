@@ -198,7 +198,7 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
 ### How the question about the page is answered
 
-The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [Answering page](answering.md#stages-5-to-8-of-the-rag-pipeline) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
+The Evaluation set holds the question "what service serves /api/payments?" and expects `services/checkout-api.md` as the source. The answer path runs [layers 6 to 10](#6-answer-path) for it, as for every question, and the [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) gives the rule and the default count of each step. For this question, retrieval, the generation of the Draft and the Non-answer check, the check that catches a reply saying the docs have no answer, work as follows:
 
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.

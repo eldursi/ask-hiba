@@ -3,6 +3,8 @@
 !!! warning "Dev accounts only"
     These steps set up a new dev AWS account. Never use them for the company account, which is deployed from the [deployer guide](deployer-guide.md).
 
+If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
+
 In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. A coding agent or a person can follow the steps from top to bottom, and together they cover the whole first deploy. Some steps link to [Update the dev account](deploy-dev-from-a-laptop.md) for the detail of a command, and that guide also holds the rules that protect the account, which apply here too. After the first deploy, each later deploy follows Update the dev account alone.
 
 Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and a step marked HUMAN ONLY needs a person with AWS admin rights. Report any point where you had to guess, ask or read code.
@@ -170,7 +172,7 @@ aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --
 
 ## Part 3: Deploy
 
-We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. To see what each stack holds, see [AWS services used](system/architecture.md#aws-services-used-and-why).
+We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. To see what each stack holds, see [AWS resources](system/aws-resources.md).
 
 ### Step 9: Run the pre-deploy checks
 
@@ -297,7 +299,7 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 
 ## Cost guards in a dev account
 
-In order to limit spending, a dev account uses the monthly budget and the daily limit of questions. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budget sets the Spend stop, the item that makes the system refuse every question. Until Step 14 activates the cost-allocation tag, the budget matches no spend, so the Spend stop is never set. To see how each guard works, read the [operations procedures](operations.md).
+A dev account has the same monthly budget, Spend stop and daily question cap as production, but until Step 14 activates the cost-allocation tag, the budget matches no spend and never sets the Spend stop. To see how these limits work together, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget), and to set the Spend stop by hand, follow the [operations procedures](operations.md#spend-stop).
 
 ## Tear down
 
@@ -323,5 +325,5 @@ In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in
 | Conversation window | `conversationWindowTurns` in `contracts/query-settings.ts` |
 | Guardrail tier | context `guardrailTier` |
 | Sync step functions absent with no source | `infra/ingestion-stack.ts` |
-| Stacks and what each holds | [AWS services used](system/architecture.md#aws-services-used-and-why) |
+| Stacks and what each holds | [AWS resources](system/aws-resources.md) |
 | The guide test | `tests/deploy-guide.test.ts` |

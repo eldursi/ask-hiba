@@ -235,7 +235,7 @@ INDEX_ARN=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-n
 aws s3vectors get-index --region eu-west-1 --index-arn "$INDEX_ARN" --debug 2>&1 | grep -o '"indexMode":"[A-Z]*"'
 ```
 
-Expect `"indexMode":"ENHANCED"`. The normal output of the AWS CLI hides `indexMode` [VERIFY: seen with AWS CLI 2.36.43 only], so the command reads the raw reply with `--debug`.
+Expect `"indexMode":"ENHANCED"`. The normal output of the AWS CLI hides `indexMode`, which we have seen with AWS CLI 2.36.43 only, so the command reads the raw reply with `--debug`.
 
 If the index has any other mode, or a changed dimension or metric, stop and report. The dimension and the metric cannot change in place. The mode changes in place with the S3 Vectors `UpdateIndexMode` API, which needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before the `ENHANCED` default took effect (S3 Vectors API reference).
 

@@ -53,7 +53,7 @@ In order to let a reader follow a page without leaving it, we explain the point 
 - Explain the point on the page itself, so a reader does not need to open another page to follow the argument.
 - Write a link as part of the narrative, and say why the reader goes there: "To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the sync design." Do not write a bare "See X", and do not break an argument with a link.
 - Keep file paths, setting names, decision ids, ADR numbers and test names out of the middle of a sentence, because they break the reading. Explain in plain words, and then list the exact names in a short table after the prose. That table needs no lead-in sentence.
-- End a page with its last section. Do not add a Related pages list, a Next link, an All pages footer or a recap, because the site menu and search take the reader to the next page.
+- End a page with its last section. Do not add a Related pages list, a Next link or a recap: the site footer links the previous and next page in menu order, and the menu and search take the reader anywhere else.
 - Do not describe the page's own sections in a paragraph. The site shows the table of contents.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids, because git holds the history of a change.

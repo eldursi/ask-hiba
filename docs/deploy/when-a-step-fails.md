@@ -40,7 +40,7 @@ Otherwise:
 
 ### Clear a failed stack
 
-In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them:
+In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them:
 
 | Stack | Resources kept in production |
 |---|---|
@@ -144,6 +144,6 @@ In order to keep production in the state we reviewed, stop and investigate, and 
 - the configured sources
 - the diff
 
-To stop answering, use the Spend stop, which refuses every question until a person clears it. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
+To stop answering, use the [Spend stop](../operations.md#spend-stop), which refuses every question until a person clears it. When you doubt the integrity of the corpus, pause ingestion. Before you delete anything, roll back as [Roll back](../operations.md#roll-back) describes.
 
 Do not destroy production resources to recreate them. The `RETAIN` removal policy is not a backup, so test a re-index or a manual restore before you rely on a kept resource to recover. To delete production on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks).
