@@ -12,7 +12,7 @@ In order to stop spending on answers, we set a daily question cap, a Spend stop 
 
     ![The question path checks index age, the spend stop and the daily question cap before any model call](../assets/slides/cost-timeline.gif)
 
-The daily question cap counts questions per UTC day, and every question that passes the Spend stop check and is under the cap uses one unit of it, however many model calls it makes. The value is a context setting with a code default, and the table below names both. When a day's questions pass the cap, the API returns 429 and the CloudWatch alarm for the cap publishes to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. For each question, the query Lambda, the Lambda that answers requests, makes 1 strongly consistent read of the Spend stop and then 1 conditional update of the day's counter in DynamoDB, so the cap works from the first minute.
+The daily question cap counts questions per UTC day, and every question that passes the Spend stop check and is under the cap uses one unit of it, however many model calls it makes. The value is the context setting `dailyCap`, which has a code default of 40 when the context leaves it out, and the table below names the setting of each limit. When a day's questions pass the cap, the API returns 429 and the CloudWatch alarm for the cap publishes to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. For each question, the query Lambda, the Lambda that answers requests, makes 1 strongly consistent read of the Spend stop and then 1 conditional update of the day's counter in DynamoDB, so the cap works from the first minute.
 
 The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a refused question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
 
@@ -24,11 +24,11 @@ The monthly budget counts only spend that carries the `project` tag. CDK creates
 
 To see where the production values of the cap and the budget are set, read [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file). To see how the limits work together, read the [ADR on cost control](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md).
 
-| Limit | Setting | Code |
-|---|---|---|
-| Daily question cap | context `dailyCap` in `deployment/production.json`; default `DEFAULT_DAILY_CAP` in `contracts/query-settings.ts`; `CapReachedAlarm` publishes to `OpsAlerts` | `DynamoCostGuard` in `src/implementations/dynamo/dynamo-cost-guard.ts` |
-| Spend stop | the item `spend-stop` in SystemStateTable; `CostControlSpendStopSetAlarm` reports a stop that the Budget watcher set | `DynamoCostGuard.authorizeAnswer`; `MonthlyBudget` and `SpendStopSetAlarm` in `cost-control-construct.ts` |
-| Monthly budget | context `monthlyBudgetUsd` in `deployment/production.json`; default in `infra/config.ts` | `infra/constructs/cost-control-construct.ts` |
+| Limit | Setting |
+|---|---|
+| Daily question cap | context `dailyCap` in `deployment/production.json`; `CapReachedAlarm` publishes to `OpsAlerts` |
+| Spend stop | the item `spend-stop` in SystemStateTable; `CostControlSpendStopSetAlarm` reports a stop that the Budget watcher set |
+| Monthly budget | context `monthlyBudgetUsd` in `deployment/production.json` |
 
 ### Other limits on requests
 
@@ -38,7 +38,7 @@ In order to bound the spend further, we also limit requests:
 - The reserved concurrency of the query Lambda limits how many copies of it run at once.
 - The Backstage backend limits each User's questions in flight and questions a minute.
 - A question has a length limit.
-- Generation uses a fixed temperature and an output token limit. These are the settings `generationTemperature` and `generationMaxTokens`. They are configurable, and their defaults are in `contracts/query-settings.ts` (see the table under Calls per question).
+- Generation uses a fixed temperature and an output token limit. These are the settings `generationTemperature` and `generationMaxTokens`, and both are configurable. In `deployment/production.json` the output limit is the key `generationMaxOutput`, which the deploy passes as `generationMaxTokens`. To see their defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 The [Answering page](answering.md#limits-on-the-question-path) gives the value of each request limit.
 
@@ -51,7 +51,7 @@ In order to show where the cost limits fall short, we list each gap and what we 
 | Anonymous Users can spend the cap | In mode `none`, any caller can use the org-wide cap. Mode `secret-header` is the control. The [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes both modes. | Caller fairness is open work |
 | Rejected requests still cost a little | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Caller fairness is open work |
 | Failed requests use the allowance | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 of the day's allowance (inferred). Nothing reports it. The [failure modes](failure-modes-question-path.md#q55-the-allowance-is-spent-before-work-that-can-still-fail) page gives the detail. | Design, Medium: a refund, or counting only answered requests |
-| The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks WARN on a first deploy, when no stack exists yet, and FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
+| The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks of the dev deploy script include a check for the active tag. They WARN on a first deploy, when no stack exists yet, and FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
 | Tagged spend in the company account | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. Tagged model spend in the company account is not checked yet. | Check the company account after its first month `[VERIFY: needs the company account]` |
 | Budget data lags | AWS updates Budgets data "up to three times a day ... typically 8-12 hours after the previous update". So spend can pass the limit before the Spend stop is set, and a budget alert arrives after the money is spent. The daily question cap is the real-time limit and bounds the overrun. Nothing reports it. | Low |
 | AWS changes the wording of the Budgets message | The Budget watcher cannot identify the message, so it declines and logs `budget-notification-not-engaged` with `RAG_BUDGET_WATCHER_UNRECOGNISED`. The monthly budget then does not set the Spend stop until an Owner acts. `CostControlBudgetWatcherUnrecognisedAlarm` reports the first such line. Probe: R3 with a message that lacks "AWS Budget Notification". | Test missing, Low: a captured real Budgets message as the test fixture |
@@ -59,15 +59,6 @@ In order to show where the cost limits fall short, we list each gap and what we 
 | The daily budget and Cost Anomaly only send email | The daily budget (`dailyBudgetUsd`) and the Cost Anomaly subscription email `OpsAlerts`, and nothing stops the spend. An alert that reaches nobody, because the ops subscription is not confirmed, or that nobody reads, lets the spend run to the monthly budget. Probe: R12 for the subscription. | Design, Low: the monthly budget sets the Spend stop |
 | Throughput and concurrency are shared | Bedrock throughput and Lambda concurrency are per account, so the other project in the account shares them. `ObservabilityBedrockThrottlesAlarm` counts every model in the Region, so it can report the other project's throttles (inferred). | Low |
 | The sync is not capped | The budget and the Spend stop close `/query` only. They do not stop import or indexing, so a large first sync still runs. | None |
-
-| Gap | Where it lives |
-|---|---|
-| The cost tag is not active | `COST_TAG_FILTER` in `infra/config.ts`; `costFilters` in `cost-control-construct.ts`; `pre_deploy_checks`, check 8, in `scripts/deploy-dev.sh` |
-| Budget data lags | ADR-0007; the header comment of `cost-control-construct.ts` |
-| AWS changes the wording of the Budgets message | `identifyBudgetMessage` and `handleBudgetEvent` in `infra/lambdas/budget-watcher/index.ts`; `logEventAlarm` `BudgetWatcherUnrecognised` in `cost-control-construct.ts`; `infra/lambdas/budget-watcher/index.test.ts` |
-| The Budget watcher fails | `BudgetWatcherErrorsAlarm` in `cost-control-construct.ts` |
-| The daily budget and Cost Anomaly only send email | the header comment of `cost-control-construct.ts`; [Spend stop](../operations.md#spend-stop) |
-| Throughput and concurrency are shared | `BedrockThrottlesAlarm` in `observability-construct.ts` |
 
 ## What a question costs
 
@@ -92,33 +83,27 @@ In order to count what a question costs, we list the calls it makes on each path
 
 The input-output guardrail checks the question with content filters and the prompt-attack filter. It also masks personal data in the answer.
 
-| What | Where |
-|---|---|
-| The calls | `src/modules/answering/answer-policy.ts`, `src/implementations/bedrock/converse-generation.ts`, `src/implementations/s3vectors/hybrid-retrieval.ts` |
-| The guardrail | `infra/constructs/query-guardrails.ts` |
-| The defaults of the request and token settings | `contracts/query-settings.ts` |
-
 ### Token and text sizes
 
-In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A passage is a text chunk that the search returns, and a reranker is a model that reorders the passages; the default settings use no reranker. The defaults are in the query settings (see the table under Calls per question).
+In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A passage is a text chunk that the search returns, and a reranker is a model that reorders the passages; the default settings use no reranker. To see the defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 CloudWatch holds measured token counts for each Haiku call. In a 14-day dev window, across 4 dev model ids and 641 calls with token data, the largest call had 5,231 input tokens and the largest answer 412 output tokens. Both are under the bounds below. The measurement read the `Maximum` of the `InputTokenCount` and `OutputTokenCount` metrics in `AWS/Bedrock`.
 
 | Input | Upper bound | Derivation |
 |---|---:|---|
-| Question | 4,000 tokens | `MAX_QUERY_CHARS` = 4,000 (`src/modules/serving/query-handler.ts`), at most 1 token a character `[VERIFY: needs a token count of non-Latin text, for example Bedrock CountTokens]` for non-Latin text |
-| Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`, `infra/constructs/s3-vectors-kb-construct.ts`). The Knowledge Base counts with the embedding tokenizer, not the Claude one `[VERIFY: AWS docs name no tokenizer for maxTokens; needs a token count of a stored chunk]`. The code also sends passage titles (`[n] title` before each passage, `passagesPrompt` in `src/implementations/bedrock/converse-generation.ts`), and this count excludes them |
-| Answer system prompt | 1,048 tokens | 1,048 characters (`SYSTEM_PROMPT`, `converse-generation.ts`) |
-| Answer output | 800 tokens | `generationMaxTokens` default (`contracts/query-settings.ts`) |
-| Earlier passages (follow-up) | 2,560 tokens | 5 passages (`MAX_HISTORY_PASSAGES`, `earlierPassages`) × 512 tokens, counted like the passages above, so without their headers |
+| Question | 4,000 tokens | The question limit of 4,000 characters, at most 1 token a character `[VERIFY: needs a token count of non-Latin text, for example Bedrock CountTokens]` for non-Latin text |
+| Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`). The Knowledge Base counts with the embedding tokenizer, not the Claude one `[VERIFY: AWS docs name no tokenizer for maxTokens; needs a token count of a stored chunk]`. The code also sends passage titles (`[n] title` before each passage), and this count excludes them |
+| Answer system prompt | 1,048 tokens | 1,048 characters |
+| Answer output | 800 tokens | `generationMaxTokens` default |
+| Earlier passages (follow-up) | 2,560 tokens | 5 earlier passages × 512 tokens, counted like the passages above, so without their headers |
 | Answer call input | 11,192 tokens | 1,048 + 6,144 + 4,000 |
 | Earlier questions and answers (follow-up) | 28,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (4,000 + 800) |
 | Follow-up answer call input | 42,552 tokens | 11,192 + 2,560 + 28,800 |
-| Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; `REWRITE_MAX_TOKENS` = 200 |
-| Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; `maxTokens: 8` (`bedrock-non-answer-check.ts`) |
-| Guardrail grounding check | 56 text units | Clamps in `guardrails-grounding.ts`: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
+| Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; the rewrite call asks for at most 200 output tokens |
+| Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
+| Guardrail grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
 | Content and prompt-attack filters | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
-| Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer (`guardrailConfig` in `converse-generation.ts`; `outputEnabled: true` in `infra/constructs/query-guardrails.ts`), before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less `[VERIFY: needs characters per output token]` |
+| Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer, before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less `[VERIFY: needs characters per output token]` |
 
 ### Cost per question
 
@@ -134,7 +119,7 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | Guardrail grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
 | Non-answer check | 5,250 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.005819 | 0.005819 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
-| Lambda | 0.5 GB (`QUERY_MEMORY_MB`) × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
+| Lambda | 0.5 GB × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
 | API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |

@@ -6,16 +6,13 @@ On this page we give the range and default of every key of `deployment/productio
 
 `deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. The checked-in file holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK. A source that is not used keeps its empty list and its placeholder URL while the other source is configured.
 
-Never put a credential in the file. The parser refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses a key that is not on this page, a missing required key and a value outside its range, with an error that names the key.
+Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses a key that is not on this page, a missing required key and a value outside its range, with an error that names the key.
 
 | What | Name |
 |---|---|
 | Structure check | `deploy:validate` |
 | Review | `deploy:review` |
 | Deploy | `deploy:production` |
-| Parser | `parseDeploymentConfig` in `infra/deployment-config.ts` |
-| Review rules | `assertDeployableProductionConfig` in `infra/deployment-config.ts` |
-
 ### Top-level keys
 
 All 6 are required, and each has one allowed value or form.
@@ -119,14 +116,6 @@ CDK synth, the CDK step that builds the CloudFormation templates before a deploy
 
 The concurrency is also the importer's reserved Lambda concurrency. Therefore the account limit must be at least 20 + both `concurrency` values + 100, as the Lambda concurrency check in [1. Prepare](prepare.md#check-the-aws-account) shows.
 
-| Item | Name |
-|---|---|
-| Rules file | `infra/constructs/sync-timing.ts` |
-| Default rates and concurrency | `SOURCE_IMPORT_DEFAULTS` |
-| Requests per document | `IMPORT_REQUESTS_PER_DOCUMENT` |
-| Step headroom | `IMPORT_STEP_HEADROOM_SECONDS` |
-| Concurrency cap | `MAX_IMPORT_CONCURRENCY` |
-
 ### Budgets and the cost tag
 
 Both budgets see spend only after the `project` cost-allocation tag is active. The tag key can take up to 24 hours to appear on the Cost allocation tags page, and after activation the cost data shows the change after up to 24 more hours. Budget data then updates up to 3 times a day. As a result, the Daily question cap stays the real-time limit.
@@ -139,7 +128,7 @@ A sync run and the project and space lists have size limits, but a deployer need
 
 ### What one run covers
 
-ImportSource, the step function that imports a source, starts a separate run for each project or space, and Step Functions starts the next run when one ends. The concurrency setting decides how many run at once. Each of these runs loops an importer call of up to 15 minutes, which is the Lambda maximum, and the importer returns `more`, `retry`, `complete` or `failed`.
+ImportSource, the step function that imports a source, starts a separate run for each project or space, and Step Functions starts the next run when one ends. The concurrency setting decides how many run at once. Each of these runs loops an importer call of up to 15 minutes, which is the Lambda maximum, and the importer returns one of 4 results: more to import, retry, complete or failed.
 
 There is no cap on the number of importer calls in a run. The timeout of ImportSource bounds a run, and the AWS limit of 25,000 events per execution history is a second limit. The list size does not bound the run, because each of these runs has its own execution history. Only changed documents are read, so after the first sync an unchanged project or space costs few calls. The `RAG_INGEST_SCOPE_DONE` log lines give the real request numbers per project or space after the first run [VERIFY: needs a real GitLab or Confluence sync].
 
@@ -184,17 +173,16 @@ A missing, empty or malformed list file makes the importer fail when it starts, 
 | Item | Name |
 |---|---|
 | The lists | `gitlabProjects`, `confluenceSpaces` in `deployment/production.json` |
-| How the deploy passes them | `contextArguments` in `infra/deployment-config.ts`, used by `deploy:production` |
 | The importer files | `allowed-projects.json`, `allowed-spaces.json` |
 | The alarms | `GitLabImportErrorsAlarm`, `ConfluenceImportErrorsAlarm` |
 
 Synth refuses a list when the data that the import run carries between its steps, the state data, passes 200,000 bytes. The import run carries the list once: before the Map state, which starts a run for each entry, the state data holds the list, and after it, the state data holds one result for each entry, which names the entry. The estimate is `4096 + (list bytes) + 120 x (entries)`, and the table shows which list sizes fit.
 
-| List size | Fits? | Source |
-|---|---|---|
-| 960 GitLab paths of 48 characters | Yes. State data is 4,096 + 48,961 + 120 x 960 = 168,257 bytes, under 200,000. | `checkImportPayload` (`infra/constructs/sync-timing.ts`) and its test |
-| 1,145 GitLab paths of 48 characters | Yes, with 108 bytes to spare. State data is 199,892 bytes. 1,146 paths of that length pass 200,000 and synth refuses them. | `checkImportPayload` |
-| About 2,500 project paths | No. The state data limit applies first. The limit of a single command-line argument, about 128 KB on Linux, applies later: Linux limits a single argument to 32 pages (`MAX_ARG_STRLEN`), 128 KiB with 4 KiB pages. | [execve(2)](https://man7.org/linux/man-pages/man2/execve.2.html) |
+| List size | Fits? |
+|---|---|
+| 960 GitLab paths of 48 characters | Yes. State data is 4,096 + 48,961 + 120 x 960 = 168,257 bytes, under 200,000. |
+| 1,145 GitLab paths of 48 characters | Yes, with 108 bytes to spare. State data is 199,892 bytes. 1,146 paths of that length pass 200,000 and synth refuses them. |
+| About 2,500 project paths | No. The state data limit applies first. The limit of a single command-line argument, about 128 KB on Linux, applies later: Linux limits a single argument to 32 pages, 128 KiB with 4 KiB pages, as [execve(2)](https://man7.org/linux/man-pages/man2/execve.2.html) describes. |
 
 To count and size a list before a deploy, with no AWS call:
 
@@ -233,7 +221,7 @@ A deploy re-supplies each context key with `--context key=value`, because CDK do
 | `docsStack` | `true` adds the optional docs site stack, `RagDocsStack`. |
 | `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`, `sourceMockSlowGitlab` | The dev source mock. |
 
-The query keys are the `context` fields in `contracts/query-settings.ts`. The others are read with `tryGetContext` in `infra/`.
+To find where the code reads the query keys and the other keys, read the [Code page](../system/code.md#query-lambda-settings).
 
 ## Environment variables
 
@@ -241,14 +229,7 @@ Each Lambda function reads its settings from environment variables that the stac
 
 ### The query function
 
-The contract file `contracts/query-settings.ts` lists each of the query function's 28 variables with its default, reader and context key. The retrieval stack file parses the context with it, the query API construct writes the variables with it, and the wiring file, which connects the code to its implementations, reads them with it. To see how each variable is set, and which ones the function needs when it starts from a new instance (a cold start), read the [Code page](../system/code.md#query-lambda-settings).
-
-| Role | File |
-|---|---|
-| Contract | `contracts/query-settings.ts` |
-| Parses the context | `infra/retrieval-stack.ts` |
-| Writes the variables | `infra/constructs/query-api-construct.ts` |
-| Reads the variables | `src/compose.ts` |
+The query function reads 28 environment variables. The retrieval stack takes the settings from the CDK context and writes them as the variables of the function. To see how each variable is set, and which ones the function needs when it starts from a new instance (a cold start), read the [Code page](../system/code.md#query-lambda-settings).
 
 ### The other functions and scripts
 
@@ -266,14 +247,7 @@ The contract file `contracts/query-settings.ts` lists each of the query function
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
 | `pnpm run eval:live` | `RAG_BASE_URL`, `RAG_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |
 
-The ingestion functions share one list of variable names. Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project. Lambda environment variables hold 4 KB in total, so the project and space allowlists are bundled files.
-
-| Item | Name |
-|---|---|
-| Shared list of variable names | `contracts/ingestion-env.ts` |
-| Source settings readers | `gitlabConfig`, `confluenceConfig` in `ingestion/handlers/importer-config.ts` |
-| Reader of `REQUESTS_PER_MINUTE` and `CONCURRENCY` | `ingestion/handlers/run-import.ts` |
-| Allowlist files | `allowed-projects.json`, `allowed-spaces.json` |
+Each importer reads its source settings from the environment, and the 2 rate settings come from the `sourceImport.<source>` setting, which has only these 2 keys. The importer has no path-prefix setting: it imports every `.md` path in a configured project. Lambda environment variables hold 4 KB in total, so the project and space allowlists are bundled files.
 
 ## Account settings that no stack creates
 
