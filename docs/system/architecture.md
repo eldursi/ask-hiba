@@ -273,7 +273,7 @@ The shared secret exists in the retrieval stack only in mode `secret-header`, an
 
 ### AWS Budgets and Cost Anomaly Detection
 
-We set 2 budgets, one monthly and one daily, to watch the cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the last cost limit: at 100 % of actual spend, it sends a notification to the budget topic, the SNS topic that starts the Budget watcher Lambda, which sets the Spend stop (see [Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). The daily budget only alerts, and it never sets the Spend stop.
+We set 2 budgets, one monthly and one daily, to watch the cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the last cost limit: at 100 % of actual spend, it sends a notification to the budget topic, the SNS topic that starts the Budget watcher Lambda, which sets the Spend stop. The [cost page](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what happens next. The daily budget only alerts, and it never sets the Spend stop.
 
 Both budgets are scoped to this project, not to the account. They carry a cost filter on the project tag, and the CDK app adds the `project=rag-system` tag to every resource in every stack. The filter is fixed in code, and no context key turns it off, because without it the budget would tie the Spend stop to every other project in the account. Two architecture tests check the filter: one on both budgets, and one on the 2 stacks.
 

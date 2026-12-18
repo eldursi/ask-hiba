@@ -1,6 +1,6 @@
 # Personal data and retention
 
-In order to answer questions about personal data, retention and EU residency, we list every kind of data the system stores, where it lives and how long it stays. We took the retention values and names from the code and the infrastructure files of this repository, except the rules on deletion, readers, approval and unmasking in the last section (D-236). The retention values are the values set in the code, not measured values, and the names are CDK construct IDs (the names used in the code), to which CloudFormation adds the stack prefix and a hash to form the real name of each resource.
+In order to answer questions about personal data, retention and EU residency, we list every kind of data the system stores, where it lives and how long it stays. We took the retention values and names from the code and the infrastructure files of this repository, except the rules on deletion, readers, approval and unmasking in the last section, which come from a recorded decision that the last section links. The retention values are the values set in the code, not measured values, and the names are CDK construct IDs (the names used in the code), to which CloudFormation adds the stack prefix and a hash to form the real name of each resource.
 
 ## Where personal data goes
 

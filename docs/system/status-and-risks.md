@@ -35,7 +35,7 @@ A dev deploy has this shape:
 
 ## Results of the dev tests
 
-In order to know what works before production, we ran the tests below in the dev account; the [decision log](../decision-log.md) records each one, including the vague follow-up, the sample-corpus evaluation run and the sync acceptance ([D-205](../decision-log.md#d-205), [D-19](../decision-log.md#d-19), [D-265](../decision-log.md#d-265)).
+In order to know what works before production, we ran the tests below in the dev account; the [decision log](../decision-log.md) records each one, including the vague follow-up, the sample-corpus evaluation run and the sync acceptance.
 
 ### Answering
 
@@ -129,6 +129,12 @@ These deploy failures happened in dev, and the [failure modes](failure-modes.md)
 ### Cost
 
 The `project` cost-allocation tag is active in the dev account. Cost Explorer shows spend under the tag `project` = `rag-system`, split by service, and the split includes a Bedrock model line (Claude Haiku 4.5). The tagged spend was 1.17 USD over a 30-day window and 0.13 USD over the next 2 days [VERIFY: not recorded in the decision log], while dev held the sample pages and answered few questions.
+
+The decision log entries for 3 of these tests:
+
+- The vague follow-up: [D-205](../decision-log.md#d-205)
+- The sample-corpus evaluation run: [D-19](../decision-log.md#d-19)
+- The sync acceptance: [D-265](../decision-log.md#d-265)
 
 ## Outstanding live tests
 

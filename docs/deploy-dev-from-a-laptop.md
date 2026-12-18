@@ -345,7 +345,7 @@ AWS_PROFILE=<your dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/tr
 
 The wizard waits for Enter after each stage, and you can stop it at any time with Ctrl-C. To run it without stops, add `--yes`, and the wizard then uses the suggested questions and answers No to the optional sync stage.
 
-The whole organisation shares a daily question cap. Every call to `POST /query` that is not refused because the Spend stop is set or the daily question cap is reached counts as 1 question. The Spend stop is explained on the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget). Stage 1 reads the cap from the deployed query Lambda and shows it. When the daily question cap is reached, the API answers 429 until midnight UTC. A normal run spends 8 questions: 4 in stages 2 to 4 and 4 in the Bruno run.
+The whole organisation shares a daily question cap. Every call to `POST /query` that is not refused because the Spend stop is set or the daily question cap is reached counts as 1 question. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the Spend stop. Stage 1 reads the cap from the deployed query Lambda and shows it. When the daily question cap is reached, the API answers 429 until midnight UTC. A normal run spends 8 questions: 4 in stages 2 to 4 and 4 in the Bruno run.
 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
