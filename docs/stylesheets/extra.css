@@ -183,9 +183,11 @@ body,
   background: var(--docs-accent-soft);
 }
 
-/* The theme gives the sticky sidebar title a spread shadow in the page colour, which covers the top
-   of the first item ("Home"). Its rule is more specific than `.md-nav__title` above. */
-.md-sidebar--primary .md-nav--primary > .md-nav__title {
+/* The theme gives sticky sidebar titles and lifted active section headers a spread shadow in the
+   page colour (`0 0 .4rem .4rem`), which blurs over the top of the first item beneath them. */
+.md-sidebar--primary .md-nav--primary > .md-nav__title,
+.md-nav--secondary .md-nav__title,
+.md-nav--lifted > .md-nav__list > .md-nav__item--active > .md-nav__link {
   box-shadow: none;
   margin-bottom: 0.25rem;
 }
@@ -415,19 +417,14 @@ body,
 }
 
 .md-typeset .hiba-home-hero {
-  border: 1px solid var(--docs-line);
-  border-radius: 0.9rem;
-  padding: 2.4rem 2rem 2.2rem;
-  margin-bottom: 1.4rem;
+  padding: 1.25rem 0 1.9rem;
+  margin-bottom: 0.5rem;
   text-align: center;
-  background-color: var(--docs-surface);
-  background-image: radial-gradient(var(--docs-line) 1.2px, transparent 1.2px);
-  background-size: 20px 20px;
 }
 
 .md-typeset .hiba-home-hero h1 {
   max-width: 44rem;
-  margin: 0.7rem auto 0.75rem;
+  margin: 0 auto 0.75rem;
   font-size: clamp(1.9rem, 3.6vw, 2.65rem);
   line-height: 1.1;
 }
@@ -437,19 +434,6 @@ body,
   margin: 0 auto;
   font-size: 0.96rem;
   line-height: 1.65;
-}
-
-.md-typeset .hiba-kicker {
-  display: inline-block;
-  border: 1px solid var(--docs-diagram-group-line);
-  border-radius: 999px;
-  padding: 0.22rem 0.75rem;
-  background: var(--docs-paper);
-  color: var(--docs-accent);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
 }
 
 .md-typeset .hiba-bento {

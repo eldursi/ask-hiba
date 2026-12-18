@@ -8,8 +8,6 @@ hide:
 
 <div class="hiba-home-hero" markdown>
 
-<span class="hiba-kicker">AWS eu-west-1 · Bedrock and S3 Vectors</span>
-
 # Home of Intelligent Business Answers (HIBA)
 
 HIBA answers employees' questions in Backstage, the company's documentation website, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a [Refusal](glossary.md).
