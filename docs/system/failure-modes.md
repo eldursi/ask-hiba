@@ -1,6 +1,6 @@
 # Failure modes
 
-HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment (eu-west-1, Haiku 4.5). For each alarm and each sync email, the [alarms page](../RUNBOOK.md) explains what to check or do first, and the [operations page](../operations.md) gives the procedures.
+HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment in eu-west-1. For each alarm and each sync email, the [alarms page](../RUNBOOK.md) explains what to check or do first, and the [operations page](../operations.md) gives the procedures.
 
 ## Error overview
 
@@ -147,7 +147,7 @@ A failure at cold start gives an API Gateway 502 whose body has no `error` field
 
 ## Failure ids, table columns and severity
 
-In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. A few numbers are not used, and the ids keep their numbers so that those citations stay valid. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
+In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. A few numbers are not used: a missing number is a removed row, and the other ids keep their numbers so that those citations stay valid. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
 
 Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage (a numbered group of failures, such as Q5) then gives one row for each failure, with these columns:
 

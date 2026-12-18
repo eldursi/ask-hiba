@@ -35,7 +35,7 @@ A dev deploy has this shape:
 
 ## Results of the dev tests
 
-In order to know what works before production, we ran the tests below in the dev account; the [decision log](../decision-log.md) records each one, including the vague follow-up ([D-205](../decision-log.md#d-205)), the sample-corpus evaluation run ([D-19](../decision-log.md#d-19)) and the sync acceptance ([D-265](../decision-log.md#d-265)).
+In order to know what works before production, we ran the tests below in the dev account; the [decision log](../decision-log.md) records each one, including the vague follow-up, the sample-corpus evaluation run and the sync acceptance ([D-205](../decision-log.md#d-205), [D-19](../decision-log.md#d-19), [D-265](../decision-log.md#d-265)).
 
 ### Answering
 
@@ -200,7 +200,7 @@ In order to show what we have not built or set yet, we list each requirement the
 | SPEED-3 | Questions must meet a stated end-to-end time budget. | Every response measures its time, but no budget exists. |
 | SPEED-4 | A new retrieval step must not multiply time and cost unnoticed. | No target. |
 | SPEED-8 | The system must handle a stated corpus size and throughput. | No target. The company holds about 960 GitLab projects and 127 Confluence spaces. |
-| OPS-6 | A person must receive the alerts. | The production file holds a placeholder address. |
+| OPS-6 | A person must receive the alerts. | The production file holds a placeholder address. See row 5.1 of the [Owner checklist](../owner-checklist.md). |
 | OPS-18 | Answers must come from a model the Owner approved, set as configuration and inside the EU. | The production model is not chosen. |
 | SEC-6 | Each permission must be the smallest that works and must name its resource. | The deploy role has administrator access. Reranking is granted on all resources, because it has no resource type. |
 | SEC-9 | Personal data in the pages, the questions and the feedback must be kept to a minimum, masked where we built masking, and deleted by expiry. | The full question text goes to the audit log unchanged. |
@@ -232,7 +232,7 @@ In order to manage risk before access opens in the company account, the Deployer
 | | The production model is not chosen. | An Owner decision on the model, then set `context.modelArn` in the production file. | |
 | | A first import at company size can hit the ImportSource timeout. ImportSource starts a separate execution for each project, and each one calls the importer until its project is done. After the timeout, the import resumes from the state files, which record what the importer has already written for each project or space, once the source lock expires and the importer calls still running finish. Confluence runs in its own execution, so it keeps syncing. | See [Importing and indexing page](importing-and-indexing.md). | |
 | | Concurrent follow-ups can lose a question and its answer after a second write conflict on the conversation table. The first conflict is retried once. | | |
-| | Alarms reach nobody until a real email address is set and its subscription confirmed. | A real alert address in the production file and a confirmed subscription. | |
+| | Alarms reach nobody until a real email address is set and its subscription confirmed. | See row 5.1 of the [Owner checklist](../owner-checklist.md). | |
 | | Lock-in, and tuning we cannot see: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface, which hides the answer engine, reduce the lock-in, and the guardrails and the answer steps that the audit record lists give control around the managed service. | |
 
 ## AWS limits the design depends on

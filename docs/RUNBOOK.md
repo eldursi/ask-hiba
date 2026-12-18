@@ -165,7 +165,7 @@ These alarms watch the monthly budget and the Lambda that sets the Spend stop.
 
 ### The Spend stop is set
 
-When the actual spend reaches 100 % of the monthly budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop, an item in DynamoDB. From then on every question gets 429 `cost/spend-stop`. The alarm counts over a period of 1 minute. It fires only when the Budget watcher sets the item, and nothing fires when a person sets it.
+The Budget watcher sets the Spend stop at 100 % of the monthly budget, as the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, and every question then gets 429 `cost/spend-stop`. The alarm counts over a period of 1 minute. It fires only when the Budget watcher sets the item, and nothing fires when a person sets it.
 
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.

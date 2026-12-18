@@ -238,7 +238,7 @@ The following rules decide the values that need more than a lookup.
 
 - `embeddingModelArn` is required and has no default in the code. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A later change replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
 - The repository file sets `dailyCap` to 5 questions for each employee who asks on a day, and `monthlyBudgetUsd` by the budget rule below. If the number of daily users changes, set `dailyCap` to 5 times that number. The defaults are in the [configuration reference](configuration-reference.md).
-- The budgets follow the table below. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the Daily question cap, the limit on questions per day, is reached. AWS Budgets then starts the Budget watcher Lambda, which sets the Spend stop, the item that makes the API refuse every question until a person clears it. The factor 0.07 is the cost in USD that the rule assumes for one question.
+- The budgets follow the table below. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the Daily question cap, the limit on questions per day, is reached. AWS Budgets then starts the Budget watcher, which sets the Spend stop (see [cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). The factor 0.07 is the cost in USD that the rule assumes for one question.
 
   | Key | Rule | Keep the default value when |
   |---|---|---|

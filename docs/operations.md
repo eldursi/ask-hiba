@@ -119,7 +119,7 @@ Two audit fields explain an answer that looks normal but used a fallback. The re
 
 ## Spend stop
 
-The Spend stop is an item in the DynamoDB system state table. When actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher Lambda, which sets the Spend stop. ImportSource and IndexSource are the Step Functions state machines that import the documents and index them, and a Knowledge Base ingestion job is the Bedrock job that embeds the documents into the index. The schedules start the ImportSource runs. We have 3 controls that stop spending, and none of them stops everything:
+The Spend stop is an item in the DynamoDB system state table. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains when the Budget watcher sets it. ImportSource and IndexSource are the Step Functions state machines that import the documents and index them, and a Knowledge Base ingestion job is the Bedrock job that embeds the documents into the index. The schedules start the ImportSource runs. We have 3 controls that stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|

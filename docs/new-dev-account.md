@@ -297,7 +297,7 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 
 ## Cost guards in a dev account
 
-In order to limit spending, a dev account uses the monthly budget and the daily limit of questions. When the actual spend reaches 100 % of the monthly budget, AWS Budgets notifies the Budget watcher, the Lambda function that sets the Spend stop, the item that makes the system refuse every question. Until Step 14 activates the cost-allocation tag, the budget matches no spend, so the Spend stop is never set. To see how each guard works, read the [operations procedures](operations.md).
+In order to limit spending, a dev account uses the monthly budget and the daily limit of questions. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budget sets the Spend stop, the item that makes the system refuse every question. Until Step 14 activates the cost-allocation tag, the budget matches no spend, so the Spend stop is never set. To see how each guard works, read the [operations procedures](operations.md).
 
 ## Tear down
 

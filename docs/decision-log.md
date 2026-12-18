@@ -3470,3 +3470,10 @@ No rule became weaker. This entry is the rule 9 record for the fitness changes.
 - **Decision.** In the Code path map, each part that starts a path (Backstage chat, Sync schedules, Cost budgets and Alarms) has an amber ring on the ground and an amber label that begins with "▶ Start:". The legend explains the ring. The ring pulses while the animation runs and stays still when the reader turns animation off or the browser asks for reduced motion.
 - **Reason.** The owner asked for the starting steps to stand out (2026-12-18). The stepped tower shape alone did not show a reader where each path begins.
 - **Consequences.** The change is display-only: the map data already marks these parts as entrypoints, and the build already refuses a connection into an entrypoint.
+
+<a id="d-349"></a>
+### D-349 The cost page is the one home of the Spend stop and budget mechanism
+
+- **Decision.** The cost page section "Daily question cap, Spend stop and monthly budget" is the only page that explains how the monthly budget, the Budget watcher and the Spend stop work. Other pages say what the reader needs there in 1 sentence and link to it. The system map merges its 2 opening sections into one, and decision ids in prose move to the end of their sentence.
+- **Reason.** The owner asked for the findings of a docs structure review to be fixed (2026-12-18). The same mechanism was explained on about 15 pages, so each change to it touched all of them.
+- **Consequences.** The pointers to the Current decisions table in `AGENTS.md` and the system map now name `docs/current-decisions.md`, and the README glossary link opens `docs/glossary.md`.

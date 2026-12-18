@@ -15,7 +15,7 @@ These pages answer the questions a newcomer asks first:
 - [Cost](docs/system/cost.md): what a question costs and what stops overspend.
 - [Why this design](docs/system/why-this-design.md): the options we rejected.
 - [Status and risks](docs/system/status-and-risks.md): what is not finished or not proven.
-- [Glossary](GLOSSARY.md): the words with a capital letter, such as Refusal and Spend stop.
+- [Glossary](docs/glossary.md): the words with a capital letter, such as Refusal and Spend stop.
 
 The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 

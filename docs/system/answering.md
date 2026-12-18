@@ -251,7 +251,7 @@ flowchart TB
 
 ### The monthly budget, the Spend stop and the alarms
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget. When the actual spend reaches 100 % of it, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop, an item in DynamoDB. From then on, every question is refused with HTTP 429 until a person clears the Spend stop. To see these limits in one picture, see [The Budget watcher](architecture.md#the-budget-watcher). To see which model calls the cost tag covers, read [Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget) on the cost page. To see what each cost alarm means and what to do first, read the [runbook](../RUNBOOK.md).
+The monthly AWS budget and the Budget watcher Lambda set the Spend stop when the budget is used up. [Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget) on the cost page describes how, and which model calls the cost tag covers. To see these limits in one picture, see [The Budget watcher](architecture.md#the-budget-watcher). To see what each cost alarm means and what to do first, read the [runbook](../RUNBOOK.md).
 
 ## Diagrams of the question path
 
@@ -499,6 +499,6 @@ sequenceDiagram
 
 | Section | Exact names |
 |---|---|
-| Sequence: question to answer | The outcome of the answer path is `QueryOutcome` (`result`, `index`, `retrievedSources`). The guardrail grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
+| Sequence: question to answer | The outcome of the answer path is `QueryOutcome` (`result`, `index`, `retrievedSources`). The guardrail grounding check runs in `AnswerPolicy` and calls `ApplyGuardrail`. Generation calls `Converse`, and the vector query is `QueryVectors`.  The `sessionId` travels in the header `x-rag-session-id`, the table is `ConversationTable`, the rewrite is in `ConverseGeneration`, and the expiry rule is recorded in D-268. `x-rag-user` carries a SHA-256 hash of the Backstage user, `signSession` signs the session token that travels in `x-rag-session-id`, and the audit field is `sessionHash`. |
 | Cost control | The cap is context `dailyCap` (production value: [1. Prepare, "Fill the deployment file"](../deploy/prepare.md#fill-the-deployment-file)). The org-wide decision is ADR-0007. The Spend stop is the item `spend-stop` in SystemStateTable, read with `GetItem` ([D-138](../decision-log.md#d-138)). The profile tag is `project=rag-system` (ADR-0007). Alarms: `ObservabilityCapReachedAlarm`, `CostControlBudgetWatcherUnrecognisedAlarm`, `CostControlBudgetWatcherErrorsAlarm`, `CostControlSpendStopSetAlarm`. The notices are in `infra/constructs/cost-control-construct.ts`. |
 | Mermaid check | `pnpm run lint:mermaid` (`scripts/lint-mermaid.mjs`) checks every diagram on this page. |

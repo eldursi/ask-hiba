@@ -17,16 +17,10 @@ In order to answer from the configured pages, we import them, index them, answer
 </ul>
 </div>
 
-## Ingestion and answering
+Import and index make up ingestion, and answer and check make up answering. Ingestion keeps the index up to date. Answering searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the guardrail grounding check. Ingestion and answering fail and deploy separately.
 
-To be able to answer from the configured pages, we first ingest them: ingestion copies the changed documents into the Corpus bucket and keeps the index up to date. Answering then searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the guardrail grounding check. Ingestion and answering fail and deploy separately.
-
-<div class="grid cards">
-<ul>
-<li><p><strong>Ingestion</strong> · <code>RagIngestionStack</code></p><p>Copies configured documents into the Corpus bucket and keeps the index up to date. Each source (GitLab, Confluence) runs on its own, so a failure in one source does not stop the other. The code is in <code>ingestion/</code> and the AWS resources in <code>infra/ingestion-stack.ts</code>.</p></li>
-<li><p><strong>Answering</strong> · <code>RagRetrievalStack</code></p><p>Takes a question and returns one outcome: an answer with citations, or a Refusal. It also owns the cost controls, the audit log, the feedback table and the alarms. The code is in <code>src/</code> and the AWS resources in <code>infra/retrieval-stack.ts</code>.</p></li>
-</ul>
-</div>
+- **Ingestion** (`RagIngestionStack`) copies the configured documents into the Corpus bucket and keeps the index up to date. Each source (GitLab, Confluence) runs on its own, so a failure in one source does not stop the other. The code is in `ingestion/` and the AWS resources in `infra/ingestion-stack.ts`.
+- **Answering** (`RagRetrievalStack`) takes a question and returns one outcome: an answer with citations, or a Refusal. It also owns the cost controls, the audit log, the feedback table and the alarms. The code is in `src/` and the AWS resources in `infra/retrieval-stack.ts`.
 
 ??? example "Indexing and answering, step by step"
 
@@ -139,4 +133,4 @@ We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for 
 
 ## Why we built it this way
 
-To understand the reasoning behind the design, the Current decisions table at the top of the [decision log](../decision-log.md) gives each current choice in one row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose.
+To understand the reasoning behind the design, the [Current decisions](../current-decisions.md) page gives each current choice in one row, the [decision log](../decision-log.md) records how each decision came about, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose.
