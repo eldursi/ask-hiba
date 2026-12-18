@@ -25,7 +25,7 @@ A sync relies on these parts:
 - The source lock is one DynamoDB item per source in SystemStateTable, the DynamoDB system state table. It is keyed `lock#<source>`. It names its owner, `import#<execution name>` for an import run or `index#<run name>` for an index run, and only the owner writes the documents of the source or indexes them.
 - An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys: `source`, `importId`, `snapshotCapturedAt`, `importComplete` and `partial`.
 
-Both machines have fixed names in the AWS console, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`, and the sync parts exist only when at least one GitLab project or Confluence space is configured in the context settings `gitlabProjects` and `confluenceSpaces`. The design is in [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
+Both machines have fixed names in the AWS console, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`, and the sync parts exist only when at least one GitLab project or Confluence space is configured in the context settings `gitlabProjects` and `confluenceSpaces`. To read why each import ends with a queued index request, see [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
 
 ### Step 1: the schedule starts an import for each source
 
@@ -34,7 +34,7 @@ Each source has its own schedule in EventBridge Scheduler, the AWS service that 
 ### Step 2: ImportSource locks the source and imports each project or space
 
 1. `SelectSource` picks the configuration of the source, which is fixed when we build the CloudFormation template (the CDK synth). An unknown source fails here.
-2. `AcquireImport` calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When another run holds the lock, the execution ends at `Skipped`, with no email. A previous execution that is still running (status `RUNNING` or `PENDING_REDRIVE`) also causes a skip. Recovery of a lock whose holder ended is in the section [The source lock and its recovery](#the-source-lock-and-its-recovery).
+2. `AcquireImport` calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When another run holds the lock, the execution ends at `Skipped`, with no email. A previous execution that is still running (status `RUNNING` or `PENDING_REDRIVE`) also causes a skip. To see how we recover a lock whose holder ended, read [The source lock and its recovery](#the-source-lock-and-its-recovery).
 3. `ImportProjectsOrSpaces` is a Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once.
 4. Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 results:
    - `more`: the call stopped at its time margin, so the child calls again;
@@ -76,7 +76,7 @@ The index request goes to one shared SQS queue, with a visibility timeout of 180
 In order to index the imported documents and record the last complete sync, IndexSource does the following:
 
 1. `AcceptIndexRequest`, which calls the acceptance Lambda, is the only step of the index run that checks the request. It moves the source lock from the import owner to this run, with an expiry 86,400 s after the run start. An expired import lock that nobody reclaimed can still hand over. The move fails when another owner holds the lock or when no lock exists, and a rejected request never takes a free or expired lock from another owner.
-2. `StartIngestionJob` starts one Knowledge Base ingestion job for the source's data source. Its client token (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. The same token did start a new job after the first one completed, so the token is not a way to find an earlier job. A refusal that shows no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`) is retried 3 times, 300 s apart. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`, and an uncertain start is not repeated: the next schedule inspects Bedrock.
+2. `StartIngestionJob` starts one Knowledge Base ingestion job for the source's data source. Its client token (`ClientToken`) is the SHA-256 of the run name, so a retry cannot start a second paid job while the first runs. The same token did start a new job after the first one completed, so the token is not a way to find an earlier job. When a refusal shows that no job started (a conflict, a quota refusal or a throttle: `ConflictException`, `ServiceQuotaExceededException` or `ThrottlingException`), IndexSource retries the start 3 times, 300 s apart. A busy Knowledge Base refuses a second job with a conflict (HTTP 409). Any other error goes to `FinaliseResult`. IndexSource does not repeat an uncertain start, and the next schedule inspects Bedrock instead.
 3. `RecordIndexJob` writes the job id (`indexJobId`) to the source lock, only while this run owns it. Any error on that write, except a throttle, sends an email and keeps the lock.
 4. `WaitJob` and `GetJob` poll the job every 60 s. A transient read error (a timeout, a server error or a throttle) waits for the next poll. There is no poll limit; the 24-hour timeout is the bound.
 5. When the job ends, `FinaliseResult` decides the result:
@@ -127,7 +127,7 @@ The write order relies on how the Knowledge Base treats a body and a metadata fi
 
 One state file for each scope sits in the Corpus bucket, under a key outside every indexed prefix, `ingestion-state/<source>/<URL-encoded scope>.json`. The importer writes it as stable JSON, so its bytes change only when its content changes. It has no format version number, and a strict parser rejects any other shape. It holds paths, ids and hashes, never document text.
 
-The file holds the change cursor (for GitLab the default branch and HEAD SHA, for Confluence the space id) and the owner mark, which names the call that may write the scope. For each document it holds the version identity, plus the SHA-256 and ETag of the body and of the metadata file. It also holds the held-back records, the failure counts, the unreadable records, which name a document or scope that cannot be read, the saved listing of a paused call, the in-flight keys of the current batch and the keys to refetch. Keys in the file are relative to the scope prefix, so a state file can never name a key outside its scope. The importer logs the size of the file on every call (`stateBytes`), and no size limit applies until we measure the size.
+The file holds the change cursor (for GitLab the default branch and HEAD SHA, for Confluence the space id) and the owner mark, which names the call that is allowed to write the scope. For each document it holds the version identity, plus the SHA-256 and ETag of the body and of the metadata file. It also holds the held-back records, the failure counts, the unreadable records, which name a document or scope that cannot be read, the saved listing of a paused call, the in-flight keys of the current batch and the keys to refetch. Keys in the file are relative to the scope prefix, so a state file can never name a key outside its scope. The importer logs the size of the file on every call (`stateBytes`), and no size limit applies until we measure the size.
 
 ### Writes
 
@@ -153,7 +153,7 @@ A document that fails to read in 3 import runs in a row is held back. The count 
 
 The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 and not adjustable. The API gives no unit, and the unit is `[VERIFY]`. The quota code is `L-3EF72321`.
 
-The design of the state file is in [the ADR on keeping the state of each project or space in 1 file](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md).
+To read why each project or space keeps its state in one file, see [the ADR on keeping the state of each project or space in 1 file](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md).
 
 ### Removal of a scope
 
@@ -177,7 +177,7 @@ The sync works within these limits:
 - The cleanup Lambda has no alarm and no reserved concurrency. Its failures show only in the "import failed" email.
 - Redrive is denied for both machines and the Map children by a managed policy, `SyncNoRedrive`, and the Distributed Map role also has no `states:RedriveExecution`. A redrive would reset the machine timeout.
 
-AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. Saved progress stays in S3 in the state files, and the next schedule resumes the import after the lock expires. The table below gives the estimates. We checked the event counts per state on real dev execution histories, which we read with `GetExecutionHistory`. The quota is on the [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) page. The counts are: a Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1.
+AWS limits the history of an execution to 25,000 events, and we keep no application counter for it. The 12-hour timeout normally ends a run first. A very large cleanup workload can still reach the limit, and the parent execution then fails with no email, sends no index request and does not release the lock. Saved progress stays in S3 in the state files, and the next schedule resumes the import after the lock expires. The estimates are in the table below. We checked the event counts per state on real dev execution histories, which we read with `GetExecutionHistory`. To see the quota, read the [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) page. The counts are: a Task state adds 5 events for one attempt and 3 more per retried attempt, Pass, Wait, Choice and Succeed add 2 each, a Distributed Map adds 6 and Fail adds 1.
 
 | Machine | Events | When the limit is reached |
 |---|---|---|
@@ -185,7 +185,7 @@ AWS limits the history of an execution to 25,000 events, and we keep no applicat
 | ImportSource | 77 fixed, plus cleanup rounds with no known bound | after about 996 to 3,560 cleanup rounds |
 | ImportSource child | 4 fixed, plus calls with no known bound | after about 925 to 3,570 rounds; the 12-hour parent timeout normally ends it first |
 
-In 2 rare cases a failed sync sends no email: the failure notification (`NotifyFailure`) fails after its retries, or a very large cleanup reaches the 25,000-event limit. Each of these is an accepted risk. The freshness alarm of the source still fires later, at the age that the [alarms page](../RUNBOOK.md#a-source-has-no-recent-complete-sync) gives. No alarm watches for a failed execution, and the SNS and SQS steps set no timeout of their own.
+In 2 rare cases a failed sync sends no email: the failure notification (`NotifyFailure`) fails after its retries, or a very large cleanup reaches the 25,000-event limit. Each of these is an accepted risk. The freshness alarm of the source still fires later, at the age given on the [alarms page](../RUNBOOK.md#a-source-has-no-recent-complete-sync). No alarm watches for a failed execution, and the SNS and SQS steps set no timeout of their own.
 
 ## Limits on the sync path at company size
 
@@ -226,9 +226,9 @@ To see the default rates, the default concurrency and its cap, read the [configu
 
 ### Stage 1: Ingestion
 
-Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope: it reads the state file, lists, plans, removes, fetches and writes in batches, and saves the state file. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. To see the machines that run the loop, read [the ingestion path](#the-ingestion-path-end-to-end) on the sync design page.
+Every source runs on one shared scope run. A scope is one GitLab project or one Confluence space, and the scope run is the loop that imports one scope: it reads the state file, lists, plans, removes, fetches and writes in batches, and saves the state file. Each source is an adapter, the source-specific code that the scope run calls through 2 operations, listing and reading. To see the machines that run the loop, read [the ingestion path](#the-ingestion-path-end-to-end).
 
-We index only content that every employee can read, as [the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) sets. Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
+We index only content that every employee can read, as [the ADR on employee-readable content](../adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) records. Every importer is closed by default: with no configured projects or spaces, the Lambda refuses each invocation, and the sync machines do not exist. The seed corpus loads only in dev, and only while no GitLab project is configured. Production needs at least one configured source and refuses a configuration with none. There is no document-level access control.
 
 The scope run keeps 5 rules:
 
@@ -238,7 +238,7 @@ The scope run keeps 5 rules:
 - The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. In each space, the Confluence importer also lists the pages that carry the deprecated label. The parent id is not a change token.
 - A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget (stage 4). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`RAG_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
 
-Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer writes no exact-lookup rows, as [the ADR on the application's 3 DynamoDB tables](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) sets, and it keeps identifier metadata from the front matter for evaluation drafting.
+Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer writes no exact-lookup rows, as [the ADR on the application's 3 DynamoDB tables](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) records, and it keeps identifier metadata from the front matter for evaluation drafting.
 
 The Corpus bucket has 3 prefixes, and each importer touches only its own prefix and its own state folder:
 
@@ -250,7 +250,7 @@ The Corpus bucket has 3 prefixes, and each importer touches only its own prefix 
 
 ### Stage 2: Chunking
 
-Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings that [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) gives, and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-ingests its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
+Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-ingests its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
 
 ### Stage 3: Embedding
 
@@ -270,7 +270,7 @@ The Knowledge Base writes the chunk body and its own metadata into every vector,
 
 We also make the chunk text full-text (BM25) searchable with the default analyzer, which adds no index and no re-embedding. A custom resource (`TextSearchConfig`, which calls `UpdateMetadataConfiguration` on `AMAZON_BEDROCK_TEXT`) sets this, because the native CloudFormation property fails in eu-west-1 with a 403. Hybrid search needs an `ENHANCED` index, and the production deploy review (`pnpm run deploy:review`) refuses any other mode.
 
-A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed. A future Managed Knowledge Base uses the native `Type: MANAGED`, never a custom resource, as [the ADR on native CloudFormation resources](../adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md) sets.
+A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data source per prefix. The Knowledge Base sends its per-document ingestion results to CloudWatch Logs, and a metric filter on the failed count (`number_of_resources_failed`) raises an alarm, which catches a job that ends `COMPLETE` while some documents failed to embed. A future Managed Knowledge Base uses the native `Type: MANAGED`, never a custom resource, as [the ADR on native CloudFormation resources](../adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md) records.
 
 ## Diagrams of the sync
 
@@ -548,7 +548,7 @@ In order to make a GitLab Markdown file searchable, the importer reads the file 
 
 ### Sync machines, state by state
 
-In order to show every state of the 2 sync step functions, ImportSource and IndexSource, each box in the 2 flowcharts uses the name of a state in the synthesised definition, which is the name the AWS console shows.
+The 2 flowcharts below show every state of the 2 sync step functions, ImportSource and IndexSource. Each box carries the name of a state in the synthesised definition, which is the name the AWS console shows.
 
 - ImportSource runs an execution for each source. Its input names the source, and it has a timeout. It has 15 top-level states, and its child execution has 5 states.
 - IndexSource runs a run for each index request, with a timeout. It has 10 states.
@@ -637,7 +637,7 @@ flowchart TD
 
 IndexSource sends the job status and the index request to the FinaliseResult Lambda. Only the first row moves the Last complete sync: one `TransactWriteItems` call puts the source item, which holds `snapshotCapturedAt`, `indexedAt`, `jobId` and `partial`, and deletes the lock item if this run is the owner.
 
-When the lock is kept, the next scheduled `AcquireImport` takes it back, as [The source lock and its recovery](#the-source-lock-and-its-recovery) describes.
+When the lock is kept, the next scheduled `AcquireImport` takes it back. To see how, read [The source lock and its recovery](#the-source-lock-and-its-recovery).
 
 When the FinaliseResult Lambda itself fails after 3 retries, IndexSource sends the email and keeps the lock.
 

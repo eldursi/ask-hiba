@@ -86,9 +86,14 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 The Pipe `FeedbackNotify`, an EventBridge Pipe that reads the DynamoDB stream of the feedback table (DynamoDB keeps the stream for 24 hours), sends one email for each thumbs-down report to the address behind the ops topic, which we call the alarm inbox. The email copies 4 fields from the item into the body as JSON: the trace id, the timestamp, the category and the comment. It never copies the question text, and there is no SMS. The email is a copy outside the 30-day rule: it sits in an inbox this repo does not control, and it cannot be edited later. There is no daily cap counter.
 
-The pipe error log (level ERROR) holds the error, not the record. A failed record leaves only its stream position in the dead-letter queue, which keeps it for 14 days `[VERIFY]`. The EventBridge Pipes pages on error handling and on DynamoDB stream sources say that a stream source can send failed events to an SQS dead-letter queue, but they do not say whether the message holds the record or only its position. One forced pipe failure in dev and a read of the queue message would confirm it.
+The pipe error log (level ERROR) holds the error, not the record. A failed record leaves only its stream position in the dead-letter queue, which keeps it for 14 days `[VERIFY]`. The EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and on [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) say that a stream source can send failed events to an SQS dead-letter queue, but they do not say whether the message holds the record or only its position. One forced pipe failure in dev and a read of the queue message would confirm it.
 
-The resources are the Pipe `FeedbackNotify`, `FeedbackTable`, the `OpsAlerts` topic and the `FeedbackNotifyDlq` queue. The AWS documentation pages are [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and [DynamoDB sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html).
+| Resource | Name |
+|---|---|
+| Pipe | `FeedbackNotify` |
+| Feedback table | `FeedbackTable` |
+| Ops topic | `OpsAlerts` |
+| Dead-letter queue | `FeedbackNotifyDlq` |
 
 To see the flow of a thumbs-down to the alarm inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails).
 
@@ -181,11 +186,11 @@ The question text is also kept in `ConversationTable` (row "Conversation questio
 
 The file holds paths, ids, content hashes (SHA-256), S3 ETags (the version tags that S3 gives each object), versions, the documents the importer held back and the reason for each, failure records, the point where a paused listing resumes, and the owner mark, which holds the Lambda invocation that works on the project or space and the time until which no other invocation can take it over.
 
-The file is `ingestion-state/<source>/<URL-encoded project or space>.json`. `ImportBatch` calls write it.
+Each project or space has one state file in the Corpus bucket, and only the importer calls for that project or space write it. The key of the file is `ingestion-state/<source>/<URL-encoded project or space>.json`.
 
 ### 19. Source lock writers
 
-A run leaves the source lock in place after a timeout, an abort or an uncertain indexing result, for the next schedule. These steps write the lock. ImportSource is the state machine that imports a source, and IndexSource is the state machine that starts and follows the indexing job for an import. The acceptance Lambda is the Lambda of IndexSource that both state machines call to take the lock. It writes the lock when it accepts an import and when it hands the import to IndexSource. ImportSource writes it when it marks the import as draining (`MarkDraining`) and when it releases it (`Release`). IndexSource writes it when it records the index job (`RecordIndexJob`). FinaliseResult, the IndexSource step that handles the final outcome of the indexing job, writes it when it commits the result and deletes the lock.
+The source lock is an item in the DynamoDB system state table that lets only one sync of a source run at a time, and the steps below write it. ImportSource is the state machine that imports a source, and IndexSource is the state machine that starts and follows the indexing job for an import. The acceptance Lambda is the Lambda of IndexSource that both state machines call to take the lock. It writes the lock when it accepts an import and when it hands the import to IndexSource. ImportSource writes it when it marks the import as draining (`MarkDraining`) and when it releases it (`Release`). IndexSource writes it when it records the index job (`RecordIndexJob`). FinaliseResult, the IndexSource step that handles the final outcome of the indexing job, writes it when it commits the result and deletes the lock. After a timeout, an abort or an uncertain indexing result, a run leaves the source lock in place for the next schedule.
 
 ### 20. Dead-letter queues
 

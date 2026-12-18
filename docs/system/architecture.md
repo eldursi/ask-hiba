@@ -34,7 +34,7 @@ Stages 1 to 4 are described in [Importing and indexing](importing-and-indexing.m
 
 ## AWS services used and why
 
-In order to show where each resource is built and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare. We read the resources from the CDK code, not from a deployed account.
+In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare. We read the resources from the CDK code, not from a deployed account.
 
 The regional stacks deploy to Ireland (eu-west-1). Model calls can leave that Region for other EU Regions through EU inference profiles, and the optional reranker runs in Frankfurt (eu-central-1). CloudFront and AWS Budgets are global services that the stacks use. To see what each stack owns, read the [system map](system-map.md#the-cloudformation-stacks).
 
@@ -48,7 +48,7 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the vecto
 |---|---|---|
 | `VectorBucket` | `AWS::S3Vectors::VectorBucket` | The S3 Vectors bucket that holds the index. Deletes only when empty |
 | `VectorIndex` | `AWS::S3Vectors::Index` | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`; full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
-| `TextSearchConfig` | Custom resource (CDK-provided Lambda, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role may call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
+| `TextSearchConfig` | Custom resource (CDK-provided Lambda, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role can call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
 | `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | Name `rag-s3v-kb`, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn` |
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
 | `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
@@ -111,7 +111,7 @@ We keep the documents, the state files and the docs site in S3.
 
 ### Amazon S3 Vectors
 
-S3 Vectors is the vector database of the system, and the Knowledge Base section lists its resources. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
+S3 Vectors is the vector database of the system, and its resources are in the Knowledge Base section. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
 
 
 ### Amazon DynamoDB
@@ -252,7 +252,7 @@ The shared secret exists in the retrieval stack only in mode `secret-header`, an
 
 We set 2 budgets, one monthly and one daily, to watch the cost, and Cost Anomaly Detection watches for sudden spend. The monthly budget is the last cost limit: at 100 % of actual spend, it sends a notification to the budget topic, the SNS topic that starts the Budget watcher Lambda, which sets the Spend stop. The [cost page](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what happens next. The daily budget only alerts, and it never sets the Spend stop.
 
-Both budgets are scoped to this project, not to the account. They carry a cost filter on the project tag, and the CDK app adds the `project=rag-system` tag to every resource in every stack. The filter is fixed in code, and no context key turns it off. To see why the filter matters in an account that we share with another project, read [Sharing the AWS account](#sharing-the-aws-account). Two architecture tests check the filter: one on both budgets, and one on the 2 stacks.
+Both budgets are scoped to this project, not to the account. They carry a cost filter on the project tag, and the CDK app adds the `project=rag-system` tag to every resource in every stack. The filter is fixed in code, and no context key turns it off. To see why the filter matters in an account that we share with another project, read [Sharing the AWS account](#sharing-the-aws-account). We check the filter with 2 architecture tests, one on both budgets and one on the 2 stacks.
 
 The filter needs the `project` cost-allocation tag to be active in the Billing console (Billing, Cost allocation tags, User-defined). Until then the filter matches no spend, the budget never reaches 100 %, and the Budget watcher never sets the Spend stop. Activation applies only to usage recorded after it. To see who activates the tag and how long each step takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag). Check with a tag-scoped Cost Explorer query before you rely on the Budget watcher.
 
@@ -538,7 +538,7 @@ flowchart TD
 
 - If we move to a Managed Knowledge Base, we declare it with the native type, not a custom resource.
 - An application inference profile has a random ID, so the check that model ARNs start with `eu.` cannot see where it routes. In order to stop a call leaving the EU, the deploy tools read the profile's destinations and refuse any Region outside the allowed EU list.
-- In order to keep the query Lambda's settings in one place, they are all declared in 1 query settings file. `cdk synth` fails when the code uses a setting that the file does not list, and the Lambda fails when it starts if a required setting is missing.
+- In order to keep the query Lambda's settings in one place, we declare them all in 1 query settings file. `cdk synth` fails when the code uses a setting that the file does not list, and the Lambda fails when it starts if a required setting is missing.
 - Hybrid search runs only on an `ENHANCED` vector index. The production deploy review reads the index mode with
   the S3 Vectors SDK and refuses any other mode. On a first deploy there is no index yet, so it only warns.
 
@@ -573,7 +573,7 @@ Python stays only because Zensical, which builds this site, is a Python package,
 
 #### The rule for a new dependency
 
-We add a library or framework only when it removes more code than it adds. We do not ban any framework by name, and a new dependency needs the Owner's approval, as [the library rule ADR](../adr/0014-a-library-must-remove-more-code-than-it-adds.md) states.
+We add a library or framework only when it removes more code than it adds. We do not ban any framework by name, and a new dependency needs the Owner's approval, as [the library rule ADR](../adr/0014-a-library-must-remove-more-code-than-it-adds.md) records.
 
 ### Install roots and toolchain
 
