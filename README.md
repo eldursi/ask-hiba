@@ -4,7 +4,7 @@ HIBA answers employees' questions in Backstage, the company's documentation webs
 
 ## Start here
 
-Start at the [docs home](docs/index.md). It lists the 4 pages every new reader reads first, the reading path for each role and a table of all documentation. To read the docs as a site, with the repo explorer, install the docs tools first, as [Documentation](#documentation) below shows. To run the code, follow [Developer setup](#developer-setup).
+Start at the [docs home](docs/index.md). It lists the 2 pages every new reader reads first, the reading path for each role and every page by menu section. To read the docs as a site, with the repo explorer, install the docs tools first, as [Documentation](#documentation) below shows. To run the code, follow [Developer setup](#developer-setup).
 
 The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 

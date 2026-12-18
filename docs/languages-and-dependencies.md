@@ -128,7 +128,7 @@ We store 2 third-party assets in the repository, because the docs must render of
 | Asset | Version | Detail |
 |---|---|---|
 | `docs/javascripts/mermaid.min.js` (3,565,102 bytes) | Mermaid 11.16.0, the version string in the bundle | It loads before the theme's own loader, which stops the theme from fetching Mermaid from unpkg at view time |
-| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter, Newsreader and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by a script, run by hand to refresh |
+| `docs/stylesheets/fonts/*.woff2` and `fonts.css` | Inter and IBM Plex Mono, latin and latin-ext subsets | Downloaded from Google Fonts by a script, run by hand to refresh |
 
 ## Risks
 

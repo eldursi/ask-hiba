@@ -9,7 +9,7 @@ theme:
   logo: assets/logo.svg
   favicon: assets/logo.svg
   # Don't let Material pull Roboto from Google Fonts - the docs must render offline /
-  # behind a firewall, and our own fonts (Inter/Newsreader/IBM Plex Mono) are vendored
+  # behind a firewall, and our own fonts (Inter/IBM Plex Mono) are vendored
   # locally in stylesheets/fonts.css. `font: false` disables Material's webfont fetch.
   font: false
   features:
@@ -44,6 +44,7 @@ extra_css:
 
 markdown_extensions:
   - admonition
+  - md_in_html
   - pymdownx.details
   - tables
   - toc:

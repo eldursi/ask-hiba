@@ -14,6 +14,8 @@ Every reader starts with 2 pages, and neither needs AWS access. The [System map]
 
 After Start here, find your role in the table and read its pages in the order given.
 
+<div class="hiba-role-cards" markdown>
+
 | You are | Your reading path |
 |---|---|
 | Employee, who asks questions | You ask in the Backstage chat, which needs no documentation. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap, and [Chat messages](system/chat-messages.md) lists every message the chat shows. |
@@ -22,6 +24,8 @@ After Start here, find your role in the table and read its pages in the order gi
 | Owner, when an alarm fires | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
 | Developer, who changes the code | 1. [Developer getting started](developer-getting-started.md)<br>2. [Code tour](system/code-tour.md)<br>3. [When you change something](when-you-change-something.md) |
 | Deployer, who configures and deploys | 1. [Deployer guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Hand over](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result |
+
+</div>
 
 ## All pages
 

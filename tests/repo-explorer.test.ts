@@ -3,10 +3,12 @@
 // page and the player copies are the output of scripts/repo-explorer/build.mjs.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a plain .mjs script with no type declarations
 import { PAGE, PLAYER_FILES, anchorLines, buildExplorer, buildPlayerFile } from '../scripts/repo-explorer/build.mjs';
+import { walkFiles } from './support/repo.js';
 
 const ROOT = join(import.meta.dirname, '..');
 type Citation = { path: string; anchor: string };
@@ -66,5 +68,66 @@ describe('repo explorer', () => {
       return found?.length === 1 ? [] : [`${c.owner} ${c.path} ${JSON.stringify(c.anchor)}: ${found ? `${found.length} lines` : 'file missing'}`];
     });
     expect(wrong).toEqual([]);
+  });
+
+  it('every hiba-player embed in docs names a valid player and step ids, and players.js cites only existing repo paths', () => {
+    type StepDef = { id?: string; code?: string };
+    type PlayerDef = { scenarios: { steps: StepDef[] }[] };
+    const win: { HibaPlayers?: { players: Record<string, PlayerDef> } } = {};
+    runInNewContext(readFileSync(join(ROOT, 'scripts/repo-explorer/players.js'), 'utf8'), {
+      window: win,
+      document: { readyState: 'complete', querySelectorAll: () => [] },
+    });
+    const players = win.HibaPlayers!.players;
+    const stepsByPlayer = Object.fromEntries(
+      Object.entries(players).map(([name, def]) => [
+        name,
+        new Set(def.scenarios.flatMap((s) => s.steps.map((st) => st.id).filter((id): id is string => Boolean(id)))),
+      ]),
+    );
+
+    const docFiles = walkFiles(join(ROOT, 'docs'), (name) => name.endsWith('.md'));
+    const embeds: string[] = [];
+    const badEmbeds: string[] = [];
+    for (const file of docFiles) {
+      const rel = relative(ROOT, file).split('\\').join('/');
+      const text = readFileSync(file, 'utf8');
+      for (const m of text.matchAll(/<div\s+[^>]*class="[^"]*\bhiba-player\b[^"]*"[^>]*>/g)) {
+        const tag = m[0];
+        const player = /\bdata-player="([^"]+)"/.exec(tag)?.[1];
+        if (!player) continue;
+        embeds.push(`${rel}:${player}`);
+        const validSteps = stepsByPlayer[player];
+        if (!validSteps) {
+          badEmbeds.push(`${rel}: unknown data-player="${player}"`);
+          continue;
+        }
+        const rawSteps = /\bdata-steps="([^"]+)"/.exec(tag)?.[1];
+        if (rawSteps) {
+          for (const stepId of rawSteps.split(',').map((s) => s.trim()).filter(Boolean)) {
+            if (!validSteps.has(stepId)) badEmbeds.push(`${rel}: unknown step "${stepId}" for player "${player}"`);
+          }
+        }
+      }
+    }
+    expect(embeds.length).toBeGreaterThan(10);
+    expect(badEmbeds).toEqual([]);
+
+    const topFolders = /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;
+    const missingPaths: string[] = [];
+    const citedCount = { n: 0 };
+    for (const [player, def] of Object.entries(players)) {
+      for (const step of def.scenarios.flatMap((s) => s.steps)) {
+        if (!step.code) continue;
+        for (const [, raw] of step.code.matchAll(/`([^`\n]+)`/g)) {
+          const p = raw!.trim();
+          if (!topFolders.test(p)) continue;
+          citedCount.n++;
+          if (!existsSync(join(ROOT, p))) missingPaths.push(`${player}/${step.id ?? '?'}: ${p}`);
+        }
+      }
+    }
+    expect(citedCount.n).toBeGreaterThan(20);
+    expect(missingPaths).toEqual([]);
   });
 });

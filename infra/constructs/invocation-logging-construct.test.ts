@@ -58,5 +58,17 @@ describe('Bedrock model invocation logging', () => {
       expect(custom).toContain('DeleteModelInvocationLoggingConfiguration');
       expect(custom).toContain(LOG_GROUP);
     });
+
+    it('attaches an explicit 30-day operational log group to the Config custom resource and leaves no Lambda unbounded', () => {
+      const logGroups = t.findResources('AWS::Logs::LogGroup');
+      const configLogs = Object.entries(logGroups).filter(([id]) => id.includes('InvocationLoggingConfigLogs'));
+      expect(configLogs).toHaveLength(1);
+      expect(configLogs[0]![1].Properties).toMatchObject({ RetentionInDays: 30 });
+
+      for (const [id, fn] of Object.entries(t.findResources('AWS::Lambda::Function'))) {
+        const logging = (fn.Properties as { LoggingConfig?: { LogGroup?: unknown } }).LoggingConfig;
+        expect(Boolean(logging?.LogGroup), `Lambda ${id} has no explicit LogGroup`).toBe(true);
+      }
+    });
   });
 });

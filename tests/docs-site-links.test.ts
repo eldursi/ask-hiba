@@ -80,3 +80,70 @@ describe('the docs site links every page', () => {
     expect(pages.filter((page) => page !== HOME && !inbound.has(page))).toEqual([]);
   });
 });
+
+/** GitHub/Markdown heading slug, matching standard Markdown anchor generation. */
+const slugify = (heading: string): string =>
+  heading
+    .toLowerCase()
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
+
+const headingSlugs = (filePath: string): Set<string> => {
+  const counts = new Map<string, number>();
+  const out = new Set<string>();
+  for (const line of readFileSync(filePath, 'utf8').split('\n')) {
+    const m = /^#{1,6}\s+(.+?)\s*$/.exec(line);
+    if (!m) continue;
+    const base = slugify(m[1]!);
+    const seen = counts.get(base) ?? 0;
+    counts.set(base, seen + 1);
+    out.add(seen === 0 ? base : `${base}-${seen}`);
+  }
+  return out;
+};
+
+describe('non-docs Markdown files have no broken relative links', () => {
+  // Zensical checks links inside docs/; this covers root and per-area Markdown files outside docs/.
+  const nonDocsMarkdown = walkFiles(REPO, (name) => name.endsWith('.md'))
+    .map((full) => relative(REPO, full).split('\\').join('/'))
+    .filter(
+      (rel) =>
+        !rel.startsWith('docs/') &&
+        !rel.startsWith('sample-corpus/') &&
+        !rel.startsWith('sample-confluence/') &&
+        !rel.startsWith('presentation/'),
+    );
+
+  it('finds root and per-area Markdown files to check', () => {
+    expect(nonDocsMarkdown).toContain('README.md');
+    expect(nonDocsMarkdown).toContain('AGENTS.md');
+    expect(nonDocsMarkdown).toContain('DEPLOYER.md');
+  });
+
+  it('every relative link and Markdown heading anchor resolves to an existing file', () => {
+    const broken: string[] = [];
+    for (const rel of nonDocsMarkdown) {
+      const full = join(REPO, rel);
+      const text = readFileSync(full, 'utf8');
+      for (const target of linkTargets(text)) {
+        if (/^[a-z]+:/i.test(target) || target.startsWith('#') || target.startsWith('/')) continue;
+        const [rawPath, anchor] = target.split('#');
+        const resolved = normalize(join(dirname(full), rawPath!));
+        if (!existsSync(resolved)) {
+          broken.push(`${rel} -> ${target} (file missing)`);
+          continue;
+        }
+        if (anchor && resolved.endsWith('.md')) {
+          const slugs = headingSlugs(resolved);
+          if (!slugs.has(anchor.toLowerCase())) {
+            broken.push(`${rel} -> ${target} (heading #${anchor} not found)`);
+          }
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+});

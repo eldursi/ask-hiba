@@ -200,6 +200,13 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
   },
 ];
 
+// Exported key metadata for drift tests comparing production settings with docs/deploy/configuration-reference.md.
+export const PRODUCTION_CONTEXT_KEYS = CONTEXT_KEYS.map(({ key, required, cli }) => ({
+  key,
+  required: Boolean(required),
+  cli,
+})) as ReadonlyArray<{ readonly key: keyof Context; readonly required: boolean; readonly cli?: string }>;
+
 function assertExactKeys(value: Record<string, unknown>, keys: readonly string[], name: string, optional: readonly string[] = []): void {
   const unknown = Object.keys(value).filter((key) => !keys.includes(key) && !optional.includes(key));
   const missing = keys.filter((key) => !(key in value));

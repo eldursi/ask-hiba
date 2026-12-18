@@ -109,7 +109,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 | `EvaluationSchedule/Runner` | Node.js 24, 15 min | Opt-in (context `evalSchedule`): runs the Evaluation set through `/query` and reads the audit records |
 | `SourceMock/Fn` | Node.js 24, 25 s | Dev only (context `sourceMock=true`): fake GitLab and Confluence APIs behind 1 HTTP API, for a sync test |
 | `SeedCorpus` and `Site/Deploy` handlers | CDK-provided | Asset uploads |
-| Custom resource provider | CDK-provided | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
+| Custom resource provider | CDK-provided (log group `ConfigLogs`) | Opt-in (context `invocationLogging=on`): calls `PutModelInvocationLoggingConfiguration` |
 | Custom resource provider (`TextSearchConfig`) | CDK-provided | Always: turns on full-text search on the index |
 | Custom resource provider (`GroundingGuardrail`) | CDK-provided | Always: writes the grounding guardrail with its Standard tier |
 

@@ -287,7 +287,7 @@ function mountAll(){
     mount(el,el.dataset.player,steps.length?{steps}:{});
   });
 }
-window.HibaPlayers={mount,COLORS,esc,md,question:{scenarios:Q_SCEN}};
+window.HibaPlayers={mount,COLORS,esc,md,players:PLAYERS,question:{scenarios:Q_SCEN}};
 /* With the site's instant navigation, document$ emits after each page change; it also emits on the first load. */
 if(window.document$)window.document$.subscribe(mountAll);
 else if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mountAll);

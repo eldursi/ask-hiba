@@ -19,6 +19,7 @@ import { DataIdentifier, DataProtectionPolicy, LogGroup, RetentionDays } from 'a
 import { PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { Construct } from 'constructs';
+import { opsLogGroup } from './log-retention.js';
 
 export const INVOCATION_LOG_GROUP_NAME = '/rag/bedrock-invocations';
 
@@ -109,6 +110,7 @@ export class InvocationLoggingConstruct extends Construct {
         new PolicyStatement({ actions: ['iam:PassRole'], resources: [role.roleArn] }),
       ]),
       installLatestAwsSdk: false,
+      logGroup: opsLogGroup(this, 'ConfigLogs'),
     });
     // Bedrock checks the role and the log group when the setting is written.
     config.node.addDependency(role, logGroup);

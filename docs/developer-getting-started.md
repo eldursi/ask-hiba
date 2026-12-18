@@ -53,13 +53,3 @@ In order to test a change on AWS, we deploy it to a dev account from the laptop 
 
 - The first time, set up the dev account by following [Set up a new dev account](new-dev-account.md), which takes a fresh clone to a deployed system that answers questions about the sample pages.
 - After that, follow [Update the dev account](deploy-dev-from-a-laptop.md) for each deploy. The script previews the change unless you give it `--deploy`.
-
-## Where to read next
-
-In order to find your way in the code and the documentation, we suggest reading these pages in this order.
-
-1. [System map](system/system-map.md), for what HIBA is and how its parts connect.
-2. [Code tour](system/code-tour.md), for one question followed through the code, from the browser to the audit record.
-3. [Code](system/code.md), for how the code is organised and where each part lives.
-4. [When you change something](when-you-change-something.md), for which documentation pages to update with a change and the check that catches each.
-5. The `AGENTS.md` file in the folder you change (`src/`, `infra/`, `ingestion/`, `frontend/`, `tests/` or `eval/`), for the rules of that area.

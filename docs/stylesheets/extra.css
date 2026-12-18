@@ -255,9 +255,14 @@ body,
   color: var(--docs-code-ink);
   font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.88em;
-  overflow-wrap: normal;
-  white-space: nowrap;
+  overflow-wrap: break-word;
+  white-space: normal;
   word-break: normal;
+}
+
+/* Long alarm ids and file paths inside table cells must allow columns to shrink at narrow widths. */
+.md-typeset table:not([class]) :is(td, th) code {
+  overflow-wrap: anywhere;
 }
 
 .md-typeset pre,
@@ -272,6 +277,7 @@ body,
 .md-typeset pre > code {
   border: 0;
   border-radius: 0;
+  overflow-wrap: normal;
   white-space: pre;
 }
 
@@ -383,35 +389,28 @@ body,
   color: var(--docs-muted);
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap {
-  display: block;
+.md-typeset .hiba-role-cards {
   max-width: none;
   margin: 1.5rem 0 2.25rem;
-  overflow: visible;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap .md-typeset__table {
-  display: block;
-  padding: 0;
-}
-
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap table {
+.md-typeset .hiba-role-cards table {
   display: block;
   border: 0;
   background: transparent;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap thead {
+.md-typeset .hiba-role-cards thead {
   display: none;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap tbody {
+.md-typeset .hiba-role-cards tbody {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap tr {
+.md-typeset .hiba-role-cards tr {
   display: block;
   border: 1px solid var(--docs-line);
   border-radius: 0.6rem;
@@ -419,7 +418,7 @@ body,
   background: var(--docs-paper);
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap td {
+.md-typeset .hiba-role-cards td {
   display: block;
   border: 0;
   padding: 0;
@@ -428,20 +427,20 @@ body,
   line-height: 1.5;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap td:first-child {
+.md-typeset .hiba-role-cards td:first-child {
   margin-bottom: 0.5rem;
   color: var(--docs-ink);
   font-size: 1rem;
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap tr:hover,
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap tr:focus-within {
+.md-typeset .hiba-role-cards tr:hover,
+.md-typeset .hiba-role-cards tr:focus-within {
   border-color: var(--docs-accent);
   background: var(--docs-accent-soft);
 }
 
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap a:hover,
-.md-typeset h2#who-are-you + p + .md-typeset__scrollwrap a:focus-visible {
+.md-typeset .hiba-role-cards a:hover,
+.md-typeset .hiba-role-cards a:focus-visible {
   color: var(--docs-accent);
 }
 
@@ -521,7 +520,7 @@ body,
     padding-left: 1rem;
   }
 
-  .md-typeset h2#who-are-you + p + .md-typeset__scrollwrap tbody {
+  .md-typeset .hiba-role-cards tbody {
     grid-template-columns: 1fr;
   }
 }

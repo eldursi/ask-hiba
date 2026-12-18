@@ -51,9 +51,9 @@ Rules: see the root AGENTS.md.
   `architecture/observability` and `architecture/sync-alarms` check their properties; `alarm-log-terms` checks that each importer log term has a metric filter and an alarm, or is named log-only.
 - Deploy tooling: `../infra/deployment-config.test.ts`, `deploy-production`, `deploy-script-cli`, `deploy-checks-cli`,
   `../infra/production-deploy-guard.test.ts`, `block-non-dev-deploy-hook`, `quick-check-script`, `live-eval-script`.
-- Docs tied to code: `doc-drift` (sync hours, CI jobs), `deploy-guide` (the dev update and new-account pages), `doc-unsafe-commands`, `bruno-collection`,
-  `repo-explorer` (the explorer map names every file of the working tree, staged or not; the page equals its build),
-  `doc-cited-paths` (5 pages cite only paths that exist), `docs-site-links` (every docs page is in the menu, on the docs home and linked from another page).
+- Docs tied to code: `doc-drift` (sync hours, CI jobs, configuration-reference keys and defaults), `deploy-guide` (the dev update and new-account pages), `doc-unsafe-commands`, `bruno-collection`,
+  `repo-explorer` (the explorer map names every file of the working tree, staged or not; the page equals its build; every `hiba-player` embed and `players.js` code path is valid),
+  `doc-cited-paths` (every live docs, README and AGENTS.md page cites only paths that exist), `docs-site-links` (every docs page is in the menu, on the docs home and linked from another page; non-docs Markdown relative links and heading anchors resolve), `docs-site-css` (home role-card CSS, inline code wrapping and vendored web fonts).
   Which pages a change touches: `../docs/when-you-change-something.md`.
 - Repo hygiene: `no-python-ingestion`, `no-committed-credentials`,
   `one-home-constants`, `lambda-handler-targets`, `toolchain-pnpm`, `toolchain-version`, `toolchain-check-script`.
