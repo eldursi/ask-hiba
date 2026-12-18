@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Home of Intelligent Business Answers (HIBA)
 
 HIBA answers employees' questions from the GitLab Markdown and Confluence pages that we import, and it runs on AWS in `eu-west-1`.

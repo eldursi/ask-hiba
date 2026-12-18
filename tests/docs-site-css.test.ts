@@ -15,7 +15,10 @@ describe('home page role cards CSS matches docs/index.md', () => {
     const css = extraCss();
 
     expect(mkdocs).toMatch(/^\s*-\s+md_in_html\s*$/m);
+    expect(index).toMatch(/^hide:\s*\n\s*-\s+navigation\b/m);
     expect(index).toContain('<div class="hiba-role-cards" markdown>');
+    expect(css).toContain('.md-tabs__list');
+    expect(css).toContain('justify-content: center');
     expect(css).toContain('.md-typeset .hiba-role-cards .md-typeset__scrollwrap');
     expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) td');
     expect(css).toContain('.md-typeset .hiba-role-cards table:not([class]) tbody tr:hover');
