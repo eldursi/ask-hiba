@@ -25,7 +25,7 @@ Our code calls the answer generation through an interface, a TypeScript type tha
 | Interface | `src/modules/interfaces/answer-generation.ts` ([ADR-0012](adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md)) |
 | Wiring file | `src/compose.ts` (AGENTS.md rule 3) |
 | Test of the implementations | `answer-generation-fake-contract.test.ts` |
-| 1 production implementation, no agentic loop | [D-203](decision-log.md#d-203), AGENTS.md rule 5 |
+| 1 production implementation, no agentic loop | AGENTS.md rule 5 |
 
 ## Concepts on the chain
 
@@ -64,9 +64,9 @@ In order to find the code behind a glossary term, look up the term in the table 
 |---|---|
 | Developer, Deployer | AGENTS.md "Two roles"; the Deployer starts at the [deployer guide](deployer-guide.md) |
 | Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
-| Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`, [D-266](decision-log.md#d-266)) |
+| Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`) |
 | Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
-| Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48, [D-75](decision-log.md#d-75)); partial [D-74](decision-log.md#d-74) |
+| Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48) |
 | Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
 | Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
@@ -83,16 +83,16 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Knowledge Base | `S3VectorsKbConstruct` (`infra/constructs/s3-vectors-kb-construct.ts`), native CloudFormation (AGENTS.md rule 12), semantic chunking ([ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md)) |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
 | SystemStateTable | CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`; keys `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
-| Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` ([D-273](decision-log.md#d-273)) |
-| Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts` ([D-122](decision-log.md#d-122)); audit field `sessionHash`; expiry [D-268](decision-log.md#d-268) |
-| Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` ([D-118](decision-log.md#d-118), [D-125](decision-log.md#d-125)) |
+| Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
+| Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts`; audit field `sessionHash` |
+| Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
 | Audit record | Log group `/rag/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
 | Trace id | `traceId` in the `/query` response and in `POST /feedback` |
-| Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` ([D-270](decision-log.md#d-270)) |
+| Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
 | Backstage backend | `frontend/packages/backstage-plugin-rag-backend` ([Chat widget](system/chat-widget.md)) |
 | Chat UI | The answer view-model, `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` |
 | Spend stop | The item `pk=spend-stop` in SystemStateTable; error kind `cost/spend-stop` |
 | Budget watcher | `infra/lambdas/budget-watcher/` |
 | Daily question cap | The item `pk=count#<date>`, in `src/implementations/dynamo/dynamo-cost-guard.ts` ([ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md)) |
 | Non-answer check | `BedrockNonAnswerCheck`; env `NON_ANSWER_CHECK=off` turns it off; model from context `nonAnswerCheckModelArn`, else `modelArn` ([ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md)) |
-| Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/` ([D-226](decision-log.md#d-226)); scorer `eval/score-cli.ts`; [CI pipeline](ci-pipeline.md) |
+| Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`; scorer `eval/score-cli.ts`; [CI pipeline](ci-pipeline.md) |

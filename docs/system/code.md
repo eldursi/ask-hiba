@@ -35,7 +35,7 @@ A second generation path is one new class and a switch in the wiring file, and `
 | The 2 checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/`; `FakeAnswerGeneration` |
 | Wiring and retriever | `src/compose.ts`; generation in `src/implementations/bedrock/`; `Retriever`, `hybridRetriever` |
-| Swappable rule | [ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md), [D-203](../decision-log.md#d-203) |
+| Swappable rule | [ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md) |
 
 ### The wiring file
 
@@ -48,7 +48,7 @@ The feedback email has no code in `src/`. Instead, an EventBridge Pipe reads the
 | Wiring file | `src/compose.ts`: `createProductionApp(env)` returns `{ answerPath, auditLog, feedback, trustedOrigins }`, plus `sharedSecret` in mode `secret-header`, and declares `ProductionApp` |
 | Settings reader | `readQuerySettings` (`contracts/query-settings.ts`) |
 | Fake wiring for tests | `createFakeAnswerPath` in `tests/support/fake-answer-path.ts` |
-| Feedback Pipe | `FeedbackNotify`, [D-270](../decision-log.md#d-270) |
+| Feedback Pipe | `FeedbackNotify` |
 
 ### How errors are returned
 
@@ -331,7 +331,7 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 
 | What | Exact name |
 |---|---|
-| Settings list | `contracts/query-settings.ts` ([D-104](../decision-log.md#d-104)); `readQuerySettings`, `toQueryLambdaEnv` |
+| Settings list | `contracts/query-settings.ts`; `readQuerySettings`, `toQueryLambdaEnv` |
 | Context parsers | `parseQueryContext` in `contracts/query-settings.ts`, called by `infra/retrieval-stack.ts`; the shared value parsers (`parseCsv`, `parseBoolean`, `parseOnOff`, `parseOptionalPositiveInteger`, `parseEmbeddingModelArn`) in `infra/config.ts` |
 | Env test | `tests/architecture/env-contract.architecture.test.ts` |
 | Deploy values | [Configuration reference](../deploy/configuration-reference.md) |

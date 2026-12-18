@@ -48,7 +48,5 @@ This decision does not set the model or the answer flow. The answer path has no 
 | `tsx` runs `infra/app.ts` | `cdk.json` key `app` (`pnpm exec tsx infra/app.ts`) |
 | Ask the owner first before adding a library | AGENTS.md rule 11 |
 | `src/core` and `src/modules` stay light on dependencies | AGENTS.md rule 3 |
-| No framework is banned by name | [D-151](../decision-log.md#d-151) |
-| Strands is pre-approved if an agentic loop is added | [D-142](../decision-log.md#d-142) |
 | Ingestion workflow on Step Functions | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
 | Ingestion runs on Node.js | [ADR-0025](0025-ingestion-runs-on-nodejs.md) |

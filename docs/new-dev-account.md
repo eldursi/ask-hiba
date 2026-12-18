@@ -320,9 +320,8 @@ In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in
 | Unauthenticated API and no IP allowlist | ADR-0020 |
 | Secret header protection | ADR-0020 |
 | Cost-allocation tag and budget | ADR-0007 |
-| Conversation window | D-273 |
-| Guardrail tier | D-291 |
-| Index age unknown with no source | D-206 |
+| Conversation window | `conversationWindowTurns` in `contracts/query-settings.ts` |
+| Guardrail tier | context `guardrailTier` |
 | Sync step functions absent with no source | `infra/ingestion-stack.ts` |
 | Stacks and what each holds | [AWS services used](system/architecture.md#aws-services-used-and-why) |
 | The guide test | `tests/deploy-guide.test.ts` |

@@ -21,7 +21,7 @@ This is a confidentiality risk and also a cost risk. The corpus is public to any
 
 We put no resource policy (an AWS access rule attached to the API), no authorizer (a check of the caller's credentials by API Gateway), no WAF (AWS's web application firewall) and no IP allowlist (a list of permitted source addresses) on the API, and its protection setting has exactly 2 modes.
 
-- In the default mode, no protection, the API is public. It has no secret and no protection environment variables, and the Lambda checks no secret. This is an accepted risk (see D-198).
+- In the default mode, no protection, the API is public. It has no secret and no protection environment variables, and the Lambda checks no secret. This is an accepted risk.
 - In the shared secret header mode, the query Lambda accepts a request only when a header carries the shared secret. We chose the shared secret header because it is the smallest fix that stops anonymous use of the daily question limit. It also keeps callers who know only the URL away from the corpus.
 
 A third mode, for example IAM, a private API or Entra ID, needs its own ADR. To see how each mode works in the code, read the [API protection modes](../system/answering.md#api-protection-modes).
@@ -93,7 +93,6 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 | Backstage plugin limits | `@internal/plugin-rag-backend`; 429 with `Retry-After: 5` |
 | Block reason over the cap | `cost/over-cap` |
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts`; outcome `rejected` for a rejected request |
-| Default `none` and its accepted risk | [D-198](../decision-log.md#d-198) |
 | Org-wide daily question limit | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 | Secret | logical ID `ProxySecret`; the Deployer sets a new value with `put-secret-value` |
 | Header | `x-rag-shared-secret` |

@@ -247,6 +247,5 @@ In order to check the failures that a deploy or the cost setup can meet, run the
 | The approval prompt | `APPROVAL` in `scripts/deploy-dev.sh` |
 | The model checks and the anomaly check | `pre_deploy_checks` in `deploy-dev.sh`; `AnomalySubscription` in `infra/constructs/cost-control-construct.ts` |
 | The EU model check | `assertEuModelArn` in `infra/config.ts`; `tests/architecture/region.architecture.test.ts`, `infra/model-region-check.test.ts` |
-| No source | D-206 |
-| Settings that cannot change in place | `AGENTS.md`, "Cannot change in place"; D-22 |
+| Settings that cannot change in place | `AGENTS.md`, "Cannot change in place" |
 | Model invocation logging | `infra/constructs/invocation-logging-construct.ts` |

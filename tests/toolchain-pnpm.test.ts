@@ -70,10 +70,9 @@ describe('pnpm replaces npm', () => {
   });
 
   it('no current file tells anyone to run npm or npx', () => {
-    // History (ADRs, decision log, review logs, handoffs, plans) keeps the wording of its day.
+    // History (ADRs, review logs, handoffs, plans) keeps the wording of its day.
     const history = [
       'docs/adr',
-      'docs/decision-log.md',
       '.claude',
       'tests/toolchain-pnpm.test.ts',
     ];

@@ -41,4 +41,3 @@ We considered a custom resource for a Knowledge Base. We did not choose it becau
 | Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | The one custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | The engine | [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) |
-| Why the Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |

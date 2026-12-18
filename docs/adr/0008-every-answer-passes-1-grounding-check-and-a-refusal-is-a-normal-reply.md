@@ -61,19 +61,18 @@ This decision does not cover the index status read, which never stops an answer.
 
 | What | Where |
 | --- | --- |
-| The grounding check | `AnswerPolicy.finalise`; the only grounding check (D-49); [Answer policy](../system/answering.md#stage-8-answer-policy) |
+| The grounding check | `AnswerPolicy.finalise`; the only grounding check; [Answer policy](../system/answering.md#stage-8-answer-policy) |
 | Grounding call | `ApplyGuardrail` |
 | Grounding adapter and input limits | `src/implementations/bedrock/guardrails-grounding.ts` |
-| 50,000-character source limit, accepted risk | D-289 |
 | Refused reply | `refused: true` |
 | Refusal text | `REFUSAL_TEXT`; the texts the reader sees are on [Chat messages](../system/chat-messages.md) |
 | Guardrail block text | `GUARDRAIL_BLOCK_TEXT` |
-| Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, which holds the code default of 0.7; context `groundingThreshold`; dev `--context groundingThreshold`; production in `deployment/production.json` (D-292, D-293) |
+| Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, which holds the code default of 0.7; context `groundingThreshold`; dev `--context groundingThreshold`; production in `deployment/production.json` |
 | Guardrail profile and filters | `eu.guardrail.v1:0`; filter `GROUNDING`; `RELEVANCE` not used |
 | Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts`; guardrail name `rag-grounding-guardrail`; policy carries `tierConfig` |
 | CloudFormation resources | `AWS::Bedrock::Guardrail` (no tier property), `AWS::Bedrock::GuardrailVersion` |
 | Tier setting of the input-output guardrail | context `guardrailTier`, `classic` (default) or `standard` |
-| Non-answer check | `BedrockNonAnswerCheck`; reply text rules D-294 |
+| Non-answer check | `BedrockNonAnswerCheck` |
 | Backend failure on an empty model reply | `generation/backend-unavailable` |
 | Non-answer check switch | `NON_ANSWER_CHECK=off` |
 | Question block text | "I can't help with this request." |
@@ -82,10 +81,7 @@ This decision does not cover the index status read, which never stops an answer.
 | Content filters on the question | `SEXUAL`, `HATE` at HIGH; `VIOLENCE`, `INSULTS`, `MISCONDUCT` at MEDIUM |
 | Masked personal data types | `ADDRESS`, `PASSWORD`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `CREDIT_DEBIT_CARD_NUMBER`, `UK_NATIONAL_INSURANCE_NUMBER` |
 | Trace event of a blocked question | `guardrail-intervened/input` |
-| Version fingerprint test | `tests/architecture/guardrail-version.architecture.test.ts`; imports `IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` from `contracts/runtime-constants.ts` (D-195) |
-| Release rule, 1 release, the MVP | [D-213](../decision-log.md#d-213) |
-| Calibration needs the real-corpus Evaluation set and pass marks | D-213; the Deployer runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md), and the Owner picks the value (step 6 of that page) |
+| Version fingerprint test | `tests/architecture/guardrail-version.architecture.test.ts`; imports `IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` from `contracts/runtime-constants.ts` |
+| Calibration needs the real-corpus Evaluation set and pass marks | The Deployer runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md), and the Owner picks the value (step 6 of that page) |
 | Evaluation rules | `eval/AGENTS.md` |
 | Index status read never stops an answer | [ADR-0027](0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
-| Retrieval score rejection | D-24 |
-| Denied topics trial | [D-155](../decision-log.md#d-155) |

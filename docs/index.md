@@ -99,7 +99,6 @@ In order to find a page by the question it answers, read the What it answers col
 | [Why this design](system/why-this-design.md) | Why we built HIBA on a Bedrock Knowledge Base on S3 Vectors, and not on another option |
 | [Cost](system/cost.md) | How we limit spend, and what a question and a month cost |
 | [Current decisions](current-decisions.md) | Which choices are current, each in one row |
-| [Decision log](decision-log.md) | Why each choice was made |
 | [ADRs](adr/index.md) | The architecture decision records, grouped by theme, with the rule each one sets |
 
 ### Outside the docs site

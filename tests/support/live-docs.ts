@@ -5,7 +5,6 @@ import { REPO, walkFiles } from './repo.js';
 
 /** Dated records; excluded by path so their text stays as written. */
 const HISTORICAL = [
-  'docs/decision-log.md',
   'docs/adr/',
 ];
 

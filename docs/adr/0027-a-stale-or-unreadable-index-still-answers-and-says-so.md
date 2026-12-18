@@ -43,4 +43,3 @@ We considered refusing every answer while the index is stale or unreadable. We d
 | Status read that never blocks | `FreshnessCheck.readIndex`, `src/implementations/dynamo/dynamo-freshness-check.ts` |
 | Raw failure in the Audit record | `indexReadError` |
 | Tests | `tests/architecture/query-response-contract.architecture.test.ts`, `tests/architecture/sync-cadence.architecture.test.ts` |
-| Decision entries | [D-75](../decision-log.md#d-75), [D-313](../decision-log.md#d-313) |

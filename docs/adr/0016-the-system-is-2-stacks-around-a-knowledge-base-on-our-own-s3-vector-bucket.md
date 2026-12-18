@@ -112,7 +112,7 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 | Knowledge Base APIs without hybrid search on S3 Vectors | `Retrieve`, `RetrieveAndGenerate` |
 | Answer call | Bedrock `Converse` |
 | Answer policy | `AnswerPolicy`, [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| Conversation table | `ConversationTable` ([D-180](../decision-log.md#d-180)) |
+| Conversation table | `ConversationTable` |
 | Reranker model setting | context `rerankerModelArn` |
 | Rerank candidates, default 100 | `rerankCandidates` |
 | Passages kept by Rerank, default 20 | `passagesToModel` |
@@ -127,8 +127,4 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 | Parallel job error | `StartIngestionJob` returns `ConflictException` |
 | API without resource policy | [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 | Budget watcher | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| Thumbs-down email Pipe | [D-270](../decision-log.md#d-270) |
-| Knowledge Base id is not passed | D-254 |
-| Why Managed Knowledge Base is closed | [D-149](../decision-log.md#d-149) |
-| Why no agentic retrieval, and when it reopens | [D-142](../decision-log.md#d-142) |
 | AWS pages | [Create a managed knowledge base](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html), [Vector database options](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-an-aws-vector-database-for-rag-use-cases/vector-db-options.html) |

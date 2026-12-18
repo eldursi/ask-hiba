@@ -4558,7 +4558,7 @@
     "path": "tests/support/live-docs.ts",
     "type": "file",
     "summary": "Lists the Markdown files that describe the system now, for the doc checks.",
-    "details": "Dated records such as the decision log, ADRs, plans, research and the archive are excluded by path. Doc tests read this list.",
+    "details": "The ADRs are dated records and are excluded by path. Doc tests read this list.",
     "key": [
       "LIVE_DOCS",
       "readDoc"
@@ -5258,19 +5258,9 @@
   {
     "path": "docs/current-decisions.md",
     "type": "file",
-    "summary": "Current decisions: the current choice for each topic in 1 row, with links to the decision log entries.",
+    "summary": "Current decisions: the current choice for each topic in 1 row, with a link to the ADR when one records it.",
     "details": "",
     "key": []
-  },
-  {
-    "path": "docs/decision-log.md",
-    "type": "file",
-    "summary": "Log of settled choices below the ADR level and amendments to ADRs.",
-    "details": "Check it before you argue a choice again.",
-    "key": [
-      "ADRs",
-      "Entries"
-    ]
   },
   {
     "path": "docs/deploy-dev-from-a-laptop.md",
@@ -5638,7 +5628,7 @@
     "path": "docs/writing-style.md",
     "type": "file",
     "summary": "Writing rules for ADRs and docs pages: sentences, flow, page layout and how to rewrite a page.",
-    "details": "The decision log, archive, research notes and agent rule files keep their own form.",
+    "details": "The archive, research notes and agent rule files keep their own form.",
     "key": [
       "Sentences",
       "Pages",

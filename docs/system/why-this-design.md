@@ -77,12 +77,6 @@ AgentCore is the AWS family of services for running agents.
 
 A closed option stays closed unless we decide to reopen it. The Managed Knowledge Base reopens only if we drop the rule that the index is in our own S3 bucket. An agent loop is a separate question, and it reopens only with evidence from the Evaluation set and a new ADR.
 
-| Decision | Decision log entry |
-|---|---|
-| The Managed Knowledge Base and Q Business are closed | [D-149](../decision-log.md#d-149) |
-| The MCP rule | [D-152](../decision-log.md#d-152) |
-| No agent loop | [D-142](../decision-log.md#d-142) |
-
 ## Evidence on answer accuracy
 
 Anthropic measured 49 % fewer failed retrievals with contextual embeddings plus keyword search, and 67 % fewer with reranking added. Those numbers come from their datasets, not ours.

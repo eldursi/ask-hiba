@@ -54,7 +54,7 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 | Fixed-size strategy | `FIXED_SIZE` |
 | Data source names and suffix | `rag-s3v-kb-s3-gitlab-sem`, `rag-s3v-kb-s3-confluence-sem`; suffix `-sem` |
 | Test that pins the strategy, the 3 values and the names | `tests/architecture/stack-ownership.architecture.test.ts` ("IngestionStack has one single-prefix data source per indexed prefix") |
-| A replacement under the same fixed Knowledge Base name fails with a 409 | D-22 |
+| A replacement under the same fixed Knowledge Base name fails with a 409 | `AGENTS.md`, "Cannot change in place" |
 | Deletion behaviour | `dataDeletionPolicy: DELETE`; production `UpdateReplacePolicy: Retain`; manual cleanup with `DeleteDataSource` |
 | Vector index settings (unchanged by chunking) | `EMBEDDING_DIMENSIONS`, cosine, float32, 5 `nonFilterableMetadataKeys` |
 | Index check | `ListVectors` on the dev index |

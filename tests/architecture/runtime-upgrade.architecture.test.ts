@@ -1,5 +1,5 @@
 // Pins the Lambda runtime baseline: target-stack functions run Node.js 24 (the ingestion Lambdas too, ADR-0025).
-// Must not pass on a stack that still has an older runtime; bump it with a decision-log entry.
+// Must not pass on a stack that still has an older runtime; bump it in a commit that says why.
 import { describe, expect, it } from 'vitest';
 import { Match } from 'aws-cdk-lib/assertions';
 import { importerProperties, synthStacks } from '../support/synth.js';

@@ -15,7 +15,7 @@ allowBuilds:
 overrides:
   cross-spawn: ^7.1.2
 
-# Accepted advisory (owner decision, decision log D-305): GHSA-x8j4-g9rr-8j87, a ReDoS (a crafted address
+# Accepted advisory (owner decision): GHSA-x8j4-g9rr-8j87, a ReDoS (a crafted address
 # that makes route matching slow) in react-router 6. The fix exists only in react-router 7, and every
 # Backstage release still requires react-router 6; at run time the plugin uses the Backstage host's copy.
 # Remove this entry when the host moves to react-router 7. Every other high or critical finding fails CI.

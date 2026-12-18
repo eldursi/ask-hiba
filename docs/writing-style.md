@@ -1,6 +1,6 @@
 # Writing style
 
-In order to keep every page readable from start to end by a colleague who has not seen the system, we write the documents in `docs/` and the architecture decision records (ADRs) by these rules. The decision log follows them in its opener and in its Current decisions table, and its entries follow the [entry form](#decision-log-entries) below. The `AGENTS.md` files keep their own form.
+In order to keep every page readable from start to end by a colleague who has not seen the system, we write the documents in `docs/` and the architecture decision records (ADRs) by these rules. The `AGENTS.md` files keep their own form.
 
 ## Voice and tone
 
@@ -57,7 +57,7 @@ In order to let a reader follow a page without leaving it, we explain the point 
 - Do not describe the page's own sections in a paragraph. The site shows the table of contents.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
 - Do not cite commit ids, because git holds the history of a change.
-- Do not record when something happened, such as "removed on 2026-12-04" or "until December 2026". Describe the system as it is. The only dates on a page are the Date field of an ADR and the date line of a decision log entry.
+- Do not record when something happened, such as "removed on 2026-12-04" or "until December 2026". Describe the system as it is. The only date on a page is the Date field of an ADR.
 
 ## Headings, steps and visuals
 
@@ -94,7 +94,7 @@ The file name is the number, a hyphen and the title in lower case with hyphens: 
 
 ### Where it lives
 
-The table "Where it lives" comes after the Consequences section and lists the exact names behind the decision: settings, files, tests and decision log entries. The Context, Decision and Consequences sections do not carry those names in their sentences. The table comes after the argument and lists them. The table lists names and does not add reasoning that the argument lacks.
+The table "Where it lives" comes after the Consequences section and lists the exact names behind the decision: settings, files and tests. The Context, Decision and Consequences sections do not carry those names in their sentences. The table comes after the argument and lists them. The table lists names and does not add reasoning that the argument lacks.
 
 ### Retiring or merging an ADR
 
@@ -104,18 +104,6 @@ An ADR that states no rule of the system is retired, and 2 ADRs that state one r
 2. Delete the old file.
 3. Update every link to it, and update the [ADR index](adr/index.md).
 4. Do not reuse the number. The gaps in the numbering are expected, and the index says so.
-
-The decision log can keep the history of the change, but the ADR does not.
-
-## Decision log entries
-
-In order to keep the decision log a readable record, each new entry has the same form:
-
-1. A short heading with the decision id and the decision.
-2. An italic line with the date and who decided.
-3. The decision in the team voice, then the reason and the consequences.
-
-New entries carry no status emoji.
 
 ## Words and patterns to avoid
 

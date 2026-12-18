@@ -12,7 +12,7 @@ TypeScript ingestion `ingestion/` (Node.js, ADR-0025), React `frontend/` (own pn
 
 ## Picking work
 The owner gives each ticket. Its **Done when** list is the completion check. Without a ticket, build nothing.
-Record finished work in the commit and `docs/decision-log.md`.
+Record finished work in the commit message: what changed and why. A `D-` id in a code comment or older text names an entry of the former decision log; to read it, run `git log --all --oneline -- docs/decision-log.md` and `git show <commit>^:docs/decision-log.md` on the commit that deleted it.
 
 ## Where to look
 
@@ -22,7 +22,7 @@ Record finished work in the commit and `docs/decision-log.md`.
 - **Naming things** → `GLOSSARY.md` (the terms and their _Avoid_ lists; respect them); meaning of each term: `docs/glossary.md`; implementation of each term: `docs/domain-model.md`.
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table in `docs/current-decisions.md`. **Changing a decision** →
-  `docs/adr/` and `docs/decision-log.md`. ADRs override prose. Write an ADR from
+  `docs/adr/` and the Current decisions table. ADRs override prose. Write an ADR from
   `docs/adr/template.md`: a 1-sentence Decision field on top, then Context, Decision and Consequences (D-295).
 ### Change code
 
@@ -101,8 +101,8 @@ Record finished work in the commit and `docs/decision-log.md`.
 2. Implement the smallest change inside the ticket. Done: the new test passes.
 3. Run the green checkpoint below. Done: both exit 0, with the test count recorded. A frontend change
    also runs the frontend line.
-4. Record it: a `docs/decision-log.md` entry and the ADR
-   amendment the plan row names. Done: `zensical build --strict` exits 0.
+4. Record it: a commit message that says what changed and why, and the ADR amendment the plan
+   row names. Done: `zensical build --strict` exits 0.
 
 ## Commands
 Start on a new machine with the toolchain check. It prints one PASS or FAIL line per tool, with the fix:

@@ -46,4 +46,3 @@ We considered a code check of the GitLab project visibility. We did not build it
 | API without protection (anyone with the URL can read the corpus) | `apiProtection` mode `none`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 | Shared-secret mode | `apiProtection` mode `secret-header`, [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 | Input-output guardrail | [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| GitLab project `visibility` check, not built | [D-157](../decision-log.md#d-157) |

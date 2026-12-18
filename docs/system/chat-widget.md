@@ -87,8 +87,6 @@ The layers stack by the Material UI v4 theme z-index values. The button sits abo
 |---|---|
 | Widget | `RagChatWidget`, rendering `<RagChat>` |
 | Host mount | `packages/app/src/App.tsx` in the Backstage host |
-| Chat thread layout | [D-271](../decision-log.md#d-271) |
-| No full page | [D-242](../decision-log.md#d-242) |
 
 ## Light and dark theme
 
@@ -179,7 +177,6 @@ When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBri
 | Questions and answers | `useRagConversation().conversation.turns` |
 | Box growth | CSS `field-sizing: content`, with a `scrollHeight` fallback |
 | No related links | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
-| Feedback email | [D-270](../decision-log.md#d-270) |
 
 ## Keyboard and screen reader
 

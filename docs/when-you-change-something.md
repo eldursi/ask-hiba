@@ -30,7 +30,7 @@ Every setting of the query Lambda has one row in one file. A row holds the envir
 
 | What | Where it lives |
 |---|---|
-| The settings file | `contracts/query-settings.ts` ([D-104](decision-log.md#d-104)) |
+| The settings file | `contracts/query-settings.ts` |
 | The context parser | `parseQueryContext` in `contracts/query-settings.ts`; `infra/retrieval-stack.ts` calls it |
 | The environment writer | `toQueryLambdaEnv` in `contracts/query-settings.ts`; `infra/constructs/query-api-construct.ts` calls it |
 | The settings reader | `readQuerySettings` in `contracts/query-settings.ts`; `src/compose.ts` calls it |
@@ -48,7 +48,6 @@ A cited answer that the input-output guardrail masked goes on to the guardrail g
 |---|---|
 | The guardrail declaration | `InputOutputGuardrail` in `infra/constructs/query-guardrails.ts`; its id is passed as `IO_GUARDRAIL_ID` |
 | The masked types | `OUTPUT_PII_ENTITIES` |
-| The reasons for the masking | [D-118](decision-log.md#d-118) and [D-125](decision-log.md#d-125) |
 | The block flag | `guardrailBlocked`, set in `toDraft` in `src/implementations/bedrock/converse-generation.ts` |
 | The refusal texts | `GUARDRAIL_BLOCK_TEXT` and `REFUSAL_TEXT`, used in `src/modules/answering/answer-policy.ts` |
 | The audit step values | `guardrail-intervened/input` and `guardrail-intervened/output` |
@@ -100,8 +99,8 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 | Move or rename a docs page | Its menu entry, its docs home row, every link to it, its `map.json` entry, and the `AGENTS.md` lines that name it. | `zensical build --strict` (zensical is the docs builder; it checks links and anchors in the site), `tests/docs-site-links.test.ts`, `tests/repo-explorer.test.ts`. Links from files outside `docs/`: no check. |
 | Rename a heading | Every link to its anchor. | `zensical build --strict` for links inside the site. Links from outside the site: no check. |
 | Add or change an ADR | The ADR file from the [template](adr/template.md) and the rules in the [writing style](writing-style.md); its row in the [ADR index](adr/index.md); its menu entry; its row on the [Current decisions](current-decisions.md) page when the rule changes. | `zensical build --strict` and `tests/docs-site-links.test.ts` |
-| Make a decision | A dated entry in the [decision log](decision-log.md) and, when it changes a current choice, its row on the [Current decisions](current-decisions.md) page. An open question that the decision closes leaves the [owner actions](system/status-and-risks.md#owner-decisions-and-actions). | No check: you must remember. |
-| Confirm a behaviour in a live account, or close a risk | [Status and risks](system/status-and-risks.md), the page that lists status, and a decision log entry with the evidence. | No check: you must remember. |
+| Make a decision | The commit message, which says what we decided and why; an ADR when the decision is hard to reverse; and, when it changes a current choice, its row on the [Current decisions](current-decisions.md) page. An open question that the decision closes leaves the [owner actions](system/status-and-risks.md#owner-decisions-and-actions). | No check: you must remember. |
+| Confirm a behaviour in a live account, or close a risk | [Status and risks](system/status-and-risks.md), the page that lists status, with the evidence. | No check: you must remember. |
 
 ### Where each fact is written
 
@@ -164,7 +163,6 @@ Finish every change with these steps, in this order.
 2. Rebuild the repo explorer with `node scripts/repo-explorer/build.mjs` after you added, moved or deleted a file, or when a line that `scripts/repo-explorer/code-path-map.json` cites moved. After you change a step-by-step player in `scripts/repo-explorer/players.js` or `players.css`, rebuild too, because the build copies both files to `docs/javascripts/` and `docs/stylesheets/`, where the docs pages load them.
 3. Run `pnpm run check` and read the test count.
 4. Run `zensical build --strict`. `pnpm run check` does not run it, because the CI job that runs `pnpm run check` uses a Node image with no Python. The CI job `documentation` runs it on its own, as the [CI pipeline](ci-pipeline.md) describes.
-5. Add a decision log entry when the change makes or changes a decision.
 
 ### Where a new page goes
 

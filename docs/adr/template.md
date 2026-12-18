@@ -56,7 +56,7 @@ Say what evidence would make us revisit the decision.
 ## Where it lives
 
 <!--
-Optional, and the last section of the ADR. A table of the names behind the decision: settings, files, tests and the decision log entries that hold its detail.
+Optional, and the last section of the ADR. A table of the names behind the decision: settings, files and tests.
 -->
 
 | What | Where |
