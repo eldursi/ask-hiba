@@ -5524,8 +5524,8 @@
   {
     "path": "docs/system/architecture.md",
     "type": "file",
-    "summary": "The system on AWS: the stacks, the RAG pipeline in short, every AWS service, model and outside service with the file that declares it, the deployment, the deploy-time checks, and the languages and dependencies.",
-    "details": "A developer reads it to find where a resource is built and before adding a library, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
+    "summary": "The system on AWS: the stacks, the RAG pipeline in short, every AWS service, model and outside service and why we use it, the deployment, the deploy-time checks, and the languages and dependencies.",
+    "details": "A developer reads it before adding a library, and the Owner reads it to find what a console name is. It also says what the system shares with another project in the same AWS account.",
     "key": [
       "The system on AWS",
       "AWS services used and why",
