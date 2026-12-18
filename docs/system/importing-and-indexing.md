@@ -23,13 +23,13 @@ A sync relies on these parts:
 - ImportSource is the AWS Step Functions state machine, the AWS service that runs workflows as a set of states, that copies the changed documents of one source into S3. It has 15 states. For each project or space it starts a child execution, which runs a child state machine with 5 states. The ImportSource run that starts the children is the parent execution.
 - IndexSource is the state machine that indexes one source in the Knowledge Base and records its last complete sync. It has 10 states.
 - The source lock is one DynamoDB item per source in SystemStateTable, the DynamoDB system state table. It is keyed `lock#<source>`. It names its owner, `import#<execution name>` for an import run or `index#<run name>` for an index run, and only the owner writes the documents of the source or indexes them.
-- An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys.
+- An index request is the message, in Amazon SQS (the AWS message queue service), that ImportSource sends after a usable import, an import that finished without an unsafe result and without deferred cleanup. It has 5 keys: `source`, `importId`, `snapshotCapturedAt`, `importComplete` and `partial`.
 
 Both machines have fixed names in the AWS console, `RagIngestionStack-import-source` and `RagIngestionStack-index-source`, and the sync parts exist only when at least one GitLab project or Confluence space is configured in the context settings `gitlabProjects` and `confluenceSpaces`. The design is in [the ADR on queued index requests](../adr/0022-each-source-import-ends-with-a-queued-index-request.md).
 
 ### Step 1: the schedule starts an import for each source
 
-Each source has its own schedule in EventBridge Scheduler, the AWS service that starts actions at set times. The schedule starts one ImportSource execution at 03:00 and 12:00 UTC with the source name as input, `{"source":"<name>"}`. The 2 times are fixed in the code, and the context setting `syncSchedulesEnabled` switches the schedules on or off. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on a dead-letter queue, `ScheduleDlq`, an SQS queue that keeps events that could not be delivered. Each source runs in its own execution, with no step that waits for the other source, so a GitLab failure does not stop Confluence.
+Each source has its own schedule in EventBridge Scheduler, the AWS service that starts actions at set times. The schedule starts one ImportSource execution at 03:00 and 12:00 UTC with the source name as input, `{"source":"<name>"}`. The 2 times are fixed in the code. The schedules are `DISABLED` until the context setting `syncSchedulesEnabled` is true. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on a dead-letter queue, `ScheduleDlq`, an SQS queue that keeps events that could not be delivered. Each source runs in its own execution, with no step that waits for the other source, so a GitLab failure does not stop Confluence.
 
 ### Step 2: ImportSource locks the source and imports each project or space
 
@@ -58,7 +58,7 @@ An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with de
 An importer call has 900 s, and a large project or space needs many calls. In order to let each call continue where the last one stopped, the importer follows the rules below. To see the full rules of the state file, read [The state file of a scope](#the-state-file-of-a-scope).
 
 1. Each project or space has one state file in S3, and every write to it is conditional on the ETag of the previous write.
-2. The call first checks the event and the source lock: the owner, the expiry and the draining flag. It checks the lock again before every batch, and a call that lost the lock (`LockLost`) writes nothing more.
+2. The call first checks the event and the source lock: the owner, the expiry and the draining flag. It checks the lock again before every batch, and a call that lost the lock (`LockLost`) writes nothing more. A batch already in flight finishes.
 3. The call reads the state file. If nothing is left to do (for GitLab, the head equals the stored cursor), it returns `complete` with 0 writes. A live owner mark of another call refuses the new call (`ScopeOwned`), and the child ends `unsafe`.
 4. A call with in-flight keys, or with documents to fetch or remove, writes its owner mark in the state file before it writes them. A call that only saves a listing or moves the cursor writes the state file once, with no owner mark, on the same ETag condition. The owner mark write also moves the keys that an earlier dead call left in flight into a refetch list, and logs a recovery event (`RAG_INGEST_RECOVERED`). It deletes nothing.
 5. The call lists the changes, or resumes the listing that a paused call saved in the state file. It plans the work with rules that read no data from the source and write nothing, removes the gone documents, then fetches and writes the rest in batches of 25 documents. Before each batch the state file names the keys of the batch as in flight, and after the batch it records the new versions, SHA-256 values and ETags. As a result, a stop loses at most 25 documents of work.
@@ -235,7 +235,7 @@ The scope run keeps 5 rules:
 - The importer writes only changed bytes. It normalises the text (line endings and trailing whitespace), then hashes it, and it never rewrites unchanged bytes, so the Bedrock Knowledge Base, which builds the vector index that questions search, never embeds them again. The state file holds the SHA-256 and the ETag of each object.
 - A deleted document loses its object. A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`).
 - A listing error stops the call. A project or space that the source cannot list ends its call `failed` with `ListingUnavailable`, before any removal. The state file keeps its documents and records the scope as unreadable, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
-- The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. The parent id is not a change token.
+- The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. In each space, the Confluence importer also lists the pages that carry the deprecated label. The parent id is not a change token.
 - A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget (stage 4). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`RAG_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
 
 Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer writes no exact-lookup rows, as [the ADR on the application's 3 DynamoDB tables](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) sets, and it keeps identifier metadata from the front matter for evaluation drafting.
@@ -276,11 +276,7 @@ A classic S3 data source accepts 1 inclusion prefix only, so we use 1 data sourc
 
 ### The sync (`RagIngestionStack`)
 
-The sync machines and the queue exist only when at least one source is configured. In order to keep the index in line with the pages, each source is imported on a schedule and then indexed. Each source has its own schedule, which starts the ImportSource step function (it imports the changed documents), and neither source waits for the other. When every project or space has been imported without a call that may still write, ImportSource sends an index request to an SQS queue (SQS is the AWS queue service) that both sources share, and a consumer Lambda starts a run of the IndexSource step function (it indexes the imported documents) for each request.
-
-The source lock is a record in the DynamoDB system state table that locks the source, so that only one sync of that source runs at a time. A scheduled import skips while a running import or an active indexing job of its source holds the source lock.
-
-For each source, an ImportSource execution imports and stores the documents and sends an index request, and an IndexSource execution then indexes them. ImportSource keeps the source lock in DynamoDB for IndexSource when it sends the request, and IndexSource takes the lock over. Failures show as an email for each failed run and as the freshness alarm for each source.
+The sync machines and the queue exist only when at least one source is configured. The diagram shows, for each source, its schedule, its ImportSource execution and its IndexSource run, with the queue and the Knowledge Base that both sources share. To read the steps in words, see [The ingestion path, end to end](#the-ingestion-path-end-to-end).
 
 <div role="region" aria-label="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per source, 1 shared queue, 1 Knowledge Base. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">
   <a href="../assets/diagrams/sync-architecture.svg"><img src="../assets/diagrams/sync-architecture.svg" alt="The sync on AWS: 1 ImportSource execution and 1 IndexSource run per source, 1 shared queue, 1 Knowledge Base. Each row runs from left to right: import, store, index request, indexing. Dashed boxes are executions. The DynamoDB box below the rows holds the source lock. The orange band marks where failures show: an email for each failed run and the freshness alarm for each source." style="width: 1900px; max-width: none;"></a>
@@ -293,8 +289,6 @@ To see every state of the 2 sync machines, read [Sync machines, state by state](
 #### The sync machines and the importers
 
 Each of the 2 sources has its own schedule, ImportSource execution, importer and cleanup Lambda, whereas the queue, the acceptance Lambda, IndexSource and the Knowledge Base are shared. The importers, the cleanup Lambdas and the Knowledge Base always exist, while the sync machines and their schedules exist only when a GitLab project or a Confluence space is configured. Each importer has its own reserved concurrency (a fixed number of runs that AWS keeps for that Lambda), set per source.
-
-Each source has a schedule that starts ImportSource. The schedules are `DISABLED` until the Deployer sets the context setting `syncSchedulesEnabled=true`. When a schedule cannot start ImportSource, it puts the event on the schedule dead-letter queue, a queue that keeps events that failed to start.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -332,7 +326,7 @@ graph TD
 
 #### What the importers and the Knowledge Base use
 
-The 2 importer Lambdas write the corpus and the state files to S3, and each call checks the source lock at its start and before every state write, which includes the write that precedes a batch of corpus writes. A batch already in flight finishes. The Knowledge Base reads the 2 indexed prefixes and writes the vectors.
+The 2 importer Lambdas read the source lock in DynamoDB and write the corpus and the state files to S3, by the rules in [Step 3](#step-3-how-a-project-or-space-resumes-after-a-stop). The Knowledge Base reads the 2 indexed prefixes and writes the vectors.
 
 ```mermaid
 %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
@@ -389,13 +383,7 @@ graph LR
 
 ### Sequence: document ingestion
 
-In order to follow a sync in detail, the diagrams below take one scheduled run for one source, GitLab or Confluence. Each schedule starts an ImportSource execution, and its input names the source. A Distributed Map (a Step Functions state that runs many child executions) runs a child execution for each project or space, and each child execution calls the importer Lambda, which reads one project or space and writes the changed documents to S3 in one scope run, the shared import routine for one project or space. When every project or space has been imported without a call that may still write, ImportSource sends an index request to the shared SQS queue, and the consumer Lambda starts a run of the IndexSource step function for each request.
-
-The source lock names its owner, either the import run or the index run, and it expires a fixed time after the import start. When IndexSource starts, its first step, `AcceptIndexRequest`, moves the source lock to the index run, and the expiry moves to a fixed time after the IndexSource start. A scheduled import that finds the source locked skips it and sends no email. To see the full design, including the Bedrock limit of 1 active ingestion job per Knowledge Base, read [The ingestion path, end to end](#the-ingestion-path-end-to-end), and for the failure cases read [the failure modes](failure-modes.md).
-
-IndexSource retries a refused start of the Bedrock ingestion job 3 times, 300 s apart, and if the start still fails, IndexSource sends an email. It then releases the source lock, unless the outcome is unknown or a job of its own data source is active, in which case it keeps the lock (see [the outcomes of FinaliseResult](#the-outcomes-of-finaliseresult)).
-
-In order to stop citing content that has been withdrawn, the Confluence importer lists the pages that carry the deprecated label in each space, and when a newer version of a stored document is held back, the scope run marks the document as deprecated in its stored metadata file (the small file stored next to each document), so the retrieval filter drops that document from answers.
+In order to follow a sync in detail, the diagrams below take one scheduled run for one source, GitLab or Confluence, from the schedule to the ingestion job. To read the steps in words, see [The ingestion path, end to end](#the-ingestion-path-end-to-end), and to see what each ending of the job does to the source lock, see [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult). For the failure cases, read [the failure modes](failure-modes.md).
 
 #### ImportSource locks the source or skips
 
@@ -455,7 +443,7 @@ sequenceDiagram
 
 #### An importer call works on one project or space
 
-When the importer Lambda starts a call, it first checks the source lock in DynamoDB, then reads the state file of the project or space from S3 and marks itself there as the owner (the owner mark, the entry in the state file that shows which importer call is working on that project or space), and then moves the in-flight documents of a call that died to be fetched again. The call then ends in one of the ways below.
+The diagram shows the order of one importer call. To read the rules it follows, see [Step 3](#step-3-how-a-project-or-space-resumes-after-a-stop).
 
 ```mermaid
 %%{init: {"sequence": {"wrap": true, "width": 170, "actorMargin": 25, "messageMargin": 22}}}%%
@@ -521,17 +509,7 @@ sequenceDiagram
 
 #### ImportSource cleans up, then sends the index request or fails
 
-When every child execution of the Map has ended, the run checks whether any child reported that an importer call may still write. If one did, the run goes to the failure path, waits for the fixed drain period (960 s) so that any call that may still write has ended, and then releases the source lock. Otherwise it cleans up removed content and then picks one of 3 endings. On some failure paths the run waits for the drain period before it releases the source lock; on others it releases the lock at once. To see every ending, read the [ImportSource state diagram](#importsource).
-
-- When no importer call may still write, ImportSource sends an index request, whether the import is complete or incomplete. The request has 5 keys: `source`, `importId`,
-  `snapshotCapturedAt`, `importComplete` and `partial`. ImportSource then ends, and IndexSource becomes the owner of the same
-  source lock.
-- A listed document that cannot be read makes the import incomplete and sends no email. The request carries
-  `importComplete=false`, so the Last complete sync does not move.
-- Cleanup skips a removed project or space when another call holds a live owner mark, and the cleanup counts those skips. A count over 0 fails the run as `CleanupDeferred` and drains.
-- An unreadable project or space keeps its documents, and the import completes with `partial=true`.
-- When every project or space is unreadable, the import fails with `ListingUnavailable`.
-- If ImportSource cannot send the index request after 3 tries with the same message, it releases the source lock, sends the "import failed" email and ends as failed. If the request did reach the queue, the consumer starts IndexSource, whose `AcceptIndexRequest` step finds the source lock gone and fails with `LockLost`, which sends a second email, "index failed".
+When every child execution of the Map has ended, ImportSource either drains and then releases the source lock, releases it at once, or cleans up and sends the index request. To read the rules for each ending, see [Step 2](#step-2-importsource-locks-the-source-and-imports-each-project-or-space) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends), and to see every state, read the [ImportSource state diagram](#importsource).
 
 #### The consumer starts IndexSource, which owns the source lock and runs the ingestion job
 
@@ -659,9 +637,7 @@ flowchart TD
 
 IndexSource sends the job status and the index request to the FinaliseResult Lambda. Only the first row moves the Last complete sync: one `TransactWriteItems` call puts the source item, which holds `snapshotCapturedAt`, `indexedAt`, `jobId` and `partial`, and deletes the lock item if this run is the owner.
 
-After the commit, the Lambda publishes the metric `LastCompleteSyncUpdated`; if the publish fails, the run still succeeds.
-
-When the lock is kept, the next scheduled `AcquireImport` makes one Bedrock read and then takes the source lock back from the earlier run (see [The source lock](#the-source-lock)).
+When the lock is kept, the next scheduled `AcquireImport` takes it back, as [The source lock and its recovery](#the-source-lock-and-its-recovery) describes.
 
 When the FinaliseResult Lambda itself fails after 3 retries, IndexSource sends the email and keeps the lock.
 
@@ -704,5 +680,5 @@ stateDiagram-v2
 
 In order to be told when a sync machine fails or stops, we set these alarms. To see the rest of the design in words, read [the ingestion path](#the-ingestion-path-end-to-end).
 
-- `FinaliseResult` publishes a metric of the last complete sync after the commit; if the publish fails, the run still succeeds. The freshness alarm of each source (`IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`) fires when that metric stops. That alarm covers a failed, timed-out, aborted, incomplete or often skipped run, and a schedule that never fired.
+- The freshness alarm of each source (`IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`) fires when the metric of the last complete sync stops. That alarm covers a failed, timed-out, aborted, incomplete or often skipped run, and a schedule that never fired.
 - Separate alarms watch each machine's timed-out and aborted runs, the schedule dead-letter queue, the age of the oldest request in the queue and the queue's dead-letter queue. A failed ImportSource run sends its own email, so it has no failed-run alarm. The timed-out ImportSource alarm means the 12 h timeout.
