@@ -66,7 +66,7 @@ To see the exact rule for each warning, including the first sync after a deploy,
 
 In order to remove a page from the answers at once, delete it at the source and tell the Owner immediately, because deleting the source page alone does not remove its indexed passages at once. You will find who that is and how to reach them in the [owner checklist](status-and-risks.md#operations).
 
-If the removal cannot wait, the Owner deletes the stored copy from the Corpus bucket. The Owner then starts a sync of that source by hand, confirms that the indexing job ended `COMPLETE`, and checks with a question in a new conversation that the answer no longer uses the text. Existing conversations can keep cited passages until they expire. To see each step with its commands, read the [urgent removal procedure](../operations.md#withdrawn-content).
+If the removal cannot wait, the Owner deletes the stored copy from the Corpus bucket. The Owner then starts a sync of that source by hand, confirms that the indexing job ended `COMPLETE`, and checks with a question in a new conversation that the answer does not use the removed text. Existing conversations can keep cited passages until they expire. To see each step with its commands, read the [urgent removal procedure](../operations.md#withdrawn-content).
 
 ## Where it lives
 

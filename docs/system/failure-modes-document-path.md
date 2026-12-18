@@ -26,9 +26,9 @@ ImportSource first takes the source lock for its run (below, "the machine" means
     An `unsafe` answer of a child execution carries the same error name, `InvalidImportResult`, but it waits and then releases, as in the first bullet.
 - When marking the lock as draining fails, the machine keeps the lock: it neither waits nor releases, and its email names the original error and says that this step failed. The lock stays held until its expiry plus 960 s.
 
-A usable import sends one index request, keeps the source lock for IndexSource and ends in `RequestSent`. An unread document does not stop the request, but the request then says that the import is incomplete (`importComplete: false`). To see these endings state by state, see [ImportSource, state by state](importing-and-indexing.md#importsource).
+A usable import ends in `RequestSent` and keeps the source lock for IndexSource. To see these endings state by state, see [ImportSource, state by state](importing-and-indexing.md#importsource).
 
-IndexSource takes the same lock over from the import. It then starts one ingestion job, records the job id, polls the job every 60 s and ends in FinaliseResult, the step that records the result. A failure sends one email, "RAG sync: index failed", and ends in the state `Failed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](importing-and-indexing.md#indexsource), and for the lock and the email of each outcome, see [the outcomes of FinaliseResult](importing-and-indexing.md#the-outcomes-of-finaliseresult).
+When IndexSource fails, it sends one email, "RAG sync: index failed", and ends in the state `Failed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](importing-and-indexing.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](importing-and-indexing.md#the-outcomes-of-finaliseresult).
 
 The states that the AWS console shows are listed below:
 
