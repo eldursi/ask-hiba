@@ -5,7 +5,7 @@ use_directory_urls: false
 
 theme:
   variant: classic
-  # The "search over docs" mark. Self-contained SVG (no external fetch).
+  # The Home + H mark. Self-contained SVG (no external fetch).
   logo: assets/logo.svg
   favicon: assets/logo.svg
   # Don't let Material pull Roboto from Google Fonts - the docs must render offline /
