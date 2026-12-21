@@ -29,6 +29,13 @@ describe('retry policy', () => {
     expect(retryAfterSeconds('invalid', now)).toBeNull();
   });
 
+  it('retry after digits that are not a safe integer are not a number of seconds', () => {
+    const now = new Date(Date.UTC(2026, 11, 2, 12, 0));
+    expect(retryAfterSeconds('9007199254740991', now)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(retryAfterSeconds('9007199254740992', now)).toBeNull();
+    expect(retryAfterSeconds('9'.repeat(400), now)).toBeNull();
+  });
+
   it('full jitter backoff from 1s capped at 20s', async () => {
     const { waits } = fakeWaits();
     jitter(1);
@@ -132,6 +139,36 @@ describe('retry policy', () => {
     expect(waits).toEqual([90]);
     await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toBeInstanceOf(WaitRequired);
     await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toMatchObject({ name: 'WaitRequired', seconds: 101 });
+  });
+
+  // RFC 9110: `Retry-After: 0`, or a date in the past, means retry now. The sleep budget is the remaining Lambda
+  // time minus the 120 s margin, so it is negative inside the margin. The import workflow accepts only a
+  // positive whole number of seconds from a `retry` result (contracts/sync-protocol.contract.json).
+  it('a retry after of 0 or a past date retries at once, also inside the time margin', async () => {
+    const { waits } = fakeWaits();
+    const past = new HttpError(429, 'u', new Headers({ 'retry-after': 'Thu, 01 Jan 2026 00:00:00 GMT' }));
+    for (const first of [httpError('u', 429, 0), past]) {
+      expect(await settled(policy(undefined, -5).call(failing(first)))).toBe('ok');
+    }
+    expect(waits).toEqual([0, 0]);
+  });
+
+  it('a wait handed to step functions is always a whole number of seconds of at least 1', async () => {
+    for (const budget of [-5, 0, 3]) {
+      const error = await policy(undefined, budget).call(failing(httpError('u', 429, 4))).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(WaitRequired);
+      expect((error as WaitRequired).seconds).toBe(4);
+    }
+  });
+
+  it('a retry after that is not a safe integer is ignored and the backoff is used', async () => {
+    const { waits } = fakeWaits();
+    jitter(0.5);
+    for (const value of ['9'.repeat(400), '9007199254740992']) {
+      const error = new HttpError(429, 'u', new Headers({ 'retry-after': value }));
+      expect(await settled(policy(undefined, 100).call(failing(error))), value).toBe('ok');
+    }
+    expect(waits).toEqual([0.5, 0.5]);
   });
 });
 

@@ -81,6 +81,32 @@ describe('sync consumer', () => {
     expect(hashed).toMatch(/^gitlab-[0-9a-f]{64}$/); // the whole SHA-256: 71 characters, within the limit
   });
 
+  // The name is the idempotency key: a duplicate message must give the same name. Literal values were taken
+  // from the code before the long-source change.
+  it('names for the current sources keep their exact form', () => {
+    expect(executionName('gitlab', 'run-1')).toBe('gitlab-run-1');
+    expect(executionName('confluence', 'run-2')).toBe('confluence-run-2');
+    expect(executionName('gitlab', 'x'.repeat(74))).toBe('gitlab-0e72fa9b833e39a1e739e0fc0e1a430ee8e51db1dd1951236a62111496b0c2d5');
+    expect(executionName('gitlab', 'x'.repeat(75))).toBe('gitlab-81d23bf0aae040edffc4225f82292b19c3904fcc3dbdb60646dc54920c0fb1c6');
+    expect(executionName('confluence', 'x'.repeat(80))).toBe('confluence-d929cdeea7e6a0f46b59448d36a6fd491df8647cf292040508162ee5f6435ab8');
+    expect(executionName('s'.repeat(30), 'x'.repeat(60))).toBe(`${'s'.repeat(30)}-42f2d97335669f86846b721a8aa58551a46564eaf6977e3b4`);
+  });
+
+  it('a long source gives unique, stable names within 80 characters', () => {
+    for (const length of [47, 48, 78, 79, 80, 90, 200]) {
+      const source = 'a'.repeat(length);
+      const name = executionName(source, 'run-1');
+      expect(name.length, String(length)).toBeLessThanOrEqual(NAME_LIMIT);
+      expect(name).toMatch(/^[A-Za-z0-9-]+$/);
+      expect(executionName(source, 'run-1')).toBe(name);
+      expect(executionName(source, 'run-2')).not.toBe(name);
+    }
+    const shared = 'team-'.repeat(18);
+    const names = [`${shared}a`, `${shared}b`].map((source) => executionName(source, 'run-1'));
+    expect(names[0]).not.toBe(names[1]);
+    expect(executionName(`${shared}a`, 'run-1')).not.toBe(executionName(shared, 'a-run-1'));
+  });
+
   it('a body that is not json is refused', async () => {
     await expect(handle({ Records: [{ body: '{nope' }] }, sfnWith(), ARN)).rejects.toMatchObject({ name: 'RequestRejected' });
   });

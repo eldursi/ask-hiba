@@ -55,12 +55,15 @@ export function parseIndexRequest(request: unknown): IndexRequest {
 }
 
 /**
- * The IndexSource execution name for one import: `<source>-<importId>`, or, past 80 characters, the source
- * and the leading hex of the importId's SHA-256. The same request always gives the same name.
+ * The IndexSource execution name for one import: `<source>-<importId>`. Past 80 characters it is the source and
+ * the leading hex of the SHA-256 of the importId, and for a source of 48 or more characters its first 47
+ * characters and 32 hex characters of the SHA-256 of source and importId. The same request always gives the same name.
  */
 export function executionName(source: string, importId: string): string {
   const name = `${source}-${importId}`;
   if (name.length <= NAME_LIMIT) return name;
-  const digest = createHash('sha256').update(importId, 'utf8').digest('hex');
-  return `${source}-${digest.slice(0, NAME_LIMIT - source.length - 1)}`;
+  const room = NAME_LIMIT - source.length - 1;
+  if (room >= 32) return `${source}-${createHash('sha256').update(importId, 'utf8').digest('hex').slice(0, room)}`;
+  const digest = createHash('sha256').update(JSON.stringify([source, importId]), 'utf8').digest('hex').slice(0, 32);
+  return `${[...source].slice(0, NAME_LIMIT - 33).join('')}-${digest}`;
 }

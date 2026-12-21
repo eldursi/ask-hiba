@@ -46,10 +46,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // The IMF-fixdate of RFC 9110, the form `Retry-After` uses: `Fri, 04 Dec 2026 12:15:00 GMT`.
 const IMF_FIXDATE = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
 
-/** `Retry-After` as seconds: a whole number of seconds, or an IMF-fixdate relative to `now`. Null when it is neither. */
+/** `Retry-After` as seconds: a whole number of seconds (a safe integer), or an IMF-fixdate relative to `now`. Null when it is neither. */
 export function retryAfterSeconds(value: string, now: Date): number | null {
   const text = value.trim();
-  if (/^[0-9]+$/.test(text)) return Number(text);
+  if (/^[0-9]+$/.test(text)) return Number.isSafeInteger(Number(text)) ? Number(text) : null;
   const m = IMF_FIXDATE.exec(text);
   const month = m ? MONTHS.indexOf(m[2]!) : -1;
   if (!m || month < 0) return null;
@@ -131,7 +131,8 @@ export class RetryPolicy {
         const asked = retryAfterOf(e);
         if (asked !== null) {
           // Sleep a Retry-After that fits this call, else hand the wait to Step Functions.
-          if (asked > this.sleepBudget()) throw new WaitRequired(Math.ceil(asked));
+          // The budget is negative inside the time margin: a wait of 0 s still fits, and a longer one is at least 1 s.
+          if (asked > Math.max(0, this.sleepBudget())) throw new WaitRequired(Math.ceil(asked));
           await sleep(asked);
           continue;
         }
