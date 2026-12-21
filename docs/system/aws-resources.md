@@ -44,7 +44,7 @@ On the answer, it masks 6 types of personal data with the action ANONYMIZE. It d
 
 A setting chooses the tier of the input-output guardrail, `classic` or `standard`, which adds the EU guardrail profile; the default is set in the [configuration reference](../deploy/configuration-reference.md). The grounding guardrail always uses that profile, so the query role can always apply it in each EU destination Region.
 
-Each version description names the tier and a fingerprint of its policy, so a policy change creates a new version.
+Each version description names the tier and a fingerprint of its policy. The fingerprint of each guardrail covers its 2 blocked messages, so a policy or message change creates a new version.
 
 | Name | Resources | Detail |
 |---|---|---|
@@ -151,7 +151,7 @@ We use 2 topics. One carries operational alerts for both stacks, and one carries
 
 | Logical ID | Purpose |
 |---|---|
-| `OpsAlerts` (display name `rag-ops-alerts`) | The ops topic. Context `opsAlertEmail` creates an email subscription, which AWS asks the Owner to confirm. The production value in the repository cannot receive mail. The Pipe `FeedbackNotify` also publishes thumbs-down emails here, 1 per report, with `"report": "thumbs-down"` in the body |
+| `OpsAlerts` (display name `rag-ops-alerts`) | The ops topic. Context `opsAlertEmail` creates an email subscription, which AWS asks the Owner to confirm. The production value in the repository cannot receive mail. The Pipe `FeedbackNotify` also publishes thumbs-down emails here, 1 per report, with `"report": "thumbs-down"` in the body. `RagIngestionStack` owns the topic and its resource policy, which allows CloudWatch alarms, Budgets and Cost Anomaly Detection to publish. The Budgets and Cost Anomaly Detection statements apply to this account only |
 | `CostControl/BudgetAlarmTopic` | Budgets to the Budget watcher; its resource policy allows `budgets.amazonaws.com` to publish |
 
 ## Amazon SQS
