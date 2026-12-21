@@ -26,7 +26,7 @@ Another project, `project-agent`, deploys into the same AWS account and Region, 
 
 ## EU residency
 
-In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (optional Rerank runs in `eu-central-1`), and both `cdk synth` and the deploy checks refuse any destination outside the EU ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
+In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (optional Rerank runs in `eu-central-1`), and the checks refuse any destination outside the EU: `cdk synth` refuses a system profile whose prefix is not `eu.`, and the deploy tools read where an application profile routes ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
 
 ## The RAG pipeline
 
@@ -180,7 +180,7 @@ In order to host the docs site in our own account, Zensical builds `docs/` into 
 
 ### Custom resources and pre-deploy checks
 
-We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property, and `cdk synth` plus the deploy tools verify EU routing, query settings and vector index mode before deployment.
+We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property, and `cdk synth` checks the query settings and the `eu.` prefix of a system model profile, while the deploy tools check where a profile routes and the vector index mode, before deployment.
 
 ??? note "Custom resources and deploy-time checks"
 

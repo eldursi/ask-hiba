@@ -40,7 +40,7 @@ Employees ask in the chat in Backstage, which calls the question API. The requir
 | CHAT-7 | A user must be able to rate an answer and report a problem with it: thumbs up or down, an optional category and a comment. | A feedback control sits with each answer, and a thumbs down offers 4 categories. | Test of the chat component |
 | CHAT-8 | The chat must show the Spend stop under its own title, apart from the daily limit. | The plugin titles the Spend stop error "Paused: spending limit" and the daily cap error "Daily limit reached" ([Chat widget](chat-widget.md)). | Test of the chat plugin contract with the API |
 | CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. The limits are questions at a time and a minute per user, and questions at a time in total. | The backend plugin checks sign-in and applies the limits, retries a gateway 500 once, then returns 503, and has its own deadline. | Test of the Backstage backend plugin router |
-| CHAT-10 | Each citation must show how fresh its source is. | Partial: shows `"updated <date>"` when dated; gap on [Status and risks](status-and-risks.md#outstanding-requirements). | not checked yet |
+| CHAT-10 | Each citation must show how fresh its source is. | Partial: shows `"updated <date>"` when dated, and no rule covers a source without a date; gap on [Status and risks](status-and-risks.md#outstanding-requirements). | not checked yet |
 
 ## Sync
 

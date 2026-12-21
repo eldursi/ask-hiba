@@ -15,7 +15,7 @@ HIBA (Home of Intelligent Business Answers) answers your questions from the GitL
 
 To answer, HIBA searches the indexed pages, writes an answer from them, and checks that those pages support the answer before showing it. When the pages cannot support an answer, HIBA returns a [Refusal](../glossary.md#answers-and-refusals) instead of guessing. To see how answering works under the hood, read [Answering](answering.md).
 
-A follow-up question uses the latest questions and answers of your conversation. Conversations expire automatically a fixed time after their last turn. To see how long HIBA keeps conversation and feedback data, read [Personal data and retention](data-flow-inventory.md).
+A follow-up question uses the latest questions and answers of your conversation. Conversations expire automatically a fixed time after their last turn; the deletion runs in the background, so a conversation can remain for some time after that. To see how long HIBA keeps conversation and feedback data, read [Personal data and retention](data-flow-inventory.md).
 
 ## Give feedback
 

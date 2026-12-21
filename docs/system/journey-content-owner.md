@@ -48,7 +48,9 @@ In order to keep answers available during source problems, HIBA keeps the previo
 - If a single page fails to read, the old copy stays and the last complete sync does not advance.
 - If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. To see exact rules and recovery, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).
 - If a project or space cannot be listed, its old content stays searchable, the chat shows the partial-index warning, and the Owner receives an alarm (or a failure email if every project or space fails).
-- If the Ingestion job fails, or another sync of the same source is already running, the last complete sync does not advance and the other source is unaffected.
+- If the Ingestion job fails, the last complete sync does not advance and the Owner receives a failure alert.
+- If another sync of the same source is still running, the new run does not start and the source waits for the next scheduled sync.
+- The other source is unaffected in each case.
 
 When a source goes too long without a complete sync, an alarm alerts the Owner first. Later, once the index is older than the configured warning age (whose default is set in the [configuration reference](../deploy/configuration-reference.md)), the chat warns employees that recent edits could be missing. An old or partial index does not stop answers.
 
@@ -59,7 +61,7 @@ To see the exact wording of every chat warning, read [Chat messages and when the
 In order to remove a sensitive or wrong page before the next scheduled sync, follow these steps (deleting the source page alone does not remove indexed passages immediately):
 
 1. Delete the page in GitLab or Confluence.
-2. Notify the operations contact immediately. The permanent operations contact and the AWS write role for urgent removal are pending an Owner decision (rows 5.1 and 5.6 of [Owner decisions and actions](status-and-risks.md#operations)).
+2. Tell the Owner immediately. Who takes this call permanently, and which AWS role does the urgent removal, are pending Owner decisions (rows 5.1 and 5.6 of [Owner decisions and actions](status-and-risks.md#operations)).
 3. An authorised person with AWS write rights (not the read-only Owner AWS role) removes the stored copy and runs a manual sync following [Withdrawn content](../operations.md#withdrawn-content).
 4. Confirm the removal by asking a question about the removed text in a **New conversation** in Backstage: expect a Refusal or an answer without the removed text. Existing conversations can retain cited passages until they expire.
 

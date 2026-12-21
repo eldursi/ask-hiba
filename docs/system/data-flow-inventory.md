@@ -18,7 +18,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
       L --> F["Feedback table: verdict and comment, no source IP, 30 days"]
       F --> E["Thumbs-down email to the alarm inbox: comment, kept by the inbox"]
       L --> C["Conversation table: last questions and answers, unreadable after 24 h, deleted later"]
-      B --> I["Invocation log, only if invocationLogging=on: 1 month"]
+      B --> I["Invocation log, only if invocationLogging=on: 30 days"]
       classDef personal stroke:#c53030,stroke-width:3px
       classDef transit stroke:#2b6cb0,stroke-width:3px
       class A,F,I,E,C personal
@@ -50,24 +50,24 @@ Each numbered note in the table links to detail in [Notes on the inventory](#not
 
 | Data class | Where it lives (construct, Region) | Retention as configured | Writes | Reads |
 |---|---|---|---|---|
-| Question text | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | `RetentionDays.ONE_MONTH` (30 days) | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
-| Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow `RetentionDays.ONE_MONTH` (30 days) | Query Lambda | The User |
+| Question text | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | 30 days | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
+| Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields are kept for 30 days | Query Lambda | The User |
 | Conversation questions and answers | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last questions and answers of each conversation (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
 | Feedback comments | DynamoDB `FeedbackTable` (`RagRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write; TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases; the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
 | Source copies in S3 | `CorpusBucket` (`RagIngestionStack`, eu-west-1), prefixes `gitlab/` and `confluence/`; SSE-S3, public access blocked, SSL enforced (note 5) | Versioned; old versions 30 days (note 6) | GitLab and Confluence importer Lambdas and their cleanup Lambdas (`GitLabImport`, `ConfluenceImport`) | Same Lambdas, and the Knowledge Base role (`S3VectorsKb/KbRole`, read on the indexed prefixes) |
 | Vectors and chunk text | S3 Vectors bucket and index plus the Knowledge Base `rag-s3v-kb` (eu-west-1) | None; follows the source objects through the ingestion job. Removal policy follows the stack. | Knowledge Base ingestion job (`KbRole`) | Query Lambda through `QueryVectors` |
 | Metadata files | Metadata objects beside each document under `gitlab/` and `confluence/` in `CorpusBucket` | Same as the source copies; deleted with their document | Importer Lambdas | Knowledge Base role |
-| State files | One object per project or space under `ingestion-state/<source>/` in `CorpusBucket`, outside every indexed prefix; no document text, no title and no user data (note 18) | No TTL; the 30-day rule for old versions applies; cleanup deletes the file of a project or space that left the allowlist | Importer Lambdas and the cleanup Lambda; each source writes only its own prefix | The same Lambdas |
+| State files | One object per project or space under `ingestion-state/<source>/` in `CorpusBucket`, outside every indexed prefix; no document text, but paths and, during a paused Confluence import, page titles (note 18) | No TTL; the 30-day rule for old versions applies; cleanup deletes the file of a project or space that left the allowlist | Importer Lambdas and the cleanup Lambda; each source writes only its own prefix | The same Lambdas |
 | Source lock and last complete sync | DynamoDB SystemStateTable (CDK id `FreshnessTable`): the [source lock](../domain-model.md) `lock#<source>` and the Last complete sync | The source lock carries a fixed `lockExpiresAt`; a run deletes it when releasing is safe, and otherwise it stays for the next schedule (note 19) | The sync machines and their Lambdas (note 19) | The acceptance Lambda; `FinaliseResult`; the query Lambda reads the source records before each answer |
 | Index requests | SQS queue `IndexSource/Requests`: one message per source import. It holds 5 keys (source, import id, snapshot time, 2 booleans), no corpus text. | 14 days (`retentionPeriod`); the consumer deletes a message once it starts the run | ImportSource (`SendIndexRequest`) | The consumer Lambda (`IndexSource/Consumer`) |
-| Audit records | Log group `/rag/audit-retrieval` (note 7) | `RetentionDays.ONE_MONTH` (30 days) | Query Lambda | Humans with CloudWatch Logs read access; the metric filters and dashboard of the observability setup; the Owner's weekly saved query "RAG unanswered questions", read in the console only. Only the Owner's AWS role reads the log group. |
+| Audit records | Log group `/rag/audit-retrieval` (note 7) | 30 days | Query Lambda | Humans with CloudWatch Logs read access; the metric filters and dashboard of the observability setup; the Owner's weekly saved query "RAG unanswered questions", read in the console only. Only the Owner's AWS role reads the log group. |
 | Cost counter and Spend stop | DynamoDB SystemStateTable (`RagIngestionStack`): `count#<date>`, `spend-stop` | `ttl`; daily counters expire after 2 days | Query Lambda, only keys `count#*`; Budget watcher Lambda (`CostControl`), only `spend-stop` | Query Lambda |
 | Model prompts and completions at Bedrock | Sent from the query Lambda to Bedrock; the model call runs in an EU Region through the `eu.` profile (note 8) | Not stored by this repo unless `invocationLogging=on`; Bedrock keeps no invocation log unless the account enables one | Query Lambda role | Bedrock service |
-| Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/rag/bedrock-invocations` (`RagRetrievalStack`, eu-west-1) (note 9) | 1 month; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
+| Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/rag/bedrock-invocations` (`RagRetrievalStack`, eu-west-1) (note 9) | 30 days; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
 | Answer-quality Eval judge data | Only when an Owner runs `pnpm run eval:score --judge agentcore` (note 11) | Not stored by this repo. AWS retention of on-demand `Evaluate` input is not known, because the AWS docs do not say. | The scorer with Owner credentials (`bedrock-agentcore:Evaluate`) | Owner |
-| CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), Knowledge Base logs | 1 month, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
-| Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`RagRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 1 month, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
+| CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), the Knowledge Base ingestion log | 30 days, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
+| Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`RagRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 30 days, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
 | Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 20) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 20) | Owner |
 | Secrets | Secrets Manager: `GitlabToken`, `ConfluenceToken`, and `ProxySecret` in `secret-header` mode | Until replaced; `removalPolicy` follows the stack | Owner by `put-secret-value`; CDK for the first `ProxySecret` value | Importer Lambdas; the query Lambda for `ProxySecret` |
 
@@ -83,7 +83,7 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 ### 3. Feedback notification
 
-Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. To see the full flow to the inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails). The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later.
+Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. To see the full flow to the inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails). The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later. The Pipe reads the DynamoDB stream of `FeedbackTable`, and DynamoDB keeps each stream record, comment included, for 24 hours.
 
 ??? note "Dead-letter queue payload detail"
 
@@ -182,7 +182,7 @@ The question text is also kept in `ConversationTable` (row "Conversation questio
 
 ### 18. State files
 
-State files hold no document text, title or personal data: only paths, hashes and sync metadata under `ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`.
+State files hold no document text. They hold paths, hashes and sync metadata under `ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`, and while a Confluence import of the space is paused part-way, the file also holds the title of each page listed and not yet fetched. A GitLab path or a Confluence page title can contain a person's name.
 
 ??? note "Fields stored in each state file"
 
@@ -212,7 +212,7 @@ No record holds the identity of a single user. The `x-rag-user` header from the 
 
 ### How personal data is deleted
 
-Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after `RetentionDays.ONE_MONTH` (30 days), feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
+Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after 30 days, feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
 
 A withdrawn source document leaves the index when the next sync successfully indexes its deletion.
 
@@ -222,7 +222,7 @@ Existing conversations can keep cited passages until they expire.
 
 ### Who reads the data
 
-Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role: the Deployer creates it as [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role) describes.
+Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role: the person with AWS admin rights creates it as [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role) describes.
 
 ### Approval of indexed sources
 

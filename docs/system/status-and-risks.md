@@ -4,7 +4,7 @@ In order to show where HIBA stands, we record what runs where, open Owner decisi
 
 - Production is not deployed yet (`deployment/production.json` holds placeholders and the GitLab CI pipeline has not run).
 - Dev stacks were torn down after testing, leaving only `CDKToolkit` and 3 leftover custom-resource log groups (tracked in row 4.4).
-- Go-live requires closing the open Owner decisions below and completing [Release checks](../release-checks.md#before-access-opens).
+- Go-live requires completing [Release checks](../release-checks.md#before-access-opens) and closing the open Owner decisions below, except row 5.5, which closes 1 month after go-live.
 
 ## What runs where
 
@@ -91,7 +91,7 @@ The Owner decides who receives alerts and who acts on them.
 | 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. Each new thumbs-down sends 1 email to the alert address | | |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes | | |
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | When deployed with the source mock, `GitlabToken` holds a placeholder, so syncing a real GitLab with it fails with HTTP 401 and triggers alerts. To update it, follow [Put a token into its secret](../sources-and-tokens.md#put-a-token-into-its-secret) | | |
-| 5.5 | Review the Non-answer check 1 month after go-live | Count its calls and refusals before the 30-day audit log expires ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
+| 5.5 | Review the Non-answer check 1 month after go-live | The Owner or the Deployer counts its calls and refusals before the 30-day audit log expires, and the Owner decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
 | 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Hand over](../deploy/hand-over.md) note | | |
 | 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | | |
 
@@ -124,7 +124,7 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 ### The review of the Non-answer check
 
-In order to decide whether to keep the [Non-answer check](../current-decisions.md#answering), run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check).
+In order to decide whether to keep the [Non-answer check](../current-decisions.md#answering), run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check). The Owner or the Deployer counts how often the check runs and how often it refuses, and reports the 2 numbers with the time range. The Owner then judges them and decides whether to reopen the decision to keep the check.
 
 ## Results of the dev tests
 
@@ -279,7 +279,7 @@ In order to show what we have not built or set yet, we list each requirement the
 
 | Id | Requirement | What is missing |
 |---|---|---|
-| CHAT-10 | Each citation must show how fresh its source is. | The citation shows "updated <date>" when the source carried a date, and no date otherwise. The chat also shows the index age. |
+| CHAT-10 | Each citation must show how fresh its source is. | The citation shows "updated <date>" when the source carried a date, and no date otherwise. No rule covers a cited source that has no date. The chat also shows the index age. |
 | SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | No number is set. |
 | COST-6 | The cost estimates must be checked against the first real bill before the budget is approved. | No real bill exists yet. Row 4.1 sets the budget that the bill must confirm. |
 | COST-7 | The cost per ingested document or per GB indexed must be known. | Not known yet. |
@@ -352,6 +352,7 @@ Each item names the claim, the page it is on and what would settle it.
 - A question of 4,000 characters is at most 4,000 tokens, even for non-Latin text ([Token and text sizes](cost.md#token-and-text-sizes)). A token count of non-Latin text, for example with the Bedrock `CountTokens` call, settles it.
 - The Knowledge Base counts the 512-token passage size with the embedding tokenizer, not the Claude one ([Token and text sizes](cost.md#token-and-text-sizes)). The AWS docs name no tokenizer for `maxTokens`, so a token count of a stored chunk settles it.
 - Personal-data masking stays within 5 text units, which holds only at 6.25 characters an output token or less ([Token and text sizes](cost.md#token-and-text-sizes)). A measure of the characters per output token settles it.
+- How the factor of 0.07 USD a question in the budget rule was chosen is not recorded ([Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). A statement from the Owner settles it.
 - The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). A measured count settles it.
 - The S3 Vectors bytes that a query processes, which depend on the index size ([Cost per question](cost.md#cost-per-question)). A measured index size settles it.
 - The time window of the 36,510 log bytes for 81 query Lambda invocations ([Cost per question](cost.md#cost-per-question)). A new measurement with a recorded window settles it.
@@ -407,7 +408,17 @@ Each item names the claim, the page it is on and what would settle it.
 ### Operations
 
 - The Logs Insights query for the Non-answer check review has not run against a deployed log group ([Operations](../operations.md#review-the-non-answer-check)). Running it on `/rag/audit-retrieval` with real traffic settles it.
+- The 4 audit record queries have not run against a deployed log group ([Audit record queries](../operations.md#audit-record-queries)). Running each on `/rag/audit-retrieval` with real traffic settles it.
+- The procedure to re-index S3 content only, including its permission list with `iam:PassRole`, has not run on a deployed stack ([Re-index existing S3 content only](../operations.md#re-index-existing-s3-content-only)). Running it in a dev test settles it.
+- The permission list of [Stop the sync](../operations.md#stop-the-sync) is not checked action by action. Running the procedure with a role that holds only that list settles it.
+- Steps 1 to 3 of the table restore and their permissions have not run on a deployed stack ([Recover a table](../operations.md#recover-a-table)). A dev restore of `SystemStateTable` with PITR on settles it.
+- The full sequence to replace the Knowledge Base in dev has not run since the step that sets the data sources to `RETAIN` was added ([Replace the Knowledge Base in dev](../operations.md#replace-the-knowledge-base-in-dev)). Running it in dev settles it.
+- After a Spend stop reset, the check prints `null` (`None` with text output). This comes from the AWS CLI output code, not from a run ([Spend stop](../operations.md#spend-stop)). Running the check after a reset in dev settles it.
 - Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)), live shared-secret rotation in `secret-header` mode ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)), and live DynamoDB PITR table cutover ([Recover a table](../operations.md#recover-a-table)) have not run on a deployed stack. Running each procedure in a dev test settles it.
+
+### Query the API directly
+
+- The requests `Query - wrong shared secret` and `Feedback - thumbs down` have not run against a deployed API ([Run the collection in the Bruno app](../call-the-api-by-hand.md#run-the-collection-in-the-bruno-app)). Running the collection against dev in mode `secret-header` settles it.
 
 ### Release checks
 
@@ -452,6 +463,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Sources and tokens
 
+- A `null` `default_branch` means an empty repository; GitLab does not document this, and the importer code marks it for checking ([The GitLab token](../sources-and-tokens.md#the-gitlab-token)). A call on an empty project settles it.
 - Basic authentication with a scoped Confluence Cloud service-account token on the gateway URL (`https://api.atlassian.com/ex/confluence/<cloudId>`) has not run against a live Confluence site ([Sources and tokens](../sources-and-tokens.md#the-confluence-token)). Running the verification `curl` check against a live Confluence Cloud site settles it.
 
 ### Semantic chunking

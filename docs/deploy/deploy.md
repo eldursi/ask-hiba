@@ -37,7 +37,7 @@ In order to run the pipeline jobs, GitLab needs a runner that uses the Docker ex
 
 If the company sends npm traffic through its own registry, that registry must answer `pnpm audit`. If the `dependency-audit` job fails with a network or 404 error, stop and report.
 
-No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 5 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to the 5 hosts above.
+No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 5 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to `docker.io`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. They never reach `awscli.amazonaws.com` or `deb.debian.org`, which only the 2 deploy jobs use, so `deployment:review` is the first job that tests those 2 hosts.
 
 ### The project settings
 
@@ -60,9 +60,7 @@ In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCO
 - As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy. The Owner named who sets them in [question 9](prepare.md#ask-the-owner-the-questions).
 - As a role that the runner already has. Then every job on that runner receives the role, on every branch, so the runner admin must mark the runner as protected.
 
-??? note "EC2 runner instance metadata hop limit"
-
-    On an EC2 runner, set the instance metadata hop limit to 2 or more so Docker containers can reach the instance role.
+On an EC2 runner, set the instance metadata hop limit to 2 or more. With a lower limit, Docker containers cannot reach the instance role and the jobs get no credentials.
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
 
@@ -87,7 +85,7 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 
 The CDK bootstrap image-publishing role is not needed, and the 5 validation jobs need no AWS rights.
 
-Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. Running `deployment:review` in step 4 of [Run the deploy](#run-the-deploy) verifies all 12 rights in the table above end to end (the GitLab CI pipeline has not run live).
+Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. Running `deployment:review` in step 4 of [Run the deploy](#run-the-deploy) exercises the rights marked `deployment:review` or `both` in the table above, but a green review does not prove all 12 rights. A missing right that the table says only warns gives a `WARN` line in the log and a green job. Before the first deploy there is no index and no query function, so the index mode and guardrail reads cannot run. `deployment:production` exercises the guardrail read, and the index mode read runs at the next `deployment:review` after the first deploy. Read every `WARN` line of the review log, and fix the missing right before the deploy (the GitLab CI pipeline has not run live).
 
 ??? note "Placeholder comment in `.gitlab-ci.yml`"
 

@@ -40,7 +40,7 @@ Add 1 model call to split a complex question before retrieval (still 1 pass, not
 
 ### R3. Evaluation set in CI (effort M)
 
-The Evaluation (`eval/`) runs cases through `/query`, and CI's `eval-gate` reports without blocking ([GitLab CI pipeline](ci-pipeline.md)). In order to isolate retrieval, generation and abstention drops, add separate measures in CI:
+The Evaluation (`eval/`) runs cases through `/query` and blocks no release. CI's `eval-gate` job scores only a stored test input below the pass marks, and it scores a live run only when the variable `EVAL_OBSERVATIONS` names one ([GitLab CI pipeline](ci-pipeline.md)). A live Evaluation run in CI is proposed, not built. In order to isolate retrieval, generation and abstention drops, add separate measures in CI:
 
 | Measure | What it covers |
 |---|---|
@@ -48,7 +48,7 @@ The Evaluation (`eval/`) runs cases through `/query`, and CI's `eval-gate` repor
 | Generation | Faithfulness (whether Evidence supports the answer) and answer relevancy, scored by an Eval judge. |
 | Abstention | Refusal precision and recall on out-of-corpus questions to calibrate the Non-answer check. |
 
-Include a human-reviewed subset because model Eval judges make mistakes. Managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/) is an alternative to a custom Eval judge.
+The Evaluation set holds no follow-up questions, so a measurement of follow-up answers is outstanding. Include a human-reviewed subset because model Eval judges make mistakes. Managed [Bedrock RAG Evaluation](https://aws.amazon.com/about-aws/whats-new/2025/03/amazon-bedrock-rag-evaluation-generally-available/) is an alternative to a custom Eval judge.
 
 ### R4. Graded self-check after generation (effort M)
 
@@ -70,4 +70,4 @@ Use Haiku for decomposition and self-checks, and cap passages passed to the mode
 
 ## Where to start
 
-R1 is small and fits S3 Vectors (neither R1 nor R2 has been measured yet). R3 provides the calibration that the Non-answer check depends on.
+R1 is small and fits S3 Vectors (no ticket measures R1 or R2, and we chose the reranker settings without a measurement). R3 provides the calibration that the Non-answer check depends on.

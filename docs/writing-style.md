@@ -23,7 +23,7 @@ In order to make each sentence say exactly what happens, we write it by these ru
 - Write a number as digits when the number is the fact ("the sync runs at 2 fixed times a day"), and "a" or "one" when it is an article ("starts an ImportSource run for each source"). Do not start a sentence with a digit.
 - Use British spelling in prose. AWS names and code names stay as they are written.
 - Aim for about 25 words per sentence and 3 to 4 sentences per paragraph. When a paragraph covers 3 or more cases, use a list or subheadings.
-- Describe the system as it is today across every page, not only in ADRs. Leave out negations of removed designs, dead fields or past migrations unless a reader genuinely needs a current product boundary (such as "no Jira source" in the employee guide). Design history belongs in ADRs and git, not everyday prose.
+- Describe the system as it is today across every page, not only in ADRs. Leave out negations of removed designs, dead fields or past migrations unless a reader needs a current product boundary (such as "no Jira source" in the employee guide). Design history belongs in ADRs and git, not everyday prose.
 
 ## Flow
 
@@ -39,7 +39,7 @@ In order to let a reader follow a section without stopping, each paragraph walks
 
 ## Clarity
 
-In order to keep prose crisp without forcing readers to hunt for terms, link to the glossary or the home page with at most 1 short gloss in a sentence.
+In order to keep prose short without forcing readers to hunt for terms, link to the glossary or the home page with at most 1 short gloss in a sentence.
 
 - Link to the [glossary](glossary.md) or the topic's home page on first mention, adding at most 1 short gloss when needed for the sentence. Do not re-define every component inline on every page.
 - Keep user guides (`Use HIBA`) free of AWS implementation detail; explain what the reader sees and does, and link to `How it works` for mechanics.

@@ -35,7 +35,7 @@ In order to let you check a choice before arguing it again, we list each rule in
 | Daily cap and Spend stop | One org-wide Daily question cap (no per-team logic) and Spend stop item (`pk=spend-stop`) in `SystemStateTable` guard every question ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). | [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 | AWS retries | Retry budgets live in `src/implementations/aws-client-config.ts`: 1 attempt for writes and model calls, 3 for token-free reads, audit writes and ops emails. | |
 | Budget | A monthly AWS Budget filtered on `user:project$rag-system` triggers the Budget watcher to set the Spend stop at 100 % actual spend ([Cost](system/cost.md)). | [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| Cost visibility | The CloudWatch dashboard shows cost widgets; Bedrock invocation logging is opt-in and off in production. | |
+| Cost visibility | The CloudWatch dashboard shows cost widgets; Bedrock invocation logging is opt-in (`invocationLogging`, off by default) and off in dev. | |
 
 ## Sync and corpus
 
@@ -46,10 +46,10 @@ In order to let you check a choice before arguing it again, we list each rule in
 | Sync timing and alarms | Alarm thresholds and synth pacing checks guard sync duration and freshness ([Alarms](RUNBOOK.md), [Configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). | |
 | Sync failures and lock recovery | Sources fail independently with 1 ops email per failed run; the next schedule recovers an ended run's lock when safe ([The source lock and its recovery](system/sync-reference.md#the-source-lock-and-its-recovery)). | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
 | Sync state | Each project or space keeps 1 conditional-write state file (`ingestion-state/<source>/<scope>.json`) with an Owner mark; each importer accesses only its own prefix. | [ADR-0026](adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md) |
-| Held-back and removed content | Documents failing 3 runs are held back (marked deprecated) and retried once per schedule; removed Confluence pages get removal markers via full listing comparison; removed scopes clean up under an Owner mark ([Sync reference](system/sync-reference.md)). | |
+| Held-back and removed content | A document that fails to read in 3 import runs in a row is held back and retried once per schedule, and its stored older version is marked deprecated so answers do not cite it; removed Confluence pages get removal markers via full listing comparison; removed scopes clean up under an Owner mark ([Sync reference](system/sync-reference.md)). | |
 | Document and metadata limits | No document body size cap (Bedrock per-file quota 50, unit unconfirmed); importer holds back metadata at 921 bytes against Bedrock's 1 KB / 35-key vector cap ([Stage 4: Index](system/sync-reference.md#stage-4-index)). | |
-| Source formats | GitLab imports `.md` files using a bundled allowlist; Confluence stores rendered HTML (`export_view`) and reads deprecated flags from the complete label listing ([Sources and tokens](sources-and-tokens.md)). | |
-| Index and chunking | Semantic chunking (512 tokens) and S3 Vectors index settings cannot change in place: changing them replaces the data source or index. | [ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
+| Source formats | GitLab imports `.md` files using a bundled allowlist; Confluence stores rendered HTML (`export_view`), which Bedrock keeps as tables but without the indentation of code (we accept that loss), and reads deprecated flags from the complete label listing ([Sources and tokens](sources-and-tokens.md)). | |
+| Index and chunking | Semantic chunking (512 tokens), the S3 Vectors index settings and the non-filterable metadata keys cannot change in place: changing them replaces the data source or index. | [ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 | Knowledge Base | Every Knowledge Base is declared as a native CloudFormation resource. | [ADR-0028](adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md) |
 
 ## Infrastructure and access
@@ -58,10 +58,10 @@ In order to let you check a choice before arguing it again, we list each rule in
 |---|---|---|
 | Region | Stacks deploy only to `eu-west-1`; model calls use `eu.` inference profiles across 6 EU Regions (Rerank in `eu-central-1`), enforced at synth and review. | |
 | API access | Mode `none` (default, accepted risk because corpus is employee-readable) has no authentication; mode `secret-header` requires `x-rag-shared-secret` and binds conversations to `x-rag-user` ([Answering](system/answering.md#api-protection-modes)). | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md), [ADR-0010](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
-| API endpoint | Always a `REGIONAL` REST API with enhanced TLS 1.2/1.3, `POST`-only methods and explicit CORS origins. | |
+| API endpoint | Always a `REGIONAL` REST API with enhanced TLS 1.2/1.3, `POST` methods (plus `OPTIONS` for CORS when origins are configured) and explicit CORS origins. | |
 | Backstage limits | Backstage backend enforces per-user and in-flight limits; API Gateway sets the stage throttle; plugins pin Backstage 1.51.0 ([Limits on the question path](system/question-path-reference.md#limits-on-the-question-path)). | |
 | Shared contracts | `contracts/query-settings.ts` owns all query Lambda settings (validated at synth and cold start), and `contracts/runtime-constants.ts` owns shared constants. | |
-| Least-privilege resources | Every resource and IAM grant has an active caller; account-wide security services (CloudTrail, GuardDuty, Security Hub, IAM Access Analyzer) are owned by the AWS account team. | |
+| Least-privilege resources | Every resource and IAM grant has an active caller, and the importers get only the S3 actions they call; the stacks add no `CDKMetadata`; account-wide security services (CloudTrail, GuardDuty, Security Hub, IAM Access Analyzer) protect a whole AWS account, so whoever runs the account decides on them. | |
 
 ## Frontend
 
@@ -74,8 +74,8 @@ In order to let you check a choice before arguing it again, we list each rule in
 | Topic | Rule today | ADR |
 |---|---|---|
 | Alarms | Architecture tests pin all alarm names and require 1 row per alarm in [Alarms](RUNBOOK.md); all alarms publish to `OpsAlerts`. | |
-| Audit | Audit records distinguish input blocks, answer-side blocks and empty evidence via `steps` and record `contextUsagePercent` (0 on refusals). | |
-| Personal data | Automatic expiry deletes audit and operational logs after `RetentionDays.ONE_MONTH` (30 days), feedback after 30 days and conversations after 24 h; only the Owner's AWS role reads audit logs ([Personal data and retention](system/data-flow-inventory.md)). | |
+| Audit | Audit records distinguish input blocks, answer-side blocks and empty evidence via `steps`, keep the steps of the draft answer (the answer before the Answer policy checks it) ahead of the policy's own steps on every path, and record `contextUsagePercent` (the cited passages over all retrieved passages, times 100 and rounded; 0 on refusals). | |
+| Personal data | Automatic expiry deletes audit and operational logs after 30 days, feedback after 30 days and conversations after 24 h; only the Owner's AWS role reads audit logs ([Personal data and retention](system/data-flow-inventory.md)). | |
 | Feedback | Thumbs-down items send 1 email to `OpsAlerts` via `FeedbackNotify` Pipe with no daily cap ([Feedback emails](RUNBOOK.md#feedback-emails)). | |
 | Withdrawal procedure | Delete at source for routine removal; urgent removal deletes S3 objects and runs a manual sync ([Withdrawn content](operations.md#withdrawn-content)). Removing the last scope of a source is unsupported. | |
 

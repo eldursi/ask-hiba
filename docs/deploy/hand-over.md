@@ -53,9 +53,7 @@ Tokens go only into Secrets Manager. Never put a token in `deployment/production
 
 The token holder runs this block in their own shell, with the secret ids that you give them (or have the person with AWS admin rights run the 2 `describe-stack-resources` commands first). Run only the parts for the sources you use.
 
-??? note "Shell notes (zsh and interrupted input)"
-
-    The block works in both zsh and bash because it uses `stty -echo` and `read -r` instead of `read -p`. The shell refuses to overwrite an existing token file, so inspect any existing file before removing it. If a command fails or you interrupt it, run `stty echo`, remove the temporary file and `unset TOKEN` before trying again.
+The block works in both zsh and bash because it uses `stty -echo` and `read -r` instead of `read -p`. The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and run `unset TOKEN` before you try again.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
@@ -128,7 +126,7 @@ The Owner needs an AWS role that reads the audit logs, the feedback table and th
 
    The operations procedures also hold actions that change the system: start a sync, set the Spend stop, delete objects, stop the feedback emails and disable a schedule. This role does not hold them. The repository names no role that runs these actions, so ask the Owner which role runs them and report the answer.
 
-3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every other role that the Owner or the Deployer uses. The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every other role that the Owner or the Deployer uses. The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
    ```bash
    aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
@@ -189,7 +187,7 @@ If `modelArn` in `deployment/production.json` is the company's own application i
 
 ### Run the first sync
 
-The first sync copies configured pages into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of a company corpus can take hours plus indexing, because we have not measured import throughput yet.
+The first sync copies configured pages into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. We have not measured the import throughput.
 
 ??? example "The first sync, step by step"
 
@@ -246,7 +244,7 @@ Any failure that a step function handles ends in an email to the ops topic: "RAG
 
    A `RAG_INGEST_PROJECT_STALE` line, the email "RAG sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
 3. Repeat steps 1 and 2 with `{"source":"confluence"}`, `confluence-$RUN` and a new run name, if Confluence is a source.
-4. Once CloudWatch evaluates the 2-hour period containing the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM` (a single completed sync is enough to clear the 11-of-11 alarm; it does not take the full ~22-hour silence window, though exact wall-clock clear latency is unmeasured). The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM`. A single completed sync is enough, and the alarm does not wait for the full silence window of about 22 hours. The time from the sync to `OK` is not measured. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ### Turn on the sync schedules
 

@@ -107,7 +107,7 @@ An error box replaces the reply: its title names the problem and the message und
 | Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout (`rag.timeoutMs`) is lower than the browser's 35-second wait and the API took longer. | Try again. |
 | Something went wrong | The browser's own text, such as "Failed to fetch", or "Request failed with status N" | The browser lost the connection, or received an unexpected status with no message (such as HTTP 500). | Check your connection and try again. |
 | Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask with other words. |
-| Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4,000 characters. | Shorten the question. |
+| Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4,000 characters. The chat box sets no limit, so you learn this only after you send. | Shorten the question. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or origin (points to a changed setup when seen in Backstage). | Report it. |
 | Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended, or the API requires a shared secret that Backstage did not send or has an old value for. | Sign in to Backstage again. Report it if it stays. |
 | Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within 35 seconds. | Try again. |

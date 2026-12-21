@@ -32,6 +32,8 @@ The Deployer edits no file in the repository, setting the values below as enviro
 
 The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 8 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
 
+Do not set `invocationLogging=on` before you check that no other workload in the dev account uses model invocation logging. An account and Region hold only 1 model invocation logging configuration, so the deploy replaces any existing one and overwrites the logging setting of another workload in the account, and nothing reports it. The setting also logs prompts and answers unmasked.
+
 ??? note "Optional settings (after the first deploy)"
 
     Set these only when the person with AWS admin rights asks ([configuration reference](deploy/configuration-reference.md)):
@@ -42,7 +44,6 @@ The first deploy of a new account sets no source (`gitlabProjects`, `confluenceS
     - `evalSchedule=<EventBridge schedule expression>`: scheduled Evaluation run (can use the whole Daily question cap).
     - `rerankerModelArn=<foundation-model ARN in eu-central-1>`: adds Rerank in eu-central-1.
     - `guardrailTier=standard`: Standard tier for the input-output guardrail.
-    - `invocationLogging=on`: account-wide Bedrock model invocation logging (overwrites any existing account logging config and logs unmasked prompts and answers).
 
 ??? note "Dev account conventions (`DEPLOYER-FILL`)"
 

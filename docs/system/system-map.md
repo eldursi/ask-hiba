@@ -10,14 +10,14 @@ In order to answer from the configured pages, we import them, index them, answer
 
 <div class="grid cards">
 <ul>
-<li><p><strong>Import</strong></p><p>A scheduled <a href="../glossary.md#how-a-sync-works">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the Corpus bucket in S3.</p></li>
+<li><p><strong>Import</strong></p><p>When the schedules are enabled, a <a href="../glossary.md#how-a-sync-works">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the Corpus bucket in S3.</p></li>
 <li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into chunks, embeds them and stores them in an S3 Vectors index.</p></li>
 <li><p><strong>Answer</strong></p><p>The query Lambda searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
 <li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a Refusal instead of a guess when they do not.</p></li>
 </ul>
 </div>
 
-Import and index make up **Ingestion**, where each source (GitLab and Confluence) runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. The 2 parts fail and deploy separately.
+Import and index make up **Ingestion**, where each source (GitLab and Confluence) runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. Ingestion and Answering fail and deploy separately.
 
 | Part | Stack | Code | AWS resources |
 |---|---|---|---|
@@ -90,7 +90,7 @@ If you write pages and want to know when your change shows in answers, read [Pub
 
 ## Alarms and the Spend stop
 
-In order to notify the team when something breaks, CloudWatch alarms (covering query errors, refusals, sync failures and source freshness) publish to the shared alert topic. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first, and [Failure modes](failure-modes.md) lists how each part fails.
+In order to notify the team when something breaks, CloudWatch alarms publish to the shared alert topic, and a failed sync run sends an email. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first, and [Failure modes](failure-modes.md) lists how each part fails.
 
 In order to stop spending when the monthly budget is used up, the Budget watcher Lambda sets the Spend stop at 100 % of actual monthly spend, blocking every question with HTTP 429 until a person with DynamoDB write rights clears it. To see how the Daily question cap, Spend stop and monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 

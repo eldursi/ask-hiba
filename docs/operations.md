@@ -24,7 +24,7 @@ A dev account can also hold another project's stacks. The rule for that case is 
 
 ## Diagnose a user report
 
-In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/rag/audit-retrieval` for `RetentionDays.ONE_MONTH` (30 days). To link a user report to its record, we search by `traceId`.
+In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/rag/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
 
 When a record is missing, it matters which kind of request it was, because the kinds behave differently when the audit write fails:
 
@@ -65,6 +65,8 @@ Run these CloudWatch Logs Insights queries against `/rag/audit-retrieval` in `eu
   filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps, citedUris, contextUsagePercent
   ```
 
+The field names match the audit record that the query Lambda writes, but we have not yet run these 4 queries against a deployed log group. If a query returns an error, report the exact output.
+
 ### A thumbs-down report
 
 A thumbs-down report is negative feedback from a user. We find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields, and the table names each one:
@@ -77,16 +79,16 @@ A thumbs-down report is negative feedback from a user. We find the audit record 
 | `traceId` | The id that the thumbs-down report also carries |
 | `errorDetail` | The internal failure message |
 | `citedUris` | For an answer, the page URLs that it cites, or the S3 URI when a page has no `url` |
-| `contextUsagePercent` | For an answer, the share of the context that the retrieved passages filled |
+| `contextUsagePercent` | For an answer, the cited retrieved passages divided by all retrieved passages, times 100 and rounded; `0` on a refusal |
 | `retrievedSources[].key` | The key of each retrieved source |
 
-For an answer, the record also carries the cited pages and the share of the context that the answer used. A cited URL can differ from the key of a retrieved source, so we match a cited page to the retrieved sources by their key and do not compare strings. These 2 fields tell a retrieval problem from a generation problem:
+For an answer, the record also carries the cited pages and the share of the retrieved passages that the answer cites. A cited URL can differ from the key of a retrieved source, so we match a cited page to the retrieved sources by their key and do not compare strings. These 2 fields tell a retrieval problem from a generation problem:
 
 | What you see | What it means |
 |---|---|
 | `citedUris` are the wrong documents | A retrieval problem. Check the corpus, the embedding and the deprecation filter |
 | `citedUris` are the right documents | A generation problem. The model had the evidence and misread it |
-| `contextUsagePercent` very low | The answer used a small share of the retrieved passages. Check the ranking and the number of results |
+| `contextUsagePercent` very low | The answer cites a small share of the retrieved passages. Check the ranking and the number of results |
 | `citedUris` empty on an answer | It answered without citing anything; check the code that decides to answer or refuse, and the refusal path |
 
 The record deliberately holds no text snippets, because the URI identifies the document. Copying document text into a second store would give that text a second retention policy.
@@ -157,8 +159,8 @@ aws dynamodb put-item --table-name "$SYSTEM_STATE_TABLE" \
   --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"<you> - <reason>"}}'
 # RESET (resume):
 aws dynamodb delete-item --table-name "$SYSTEM_STATE_TABLE" --key '{"pk":{"S":"spend-stop"}}'
-# CHECK (is it engaged right now?) - no output at all means NOT engaged, which is also what a
-# replaced table looks like. --consistent-read because the guard reads it that way.
+# CHECK (is it engaged right now?) - `null` (`None` with text output) means NOT engaged, which is
+# also what a replaced table looks like. --consistent-read because the guard reads it that way.
 aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
   --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
 ```
@@ -179,7 +181,16 @@ Until someone activates the `project` cost-allocation tag in Billing, the budget
 
 ## Stop the sync
 
-In order to stop the ingestion spend and the ingestion writes, which the Spend stop leaves running, we stop the sync. No single command stops ingestion, so we do these steps:
+In order to stop the ingestion spend and the ingestion writes, which the Spend stop leaves running, we stop the sync. No single command stops ingestion, so we do these steps.
+
+Set Region `eu-west-1` first ([Before you run a command](#before-you-run-a-command)). The steps need these permissions:
+
+- `scheduler:ListSchedules`, `scheduler:GetSchedule` and `scheduler:UpdateSchedule`.
+- `iam:PassRole` on the execution role of the schedule, because `update-schedule` sends the role again ([AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)).
+- `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` and `states:StopExecution`.
+- `bedrock:StopIngestionJob`.
+
+We have not checked this list action by action on a deployed stack. The Owner's read-only AWS role holds none of these write permissions. Which role stops a sync is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
 
 1. Disable the schedule of each source (the first part of the block below).
 2. List the ImportSource and IndexSource runs that are in progress (`RagIngestionStack-import-source`, `RagIngestionStack-index-source`).
@@ -337,7 +348,7 @@ In order to bring the corpus up to date outside the schedule, start `ImportSourc
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`. The Owner's read-only AWS role holds none of these write permissions; which role runs manual syncs is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`. The Owner's read-only AWS role holds none of these write permissions; which role runs manual syncs is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
 
 ### Full sync via ImportSource
 
@@ -362,7 +373,7 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
      --query '[status,output]' --output text
    ```
 
-   Expect `SUCCEEDED` and an output without `"acquired":false`.
+   Expect `SUCCEEDED` and an output without `"acquired":false`. Straight after the start the status is `RUNNING`, and an import can run for hours, so repeat the command until the status is no longer `RUNNING`.
 
 3. Confirm `IndexSource` indexed the import and updated `source#<source>`:
 
@@ -375,11 +386,11 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
      --key '{"pk":{"S":"source#gitlab"}}' --consistent-read --query 'Item.indexedAt.S' --output text
    ```
 
-   Expect `IndexSource` status `SUCCEEDED` with `"finalised":{"status":"indexed"` and a new `indexedAt` timestamp.
+   Expect `IndexSource` status `SUCCEEDED` with `"finalised":{"status":"indexed"` and a new `indexedAt` timestamp. `IndexSource` starts only after the consumer picks up the index request, so at first `describe-execution` can return `ExecutionDoesNotExist`, and it then follows the ingestion job for as long as the job runs. Repeat the command until the status is no longer `RUNNING`.
 
 ### Re-index existing S3 content only
 
-A manual `start-ingestion-job` does not lock the source, and the importer's lock check looks only for a job that `IndexSource` started, so a scheduled import can write while the manual job reads.
+A manual `start-ingestion-job` does not lock the source, and the importer's lock check looks only for a job that `IndexSource` started, so a scheduled import can write while the manual job reads. We have not run this procedure on a deployed stack.
 
 1. Disable both sync schedules ([Stop the sync](#stop-the-sync)) and confirm no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
 2. Look up the Knowledge Base and data source ids, then start the ingestion job:
@@ -421,10 +432,10 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
      --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
    ```
 
-2. Read 1 message from `IndexSourceDlq`:
+2. Read 1 message from `IndexSourceDlq`. The queue hides a received message for 30 seconds by default, so the command hides it for 5 minutes while you start the run. This lowers the chance that a second person receives and replays the same message, but a standard queue can still deliver a message twice, so agree on one person who replays:
 
    ```bash
-   MSG=$(aws sqs receive-message --queue-url "$DLQ_URL" --max-number-of-messages 1 --output json)
+   MSG=$(aws sqs receive-message --queue-url "$DLQ_URL" --max-number-of-messages 1 --visibility-timeout 300 --output json)
    REQUEST=$(printf '%s' "$MSG" | jq -r '.Messages[0].Body')
    RECEIPT=$(printf '%s' "$MSG" | jq -r '.Messages[0].ReceiptHandle')
    printf '%s\n' "$REQUEST"
@@ -438,7 +449,16 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
      --name "$RUN" --input "{\"request\":$REQUEST}"
    ```
 
-4. Check the execution outcome:
+4. When `start-execution` prints an `executionArn`, delete the handled message from `IndexSourceDlq` and confirm the queue is empty. Delete it now and not after the outcome, because `IndexSource` can run for hours and the message becomes visible again once the 5 minutes pass:
+
+   ```bash
+   aws sqs delete-message --queue-url "$DLQ_URL" --receipt-handle "$RECEIPT"
+   aws sqs get-queue-attributes --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
+   ```
+
+   Expect `ApproximateNumberOfMessages` equal to `0` (when no other messages wait), and `IndexSourceDlqAlarm` returns to `OK` after 1 quiet 5-minute period. If `start-execution` failed, do not delete the message.
+
+5. Check the execution outcome, and repeat the command until the status is no longer `RUNNING`:
 
    ```bash
    aws stepfunctions describe-execution --execution-arn "${SM/:stateMachine:/:execution:}:$RUN" \
@@ -446,15 +466,6 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
    ```
 
    Expect `SUCCEEDED` with `"finalised":{"status":"indexed"` (or `"superseded"` / `"released"` with `"reason":"importIncomplete"`). A `FAILED` run with `LockLost` means the request is out of date and a newer sync covers the source.
-
-5. Delete the handled message from `IndexSourceDlq` and confirm the queue is empty:
-
-   ```bash
-   aws sqs delete-message --queue-url "$DLQ_URL" --receipt-handle "$RECEIPT"
-   aws sqs get-queue-attributes --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
-   ```
-
-   Expect `ApproximateNumberOfMessages` equal to `0` (when no other messages wait), and `IndexSourceDlqAlarm` returns to `OK` after 1 quiet 5-minute period.
 
 ??? note "When a replay ends in LockLost"
 
@@ -633,7 +644,11 @@ In order to restore lost items from `SystemStateTable` or `FeedbackTable`, use D
 
     A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `SystemStateTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
 
-Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime`, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
+Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6). The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
+
+A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored `SystemStateTable` the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
+
+We have not run steps 1 to 3 on a deployed stack, so if a step gives a result that is not described here, stop and report the exact output.
 
 1. Confirm PITR is enabled and inspect its restorable window:
 
@@ -672,15 +687,14 @@ Before restoring a table, set Region `eu-west-1` and get Owner approval before c
 
 Some settings of the Knowledge Base and the index can be set only once, so changing them forces replacement and fails a normal deploy with `409 AlreadyExists` on the fixed Knowledge Base name (`AGENTS.md`, "Cannot change in place"). This procedure is for development only.
 
-1. Look up the vector bucket and index names (`aws s3vectors list-vector-buckets`, then `aws s3vectors list-indexes --vector-bucket-name <B>`) and delete the index:
+1. Set each Knowledge Base data source to the data deletion policy `RETAIN`, then delete the vector index, as steps 1 to 3 of [Tear down the dev stacks](#tear-down-the-dev-stacks) show. Do not skip `RETAIN`: each data source has the policy `DELETE`, and after the index is gone the destroy then fails with "Unable to delete data from vector store" and leaves the stack `DELETE_FAILED`. Do not use `delete-vectors`, because it needs an explicit `--keys` list.
+2. Destroy both stacks with the same `CTX` array used at deploy time. `cdk destroy RagIngestionStack` also selects `RagRetrievalStack`, which depends on it, so we name both and pass `--force`:
 
    ```bash
-   aws s3vectors delete-index --vector-bucket-name <B> --index-name <I>
+   pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
    ```
 
-   Do not use `delete-vectors`, because it needs an explicit `--keys` list.
-2. Run `pnpm exec cdk destroy RagIngestionStack` (pass the dev `--context` flags).
-3. Deploy fresh with `./scripts/deploy-dev.sh --deploy`.
+3. Deploy fresh with `./scripts/deploy-dev.sh --deploy $CTX`.
 4. Confirm `RagIngestionStack` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].status" --output text` prints `ACTIVE`.
 
 ### Replace the Knowledge Base in production
@@ -761,9 +775,9 @@ Leave the `CDKToolkit` stack, because every later deploy to the account needs it
 
 ## Review the Non-answer check
 
-The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
+The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 30 days after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
 
-1. Take the go-live date, the day Users got access, and do the count 1 month after it. The audit log keeps records for `RetentionDays.ONE_MONTH` (30 days), so do not wait longer than that.
+1. Take the go-live date, the day Users got access, and do the count 30 days after it. The audit log keeps records for 30 days, so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
 
    ```
@@ -840,7 +854,7 @@ In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the
    aws logs delete-log-group --log-group-name <NAME>
    ```
 
-6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, and `aws s3vectors list-vector-buckets` and `aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text` print nothing.
+6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, `aws s3vectors list-vector-buckets` prints an empty `vectorBuckets` list, and `aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text` prints nothing.
 
 ??? note "Why the vector index must be deleted before cdk destroy"
 

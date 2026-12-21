@@ -181,7 +181,7 @@ The Budget watcher sets the Spend stop at 100 % of the monthly budget ([Cost](sy
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.
 
-The alarm itself returns to `OK` after 1 quiet 1-minute period even while the Spend stop stays engaged. To confirm answering has resumed after a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect no output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop` (the automatic Budget watcher path has not run live).
+The alarm itself returns to `OK` after 1 quiet 1-minute period even while the Spend stop stays engaged. To confirm answering has resumed after a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect `null`, or `None` with text output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop` (the automatic Budget watcher path has not run live).
 
 ### The Budget watcher fails
 
@@ -253,7 +253,7 @@ A GitLab project or a Confluence space could not be listed, and it keeps its doc
 2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 
-The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOPE_DONE` line shows `"status":"complete"` and `"partial":false`, with no new `RAG_INGEST_PROJECT_STALE` line.
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOPE_DONE` line shows `"status":"complete"`, with no new `RAG_INGEST_PROJECT_STALE` line. The line shows `"partial":false` only when no document of that project or space is held back, so a held-back document makes it `true` for an unrelated reason.
 
 ??? note "Partial imports and access revocations"
 
@@ -266,7 +266,7 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `RAG_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix after the next sync by checking no new `RAG_INGEST_HELD_BACK` line appears for that document and `RAG_INGEST_SCOPE_DONE` shows `"partial":false`.
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix after the next sync by checking no new `RAG_INGEST_HELD_BACK` line appears for that document and `RAG_INGEST_SCOPE_DONE` shows `"partial":false` (that holds only when no other document of the project or space is held back).
 
 ??? note "Metadata size limit cause"
 
@@ -337,7 +337,7 @@ Someone stopped an IndexSource run. Its source lock and the old last complete sy
 
 1. Stop the ingestion job, or leave it: the next schedule skips the source while a job of that source is active.
 
-Confirm the ingestion job status is `STOPPED` or `COMPLETE` with `aws bedrock-agent get-ingestion-job`; the alarm returns to `OK` after 1 quiet 6-hour period, and the next ImportSource run recovers the lock and completes.
+Confirm with `aws bedrock-agent get-ingestion-job` that the ingestion job has ended: `STOPPED`, `COMPLETE` or `FAILED`; the alarm returns to `OK` after 1 quiet 6-hour period, and the next ImportSource run recovers the lock and completes.
 
 ### An index request reaches the dead-letter queue
 
@@ -389,7 +389,7 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 - An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
 - An index run that fails ends in the state `Failed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `Notify`.
 
-??? note "When a failed sync sends no email"
+!!! note "When a failed sync sends no email"
 
     In 2 accepted-risk cases a failed sync sends no email: when `NotifyFailure` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 

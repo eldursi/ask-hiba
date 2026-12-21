@@ -54,7 +54,7 @@ You will find the default amounts in the [configuration reference](../deploy/con
 
 When the Budget watcher sets the Spend stop, it logs a Spend stop set event. The Spend stop alarm, a CloudWatch alarm on that log event, publishes to the ops alerts topic, which emails the alert address that the Spend stop is set.
 
-After that, the Owner resets the Spend stop by hand, because AWS Budgets does not send that notification again in the same month: "Actual alerts are only sent out once per budget, per budget period" ([Best practices for AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)). Until the month ends, only the cap and the alerts protect spend. To see how to clear the Spend stop, read the [operations page](../operations.md#spend-stop).
+After that, a person resets the Spend stop by hand (which role does this is an open decision, row 5.6 in [Status and risks](../system/status-and-risks.md#operations)), because AWS Budgets does not send that notification again in the same month: "Actual alerts are only sent out once per budget, per budget period" ([Best practices for AWS Budgets](https://docs.aws.amazon.com/cost-management/latest/userguide/budgets-best-practices.html)). Until the month ends, only the cap and the alerts protect spend. To see how to clear the Spend stop, read the [operations page](../operations.md#spend-stop).
 
 ### The project cost tag
 

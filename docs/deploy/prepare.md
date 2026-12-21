@@ -205,7 +205,7 @@ The following rules decide the values that need more than a lookup.
 
 - `embeddingModelArn` is required and has no default in the code. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A later change replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
 - The repository file sets `dailyCap` to 5 questions for each employee who asks on a day, and `monthlyBudgetUsd` by the budget rule below. If the number of daily users changes, set `dailyCap` to 5 times that number. The defaults are in the [configuration reference](configuration-reference.md).
-- Set the budgets by the rules below ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the 0.07 USD per-question factor and why a budget below this triggers the Spend stop before the Daily question cap):
+- Set the budgets by the rules below ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the 0.07 USD per-question factor. A budget below the rule can reach 100 % of actual spend before the Daily question cap is reached, and then the Spend stop closes `/query`):
 
   | Key | Rule | Keep the default value when |
   |---|---|---|
@@ -246,6 +246,6 @@ The API runs in access mode `none` by default, with no authentication, and Owner
 
 ??? note "Custom resources and account-wide settings shown in the review"
 
-    Because CloudFormation cannot yet enable keyword search on an S3 Vectors index (`ENHANCED` mode) or set the grounding guardrail to the Standard tier, `deployment:review` shows 2 custom resources (`TextSearchConfig` and `GroundingGuardrail`), each with its own Lambda function.
+    The system answers with hybrid search, which searches the vector index with keywords and vectors together, so the index must be in mode `ENHANCED`. A new vector bucket starts in that mode, and `deployment:review` refuses any other mode once the index exists. CloudFormation cannot yet turn on keyword search for the index or set the grounding guardrail to the Standard tier. Therefore `deployment:review` shows 2 custom resources (`TextSearchConfig` and `GroundingGuardrail`), each with its own Lambda function.
 
     The stacks change no account-wide setting: `cloudWatchRole: false` leaves the API Gateway CloudWatch logging role untouched, and Bedrock model invocation logging stays off (the dev-only context `invocationLogging=on` has no key in `deployment/production.json`). When the account already has a Cost Anomaly monitor for AWS services, passing its `anomalyMonitorArn` subscribes to it without creating a second monitor.

@@ -201,7 +201,7 @@ To see each stage, read [Stages 1 to 4 of the RAG pipeline](sync-reference.md#st
 
 ## What Content owners and the Owner see
 
-A Content owner sees edits in answers once a scheduled sync imports and indexes them; every answer shows the Index age, and deprecated or removed scopes leave the index on the next sync ([Publish, change or remove a page](journey-content-owner.md)).
+A Content owner sees edits in answers once a scheduled sync imports and indexes them; every answer and Refusal shows the Index age, pages marked deprecated are excluded once indexed, and a project or space that leaves the configured list leaves the index on the next sync ([Publish, change or remove a page](journey-content-owner.md)).
 
 In order to report sync failures, failed runs send 1 email (`"RAG sync: import failed"` or `"RAG sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
 

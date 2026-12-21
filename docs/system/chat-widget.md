@@ -88,7 +88,7 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 
 ## Light and dark theme
 
-The chat takes its colours from the Backstage Material UI v4 theme via `ThemedRagChat`, matching both light and dark modes. Text pairs target WCAG AA (4.5:1) and focus rings/borders target 3:1 (WCAG 1.4.11); unit tests currently check refusal and error contrast in the default light and dark themes (`test/ThemedRagChat.test.tsx`).
+The chat takes its colours from the Backstage Material UI v4 theme via `ThemedRagChat`, matching both light and dark modes. Text pairs target WCAG AA (4.5:1) and focus rings/borders target 3:1 (WCAG 1.4.11); a unit test (`test/ThemedRagChat.test.tsx`) checks only the refusal and error text at 4.5:1 in the default light and dark themes, and the other pairs and the 3:1 rule have no test.
 
 ??? note "CSS custom properties and contrast pairs"
 
@@ -107,7 +107,7 @@ The chat takes its colours from the Backstage Material UI v4 theme via `ThemedRa
     | `radius` | `shape.borderRadius` in px |
     | `font` | `typography.fontFamily` |
 
-    Text contrast pairs checked against `bg`/`surface`: `fg`, `muted`, `accent`, `accent-fg` on `accent`, `refusal-fg` on `refusal-bg`, and `error-fg` on `error-bg`.
+    Text contrast pairs the design targets: `fg` on `bg` and `surface`, `muted` and `accent` on `bg`, `accent-fg` on `accent`, `refusal-fg` on `refusal-bg`, and `error-fg` on `error-bg`. Only the last 2 pairs have a test.
 
 ## How the chat behaves
 

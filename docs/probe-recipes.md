@@ -222,7 +222,7 @@ In order to check that the account allows the reserved concurrency, read its Lam
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-Expect `UnreservedConcurrentExecutions` to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved; [AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). An account below that fails stack creation. We have not yet run this probe in the production account.
+Expect `ConcurrentExecutions`, the account limit, to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved; [AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). An account below that fails stack creation. We have not yet run this probe in the production account.
 
 ## Deploy and cost checks
 
