@@ -35,7 +35,7 @@ Otherwise:
 
 3. Report all outputs to the Owner and the person with AWS admin rights, then wait for step 4. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot delete it. Do not touch a stack that shows `CREATE_COMPLETE`.
 4. The person with AWS admin rights clears the failed stack, as "Clear a failed stack" below describes.
-5. If the tables below name the cause, fix `deployment/production.json` as they say, then start again at the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy). If the file does not change, start again at the step "Run `deployment:review`".
+5. If the tables below name the cause, fix `deployment/production.json` as they say, then start again at step 2 of [Run the deploy](deploy.md#run-the-deploy). If the file does not change, start again at step 4 (`deployment:review`).
 6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [3. Hand over](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
 
 ### Clear a failed stack
@@ -67,7 +67,7 @@ Before deletion, identify each retained resource and verify its contents. If it 
    ```
 
 2. Delete the kept resources with a fixed name, only after the checks and the Owner's decision above.
-3. The Deployer starts again at the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy).
+3. The Deployer starts again at step 2 of [Run the deploy](deploy.md#run-the-deploy).
 
 ## During a deploy
 
@@ -98,7 +98,7 @@ In order to find the fix for a failure after the deploy, look up the symptom you
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the project owner to push a first commit, or remove the project from `gitlabProjects` and deploy again |
 | `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
-| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended | That source has no verified last complete sync. The run skipped the source (`"acquired":false`, because the source lock, which lets only one sync of that source run at a time, was held), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
+| A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended (a generous wait buffer; exact `ALARM` to `OK` clear latency is unmeasured, and this is distinct from the ~22-hour silence window that raises the alarm) | That source has no verified last complete sync. The run skipped the source (`"acquired":false`, because the source lock, which lets only one sync of that source run at a time, was held), the import was incomplete, or the ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | `ImportBatch` times out for the same project or space on every run | One operation ran past the importer's time margin | See "An import times out on the same project every run" below |
 | 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Hand over](hand-over.md#give-the-api-url-to-the-backstage-owner) describes |
 | `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the error log of the Pipe (the EventBridge Pipe that sends the feedback email) and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |

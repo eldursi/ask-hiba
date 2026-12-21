@@ -9,7 +9,8 @@ In order to let you check a choice before you argue it again, we list here every
 | Product name | The product is HIBA, short for Home of Intelligent Business Answers. User-visible text uses the name, while code identifiers, file names and AWS resource names keep the old form. | |
 | Release | HIBA has 1 release, the MVP, which is open to all employees, and there is no second stage. The Evaluation measures quality and blocks nothing. | |
 | Corpus | We index only the employee-readable GitLab projects and Confluence spaces that are configured for import, with no separate approval, and everyone with access to Backstage can read what is indexed. Production needs at least 1 text source. We import no Jira, no attachments, no images and no video, and attachments are future work. | [ADR-0010](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
-| Closed options | The Managed Knowledge Base and Amazon Q Business are closed. HIBA has no MCP server and no test gateway for AI coding tools. | |
+| Closed options | The Managed Knowledge Base and Amazon Q Business are closed. | |
+| MCP server | HIBA has no MCP server or test gateway today. A production MCP server for coding tools (our own server only, hosted on AgentCore Gateway) is future work ([Future work](system/requirements.md#future-work)). | |
 | Agentic loop | No answer path runs an agentic loop, in which the model plans sub-queries, retrieves several times, judges the evidence and retrieves again. The question reopens only with evidence and a new ADR. | |
 | Libraries | A library must remove more code than it adds, and the Owner approves it. No framework is banned by name. | |
 

@@ -235,7 +235,7 @@ The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors 
 
 ### O5 The Spend stop is cleared by hand
 
-Answering stays off until the Owner clears the Spend stop, and the Spend stop alarm reports only a stop that the Budget watcher set. To clear it, follow the steps in [Spend stop](../operations.md#spend-stop).
+Answering stays off until a person with DynamoDB write rights clears the Spend stop (the Owner's read-only AWS role cannot clear it; which role runs operational writes is an open decision in [Status and risks](status-and-risks.md#operations), row 5.6). The Spend stop alarm reports only a stop that the Budget watcher set. To clear it, follow the steps in [Spend stop](../operations.md#spend-stop).
 
 ### O6 A vector index in `CLASSIC` mode breaks hybrid search
 
@@ -254,7 +254,7 @@ The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to t
 | O1 | Nothing until users report | `./scripts/deploy-dev.sh --checks` WARNs on a redeploy while the subscription is `PendingConfirmation`; nothing between deploys | R12 (SNS subscription check) | Alarm missing, Low: a new account repeats the risk until its owner confirms. Low: make the quick check fail while the subscription is pending. |
 | O2 | Nothing | `IndexSourceSourceFreshnessAlarm<source>` in ALARM | R13 after a deploy | Low |
 | O3 | Server errors with no alarm | See the text | R13 after R2 shows that `QueryApiApi5xxAlarm` and `QueryApiQueryFnErrorsAlarm` stay OK, while `ObservabilityCapReachedAlarm` goes into alarm | Alarm missing, Medium: an alarm for the other error kinds, such as `generation/backend-unavailable` and `cost/backend-unavailable`. The code marks the thresholds as not verified. |
-| O5 | 429 `cost/spend-stop` until the Owner clears it | `CostControlSpendStopSetAlarm` for a Budget watcher stop only | R3 | Low |
+| O5 | 429 `cost/spend-stop` until a person with DynamoDB write rights clears it | `CostControlSpendStopSetAlarm` for a Budget watcher stop only | R3 | Low |
 | O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
 | O7 | 403 `request/forbidden`, and restarted conversations | Nothing | Rotate in dev, then ask through Backstage | Design, Low: plan a rotation as a short outage |
 | O8 | Nothing | `FeedbackNotifyDlqAlarm` on 1 message in 5 min | Give a thumbs-down in dev, then read the Pipe error log and the queue | Low: what to check or do first is in the [alarm table](../RUNBOOK.md#a-thumbs-down-email-is-lost) |

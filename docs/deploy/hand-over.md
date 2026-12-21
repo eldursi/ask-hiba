@@ -246,7 +246,7 @@ Any failure that a step function handles ends in an email to the ops topic: "RAG
 
    A `RAG_INGEST_PROJECT_STALE` line, the email "RAG sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
 3. Repeat steps 1 and 2 with `{"source":"confluence"}`, `confluence-$RUN` and a new run name, if Confluence is a source.
-4. Within the freshness window of the alarm, which [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync) describes, the freshness alarm of each source leaves `ALARM`. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`.
+4. Once CloudWatch evaluates the 2-hour period containing the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM` (a single completed sync is enough to clear the 11-of-11 alarm; it does not take the full ~22-hour silence window, though exact wall-clock clear latency is unmeasured). The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ### Turn on the sync schedules
 
@@ -301,7 +301,7 @@ aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag \
 
 The alert email is confirmed in the step "Confirm the alert email", and no alarm is in `ALARM` except the one case below.
 
-- The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source. If it stays in `ALARM` longer than the freshness window of the alarm after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+- The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source publishes `LastCompleteSyncUpdated` and CloudWatch evaluates that 2-hour period (exact clear latency is unmeasured). If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - For any other alarm in `ALARM`, read its row in the [alarm runbook](../RUNBOOK.md), then stop and report.
 
 ### Send 1 thumbs-down report
@@ -322,7 +322,7 @@ The page shows an answer with at least 1 citation link, and the Owner confirms t
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see checked before Users get access. Run every release check in the order that the section "Order" of that page gives for a first production deploy, and record each command and its full output. Then go through the list "Before access opens" with the Owner. Some points of that list name another person, and 1 point has no procedure in the repository. Report each point you could not check.
+The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see checked before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then go through the list "Before access opens" with the Owner. Some points of that list name another person, and 1 point has no procedure in the repository. Report each point you could not check.
 
 ### Build the company evaluation set
 

@@ -62,6 +62,7 @@ In order to answer from the GitLab and Confluence pages, we copy them into stora
 | SYNC-12 | The system must sync every configured source twice a day. The schedules stay off until the Deployer turns them on. | One schedule per source starts the import, and each usable import sends 1 index request ([Importing and indexing](importing-and-indexing.md)). | Architecture test of the sync schedule |
 | SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Each source has 1 lock, and a running owner always causes a skip ([Importing and indexing](importing-and-indexing.md)). | Test of the source lock |
 | SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | Architecture test of the source record |
+| SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | No number is set. | not checked yet |
 | SYNC-16 | Failed run starts must be kept for inspection and retry, in a dead-letter queue. | The schedule and the index request queue each have a dead-letter queue with an alarm. | Architecture test of the sync alarms |
 | SYNC-17 | Every sync call must stop before its time limit. An importer call stops 2 minutes before its 15-minute limit. | Each importer call stops a fixed margin before its timeout, and the cleanup function does the same. | Test of the importer Lambda |
 
@@ -84,10 +85,12 @@ In order to keep spend inside a limit that the Owner sets, we cap the daily ques
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
 | COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. The cap is a deployment setting. The count resets at 00:00 UTC. | The cost guard makes 1 atomic counter update per UTC day, and past the cap every question gets a 429 ([Cost](cost.md)). | Test of the cost guard |
-| COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. A question takes 1 unit, however many model calls it makes. | The answer path runs the cost guard first. Each attempt takes 1 unit, and a retry of the same question takes another. | Test of the answer path |
+| COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. A question takes 1 unit, however many model calls it makes. | The answer path reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call. Each attempt takes 1 unit, and a retry of the same question takes another. | Test of the answer path |
 | COST-3 | The system must block every paid question as soon as the Spend stop is set. It does not stop sync spend. | The cost guard returns a 429 when the Spend stop is set. Import, embedding and indexing keep running ([Cost](cost.md)). | Test of the cost guard |
 | COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. The monthly budget is a deployment setting. | A monthly budget notifies the Budget watcher at 100 percent of actual spend, and the watcher sets the Spend stop ([Cost](cost.md)). | Test of the Budget watcher |
 | COST-5 | Cost alerts must reach the Owner before the monthly stop. AWS updates budget data up to 3 times a day. | A daily budget and a cost anomaly subscription send alerts to the shared alert topic ([Cost](cost.md)). | Architecture test of the cost controls |
+| COST-6 | The cost estimates must be checked against the first real bill before the budget is approved. | No real bill exists yet. | not checked yet |
+| COST-7 | The cost per ingested document or per GB indexed must be known. | Not known yet. | not checked yet |
 | COST-8 | The Owner must be able to stop all spend within minutes. | The Spend stop blocks questions. Sync keeps running until someone stops it by hand. | not checked yet |
 
 ## Evaluation and feedback
@@ -109,6 +112,7 @@ In order to measure answer quality, we use an evaluation set and pass marks. An 
 | EVAL-11 | A quick check must test the contract of a deployed system, with 4 cases and 7 checks. | The quick check tests a grounded question, an out-of-corpus question, empty text and a feedback post. | Test of the quick check |
 | EVAL-12 | A live run must meet an overall pass rate. | No overall floor exists. | not checked yet |
 | EVAL-13 | An out-of-corpus question must be refused on every repeated run. The refusal comes from the check in ANS-4. | The second answer check refuses the question. | not checked yet |
+| EVAL-14 | We must measure how precisely and how completely the system refuses out-of-corpus questions. | No measurement is recorded. | not checked yet |
 
 ## Speed and scale
 
@@ -119,6 +123,7 @@ In order to serve about 25 daily users at the lowest running cost, we run the sy
 | SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. Our handler ends the request 4 seconds before the Lambda timeout, so it can still return its own error and write the audit record. | The API entry cancels the request before the Lambda times out. If the hard timeout fires first, the caller gets a gateway 504. | Test of the question handler |
 | SPEED-2 | Slow answers must raise an alarm before users see timeouts: when the slowest 5 percent of answers take 20 seconds or more over 5 minutes. | The alarm threshold is 80 percent of the query timeout, so it follows a timeout change. | Architecture test of observability |
 | SPEED-3 | Questions must meet a stated end-to-end time budget. | Every response measures its time, but no budget exists. | not checked yet |
+| SPEED-4 | A new retrieval step must not multiply time and cost unnoticed. | No target is set. | not checked yet |
 | SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. The limit is the API Gateway stage throttle. | The stage allows a fixed rate and burst below the reserved Lambda slots. A sudden parallel burst still reaches the Lambda and throttles there. | Architecture test of the question API |
 | SPEED-6 | The question Lambda must run a bounded number of copies at a time: 20 at a time. | The query Lambda has a reserved concurrency of 20. | Architecture test of the question API |
 | SPEED-7 | The index must suit low traffic at the lowest running cost. | S3 Vectors fits an internal tool of about 25 daily users. | not checked yet |
@@ -178,6 +183,8 @@ In order to control who can reach the system and what happens to the data, we me
 | SEC-9 | Personal data in the pages, the questions and the feedback must be kept to a minimum, masked where we built masking, and deleted by expiry. | The full question text goes to the audit log unchanged. | not checked yet |
 | SEC-10 | Storage must stay in eu-west-1 and model calls must stay in the EU. A deploy outside the EU fails. | Every stack asserts eu-west-1, and synth refuses a model profile with a non-EU prefix. | Architecture test of the Region |
 | SEC-11 | The grounding guardrail must check grounding only, and a separate guardrail on the model call must hold the prompt-attack, content and personal-data rules. | The grounding guardrail sets only the grounding policy, and the other guardrail sets the content and personal-data policies. | Architecture test of the guardrail |
+| SEC-12 | The stored pages and the index must use customer-managed encryption keys. | Not built. | not checked yet |
+| SEC-13 | Calls to Bedrock must go over a private network path. | Not built. | not checked yet |
 
 ## Code and documents
 

@@ -45,7 +45,7 @@ A step that names no person is the Deployer's, unless the Owner names someone el
 
 In order to deploy HIBA, you work through 3 phases, one after the other. Each phase is a numbered procedure with the command and a check for each step.
 
-1. [Prepare][prepare]: from the first message to the Owner to a checked `deployment/production.json`. Nothing in the account changes in this phase.
+1. [Prepare][prepare]: from the first message to the Owner to a checked `deployment/production.json`. Prepare deploys no HIBA stack, though the account checks can perform one-time prerequisites when absent (starting the Claude Marketplace subscription, running `cdk bootstrap`, or requesting a Lambda concurrency quota increase).
 2. [Deploy][deploy]: from that file to 2 created stacks, through the review and deploy jobs of the company GitLab pipeline.
 3. [Hand over][hand-over]: from 2 created stacks to a service that the Owner can open to Users.
 

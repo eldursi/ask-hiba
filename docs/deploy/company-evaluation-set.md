@@ -66,7 +66,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
    Then copy `eval/pass_marks.json` to `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository, so you create it in your company copy of the repository.
 
-   Commit both files on a new branch and merge them, as the step "Commit the configuration" in [2. Deploy](deploy.md#run-the-deploy) does for the deployment file, and never commit `company-corpus/` or the candidates file.
+   Commit both files on a new branch and merge them, as step 2 of [Run the deploy](deploy.md#run-the-deploy) does for the deployment file, and never commit `company-corpus/` or the candidates file.
 
    No pipeline job checks these 2 files while `EVAL_OBSERVATIONS` is unset; the live run in step 5 checks the format of the set and stops with the list of problems, before it spends any question of the Daily question cap.
 5. Run the Evaluation and score it. Both commands use the company files.

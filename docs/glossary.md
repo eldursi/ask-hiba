@@ -28,7 +28,7 @@ In order to say who does what, we name the system and each role around it. One p
 
     The Owner is the person who makes the decisions for this project: scope, cost limits, accepted risks and terms.
 
-    The Owner reads a production deploy diff and gives the written yes, reads the alarm emails, and acts on the runbook, for example to clear the Spend stop.
+    The Owner reads a production deploy diff and gives the written yes, reads the alarm emails, and decides on actions from the runbook (for example when to clear the Spend stop).
 
 ??? note "Content owner: the person responsible for the pages of one project or space"
 
@@ -345,7 +345,7 @@ In order to release only answers that the pages support, the model writes a Draf
 
 ??? note "Guardrail: blocks a harmful Question or Answer and hides personal data"
 
-    The Guardrail is the check that blocks a harmful Question or Answer and hides personal data in an Answer.
+    The Guardrail is the input-output Bedrock Guardrail on the model call that blocks a harmful Question or Answer and hides personal data in an Answer. It is separate from Grounding, which runs afterwards in the Answer policy.
 
     A blocked Question gets a Refusal with a block message.
 
@@ -359,7 +359,7 @@ In order to release only answers that the pages support, the model writes a Draf
 
 ??? note "Grounding: the check that the Evidence supports an Answer"
 
-    Grounding is the check that the Evidence supports an Answer.
+    Grounding is the check in the Answer policy (using a separate Amazon Bedrock Guardrails contextual grounding check) that the Evidence supports an Answer.
 
     The check only lets the Answer through or refuses it, and it never changes it.
 

@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a filled and valid `deployment/production.json`, we ask the Owner the questions, check the AWS account, prepare the sources and their tokens, and then fill the file. Nothing in these steps changes the AWS account, and each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
+In order to start the deploy with a filled and valid `deployment/production.json`, we ask the Owner the questions, check the AWS account, prepare the sources and their tokens, and then fill the file. Prepare deploys no HIBA stack, though the account checks can make one-time account prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` to create `CDKToolkit`, or requesting a Lambda concurrency quota increase. Each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
 ## What you need on your machine
 
@@ -41,7 +41,7 @@ A Cost Anomaly monitor is the resource in AWS Cost Anomaly Detection that watche
 The production job deploys with `--context env=prod`, which turns on 2 protections:
 
 - Termination protection on both stacks, so an accidental `cdk destroy` fails.
-- `RETAIN` on every data store: the corpus bucket, SystemStateTable, the S3 Vectors bucket and index, the Knowledge Base, and the feedback and conversation tables. A stack replacement then keeps the data. `RETAIN` is not a backup. The 2 secrets that hold the source tokens also have `RETAIN`.
+- `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
 
 The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. To understand the risk of `none` and how the other mode, `secret-header`, works, read the [decision record on API protection](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 

@@ -24,7 +24,7 @@ A dev account can also hold another project's stacks. The rule for that case is 
 
 ## Diagnose a user report
 
-In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/rag/audit-retrieval` for 30 days. To link a user report to its record, we search by `traceId`.
+In order to find out what happened behind a user report, we read its audit record. The system writes an audit record for every `/query` request, including the requests that the API entry rejects, and keeps the records in the CloudWatch log group `/rag/audit-retrieval` for `RetentionDays.ONE_MONTH` (30 days). To link a user report to its record, we search by `traceId`.
 
 When a record is missing, it matters which kind of request it was, because the kinds behave differently when the audit write fails:
 
@@ -620,7 +620,7 @@ Leave the `CDKToolkit` stack, because every later deploy to the account needs it
 
 The Non-answer check is the step after retrieval where a model judges whether the retrieved passages are enough to answer, and refuses when they are not. In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
 
-1. Take the go-live date, the day Users got access, and do the count 1 month after it. The audit log keeps records for 1 month, so do not wait longer than that.
+1. Take the go-live date, the day Users got access, and do the count 1 month after it. The audit log keeps records for `RetentionDays.ONE_MONTH` (30 days), so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
 
    ```

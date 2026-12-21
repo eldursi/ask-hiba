@@ -37,7 +37,7 @@ The states that the AWS console shows are listed below:
 | ImportSource | `AcquireImport`, `MarkDraining`, `DrainBeforeRelease`, `Release`, `SendIndexRequest`, `NotifyFailure`, `RequestSent` |
 | IndexSource | `AcceptIndexRequest`, `RecordIndexJob`, `FinaliseResult`, `Notify`, `Failed` |
 
-A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. The lock then stays until its fixed expiry: 45,000 s from the ImportSource start, or 86,400 s from the IndexSource start. An unknown outcome is one of `uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed` (D6.2a).
+A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start). For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and no ingestion job of that data source is active.
 
 ## When the next import can run
 
@@ -45,7 +45,7 @@ After a failed run, the state of the source lock decides when a later ImportSour
 
 - The lock is released, at once or after the wait, and the next schedule imports.
 - The import lock is kept, because marking the lock as draining failed, the 12 h timeout passed, or a person stopped the run. The next import runs only after the expiry plus 960 s, which is about 12 h 46 min after the failed run started. The schedules run at 03:00 and 12:00 UTC, so the sync usually resumes with the 03:00 UTC run of the next day.
-- The index lock is kept, because the outcome is unknown, recording the job failed, the run timed out or a person stopped it. The next schedule reads Bedrock once and takes the source when no ingestion job of that data source is active.
+- The index lock is kept, because the outcome is unknown (`uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed`, D6.2a), recording the job failed, the run timed out or a person stopped it. The next schedule reads Bedrock once and takes the source when no ingestion job of that data source is active.
 
 A run that finds the lock held ends in `Skipped` and sends no email. To see what to check or do first for each email, read [Sync failure emails](../RUNBOOK.md#sync-failure-emails) on the alarms page.
 
@@ -124,7 +124,7 @@ The sync machines have no failed-run alarm, so the email is the signal, and its 
 | Outcome unknown (D6.2a) | - | `Failed` (`IndexFailed`) | Kept for the next schedule | index failed | none |
 | `RecordIndexJob` failed (D6.2b) | - | `Failed` (`IndexFailed`) | Kept for the next schedule | index failed | none |
 | A newer import is already recorded (D7.5) | - | `Done` | Released | none | none |
-| 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | Kept until its fixed expiry | none | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
+| 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | Import: kept until expiry + 960 s; Index: recovered by next schedule once execution and job end | none | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
 
 ## D1. Schedule (EventBridge Scheduler and Step Functions)
 
@@ -136,7 +136,7 @@ A missing permission or target stops the start. The scheduler retries 2 times wi
 
 ### D1.2 A machine reaches its timeout
 
-ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. The timeout ends the run when nothing else does, and because a machine cannot catch its own timeout, no email goes out. The source lock stays until its fixed expiry, which is 45,000 s from the ImportSource start or 86,400 s from the IndexSource start. The source is not refreshed, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
+ImportSource stops at 12 h and IndexSource at 24 h, and for IndexSource the cause is an ingestion job that never ends. The timeout ends the run when nothing else does, and because a machine cannot catch its own timeout, no email goes out. For ImportSource, recovery waits for the 45,000 s fixed expiry plus the 960 s drain wait (about 12 h 46 min from start); for IndexSource, the lock has an 86,400 s fixed expiry, and the next schedule recovers it earlier once the execution has ended and no ingestion job is active ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)). The source is not synced this run, and later runs skip it until recovery is safe (D2.2). A first import that runs out of time resumes from its state files.
 
 ### D1.3 A run is stopped by hand
 
@@ -322,7 +322,7 @@ These failures happen between the index request and the end of the Knowledge Bas
 
 ### D6.0 The index request does not start IndexSource
 
-The consumer Lambda cannot start IndexSource, or the same run name arrives with another input. SQS then retries the message, and after 5 receives the message goes to the dead-letter queue. The source lock stays with the import until its expiry, and the source is not refreshed.
+The consumer Lambda cannot start IndexSource, or the same run name arrives with another input. SQS then retries the message, and after 5 receives the message goes to the dead-letter queue. The source lock stays with the import until its fixed expiry plus the 960 s drain wait (about 12 h 46 min from start), and the source is not synced this run.
 
 ### D6.1 Bedrock refuses the start
 

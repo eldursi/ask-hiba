@@ -60,7 +60,7 @@ The Owner decides who receives alerts and who acts on them.
 | 5.1 | Alert address for the company account (a team address or channel, not a person) and a named Owner for the alarms | Dev alerts go to the Owner's personal email. The [runbook](../RUNBOOK.md) says what to do, not who does it | | |
 | 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. Each new thumbs-down sends 1 email to the alert address | | |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes | | |
-| 5.4 | Put a real GitLab token in the dev GitLab token secret before dev syncs a real GitLab | In the dev account the sync reads a mock GitLab source with its own secret, and the dev GitLab token secret holds a placeholder. The schedules stay off until they are turned on. If dev syncs a real GitLab with the placeholder, each sync fails with HTTP 401 and the failure and freshness alarms send emails to the ops topic, the SNS topic that emails the alert address | | |
+| 5.4 | Put a real GitLab token in the dev GitLab token secret before dev syncs a real GitLab | When deployed with the source mock, the dev sync reads a mock GitLab source with its own secret, and the dev GitLab token secret holds a placeholder. The schedules stay off until they are turned on. If dev syncs a real GitLab with the placeholder, each sync fails with HTTP 401 and the failure and freshness alarms send emails to the ops topic, the SNS topic that emails the alert address | | |
 | 5.5 | Review the Non-answer check 1 month after go-live | We keep the Non-answer check, the model call that refuses an answer that only says the documents hold no answer. After 1 month of real use, the Owner or the Deployer counts its calls and refusals, and the Owner decides whether to reopen the decision to keep it. To see how the counts are made, read [the review of the Non-answer check](#the-review-of-the-non-answer-check) | | |
 | 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions; see [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Hand over](../deploy/hand-over.md) | | |
 | 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | | |
@@ -84,7 +84,7 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 | # | Check | How to check | Checked on | Result |
 |---|---|---|---|---|
-| 7.1 | When the API requires the shared secret, a signed session id (the id of one conversation) that belongs to another user does not continue that conversation. It starts a new session | Send user A's `sessionId` with user B's `x-rag-user`. Expect status 200 and an audit record with `sessionOwnerMismatch: true` | | Not run: dev runs without the shared secret. Unit tests cover it |
+| 7.1 | When the API requires the shared secret, a signed session id (the id of one conversation) that belongs to another user does not continue that conversation. It starts a new conversation | Send user A's `sessionId` with user B's `x-rag-user`. Expect status 200 and an audit record with `sessionOwnerMismatch: true` | | Not run: dev was tested without the shared secret. Unit tests cover it |
 | 7.2 | A sync reads the list of allowed projects and spaces that is packaged with the importer | Start one sync with a real token. Expect the importer Lambda log to show the projects in `allowed-projects.json`, and the spaces in `allowed-spaces.json` when Confluence is on | | The package and the environment were checked. No sync with a real token has run |
 
 | What | Exact name |
@@ -106,18 +106,18 @@ The dev account holds no HIBA stack, and only the CDK bootstrap stack, the stack
 
 Some account facts were read live in dev and are not known for the company account:
 
-- The dev account has a Lambda concurrency limit of 400, of which 378 are unreserved. The company account's limit is unknown.
-- Bedrock model invocation logging has no configuration in dev.
+- The dev account has a Lambda concurrency limit of 400, of which 378 were unreserved while the dev stacks were deployed. The company account's limit is unknown.
+- Bedrock model invocation logging had no configuration when read in dev.
 - The deploy role, the CDK CloudFormation execution role, has `AdministratorAccess` in dev.
 
-A dev deploy has this shape:
+The dev deploys tested for the results below had this shape:
 
-- It imports from the source mock, not from a real GitLab or Confluence, and both sync schedules are `DISABLED`. A person starts each sync by hand.
-- It creates exactly 3 DynamoDB tables: the system state, conversation and feedback tables.
-- Answers take one path, the Bedrock `Converse` call. Retrieval is hybrid, with no reranker.
-- The API is a REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe is deployed. The pipe sends an email to the alert address for each thumbs-down report.
-- The dev daily cap is the code default, and a plain redeploy keeps it. The production settings file sets its own value.
-- It holds the 11 GitLab sample pages and, when a person loads them by hand, the 10 Confluence sample pages.
+- They imported from the source mock, not from a real GitLab or Confluence, and both sync schedules were `DISABLED`. A person started each sync by hand.
+- They created exactly 3 DynamoDB tables: the system state, conversation and feedback tables.
+- Answers took one path, the Bedrock `Converse` call. Retrieval was hybrid, with no reranker.
+- The API was a REGIONAL API with TLS 1.2 or 1.3 and access mode `BASIC`, and the feedback email pipe was deployed. The pipe sent an email to the alert address for each thumbs-down report.
+- The dev daily cap was the code default, and a plain redeploy kept it. The production settings file sets its own value.
+- They held the 11 GitLab sample pages and, when loaded by hand, the 10 Confluence sample pages.
 
 | What | Exact name |
 |---|---|
@@ -222,7 +222,7 @@ These deploy failures happened in dev, and the [failure modes](failure-modes.md)
 
 ### Cost
 
-The `project` cost-allocation tag is active in the dev account. Cost Explorer shows spend under the tag `project` = `rag-system`, split by service, and the split includes a Bedrock model line (Claude Haiku 4.5). The tagged spend was 1.17 USD over a 30-day window and 0.13 USD over the next 2 days, figures that are not recorded in the repo, while dev held the sample pages and answered few questions.
+The `project` cost-allocation tag is active in the dev account. Cost Explorer showed spend under the tag `project` = `rag-system`, split by service, and the split included a Bedrock model line (Claude Haiku 4.5). The tagged spend was 1.17 USD over a 30-day window and 0.13 USD over the next 2 days, figures that are not recorded in the repo, while dev held the sample pages and answered few questions.
 
 ## Outstanding live tests
 
@@ -405,6 +405,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 - The message in `FeedbackNotifyDlq` holds the stream position and not the reason; this is read from the code, and no lost email has been seen ([Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). Reading a real dead-letter message settles it.
 - The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). Reading the log group after an ingestion job with a failed document settles it.
+- The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([3. Hand over](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
 
 ### Operations
 

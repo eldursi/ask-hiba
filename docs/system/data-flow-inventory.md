@@ -12,7 +12,7 @@ In the diagram, a red border marks a store that holds personal data, and a blue 
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 30}}}%%
     flowchart TD
       Q(["Question from the reader"]) --> L["Query Lambda, eu-west-1"]
-      L --> A["Audit log: question and source IP, 1 month"]
+      L --> A["Audit log: question and source IP, 30 days"]
       L --> B["Bedrock, EU Regions: prompt and answer, not stored by this repo"]
       L --> RR["Bedrock Rerank, eu-central-1: question and passages, only with rerankerModelArn"]
       L --> F["Feedback table: verdict and comment, no source IP, 30 days"]
@@ -48,8 +48,8 @@ Notes on the table:
 
 | Data class | Where it lives (construct, Region) | Retention as configured | Writes | Reads |
 |---|---|---|---|---|
-| Question text | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | 1 month | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
-| Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow the 1-month rule | Query Lambda | The User |
+| Question text | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | `RetentionDays.ONE_MONTH` (30 days) | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
+| Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow `RetentionDays.ONE_MONTH` (30 days) | Query Lambda | The User |
 | Conversation questions and answers | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last questions and answers of each session (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
 | Feedback comments | DynamoDB `FeedbackTable` (`RagRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write; TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases; the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
@@ -59,7 +59,7 @@ Notes on the table:
 | State files | One object per project or space under `ingestion-state/<source>/` in `CorpusBucket`, outside every indexed prefix; no document text, no title and no user data (note 18) | No TTL; the 30-day rule for old versions applies; cleanup deletes the file of a project or space that left the allowlist | Importer Lambdas and the cleanup Lambda; each source writes only its own prefix | The same Lambdas |
 | Source lock and last complete sync | DynamoDB SystemStateTable (CDK id `FreshnessTable`): the [source lock](../domain-model.md) `lock#<source>` and the Last complete sync | The source lock carries a fixed `lockExpiresAt`; a run deletes it when releasing is safe, and otherwise it stays for the next schedule (note 19) | The sync machines and their Lambdas (note 19) | The acceptance Lambda; `FinaliseResult`; the query Lambda reads the source records before each answer |
 | Index requests | SQS queue `IndexSource/Requests`: one message per source import. It holds 5 keys (source, import id, snapshot time, 2 booleans), no corpus text. | 14 days (`retentionPeriod`); the consumer deletes a message once it starts the run | ImportSource (`SendIndexRequest`) | The consumer Lambda (`IndexSource/Consumer`) |
-| Audit records | Log group `/rag/audit-retrieval` (note 7) | 1 month | Query Lambda | Humans with CloudWatch Logs read access; the metric filters and dashboard of the observability setup; the Owner's weekly saved query "RAG unanswered questions", read in the console only. Only the Owner's AWS role reads the log group. |
+| Audit records | Log group `/rag/audit-retrieval` (note 7) | `RetentionDays.ONE_MONTH` (30 days) | Query Lambda | Humans with CloudWatch Logs read access; the metric filters and dashboard of the observability setup; the Owner's weekly saved query "RAG unanswered questions", read in the console only. Only the Owner's AWS role reads the log group. |
 | Cost counter and Spend stop | DynamoDB SystemStateTable (`RagIngestionStack`): `count#<date>`, `spend-stop` | `ttl`; daily counters expire after 2 days | Query Lambda, only keys `count#*`; Budget watcher Lambda (`CostControl`), only `spend-stop` | Query Lambda |
 | Model prompts and completions at Bedrock | Sent from the query Lambda to Bedrock; the model call runs in an EU Region through the `eu.` profile (note 8) | Not stored by this repo unless `invocationLogging=on`; Bedrock keeps no invocation log unless the account enables one | Query Lambda role | Bedrock service |
 | Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/rag/bedrock-invocations` (`RagRetrievalStack`, eu-west-1) (note 9) | 1 month; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
@@ -205,7 +205,7 @@ No record holds the identity of a single user. The `x-rag-user` header from the 
 
 ### How personal data is deleted
 
-Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after 1 month, feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
+Deletion is by automatic expiry, and no request-based deletion exists. Audit records and operational logs expire after `RetentionDays.ONE_MONTH` (30 days), feedback after 30 days, and conversation questions and answers 24 hours after the last question and answer. TTL deletion is asynchronous, so an item can outlive its expiry.
 
 A withdrawn source document leaves the index when the next sync successfully indexes its deletion.
 

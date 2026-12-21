@@ -20,7 +20,7 @@ The chat gives an answer, a refusal or a guardrail block, and each one carries t
 
     ![An answer with numbered citations](../assets/chat-messages/answer.png)
 
-    The chat shows an answer when the search of the vector index finds passages, the model writes an answer that cites at least one of them, and the guardrail grounding check, the Amazon Bedrock Guardrails check that the retrieved passages support the answer, confirmed it.
+    The chat shows an answer when the search of the vector index finds passages, the model writes an answer that cites at least one of them, and the [Grounding](../glossary.md#answers-and-refusals) check confirms that the retrieved passages support the answer.
 
     The answer text carries numbered markers such as `[1]`, and a row of numbered source chips sits under it. A chip shows the source title and, when the source has a date, "updated" with that date. Below that, an action row holds "Copy answer", the feedback buttons and the age line, which says how old the indexed docs are (see [Warnings and the age line](#warnings-and-the-age-line)). Under the question box, the chat always says "Answers can be wrong: check the source." So open the cited sources to check an answer.
 
@@ -30,14 +30,13 @@ The chat gives an answer, a refusal or a guardrail block, and each one carries t
 
     ![A refusal titled "Couldn't find an answer"](../assets/chat-messages/refusal.png)
 
-    The chat refuses when one of these is true:
+    The chat refuses with `"I couldn't find an answer to this in the docs."` when one of these is true:
 
-    1. The search found no passages.
-    2. The model wrote nothing, or cited none of the passages it was given.
-    3. The guardrail grounding check found that the sources do not support the answer.
-    4. The model's reply says it could not find the answer.
+    1. The search found no passages, or the model wrote nothing or cited none of the passages it was given.
+    2. The [Grounding](../glossary.md#answers-and-refusals) check found that the passages do not support the answer.
+    3. The generated answer was longer than 5,000 characters, which exceeds the grounding check's input limit, so the system refuses rather than returning an unchecked answer.
 
-    The refusal shows the title "Couldn't find an answer", the sentence "I couldn't find an answer to this in the docs.", and the hint "Try other words, or name the project or space." It has no sources. In the fourth case, the chat shows the model's own sentence in place of the fixed one, still under the same title and hint. If a refusal arrives with no text at all, the chat shows "This question could not be answered from the docs."
+    When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's own reply says it could not find the answer, the chat shows the model's own sentence under the same title ("Couldn't find an answer") and hint ("Try other words, or name the project or space."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
 
     Ask again with other words, or name the GitLab project or Confluence space. If you know the page exists, check that it is in a project or space set up for import, and tell the Owner, the person who makes the decisions for HIBA, with "Report a problem".
 
@@ -45,7 +44,7 @@ The chat gives an answer, a refusal or a guardrail block, and each one carries t
 
 ??? note "Guardrail block: "Outside what I can answer""
 
-    A guardrail is a filter that checks the question before the model answers it. When the content guardrail on the question blocks it, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
+    The [Guardrail](../glossary.md#answers-and-refusals) blocks harmful questions or answers and masks personal data in answers. When the Guardrail blocks a question, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
 
     Ask a question about the internal docs instead. Other words for the same request get the same result.
 
@@ -115,12 +114,12 @@ An error box replaces the reply: its title says what kind of problem it is, and 
 | Title shown | Message | When it shows | What the reader does |
 |---|---|---|---|
 | Daily limit reached | "HIBA has reached its daily question limit. It resets tomorrow." | The org-wide count for today, by UTC date, has reached the daily question cap. | Ask again after 00:00 UTC. |
-| Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop, the DynamoDB item that makes us refuse every question, is on, because the monthly budget is used up or the Owner set it by hand, and it stays on until the Owner resets it. To see how the Spend stop is set and cleared, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget). | Wait. The Owner announces when it is back. |
+| Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop, the DynamoDB item that makes us refuse every question, is on, because the monthly budget is used up or a person with DynamoDB write rights set it by hand, and it stays on until a person with those rights resets it. To see how the Spend stop is set and cleared, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget). | Wait. The Owner announces when it is back. |
 | HIBA is busy | "You already have a question in progress. Wait for its answer, then ask again." | You have 1 question in flight already, for example in another tab. | Wait for the other answer. |
 | HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You asked more questions in a short time than the per-user limit of the Backstage backend allows. The allowance holds up to 5 questions in quick succession and refills steadily at 10 questions a minute. To see the limit at each hop of a question, read the [limits on the question path](question-path-reference.md#limits-on-the-question-path). | Wait a few seconds. |
 | HIBA is busy | "HIBA is busy. Try again in a few seconds." | There are already 18 questions in flight on that Backstage server, or the API had no free slot on the first try and on 1 retry. | Wait a few seconds. |
 | HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The request limit of API Gateway, the AWS service that receives the API's requests, or a gateway error or timeout, returned no message. | Wait and ask again. |
-| Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, guardrail grounding or audit call failed, or the code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. |
+| Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, Grounding or audit call failed, or the code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. |
 | Something went wrong | Same as the row above | The cost check, the step that tests whether we have reached the daily question limit or stopped spending for the month, could not read the Spend stop or update the daily count. | Try again shortly. |
 | Something went wrong | "The answer took too long and was stopped. Try again." | The answer did not finish within the API's deadline of about 21 seconds. | Try again. |
 | Something went wrong | "Backstage could not reach HIBA. Try again in a few minutes." | The plugin could not reach the API, or the API answered with something that is not JSON. | Try again in a few minutes. |

@@ -81,18 +81,13 @@ If the API cannot continue the `sessionId` that you send, it starts a new conver
 
 ## What a refusal can mean
 
-In order to tell why a question was refused, we read the audit record, because the body of a refusal never says the cause. A refusal is a 200 with `refused: true` and no citations, and its text is one of these:
+In order to tell why a question was refused, we read the audit record, because the body of a refusal never names its internal cause. A refusal is a 200 with `refused: true` and no citations, and its text depends on which check refused it:
 
-- A refusal from the guardrail grounding check, which tests that the passages support the answer, or any other refusal that is not one of the next 2, says "I couldn't find an answer to this in the docs."
-- When the non-answer check, a Bedrock model call that tests whether the reply answers the question or is a non-answer, such as a reply that says it could not find the information, judges the answer a non-answer, the body shows the model's own reply, counted as refused.
-- A block by the input guardrail, the Bedrock Guardrails check on the question, says "I can't help with this request."
+- These 3 causes share the same body text, `"I couldn't find an answer to this in the docs."`:
+  - The docs hold no passage that answers the question, or the model wrote no resolvable citations.
+  - The grounding check failed because the passages did not support the answer.
+  - The answer was longer than 5,000 characters. The grounding check reads only the first 5,000 characters of an answer, so the service refuses instead of returning an unchecked answer. The audit record keeps the step `grounding:input-truncated`.
+- When the Non-answer check (the Bedrock model call that tests whether the reply answers the question or is a non-answer) marks the reply a non-answer, the body returns the model's own reply with `refused: true`, unless that text matches the block message below (in which case the body returns `"I couldn't find an answer to this in the docs."`).
+- When the input-output Guardrail (the Bedrock Guardrail on the model call) blocks the question as a prompt attack or harmful content, the body says `"I can't help with this request."` and the audit record keeps the step `guardrail-intervened/input`.
 
-These causes look the same in the body:
-
-- The docs hold no passage that answers the question.
-- The guardrail grounding check failed: the passages did not support the answer.
-- The non-answer check said the answer is a non-answer.
-- The input guardrail blocked the question as a prompt attack or harmful content. The audit record keeps the step `guardrail-intervened/input`.
-- The answer was very long. The guardrail grounding check reads only the first 5,000 characters of an answer, so for a longer answer the service refuses instead of returning an answer that the check did not read. The audit record keeps the step `grounding:input-truncated`.
-
-The reason for a refusal, and on any request the guardrail and session steps, go only to the `steps` field of the audit record, the list of diagnostic steps, and never appear in the body. To see the message the chat shows for each kind of refusal, read [Chat messages](system/chat-messages.md).
+The reason for a refusal, and on any request the guardrail and conversation steps, go only to the `steps` field of the audit record, the list of diagnostic steps, and never appear in the body. To see the message the chat shows for each kind of refusal, read [Chat messages](system/chat-messages.md).

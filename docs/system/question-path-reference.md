@@ -71,7 +71,7 @@ In order to treat every question the same way, the answer path, the part of the 
 5. the Answer policy;
 6. record the question and answer.
 
-The answer path turns every failure into an outcome instead of raising an error. The cost guard runs before any lookup or model call, and a question it blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+The answer path turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 | Failure | Outcome |
 |---|---|

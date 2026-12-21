@@ -100,7 +100,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 |---|---|---|
 | `QueryApi/QueryFn` | Node.js 24, `queryTimeout`, 512 MB, reserved concurrency | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
 | `CostControl/BudgetWatcher` | Node.js 24, 30 s | Reads a validated Budgets notification and writes the Spend stop item |
-| `GitLabImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | GitLab importer, called for each project by `ImportBatch`, the state machine that ImportSource starts |
+| `GitLabImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | GitLab importer, called for each project by the `ImportBatch` state of ImportSource's per-project child execution |
 | `ConfluenceImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | Confluence importer, called the same way when spaces are configured |
 | `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | Node.js 24, 15 min, 512 MB | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured |
 | `IndexSource/Consumer` | Node.js 24, 30 s | Reads 1 index request from SQS and starts the IndexSource run |
@@ -190,14 +190,14 @@ In order to import and index a source, the sync runs 2 Step Functions state mach
 - Both write execution logs at the error level.
 - Each has a timeout as a safety limit.
 - Each has a fixed name, the stack name followed by the machine name, so its execution role can trust Step Functions for that 1 machine only.
-- The `SyncNoRedrive` managed policy denies redrive for every role, on the executions of both machines and on the `ImportBatch` executions that ImportSource starts for each project or space, because a redrive resets the machine timeout. To rerun, we start a new execution.
+- The `SyncNoRedrive` managed policy denies redrive for every role, on the executions of both machines and on the per-project or per-space child executions that ImportSource starts (starting at `ImportBatch`), because a redrive resets the machine timeout. To rerun, we start a new execution.
 
 To see the whole sync from schedule to finished index, read [The ingestion path, end to end](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). To see every state of both machines, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state).
 
 | Item | Names |
 |---|---|
 | ImportSource | `ImportSource/Machine`, 15 states; name `RagIngestionStack-import-source` |
-| Per-project execution (`ImportBatch`) | 5 states |
+| Per-project or per-space child execution (starts at `ImportBatch`) | 5 states |
 | IndexSource | `IndexSource/Machine`, 10 states; name `RagIngestionStack-index-source` |
 | Redrive denial | `SyncNoRedrive` |
 | Execution logs | level `ERROR` |

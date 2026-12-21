@@ -746,7 +746,7 @@
       "wiring": false,
       "views": ["ops"],
       "payload": "read Spend stop",
-      "detail": "A strongly consistent `GetCommand` reads the Spend stop before the daily counter or any model call. An engaged stop refuses the question until the Owner clears it.",
+      "detail": "A strongly consistent `GetCommand` reads the Spend stop before the daily counter or any model call. An engaged stop refuses the question until a person with DynamoDB write rights clears it.",
       "citations": [
         {"path": "src/implementations/dynamo/dynamo-cost-guard.ts", "anchor": "const out = (await this.readClient.send(", "role": "call / write"}
       ]

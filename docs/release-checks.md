@@ -394,7 +394,7 @@ aws ce get-cost-and-usage --region us-east-1 --time-period Start=<YYYY-MM-DD>,En
   --granularity DAILY --metrics UnblendedCost --group-by Type=TAG,Key=project
 ```
 
-Expect a group `project$rag-system` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so the Owner engages it by hand, as [Spend stop](operations.md#spend-stop) describes.
+Expect a group `project$rag-system` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so a person with DynamoDB write rights engages it by hand on the Owner's decision, as [Spend stop](operations.md#spend-stop) describes.
 
 ### Point 11: a restore and re-index drill
 

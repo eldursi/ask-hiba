@@ -79,21 +79,22 @@ cd rag-system
 ./scripts/toolchain-check.sh
 ```
 
-Each FAIL line prints its fix. If the only FAIL is `cdk`, run `pnpm install --frozen-lockfile` and run the toolchain check again.
+Each FAIL line prints its fix. On a fresh clone, `cdk` and the documentation packages fail until you install them in Step 3.
 
-The toolchain check exits 0 and prints no `FAIL` line.
+After Step 3, run `./scripts/toolchain-check.sh` again: it exits 0 and prints no `FAIL` line.
 
 ### Step 3: Run the checks
 
-Run these one at a time. They do not touch AWS.
+Install the Node and documentation dependencies, then run the checks one at a time. They do not touch AWS.
 
 ```bash
 pnpm install --frozen-lockfile
+python3 -m pip install -r requirements-docs.txt
 pnpm run check
 zensical build --strict
 ```
 
-All 3 commands exit 0. Record the test count that `pnpm run check` prints.
+All 4 commands exit 0. Record the test count that `pnpm run check` prints.
 
 ## Part 2: Prepare the account
 

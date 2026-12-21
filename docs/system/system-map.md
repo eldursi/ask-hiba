@@ -13,11 +13,11 @@ In order to answer from the configured pages, we import them, index them, answer
 <li><p><strong>Import</strong></p><p>When the schedules are enabled, a sync twice a day copies only the new, changed or removed pages from GitLab and Confluence into an S3 bucket, the Corpus bucket.</p></li>
 <li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into pieces (chunks), turns each chunk into numbers that stand for its meaning (an embedding), and stores them in an S3 Vectors index.</p></li>
 <li><p><strong>Answer</strong></p><p>A question goes from Backstage to one Lambda, the query Lambda. It searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
-<li><p><strong>Check</strong></p><p>Before the answer leaves, the Answer policy runs the guardrail grounding check, which tests whether the sources support the answer. If they do not, the user gets a Refusal instead of a guess.</p></li>
+<li><p><strong>Check</strong></p><p>Before the answer leaves, the Answer policy runs the Grounding check, which tests whether the sources support the answer. If they do not, the user gets a Refusal instead of a guess.</p></li>
 </ul>
 </div>
 
-Import and index make up ingestion, and answer and check make up answering. Ingestion keeps the index up to date. Answering searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the guardrail grounding check. Ingestion and answering fail and deploy separately.
+Import and index make up ingestion, and answer and check make up answering. Ingestion keeps the index up to date. Answering searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the Grounding check. Ingestion and answering fail and deploy separately.
 
 - **Ingestion** copies the configured documents into the Corpus bucket and keeps the index up to date. Each source (GitLab, Confluence) runs on its own, so a failure in one source does not stop the other.
 - **Answering** takes a question and returns one outcome: an answer with citations, or a Refusal. It also owns the cost controls, the audit log, the feedback table and the alarms.
@@ -87,7 +87,7 @@ In order to keep the index in line with the pages, the sync copies the configure
 
 1. A schedule starts the ImportSource step function for each source at 03:00 and 12:00 UTC. The times are set in the code.
 2. ImportSource locks the source, so that only one sync of that source runs at a time. If a sync of the same source is still running, ImportSource skips this run.
-3. ImportSource imports each GitLab project or Confluence space in a separate run of its own, and each run calls the importer Lambda, the function that reads the documents from the source, until that project or space is done. The importer writes only the changed documents to the Corpus bucket in S3.
+3. ImportSource imports each GitLab project or Confluence space in its own scope run, the import loop for one project or space, which calls the importer Lambda, the function that reads the documents from the source, until that project or space is done. The importer writes only the changed documents to the Corpus bucket in S3.
 4. The cleanup Lambda, which deletes documents from the Corpus bucket, removes the documents of projects and spaces that are not configured for import.
 5. When every project or space is imported, ImportSource sends an index request to an SQS queue.
 6. A consumer Lambda reads the request and starts the IndexSource step function, which indexes the imported documents.

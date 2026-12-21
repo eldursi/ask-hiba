@@ -64,9 +64,9 @@ To see the exact rule for each warning, including the first sync after a deploy,
 
 ## Remove a page from the answers at once
 
-In order to remove a page from the answers at once, delete it at the source and tell the Owner immediately, because deleting the source page alone does not remove its indexed passages at once. You will find who that is and how to reach them in the [owner checklist](status-and-risks.md#operations).
+In order to remove a page from the answers at once, delete it at the source and tell the operations contact immediately, because deleting the source page alone does not remove its indexed passages at once. The permanent operations contact and the AWS write role for urgent removal are pending an Owner decision (rows 5.1 and 5.6 of [Owner decisions and actions](status-and-risks.md#operations)).
 
-If the removal cannot wait, the Owner deletes the stored copy from the Corpus bucket. The Owner then starts a sync of that source by hand, confirms that the indexing job ended `COMPLETE`, and checks with a question in a new conversation that the answer does not use the removed text. Existing conversations can keep cited passages until they expire. To see each step with its commands, read the [urgent removal procedure](../operations.md#withdrawn-content).
+If the removal cannot wait, a person with S3 and Step Functions write rights (not the read-only Owner AWS role) deletes the stored copy from the Corpus bucket, starts a sync of that source by hand, confirms that the ingestion job ended `COMPLETE`, and checks with a question in a new conversation that the answer does not use the removed text. Existing conversations can keep cited passages until they expire. To see each step with its commands, read the [urgent removal procedure](../operations.md#withdrawn-content).
 
 ## Where it lives
 
