@@ -22,6 +22,42 @@ describe('toSources', () => {
 });
 
 describe('capTurns', () => {
+  it('removes trailing sources from the newest turn until the source budget holds', () => {
+    const first = passage('first', 'é'.repeat(15_000));
+    const second = passage('second', 'é'.repeat(15_000));
+    const input = [turn(1, [passage('old')]), turn(2, [first, second])];
+    const out = capTurns(input, 's-1');
+    expect(out[0]).not.toHaveProperty('sources');
+    expect(out[1]!.sources).toEqual([first]);
+    expect(bytes(out.flatMap((t) => t.sources ?? []))).toBeLessThanOrEqual(SOURCES_BYTE_BUDGET);
+    expect(input[1]!.sources).toEqual([first, second]);
+  });
+
+  it('trims the newest sources for the item budget before discarding an older turn', () => {
+    const first = passage('first', 'x'.repeat(10_000));
+    const second = passage('second', 'x'.repeat(10_000));
+    const input = [{ ...turn(1), question: 'x'.repeat(140_000) }, { ...turn(2, [first, second]), answer: 'x'.repeat(145_000) }];
+    const out = capTurns(input, 's-1');
+    expect(out.map((t) => t.turnNumber)).toEqual([1, 2]);
+    expect(out[1]!.sources).toEqual([first]);
+    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 2, ttl: 9_999_999_999 })).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
+  });
+
+  it('trims the newest sources for the item budget even with only 1 turn', () => {
+    const first = passage('first', 'x'.repeat(10_000));
+    const second = passage('second', 'x'.repeat(10_000));
+    const out = capTurns([{ ...turn(1, [first, second]), answer: 'x'.repeat(285_000) }], 's-1');
+    expect(out).toHaveLength(1);
+    expect(out[0]!.sources).toEqual([first]);
+    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 1, ttl: 9_999_999_999 })).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
+  });
+
+  it('drops all newest sources when the first passage alone exceeds the source budget', () => {
+    const out = capTurns([turn(1, [passage('large', 'x'.repeat(SOURCES_BYTE_BUDGET))])], 's-1');
+    expect(out[0]).not.toHaveProperty('sources');
+    expect(out[0]!.turnNumber).toBe(1);
+  });
+
   it('only the last 3 answered turns keep sources; a refused turn does not count', () => {
     const turns = [1, 2, 3, 4, 5].map((n) => turn(n, [passage(`p${n}`)]));
     const withRefused = [...turns.slice(0, 4), turn(5, undefined, ''), turn(6, [passage('p6')])];

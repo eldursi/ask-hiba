@@ -5,7 +5,7 @@
 // the TTL `ttl`, set 24 hours after every write, so a session expires 24 hours after its last turn.
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { ok, err, type Result } from '../../core/result/result.js';
-import { errorMessage, type ConversationStoreError } from '../../core/errors/errors.js';
+import { errorMessage, errorName, type ConversationStoreError } from '../../core/errors/errors.js';
 import type { Passage } from '../../core/entities/entities.js';
 import type { ConversationStore, RecordedTurn } from '../../modules/interfaces/conversation-store.js';
 import { capTurns } from '../../modules/conversation/turn-caps.js';
@@ -57,7 +57,8 @@ export class DynamoConversationStore implements ConversationStore {
       if (!stored.ok) return stored;
       const lastStored = stored.value.at(-1)?.turnNumber ?? 0;
       const window = capTurns([...stored.value, { ...added, turnNumber: lastStored + 1 }].slice(-this.config.windowTurns), sessionId);
-      if (await this.put(sessionId, window, lastStored)) return ok(undefined);
+      // An expired item reads as empty but can still exist until DynamoDB deletes it.
+      if (await this.put(sessionId, window, lastStored, lastStored === 0)) return ok(undefined);
       return err({ kind: 'conversation/backend-unavailable', message: 'conversation changed by another request twice' });
     } catch (e) {
       return err({ kind: 'conversation/backend-unavailable', message: errorMessage(e) });
@@ -65,20 +66,24 @@ export class DynamoConversationStore implements ConversationStore {
   }
 
   // false when the condition fails; any other failure throws.
-  private async put(sessionId: string, turns: readonly RecordedTurn[], previousTurn: number): Promise<boolean> {
+  private async put(sessionId: string, turns: readonly RecordedTurn[], previousTurn: number, replaceExpired = false): Promise<boolean> {
+    const now = epochSeconds();
     try {
       await this.client.send(
         new PutCommand({
           TableName: this.config.tableName,
-          Item: { sessionId, turns, lastTurn: turns.at(-1)?.turnNumber ?? 0, ttl: epochSeconds() + TTL_SECONDS },
+          Item: { sessionId, turns, lastTurn: turns.at(-1)?.turnNumber ?? 0, ttl: now + TTL_SECONDS },
           ...(previousTurn === 0
-            ? { ConditionExpression: 'attribute_not_exists(sessionId)' }
+            ? {
+              ConditionExpression: replaceExpired ? 'attribute_not_exists(sessionId) OR ttl <= :now' : 'attribute_not_exists(sessionId)',
+              ...(replaceExpired ? { ExpressionAttributeValues: { ':now': now } } : {}),
+            }
             : { ConditionExpression: 'lastTurn = :prev', ExpressionAttributeValues: { ':prev': previousTurn } }),
         }),
       );
       return true;
     } catch (e) {
-      if ((e as { name?: string }).name === 'ConditionalCheckFailedException') return false;
+      if (errorName(e) === 'ConditionalCheckFailedException') return false;
       throw e;
     }
   }

@@ -85,6 +85,46 @@ const storedAfterA = { sessionId: 's-1', turns: [turn(1, 'one'), turn(2, 'two'),
     expect(doc.commands.filter((c) => c instanceof PutCommand)).toHaveLength(2);
   });
 
+  // Model only the absent-or-expired retry condition; the first write always loses a race.
+  const expiredConflict = (ttl: number, refreshed = false) => {
+    let puts = 0;
+    return recordingClient((input, command) => {
+      if (command instanceof GetCommand) return { Item: { ...storedAfterA, ttl } };
+      if (command instanceof PutCommand) {
+        const currentTtl = refreshed ? 9_999_999_999 : ttl;
+        const replacesExpired = input.ConditionExpression === 'attribute_not_exists(sessionId) OR ttl <= :now' && currentTtl <= input.ExpressionAttributeValues?.[':now'];
+        if (++puts === 1 || !replacesExpired) throw namedError('ConditionalCheckFailedException');
+      }
+      return {};
+    });
+  };
+
+  it.each([999_999, 1_000_000])('retries an expired-item conflict with an atomic expiry condition (ttl %i)', async (ttl) => {
+    const doc = expiredConflict(ttl);
+    const saved = await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).save('s-1', [turn(3, 'from B')]);
+    expect(saved).toEqual({ ok: true, value: undefined });
+    const retry = (doc.commands[2] as PutCommand).input;
+    expect(retry.Item).toEqual({ sessionId: 's-1', turns: [turn(1, 'from B')], lastTurn: 1, ttl: 1_086_400 });
+    expect(retry.ConditionExpression).toBe('attribute_not_exists(sessionId) OR ttl <= :now');
+    expect(retry.ExpressionAttributeValues).toEqual({ ':now': 1_000_000 });
+  });
+
+  it('reports a second conflict when another request refreshes the expired item before the retry', async () => {
+    const doc = expiredConflict(1_000_000, true);
+    const saved = await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).save('s-1', [turn(3, 'from B')]);
+    expect(!saved.ok && saved.error.kind).toBe('conversation/backend-unavailable');
+    expect(doc.commands.map((c) => (c as object).constructor)).toEqual([PutCommand, GetCommand, PutCommand]);
+    expect((doc.commands[2] as PutCommand).input.ConditionExpression).toBe('attribute_not_exists(sessionId) OR ttl <= :now');
+  });
+
+  it.each([null, undefined])('preserves the original thrown value when a write fails with %s', async (cause) => {
+    const doc = recordingClient(() => { throw cause; });
+    expect(await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).save('s-1', [turn(1, 'q')])).toEqual({
+      ok: false, error: { kind: 'conversation/backend-unavailable', message: String(cause) },
+    });
+    expect(doc.commands).toHaveLength(1);
+  });
+
   it('reads the window with 1 strongly consistent GetItem by key, oldest first, empty answers included', async () => {
     const doc = client({ sessionId: 's-1', turns: WINDOW, lastTurn: 5, ttl: 1_000_100 });
     const read = await new DynamoConversationStore(doc, { tableName: 'conversations', windowTurns: 3 }).recent('s-1');

@@ -25,6 +25,31 @@ describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
   afterEach(() => { vi.useRealTimers(); });
 
+  it.each([1, 30_000])('accepts source clocks up to 30 seconds ahead (%i ms)', async (skew) => {
+    const capturedAt = new Date(NOW + skew).toISOString();
+    const item = { ...lastCompleteSync('gitlab', capturedAt), indexedAt: capturedAt };
+    expect(await admit([item], { requiredSources: ['gitlab'] })).toEqual({
+      index: { updatedAt: capturedAt, stale: false, partial: false },
+    });
+  });
+
+  it('accepts an indexing clock up to 30 seconds behind capture', async () => {
+    const item = { ...lastCompleteSync('gitlab'), indexedAt: '2026-09-23T10:59:30.000Z' };
+    expect(await admit([item], { requiredSources: ['gitlab'] })).toEqual({
+      index: { updatedAt: '2026-09-23T11:00:00.000Z', stale: false, partial: false },
+    });
+  });
+
+  it.each([
+    { snapshotCapturedAt: new Date(NOW + 30_001).toISOString(), indexedAt: new Date(NOW + 30_001).toISOString() },
+    { snapshotCapturedAt: new Date(NOW).toISOString(), indexedAt: new Date(NOW + 30_001).toISOString() },
+    { snapshotCapturedAt: '2026-09-23T11:00:00.000Z', indexedAt: '2026-09-23T10:59:29.999Z' },
+  ])('reports unknown age for clocks outside the tolerance (%j)', async (times) => {
+    expect(await admit([{ ...lastCompleteSync('gitlab'), ...times }], { requiredSources: ['gitlab'] })).toEqual({
+      index: { updatedAt: null, stale: true, partial: false },
+    });
+  });
+
   it('reads every source in one consistent read, and reports a current index', async () => {
     const client = clientWith([lastCompleteSync('gitlab'), lastCompleteSync('confluence')]);
     const result = await new DynamoFreshnessCheck(client, CFG).readIndex();

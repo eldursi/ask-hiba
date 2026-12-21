@@ -14,6 +14,7 @@ interface DynamoFreshnessCheckConfig {
 }
 
 type FreshnessItem = Readonly<Record<string, unknown>>;
+const CLOCK_SKEW_MS = 30_000;
 
 export class DynamoFreshnessCheck implements FreshnessCheck {
   private readonly warnAfterMs: number;
@@ -56,9 +57,9 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
     }
   }
 
-  // The oldest capture time across the configured sources. A missing, invalid or future last complete sync
-  // makes the age unknown (null), and unknown reads as stale. The age counts from import capture,
-  // not job completion, so an old snapshot that completes late cannot present itself as current.
+  // The oldest capture time across the configured sources. A missing or invalid last complete sync,
+  // or timestamps outside the 30-second clock tolerance, makes the age unknown (null), and unknown reads as stale.
+  // The age counts from import capture, not job completion, so an old snapshot that completes late cannot present itself as current.
   private indexStatus(byKey: ReadonlyMap<string, FreshnessItem>): IndexStatus {
     const now = Date.now();
     let oldest: number | null = null;
@@ -72,7 +73,7 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
       const hasJob = typeof item?.jobId === 'string' && item.jobId.trim().length > 0;
       if (
         !Number.isFinite(capturedAt) || !Number.isFinite(indexedAt) || !hasJob ||
-        capturedAt > now || indexedAt > now || indexedAt < capturedAt
+        capturedAt > now + CLOCK_SKEW_MS || indexedAt > now + CLOCK_SKEW_MS || indexedAt + CLOCK_SKEW_MS < capturedAt
       ) {
         unknown = true;
       } else if (oldest === null || capturedAt < oldest) {

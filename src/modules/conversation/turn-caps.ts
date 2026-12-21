@@ -45,12 +45,19 @@ export function capTurns(turns: readonly RecordedTurn[], sessionId: string): Rec
   const drop = (): boolean => {
     const i = capped.findIndex((t) => t.sources !== undefined);
     if (i < 0) return false;
-    capped[i] = withoutSources(capped[i]!);
+    const turn = capped[i]!;
+    // Older turns lose all sources first; the newest keeps the leading passages that fit.
+    capped[i] = i === capped.length - 1 && turn.sources!.length > 1
+      ? { ...turn, sources: turn.sources!.slice(0, -1) }
+      : withoutSources(turn);
     return true;
   };
   while (bytes(capped.flatMap((t) => t.sources ?? [])) > SOURCES_BYTE_BUDGET && drop());
-  while (itemBytes() > ITEM_BYTE_BUDGET && capped.length > 1) {
-    if (!drop()) capped.shift();
+  while (itemBytes() > ITEM_BYTE_BUDGET) {
+    if (!drop()) {
+      if (capped.length <= 1) break;
+      capped.shift();
+    }
   }
   return capped;
 }

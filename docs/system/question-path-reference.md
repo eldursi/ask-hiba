@@ -191,6 +191,10 @@ A follow-up goes through 4 steps:
 3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. The audit list of retrieved passages holds this question's passages only.
 4. A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
 
+After a save conflict, the store reads the latest turns and retries once. If that read finds the item expired, the retry saves only the new turn and replaces the item only when it is absent or still expired. A concurrent write that refreshes the expiry blocks that replacement.
+
+To meet the source and item byte limits, the store removes older turns' sources first, then removes trailing passages from the newest turn. If the item still exceeds its limit after all sources are removed, it drops older turns and always keeps the newest turn.
+
 | Name | What it is |
 |---|---|
 | `sessionHash` | The audit field with the SHA-256 hash of the session id |
@@ -309,6 +313,8 @@ In order to rate an answer, the user sends its trace id and an up or down verdic
 ## How the answer reports the index age
 
 In order to report the index age, the query Lambda reads the DynamoDB system state table, and each response says when the index was last complete, whether it is late, and whether a source was only partly imported. When the last complete sync is missing, stale or partial, the question still gets an answer with a warning. When the status read fails, the question also gets an answer, with an unknown age, and the audit record holds the raw failure in `indexReadError`, so the index age never refuses a question, as [the stale-index decision](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) records.
+
+The timestamp checks allow 30 seconds of clock skew: capture and indexing can be up to 30 seconds ahead of the query clock, and indexing can be up to 30 seconds before capture. A timestamp outside these bounds makes the age unknown. The reported capture time stays as stored.
 
 | Field of `index` | Value | After a failed status read |
 |---|---|---|
