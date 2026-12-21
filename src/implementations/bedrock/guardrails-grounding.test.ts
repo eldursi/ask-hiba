@@ -5,6 +5,16 @@ import { describe, it, expect } from 'vitest';
 import { GuardrailsGrounding } from './guardrails-grounding.js';
 import type { AwsSendClient as GuardrailClient } from '../aws-send-client.js';
 import { AnswerPolicy, REFUSAL_TEXT } from '../../modules/answering/answer-policy.js';
+import { AnswerPath } from '../../modules/answer-path/answer-path.js';
+import { handleQuery } from '../../modules/serving/query-handler.js';
+import { Conversation } from '../../modules/conversation/conversation.js';
+import { FakeAnswerGeneration } from '../fake/fake-answer-generation.js';
+import { FakeAuditLog } from '../fake/fake-audit-log.js';
+import { FakeConversationStore } from '../fake/fake-conversation-store.js';
+import { FakeCostGuard } from '../fake/fake-cost-guard.js';
+import { FakeFreshnessCheck } from '../fake/fake-freshness-check.js';
+import { FakeNonAnswerCheck } from '../fake/fake-non-answer-check.js';
+import { TEST_DEADLINE_MS } from '../../../tests/support/query-test-values.js';
 
 function mockClient(handler: (input: any) => unknown): GuardrailClient & { inputs: any[] } {
   const inputs: any[] = [];
@@ -228,5 +238,25 @@ describe('contextual-grounding input limits', () => {
     // The guardrail checks only the first 5,000 characters, so the rest is never checked: refuse.
     const truncation = (res.value.steps ?? []).find((t) => t.type === 'grounding:input-truncated');
     expect(truncation?.detail).toContain('guard_content');
+  });
+
+  it.each([
+    { label: 'accepted answer', nonAnswerCheck: new FakeNonAnswerCheck(true), outcome: 'answered' },
+    { label: 'non-answer refusal', nonAnswerCheck: new FakeNonAnswerCheck(false, [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }]), outcome: 'refused' },
+    { label: 'non-answer outage', nonAnswerCheck: new FakeNonAnswerCheck(true, [], true), outcome: 'answered' },
+  ])('records grounding:input-truncated in the audit log through handleQuery on a >1,000-char question ($label)', async ({ nonAnswerCheck, outcome }) => {
+    const audit = new FakeAuditLog();
+    const answerPath = new AnswerPath({
+      generation: new FakeAnswerGeneration(),
+      costGuard: new FakeCostGuard(),
+      freshnessCheck: new FakeFreshnessCheck(),
+      conversation: new Conversation(new FakeConversationStore(), 6),
+      answerPolicy: new AnswerPolicy(new GuardrailsGrounding(mockClient(okResponse), CFG), nonAnswerCheck),
+    });
+    const res = await handleQuery(answerPath, audit, { text: 'q'.repeat(1500) }, { deadlineMs: TEST_DEADLINE_MS });
+    expect(res.status).toBe(200);
+    expect(audit.events[0]?.outcome).toBe(outcome);
+    const truncation = (audit.events[0]?.steps ?? []).find((s) => s.type === 'grounding:input-truncated');
+    expect(truncation?.detail).toContain('query');
   });
 });

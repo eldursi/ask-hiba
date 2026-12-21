@@ -69,8 +69,9 @@ export class AnswerPolicy {
     const checked = await this.grounding.check(question, answerText, evidenceText);
     if (!checked.ok) return checked;
 
+    const groundedSteps = after(evidence.steps, checked.value.steps);
     if (!checked.value.grounded) {
-      return ok({ text: REFUSAL_TEXT, citations: [], refused: true, steps: after(evidence.steps, checked.value.steps) });
+      return ok({ text: REFUSAL_TEXT, citations: [], refused: true, ...(groundedSteps ? { steps: groundedSteps } : {}) });
     }
 
     // Grounding confirmed the answer is faithful, but a faithful "I couldn't find this in the docs"
@@ -82,23 +83,26 @@ export class AnswerPolicy {
         // The frontend finds a guardrail block by text equality, so a model reply equal to
         // GUARDRAIL_BLOCK_TEXT must not reach the User as is.
         const text = answerText.trim() === GUARDRAIL_BLOCK_TEXT ? REFUSAL_TEXT : answerText;
-        return ok({ text, citations: [], refused: true, steps: after(evidence.steps, judged.value.steps) });
+        const steps = after(groundedSteps, judged.value.steps);
+        return ok({ text, citations: [], refused: true, ...(steps ? { steps } : {}) });
       }
       // Let the request continue unchecked, but not silently: the audit record keeps the outage.
       if (!judged.ok) {
-        const steps = [{ step: 0, type: judged.error.kind, detail: judged.error.message }];
-        return ok({ text: addMarkers(answerText, markers), citations, refused: false, steps: after(evidence.steps, steps) });
+        const outage = [{ step: 0, type: judged.error.kind, detail: judged.error.message }];
+        const steps = after(groundedSteps, outage);
+        return ok({ text: addMarkers(answerText, markers), citations, refused: false, ...(steps ? { steps } : {}) });
       }
     }
-    return ok({ text: addMarkers(answerText, markers), citations, refused: false, ...(evidence.steps?.length ? { steps: evidence.steps } : {}) });
+    return ok({ text: addMarkers(answerText, markers), citations, refused: false, ...(groundedSteps ? { steps: groundedSteps } : {}) });
   }
 }
 
 // The Draft's own steps (a guardrail intervention, session steps) go first in the audit record; the policy's
 // steps follow, numbered on from them.
 function after(prior: readonly Step[] | undefined, own: readonly Step[] | undefined): readonly Step[] | undefined {
-  if (!prior?.length) return own;
-  return [...prior, ...(own ?? []).map((s) => ({ ...s, step: s.step + prior.length }))];
+  if (!prior?.length) return own?.length ? own : undefined;
+  if (!own?.length) return prior;
+  return [...prior, ...own.map((s) => ({ ...s, step: s.step + prior.length }))];
 }
 
 function addMarkers(text: string, markers: readonly { end: number; number: number }[]): string {

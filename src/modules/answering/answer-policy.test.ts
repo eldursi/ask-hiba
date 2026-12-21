@@ -291,4 +291,46 @@ describe('AnswerPolicy', () => {
       expect(res.ok && res.value.steps).toEqual([...prior, { step: 1, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' }]);
     });
   });
+
+  describe('keeps grounding steps on every grounded: true path', () => {
+    const groundingSteps = [
+      { step: 0, type: 'grounding:GROUNDING', detail: 'score=0.95 threshold=0.7 action=NONE' },
+      { step: 1, type: 'grounding:input-truncated', detail: 'clamped to documented maxima: query' },
+    ];
+    const prior = [{ step: 0, type: 'session-read-failed', detail: 'dynamo timeout' }];
+    const withPrior: Evidence = { ...evidence, steps: prior };
+
+    it('on an accepted answer (after Draft steps)', async () => {
+      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(true)).finalise('q', 'Retention is 90 days.', withPrior);
+      expect(res.ok && res.value.refused).toBe(false);
+      expect(res.ok && res.value.steps).toEqual([
+        { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },
+        { step: 1, type: 'grounding:GROUNDING', detail: 'score=0.95 threshold=0.7 action=NONE' },
+        { step: 2, type: 'grounding:input-truncated', detail: 'clamped to documented maxima: query' },
+      ]);
+    });
+
+    it('on a judged non-answer (between Draft steps and non-answer steps)', async () => {
+      const judgeSteps = [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }];
+      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(false, judgeSteps)).finalise('q', 'I could not find that.', withPrior);
+      expect(res.ok && res.value.refused).toBe(true);
+      expect(res.ok && res.value.steps).toEqual([
+        { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },
+        { step: 1, type: 'grounding:GROUNDING', detail: 'score=0.95 threshold=0.7 action=NONE' },
+        { step: 2, type: 'grounding:input-truncated', detail: 'clamped to documented maxima: query' },
+        { step: 3, type: 'non-answer-check', detail: 'NO_ANSWER' },
+      ]);
+    });
+
+    it('on a non-answer check outage (before the outage step)', async () => {
+      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(true, [], true)).finalise('q', 'Retention is 90 days.', withPrior);
+      expect(res.ok && res.value.refused).toBe(false);
+      expect(res.ok && res.value.steps).toEqual([
+        { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },
+        { step: 1, type: 'grounding:GROUNDING', detail: 'score=0.95 threshold=0.7 action=NONE' },
+        { step: 2, type: 'grounding:input-truncated', detail: 'clamped to documented maxima: query' },
+        { step: 3, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' },
+      ]);
+    });
+  });
 });
