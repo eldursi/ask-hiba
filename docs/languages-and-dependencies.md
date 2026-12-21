@@ -19,7 +19,7 @@ TypeScript lets 1 language hold the contracts, the infrastructure and the layeri
 - The infrastructure and the Lambda share 1 settings file: CDK writes the variables and the Lambda reads them.
 - A lint rule blocks AWS SDK imports in the core and the modules, and an architecture test blocks the modules from importing implementations. Both checks need the code and the rule in 1 language.
 - CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesise the stacks in the same run as the Lambda tests.
-- Backstage, the company's documentation website, is built with TypeScript and React, so its plugins are TypeScript.
+- Backstage is built with TypeScript and React, so its plugins are TypeScript.
 
 Python stays only because Zensical, which builds this site, is a Python package, so we keep 2 toolchains, and 1 script (`./scripts/toolchain-check.sh`) checks both and prints the fix for each failure.
 
@@ -51,7 +51,7 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 |---|---|---|
 | Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
 | Package manager | pnpm, pinned by `packageManager`; `pnpm install --frozen-lockfile` in CI | `package.json`, `.gitlab-ci.yml` |
-| Node | `node:24` image in CI; `engines.node >= 24` in the frontend; the Node.js 24 runtime on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
+| Node | `node:24-bookworm` image in CI; `engines.node >= 24` in the frontend; the Node.js 24 runtime on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
 | TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
 | Test runner | Vitest | `vitest.config.ts` |
 | Linter | ESLint flat config with `typescript-eslint`. The root config has 1 rule, `no-restricted-imports`, which bans AWS SDK and CDK imports in the core, the modules and the ingestion core; an architecture test covers the rest of the layering. Root lint excludes `frontend/**`, which has its own config with the `jsx-a11y` and `react-hooks` plugins | `eslint.config.mjs`, `frontend/eslint.config.mjs` |

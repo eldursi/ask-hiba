@@ -10,7 +10,7 @@ hide:
 
 # Home of Intelligent Business Answers (HIBA)
 
-HIBA answers employees' questions in Backstage, the company's documentation website, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a Refusal.
+HIBA answers employees' questions in Backstage, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a Refusal.
 
 </div>
 
@@ -22,7 +22,7 @@ Pick what you are here to do and follow its pages in order. If you want an overv
 
 | Journey | Where to go |
 |---|---|
-| Ask questions in Backstage | You ask in the Backstage chat, which needs no documentation. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap, and [Chat messages](system/chat-messages.md) lists every message the chat shows. |
+| Ask questions in Backstage | Ask questions in the Backstage chat. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap. [Chat messages](system/chat-messages.md) explains the messages the chat shows. |
 | Publish or update source pages | [Publish, change or remove a page](system/journey-content-owner.md) explains how page edits, deletions and deprecation reach answers. Adding or removing a GitLab project or Confluence space is an Owner change in [Configure sources and tokens](sources-and-tokens.md). |
 | Review cost, risks and open decisions | 1. [Status, risks and owner actions](system/status-and-risks.md)<br>2. [Requirements](system/requirements.md) and [Why this design](system/why-this-design.md)<br>3. [Cost](system/cost.md) and [Current decisions](current-decisions.md) |
 | Respond to an alarm or incident | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
@@ -60,13 +60,15 @@ The [System map](system/system-map.md) explains where each part runs and who can
 
 <span class="hiba-eyebrow">At a glance</span>
 
-## Fixed rules of the system
+<a id="fixed-rules-of-the-system"></a>
+
+## How HIBA operates
 
 <div class="hiba-specs">
-  <div class="hiba-spec"><span class="hiba-spec-val">eu-west-1</span><span class="hiba-spec-lbl">EU-only stacks</span></div>
-  <div class="hiba-spec"><span class="hiba-spec-val">03:00 / 12:00 UTC</span><span class="hiba-spec-lbl">Twice-daily sync</span></div>
-  <div class="hiba-spec"><span class="hiba-spec-val">1 check</span><span class="hiba-spec-lbl">Answer policy grounding</span></div>
-  <div class="hiba-spec"><span class="hiba-spec-val">3 layers</span><span class="hiba-spec-lbl">Cap, Spend stop and budget</span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">EU deployment</span><span class="hiba-spec-lbl">Stacks deploy to Ireland (eu-west-1). Model calls stay within EU Regions. <a href="system/aws-resources.html">AWS resources</a></span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">Scheduled sync</span><span class="hiba-spec-lbl">Once enabled, scheduled sync imports changed pages and removes deleted pages twice a day. <a href="system/importing-and-indexing.html">Importing and indexing</a></span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">Grounding check</span><span class="hiba-spec-lbl">Before returning an answer, HIBA checks whether the retrieved sources support it. A failed check returns a Refusal. <a href="system/answering.html">Answering</a></span></div>
+  <div class="hiba-spec"><span class="hiba-spec-val">Spending controls</span><span class="hiba-spec-lbl">The daily question cap limits use across all users. The monthly budget triggers the Spend stop, which blocks questions until a person clears it. These controls do not stop sync costs. <a href="system/cost.html">Cost</a></span></div>
 </div>
 
 </div>

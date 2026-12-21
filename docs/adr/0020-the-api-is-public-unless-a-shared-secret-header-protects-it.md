@@ -7,7 +7,7 @@
 
 ## Context
 
-The query API is a REST API on API Gateway, the AWS service that puts the query Lambda, the function that answers questions, behind a URL reachable over TLS 1.2 or 1.3. Backstage, the company's documentation website, is the intended route to it through its backend plugin. However, nothing checks that a request came through Backstage, so the URL is the only thing a caller needs. The URL is not a secret either: it appears in the Backstage configuration and in logs, and in the traffic of any caller that sends requests directly.
+The query API is a REST API on API Gateway, the AWS service that puts the query Lambda, the function that answers questions, behind a URL reachable over TLS 1.2 or 1.3. Backstage is the intended route to it through its backend plugin. However, nothing checks that a request came through Backstage, so the URL is the only thing a caller needs. The URL is not a secret either: it appears in the Backstage configuration and in logs, and in the traffic of any caller that sends requests directly.
 
 Anyone who learns the URL can do 3 things:
 

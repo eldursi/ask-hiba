@@ -2,7 +2,7 @@
 
 In order to keep the deployed system running in dev and in production, we follow the procedures below. When an alarm fires, we start at the [alarms page](RUNBOOK.md) instead, and what it says to check or do first links here when a procedure is needed.
 
-Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage, the company's documentation website, shows, and the stacks below serve that chat. To see what each stack owns, read the [system map](system/system-map.md#the-cloudformation-stacks).
+Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage shows, and the stacks below serve that chat. To see what each stack owns, read the [system map](system/system-map.md#the-cloudformation-stacks).
 
 | Stack | What it holds |
 |---|---|

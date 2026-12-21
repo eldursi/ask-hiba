@@ -1,6 +1,6 @@
 # Home of Intelligent Business Answers (HIBA)
 
-HIBA answers employees' questions in Backstage, the company's documentation website, with citations from the GitLab Markdown and Confluence pages that we import.
+HIBA answers employees' questions in Backstage, with citations from the GitLab Markdown and Confluence pages that we import.
 
 ## Start here
 
