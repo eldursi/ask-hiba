@@ -9,7 +9,7 @@ Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS 
 | `RagIngestionStack` | The sync |
 | `RagRetrievalStack` | The answering of questions |
 
-The company account is deployed through the [deployer guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
+The company account is deployed through the [deployment guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 
@@ -115,8 +115,8 @@ The audit record of a question asked in a conversation shows whether the questio
 The record then says what happened to the question and its answer:
 
 - A restarted conversation means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
-- An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message (failure mode Q7.14).
-- A failed save means the answer was served but the question and answer were not saved, so the next follow-up lacks it (failure mode Q7.17).
+- An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message ([failure mode Q7.14](system/failure-modes-question-path.md#q714-a-session-id-from-another-user-does-not-open)).
+- A failed save means the answer was served but the question and answer were not saved, so the next follow-up lacks it ([failure mode Q7.17](system/failure-modes-question-path.md#q717-the-conversation-store-or-the-follow-up-rewrite-fails)).
 
 | What | Where it lives |
 |---|---|
@@ -619,7 +619,7 @@ The CI jobs deploy both stacks at the reviewed revision, so in production we rol
    ```
 
 2. Open a merge request. The Owner reviews it and merges it to the protected branch.
-3. On the protected-branch pipeline, run `deployment:review`, read the diff, get the Owner's written yes, then run `deployment:production`, as [Deploy a new version to stacks that exist](deploy/deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
+3. On the protected-branch pipeline, run `deployment:review`, read the diff, record written approval, then run `deployment:production`, as [Deploy a new version to stacks that exist](deploy/deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
 4. Ask one question that an indexed page answers, as the last steps of the same section describe.
 
 No old API endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.

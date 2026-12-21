@@ -205,7 +205,7 @@ To see the whole sync from schedule to finished index, read [The ingestion path,
 
 ## AWS Secrets Manager
 
-Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, also for a source with nothing configured, and the deployer fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
+Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, also for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
 
 The shared secret exists in the retrieval stack only in mode `secret-header`, and CDK generates its value. The query Lambda reads it once per cold start through the Parameters and Secrets Lambda Extension, so after a rotation, warm Lambdas keep the old value until they recycle. The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
 

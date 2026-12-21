@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a filled and valid `deployment/production.json`, we ask the Owner the questions, check the AWS account, prepare the sources and their tokens, and then fill the file. Prepare deploys no HIBA stack, though the account checks can make one-time account prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` to create `CDKToolkit`, or requesting a Lambda concurrency quota increase. Each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
+In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and then fill the file. Prepare deploys no HIBA stack, though the account checks can make one-time account prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` to create `CDKToolkit`, or requesting a Lambda concurrency quota increase. Each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployment guide](../deployer-guide.md) says.
 
 ## What you need on your machine
 
@@ -15,34 +15,33 @@ In order to start the deploy with a filled and valid `deployment/production.json
 
 Each `aws` command in this guide needs a signed-in session for the company account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
 
-## Ask the Owner the questions
+<a id="ask-the-owner-the-questions"></a>
+## Decisions and values to settle
 
-In order to get every value that does not follow from a rule, send the Owner these questions in one message, before anything else. Each answer fills the setting named after it.
+In order to settle every value that does not follow from a rule, a person confirms these 11 items before anything else. If an agent prepares the deploy, send these 11 items to the Owner in one message and wait for the answers: an agent must not decide them itself. Each item fills the setting named after it.
 
-1. "Do you accept, in writing, that anyone who learns the API address can read every indexed page?" This sets `apiProtection`.
-   - If the answer is a written yes, use `none`, the default.
-   - If the answer is anything else, use `secret-header`. The API then accepts only requests that carry the shared secret, which the Backstage backend plugin sends in the header `x-rag-shared-secret`.
+1. Decide whether you accept, in writing, that anyone who learns the API address can read every indexed page (`apiProtection`):
+   - If you record a written yes, use `none`, the default.
+   - Otherwise, use `secret-header`. The API then accepts only requests that carry the shared secret, which the Backstage backend plugin sends in the header `x-rag-shared-secret`.
    - If the company protects its other APIs in another way, such as IAM, a private API or a login, stop and report. This repository has no third mode.
-2. "Which GitLab projects may the system index? Give each full path, for example `acme/platform/handbook`." This sets `gitlabProjects`. A group is not enough. The system needs at least one source, GitLab, Confluence or both, and a source you do not use stays unset.
-3. "Which Confluence space keys may the system index? What is the site name, the part before `.atlassian.net`?" This sets `confluenceSpaces`. Skip this question if the company uses GitLab only.
-4. "Who creates the GitLab token and the Confluence token, and who puts them into AWS after the deploy?" Also ask:
-   - "Is the Confluence token a scoped API token or a classic API token?" The default is scoped. The type decides `confluenceBaseUrl`.
-   - "What is the email address of the Confluence service account?" It goes into the Confluence secret after the deploy.
-5. "How many questions per day may the whole company ask? What monthly spend in USD may stop the service?" This sets `dailyCap` and `monthlyBudgetUsd`.
-6. "Which email address receives alarms, and who reads it?" This sets `opsAlertEmail`.
-7. "What is the 12-digit account id? Who has AWS admin access to it? Who can sign in to the AWS Organizations management account?" This sets `expectedAccountId`. The person with AWS admin rights does the steps that an agent cannot do, and creates the AWS identity that the CI deploy jobs use, as "The AWS identity" in [2. Deploy](deploy.md#the-aws-identity) describes.
-8. "Who reads the deploy diff and gives the written yes? Who clicks the 2 manual jobs, `deployment:review` and `deployment:production`?" The person who gives the yes is the Owner. The Owner and the person who clicks `deployment:production` must be allowed on the `production` environment. `deployment:review` needs only the right to run pipelines on the protected branch.
-9. "Which company GitLab project, by full path, will hold this repository? Does it exist already? Who has the Maintainer role in it? Where do I get a clone of this repository?" Then ask the person who runs the runners for the runner facts. A runner is the machine that runs the CI jobs.
-   - Which tags does the runner have? Does it accept untagged jobs?
-   - Is the runner protected, so that it runs only jobs on protected branches?
-   - Are the AWS credentials protected CI/CD variables, or does the runner have its own AWS role? If they are short-lived credentials, who sets fresh ones before each run of the 2 deploy jobs?
-   - If the runner is an EC2 machine, is the instance metadata hop limit 2 or more?
-10. "Who owns the Backstage deployment?" Ask this in every mode. After the deploy, this person, the Backstage owner, installs the 2 HIBA plugins in Backstage, sets the API URL in the Backstage configuration and gives you the demo page. In `secret-header` mode, this person also gives the shared secret to Backstage.
-11. "Which sign-in, for example an IAM Identity Center group, may use the Owner's AWS role?" The hand-over creates this role for the Owner, and the role trusts only that sign-in.
+2. List each full GitLab project path to import, for example `acme/platform/handbook` (`gitlabProjects`). A group is not enough. The system needs at least one source, GitLab, Confluence or both, and a source you do not use stays unset.
+3. List each Confluence space key to import and note the site name, the part before `.atlassian.net` (`confluenceSpaces`). Skip this item if the company uses GitLab only.
+4. Confirm who creates the GitLab token and the Confluence token and puts them into AWS after the deploy, plus:
+   - Whether the Confluence token is a scoped API token (the default) or a classic API token. The type decides `confluenceBaseUrl`.
+   - The email address of the Confluence service account, which goes into the Confluence secret after the deploy.
+5. Decide how many questions per day the whole company may ask and what monthly spend in USD may stop the service (`dailyCap` and `monthlyBudgetUsd`).
+6. Choose the email address that receives alarms and confirm who reads it (`opsAlertEmail`).
+7. Confirm the 12-digit AWS account id, who has AWS admin access to it, and who can sign in to the AWS Organizations management account (`expectedAccountId`). A person with AWS admin rights runs any admin-only steps and creates the AWS identity that the CI deploy jobs use, as "The AWS identity" in [2. Deploy](deploy.md#the-aws-identity) describes.
+8. Confirm who reviews the deploy diff and who clicks the 2 manual jobs, `deployment:review` and `deployment:production`. Whoever clicks `deployment:production` must be allowed on the `production` environment; `deployment:review` needs only the right to run pipelines on the protected branch.
+9. Confirm the full path of the company GitLab project that will hold this repository, whether it exists already, who has the Maintainer role in it, and where to clone this repository from. Also confirm the runner details (a runner is the machine that runs the CI jobs):
+   - Which tags the runner has, and whether it accepts untagged jobs.
+   - Whether the runner is protected, so that it runs only jobs on protected branches.
+   - Whether the AWS credentials are protected CI/CD variables or the runner has its own AWS role (and if they are short-lived credentials, who refreshes them before each run of the 2 deploy jobs).
+   - If the runner is an EC2 machine, whether the instance metadata hop limit is 2 or more.
+10. Confirm who runs the Backstage deployment in every mode. After the deploy, the Backstage owner installs the 2 HIBA plugins in Backstage, sets the API URL in Backstage configuration and provides the demo page URL. In `secret-header` mode, the Backstage owner also configures the shared secret in Backstage.
+11. Confirm which sign-in (for example an IAM Identity Center group) may assume the read-only Owner AWS role created in [3. Verify and go live](hand-over.md#create-the-owners-aws-role).
 
-In the same message, tell the Owner what comes after the deploy: once a sync has completed, you draft candidate questions from the indexed pages, the Owner approves them one by one and sets the pass marks after the first run, as [Company evaluation set](company-evaluation-set.md) describes.
-
-Do not ask anything else. Every other value in this guide follows from a rule.
+After the first sync completes, you will also draft candidate questions from the indexed pages, approve each case and set pass marks after the first run, as [Company evaluation set](company-evaluation-set.md) describes. Every other value in this guide follows from a rule.
 
 ## Check the AWS account
 
@@ -54,7 +53,7 @@ In order to confirm that the account can take the deploy, do each of these check
    aws sts get-caller-identity --query Account --output text
    ```
 
-   It prints the account id from Owner answer 7.
+   It prints the account id from item 7 above.
 
 2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
    1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
@@ -131,26 +130,26 @@ In order to confirm that the account can take the deploy, do each of these check
 
 ## Prepare the sources and their tokens
 
-In order to settle what each source imports and make sure its token exists, do these steps for each source the Owner named. Production needs at least one source: GitLab projects, Confluence spaces or both. If the Owner names none in answers 2 and 3, stop and report. A source you do not use keeps its empty list and its placeholder URL, and the AWS secret that holds its token keeps its placeholder value. The placeholder URLs are the values in the repository file: `https://gitlab.example.invalid/replace-me` for GitLab and `https://example.atlassian.net` for Confluence.
+In order to settle what each source imports and make sure its token exists, do these steps for each configured source. Production needs at least one source: GitLab projects, Confluence spaces or both. If neither list is set in items 2 and 3 above, stop and report. A source you do not use keeps its empty list and its placeholder URL, and the AWS secret that holds its token keeps its placeholder value. The placeholder URLs are the values in the repository file: `https://gitlab.example.invalid/replace-me` for GitLab and `https://example.atlassian.net` for Confluence.
 
 1. Set the lists. List only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed.
-   - `gitlabProjects` is a JSON list of full project paths from Owner answer 2, as they appear in the project's web address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
-   - `confluenceSpaces` is a JSON list of space keys from Owner answer 3, for example `["ENG", "OPS"]`. A space key is the short key in a space's web address (`/wiki/spaces/ENG/...`), not the space name.
+   - `gitlabProjects` is a JSON list of full project paths from item 2 above, as they appear in the project's web address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
+   - `confluenceSpaces` is a JSON list of space keys from item 3 above, for example `["ENG", "OPS"]`. A space key is the short key in a space's web address (`/wiki/spaces/ENG/...`), not the space name.
    - Lists of hundreds of entries need no other step. If synth later refuses a list as too large, stop and report. The size limits are in the [configuration reference](configuration-reference.md#long-project-and-space-lists).
 2. Set the base URLs. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review.
    - `gitlabBaseUrl` is the root address of the GitLab that holds the projects. Take a project's web address and cut everything after the host. Do not add `/api/v4`, because the code adds it. On gitlab.com it is `https://gitlab.com`.
-   - `confluenceBaseUrl` depends on the token type from Owner answer 4, and the wrong form gives HTTP 401 in every sync. For a scoped API token, the default, run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints `{"cloudId":"<uuid>"}`, and you set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and report, and do not guess an id. For a classic API token, set `https://<site>.atlassian.net`.
-3. Have the tokens created. The person named in Owner answer 4 creates them, and they stay with that person until they go into AWS after the deploy. Do not read, print or store a token yourself.
-   - For GitLab, the person creates and tests the token described in [The GitLab token](../sources-and-tokens.md#the-gitlab-token).
-   - For Confluence, the person creates and tests the token described in [The Confluence token](../sources-and-tokens.md#the-confluence-token), and you note the service account's email.
+   - `confluenceBaseUrl` depends on the token type from item 4 above, and the wrong form gives HTTP 401 in every sync. For a scoped API token, the default, run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints `{"cloudId":"<uuid>"}`, and you set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and report, and do not guess an id. For a classic API token, set `https://<site>.atlassian.net`.
+3. Create and verify the tokens. The person named in item 4 above creates them and keeps them out of files, Git and shell history until they go into AWS Secrets Manager after the deploy. If you are an agent, do not read, print or store a token yourself.
+   - For GitLab, create and test the token described in [The GitLab token](../sources-and-tokens.md#the-gitlab-token).
+   - For Confluence, create and test the token described in [The Confluence token](../sources-and-tokens.md#the-confluence-token), and note the service account's email.
 
-Leave `sourceImport` out unless the Owner gives non-default import rates or concurrency (for example `"sourceImport": {"gitlab": {"concurrency": 3}}`). Synth refuses concurrency above the rate cap in the [configuration reference](configuration-reference.md#import-rate-and-concurrency), and higher concurrency raises the Lambda concurrency minimum in step 6 above.
+Leave `sourceImport` out unless you need non-default import rates or concurrency (for example `"sourceImport": {"gitlab": {"concurrency": 3}}`). Synth refuses concurrency above the rate cap in the [configuration reference](configuration-reference.md#import-rate-and-concurrency), and higher concurrency raises the Lambda concurrency minimum in step 6 above.
 
-The person who creates the tokens confirms that each configured source's token passes its verification check. Only the first sync in [3. Hand over](hand-over.md) tests the full project and space lists in AWS.
+Confirm that each configured source's token passes its verification check. Only the first sync in [3. Verify and go live](hand-over.md) tests the full project and space lists in AWS.
 
 ## Fill the deployment file
 
-In order to turn the answers and checks into the one file you deploy, you fill the deployment file in a clone of this repository, from the place the Owner named in answer 9. The repository's own remote is on GitHub and its CI pipeline, defined in `.gitlab-ci.yml`, runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there.
+In order to turn the decisions and checks into the one file you deploy, fill the deployment file in a clone of this repository from the source noted in item 9 above. The repository's own remote is on GitHub and its CI pipeline, defined in `.gitlab-ci.yml`, runs only in the company GitLab project, so in [2. Deploy](deploy.md) you push this clone there.
 
 You edit only one file, `deployment/production.json`, and never put a token in it. Replace each `<…>` by the rule below the block. Every key the file accepts, with its range and default, is in the [configuration reference](configuration-reference.md).
 
@@ -182,15 +181,15 @@ You edit only one file, `deployment/production.json`, and never put a token in i
 
 | Key | Value |
 |---|---|
-| `expectedAccountId` and `<ACCOUNT_ID>` | Owner answer 7, confirmed by the account id check |
+| `expectedAccountId` and `<ACCOUNT_ID>` | Item 7 above, confirmed by the account id check |
 | `modelArn` | The `eu.` profile ARN from the model profile check, or the company's tagged application inference profile ARN |
-| `embeddingModelArn` | Keep the value in the repository file, Titan Text Embeddings V2, unless the Owner names another model |
-| `dailyCap` | Owner answer 5 |
+| `embeddingModelArn` | Keep the value in the repository file, Titan Text Embeddings V2, unless you choose another model |
+| `dailyCap` | Item 5 above |
 | `allowedOrigins` | Always `[]` |
 | `gitlabProjects`, `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `sourceImport` | The step "Prepare the sources and their tokens", or the unused-source values below |
-| `opsAlertEmail` | Owner answer 6 |
-| `apiProtection` | Owner answer 1 |
-| `monthlyBudgetUsd` | Owner answer 5, but at least the budget rule below |
+| `opsAlertEmail` | Item 6 above |
+| `apiProtection` | Item 1 above |
+| `monthlyBudgetUsd` | Item 5 above, but at least the budget rule below |
 | `dailyBudgetUsd` | The budget rule below |
 | `organizationManagementAccount`, `anomalyMonitorArn` | Only as the Cost Anomaly monitor check says |
 
@@ -212,8 +211,8 @@ The following rules decide the values that need more than a lookup.
   | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less |
   | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less |
 
-- Leave `conversationWindowTurns` out. A follow-up keeps and sends the latest questions and answers of the conversation ([configuration reference](configuration-reference.md)). Set a value only if the Owner asks, because a larger window costs more per follow-up question.
-- Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Hand over](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
+- Leave `conversationWindowTurns` out unless you intentionally want a wider follow-up window ([configuration reference](configuration-reference.md)), because a larger window costs more per follow-up question.
+- Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Verify and go live](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
 - The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail, the separate guardrail that the query function applies to the model call. After the deploy, the job reads the published grounding guardrail back and checks that the guardrail has a published version number, that the status is `READY`, that the tier is Standard, and that its filter and threshold match `groundingThreshold`. The deploy fails when one check fails.
 - Keep the other values as shown, and leave every other optional key out. Never set `rerankerModelArn` or `guardrailTier` for the first production deploy.
 
@@ -233,7 +232,7 @@ The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix unde
 
     The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already installed or comes from the AWS installer.
 
-The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and the review in the next phase applies the full rules.
+The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and once it passes you move on to the full review in [2. Deploy through GitLab CI](deploy.md).
 
 ## What we deploy
 
@@ -242,7 +241,7 @@ In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync a
 - Termination protection on both stacks, so an accidental `cdk destroy` fails.
 - `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
 
-The API runs in access mode `none` by default, with no authentication, and Owner question 1 above decides whether to accept that or choose `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
+The API runs in access mode `none` by default, with no authentication, and item 1 above decides whether to accept that or choose `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
 
 ??? note "Custom resources and account-wide settings shown in the review"
 

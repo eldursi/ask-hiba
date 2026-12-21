@@ -5,10 +5,9 @@ Agents use the canonical term below for hard domain terms (especially `Refusal`,
 - **HIBA**. _Avoid_: Ask the docs, RAG system, the bot, docs service, assistant
 - **User**. _Avoid_: colleague, client, caller (for a person), asker, end user
 - **Caller**. _Avoid_: client, user (for software)
-- **Owner**. _Avoid_: project owner, product owner, stakeholder, operator, approver, on-call, support, reviewer
+- **Owner**. _Avoid_: project owner, product owner, stakeholder, operator, approver, on-call, support, reviewer, deployer, release manager, ops agent, administrator, admin, the human
 - **Content owner**. _Avoid_: source owner, page owner, owner (bare)
 - **Developer**. _Avoid_: builder (for the role), chief of staff
-- **Deployer**. _Avoid_: release manager, ops agent, administrator, admin, the human
 - **Backstage owner**
 - **Ingestion**. _Avoid_: source sync plane, document processing plane, target stack
 - **Answering**. _Avoid_: query pipeline, retrieval strategy, serving plane, target stack, planes, layers, lanes

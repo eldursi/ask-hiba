@@ -83,7 +83,7 @@ A first question costs at most about 3 US cents and a follow-up at most about 10
 
 The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
 
-The projection covers the answer path: the search, then the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the deployer fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
+The projection covers the answer path: the search, then the calls in the table below. We take the prices at list price for eu-west-1, with no free tier and no discount. The production model is a setting (`context.modelArn`) whose placeholder value is `replace-me` until the Owner fills it, so we project the cost with Claude Haiku 4.5 on the `eu.` inference profile, the model dev uses.
 
 ### Calls per question
 

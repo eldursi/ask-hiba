@@ -6,9 +6,9 @@ TypeScript ingestion `ingestion/` (Node.js, ADR-0025), React `frontend/` (own pn
 
 ## Two roles
 - The **developer** implements tickets on this repo, tests them, and commits.
-- The **deployer** only configures and deploys. Start at `DEPLOYER.md`. Change only the settings that page lists
+- The **owner** decides scope, cost and risk, configures, deploys, and operates HIBA in the company account. Start at `DEPLOYER.md` when configuring and deploying without changing code: change only the settings that page lists
   (`deployment/production.json`, the CI variables) and the 2 company evaluation files,
-  `eval/company/evaluation_set.json` and `eval/company/pass_marks.json` (D-226). The folder `eval/company/` does not exist in this repository: the deployer creates it in the company copy. Stop and report when code would need to change.
+  `eval/company/evaluation_set.json` and `eval/company/pass_marks.json` (D-226). The folder `eval/company/` does not exist in this repository: the owner creates it in the company copy. Stop and report when code would need to change. An agent assisting the owner may prepare files, run read-only checks and draft evaluation candidates, but a person must settle the 11 items in Prepare, approve each deploy diff, handle tokens (never read, print or store a token as an agent), approve evaluation cases and pass marks, and decide when to open access.
 
 ## Picking work
 The owner gives each ticket. Its **Done when** list is the completion check. Without a ticket, build nothing.

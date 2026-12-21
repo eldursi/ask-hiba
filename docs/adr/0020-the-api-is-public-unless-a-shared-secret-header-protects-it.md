@@ -51,7 +51,7 @@ Both kinds of record carry the source IP, the timestamp and the outcome. The rec
 
 ### How the secret header works
 
-The retrieval stack, the CloudFormation stack for answering, creates a secret in Secrets Manager, the AWS service that stores secret values. CDK fills the secret with a random value, and the Deployer, the person who configures and deploys the system, keeps that value or sets a new one, as described in [Rotate the shared secret](../operations.md#rotate-the-shared-secret).
+The retrieval stack, the CloudFormation stack for answering, creates a secret in Secrets Manager, the AWS service that stores secret values. CDK fills the secret with a random value, and the Owner keeps that value or sets a new one, as described in [Rotate the shared secret](../operations.md#rotate-the-shared-secret).
 
 In this mode the query Lambda gets a variable that names the mode, a variable that holds the ARN of the secret, a read grant on that secret only, and the AWS Parameters and Secrets Lambda Extension. When the Lambda starts a new execution environment, it reads the secret once through the extension and keeps it until that environment ends.
 
@@ -94,7 +94,7 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 | Block reason over the cap | `cost/over-cap` |
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts`; outcome `rejected` for a rejected request |
 | Org-wide daily question limit | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| Secret | logical ID `ProxySecret`; the Deployer sets a new value with `put-secret-value` |
+| Secret | logical ID `ProxySecret`; the Owner sets a new value with `put-secret-value` |
 | Header | `x-rag-shared-secret` |
 | Lambda variables | `API_PROTECTION=secret-header`, `API_PROTECTION_SECRET_ARN` |
 | Header check at the edge | `src/implementations/serving/lambda-handler.ts`, digests compared with `timingSafeEqual` |

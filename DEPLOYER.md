@@ -1,10 +1,10 @@
-# Deployer guide: deploy HIBA to the company AWS account
+# Deployment guide: deploy HIBA to the company AWS account
 
 HIBA (Home of Intelligent Business Answers) answers employees' questions in a chat inside Backstage, the company documentation website, from the GitLab and Confluence pages configured for import, with links to those pages.
 
 To understand the terms we use, such as the Owner, a Refusal, the Daily question cap and the Spend stop, see the [glossary][glossary].
 
-This guide is for the Deployer, the person or agent who configures HIBA and deploys it to the company AWS account. You configure and deploy; you do not change code. A Developer with a dev account uses [Update the dev account][dev-guide] instead, and never for the company account. The Owner uses the [alarm runbook][runbook] after the hand-over, and every other page starts at the [docs home][home].
+This guide is for the Owner, who configures, deploys and operates HIBA in the company AWS account, or an agent assisting the Owner. On this path you configure and deploy; you do not change code. A Developer with a dev account uses [Update the dev account][dev-guide] instead, and never for the company account. Once HIBA is live, use the [alarm runbook][runbook] for alerts, and start at the [docs home][home] for every other page.
 
 ## What you can change
 
@@ -32,24 +32,26 @@ When a step says that we have not measured or checked something in the company a
 
 ## Who does what
 
-Most steps are yours. The pages name a different person where a step needs rights you do not have:
+Most steps belong to the Owner. The pages name another person only where a step needs rights you do not hold:
 
-- The Owner answers the questions in Prepare, gives the written yes on each deploy diff (the diff that `deployment:review` shows), and decides when Users get access.
-- The person with AWS admin rights runs the AWS actions that need them, such as the CDK bootstrap, the CI identity (the AWS identity that the GitLab pipeline uses) and the Owner's AWS role.
-- The people the Owner names in Prepare create the source tokens and put them into AWS after the deploy.
+- The Owner settles the configuration values in Prepare, reviews and approves each deploy diff (`deployment:review`), runs the deploy and verification checks, and decides when Users get access.
+- When an agent runs this guide, the agent may prepare `deployment/production.json`, run read-only checks and draft evaluation candidates, but a person must settle the 11 items in Prepare (including accepting `apiProtection: none` in writing), approve each deploy diff in writing, click `deployment:production`, handle source tokens (an agent never reads, prints or stores a token), approve evaluation cases and pass marks, and decide when to open access.
+- A person with AWS admin rights runs any AWS actions that need admin access (such as the CDK bootstrap, the CI identity and IAM roles) if you do not hold those rights yourself.
+- Source token holders create the GitLab or Confluence tokens and put them into AWS Secrets Manager after the deploy if you do not hold those accounts yourself.
 - The Backstage owner, the person who runs Backstage, installs the 2 HIBA plugins and gives Backstage the API URL.
 
-A step that names no person is the Deployer's, unless the Owner names someone else.
+A step that names no other person is the Owner's.
 
-## Prepare, deploy and hand over
+<a id="prepare-deploy-and-hand-over"></a>
+## Prepare, deploy and verify
 
 In order to deploy HIBA, you work through 3 phases, one after the other. Each phase is a numbered procedure with the command and a check for each step.
 
-1. [Prepare][prepare]: from the first message to the Owner to a checked `deployment/production.json`. Prepare deploys no HIBA stack, though the account checks can perform one-time prerequisites when absent (starting the Claude Marketplace subscription, running `cdk bootstrap`, or requesting a Lambda concurrency quota increase).
+1. [Prepare][prepare]: settle the settings, check the AWS account and produce a checked `deployment/production.json`. Prepare deploys no HIBA stack, though the account checks can perform one-time prerequisites when absent (starting the Claude Marketplace subscription, running `cdk bootstrap`, or requesting a Lambda concurrency quota increase).
 2. [Deploy][deploy]: from that file to 2 created stacks, through the review and deploy jobs of the company GitLab pipeline.
-3. [Hand over][hand-over]: from 2 created stacks to a service that the Owner can open to Users.
+3. [Verify and go live][hand-over]: from 2 created stacks to a verified service that you can open to Users.
 
-The API has no authentication in its default mode, `none`, so anyone who learns its URL can read every indexed page. The first question in Prepare asks the Owner to accept that in writing, or to choose the mode `secret-header`.
+The API has no authentication in its default mode, `none`, so anyone who learns its URL can read every indexed page. The first decision in Prepare is whether to accept that in writing or choose `secret-header`.
 
 The reference pages behind the phases are the [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline].
 

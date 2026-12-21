@@ -42,6 +42,6 @@ The chat code is in `packages/backstage-plugin-rag/src/chat/`.
   `src/chat/client.ts` reads `kind` only when `body.error` is a string. Otherwise it falls back to `unknown_error`
   ("Something went wrong"), or to `request/rate-limited` ("HIBA is busy") for a 429, 502, 503 or 504, or to
   "Access refused" for a 401 or 403. A stub that sends `message` makes a correct client look broken.
-- The backend plugin limits are constants at the top of `router.ts`; the plugin README lists them for deployers.
+- The backend plugin limits are constants at the top of `router.ts`; the plugin README lists them for the Owner and Backstage owner.
 - `pnpm peers check` lists unmet React peers of Material UI v4 (it asks for React 16 or 17). Backstage hosts on
   Material UI v4 run it on React 18 the same way.

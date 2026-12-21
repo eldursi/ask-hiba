@@ -36,7 +36,7 @@ The dev deploys tested for the results below had this shape:
 
 In order to close a row below, the Owner fills its "Decided on" and "Decision" columns and then deletes the row. We do not renumber the other rows, because other pages cite row numbers.
 
-While preparing the deploy, the Deployer, who configures and deploys HIBA, asks the Owner some of the same questions in [Ask the Owner the questions](../deploy/prepare.md#ask-the-owner-the-questions): rows 2.1, 2.2, 2.4, 4.1, 4.2 and 5.1. We record the Owner's decision on each of them here.
+While preparing the deploy, you settle some of the same items in [Decisions and values to settle](../deploy/prepare.md#decisions-and-values-to-settle): rows 2.1, 2.2, 2.4, 4.1, 4.2 and 5.1. We record the Owner's decision on each of them here.
 
 ### Access and security
 
@@ -49,7 +49,7 @@ The Owner decides who can call HIBA and who holds its secrets.
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions | | |
 | 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README explains how the secret reaches Backstage | | |
 | 2.5 | Service accounts for GitLab and Confluence, and a company AWS account for the system, in place of the Owner's personal tokens and dev account | Tokens that belong to a person's account stop working when that account closes. The platform team can create the service accounts | | |
-| 2.6 | The Owner's AWS role, which reads the audit logs, the feedback table and the corpus bucket, and can unmask masked log data | Only this role reads that data, as [personal data and retention](data-flow-inventory.md) describes. The person with AWS admin rights creates the role during hand-over, and the Owner names the people who can assume it | | |
+| 2.6 | The Owner's AWS role, which reads the audit logs, the feedback table and the corpus bucket, and can unmask masked log data | Only this role reads that data, as [personal data and retention](data-flow-inventory.md) describes. It is created during [3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role), and the Owner names the people who can assume it | | |
 
 | What | Exact name |
 |---|---|
@@ -73,7 +73,7 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 |---|---|---|---|---|
 | 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes | | |
 | 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) | | |
-| 4.3 | Does the dev account stay deployed after the handover? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
+| 4.3 | Does the dev account stay deployed after production goes live? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
 | 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 10 KB in total, a figure we have not read in the dev account. The Owner runs the delete commands | | |
 
 | What | Exact name |
@@ -91,8 +91,8 @@ The Owner decides who receives alerts and who acts on them.
 | 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. Each new thumbs-down sends 1 email to the alert address | | |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes | | |
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | When deployed with the source mock, `GitlabToken` holds a placeholder, so syncing a real GitLab with it fails with HTTP 401 and triggers alerts. To update it, follow [Put a token into its secret](../sources-and-tokens.md#put-a-token-into-its-secret) | | |
-| 5.5 | Review the Non-answer check 1 month after go-live | The Owner or the Deployer counts its calls and refusals before the 30-day audit log expires, and the Owner decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
-| 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Hand over](../deploy/hand-over.md) note | | |
+| 5.5 | Review the Non-answer check 1 month after go-live | The Owner counts its calls and refusals before the 30-day audit log expires and decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
+| 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Verify and go live](../deploy/hand-over.md) note | | |
 | 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | | |
 
 | What | Exact name |
@@ -102,11 +102,11 @@ The Owner decides who receives alerts and who acts on them.
 
 ### Sync at company scale
 
-In order to let the Owner set the sync pacing, the Deployer gathers these facts.
+In order to set the sync pacing, gather these facts first.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 6.1 | Corpus numbers from the Deployer: Markdown files per project, pages per space, the largest space, the GitLab plan, and whether GitLab is gitlab.com or self-managed | They set the batch size and the pacing | | |
+| 6.1 | Corpus numbers: Markdown files per project, pages per space, the largest space, the GitLab plan, and whether GitLab is gitlab.com or self-managed | They set the batch size and the pacing | | |
 
 ### Checks on a deployed system
 
@@ -124,7 +124,7 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 ### The review of the Non-answer check
 
-In order to decide whether to keep the [Non-answer check](../current-decisions.md#answering), run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check). The Owner or the Deployer counts how often the check runs and how often it refuses, and reports the 2 numbers with the time range. The Owner then judges them and decides whether to reopen the decision to keep the check.
+In order to decide whether to keep the [Non-answer check](../current-decisions.md#answering), run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check). Count how often the check runs and how often it refuses over the time range, then judge those 2 numbers and decide whether to reopen the decision to keep the check.
 
 ## Results of the dev tests
 
@@ -227,7 +227,7 @@ The `project` cost-allocation tag is active in the dev account. Cost Explorer sh
 
 In order to know what remains before production, we list the tests that have not run yet.
 
-- Nothing has run in the company account. No Deployer has deployed there, and the CI pipeline has not run in GitLab. GitHub, which holds the repository, does not run it.
+- Nothing has run in the company account. No production deploy has run there, and the CI pipeline has not run in GitLab. GitHub, which holds the repository, does not run it.
 - The GitLab importer has not run against the company GitLab, and the Confluence importer has not run against real Confluence pages. The import must run against the selected real GitLab projects and Confluence spaces.
 - The 2 Backstage plugins are not installed in a real Backstage host, and a signed-in and a signed-out request through a real host are outstanding.
 - Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. Rows 2.1 and 7.1 hold the Owner's decision and the check.
@@ -239,7 +239,7 @@ In order to know what remains before production, we list the tests that have not
 - The fixed sync machine names and the trust policies that accept Step Functions for one named machine only are not deployed to dev yet. A dev deploy must show that both machines start and that the Map Run executions that ImportSource, the step function that imports each project or space, starts for each project run under that trust policy.
 - The urgent removal procedure needs a live drill in the destination account for each source.
 - The metadata limit is not measured against a real corpus, and throughput is not measured. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second.
-- For answer quality on the real corpus, the Evaluation set has only starter cases over the sample corpus, and no company-corpus evaluation run is recorded. The Deployer builds the real-corpus Evaluation set after the first sync, and the Owner then sets the pass marks.
+- For answer quality on the real corpus, the Evaluation set has only starter cases over the sample corpus, and no company-corpus evaluation run is recorded. The Owner builds the real-corpus Evaluation set after the first sync and sets the pass marks.
 - The Owner's spot check of about 30 real questions has not run. Row 5.3 holds a related action: the baseline of retrieval quality on a small real corpus.
 - We did not compare the Bedrock Knowledge Base with another retrieval product, such as a Managed Knowledge Base.
 - Retrieval after updates and deletions against a real source needs a live test.
@@ -263,7 +263,7 @@ In order to show which [requirements](requirements.md) have not run against comp
 | EVAL-9 | CI must run the evaluation scorer on every change. | The CI pipeline has not run in GitLab. |
 | EVAL-13 | An out-of-corpus question must be refused on every repeated run. | Not run in the company account. |
 | OPS-15 | Production must deploy only through CI, after a reviewed diff and a manual approval. Laptops deploy dev only. | The CI pipeline has not run in GitLab, and nothing is deployed to production. |
-| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployer guide. | No deploy from the deployer guide has run in the company account. |
+| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployment guide. | No deploy from the deployment guide has run in the company account. |
 | SEC-2 | In the protected mode, the API must accept only callers that send the shared secret, and a conversation must belong to the user who started it. | Mode `secret-header` has not run in a deployed account. |
 | SEC-3 | The system must index only GitLab projects and Confluence spaces that every employee can read and that are configured for import. | The review of what the service accounts can read is outstanding. |
 | CODE-8 | CI must run the checkpoint on every change. | The CI pipeline has not run in GitLab. |
@@ -284,7 +284,7 @@ In order to show what we have not built or set yet, we list each requirement the
 | COST-6 | The cost estimates must be checked against the first real bill before the budget is approved. | No real bill exists yet. Row 4.1 sets the budget that the bill must confirm. |
 | COST-7 | The cost per ingested document or per GB indexed must be known. | Not known yet. |
 | COST-8 | The Owner must be able to stop all spend within minutes. | The Spend stop blocks questions. Sync keeps running until someone stops it by hand. |
-| EVAL-1 | We must keep an evaluation set of real company questions in 4 categories, each with its expected source. | The repo holds 28 starter cases over sample pages. The Deployer drafts the real set and the Owner approves each case. |
+| EVAL-1 | We must keep an evaluation set of real company questions in 4 categories, each with its expected source. | The repo holds 28 starter cases over sample pages. The Owner builds and approves the real company set. |
 | EVAL-5 | The pass marks must be calibrated on the company evaluation set. | Factual 0.8, exact identifier 0.9, multi-hop 0.6 and refusal 1.0, all placeholders. |
 | EVAL-8 | We must score answer quality: faithfulness, relevance, context precision and context recall. | Opt-in Eval judges score faithfulness, correctness and relevance, uncalibrated. Nothing scores context precision or recall. |
 | EVAL-12 | A live run must meet an overall pass rate. | No overall floor exists. |
@@ -302,7 +302,7 @@ In order to show what we have not built or set yet, we list each requirement the
 
 ## Risks and what we do about them
 
-In order to manage risk before access opens in the company account, the Deployer and the Owner work through the risks below, and the [release checks](../release-checks.md#before-access-opens) list the points that must be checked first. The table gives what we do about each risk, or what closes it, and where it is decided. A risk with no level has not been rated, and a blank cell means the page records nothing for it.
+In order to manage risk before access opens in the company account, the Owner works through the risks below, and the [release checks](../release-checks.md#before-access-opens) list the points that must be checked first. The table gives what we do about each risk, or what closes it, and where it is decided. A risk with no level has not been rated, and a blank cell means the page records nothing for it.
 
 | Level | Risk | What we do about it, or what closes it | Where it is decided |
 |---|---|---|---|
@@ -314,7 +314,7 @@ In order to manage risk before access opens in the company account, the Deployer
 | Deferred | There are no attachments and no per-document access control. | Do not index content that needs them. | |
 | | The audit log keeps the raw question and the source IP. Deletion is by automatic expiry, and only the Owner's AWS role reads the audit logs, feedback table and Corpus bucket. A project or space stays indexed while it is configured for import. | The [personal data and retention](data-flow-inventory.md) page lists the remaining constraints. | Row 2.6 |
 | | For production, the destination account needs model access, configured sources, a protected GitLab CI run, a run through a real Backstage host and the operational drills. The live Knowledge Base lifecycle must run again there. | A verified deploy in a new account. | |
-| | The Evaluation set has no real-corpus cases; [Outstanding live tests](#outstanding-live-tests) gives the detail. | The Deployer builds the [company evaluation set](../deploy/company-evaluation-set.md). | |
+| | The Evaluation set has no real-corpus cases; [Outstanding live tests](#outstanding-live-tests) gives the detail. | The Owner builds the [company evaluation set](../deploy/company-evaluation-set.md). | |
 | | The reranker runs only when `rerankerModelArn` is set, and the production settings file sets none. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives its sizes. | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
 | | Each data source's `inclusionPrefixes` must stay scoped to its source prefix (`gitlab/`, `confluence/`), so that the connector never crawls `ingestion-state/`. | | |
 | | Unmet requirements covering manual sync stop (`COST-8`), deploy role least privilege (`SEC-6`), latency/throughput/freshness targets (`SPEED-3`, `SPEED-8`, `SYNC-15`, `CHAT-10`), CMEK and private Bedrock path (`SEC-12`, `SEC-13`), production model choice (`OPS-18`) and alert address (`OPS-6`). | Tracked in [Outstanding requirements](#outstanding-requirements) and [Owner decisions and actions](#owner-decisions-and-actions) (row 5.1). | |
@@ -402,7 +402,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 - The message in `FeedbackNotifyDlq` holds the stream position and not the reason; this is read from the code, and no lost email has been seen ([Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). Reading a real dead-letter message settles it.
 - The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). Reading the log group after an ingestion job with a failed document settles it.
-- The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync), [3. Hand over](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
+- The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync), [3. Verify and go live](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
 - The live incident, dead-letter queue and timeout recovery checks on [Alarms](../RUNBOOK.md) are derived from the CDK alarm definitions and code and have not run during a live incident. Running each check during a dev drill or live incident settles it.
 
 ### Operations
@@ -442,16 +442,16 @@ Each item names the claim, the page it is on and what would settle it.
 ### 1. Prepare
 
 - The Marketplace subscription after the first model call takes up to 15 minutes; not measured in the company account ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Timing it in the company account settles it.
-- The agreement status of Titan Text Embeddings V2 is not measured (whether it prints `AUTHORIZED AVAILABLE AVAILABLE`) ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). The Deployer's reported output settles it.
+- The agreement status of Titan Text Embeddings V2 is not measured (whether it prints `AUTHORIZED AVAILABLE AVAILABLE`) ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Checking the command output during Prepare settles it.
 
 ### 2. Deploy
 
 - The first production deploy takes 15 to 30 minutes, an estimate ([2. Deploy](../deploy/deploy.md#run-the-deploy)). The first production deploy settles it.
 - Only Claude Haiku 4.5 has been used, so whether another model answers well is unknown ([2. Deploy](../deploy/deploy.md#change-the-chat-model)). An Evaluation run with another model settles it.
 
-### 3. Hand over
+### 3. Verify and go live
 
-- The rights listed for the Owner's AWS role are not checked action by action against the IAM reference, and no policy for the role is in the repository ([3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role)). Checking each action and testing the role settles it.
+- The rights listed for the Owner's AWS role are not checked action by action against the IAM reference, and no policy for the role is in the repository ([3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role)). Checking each action and testing the role settles it.
 
 ### GitLab CI pipeline
 

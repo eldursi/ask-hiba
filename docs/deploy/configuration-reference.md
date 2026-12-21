@@ -1,6 +1,6 @@
 # Configuration reference
 
-On this page we give the range and default of every key of `deployment/production.json`, every other CDK context key, the environment variables of each Lambda function and the secrets. The deployer pages say which value to use; to follow the steps, start at the [deployer guide](../deployer-guide.md).
+On this page we give the range and default of every key of `deployment/production.json`, every other CDK context key, the environment variables of each Lambda function and the secrets. The deploy pages say which value to use; to follow the steps, start at the [deployment guide](../deployer-guide.md).
 
 ## The production file
 
@@ -124,7 +124,7 @@ The answer model is an EU system inference profile. The retrieval stack copies i
 
 ## Sizing and long lists
 
-A Sync and the project and space lists have size limits, but a Deployer needs only one rule from them: if synth refuses a list, stop and report.
+A Sync and the project and space lists have size limits, and the rule is simple: if synth refuses a list, stop and report.
 
 ### What one run covers
 
@@ -235,7 +235,7 @@ Each importer reads its source settings from the environment, and the 2 rate set
 
 ## Account settings that no stack creates
 
-A person sets 3 account-level settings by hand, because no stack can create them. [1. Prepare](prepare.md) and [3. Hand over](hand-over.md) give the steps for production.
+A person sets 3 account-level settings by hand, because no stack can create them. [1. Prepare](prepare.md) and [3. Verify and go live](hand-over.md) give the steps for production.
 
 1. Bedrock model access in eu-west-1, for the embedding model that `embeddingModelArn` names and for the Claude model behind the `eu.` inference profile.
 2. `cdk bootstrap` for the account and Region.

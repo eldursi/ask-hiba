@@ -82,6 +82,6 @@ This decision does not cover the index status read, which never stops an answer.
 | Masked personal data types | `ADDRESS`, `PASSWORD`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `CREDIT_DEBIT_CARD_NUMBER`, `UK_NATIONAL_INSURANCE_NUMBER` |
 | Trace event of a blocked question | `guardrail-intervened/input` |
 | Version fingerprint test | `tests/architecture/guardrail-version.architecture.test.ts`; imports `IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` from `contracts/runtime-constants.ts` |
-| Calibration needs the real-corpus Evaluation set and pass marks | The Deployer runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md), and the Owner picks the value (step 6 of that page) |
+| Calibration needs the real-corpus Evaluation set and pass marks | The Owner runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md) and picks the value (step 6 of that page) |
 | Evaluation rules | `eval/AGENTS.md` |
 | Index status read never stops an answer | [ADR-0027](0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |

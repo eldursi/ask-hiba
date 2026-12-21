@@ -8,7 +8,7 @@ description: Asks HIBA, which answers from the indexed internal GitLab and Confl
 HIBA answers questions from indexed internal documentation. Each answer comes with the pages it was built from.
 
 Base URL: the environment variable `ASK_THE_DOCS_URL`, the API's base URL ending in `/prod/`
-(`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`). The deployer gives you the value; it is not in the repo. Every question spends 1 of a shared daily allowance, so ask each question once.
+(`https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/`). The Owner gives you the value; it is not in the repo. Every question spends 1 of a shared daily allowance, so ask each question once.
 This skill works only when the API runs with `apiProtection` `none` (no credentials); in `secret-header` mode it gets 403.
 
 ## Steps

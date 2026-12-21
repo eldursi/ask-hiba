@@ -22,7 +22,7 @@ holds the steps and the retrieved sources (`steps`, `retrievedSources`), which t
 ## What lives here
 - `evaluation_set.json`: the sample cases by category. `pass_marks.json`: per-category pass marks (placeholders).
 - `company/evaluation_set.json` and `company/pass_marks.json`: the company set and its pass marks (D-226). They exist
-  only in the company GitLab copy of this repo; the Deployer makes them with the owner (`../docs/deploy/company-evaluation-set.md`).
+  only in the company GitLab copy of this repo; the Owner builds and approves them (`../docs/deploy/company-evaluation-set.md`).
   When a company file exists, `run_live_eval.mjs` and `score-cli.ts` use it instead of the sample file
   (`evalSetFiles` in `live-runner.mjs`, the same rule in `score-cli.ts`). `runLiveEval` checks the set's format and stops with the list of problems.
 - `live-runner.mjs`: `/query` per case, then the audit record by `traceId`. Each case uses 1 unit of the daily cap.

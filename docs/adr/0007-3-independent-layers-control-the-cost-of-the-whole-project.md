@@ -65,7 +65,7 @@ In order to make the budgets measure only this project's spend, we tag every res
 3. The monthly budget, which is the automatic stop, and the daily budget, which only alerts, both carry the tag filter. A budget with no filter is not supported.
 4. An architecture test checks the filter on both budgets.
 
-The tag filter has a prerequisite that fails silently. The Deployer must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
+The tag filter has a prerequisite that fails silently. The Owner must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
 
 - A new tag key can take up to 24 hours to appear on the Cost allocation tags page. Activation then takes effect at once, and Cost Explorer shows it after up to 24 more hours.
 - A standalone AWS account activates the tag itself. In an AWS Organizations account, only the management account can.
@@ -131,7 +131,7 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | Existing anomaly monitor | context `anomalyMonitorArn`; the subscription reuses it (`infra/constructs/cost-control-construct.ts`) |
 | Tag | `project = rag-system` |
 | Query Lambda concurrency | `QueryFn`, `QUERY_RESERVED_CONCURRENCY` |
-| Tag activation step | [3. Hand over](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
+| Tag activation step | [3. Verify and go live](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
 | Shared areas | [AWS resources](../system/aws-resources.md#sharing-the-aws-account), "Sharing the AWS account" |
 | Tests | `src/implementations/dynamo/dynamo-cost-guard.test.ts`, `src/implementations/aws-client-retry-policy.test.ts` |
 | Test: no `dynamodb:TransactWriteItems` grant | `tests/architecture/query-api-iam.architecture.test.ts` |

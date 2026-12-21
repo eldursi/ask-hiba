@@ -62,7 +62,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 
 | Term | Built by |
 |---|---|
-| Developer, Deployer | AGENTS.md "Two roles"; the Deployer starts at the [deployer guide](deployer-guide.md) |
+| Developer, Owner | AGENTS.md "Two roles"; the Owner deploys from the [deployment guide](deployer-guide.md) |
 | Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
 | Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`) |
 | Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |

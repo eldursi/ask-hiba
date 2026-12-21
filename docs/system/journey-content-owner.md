@@ -2,11 +2,11 @@
 
 In order to keep answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#how-a-sync-works).
 
-As a [Content owner](../glossary.md#the-product-and-the-people) you write and maintain source pages. The [Owner](../glossary.md#the-product-and-the-people) chooses which employee-readable projects and spaces to import and receives sync alerts, and the [Deployer](../glossary.md#the-product-and-the-people) configures them. HIBA does not notify you when a page finishes indexing.
+As a [Content owner](../glossary.md#the-product-and-the-people) you write and maintain source pages. The [Owner](../glossary.md#the-product-and-the-people) chooses and configures which employee-readable projects and spaces to import (following [Sources and tokens](../sources-and-tokens.md)) and receives sync alerts. HIBA does not notify you when a page finishes indexing.
 
 ## How a change reaches answers
 
-Once the Owner approves an employee-readable project or space and the Deployer adds it, you edit pages as usual:
+Once the Owner approves and adds an employee-readable project or space, you edit pages as usual:
 
 1. Save a Markdown file in GitLab or a page in Confluence.
 2. The next scheduled sync copies only changed pages. No webhook starts a sync on save. GitLab and Confluence import independently, so a failure in one source does not stop the other.
@@ -37,7 +37,7 @@ The first import of all company projects takes longer still, and its duration ha
 
 In order to keep answers accurate as documentation evolves, each edit takes effect after the next completed Ingestion job:
 
-- When a page changes, HIBA replaces its stored copy and answers use the new text after indexing.
+- When a page changes, HIBA replaces its stored copy and answers use the new text after indexing. In GitLab, a Markdown page can set `title`, `identifiers` and deprecation markers in front matter to feed its metadata; the page edit date comes from the file's last commit date, not front matter. In Confluence, page attachments are not imported, and images contribute only their alt text.
 - When you delete or rename a page, HIBA removes the old copy. Passages from the deleted page stay searchable until the next Ingestion job completes.
 - When you mark a page deprecated (in its YAML front matter in GitLab or with the deprecation label in Confluence, using the markers in the table at the end), answers exclude it by default once indexed.
 
@@ -67,6 +67,7 @@ In order to remove a sensitive or wrong page before the next scheduled sync, fol
 
 | What | Exact name |
 |---|---|
-| GitLab deprecation marker | front matter `deprecated: true` or `status: deprecated` |
+| GitLab deprecation marker | front matter `deprecated: true`, `deprecated: yes`, `deprecated: 1`, or `status: deprecated` |
+| GitLab optional front-matter fields | `title`, `identifiers` (the page edit date comes from the file's last commit date) |
 | Confluence deprecation marker | the `deprecated` label |
 | Age after which the chat warns | context `indexWarnAfterHours`, default in the [configuration reference](../deploy/configuration-reference.md) |

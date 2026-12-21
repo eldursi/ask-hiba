@@ -1,6 +1,6 @@
 # When a deploy step fails
 
-In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from. If the fix is not a value in `deployment/production.json`, a token or an AWS action named here, stop and report, as the [deployer guide](../deployer-guide.md) says.
+In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from. If the fix is not a value in `deployment/production.json`, a token or an AWS action named here, stop and report, as the [deployment guide](../deployer-guide.md) says.
 
 CloudFormation builds each real alarm name from the stack name, the alarm name and a random suffix, so the alarm names on this page omit the stack name and the suffix.
 
@@ -33,10 +33,10 @@ Otherwise:
      --query "StackEvents[?ResourceStatus=='DELETE_SKIPPED'].[LogicalResourceId,PhysicalResourceId]" --output text
    ```
 
-3. Report all outputs to the Owner and the person with AWS admin rights, then wait for step 4. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot delete it. Do not touch a stack that shows `CREATE_COMPLETE`.
+3. Share all outputs with the person with AWS admin rights if you do not hold AWS admin rights yourself, then wait for step 4. The failed stack now shows `ROLLBACK_COMPLETE`. It has termination protection, so the next deploy cannot delete it. Do not touch a stack that shows `CREATE_COMPLETE`.
 4. The person with AWS admin rights clears the failed stack, as "Clear a failed stack" below describes.
 5. If the tables below name the cause, fix `deployment/production.json` as they say, then start again at step 2 of [Run the deploy](deploy.md#run-the-deploy). If the file does not change, start again at step 4 (`deployment:review`).
-6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [3. Hand over](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
+6. If the other stack shows `CREATE_COMPLETE`, the review can refuse until the cost tag is Active. Then activate the cost tag first, as [3. Verify and go live](hand-over.md#activate-the-cost-tag) describes. A new tag key can take up to 24 hours to appear on the Cost allocation tags page.
 
 ### Clear a failed stack
 
@@ -67,7 +67,7 @@ Before deletion, identify each retained resource and verify its contents. If it 
    ```
 
 2. Delete the kept resources with a fixed name, only after the checks and the Owner's decision above.
-3. The Deployer starts again at step 2 of [Run the deploy](deploy.md#run-the-deploy).
+3. Start again at step 2 of [Run the deploy](deploy.md#run-the-deploy).
 
 ## During a deploy
 
@@ -88,19 +88,19 @@ In order to find the fix for a failure during the deploy, look up the symptom yo
 
 ## After the deploy
 
-In order to find the fix for a failure after the deploy, look up the symptom you see in the hand-over checks, in the first sync or in an alarm.
+In order to find the fix for a failure after the deploy, look up the symptom you see in the verification checks, in the first sync or in an alarm.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| The GitLab importer log shows `RAG_INGEST_PROJECT_STALE`, the email "RAG sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder and no check tests the token before the first sync; HTTP 401 does not fail `ImportBatch`, so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
+| The GitLab importer log shows `RAG_INGEST_PROJECT_STALE`, the email "RAG sync: import failed" names `ListingUnavailable`, and `GitLabImportStaleProjectAlarm` is in `ALARM` | The GitLab token is missing, wrong, or lacks `read_api`. The deploy creates the secret with a placeholder and no check tests the token before the first sync; HTTP 401 does not fail `ImportBatch`, so the signs are the log line, the alarm and the email. | Put the token in again, as [3. Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes, then run the first sync again |
 | The same signs for Confluence | The token type and the `confluenceBaseUrl` form do not match, or a scope is missing | Check the URL form and the scopes in [1. Prepare](prepare.md#prepare-the-sources-and-their-tokens) |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` in the importer log names a project or space | The path is wrong. Alarm: `GitLabImportStaleProjectAlarm` (Confluence: `ConfluenceImportStaleProjectAlarm`) | Fix `deployment/production.json`, then deploy again |
-| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Hand over](hand-over.md#put-the-tokens-into-their-secrets) describes |
+| `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives an HTTP 401 or 403 reason | A token cannot read the project or space. Same alarm | Put the token in again, as [3. Verify and go live](hand-over.md#put-the-tokens-into-their-secrets) describes |
 | `"partial":true` in `index`, and `RAG_INGEST_PROJECT_STALE` gives the reason "the project has no default branch (an empty repository)" | The GitLab project has no commit yet. Same alarm | Ask the repository maintainer to push a first commit, or remove the project from `gitlabProjects` and deploy again |
 | `"partial":true` in `index`, and `RAG_INGEST_HELD_BACK` in the importer log names a document | The importer excluded the document. Alarm: `GitLabImportHeldBackAlarm` (Confluence: `ConfluenceImportHeldBackAlarm`) | Report it. The Content owner fixes it at the source. |
 | A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended (4 hours is 2 alarm periods of 2 hours; the time from a sync to `OK` is not measured) | That source has no verified last complete sync: the run skipped the source (`"acquired":false`, source lock held), the import was incomplete, or the Ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | `ImportBatch` times out for the same project or space on every run | One operation ran past the importer's time margin | See "An import times out on the same project every run" below |
-| 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Hand over](hand-over.md#give-the-api-url-to-the-backstage-owner) describes |
+| 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Verify and go live](hand-over.md#give-the-api-url-to-the-backstage-owner) describes |
 | `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the `FeedbackNotify` Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |
 | `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`, with the Knowledge Base, data source and ingestion job ids that the release check [META-1](../release-checks.md#meta-1-no-knowledge-base-document-failed) looks up. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
 | No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | See "No feedback email arrives" below |
@@ -124,7 +124,7 @@ In order to find where the thumbs-down email stops, check each step of its path 
    ```
 
 2. Check `FeedbackNotifyDlq` and `FeedbackNotifyDlqAlarm`.
-3. Check that the subscription of `OpsAlerts` is confirmed, with the command in [3. Hand over](hand-over.md#confirm-the-alert-email).
+3. Check that the subscription of `OpsAlerts` is confirmed, with the command in [3. Verify and go live](hand-over.md#confirm-the-alert-email).
 4. If the Pipe is `RUNNING`, the queue and alarm are clear and the subscription is confirmed, stop and report.
 
 ## Stop, roll back or delete production

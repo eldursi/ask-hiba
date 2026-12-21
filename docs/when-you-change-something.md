@@ -136,7 +136,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Grounding threshold 0.6 | [Update the dev account](deploy-dev-from-a-laptop.md) and [Set up a new dev account](new-dev-account.md) (the `--context` flag); [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) (the reason for the value). |
 | Production cap 125 and budget 263 USD; conversation window 6; 12 passages; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the inputs of the cost calculation). |
 | Budget defaults 84 and 20 USD; conversation window 6 | [1. Prepare](deploy/prepare.md) (when to keep the default, and the follow-up cost rule). |
-| The budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Deployer computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) (the reason for the rule). |
+| The budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) (the reason for the rule). |
 | Rerank sizes 100 and 20 | [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) (the decision names them). |
 | 12 results | [Ideas for answer quality](quality-roadmap.md) (the starting point of a proposal). |
 | Question length 4,000 characters and the 35 s deadline | [Chat messages](system/chat-messages.md) and [Failure modes: question path](system/failure-modes-question-path.md) (the message text quotes them); `skills/ask-hiba/SKILL.md` (the limit the agent must respect); [Requirements](system/requirements.md) and `eval/AGENTS.md` (how many cases fit one scheduled run). |
@@ -145,7 +145,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Retention: feedback 30 days, dead-letter queues 14 days, audit log 1 month | [Alarms](RUNBOOK.md) (how far back to look), [Owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) (the deadline of the Non-answer check review). |
 | Refusals alarm defaults, 3 in 15 minutes | [Alarms](RUNBOOK.md) (the alarm definition). |
 | The metadata budget and the chunking settings | Root `AGENTS.md` (what cannot change in place); [Failure modes: document path](system/failure-modes-document-path.md) (a probe command). |
-| Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md) and [1. Prepare](deploy/prepare.md) (the model the deployer must choose). |
+| Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md) and [1. Prepare](deploy/prepare.md) (the model the Owner must choose). |
 | The company corpus size | [Requirements](system/requirements.md) (the stated corpus size); `infra/AGENTS.md` and the [configuration reference](deploy/configuration-reference.md) (list size examples). |
 | The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Query the API directly](call-the-api-by-hand.md), [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), `skills/ask-hiba/SKILL.md`. |
 
@@ -160,14 +160,14 @@ Finish every change with these steps, in this order.
 
 ### Where a new page goes
 
-A new page goes in the menu section whose readers ask its question. The docs builder, `zensical`, reads its menu and settings from `mkdocs.yml`, and a new page needs a menu entry there, a link in its section on the [docs home](index.md) (which puts role tasks first and Start here below), and at least one link from another page. The docs site test `tests/docs-site-links.test.ts` fails when the menu entry, the docs home link or the inbound link is missing.
+A new page goes in the menu section whose readers ask its question. The docs builder, `zensical`, reads its menu and settings from `mkdocs.yml`, and a new page needs a menu entry there, a link in its section under All pages on the [docs home](index.md) (which puts Journeys first, Start here below, and every page by menu section under All pages), and at least one link from another page. The docs site test `tests/docs-site-links.test.ts` fails when the menu entry, the docs home link or the inbound link is missing.
 
 | Section | The page answers a question of |
 |---|---|
 | Start here | every new reader; this section holds 2 pages, and a new page goes here only when it replaces one of them |
 | Use HIBA | an employee, a content owner or a person who calls the API |
-| How it works | a developer who wants to know how a part is built |
-| Deploy | the Deployer, who configures and deploys the company account |
+| How it works | a developer or Owner who wants to know how a part works or what it costs |
+| Deploy | the Owner, who configures and deploys the company account |
 | Develop | a developer who changes the code or the dev account |
 | Operate | the Owner when an alarm fires or a procedure is needed |
 | Decide | the Owner, who decides scope, cost and risk |

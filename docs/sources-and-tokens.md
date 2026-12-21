@@ -1,6 +1,6 @@
 # Sources and tokens
 
-We import 2 kinds of source, GitLab repositories as Markdown files and Confluence spaces as pages, and there is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and a Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change. The [deployer guide](deployer-guide.md) gives the production steps, including [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space).
+We import 2 kinds of source, GitLab repositories as Markdown files and Confluence spaces as pages, and there is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and a Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change. The [deployment guide](deployer-guide.md) gives the production steps, including [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space).
 
 We index only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed. Every source is closed by default: an unset list means that the source does not run.
 
@@ -19,7 +19,7 @@ To import a repository, we put its full path in the GitLab list and deploy. In p
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
 - We import only Markdown (`.md`) files, and each `.md` file becomes one citable document.
-- A page can set `title`, `date`, `identifiers` and deprecation (`status: deprecated` or `deprecated: true`) in its front matter to feed the metadata file.
+- A page can set `title`, `identifiers` and deprecation (`status: deprecated` or `deprecated: true`) in its front matter to feed the metadata file. The page edit date comes from the file's last commit date, not front matter.
 
 ??? note "Alternate front-matter deprecation values"
 
@@ -120,7 +120,7 @@ The review lists every unconfigured field at once. A separate structure check, w
 
 ## Put a token into its secret
 
-We put tokens only into Secrets Manager. CDK creates one secret for each source with a random placeholder value during the deploy, and after the deploy we replace the value of each source we use. When Confluence gets its first space, the token goes into its secret before the deploy. The secret of an unused source can stay a placeholder. The procedure, which keeps the token out of shell history and the process list, is the step "Put the tokens into their secrets" in [3. Hand over](deploy/hand-over.md#put-the-tokens-into-their-secrets). To rotate a token, run the same commands again. No deploy is needed.
+We put tokens only into Secrets Manager. CDK creates one secret for each source with a random placeholder value during the deploy, and after the deploy we replace the value of each source we use. When Confluence gets its first space, the token goes into its secret before the deploy. The secret of an unused source can stay a placeholder. The procedure, which keeps the token out of shell history and the process list, is the step "Put the tokens into their secrets" in [3. Verify and go live](deploy/hand-over.md#put-the-tokens-into-their-secrets). To rotate a token, run the same commands again. No deploy is needed.
 
 ## Settings and access
 

@@ -1,7 +1,7 @@
 # Set up a new dev account
 
 !!! warning "Dev accounts only"
-    These steps set up a new dev AWS account. Never use them for the company account, which is deployed from the [deployer guide](deployer-guide.md).
+    These steps set up a new dev AWS account. Never use them for the company account, which is deployed from the [deployment guide](deployer-guide.md).
 
 If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
 
@@ -11,13 +11,13 @@ Run every command from the repo root, in one zsh terminal. Every step gives a re
 
 ## Who does what
 
-A Developer implements tickets, runs measurements, pushes the code and deploys to a dev account. A Deployer follows these steps to configure and deploy to a dev account from a fresh clone, without editing code, tests, infrastructure, scripts or docs. The company account starts at the [deployer guide](deployer-guide.md).
+A Developer implements tickets, runs measurements, pushes the code and deploys to a dev account. An Owner (or an agent running a config-only setup) follows these steps to configure and deploy to a dev account from a fresh clone, without editing code, tests, infrastructure, scripts or docs. The company account starts at the [deployment guide](deployer-guide.md).
 
-The Deployer stops and reports when a step fails and the fix needs a code change, or when the steps leave them to guess, ask or read code. The report holds the step number, the command and its full output, and the Developer then makes the fix.
+Stop and report when a step fails and the fix needs a code change, or when the steps leave you to guess, ask or read code. The report holds the step number, the command and its full output, and the Developer then makes the fix.
 
 ## Settings you set
 
-The Deployer edits no file in the repository, setting the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`.
+This setup edits no file in the repository, setting the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`.
 
 | Setting | Where it goes | Value | Where to get it |
 |---|---|---|---|
@@ -49,7 +49,7 @@ Do not set `invocationLogging=on` before you check that no other workload in the
 
     A dev account has few conventions; mark any unexpected account rule with `DEPLOYER-FILL`:
 
-    - Tags, name prefixes, KMS keys, log retention, permissions boundaries and custom CDK bootstrap qualifiers do not apply to a dev account. Report any that you meet (DEPLOYER-FILL). For production conventions, read the [deployer guide](deployer-guide.md).
+    - Tags, name prefixes, KMS keys, log retention, permissions boundaries and custom CDK bootstrap qualifiers do not apply to a dev account. Report any that you meet (DEPLOYER-FILL). For production conventions, read the [deployment guide](deployer-guide.md).
     - The alert destination is one email address from the person with AWS admin rights (DEPLOYER-FILL).
     - This setup does not use CI (DEPLOYER-FILL).
 
@@ -187,7 +187,7 @@ The command prints the model Region check, then a list of resources to create. S
 
 ### Step 10: HUMAN ONLY: deploy and approve the security prompt
 
-Run the deploy, `./scripts/deploy-dev.sh --deploy $CTX`, as in [Deploy the change](deploy-dev-from-a-laptop.md#deploy-the-change). The script runs the pre-deploy checks again and stops on a FAIL, and then it deploys with `--require-approval any-change`: CDK pauses and asks before it creates IAM or security changes. The Deployer reads the change and answers `y`; an agent must not answer for the Deployer. The `--yes` rule on Update the dev account applies.
+Run the deploy, `./scripts/deploy-dev.sh --deploy $CTX`, as in [Deploy the change](deploy-dev-from-a-laptop.md#deploy-the-change). The script runs the pre-deploy checks again and stops on a FAIL, and then it deploys with `--require-approval any-change`: CDK pauses and asks before it creates IAM or security changes. A person reads the change and answers `y`; an agent must not answer for them. The `--yes` rule on Update the dev account applies.
 
 The deploy takes 15 to 30 minutes. If it fails, read the first error and check both stack states, then resolve any rollback or retained-resource issue before you retry. Stop and report if the recovery is unclear.
 
@@ -289,7 +289,7 @@ In order to recover from a failed first deploy, find what you see in the table b
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |
 | Deploy fails with `Specified ReservedConcurrentExecutions for function decreases account's UnreservedConcurrentExecution below its minimum value` | The account's Lambda concurrency limit is under 20 + the `concurrency` of each importer + 100 ([configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). A new account can have a lower limit than the usual account default, and the pre-deploy checks do not read it. | Read the limit with `aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'`. The person with AWS admin rights requests a quota increase. Then run Step 10 again. |
 | `Cannot update export ... in use by RagRetrievalStack` | A replaced resource is still imported. | [The recovery](deploy-dev-from-a-laptop.md#when-a-deploy-fails-on-an-export-in-use). |
-| A fix needs a code change | Outside the Deployer role. | Stop and report. |
+| A fix needs a code change | Outside a config-only deploy. | Stop and report. |
 
 If the account, the Region, the stack list or the diff is not what you expect, stop before you run `--deploy`.
 
@@ -308,7 +308,7 @@ In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in
 - The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
 - With real sources the 2 sync step functions, which import the sources on a schedule, exist, and a GitLab project also turns the sample corpus off.
 - The schedules of the sync step functions stay off until `--context syncSchedulesEnabled=true`, which you set only after a manual sync with real tokens completes.
-- To deploy production, follow the [deployer guide](deployer-guide.md).
+- To deploy production, follow the [deployment guide](deployer-guide.md).
 - Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).
 
 ## Where it lives

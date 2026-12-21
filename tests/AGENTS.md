@@ -18,7 +18,7 @@ Rules: see the root AGENTS.md.
   `NO_BUNDLING` (context `aws:cdk:bundling-stacks: []`) skips esbuild for the bundled Lambdas; `testApp` sets it. A test that reads a bundle sets `'aws:cdk:bundling-stacks': ['**']` (`../infra/constructs/importer-lambda.test.ts`; its helpers are in `bundled-synth.ts`).
   `test-app-outdir.test.ts` fails on any `new App(` without an `outdir`.
 - `bundled-synth.ts` - `synth(context)` builds the ingestion stack with real esbuild bundling and returns the bundle files; `coldStart` runs a bundled `index.js` the way Lambda does. For tests that read a bundle.
-- `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the deployer owns.
+- `deployment-fixture.ts` - `FILLED_CONFIG` and the writer of a production deployment config for a test; no test reads `deployment/production.json`, which the Owner owns.
 - `repo.ts` - `repoPath` and `walkFiles`, the 1 directory walk for tests that scan the repo.
 - `live-docs.ts` - `LIVE_DOCS`, the Markdown files that describe the system now. Dated records (the ADRs) are
   excluded by path. A new doc check reads `LIVE_DOCS`.

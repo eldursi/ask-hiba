@@ -156,7 +156,7 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 | D1.2 | The stale warning later | `ImportSourceTimedOutExecutionsAlarm` or `IndexSourceTimedOutExecutionsAlarm` | No practical trigger on dev | none |
 | D1.3 | As D1.2 | `ImportSourceAbortedExecutionsAlarm` or `IndexSourceAbortedExecutionsAlarm` | R5, then `aws stepfunctions stop-execution --execution-arn <arn>`. A second start must end in `Skipped`. | none |
 | D1.4 | The stale warning for that source only | One email, and the freshness alarm of that source only | R4 with both sources configured. Then start a Confluence run with `--input '{"source":"confluence"}'`. `aws dynamodb get-item --table-name "$STATE" --key '{"pk":{"S":"source#confluence"}}'` shows a new `indexedAt`. | none |
-| D1.5 | Nothing | `AccessDenied` on the redrive | `aws stepfunctions redrive-execution` as a role with the policy attached gives `AccessDenied` | Design, Low: the deny works only on the roles that the deployer attached it to |
+| D1.5 | Nothing | `AccessDenied` on the redrive | `aws stepfunctions redrive-execution` as a role with the policy attached gives `AccessDenied` | Design, Low: the deny works only on the roles that the policy is attached to |
 
 ## D2. Source lock
 

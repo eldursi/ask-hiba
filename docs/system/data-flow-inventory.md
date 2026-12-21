@@ -222,7 +222,7 @@ Existing conversations can keep cited passages until they expire.
 
 ### Who reads the data
 
-Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role: the person with AWS admin rights creates it as [3. Hand over](../deploy/hand-over.md#create-the-owners-aws-role) describes.
+Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role: it is created during [3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role).
 
 ### Approval of indexed sources
 

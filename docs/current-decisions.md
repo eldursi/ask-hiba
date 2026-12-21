@@ -84,7 +84,7 @@ In order to let you check a choice before arguing it again, we list each rule in
 | Topic | Rule today | ADR |
 |---|---|---|
 | Evaluation | Evaluation calls `/query` directly, grades refusals by `refused`, supports opt-in AgentCore Eval judges, exits 2 when inconclusive, and never blocks releases ([GitLab CI pipeline](ci-pipeline.md)). | |
-| Evaluation set | The Deployer drafts `eval/company/evaluation_set.json` and `pass_marks.json` in the company repo copy for Owner approval; the sample set stays in this repo ([Company evaluation set](deploy/company-evaluation-set.md)). | |
+| Evaluation set | The Owner builds `eval/company/evaluation_set.json` and `pass_marks.json` in the company repo copy; the sample set stays in this repo ([Company evaluation set](deploy/company-evaluation-set.md)). | |
 
 ## Code, docs and process
 

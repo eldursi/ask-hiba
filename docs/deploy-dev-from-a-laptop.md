@@ -1,7 +1,7 @@
 # Update the dev account
 
 !!! warning "Dev accounts only"
-    A laptop deploys to a dev account only. Never deploy the company account from a laptop: the company account starts at the [deployer guide](deployer-guide.md).
+    A laptop deploys to a dev account only. Never deploy the company account from a laptop: the company account starts at the [deployment guide](deployer-guide.md).
 
 In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `RagIngestionStack`, and the answering stack, `RagRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
@@ -141,7 +141,7 @@ Cannot update export RagIngestionStack:ExportsOutputRef<name> as it is in use by
 
 CloudFormation refuses the change and rolls `RagIngestionStack` back, so nothing changes. Deploying the stacks in another order does not help, because `RagRetrievalStack` depends on `RagIngestionStack` and the ingestion stack always deploys first.
 
-The recovery below is for dev only. In the company account, stop and report, as the [deployer guide](deployer-guide.md) describes.
+The recovery below is for dev only. In the company account, stop and report, as the [deployment guide](deployer-guide.md) describes.
 
 1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced SystemStateTable starts without it.
 

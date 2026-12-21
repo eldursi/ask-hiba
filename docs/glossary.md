@@ -24,11 +24,11 @@ In order to say who does what, we name the system and each role around it. One p
 
     The Callers are the Backstage backend, the Evaluation, the Quick check and the `ask-hiba` agent skill.
 
-??? note "Owner: the person who makes the decisions for this project"
+??? note "Owner: the role that decides, configures, deploys and operates HIBA"
 
-    The Owner is the person who makes the decisions for this project: scope, cost limits, accepted risks and terms.
+    The Owner decides scope, cost limits, accepted risks and terms, configures and deploys HIBA in the company account, reads the alarm emails, and runs the operational procedures (for example when to clear the Spend stop).
 
-    The Owner reads a production deploy diff and gives the written yes, reads the alarm emails, and decides on actions from the runbook (for example when to clear the Spend stop).
+    Separate people named in Prepare handle steps that need rights the Owner does not hold (such as AWS admin actions, source tokens or Backstage setup).
 
 ??? note "Content owner: the person responsible for the pages of one project or space"
 
@@ -37,13 +37,6 @@ In order to say who does what, we name the system and each role around it. One p
 ??? note "Developer: the role that changes this repository"
 
     The Developer is the role that changes this repository: code, tests and docs.
-
-
-??? note "Deployer: the role that configures and deploys the system"
-
-    The Deployer is the role that configures and deploys the system in the company account. Separate people named in Prepare handle the AWS admin steps (such as bootstrapping CDK, creating the CI identity and creating the Owner's AWS role) and put source tokens into Secrets Manager.
-
-    Normally the Developer also deploys.
 
 ??? note "Backstage owner: the person who runs Backstage"
 

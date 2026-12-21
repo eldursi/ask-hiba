@@ -1029,7 +1029,7 @@
     "path": "AGENTS.md",
     "type": "file",
     "summary": "The main rules file for developers and coding agents: roles, rules, commands and where to look.",
-    "details": "Describes the 2 roles (developer and deployer), how to pick a ticket, 12 rules such as EU only and 1 answer check, and the check commands. Claude Code and Codex both read it, and CLAUDE.md includes it.",
+    "details": "Describes the 2 roles (developer and owner), how to pick a ticket, 12 rules such as EU only and 1 answer check, and the check commands. Claude Code and Codex both read it, and CLAUDE.md includes it.",
     "key": []
   },
   {
@@ -1042,8 +1042,8 @@
   {
     "path": "DEPLOYER.md",
     "type": "file",
-    "summary": "Start page for the deployer who installs the system in the company AWS account.",
-    "details": "Says what the deployer may change, when to stop and report, and the order of the phase pages in docs/deploy/: prepare, deploy and hand over, with the failure lookup, the company evaluation set and the configuration reference.",
+    "summary": "Start page for the Owner who installs the system in the company AWS account.",
+    "details": "Says what the Owner may change when deploying without code changes, when to stop and report, and the order of the phase pages in docs/deploy/: prepare, deploy and verify and go live, with the failure lookup, the company evaluation set and the configuration reference.",
     "key": []
   },
   {
@@ -1251,7 +1251,7 @@
     "path": "deployment/",
     "type": "folder",
     "summary": "Production deployment settings and their guide.",
-    "details": "Holds the reviewed, non-secret production context and the price list for the dashboard cost widgets. The deployer edits production.json only.",
+    "details": "Holds the reviewed, non-secret production context and the price list for the dashboard cost widgets. The Owner edits production.json only.",
     "key": []
   },
   {
@@ -3197,7 +3197,7 @@
     "path": "frontend/packages/backstage-plugin-rag/README.md",
     "type": "file",
     "summary": "Install guide for both Backstage plugins.",
-    "details": "Explains how to build the 2 tarballs or copy the source, which host files to edit, the optional secret-header mode, a quick check and troubleshooting. The deployer follows it.",
+    "details": "Explains how to build the 2 tarballs or copy the source, which host files to edit, the optional secret-header mode, a quick check and troubleshooting. The Backstage owner and Owner follow it.",
     "key": []
   },
   {
@@ -4524,7 +4524,7 @@
     "path": "tests/support/deployment-fixture.ts",
     "type": "file",
     "summary": "Writes production deployment configs for tests.",
-    "details": "Tests never read deployment/production.json, because the deployer fills it in. This file holds a config that passes every check and writes variants of it to a temporary folder.",
+    "details": "Tests never read deployment/production.json, because the Owner fills it in. This file holds a config that passes every check and writes variants of it to a temporary folder.",
     "key": [
       "FILLED_CONFIG"
     ]
@@ -4737,7 +4737,7 @@
     "path": "docs/sources-and-tokens.md",
     "type": "file",
     "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",
-    "details": "Explains how to put a token into its secret, and links the settings that are not tokens to the configuration reference. The deployer and developer read it; it is not a deploy procedure.",
+    "details": "Explains how to put a token into its secret, and links the settings that are not tokens to the configuration reference. The Owner and developer read it; it is not a deploy procedure.",
     "key": [
       "GitLab",
       "Confluence",
@@ -5269,7 +5269,7 @@
     "path": "docs/ci-pipeline.md",
     "type": "file",
     "summary": "Reference for the GitLab CI pipeline: each job, the checks on production jobs and the CI variables.",
-    "details": "CI (continuous integration) means checks that run automatically on every change. The deployer reads it to set variables and the developer to run the same checks locally.",
+    "details": "CI (continuous integration) means checks that run automatically on every change. The Owner reads it to set variables and the developer to run the same checks locally.",
     "key": [
       "Job graph",
       "Rules for the production jobs",
@@ -5370,7 +5370,7 @@
   {
     "path": "docs/deploy/company-evaluation-set.md",
     "type": "file",
-    "summary": "How the deployer builds and runs the Evaluation set for the company pages.",
+    "summary": "How the Owner builds and runs the Evaluation set for the company pages.",
     "details": "Covers drafting the cases, the Owner's approval, scoring a first run, calibrating the grounding threshold and the full run with the AgentCore judges.",
     "key": []
   },
@@ -5543,7 +5543,7 @@
     "path": "docs/system/data-flow-inventory.md",
     "type": "file",
     "summary": "Lists every kind of data the system stores, where it lives and how long it stays.",
-    "details": "The Owner and the deployer use it to answer questions on personal data, retention and EU residency.",
+    "details": "The Owner uses it to answer questions on personal data, retention and EU residency.",
     "key": [
       "Where personal data goes",
       "EU residency",

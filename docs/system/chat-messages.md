@@ -121,7 +121,7 @@ Selecting "New conversation" while a question runs also cancels the request and 
 
     | Title and message | Layer | Daily cap unit | Who fixes the cause |
     |---|---|---|---|
-    | Daily limit reached | API | No | The Owner, if the cap is too low: the Deployer changes `dailyCap`. |
+    | Daily limit reached | API | No | The Owner (changes `dailyCap` if the cap is too low). |
     | Paused: spending limit | API | No | The Owner, after a cost review. |
     | HIBA is busy: "already have a question in progress" | Plugin | No | Nobody: this limit is by design. |
     | HIBA is busy: "many questions in a short time" | Plugin | No | Nobody: this limit is by design. |
@@ -130,13 +130,13 @@ Selecting "New conversation" while a question runs also cancels the request and 
     | Something went wrong: "on our side" | API | Yes | The Owner; the Developer for a code fault. |
     | Something went wrong: the cost check failed | API | No if the Spend stop read failed; unknown if the counter update failed. | The Owner. |
     | Something went wrong: "took too long" | API | Yes | The Owner, if it is frequent. |
-    | Something went wrong: "could not reach HIBA" | Plugin | No when unreachable; yes if the API ran. | The Deployer (`rag.apiBaseUrl` or network). |
-    | Something went wrong: "did not answer in time" | Plugin | Yes: the API keeps running. | The Deployer (raise `rag.timeoutMs`). |
+    | Something went wrong: "could not reach HIBA" | Plugin | No when unreachable; yes if the API ran. | The Owner or Backstage owner (`rag.apiBaseUrl` or network). |
+    | Something went wrong: "did not answer in time" | Plugin | Yes: the API keeps running. | The Owner or Backstage owner (raise `rag.timeoutMs`). |
     | Something went wrong: the browser's own text | Browser | Unknown | The Owner, if it repeats. |
     | Couldn't answer that: "could not be processed" | API | Yes | The Developer, if normal questions get it. |
     | Couldn't answer that: "text exceeds 4000 characters" | API | No | Nobody. |
-    | Couldn't answer that: content type or origin | API | No | The Developer or the Deployer. |
-    | Access refused | Plugin or Backstage, or API | No | The Deployer (`rag.sharedSecret`). |
+    | Couldn't answer that: content type or origin | API | No | The Developer or the Owner. |
+    | Access refused | Plugin or Backstage, or API | No | The Owner or Backstage owner (`rag.sharedSecret`). |
     | Request stopped: "No response after 35 seconds" | Browser | Yes when the question reached the API. | The Owner, if it is frequent. |
     | Request stopped: "Request cancelled." | Browser | Yes when the question reached the API. | Nobody. |
 

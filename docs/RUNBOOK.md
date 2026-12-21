@@ -58,7 +58,7 @@ In the sync tables below, `AcquireImport` is the step that checks ownership of t
 
 The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
-The Owner's AWS role from the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm.
+The read-only Owner AWS role from [3. Verify and go live](deploy/hand-over.md#create-the-owners-aws-role) reads data and holds no right to start a sync, set the Spend stop or delete objects. The repository does not say which role runs those actions, and it names no person who holds the night alarm.
 
 ## When no alarm fired
 

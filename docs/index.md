@@ -10,24 +10,24 @@ hide:
 
 # Home of Intelligent Business Answers (HIBA)
 
-HIBA answers employees' questions in Backstage, the company's documentation website, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a [Refusal](glossary.md).
+HIBA answers employees' questions in Backstage, the company's documentation website, from the GitLab Markdown and Confluence pages we import. Each reply is an answer with cited sources or a Refusal.
 
 </div>
 
-## Reading paths by role
+## Journeys
 
-Find your role below and read its pages in the order given. If you are new to HIBA, start with the [System map](system/system-map.md) and [Glossary](glossary.md) underneath.
+Pick what you are here to do and follow its pages in order. If you want an overview first, the optional [System map](system/system-map.md) and [Glossary](glossary.md) sit underneath.
 
 <div class="hiba-role-cards" markdown>
 
-| You are | Your reading path |
+| Journey | Where to go |
 |---|---|
-| Employee, who asks questions | You ask in the Backstage chat, which needs no documentation. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap, and [Chat messages](system/chat-messages.md) lists every message the chat shows. |
-| Content owner, who writes the source pages | 1. [Publish, change or remove a page](system/journey-content-owner.md)<br>2. [Sources and tokens](sources-and-tokens.md) |
-| Owner, who decides scope, cost and risk | 1. [Status, risks and owner actions](system/status-and-risks.md)<br>2. [Requirements](system/requirements.md)<br>3. [Cost](system/cost.md) |
-| Owner, when an alarm fires | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
-| Developer, who changes the code | 1. [Developer getting started](developer-getting-started.md)<br>2. [Code tour](system/code-tour.md)<br>3. [When you change something](when-you-change-something.md) |
-| Deployer, who configures and deploys | 1. [Deployer guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Hand over](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result |
+| Ask questions in Backstage | You ask in the Backstage chat, which needs no documentation. [Ask a question](system/journey-employee.md) explains citations, refusals, feedback and the daily cap, and [Chat messages](system/chat-messages.md) lists every message the chat shows. |
+| Publish or update source pages | [Publish, change or remove a page](system/journey-content-owner.md) explains how page edits, deletions and deprecation reach answers. Adding or removing a GitLab project or Confluence space is an Owner change in [Sources and tokens](sources-and-tokens.md). |
+| Decide scope, cost and risk | 1. [Status, risks and owner actions](system/status-and-risks.md)<br>2. [Requirements](system/requirements.md) and [Why this design](system/why-this-design.md)<br>3. [Cost](system/cost.md) and [Current decisions](current-decisions.md) |
+| Respond to an alarm or incident | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
+| Develop and change the code | 1. [Developer getting started](developer-getting-started.md)<br>2. [Code tour](system/code-tour.md)<br>3. [When you change something](when-you-change-something.md) |
+| Deploy to the company account | 1. [Deployment guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Verify and go live](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result |
 
 </div>
 
@@ -35,11 +35,11 @@ Find your role below and read its pages in the order given. If you are new to HI
 
 <div class="hiba-tile hiba-tile--start" markdown>
 
-<span class="hiba-eyebrow">Start here · 2 pages, no AWS access needed</span>
+<span class="hiba-eyebrow">Optional orientation · 2 pages, no AWS access needed</span>
 
 ## How the 2 stacks fit together
 
-The [System map](system/system-map.md) explains where each part runs and who can call the API, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Keep the glossary open while you read the other pages.
+The [System map](system/system-map.md) explains where each part runs and who can call the API, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
 
 <div class="hiba-mini-arch">
   <div class="hiba-arch-box"><strong>RagIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
@@ -94,14 +94,14 @@ The offline [Repo explorer](system/repo-explorer.html) traces every component, m
 
 ## All pages
 
-In order to find a page that is not on your reading path, use the menu, search, or the list below, which follows the menu.
+In order to find a page that is not in your journey, use the menu, search, or the list below, which follows the menu.
 
 ??? note "Every page, by menu section"
 
     - Start here: [System map](system/system-map.md), [Glossary](glossary.md)
     - Use HIBA: [Ask a question](system/journey-employee.md), [Chat messages and when they show](system/chat-messages.md), [Publish, change or remove a page](system/journey-content-owner.md), [Query the API directly](call-the-api-by-hand.md)
     - How it works: [Architecture](system/architecture.md), [Importing and indexing](system/importing-and-indexing.md), [Answering](system/answering.md), [Cost](system/cost.md), [Chat widget](system/chat-widget.md), [AWS resources](system/aws-resources.md), [Sync reference](system/sync-reference.md), [Question path reference](system/question-path-reference.md)
-    - Deploy: [Deployer guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Hand over to the Owner](deploy/hand-over.md), [When a deploy step fails](deploy/when-a-step-fails.md), [Configuration reference](deploy/configuration-reference.md), [Sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
+    - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [When a deploy step fails](deploy/when-a-step-fails.md), [Configuration reference](deploy/configuration-reference.md), [Sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
     - Develop: [Developer getting started](developer-getting-started.md), [Code tour](system/code-tour.md), [Repo explorer](system/repo-explorer.html), [Code](system/code.md), [Domain model](domain-model.md), [Languages and dependencies](languages-and-dependencies.md), [Set up a new dev account](new-dev-account.md), [Update the dev account](deploy-dev-from-a-laptop.md), [When you change something](when-you-change-something.md), [Probe recipes](probe-recipes.md), [Rules for developers and agents](agent-rules.md), [Writing style](writing-style.md), [ADR template](adr/template.md)
     - Operate: [Alarms](RUNBOOK.md), [Operations](operations.md), [Failure modes](system/failure-modes.md), [Failure modes: document path](system/failure-modes-document-path.md), [Failure modes: question path](system/failure-modes-question-path.md), [Personal data and retention](system/data-flow-inventory.md)
     - Decide: [Status, risks and owner actions](system/status-and-risks.md), [Requirements](system/requirements.md), [Why this design](system/why-this-design.md), [Current decisions](current-decisions.md), [Ideas for answer quality](quality-roadmap.md), [ADRs](adr/index.md)

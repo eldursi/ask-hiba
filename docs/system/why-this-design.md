@@ -49,7 +49,7 @@ Most of the path is already native AWS (S3 Vectors, Bedrock Converse, Guardrails
 
 ## What would change the decision
 
-A closed option stays closed unless we decide to reopen it. Managed Knowledge Base reopens only if we drop the rule that the index lives in our own S3 bucket. An agentic loop reopens only with evidence from the Evaluation set and a new ADR.
+A closed option stays closed unless we decide to reopen it. Managed Knowledge Base reopens only if we drop the rule that the index lives in our own S3 bucket. An agentic loop reopens only with evidence from the Evaluation set and a new ADR. Every settled choice is listed in [Current decisions](../current-decisions.md) and recorded in the [ADRs](../adr/index.md).
 
 ## Evidence on answer accuracy
 

@@ -1,6 +1,6 @@
 # Release checks
 
-In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Hand over](deploy/hand-over.md), and you run them again after a later deploy.
+In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Verify and go live](deploy/hand-over.md), and you run them again after a later deploy.
 
 Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence.
 
@@ -14,13 +14,13 @@ The checks cover query role IAM, the API endpoint, feedback emails, the metadata
 | API endpoint and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 only, access mode `BASIC` |
 | Feedback emails | A thumbs-down sends one email to `OpsAlerts` |
 | Identifiers in the metadata file | The `STRING_LIST` attribute `identifiers` |
-| Regression | The hand-over checks and the alarm list |
+| Regression | The verification checks and the alarm list |
 
 You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
 ## Set the names the checks use
 
-Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Hand over. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
+Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
 
 ```bash
 API_HOST="${RAG_BASE_URL#https://}"; API_HOST="${API_HOST%%/*}"; API_ID="${API_HOST%%.*}"
@@ -32,13 +32,13 @@ In order to confirm that the query function answers with only the rights it need
 
 ### IAM-1: a question answers with a citation
 
-Ask the question that worked in the hand-over:
+Ask the question that worked during verification:
 
 ```bash
 curl -sS -X POST -H 'Content-Type: application/json' -d '{"text":"<a question your indexed pages answer>"}' "${RAG_BASE_URL}query"
 ```
 
-Expect `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`, and the Deployer asks the same question in Backstage instead.
+Expect `"refused":false` and at least 1 entry in `citations`. In mode `secret-header`, this call returns 403 `request/forbidden`, and you ask the same question in Backstage instead.
 
 If the check fails, `AccessDenied` in the query function log means the role misses a model ARN, so stop and report with the log line. If the reply is `"refused":true` with no citations, ask a question copied from an indexed page.
 
@@ -164,7 +164,7 @@ aws sns list-subscriptions-by-topic --region eu-west-1 --topic-arn "$TOPIC" \
 
 Expect 1 `email` subscription with an ARN, not `PendingConfirmation`.
 
-If the check fails with `PendingConfirmation`, the person who reads that inbox confirms the email, as [3. Hand over](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
+If the check fails with `PendingConfirmation`, the person who reads that inbox confirms the email, as [3. Verify and go live](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
 
 ### FB-3: a thumbs-down sends one email
 
@@ -262,9 +262,10 @@ If a document that declares identifiers has no `identifiers` key, the last sync 
 
 In order to confirm that the deploy did not undo what worked before, we run REG-1 and REG-2.
 
-### REG-1: the hand-over checks still pass
+<a id="reg-1-the-hand-over-checks-still-pass"></a>
+### REG-1: the verification checks still pass
 
-After a later deploy, run the checks of [3. Hand over](deploy/hand-over.md) that the change can affect. On a first production deploy, the hand-over has just run, so skip REG-1. The Evaluation runs only in mode `none`. In mode `secret-header` the runner gets 403, so report those runs as outstanding.
+After a later deploy, run the checks of [3. Verify and go live](deploy/hand-over.md) that the change can affect. On a first production deploy, those checks have just run, so skip REG-1. The Evaluation runs only in mode `none`. In mode `secret-header` the runner gets 403, so record those runs as outstanding.
 
 Expect each check to show its expected result.
 
@@ -286,16 +287,16 @@ If the count is lower than the template defines, stop and report the missing nam
 
 Before Users get access, we check each point of this list and keep the evidence: the date, the person, the command output and any failed step. Access stays closed while any point lacks evidence. The checks promise no response time and no out-of-hours cover.
 
-The Deployer checks these points after the checks above, with the names from [Set the names the checks use](#set-the-names-the-checks-use), and goes through the results with the Owner. A point that names another person is done by that person. For a point that has no procedure in the repository, the Deployer reports it to the Owner as outstanding, and the Owner decides who checks it and how.
+Run these checks after the checks above, with the names from [Set the names the checks use](#set-the-names-the-checks-use). A point that names another person (such as the Backstage owner) is done with that person. For a point that has no procedure in the repository, record it as outstanding and decide how to verify it.
 
 | # | Point to check | Checked by |
 |---|---|---|
 | 1 | A browser origin that is not trusted causes no Question work and no feedback write. | Point 1 below |
 | 2 | A logged-out Backstage session is denied, and a logged-in session reaches the Backstage backend. | Point 2 below |
 | 3 | Backstage reaches the API. In mode `none`, the default, direct access also works. In mode `secret-header`, a direct call gets 403. | IAM-1, API-4, API-5 |
-| 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [3. Hand over](deploy/hand-over.md#ask-1-question-and-run-the-quick-check), FB-3 |
+| 4 | A grounded answer has usable citations, a question that the documents cannot support gets a refusal, and feedback is recorded. | IAM-1, the quick check of [3. Verify and go live](deploy/hand-over.md#ask-1-question-and-run-the-quick-check), FB-3 |
 | 5 | A stale, missing or unreadable last complete sync does not block: answers still return, marked as stale (`index.stale: true`). A failed status read reports an unknown index age. | Point 5 below |
-| 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [3. Hand over](deploy/hand-over.md#run-the-first-sync) |
+| 6 | A source sync handles a partial failure or an overlap safely. | META-1, the first sync of [3. Verify and go live](deploy/hand-over.md#run-the-first-sync) |
 | 7 | Alert delivery works: the deployed `opsAlertEmail` is the real address, the email subscription is not `PendingConfirmation`, and one harmless test alarm arrives. | FB-2, then point 7 below |
 | 8 | Audit and log retention are set: every target CloudWatch audit and operations log group has `RetentionInDays=30`. | Point 8 below |
 | 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
@@ -329,7 +330,7 @@ The Backstage owner, or a person with a Backstage sign-in, does this point, beca
    ```
 
    Expect `401` or `403`, which the plugin guide lists as "Access refused" with no user sign-in.
-3. Signed in, ask one question in the chat. Expect an answer or a Refusal, which shows that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [3. Hand over](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
+3. Signed in, ask one question in the chat. Expect an answer or a Refusal, which shows that the session reached the backend plugin. The step "Give the API URL to the Backstage owner" in [3. Verify and go live](deploy/hand-over.md#give-the-api-url-to-the-backstage-owner) already ran this, and its result counts.
 
 To set up the Backstage host route, the sidebar, the Backstage backend and the authentication settings, follow the Backstage plugin README.
 
@@ -339,7 +340,7 @@ To set up the Backstage host route, the sidebar, the Backstage backend and the a
 
 ### Point 5: a stale or unreadable last complete sync
 
-Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; report that check to the Owner as outstanding.
+Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; record that check as outstanding.
 
 ### Point 7: a test alarm arrives
 
@@ -379,11 +380,11 @@ aws dynamodb get-item --region eu-west-1 --table-name "$FEEDBACK_TABLE" \
   --key "{\"pk\":{\"S\":\"$TRACE\"}}" --query 'Item.ttl.N' --output text
 ```
 
-Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`, and a Unix timestamp about 30 days after FB-3 ran. Testing live deletion of an expired record has no procedure in this repository; report that part to the Owner as outstanding.
+Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`, and a Unix timestamp about 30 days after FB-3 ran. Testing live deletion of an expired record has no procedure in this repository; record that part as outstanding.
 
 ### Point 10: cost tag attribution
 
-First run the cost tag check of [3. Hand over](deploy/hand-over.md#activate-the-cost-tag). It must print `Active`. Then read the filters of the budgets:
+First run the cost tag check of [3. Verify and go live](deploy/hand-over.md#activate-the-cost-tag). It must print `Active`. Then read the filters of the budgets:
 
 ```bash
 aws budgets describe-budgets --account-id <ACCOUNT_ID> --query 'Budgets[].[BudgetName,CostFilters.TagKeyValue]'
@@ -400,7 +401,7 @@ Expect a group `project$rag-system` with an amount above 0. Until this point pas
 
 ### Point 11: a restore and re-index drill
 
-`RETAIN` is not a backup or a restore procedure, and this repository has no procedure for a live restore and re-index drill ([Recover](operations.md#recover) covers table and Knowledge Base recovery limits, and adding a disposable test source requires a config change and deploy). Report this point to the Owner as outstanding so the Owner decides who runs the drill and when.
+`RETAIN` is not a backup or a restore procedure, and this repository has no procedure for a live restore and re-index drill ([Recover](operations.md#recover) covers table and Knowledge Base recovery limits, and adding a disposable test source requires a config change and deploy). Record this point as outstanding so a person decides who runs the drill and when (if an agent runs the checks, report it as outstanding).
 
 ### Point 12: the Budget watcher and the Spend stop
 
@@ -433,7 +434,7 @@ This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `d
 
    Expect `get-item` to print `null` (or `None` with text output), and the next question to return HTTP 200.
 
-Triggering the Budget watcher live at 100 % monthly spend has no procedure in production (Point 10 checks that the budget sees tagged spend); report the Budget watcher itself to the Owner as outstanding.
+Triggering the Budget watcher live at 100 % monthly spend has no procedure in production (Point 10 checks that the budget sees tagged spend); record the Budget watcher itself as outstanding (if an agent runs the checks, report it as outstanding).
 
 ## The order of the checks on each release
 
@@ -455,4 +456,4 @@ The checks run in this order on each release:
       D --> E[5. Production through CI]
     ```
 
-The Deployer of the company account has no dev account and skips steps 1 to 4. Instead, read API-1 and FB-1 in the `deployment:review` job log before the production run, then run the other checks and the points of "Before access opens" after it.
+If you deploy directly to the company account without a dev account, skip steps 1 to 4. Instead, read API-1 and FB-1 in the `deployment:review` job log before the production run, then run the other checks and the points of "Before access opens" after it.

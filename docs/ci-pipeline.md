@@ -2,7 +2,7 @@
 
 In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. Five validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
 
-The repository remote is GitHub, and the Owner names the company GitLab project that runs the pipeline. The Deployer sets up that project, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
+The repository remote is GitHub, and the Owner sets up the company GitLab project that runs the pipeline, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
 
 ## Jobs and stages
 
@@ -42,13 +42,13 @@ Before a production job can run, each of these rules must pass.
 1. Both jobs exist only when the CI/CD variable `DEPLOYMENT_ENABLED` is "true" (`$DEPLOYMENT_ENABLED == "true"`); otherwise GitLab sets `when: never`.
 2. Neither job runs in a merge request pipeline (a merge request is a proposed change that waits for review), because the rules of both jobs require `$CI_PIPELINE_SOURCE != "merge_request_event"`.
 3. Each job is `when: manual` with `allow_failure: false`, so GitLab waits until a person starts the job by hand, and the pipeline stays blocked until then.
-4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Deployer sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting. `deploy-production.ts`, the script that `pnpm run deploy:production` runs, does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
-5. `deployment:production` uses `environment: production`, and the Deployer protects that environment in the company GitLab project.
+4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Owner sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting. `deploy-production.ts`, the script that `pnpm run deploy:production` runs, does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
+5. `deployment:production` uses `environment: production`, and the Owner protects that environment in the company GitLab project.
 6. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. When the deploy job runs, it synthesises the templates again and compares the hash. If the hash differs, the job stops with "the synthesized templates differ from the reviewed templates". Then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded. It also refuses to run outside GitLab CI.
 
 ## The project and its variables
 
-The pipeline file cannot set the runner, the protected branch, the protected environment or the CI/CD variables, so the Deployer sets them in the company GitLab project. The list, with the runner's network hosts and the rights of the AWS identity, is in [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project). The header comment of `.gitlab-ci.yml` names a destination project that is still a placeholder. GitLab ignores the comment, and the Deployer does not edit it.
+The pipeline file cannot set the runner, the protected branch, the protected environment or the CI/CD variables, so the Owner sets them in the company GitLab project. The list, with the runner's network hosts and the rights of the AWS identity, is in [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project). The header comment of `.gitlab-ci.yml` names a destination project that is still a placeholder. GitLab ignores the comment, and you do not edit it.
 
 ## Run the same checks locally
 

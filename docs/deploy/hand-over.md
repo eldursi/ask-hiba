@@ -1,14 +1,14 @@
-# 3. Hand over to the Owner
+# 3. Verify and go live
 
-In order to turn the 2 created stacks into a service that the Owner can open to Users, you start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Other people do the first 4 steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the Owner's AWS role), as each step names, and you run the checks after them. When a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
+In order to turn the 2 created stacks into a verified service you can open to Users, start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the first 4 account setup steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the read-only Owner AWS role, involving an AWS admin or token holder where needed), and then run the checks after them. When a step gives a result that is not described here, stop and report, as the [deployment guide](../deployer-guide.md) says.
 
-Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and report how many you used.
+Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and note how many you used.
 
 The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
 ## Rights of your own identity
 
-In order to run the commands on this page, your own AWS identity, or the identity of the person with AWS admin rights who runs them for you, needs these rights. The Owner's role and the CI identity have their own tables.
+In order to run the commands on this page, your AWS identity (or an AWS admin running them with you) needs these rights. The read-only Owner AWS role and the CI identity have their own tables.
 
 | Right | Used by |
 |---|---|
@@ -22,13 +22,14 @@ In order to run the commands on this page, your own AWS identity, or the identit
 | `cloudwatch:DescribeAlarms` | The alarm check |
 | `ce:ListCostAllocationTags`, and `ce:UpdateCostAllocationTagsStatus` in the management account | The cost tag |
 
-## Steps other people do first
+<a id="steps-other-people-do-first"></a>
+## Account setup before the first sync
 
-Each step names the person who does it.
+Complete these 4 steps first, coordinating with an AWS admin or token holder where a step requires separate permissions.
 
 ### Confirm the alert email
 
-The alarms, the sync failure emails and the thumbs-down reports all go to the ops topic, the SNS topic `OpsAlerts` that emails the address in `opsAlertEmail`, so its subscription must be confirmed first. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox, from answer 6 in [1. Prepare](prepare.md), clicks the link in it.
+The alarms, the sync failure emails and the thumbs-down reports all go to the ops topic, the SNS topic `OpsAlerts` that emails the address in `opsAlertEmail`, so its subscription must be confirmed first. AWS sends a "Subscription Confirmation" email to that address, and the person who reads that inbox (item 6 in [1. Prepare](prepare.md)) clicks the link in it.
 
 ```bash
 aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint=='<alert email>'].SubscriptionArn" --output text
@@ -38,7 +39,7 @@ The command prints an ARN, not `PendingConfirmation`.
 
 ### Put the tokens into their secrets
 
-No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `RagIngestionStack` with a random placeholder value, and the person named in answer 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
+No configured source can sync until its token is in AWS. The deploy creates 2 secrets in `RagIngestionStack` with a random placeholder value, and the person from item 4 in Prepare replaces the value of each configured source with the real token. The secret of an unused source stays a placeholder. CloudFormation generates the secret names, so you find each secret by its logical id.
 
 | Source | Logical id | Value (JSON) |
 |---|---|---|
@@ -82,7 +83,7 @@ In `secret-header` mode, the API also needs the shared secret in Backstage. The 
 
 ### Activate the cost tag
 
-The budgets count only spend tagged `project=rag-system`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account, from answer 7 in Prepare, does this step there. In a standalone account, the person with AWS admin rights does it. Do it before Users get access.
+The budgets count only spend tagged `project=rag-system`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
 
 Once the stacks exist, the review job refuses to write the review artifact that the deploy job requires, while the tag is inactive. Therefore any later deploy, such as the one that turns on the sync schedules, needs this step first.
 
@@ -105,9 +106,9 @@ The command prints `Active`. The pre-deploy checks show a `WARN` for an inactive
 
 ### Create the Owner's AWS role
 
-The Owner needs an AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so the person with AWS admin rights creates it in IAM, in the account `<ACCOUNT_ID>`, and reports its ARN to the Owner.
+The Owner needs a least-privilege AWS role that reads the audit logs, the feedback table and the corpus bucket. Only this role holds `logs:Unmask` ([personal data and retention](../system/data-flow-inventory.md)). The repository does not define the role, so create it in IAM in the account `<ACCOUNT_ID>` (with an AWS admin if needed) and note its ARN.
 
-1. Take the sign-in from answer 11 in Prepare, for example an IAM Identity Center group. The role trusts only that sign-in.
+1. Take the sign-in from item 11 in Prepare, for example an IAM Identity Center group. The role trusts only that sign-in.
 2. Give the role the rights in the table below. They cover the read-only commands of the [alarm runbook](../RUNBOOK.md) and the [operations procedures](../operations.md) and nothing else. The repository holds no policy for this role, and we have not checked each action against the IAM reference, so check each action there and report what you find.
 
    | Right | Resource | Why |
@@ -124,16 +125,16 @@ The Owner needs an AWS role that reads the audit logs, the feedback table and th
    | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
    | `scheduler:ListSchedules`, `scheduler:GetSchedule` | The sync schedules | Reading the state of a schedule |
 
-   The operations procedures also hold actions that change the system: start a sync, set the Spend stop, delete objects, stop the feedback emails and disable a schedule. This role does not hold them. The repository names no role that runs these actions, so ask the Owner which role runs them and report the answer.
+   The operations procedures also hold actions that change the system: start a sync, set or clear the Spend stop, delete objects, stop the feedback emails and disable a schedule. This read-only role does not hold them. Naming the operational write role that runs those actions and the permanent incident contact remains an explicit outstanding go-live item (rows 5.1 and 5.6 of [Status, risks and owner actions](../system/status-and-risks.md#operations)).
 
-3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every other role that the Owner or the Deployer uses. The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
    ```bash
    aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
      --query "StackResources[?contains(LogicalResourceId,'SyncNoRedrive')].PhysicalResourceId" --output text
    ```
 
-The Owner confirms that they can assume the role and run a query on `/rag/audit-retrieval`, and the person with AWS admin rights confirms that `SyncNoRedrive` is attached to those roles.
+Confirm that you can assume the read-only role and run a query on `/rag/audit-retrieval`, and confirm that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync.
 
 ## Set up the deployed system
 
@@ -158,7 +159,7 @@ RAG_BASE_URL="$(aws cloudformation describe-stacks --region eu-west-1 --stack-na
 
 ### Give the API URL to the Backstage owner
 
-Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner, from answer 10 in Prepare, installs them as described in the Backstage plugin guide, `frontend/packages/backstage-plugin-rag/README.md`.
+Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later steps that ask a question in Backstage need them. The Backstage owner from item 10 in Prepare installs them as described in the Backstage plugin guide, `frontend/packages/backstage-plugin-rag/README.md`.
 
 1. Send the API URL to the Backstage owner, without the last `/`. Print it with:
 
@@ -193,13 +194,13 @@ The first sync copies configured pages into the search index and is the only che
 
     ```mermaid
     sequenceDiagram
-      participant DP as Deployer
+      participant OW as Owner
       participant EX as ImportSource
       participant Q as SQS queue
       participant CO as Consumer Lambda
       participant IS as IndexSource
       participant KB as Knowledge Base
-      DP->>EX: start-execution, input {"source": "gitlab"}
+      OW->>EX: start-execution, input {"source": "gitlab"}
       EX->>EX: lock the source, a Map run for each project or space, delete removed documents
       EX->>Q: SendIndexRequest, 1 message
       Q->>CO: 1 message
@@ -253,8 +254,8 @@ The schedules stay off until a manual sync with the real tokens has completed. W
 This deploy needs 3 things that can take time:
 
 - The cost tag must be Active, which can take up to 24 hours after the first deploy, as the step "Activate the cost tag" says.
-- The Owner must approve the reviewed change in writing, on the new diff.
-- The CI credentials must be fresh, when they are short-lived. The person that answer 9 in Prepare names sets them, as [2. Deploy](deploy.md#the-aws-identity) describes.
+- Written approval recorded on the new review diff.
+- Fresh CI credentials when they are short-lived, refreshed by the person from item 9 in Prepare as [2. Deploy](deploy.md#the-aws-identity) describes.
 
 You can do the next steps first and come back to this one. The schedules then start the sync of each source at 2 fixed times a day. To see the times, read the [Importing and indexing page](../system/importing-and-indexing.md#how-a-sync-starts).
 
@@ -308,44 +309,42 @@ A thumbs-down report sends an email to the alert address, and this step checks t
 
 One email arrives at `opsAlertEmail` within about 1 minute. [Feedback emails](../RUNBOOK.md#feedback-emails) in the runbook describes its subject and body. If no email arrives within 10 minutes, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
-### Find the Backstage page for the Owner's demo
+<a id="find-the-backstage-page-for-the-owners-demo"></a>
+### Find the Backstage page for the demo
 
-The Owner presents the service live, so the Owner needs a Backstage page that shows the chat widget. Do this step after a User got a cited answer in Backstage.
+In order to test and present the service live, confirm a Backstage page that shows the chat widget after a User gets a cited answer in Backstage.
 
-1. Ask the Backstage owner, from answer 10 in Prepare, for the URL of the page that shows the chat widget.
+1. Ask the Backstage owner (item 10 in Prepare) for the URL of the page that shows the chat widget.
 2. Ask a question on that page that an indexed page answers.
-3. Report to the Owner the page URL, who can open it (sign-in or network), and the question you asked.
+3. Confirm who can open the page (sign-in or network) and that you can open it from the laptop used for demos.
 
-The page shows an answer with at least 1 citation link, and the Owner confirms that they can open the page from the laptop they present from. Each question in the demo spends 1 question of the Daily question cap. If the Owner plans a rehearsal and a talk on the same UTC day, tell the Owner the cap value.
+The page shows an answer with at least 1 citation link. Each question in a demo spends 1 question of the Daily question cap, so bear the cap value in mind when rehearsing and presenting on the same UTC day.
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see checked before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then go through the list "Before access opens" with the Owner. Some points of that list name another person. Point 11 has no procedure in the repository, and parts of Points 5, 9 and 12 have none either. Report each point you could not check.
+The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points to verify before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then work through the list "Before access opens". Some points of that list involve another person (such as the Backstage owner). Point 11 has no procedure in the repository, and parts of Points 5, 9 and 12 have none either; note each point that still needs a check.
 
 ### Build the company evaluation set
 
-The Evaluation set measures answer quality, and the Evaluation reports its score without blocking anything. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret, so do the setup and report the live run as outstanding.
+The Evaluation set measures answer quality, and the Evaluation reports its score without blocking anything. Build it after the first sync has indexed a source, as [Company evaluation set](company-evaluation-set.md) describes. In mode `secret-header` the live run cannot send the secret, so complete the setup and record the live run as outstanding.
 
-## Report and hand over
+<a id="report-and-hand-over"></a>
+<a id="report-to-the-owner"></a>
+<a id="what-to-hand-over-and-to-whom"></a>
+## Go-live checklist
 
-In order to let the Owner decide when Users get access, you report what you ran and observed, and then hand each item to its person.
+In order to decide when to open HIBA to Users, confirm each item below is recorded and verified. A person makes the decision to open access (never an agent), and as [Before access opens](../release-checks.md#before-access-opens) requires, access stays closed while any check failed or any point lacks evidence. Once HIBA is open, ongoing alerts and procedures live in [Alarms](../RUNBOOK.md) and [Operations](../operations.md).
 
-### Report to the Owner
-
-Report every command you ran and its full output, the questions of the Daily question cap you used, and every check that did not give its expected result. Also report what you observed for each claim that this guide asked you to check or report, who holds each source token and when it expires, and the candidates file and the per-category lines of the first evaluation run. The Owner then decides when Users get access.
-
-### What to hand over, and to whom
-
-In order to finish the hand over, give each item in this table to the person named next to it. You are done when every item has reached its person.
-
-| Item | From the step | To |
+| Item | From the step | Done when |
 |---|---|---|
-| The ARN of the Owner's AWS role, and confirmation that `SyncNoRedrive` is attached | Create the Owner's AWS role | The Owner (the person with AWS admin rights reports it) |
-| The API URL, without the last `/` | Give the API URL to the Backstage owner | The Backstage owner, and the Owner |
-| The URL of the demo page, who can open it, and the question you asked | Find the Backstage page for the Owner's demo | The Owner |
-| The questions of the Daily question cap you used, and the cap value | Every step that asks a question | The Owner |
-| The output of every release check, and each point of "Before access opens" with its evidence or the reason you could not check it | Run the release checks and the access checklist | The Owner |
-| What you observed for each claim that this guide asked you to check | Every step | The Owner |
-| The candidates file and the per-category lines of the first run, or, in mode `secret-header`, the note that the live runs are outstanding | Build the company evaluation set | The Owner |
-| Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | The Owner |
-| Every command you ran, with its full output | Every step | The Owner |
+| The ARN of the read-only Owner AWS role, and confirmation that `SyncNoRedrive` is attached to every role a person or agent uses that can redrive the sync | Create the Owner's AWS role | Role assumed, `/rag/audit-retrieval` queried, and `SyncNoRedrive` attached to every applicable role |
+| Operational write role and permanent incident contact | Create the Owner's AWS role, [Status, risks and owner actions](../system/status-and-risks.md#operations) (rows 5.1 and 5.6) | Assigned and recorded (the documented Owner AWS role is read-only) |
+| The API URL, without the last `/` | Give the API URL to the Backstage owner | Configured in Backstage by the Backstage owner |
+| The URL of the Backstage demo page and who can open it | Find the Backstage page for the demo | Cited answer confirmed in Backstage |
+| The questions of the Daily question cap used during checks, and the cap value | Every step that asks a question | Cap usage noted |
+| Every check that failed or did not give its expected result, with its command and output | Every step | Resolved or recorded as blocking go-live |
+| The output of every release check, and evidence for every point of "Before access opens" (with any point lacking evidence flagged as blocking access) | Run the release checks and the access checklist | Every required point has evidence; access stays closed while any point lacks evidence |
+| Observations for each unmeasured claim checked during setup | Every step | Observations recorded |
+| The candidates file and the per-category lines of the first evaluation run (or the `secret-header` note) | Build the company evaluation set | Evaluation baseline recorded |
+| Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | Expiry tracked |
+| Every command run, with its full output | Every step | Kept as the deploy record |

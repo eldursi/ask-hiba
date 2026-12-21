@@ -21,7 +21,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 | ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. | Every answer and refusal carries the index age and flags for stale and partial. A failed read of the sync status gives an unknown age and an entry in the audit record. | Test of the index age check |
 | ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. Names, email addresses, phone numbers and usernames are not masked. | A guardrail on the model call blocks prompt attacks and masks address, password, AWS access key, AWS secret key, card number and UK National Insurance number. | Architecture test of the guardrail |
 | ANS-9 | Retrieval must combine keyword search and vector search. | One query sends a vector part and a keyword part, and we fuse the two rankings ([Answering](answering.md)). | Test of hybrid retrieval |
-| ANS-10 | The Deployer must be able to set how many passages retrieval returns, without a code change. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). | A deploy setting sets the number, with a default for a cold start. | Architecture test of stack ownership |
+| ANS-10 | The Owner must be able to set how many passages retrieval returns, without a code change. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). | A deploy setting sets the number, with a default for a cold start. | Architecture test of stack ownership |
 | ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | The query filter drops documents whose deprecated attribute is true ([Answering](answering.md)). | Test of hybrid retrieval |
 | ANS-12 | The system must rerank the retrieved passages before it writes the answer. Off by default, and a deploy setting turns it on. Reranking runs in eu-central-1, because eu-west-1 has no reranking model. No measurement shows a gain. | Bedrock Rerank runs only when a reranking model is configured. | not checked yet |
 
@@ -59,7 +59,7 @@ In order to answer from the GitLab and Confluence pages, we copy them into stora
 | SYNC-9 | Each document's metadata must fit the store's limits. We hold a document back before its metadata reaches the store's size limit. | A Bedrock Knowledge Base on S3 Vectors caps custom metadata per vector in size and in keys, and the importer holds a document back at a safe size. | Test of the metadata size limit |
 | SYNC-10 | The system must split a source that is too large for one call into projects or spaces, and resume each one after a call stops. Progress is saved after every batch. An import has a time limit. | One execution of the import state machine handles each project or space, and the importer saves its state file after every batch of documents. | Test of the sync worker |
 | SYNC-11 | A stopped call must leave no half-written document that a later run misses. | Writes and deletes are idempotent. The state file records a batch as in flight before the first write, and the next call fetches those documents again ([Importing and indexing](importing-and-indexing.md)). | Test of sync batches and recovery |
-| SYNC-12 | The system must sync every configured source twice a day. The schedules stay off until the Deployer turns them on. | One schedule per source starts the import, and each usable import sends 1 index request ([Importing and indexing](importing-and-indexing.md)). | Architecture test of the sync schedule |
+| SYNC-12 | The system must sync every configured source twice a day. The schedules stay off until the Owner turns them on. | One schedule per source starts the import, and each usable import sends 1 index request ([Importing and indexing](importing-and-indexing.md)). | Architecture test of the sync schedule |
 | SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Each source has 1 lock, and a running owner always causes a skip ([Importing and indexing](importing-and-indexing.md)). | Test of the source lock |
 | SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | Architecture test of the source record |
 | SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | Not set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
@@ -142,7 +142,7 @@ When a part fails, the system behaves as the requirements below describe. We set
 
 ## Operations
 
-The Owner and the Deployer need the following to run the system.
+The Owner needs the following to run the system.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -164,7 +164,7 @@ The Owner and the Deployer need the following to run the system.
 | OPS-16 | Production stacks must resist accidental deletion. | A production deploy sets the retain removal policy and termination protection. | not checked yet |
 | OPS-17 | Every deploy must name the model, and a deploy without it must fail. | The retrieval stack deploy takes the model as a required setting. | Test of the model Region check |
 | OPS-18 | Answers must come from a model the Owner approved, set as configuration and inside the EU. | Production model not yet chosen (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
-| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployer guide. | The deployer guide and its phase pages mark the steps that only a person with AWS admin rights can do. | Test of the deployer guide |
+| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployment guide. | The deployment guide and its phase pages mark the steps that need AWS admin rights. | Test of the deploy guide |
 
 ## Security and data
 
@@ -206,7 +206,7 @@ In order to keep the code testable and the documents correct, we meet the requir
 
 ## Left out by decision
 
-We left these out on purpose, and adding one starts with a new decision.
+We left these out on purpose, and adding one starts with a new decision. [Why this design](why-this-design.md) explains the architectural trade-offs behind these boundaries, and [Current decisions](../current-decisions.md) lists each active decision with its ADR.
 
 - Streaming answers. The Grounding check needs the complete answer, so a streamed answer would reach the employee before it was checked.
 - A retrieval-score floor that decides whether to answer. In-corpus and out-of-corpus scores overlap, and the second answer check does that job.

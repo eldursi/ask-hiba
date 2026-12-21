@@ -120,7 +120,7 @@
       "layer": "Ingestion",
       "lane": 2,
       "views": ["sync"],
-      "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedules stay off until the deployer turns them on after a manual sync.",
+      "responsibility": "Amazon EventBridge Scheduler starts the import workflow for each configured source. The schedules stay off until the Owner turns them on after a manual sync.",
       "citations": [
         {"path": "infra/constructs/import-machine.ts", "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {", "role": "definition"}
       ]
@@ -459,7 +459,7 @@
       "wiring": false,
       "views": ["sync"],
       "payload": "source name",
-      "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. The schedules stay off until the deployer turns them on after a manual sync.",
+      "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. The schedules stay off until the Owner turns them on after a manual sync.",
       "citations": [
         {"path": "infra/constructs/import-machine.ts", "anchor": "target: {", "role": "call / write"}
       ]

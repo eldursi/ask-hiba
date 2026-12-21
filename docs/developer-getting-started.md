@@ -53,3 +53,11 @@ In order to test a change on AWS, we deploy it to a dev account from the laptop 
 
 - The first time, set up the dev account by following [Set up a new dev account](new-dev-account.md), which takes a fresh clone to a deployed system that answers questions about the sample pages.
 - After that, follow [Update the dev account](deploy-dev-from-a-laptop.md) for each deploy. The script previews the change unless you give it `--deploy`.
+
+## Read the code and working rules
+
+Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:
+
+- Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file visually in the [Repo explorer](system/repo-explorer.html).
+- Look up modules and symbols by folder on [Code](system/code.md).
+- Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area, and [Rules for developers and agents](agent-rules.md) for the repository rules.

@@ -125,7 +125,7 @@ In order to keep the prose plain and not machine-written, we do not use these wo
 - Stock words: robust, seamless, comprehensive, powerful, leverage, harness, crucial, vital, pivotal, essential and "key" as filler. Give the number, the consequence or the trade-off instead.
 - Metaphors that the idiom rule under Sentences already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
 - Filler openers and recaps: "It is important to note", "Overall", "In conclusion", and a closing paragraph that repeats the page.
-- The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" for the Owner or the Deployer and "KB" in prose. Use the [glossary](glossary.md) term for hard domain terms; plain words such as "rate an answer", "reader", "cited sources" and "query decomposition" stay plain.
+- The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" or "deployer" for the Owner and "KB" in prose. Use the [glossary](glossary.md) term for hard domain terms; plain words such as "rate an answer", "reader", "cited sources" and "query decomposition" stay plain.
 
 ## Rewriting an existing page
 

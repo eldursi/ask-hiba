@@ -86,10 +86,10 @@ nav:
           - Sync reference: system/sync-reference.md
           - Question path reference: system/question-path-reference.md
   - Deploy:
-      - Deployer guide: deployer-guide.md
+      - Deployment guide: deployer-guide.md
       - 1. Prepare the deploy: deploy/prepare.md
       - 2. Deploy through GitLab CI: deploy/deploy.md
-      - 3. Hand over to the Owner: deploy/hand-over.md
+      - 3. Verify and go live: deploy/hand-over.md
       - When a deploy step fails: deploy/when-a-step-fails.md
       - Deploy reference:
           - Configuration reference: deploy/configuration-reference.md

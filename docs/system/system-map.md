@@ -1,6 +1,6 @@
 # System map
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a [Refusal](../glossary.md#answers-and-refusals) (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
 
 To understand more about the terms we use, such as the Spend stop or the Corpus bucket, see the [glossary](../glossary.md). You will find what is outstanding on [Status and risks](status-and-risks.md).
 
@@ -111,4 +111,4 @@ To see every AWS resource and its console name, read [AWS resources](aws-resourc
 
 ## Why we built it this way
 
-To understand the reasoning behind the design, the [Current decisions](../current-decisions.md) page gives each current choice in one row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose.
+To understand the reasoning behind the design, the [Current decisions](../current-decisions.md) page gives each current choice in one row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose. Once you are ready to act, pick your task from [Journeys](../index.md#journeys) on the docs home.
