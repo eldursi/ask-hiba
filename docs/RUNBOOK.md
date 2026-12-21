@@ -68,6 +68,7 @@ In order to handle a situation that does not start from an alarm, find it in the
 - If a page must disappear now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
 - If a sync email arrived ("RAG sync: import failed" or "index failed"), find its `error` in [Sync failure emails](#sync-failure-emails).
 - If a thumbs-down email arrived, read [Feedback emails](#feedback-emails).
+- If the Backstage backend log shows "rag upstream call failed", read [The Backstage backend cannot get an answer from the API](#the-backstage-backend-cannot-get-an-answer-from-the-api).
 - If a user reports an error title or status, find it in the [error overview](system/failure-modes.md#error-overview), then read the audit record as [Diagnose a user report](operations.md#diagnose-a-user-report) describes.
 
 ## Answering alarms
@@ -169,6 +170,23 @@ The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of 
 2. Open an X-Ray trace of a slow request to see which call was slow.
 
 Confirm recovery by checking that query Lambda `p95` duration drops below 20,000 ms for a 5-minute period and the alarm returns to `OK` (live incident recovery is unverified).
+
+### The Backstage backend cannot get an answer from the API
+
+No alarm covers this failure. The Backstage backend writes the warning "rag upstream call failed" to its own log, not to CloudWatch, when a call to the API ends without a JSON response. The user sees "Backstage could not reach HIBA" (502) or "HIBA did not answer in time" (504).
+
+1. Read `failure` in the log line and follow its row below. `route` says whether a question (`/query`) or a feedback report (`/feedback`) failed.
+2. Look in `/rag/audit-retrieval` for a record of the question at the same time ([Audit record queries](operations.md#audit-record-queries)). If there is one, the question reached the query Lambda, and only the response was lost.
+
+| `failure` | Meaning | What to check |
+|---|---|---|
+| `unreachable` | The call failed before the full response arrived. | `code`, when the line has one, names the network error: `ENOTFOUND` means that the host name does not resolve, and `ECONNREFUSED` means that the host refused the connection. Compare `rag.apiBaseUrl` with the `QueryApiEndpoint` output, then check the network path from the Backstage backend. |
+| `timeout` | The API did not answer within `rag.timeoutMs` (default 35 seconds). | The chat itself stops waiting after 35 seconds, so this value normally appears only when `rag.timeoutMs` is set lower. Check that setting, then follow [Answers are slow](#answers-are-slow). |
+| `invalid-body` | Something answered, but the body is not JSON, for example an HTML page from a proxy. | Check that `rag.apiBaseUrl` is the API address, and whether a proxy answers in its place. |
+
+The line holds a hash of the user and never the question or the shared secret. When the API itself returns an error as JSON, the backend does not write this line: it writes "rag request forwarded" with the `status`. A user who closes the chat or stops a question does not cause this line either.
+
+After the fix, a question asked in Backstage gets an answer, and the log shows "rag request forwarded" with `status` 200 and no new "rag upstream call failed" lines.
 
 ## Cost alarms
 
