@@ -57,6 +57,7 @@ Rules: see the root AGENTS.md.
   Which pages a change touches: `../docs/when-you-change-something.md`.
 - Repo hygiene: `no-python-ingestion`, `no-committed-credentials`,
   `one-home-constants`, `lambda-handler-targets`, `toolchain-pnpm`, `toolchain-version`, `toolchain-check-script`.
+- Legacy naming: Owner and Deployer were merged into one **Owner** role (`../GLOSSARY.md`). Keep `DEPLOYER.md`, `docs/deployer-guide.md`, and the `DEPLOYER-FILL` marker (pinned by tests and scripts); clean up remaining `deployer` comments in `tests/` and `infra/` when touching those files.
 
 ## Gotchas
 - A new architecture rule goes in `architecture/` and its first line names the rule, ADR or D-entry it pins.

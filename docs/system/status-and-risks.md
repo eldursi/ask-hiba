@@ -94,6 +94,7 @@ The Owner decides who receives alerts and who acts on them.
 | 5.5 | Review the Non-answer check 1 month after go-live | The Owner counts its calls and refusals before the 30-day audit log expires and decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
 | 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Verify and go live](../deploy/hand-over.md) note | | |
 | 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | | |
+| 5.8 | Before the next dev deploy, check whether `SyncNoRedrive` is attached to any dev IAM role and detach it first if so | Its managed policy description changed when Owner and Deployer were unified into one Owner role, so CloudFormation replaces `SyncNoRedrive` on the next dev deploy (`aws iam list-policies --scope Local --query "Policies[?contains(PolicyName,'SyncNoRedrive')].[PolicyName,Arn,AttachmentCount]"`) | | |
 
 | What | Exact name |
 |---|---|
