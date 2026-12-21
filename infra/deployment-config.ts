@@ -8,8 +8,7 @@ import { parseRefusalAlarmSetting } from './constructs/observability-construct.j
 import { SYNC_SOURCES, type SyncSource } from '../contracts/runtime-constants.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { ACCOUNT_ID, ENV, assertEuModelArn, parseEmbeddingModelArn, parseOptionalPositiveInteger } from './config.js';
-import { RERANK_REGION } from '../contracts/runtime-constants.js';
+import { ACCOUNT_ID, ENV, assertEuModelArn, parseEmbeddingModelArn, parseOptionalPositiveInteger, parseRerankerModelArn } from './config.js';
 import { parseQuerySetting, type ApiProtectionMode, type GuardrailTier, type QuerySettingKey } from '../contracts/query-settings.js';
 
 export const PRODUCTION_STACKS = ['RagIngestionStack', 'RagRetrievalStack'] as const;
@@ -17,7 +16,6 @@ const PLACEHOLDER_ACCOUNT_ID = '000000000000';
 // A system-defined (`eu.`) profile or a tagged application inference profile. Destination regions
 // are not visible in either ARN; the deploy-time model Region check resolves them.
 const MODEL_PROFILE_ARN = new RegExp(`^arn:aws:bedrock:${ENV.region}:\\d{12}:(application-)?inference-profile/.+`);
-const RERANKER_MODEL_ARN = /^arn:aws:bedrock:([a-z0-9-]+)::foundation-model\/.+$/;
 const ANOMALY_MONITOR_ARN = /^arn:aws:ce::\d{12}:anomalymonitor\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface DeploymentConfig {
@@ -176,18 +174,7 @@ const CONTEXT_KEYS: readonly ContextKey[] = [
       return arn;
     },
   },
-  {
-    key: 'rerankerModelArn',
-    parse: (value, name) => {
-      const arn = string(value, name);
-      // The Rerank client is pinned to eu-central-1, the only EU Region with Rerank, so a reranker
-      // ARN anywhere else would pass review and then fail every reranked request.
-      if (RERANKER_MODEL_ARN.exec(arn)?.[1] !== RERANK_REGION) {
-        throw new Error(`${name} must be a Bedrock foundation-model ARN in ${RERANK_REGION}, the only EU Region with Rerank`);
-      }
-      return arn;
-    },
-  },
+  { key: 'rerankerModelArn', parse: (value, name) => parseRerankerModelArn(string(value, name), name) },
   { key: 'guardrailTier', parse: setting('guardrailTier', string) },
   { key: 'embeddingModelArn', required: true, parse: (value, name) => parseEmbeddingModelArn(string(value, name), name) },
   {

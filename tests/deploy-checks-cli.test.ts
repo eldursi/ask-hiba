@@ -27,9 +27,14 @@ case "$1 $2" in
   "sts get-caller-identity") echo "{\\"Account\\":\\"\${FAKE_ACCOUNT:-${ACCOUNT}}\\"}" ;;
   "cloudformation describe-stacks")
     case "$*" in
-      *RagRetrievalStack*)
-        [ "\${FAKE_OUR_STACKS:-no}" = yes ] && echo '{"Stacks":[]}' || { echo "does not exist" >&2; exit 254; } ;;
-      *RagIngestionStack*) [ "\${FAKE_OUR_STACKS:-no}" = yes ] && echo '{"Stacks":[]}' || { echo "does not exist" >&2; exit 254; } ;;
+      *RagRetrievalStack*|*RagIngestionStack*)
+        # FAKE_OUR_STACKS: no (none), yes (deployed), rollback (a first create that rolled back, ROLLBACK_COMPLETE).
+        case "\${FAKE_OUR_STACKS:-no}" in
+          no) echo "does not exist" >&2; exit 254 ;;
+          rollback) status=ROLLBACK_COMPLETE ;;
+          *) status=CREATE_COMPLETE ;;
+        esac
+        case "$*" in *StackStatus*) echo "$status" ;; *) echo '{"Stacks":[]}' ;; esac ;;
       *) [ "\${FAKE_BOOTSTRAP:-yes}" = yes ] && echo '{"Stacks":[]}' || { echo "does not exist" >&2; exit 254; } ;;
     esac ;;
   "cloudformation describe-stack-resources")
@@ -39,6 +44,7 @@ case "$1 $2" in
       *) echo "An error occurred (ValidationError) when calling the DescribeStackResources operation: Stack with id RagRetrievalStack does not exist" >&2; exit 254 ;;
     esac ;;
   "bedrock get-inference-profile")
+    if [ "\${FAKE_PROFILE:-ok}" = missing ]; then echo "ResourceNotFoundException" >&2; exit 254; fi
     echo '{"inferenceProfileArn":"${PROFILE_ARN}","type":"SYSTEM_DEFINED","models":[{"modelArn":"arn:aws:bedrock:eu-west-1::foundation-model/anthropic.fake-v1:0"},{"modelArn":"arn:aws:bedrock:eu-central-1::foundation-model/anthropic.fake-v1:0"}]}' ;;
   "bedrock get-foundation-model-availability")
     echo "{\\"modelId\\":\\"anthropic.fake-v1:0\\",\\"authorizationStatus\\":\\"AUTHORIZED\\",\\"entitlementAvailability\\":\\"AVAILABLE\\",\\"regionAvailability\\":\\"\${FAKE_REGION_AVAIL:-NOT_AVAILABLE}\\",\\"agreementAvailability\\":{\\"status\\":\\"\${FAKE_AGREEMENT:-AVAILABLE}\\"}}" ;;
@@ -187,6 +193,15 @@ describe('deploy-dev.sh --checks', () => {
     expect(fixLines(stdout).join('\n')).toContain('Billing');
   });
 
+  // A first create that rolled back (ROLLBACK_COMPLETE) holds no tagged resources, so AWS cannot list the tag.
+  // Counting that stack as deployed made the tag check fail with no way to pass it; the production review already skips it.
+  it('treats a ROLLBACK_COMPLETE stack as a first deploy: an inactive cost tag only warns', async () => {
+    const { code, stdout } = await runChecks(GOOD, { FAKE_COST_TAG: 'Inactive', FAKE_OUR_STACKS: 'rollback' });
+    expect(code).toBe(0);
+    expect(stdout).toContain('WARN cost-allocation tag project is not Active (first deploy');
+    expect(stdout).not.toContain('FAIL');
+  });
+
   // A member account of an Organization may not read the tag status. An
   // unreadable status is not proof that the tag is inactive, so it warns instead of failing.
   it('warns, not fails, when the cost tag status cannot be read, even once our stacks exist', async () => {
@@ -252,6 +267,21 @@ describe('deploy-dev.sh --checks', () => {
     const { code, calls } = await runChecks(GOOD, { NON_ANSWER_CHECK_MODEL_ARN: PROFILE_ARN });
     expect(code).toBe(0);
     expect(calls.match(/bedrock get-inference-profile/g)).toHaveLength(4); // 2 per model: profile lookup + model Region check lookup
+  });
+
+  // The optional reranker (context rerankerModelArn) goes through the same model Region check, which refuses
+  // any Region except eu-central-1, where the Rerank client calls.
+  it('checks rerankerModelArn: eu-central-1 passes, a non-EU or other EU Region fails with a fix', async () => {
+    const reranker = (region: string) => ['--context', `rerankerModelArn=arn:aws:bedrock:${region}::foundation-model/amazon.rerank-v1:0`];
+    const good = await runChecks([...GOOD, ...reranker('eu-central-1')]);
+    expect(good.code).toBe(0);
+    expect(good.stdout).toContain('PASS model Region check: every destination region is allowed');
+    for (const region of ['us-west-2', 'eu-west-1']) {
+      const bad = await runChecks([...GOOD, ...reranker(region)]);
+      expect(bad.code, region).toBe(1);
+      expect(bad.stdout, region).toContain('FAIL model Region check: ');
+      expect(bad.stdout, region).toContain('rerankerModelArn');
+    }
   });
 
   // CDK creates the tagged application inference profile. After a deploy, the pre-deploy checks
@@ -373,6 +403,61 @@ exec "${REAL_PNPM}" "$@"
       expect(stdout + stderr).not.toContain(FLAG_EMAIL);
       expect(cdk).toBe('');
     }
+  });
+
+  // The generation profile is read with get-inference-profile by id: no JMESPath filter built from the id, and
+  // no page of list-inference-profiles to miss it on.
+  it('looks up the model profile with get-inference-profile, not a list query', async () => {
+    const { code, cdk, calls } = await diff([], { MODEL_ARN: '' });
+    expect(code).toBe(0);
+    expect(calls).toContain('bedrock get-inference-profile --inference-profile-identifier eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(calls).not.toContain('list-inference-profiles');
+    expect(cdk).toContain(`modelArn=${PROFILE_ARN}`);
+  });
+
+  it('stops with the fix when the profile cannot be read', async () => {
+    const { code, stderr } = await diff([], { MODEL_ARN: '', MODEL_PROFILE_ID: 'eu.not-a-profile', FAKE_PROFILE: 'missing' });
+    expect(code).toBe(1);
+    expect(stderr).toContain('could not read the eu.not-a-profile inference-profile ARN');
+  });
+
+  // DEPLOY_STACKS is split into an array once; a glob character in it is a stack name, not a pattern.
+  it('passes each stack name to CDK as one word, without expanding it as a glob', async () => {
+    const { code, cdk } = await diff([], { DEPLOY_STACKS: '*' });
+    expect(code).toBe(0);
+    expect(cdk).toMatch(/^diff \* --context env=dev /);
+  });
+
+  it('checks a reranker context before the diff, and refuses a non-EU one', async () => {
+    const reranker = 'rerankerModelArn=arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0';
+    const { code, stderr, cdk } = await diff(['--context', reranker]);
+    expect(code).not.toBe(0);
+    expect(stderr).toContain('rerankerModelArn');
+    expect(cdk).toBe('');
+  });
+
+  // CloudFormation cannot see the grounding guardrail tier, so after the CDK deploy the script reads the published version
+  // back, as the production deploy does. The fake `aws` cannot answer that read, so the read-back fails: exit 1 after CDK.
+  it('reads the grounding guardrail back after a deploy and fails when it cannot be verified', async () => {
+    const { code, stdout, stderr, cdk, calls } = await diff(['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com']);
+    expect(cdk).toMatch(/^deploy RagIngestionStack RagRetrievalStack /);
+    expect(calls).toContain('cloudformation list-stack-resources --stack-name RagRetrievalStack');
+    expect(code).toBe(1);
+    expect(stdout + stderr).toContain('grounding guardrail read-back failed');
+    expect(stdout).not.toContain('Quick check the deployed endpoint');
+  });
+
+  it('skips the guardrail read-back when the deploy does not include RagRetrievalStack', async () => {
+    const { code, calls, cdk } = await diff(['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'], { DEPLOY_STACKS: 'RagIngestionStack' });
+    expect(cdk).toMatch(/^deploy RagIngestionStack --require-approval never /);
+    expect(code).toBe(0);
+    expect(calls).not.toContain('list-stack-resources');
+  });
+
+  it('does not read the guardrail back on a preview', async () => {
+    const { code, calls } = await diff([]);
+    expect(code).toBe(0);
+    expect(calls).not.toContain('list-stack-resources');
   });
 
   it('also fails on a difference in --checks mode, before any AWS call', async () => {

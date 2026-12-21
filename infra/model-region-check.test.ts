@@ -77,6 +77,11 @@ describe('model Region check at deploy', () => {
     expect(() => checkModelRegion([{ name: 'rerankerModelArn', arn: fm('us-west-2', 'cohere.rerank-v3-5:0'), reranker: true }], none)).toThrow(/us-west-2/);
   });
 
+  it('refuses a reranker outside eu-central-1: the Rerank client calls only that Region', () => {
+    const none = fakeResolver({});
+    expect(() => checkModelRegion([{ name: 'rerankerModelArn', arn: fm('eu-west-1', 'cohere.rerank-v3-5:0'), reranker: true }], none)).toThrow(/eu-central-1/);
+  });
+
   it('checks the eu. guardrail profile against its documented destinations without resolving it', () => {
     const neverCalled: InferenceProfileResolver = () => { throw new Error('GetInferenceProfile cannot resolve a guardrail profile'); };
     const guardrail = `arn:aws:bedrock:eu-west-1:${ACCOUNT}:guardrail-profile/eu.guardrail.v1:0`;

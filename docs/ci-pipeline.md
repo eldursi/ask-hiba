@@ -10,11 +10,11 @@ The pipeline runs 3 stages in order: `validate` (checks code with no AWS credent
 
 | Job | Stage | Image | Runs | When |
 |-----|-------|-------|------|------|
-| `backend` | validate | `node:24` | `pnpm install --frozen-lockfile`, then `pnpm run check` (typecheck, lint, mermaid lint, vitest, `cdk synth`) | every push to a branch |
-| `eval-gate` | validate | `node:24` | `pnpm run eval:score` must exit 1 on the below-pass-mark fixture (a stored test input); if `EVAL_OBSERVATIONS` is set, it scores that file and reports the result; the score blocks nothing | every push to a branch |
+| `backend` | validate | `node:24-bookworm` | `pnpm install --frozen-lockfile`, then `pnpm run check` (typecheck, lint, mermaid lint, vitest, `cdk synth`) | every push to a branch |
+| `eval-gate` | validate | `node:24-bookworm` | `pnpm run eval:score` must exit 1 on the below-pass-mark fixture (a stored test input); if `EVAL_OBSERVATIONS` is set, it scores that file and reports the result; the score blocks nothing | every push to a branch |
 | `documentation` | validate | `python:3.14` | `python -m pip install -r requirements-docs.txt`, then `zensical build --clean --strict` | every push to a branch |
-| `frontend` | validate | `node:24` | in `frontend/`: install, `lint`, `typecheck`, `test`, `pack:check` (packs both Backstage plugin tarballs and fails if one imports something it does not declare or ship) | every push to a branch |
-| `dependency-audit` | validate | `node:24` | `pnpm audit --prod --audit-level=high` in the repository root, then the same in `frontend/`; fails on any high or critical advisory in production dependencies | every push to a branch |
+| `frontend` | validate | `node:24-bookworm` | in `frontend/`: install, `lint`, `typecheck`, `test`, `pack:check` (packs both Backstage plugin tarballs and fails if one imports something it does not declare or ship) | every push to a branch |
+| `dependency-audit` | validate | `node:24-bookworm` | `pnpm audit --prod --audit-level=high` in the repository root, then the same in `frontend/`; fails on any high or critical advisory in production dependencies | every push to a branch |
 | `deployment:review` | review | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:review`; writes `deployment-review.json`, the review artifact, a file that the deploy job reads | manual, with the production rules (below) |
 | `deployment:production` | deploy | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:production` with the review artifact | manual, with the production rules (below), needs `deployment:review` |
 
@@ -25,26 +25,26 @@ The `eval-gate` job runs `pnpm run eval:score` against `eval/fixtures/evaluation
     Two `!reference` blocks install tools safely:
 
     - `.pnpm-setup` activates the pinned pnpm version via Corepack using the exact version and sha512 hash in `package.json` (`packageManager`), with no shell-piped installer.
-    - `.awscli-v2-setup` installs AWS CLI v2 from the official zip and checks offline that `bedrock` and `s3vectors` exist.
+    - `.awscli-v2-setup` downloads the official AWS CLI v2 zip of the version `AWSCLI_VERSION` (a versioned URL), refuses it unless its SHA-256 equals the pinned value for the runner architecture (`AWSCLI_SHA256_X86_64` or `AWSCLI_SHA256_AARCH64`), and only then unzips and installs it. It then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256`, and edit the 3 variables together. The hashes come from a download of the official URL, not from a published checksum: AWS publishes a PGP signature for each zip, and the repository does not check it.
 
-    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Three tests keep the pins and this page in sync with `.gitlab-ci.yml`:
+    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Every Node job uses the same image, `node:24-bookworm`, so the Debian release does not change between jobs. Three tests keep the pins and this page in sync with `.gitlab-ci.yml`:
 
     | Test | What it pins |
     |---|---|
     | `tests/toolchain-pnpm.test.ts`, `tests/toolchain-version.test.ts` | The version pins |
     | `tests/doc-drift.test.ts` | That this page names every `validate` job |
-    | `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job |
+    | `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job, the production job rules, one image tag for the Node jobs, and the pinned and verified AWS CLI |
 
 ## Rules for the production jobs
 
 Before a production job can run, each of these rules must pass.
 
 1. Both jobs exist only when the CI/CD variable `DEPLOYMENT_ENABLED` is "true" (`$DEPLOYMENT_ENABLED == "true"`); otherwise GitLab sets `when: never`.
-2. Neither job runs in a merge request pipeline (a merge request is a proposed change that waits for review), because the rules of both jobs require `$CI_PIPELINE_SOURCE != "merge_request_event"`.
+2. Both jobs run only on the default branch, because the rules of both jobs require `$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH`. A merge request pipeline (a merge request is a proposed change that waits for review) sets no `CI_COMMIT_BRANCH`, so neither job runs there. Both jobs also have `resource_group: production`, so GitLab runs 1 of them at a time.
 3. Each job is `when: manual` with `allow_failure: false`, so GitLab waits until a person starts the job by hand, and the pipeline stays blocked until then.
 4. `DEPLOYMENT_ENABLED` must be a protected CI/CD variable, which the Owner sets in the company GitLab project, so only protected branches see it. The YAML cannot enforce this GitLab setting. `deploy-production.ts`, the script that `pnpm run deploy:production` runs, does not read `CI_COMMIT_REF_PROTECTED`, so this variable setting is what keeps the deploy jobs off unprotected branches.
 5. `deployment:production` uses `environment: production`, and the Owner protects that environment in the company GitLab project.
-6. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. When the deploy job runs, it synthesises the templates again and compares the hash. If the hash differs, the job stops with "the synthesized templates differ from the reviewed templates". Then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded. It also refuses to run outside GitLab CI.
+6. The review job records the revision, the configuration hash, the account, the stacks and the SHA-256 hash of the synthesised CloudFormation templates (the `*.template.json` files that `cdk synth` writes) in the review artifact. Each job synthesises once, and the CDK commands read that folder through `--app cdk.out`: the review job runs `cdk diff` on the folder it hashed, and the deploy job runs `cdk deploy` on the folder it hashed. When the deploy job runs, it compares the hash of its own synthesis with the recorded hash. If the hash differs, the job stops with "the synthesized templates differ from the reviewed templates". Then run the review job again. `deploy-production.ts` accepts only the revision, configuration hash, account and stacks that `deployment:review` recorded. It also refuses to run outside GitLab CI.
 
 ## The project and its variables
 
@@ -77,7 +77,7 @@ Do not run the production command locally, and do not set `GITLAB_CI` yourself. 
 
 In order to confirm the production path, which no laptop can run, we make these checks in a real pipeline run in the company project. No local check covers these points. A real run must show that:
 
-- `corepack enable` works on `node:24` and `node:24-bookworm`, and Corepack downloads the pinned pnpm and accepts its hash.
+- `corepack enable` works on `node:24-bookworm`, and Corepack downloads the pinned pnpm and accepts its hash.
 - AWS CLI v2 installs on `node:24-bookworm` and the offline command check passes.
 - `pnpm run check` and `cdk synth` pass on a clean runner, and the `frontend` job passes its install, lint, typecheck, test and `pack:check` steps in that order.
 - The protected variable, protected environment and manual approval behave as described.

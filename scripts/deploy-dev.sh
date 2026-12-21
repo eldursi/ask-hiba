@@ -22,6 +22,10 @@
 # --checks runs read-only account checks (identity, region, bootstrap, models, alert email and its
 # confirmed subscription) and
 # prints a fix per failure; --deploy runs the same checks first and stops on a failure.
+# --context rerankerModelArn=<arn> (a foundation model in eu-central-1) goes through the model Region check
+# in --checks, --deploy and the preview, and then on to CDK; any other Region stops the script.
+# After a --deploy that includes RagRetrievalStack, the script reads the grounding guardrail back
+# (Standard tier, READY version) and exits 1 when it cannot confirm it.
 # Override auto-detection with env vars if you need to:
 #   MODEL_ARN=<arn>         skip the live Bedrock lookup: the eu. system profile ARN. An application
 #                           inference profile ARN also works; the stack then uses it as it is and
@@ -36,7 +40,8 @@ set -euo pipefail
 REGION="${REGION:-eu-west-1}"
 # DEPLOY_STACKS picks the stacks to deploy, for example 1 stack only:
 # DEPLOY_STACKS=RagRetrievalStack ... --exclusively.
-STACKS="${DEPLOY_STACKS:-RagIngestionStack RagRetrievalStack}"
+# Split once into an array, so no later use expands a name as a glob.
+read -r -a STACKS <<<"${DEPLOY_STACKS:-RagIngestionStack RagRetrievalStack}"
 # The dev default generation profile: the 1 typed model id, an accepted exception to rule 2.
 DEFAULT_MODEL_PROFILE_ID="eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 cd "$(dirname "$0")/.."
@@ -73,6 +78,15 @@ pf_context() {
     shift
   done
   printf '%s' "$fallback"
+}
+
+# True when the stack exists and holds deployed resources. A first create that rolled back is
+# ROLLBACK_COMPLETE: it holds none, and AWS lists no cost-allocation tag for it, so it counts as a
+# first deploy, as in scripts/deploy-production.ts (isDeployedStatus). Every other status counts as deployed.
+stack_deployed() {
+  local status
+  status="$(aws cloudformation describe-stacks --stack-name "$1" --region "$REGION" --query 'Stacks[0].StackStatus' --output text 2>/dev/null)" || return 1
+  [[ "$status" != "ROLLBACK_COMPLETE" ]]
 }
 
 # Read one dotted path from JSON on stdin; prints nothing when it is absent.
@@ -165,6 +179,12 @@ pre_deploy_checks() {
     fi
   done
 
+  # 4b) The optional reranker (context rerankerModelArn): a foundation model, so it has no profile to
+  #     resolve; the model Region check below refuses any Region except eu-central-1.
+  local reranker_arn
+  reranker_arn="$(pf_context rerankerModelArn "" "$@")"
+  if [[ -n "$reranker_arn" ]]; then resolved_arns+=("rerankerModelArn=$reranker_arn"); fi
+
   # 4c) The tagged application inference profile. CDK creates it in RagRetrievalStack as a
   #     copy of modelArn, so nobody makes it by hand. After a deploy, the stack must hold it: without
   #     it model spend is untagged and the budget cannot see it. WARN only; the next deploy creates it.
@@ -230,7 +250,7 @@ pre_deploy_checks() {
   #    monthly stop cannot fire. In an Organization only the management account can activate it.
   local stacks_exist=0 stack_name
   for stack_name in RagIngestionStack RagRetrievalStack; do
-    if aws cloudformation describe-stacks --stack-name "$stack_name" --region "$REGION" >/dev/null 2>&1; then stacks_exist=1; fi
+    if stack_deployed "$stack_name"; then stacks_exist=1; fi
   done
   # A failed read (for example a member account that may not read Billing data) proves nothing: WARN.
   local tag_status
@@ -267,6 +287,7 @@ pre_deploy_checks() {
 # The Owner email must reach CDK as --context opsAlertEmail (CDK ignores the variable). Fail on a
 # conflict before any AWS call. The message names the settings, never the values.
 ctx_email="$(pf_context opsAlertEmail "" "$@")"
+ctx_reranker="$(pf_context rerankerModelArn "" "$@")"
 if [[ -n "${OPS_ALERT_EMAIL:-}" && -n "$ctx_email" && "$ctx_email" != "$OPS_ALERT_EMAIL" ]]; then
   echo "ERROR: OPS_ALERT_EMAIL and --context opsAlertEmail differ. Set one of them, or make them equal." >&2
   exit 1
@@ -301,11 +322,10 @@ fi
 #    (global./us./...) profiles.
 MODEL_PROFILE_ID="${MODEL_PROFILE_ID:-$DEFAULT_MODEL_PROFILE_ID}"
 if [[ -z "${MODEL_ARN:-}" ]]; then
-  MODEL_ARN="$(aws bedrock list-inference-profiles --region "$REGION" \
-    --query "inferenceProfileSummaries[?inferenceProfileId=='$MODEL_PROFILE_ID'].inferenceProfileArn | [0]" \
-    --output text 2>/dev/null || true)"
+  profile_json="$(aws bedrock get-inference-profile --inference-profile-identifier "$MODEL_PROFILE_ID" --region "$REGION" --output json 2>/dev/null || true)"
+  MODEL_ARN="$(pf_json inferenceProfileArn <<<"$profile_json")"
 fi
-if [[ -z "$MODEL_ARN" || "$MODEL_ARN" == "None" ]]; then
+if [[ -z "$MODEL_ARN" ]]; then
   echo "ERROR: could not read the $MODEL_PROFILE_ID inference-profile ARN from Bedrock in $REGION." >&2
   echo "       Enable Bedrock model access, or pass MODEL_ARN=<arn> explicitly." >&2
   exit 1
@@ -313,11 +333,11 @@ fi
 
 echo "Region:       $REGION"
 echo "Model ARN:    $MODEL_ARN"
-echo "Stacks:       $STACKS"
+echo "Stacks:       ${STACKS[*]}"
 echo
 
 echo ">> Model Region check"
-check_model_region "modelArn=$MODEL_ARN" ${NON_ANSWER_CHECK_MODEL_ARN:+"nonAnswerCheckModelArn=$NON_ANSWER_CHECK_MODEL_ARN"}
+check_model_region "modelArn=$MODEL_ARN" ${NON_ANSWER_CHECK_MODEL_ARN:+"nonAnswerCheckModelArn=$NON_ANSWER_CHECK_MODEL_ARN"} ${ctx_reranker:+"rerankerModelArn=$ctx_reranker"}
 echo
 
 CTX=(--context env=dev --context "modelArn=$MODEL_ARN")
@@ -340,9 +360,17 @@ for arg in "$@"; do
 done
 
 if [[ "$MODE" == "deploy" ]]; then
-  echo ">> cdk deploy $STACKS (with the required context)"
-  pnpm exec cdk deploy $STACKS --require-approval "$APPROVAL" "${CTX[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
+  echo ">> cdk deploy ${STACKS[*]} (with the required context)"
+  pnpm exec cdk deploy "${STACKS[@]}" --require-approval "$APPROVAL" "${CTX[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
   echo
+  # CloudFormation cannot see the grounding guardrail tier: read the published version back, as the production
+  # step does (scripts/grounding-guardrail-check.ts). The threshold is context groundingThreshold, else the default.
+  # Only a run that deploys RagRetrievalStack has a guardrail to read.
+  if [[ " ${STACKS[*]} " == *" RagRetrievalStack "* ]]; then
+    echo ">> Grounding guardrail read-back"
+    pnpm exec tsx -e 'import { assertGroundingGuardrail } from "./scripts/grounding-guardrail-check.ts"; import { QUERY_SETTINGS, parseQuerySetting } from "./contracts/query-settings.ts"; const raw = process.argv[2]; const threshold = raw ? parseQuerySetting("groundingThreshold", raw, "groundingThreshold") : QUERY_SETTINGS.groundingThreshold.default; assertGroundingGuardrail(process.argv[1], threshold).catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exitCode = 1; });' "$REGION" "$(pf_context groundingThreshold "" "$@")"
+    echo
+  fi
   echo ">> Quick check the deployed endpoint:"
   # Match the output by prefix, not the full generated key: CDK appends a path-derived hash
   # (QueryApiEndpoint0403CC38) that changes if the construct is renamed or moved.
@@ -350,6 +378,6 @@ if [[ "$MODE" == "deploy" ]]; then
   echo '     --stack-name RagRetrievalStack \'
   echo '     --query "Stacks[0].Outputs[?starts_with(OutputKey,'"'"'QueryApiEndpoint'"'"')].OutputValue | [0]" --output text)" pnpm run quick-check'
 else
-  echo ">> cdk diff $STACKS (pass --deploy to actually deploy)"
-  pnpm exec cdk diff $STACKS "${CTX[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
+  echo ">> cdk diff ${STACKS[*]} (pass --deploy to actually deploy)"
+  pnpm exec cdk diff "${STACKS[@]}" "${CTX[@]}" ${EXTRA[@]+"${EXTRA[@]}"}
 fi

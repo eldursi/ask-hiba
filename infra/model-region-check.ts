@@ -5,7 +5,7 @@
 // outside EU_INFERENCE_REGIONS (infra/config.ts). CDK synth never calls this: it stays AWS-free.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { ENV, EU_INFERENCE_REGIONS } from './config.js';
+import { ENV, EU_INFERENCE_REGIONS, parseRerankerModelArn } from './config.js';
 
 // The EU cross-Region guardrail profile. The Standard tier needs one. The guardrail
 // construct and the deploy check both build its ARN from this constant, so they cannot drift.
@@ -38,8 +38,8 @@ export type InferenceProfileResolver = (arn: string) => ResolvedInferenceProfile
 export interface ModelUnderCheck {
   readonly name: string;
   readonly arn: string;
-  // Bedrock Rerank exists in the EU only in eu-central-1, so a reranker foundation model may sit in
-  // any allowed region: https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html
+  // Bedrock Rerank exists in the EU only in eu-central-1, so a reranker foundation model sits there, not in
+  // the stack Region: https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-supported.html
   readonly reranker?: boolean;
 }
 
@@ -60,7 +60,8 @@ function destinationsOf(model: ModelUnderCheck, resolve: InferenceProfileResolve
   let destinations: string[];
   if (kind === 'foundation-model') {
     destinations = [region];
-    if (!model.reranker && region !== ENV.region) {
+    if (model.reranker) parseRerankerModelArn(model.arn, model.name);
+    else if (region !== ENV.region) {
       throw new Error(`a foundation-model ARN must be in ${ENV.region}, in-region with the data (got ${region})`);
     }
   } else if (kind === 'guardrail-profile') {

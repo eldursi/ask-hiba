@@ -83,10 +83,14 @@ Rules: see the root AGENTS.md.
 - A changed construct ID on a stateful resource changes its logical ID; CloudFormation then replaces the resource.
 - KB chunking, index dimension, metric and non-filterable keys cannot change in place (root `AGENTS.md`). Nor can context
   `embeddingModelArn` (required, no code default; dev reads it from `cdk.json`): a new embedding model replaces the KB and needs a full re-ingest.
-- The reranker (context `rerankerModelArn`) lives in eu-central-1;
-  `model-region-check.ts` allows it there. `bedrock:Rerank` has no resource type, so it is granted on `*`, and only when
+- The reranker (context `rerankerModelArn`) lives in eu-central-1, and `parseRerankerModelArn` (`config.ts`) accepts only a
+  foundation-model ARN there. Synth (`retrieval-stack.ts`), `deployment-config.ts` and `model-region-check.ts` (which `deploy-dev.sh` and
+  `deploy:review` run) all call it, so a reranker in another Region, the other EU Regions included, fails each of them. `bedrock:Rerank` has no resource type, so it is granted on `*`, and only when
   `rerankerModelArn` is set.
 - There is 1 answer path, Converse, with hybrid retrieval (D-235). The query role holds no `bedrock:Retrieve`.
+- `scripts/deploy-production.ts` synthesizes once per run into `cdk.out`, hashes it, and runs the CDK diff and the CDK deploy on
+  that folder with `--app cdk.out`, so CDK acts on the hashed templates. `deploy-dev.sh` follows `deploy-production.ts` for a rolled-back
+  first create (ROLLBACK_COMPLETE counts as no stack) and reads the grounding guardrail back after a deploy.
 - `scripts/deploy-production.ts` review refuses a production vector index that is not `ENHANCED` (`indexModeVerdict`);
   a first deploy only warns, because a new vector bucket defaults to `ENHANCED`.
 - Ownership expiry is fixed, never renewed: `IMPORT_LOCK` and `INDEX_LOCK` in `constructs/sync-timing.ts` hold the values (ADR-0022, D-265).

@@ -1,6 +1,6 @@
 // Shared context parsers and constants, so both stacks and the production config validate a value
 // the same way. Must not import aws-cdk-lib: the Budget watcher Lambda bundles this file.
-import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
+import { CONFLUENCE_PREFIX, GITLAB_PREFIX, RERANK_REGION } from '../contracts/runtime-constants.js';
 import unitPricesFile from '../deployment/unit-prices.json' with { type: 'json' };
 
 export const ENV = { region: 'eu-west-1' } as const; // AGENTS.md rule 1: eu-west-1 only
@@ -98,6 +98,16 @@ export function parseEmbeddingModelArn(value: unknown, name = 'embeddingModelArn
     throw new Error(`${name} must be a Bedrock foundation-model ARN in ${ENV.region} (got ${JSON.stringify(value ?? '')})`);
   }
   return arn;
+}
+
+// The optional reranker (context `rerankerModelArn`): a Bedrock foundation model in RERANK_REGION. The Rerank
+// client calls only that Region, the only EU Region with Rerank, so an ARN in another Region (the EU ones
+// included) would pass review and then fail every reranked request. The synth, the production config and the
+// deploy-time model Region check (infra/model-region-check.ts) all refuse it.
+export function parseRerankerModelArn(value: unknown, name = 'rerankerModelArn'): string {
+  const arn = String(value ?? '').trim();
+  if (new RegExp(`^arn:aws:bedrock:${RERANK_REGION}::foundation-model/.+$`).test(arn)) return arn;
+  throw new Error(`${name} must be a Bedrock foundation-model ARN in ${RERANK_REGION}, the only EU Region with Rerank (got ${JSON.stringify(value ?? '')})`);
 }
 
 // A positive integer or unset (undefined), for knobs that fall back to a default elsewhere

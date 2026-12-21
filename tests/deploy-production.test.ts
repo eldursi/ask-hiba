@@ -1,6 +1,6 @@
 // The production deploy gate (scripts/deploy-production.ts): its refusals, and one review of a valid config
 // that runs up to CDK against stub `aws` and `pnpm` programs. The deploy branch's call order is pinned by reading the script source.
-import { afterEach, describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -188,6 +188,13 @@ describe('deploy gate: review refuses a CLASSIC vector index', () => {
     expect(verdict.message).toMatch(/first deploy/);
   });
 
+  // A failed GetIndex call says nothing about the mode, so the verdict gives the error and does not blame the mode.
+  it('names the GetIndex error when the read fails, and does not claim the mode is wrong', () => {
+    const verdict = indexModeVerdict(undefined, true, 'AccessDeniedException: not authorized to perform s3vectors:GetIndex');
+    expect(verdict.level).toBe('fail');
+    expect(verdict.message).toContain('AccessDeniedException: not authorized to perform s3vectors:GetIndex');
+    expect(verdict.message).not.toMatch(/not ENHANCED|UpdateIndexMode/);
+  });
 });
 
 // M8(c): the review artifact binds the synthesized CloudFormation templates, so the deploy job
@@ -255,7 +262,10 @@ describe('deploy gate: the deploy refuses when the templates differ from the rev
 
   it('is wired: review stores the hash, the production step checks it before the CDK call', () => {
     const source = readFileSync('scripts/deploy-production.ts', 'utf8');
-    expect(source).toContain('templatesSha256: synthesizedTemplatesSha256(config)');
+    // Review synthesizes before the diff and stores that hash; the hash and the diff come from one synth.
+    expect(source).toContain('const templates = synthesizedTemplatesSha256(config);');
+    expect(source).toContain('templatesSha256: templates');
+    expect(source.indexOf('const templates = synthesizedTemplatesSha256(config);')).toBeLessThan(source.indexOf("runCdk('diff', config)"));
     const check = source.indexOf('assertTemplatesMatch(review, synthesizedTemplatesSha256');
     expect(check).toBeGreaterThan(-1);
     expect(check).toBeLessThan(source.indexOf("runCdk('deploy', config)"));
@@ -296,7 +306,13 @@ describe('deploy gate: a filled, valid config passes every gate up to CDK', () =
     if (originalCi === undefined) delete process.env.GITLAB_CI; else process.env.GITLAB_CI = originalCi;
   });
 
+  // The script empties and fills `cdk.out` in its working folder: run inside a temporary one, not the repository.
+  const originalCwd = process.cwd();
+  afterEach(() => { process.chdir(originalCwd); delete process.env.GIT_DIR; });
+
   function stubPrograms(): { calls: () => string[] } {
+    process.env.GIT_DIR = join(originalCwd, '.git'); // the revision check still reads this repository
+    process.chdir(mkdtempSync(join(tmpdir(), 'rag-stub-cwd-')));
     const dir = mkdtempSync(join(tmpdir(), 'rag-stub-bin-'));
     const log = join(dir, 'calls.log');
     const program = (name: string, body: string): void => {
@@ -310,7 +326,12 @@ describe('deploy gate: a filled, valid config passes every gate up to CDK', () =
   "bedrock get-inference-profile") echo '{"models":[{"modelArn":"arn:aws:bedrock:eu-west-1::foundation-model/example"},{"modelArn":"arn:aws:bedrock:eu-central-1::foundation-model/example"}]}' ;;
   *) echo "no such resource" >&2; exit 255 ;;
 esac`);
-    program('pnpm', 'exit 1');
+    // `cdk synth` writes 1 template into its --output folder, as the real one does; `cdk diff` and the deploy refuse,
+    // so a run reaches CDK and stops there.
+    program('pnpm', `case "$3" in
+  synth) while [ $# -gt 0 ]; do if [ "$1" = "--output" ]; then mkdir -p "$2"; echo '{"Resources":{}}' > "$2/RagIngestionStack.template.json"; fi; shift; done ;;
+  *) exit 1 ;;
+esac`);
     process.env.PATH = `${dir}:${originalPath}`;
     return { calls: () => (readFileSync(log, 'utf8').trim().split('\n')) };
   }
@@ -328,6 +349,45 @@ esac`);
     expect(first('aws cloudformation list-stack-resources --stack-name RagIngestionStack')).toBeGreaterThan(first('aws ce list-cost-allocation-tags'));
     expect(first('aws bedrock get-inference-profile')).toBeGreaterThan(first('aws cloudformation describe-stacks'));
     expect(calls.at(-1)).toMatch(/^pnpm exec cdk diff RagIngestionStack RagRetrievalStack /);
-    expect(calls.at(-1)).toContain(`modelArn=${config.context.modelArn}`);
+  });
+
+  // A review and a deploy synthesize once and hand that folder to CDK, so the folder CDK acts on is the folder that was hashed.
+  it('review synthesizes once, with the context, and diffs the same folder through --app', async () => {
+    const stubs = stubPrograms();
+    process.env.GITLAB_CI = 'true';
+    const out = join(mkdtempSync(join(tmpdir(), 'deploy-gate-')), 'review.json');
+    await expect(main(['review', '--config', writeConfig(FILLED_CONFIG), '--review-output', out])).rejects.toThrow(/cdk diff/);
+    const cdk = stubs.calls().filter((c) => c.startsWith('pnpm '));
+    expect(cdk.map((c) => c.split(' ')[3])).toEqual(['synth', 'diff']);
+    expect(cdk[0]).toContain(`modelArn=${config.context.modelArn}`);
+    expect(cdk[0]).toMatch(/--output cdk\.out$/);
+    expect(cdk[1]).toMatch(/--app cdk\.out/);
+  });
+
+  it('the production step synthesizes once, checks the hash, then runs CDK on that same folder through --app', async () => {
+    const stubs = stubPrograms();
+    process.env.GITLAB_CI = 'true';
+    const reviewed = templatesSha256(templateDir({ 'RagIngestionStack.template.json': '{"Resources":{}}\n' }));
+    const artifact = tmpFile('review.json', JSON.stringify({ ...validArtifact, templatesSha256: reviewed }));
+    await expect(main(['deploy', '--config', writeConfig(FILLED_CONFIG), '--review-input', artifact])).rejects.toThrow(/Command failed: pnpm exec cdk \w+/);
+    const cdk = stubs.calls().filter((c) => c.startsWith('pnpm '));
+    expect(cdk.map((c) => c.split(' ')[3])).toEqual(['synth', 'deploy']);
+    expect(cdk[1]).toMatch(/--app cdk\.out/);
+    expect(cdk[1]).toContain('--require-approval never');
+  });
+
+  it('review reports the embedding and the reranker model Regions next to the generation models', async () => {
+    stubPrograms();
+    process.env.GITLAB_CI = 'true';
+    const withReranker = structuredClone(FILLED_CONFIG);
+    Object.assign(withReranker.context, { rerankerModelArn: 'arn:aws:bedrock:eu-central-1::foundation-model/amazon.rerank-v1:0' });
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const out = join(mkdtempSync(join(tmpdir(), 'deploy-gate-')), 'review.json');
+    try {
+      await expect(main(['review', '--config', writeConfig(withReranker), '--review-output', out])).rejects.toThrow(/cdk diff/);
+      const printed = log.mock.calls.map((c) => String(c[0])).join('\n');
+      expect(printed).toContain(`embeddingModelArn: ${config.context.embeddingModelArn}`);
+      expect(printed).toMatch(/rerankerModelArn: arn:aws:bedrock:eu-central-1::foundation-model\/amazon\.rerank-v1:0\n  destination regions: eu-central-1/);
+    } finally { log.mockRestore(); }
   });
 });

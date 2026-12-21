@@ -98,8 +98,9 @@ export function assertTemplatesMatch(artifact: ReviewArtifact, actual: string): 
 
 const CDK_OUT = 'cdk.out';
 
-// Synthesizes the target stacks with the deployment context into a fresh folder, then hashes it.
-// A fresh folder keeps a stale template from an earlier run out of the hash.
+// Synthesizes the target stacks with the deployment context into a fresh folder, then hashes it. This is the
+// only synth of a run: the CDK diff and the CDK deploy read this folder through `--app cdk.out` (runCdk), so CDK
+// acts on the templates that were hashed. A fresh folder keeps a stale template from an earlier run out of the hash.
 function synthesizedTemplatesSha256(config: DeploymentConfig): string {
   rmSync(CDK_OUT, { recursive: true, force: true });
   execFileSync('pnpm', ['exec', 'cdk', 'synth', '--quiet', ...config.targetStacks, ...contextArguments(config), '--output', CDK_OUT], { stdio: 'inherit' });
@@ -170,13 +171,16 @@ export async function reportGroundingGuardrail(config: DeploymentConfig): Promis
 // rejected. CloudFormation has no index-mode property and AWS CLI 2.36 hides the field, so the
 // mode is read with the SDK. `mode` is undefined when no index could be read. On a first deploy the
 // stack creates the index in a new vector bucket, which defaults to ENHANCED, so that only warns.
-export function indexModeVerdict(mode: string | undefined, exists: boolean): Verdict {
+export function indexModeVerdict(mode: string | undefined, exists: boolean, readError?: string): Verdict {
   if (mode === 'ENHANCED') return { level: 'pass', message: 'vector index mode is ENHANCED (hybrid search can run)' };
   if (mode === undefined && !exists) {
     return { level: 'warn', message: 'vector index mode: no index yet (first deploy); a new vector bucket defaults to ENHANCED. Run deploy:review again after the deploy' };
   }
-  const shown = mode ?? 'unreadable';
-  return { level: 'fail', message: `vector index mode is ${shown}, not ENHANCED: hybrid search would fail. Change it in place with the S3 Vectors UpdateIndexMode API (no re-ingestion); see docs/deploy/when-a-step-fails.md, "During a deploy"` };
+  // No mode was read: the cause is the read (a missing index, a denied call), not the index mode.
+  if (mode === undefined) {
+    return { level: 'fail', message: `vector index mode could not be read${readError ? `: ${readError}` : ' (no index found in RagIngestionStack)'}. Check that the deploy role may call s3vectors:GetIndex, then run deploy:review again` };
+  }
+  return { level: 'fail', message: `vector index mode is ${mode}, not ENHANCED: hybrid search would fail. Change it in place with the S3 Vectors UpdateIndexMode API (no re-ingestion); see docs/deploy/when-a-step-fails.md, "During a deploy"` };
 }
 
 function vectorIndexArn(region: string): string | undefined {
@@ -191,12 +195,13 @@ function vectorIndexArn(region: string): string | undefined {
 async function assertIndexMode(config: DeploymentConfig): Promise<void> {
   const indexArn = vectorIndexArn(config.region);
   let mode: string | undefined;
+  let readError: string | undefined;
   if (indexArn) {
     try {
       mode = (await new S3VectorsClient({ region: config.region }).send(new GetIndexCommand({ indexArn }))).index?.indexMode;
-    } catch { mode = undefined; }
+    } catch (error) { readError = error instanceof Error ? `${error.name}: ${error.message}` : String(error); }
   }
-  const verdict = indexModeVerdict(mode, stackExists('RagIngestionStack', config.region));
+  const verdict = indexModeVerdict(mode, stackExists('RagIngestionStack', config.region), readError);
   if (verdict.level === 'fail') throw new Error(verdict.message);
   console.log(`${verdict.level.toUpperCase()} ${verdict.message}`);
 }
@@ -207,6 +212,10 @@ function assertModelRegion(config: DeploymentConfig): void {
   const c = config.context;
   const models = [
     { name: 'modelArn', arn: c.modelArn },
+    // The Knowledge Base embedding model (a foundation model in the stack Region) and the optional reranker
+    // (a foundation model in eu-central-1, the only EU Region with Rerank).
+    { name: 'embeddingModelArn', arn: c.embeddingModelArn },
+    ...(c.rerankerModelArn ? [{ name: 'rerankerModelArn', arn: c.rerankerModelArn, reranker: true }] : []),
     ...(c.nonAnswerCheckModelArn ? [{ name: 'nonAnswerCheckModelArn', arn: c.nonAnswerCheckModelArn }] : []),
     // The guardrails may route through the EU guardrail profile (Standard tier).
     { name: 'guardrailProfile', arn: guardrailProfileArn(config.region, config.expectedAccountId) },
@@ -214,8 +223,10 @@ function assertModelRegion(config: DeploymentConfig): void {
   console.log(modelRegionReport(checkModelRegion(models, awsCliInferenceProfileResolver(config.region))));
 }
 
+// Both commands read the assembly that synthesizedTemplatesSha256 wrote and hashed (`--app <folder>` skips the
+// synth), so the context is not passed again: it is already in that assembly. Stack selection still applies.
 function runCdk(command: 'diff' | 'deploy', config: DeploymentConfig): void {
-  const args = ['cdk', command, ...config.targetStacks, ...contextArguments(config)];
+  const args = ['cdk', command, ...config.targetStacks, '--app', CDK_OUT];
   if (command === 'deploy') args.push('--require-approval', 'never'); // GitLab's protected manual job is the approval.
   execFileSync('pnpm', ['exec', ...args], { stdio: 'inherit' });
 }
@@ -248,8 +259,9 @@ export function main(args: string[]): void | Promise<void> {
       await assertIndexMode(config);
       await reportGroundingGuardrail(config);
       assertModelRegion(config);
+      const templates = synthesizedTemplatesSha256(config);
       runCdk('diff', config);
-      writeReview(resolve(reviewOutput), { version: 1, revision: revision(), configSha256: sha256, accountId: config.expectedAccountId, targetStacks: config.targetStacks, templatesSha256: synthesizedTemplatesSha256(config) });
+      writeReview(resolve(reviewOutput), { version: 1, revision: revision(), configSha256: sha256, accountId: config.expectedAccountId, targetStacks: config.targetStacks, templatesSha256: templates });
     })();
   }
   const reviewInput = option(args, '--review-input');

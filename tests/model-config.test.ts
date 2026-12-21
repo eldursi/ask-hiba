@@ -44,6 +44,28 @@ describe('model configuration on the retrieval stack', () => {
   });
 });
 
+// The reranker is optional. It is a foundation model in eu-central-1, the only EU Region with Rerank, so synth
+// refuses any other Region: a reviewed value elsewhere would fail every reranked request.
+describe('reranker model configuration on the retrieval stack', () => {
+  const RERANK = 'arn:aws:bedrock:eu-central-1::foundation-model/amazon.rerank-v1:0';
+
+  it('passes an eu-central-1 reranker to the query Lambda', () => {
+    expect(queryLambdaEnv(synth({ modelArn: GEN, rerankerModelArn: RERANK })).RERANKER_MODEL_ARN).toBe(RERANK);
+  });
+
+  it('refuses a non-EU reranker at synth', () => {
+    expect(() => synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0' })).toThrow(/rerankerModelArn/);
+  });
+
+  it('refuses an EU reranker outside eu-central-1, which the Rerank client cannot call', () => {
+    expect(() => synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.rerank-v1:0' })).toThrow(/eu-central-1/);
+  });
+
+  it('refuses a value that is not a foundation-model ARN', () => {
+    expect(() => synth({ modelArn: GEN, rerankerModelArn: 'amazon.rerank-v1:0' })).toThrow(/rerankerModelArn/);
+  });
+});
+
 // The embedding model is the required context `embeddingModelArn`; infra code has no default.
 // Changing it replaces the KB index.
 describe('embedding model configuration on the ingestion stack', () => {

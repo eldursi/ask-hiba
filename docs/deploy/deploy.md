@@ -41,7 +41,7 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 
 ### The project settings
 
-1. Check that the default branch is protected, in Settings, Repository, Protected branches. GitLab protects the default branch when it creates a project. You merge to it in step 2 of "Run the deploy" below.
+1. Check that the default branch is protected, in Settings, Repository, Protected branches. GitLab protects the default branch when it creates a project. You merge to it in step 2 of "Run the deploy" below. Both manual jobs run only on the default branch, one at a time (`resource_group: production`).
 2. Create a protected environment named `production`, with the people settled in [item 8](prepare.md#decisions-and-values-to-settle) as allowed to deploy to production.
 3. Add the CI/CD variables in the table below.
 

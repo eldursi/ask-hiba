@@ -16,7 +16,7 @@ import { EvaluationScheduleConstruct } from './constructs/evaluation-schedule-co
 import { InvocationLoggingConstruct } from './constructs/invocation-logging-construct.js';
 import { FeedbackNotifyConstruct } from './constructs/feedback-notify-construct.js';
 import {
-  ENV, COST_TAG_KEY, COST_TAG_VALUE, assertEuModelArn, priceKeyOf, unitPrices,
+  ENV, COST_TAG_KEY, COST_TAG_VALUE, assertEuModelArn, parseRerankerModelArn, priceKeyOf, unitPrices,
   parseBoolean, parseOnOff, parseOptionalPositiveInteger,
 } from './config.js';
 import { parseQueryContext } from '../contracts/query-settings.js';
@@ -48,6 +48,7 @@ export class RetrievalStack extends Stack {
     const { modelArn, nonAnswerCheckModelArn } = settings;
     if (modelArn) assertEuModelArn(modelArn, 'modelArn');
     if (nonAnswerCheckModelArn) assertEuModelArn(nonAnswerCheckModelArn, 'nonAnswerCheckModelArn');
+    if (settings.rerankerModelArn) parseRerankerModelArn(settings.rerankerModelArn);
     // The stack copies each source profile into an application inference profile tagged
     // project=rag-system, so the budget sees model spend. The query Lambda calls the copy.
     const generationProfile = modelArn ? taggedProfile(this, 'GenerationProfile', 'generation', modelArn) : undefined;

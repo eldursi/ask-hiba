@@ -459,6 +459,8 @@ Each item names the claim, the page it is on and what would settle it.
 ### GitLab CI pipeline
 
 - The template hash in CI matches the hash computed locally ([GitLab CI pipeline](../ci-pipeline.md#how-to-check-that-the-deploy-job-passes-the-hash-check)). A real pipeline run settles it.
+- The pinned AWS CLI zip passes `sha256sum -c` on the runner, and the runner architecture is `x86_64` or `aarch64` ([GitLab CI pipeline](../ci-pipeline.md)). The hashes come from a download of the official URL: nothing checked AWS's PGP signature. A real pipeline run settles the first part.
+- `cdk diff --app cdk.out` and the CDK deploy with `--app cdk.out` act on the synthesized folder with the reviewed context, and the 2 jobs wait for each other in `resource_group: production` ([GitLab CI pipeline](../ci-pipeline.md#rules-for-the-production-jobs)). Only a real pipeline run settles it: a local check shows that `--app <folder>` skips the synth and that stack selection works, and no check there reaches a diff or a deploy.
 
 ### Ideas for answer quality
 

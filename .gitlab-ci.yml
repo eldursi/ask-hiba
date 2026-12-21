@@ -9,6 +9,14 @@ stages:
   - review
   - deploy
 
+# The AWS CLI v2 release the production jobs install, and the SHA-256 of its official installer zip for
+# each runner architecture (https://awscli.amazonaws.com/awscli-exe-linux-<arch>-<version>.zip). To
+# change the version, download both zips, hash them with `shasum -a 256`, and edit all 3 values together.
+variables:
+  AWSCLI_VERSION: "2.44.5"
+  AWSCLI_SHA256_X86_64: "3a82acac31f98f4d89e09ac9d2ced10ec21a1092608d433f5b4949bac2688aa5"
+  AWSCLI_SHA256_AARCH64: "6b06897de683ac09777eb96f8b1a5834fbf16a814f9a81dee23ba9960f43702b"
+
 # pnpm comes from Corepack (ships with Node 24). `packageManager` in package.json pins the version and
 # its sha512 hash, so Corepack refuses a tarball that does not match.
 .pnpm-setup:
@@ -17,12 +25,20 @@ stages:
     - corepack enable
     - pnpm --version
 
-# AWS CLI v2 from the official installer: Debian's `awscli` lacks the `bedrock` and `s3vectors`
-# commands the model Region check needs.
+# AWS CLI v2 from the official installer, pinned to AWSCLI_VERSION and refused unless its SHA-256
+# matches: Debian's `awscli` lacks the `bedrock` and `s3vectors` commands the model Region check needs.
 .awscli-v2-setup:
   script:
     - apt-get update && apt-get install --yes --no-install-recommends unzip curl ca-certificates
-    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o /tmp/awscliv2.zip
+    - |
+      arch="$(uname -m)"
+      case "$arch" in
+        x86_64) expected="$AWSCLI_SHA256_X86_64" ;;
+        aarch64) expected="$AWSCLI_SHA256_AARCH64" ;;
+        *) echo "no pinned AWS CLI checksum for architecture $arch"; exit 1 ;;
+      esac
+    - curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-${arch}-${AWSCLI_VERSION}.zip" -o /tmp/awscliv2.zip
+    - echo "${expected}  /tmp/awscliv2.zip" | sha256sum -c -
     - unzip -q /tmp/awscliv2.zip -d /tmp && /tmp/aws/install
     - aws --version
     # Offline command check. `aws <service> help` needs groff, which the image may not have.
@@ -31,7 +47,7 @@ stages:
 # Typecheck, lint, all vitest tests (architecture tests included) and an AWS-free CDK synth.
 backend:
   stage: validate
-  image: node:24
+  image: node:24-bookworm
   before_script:
     - !reference [.pnpm-setup, script]
   script:
@@ -49,7 +65,7 @@ backend:
 # for now a run below its pass marks blocks nothing.
 eval-gate:
   stage: validate
-  image: node:24
+  image: node:24-bookworm
   before_script:
     - !reference [.pnpm-setup, script]
     - pnpm install --frozen-lockfile
@@ -70,7 +86,7 @@ documentation:
 # plugin tarballs and fails if one imports something it does not declare or ship.
 frontend:
   stage: validate
-  image: node:24
+  image: node:24-bookworm
   before_script:
     - !reference [.pnpm-setup, script]
   script:
@@ -87,7 +103,7 @@ frontend:
 # the npm registry, so it needs no install.
 dependency-audit:
   stage: validate
-  image: node:24
+  image: node:24-bookworm
   before_script:
     - !reference [.pnpm-setup, script]
   script:
@@ -97,12 +113,14 @@ dependency-audit:
 
 # Production deploy: inert until the destination project has protected variables, a short-lived AWS
 # identity, and deployment/production.json holds reviewed real values. AWS CLI v2 is installed only
-# in these manual jobs.
+# in these manual jobs. They run only on the default branch, and `resource_group: production` lets
+# 1 of them run at a time.
 deployment:review:
   stage: review
   image: node:24-bookworm
+  resource_group: production
   rules:
-    - if: '$DEPLOYMENT_ENABLED == "true" && $CI_PIPELINE_SOURCE != "merge_request_event"'
+    - if: '$DEPLOYMENT_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       when: manual
       allow_failure: false
     - when: never
@@ -124,8 +142,9 @@ deployment:production:
   needs:
     - job: deployment:review
       artifacts: true
+  resource_group: production
   rules:
-    - if: '$DEPLOYMENT_ENABLED == "true" && $CI_PIPELINE_SOURCE != "merge_request_event"'
+    - if: '$DEPLOYMENT_ENABLED == "true" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
       when: manual
       allow_failure: false
     - when: never
