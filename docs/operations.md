@@ -32,8 +32,8 @@ When a record is missing, it matters which kind of request it was, because the k
 |---|---|---|
 | Answered | The audit error (502 `audit/backend-unavailable`) instead of the answer: the request is refused | A real defect: every delivered answer has a record |
 | Rejected at the API entry: a disallowed origin, a wrong content type, a malformed body | The rejection as usual: best effort | Nothing: the request can still have arrived |
-| Refused by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
-| Refused by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
+| Blocked by API Gateway: throttle, Lambda throttle, cold-start failure, or a future protection layer | No Lambda ran, so no record is written | Normal. Read the API Gateway metrics (`4XXError`, `5XXError`, `Latency`) in CloudWatch. The stack keeps no API Gateway log. |
+| Rate-limited by the Backstage backend plugin: 429 with `Retry-After: 5` | The API never saw it | Normal. Search the Backstage backend log for `rag request limited` (hashed user only). |
 
 The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
 
@@ -103,7 +103,7 @@ No single block raises an alarm, but `ObservabilityRefusalsAlarm` fires when man
 
 ### A follow-up question
 
-The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the session belonged to another user, and a hash of the session id. The session is an item in the conversation table, and the hash is the SHA-256 of the session id, so the record never holds the id. To find every question of one conversation:
+The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the conversation belonged to another user, and a hash of the session id. Each conversation is stored as one item in `ConversationTable`, and the hash is the SHA-256 of the session id, so the record never holds the raw id. To find every question of one conversation:
 
 1. Take the `sessionId` that the user's browser received.
 2. In mode `secret-header`, keep only the part before the `~`.
@@ -112,7 +112,7 @@ The audit record of a question asked in a conversation shows whether the questio
 
 The record then says what happened to the question and its answer:
 
-- A restarted session means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
+- A restarted conversation means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
 - An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message (failure mode Q7.14).
 - A failed save means the answer was served but the question and answer were not saved, so the next follow-up lacks it (failure mode Q7.17).
 
@@ -120,7 +120,7 @@ The record then says what happened to the question and its answer:
 |---|---|
 | Hash of the session id | `sessionHash` in the audit record |
 | The question did not continue the earlier conversation | `sessionRestarted: true` |
-| The session belongs to another user or an old shared secret | `sessionOwnerMismatch: true` |
+| The conversation belongs to another user or an old shared secret | `sessionOwnerMismatch: true` |
 | The question and answer were not saved | `sessionSaveFailed: true` |
 | Conversation items | `ConversationTable` |
 
@@ -135,7 +135,7 @@ Two audit fields explain an answer that looks normal but used a fallback. The re
 
 ## Spend stop
 
-The Spend stop is an item in the DynamoDB system state table. The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains when the Budget watcher sets it. ImportSource and IndexSource are the Step Functions state machines that import the documents and index them, and a Knowledge Base ingestion job is the Bedrock job that embeds the documents into the index. The schedules start the ImportSource runs. We have 3 controls that stop spending, and none of them stops everything:
+The Spend stop is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Three controls stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
@@ -300,15 +300,7 @@ If every answer must stop during the incident, we use the [Spend stop](#spend-st
 
 ### Withdrawn content that a sync does not remove
 
-In 2 cases withdrawn text stays in the index after a sync while answers look normal, and the table above marks them No and Not yet:
-
-- A project or space becomes private, archived or unreadable to the token. The importer marks it unreadable and keeps its documents, which every employee can read. An alarm names it, and a log line gives the reason. [A project or space cannot be listed](RUNBOOK.md#a-project-or-space-cannot-be-listed) says which reasons we raise with the content owner the same day.
-  - If the project or space is not readable by all employees, we follow the urgent removal procedure above. We report the unsupported case to the Developer if it is the final project or space of that source.
-  - For a supported removal, the next import's cleanup deletes its documents, metadata files and state file (cleanup by prefix), and the next ingestion job removes its vectors.
-  - When the text must go before that, we use the urgent removal procedure first.
-- A removal marker deletes the S3 object, but the vectors stay until a Knowledge Base ingestion job ends `COMPLETE`.
-
-For both, we use the urgent removal procedure above. The sync handles a held-back new version, whose metadata file turns `deprecated: true`, and the label-only `deprecated` change by itself.
+For the 2 cases marked No or Not yet in the table above (an unreadable project or space, or a deleted S3 object whose Ingestion job has not yet completed), use the urgent removal procedure above. When a project or space becomes unreadable, [A project or space cannot be listed](RUNBOOK.md#a-project-or-space-cannot-be-listed) lists which causes to raise with the content owner the same day; if it is no longer employee-readable, follow urgent removal (or report to the Developer if it is the last scope of that source).
 
 | What | Where it lives |
 |---|---|
@@ -321,7 +313,7 @@ For both, we use the urgent removal procedure above. The sync handles a held-bac
 We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused`. A scope is one project or one space, and it has a state file and documents. A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings. The state file is `ingestion-state/<source>/<URL-encoded scope>.json`, and the documents sit under `gitlab/<project>/` or `confluence/<space>/`.
 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
-2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists.
+2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
 3. Delete the scope's objects under its prefix, then its state file (the commands below).
 4. Resume the schedule, then [start ImportSource](#start-a-sync-by-hand) for the source once. Confirm `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and `source#<source>` shows a new `indexedAt`.
 
@@ -489,7 +481,7 @@ for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
 done
 ```
 
-The repository names no role that starts or stops a sync by hand. Redrive is denied on both machines, because a redrive resets the machine timeout, which breaks the fixed lock expiry. A managed policy denies redrive on both machines and on the runs that ImportSource starts for each project or space, and the person with AWS admin rights attaches it to each role that the Owner or the Deployer uses. We start a new run instead.
+The repository names no role that starts or stops a sync by hand. Redrive is denied on both machines and their child executions via `SyncNoRedrive` ([Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs)); start a new run instead.
 
 ### Recovery is automatic
 
@@ -580,15 +572,15 @@ Production deploys go only through GitLab CI, as [2. Deploy](deploy/deploy.md) d
 
 ## Quick check
 
-A quick check is a short check that the main paths of the system work, and we run it after a deploy with `RAG_BASE_URL=".../prod/" pnpm run quick-check`. Its 7 checks confirm that a grounded question returns HTTP 200, is not refused and has at least 1 citation, that the response carries `latencyMs` and `traceId`, that an unanswerable question gets a refusal, that a request with empty text gets 400 and that `POST /feedback` accepts a verdict. When a check fails, the command exits with a non-zero code.
+A quick check verifies that the main paths of the system work after a deploy with `RAG_BASE_URL=".../prod/" pnpm run quick-check`. Its 7 checks confirm that a grounded question returns HTTP 200 with at least 1 citation, `latencyMs` and `traceId`, that an unanswerable question gets a refusal, that empty text gets 400, and that `POST /feedback` accepts a verdict. When a check fails, the command exits with a non-zero code. For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. You will find the jobs that CI runs on every change in the [GitLab CI pipeline](ci-pipeline.md#jobs-and-stages).
 
-The script reports a failure as follows, which we tested against a local server that returns a fixed status:
+??? note "How quick-check reports HTTP failures"
 
-- Status `403` gives exit code 1 and the message *"the API refused the request (access denied; API mode `secret-header` refuses a client without the header) - not a deploy failure"*.
-- Status `502` gives exit code 1 and the message *"a backend failure - check the query Lambda logs and the traceId"*.
-- A missing `RAG_BASE_URL` gives exit code 2, and the message names the variable.
+    Verified against a local server returning fixed status codes:
 
-We repeat this test the same way if the quick-check script changes. For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. You will find the jobs that CI runs on every change in the [GitLab CI pipeline](ci-pipeline.md#jobs-and-stages).
+    - Status `403` gives exit code 1 and *"the API refused the request (access denied; API mode `secret-header` refuses a client without the header) - not a deploy failure"*.
+    - Status `502` gives exit code 1 and *"a backend failure - check the query Lambda logs and the traceId"*.
+    - A missing `RAG_BASE_URL` gives exit code 2 and names the variable.
 
 ## Roll back
 
@@ -794,7 +786,7 @@ In order to find the questions the system could not answer, the Owner runs a Clo
 2. Set the time range to the last 7 days. A saved query keeps no time range, so you must set it.
 3. Run it. It selects the log group `/rag/audit-retrieval` itself.
 
-Each row is one question, in lower case and trimmed. `asks` is how many times people asked it, and `lastAsked` is the latest time. The rows are refused questions with a `no-evidence` step (no cited passage) or a `non-answer-check` step (the model judged the passages insufficient). The step can follow session or rewrite steps, and refusals with a `guardrail-intervened/*` step are not in the list.
+Each row is one question, in lower case and trimmed. `asks` is how many times people asked it, and `lastAsked` is the latest time. The rows are refused questions with a `no-evidence` step (no cited passage) or a `non-answer-check` step (the Non-answer check judged that the reply did not answer the question). The step can follow session or rewrite steps, and refusals with a `guardrail-intervened/*` step are not in the list.
 
 A high `asks` count means a real gap. A question that holds 2 or more asks in one sentence is a multi-part question. Refused multi-part questions are the evidence that can reopen the decision that no answer path runs an agentic loop, so we note them for the Owner. Then we act on each gap:
 

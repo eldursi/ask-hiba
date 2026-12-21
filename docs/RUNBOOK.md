@@ -28,7 +28,7 @@ In order to respond to an alarm email, we find its id in the table below and do 
 | [`ObservabilityAuditDeliveryFailedAlarm`](#an-audit-record-cannot-be-written) | The query Lambda could not write an audit record. | Read the log line in the query Lambda's log group. |
 | [`ObservabilityBedrockThrottlesAlarm`](#bedrock-throttles-model-calls) | Bedrock refused 5 or more model calls in 5 minutes for a rate limit. | Check `QueryApiApi5xxAlarm`. |
 | [`ObservabilityCapReachedAlarm`](#the-daily-question-cap-is-spent) | The daily question cap is spent, and every user gets 429 until 00:00 UTC. | Find the senders in the audit log. |
-| [`ObservabilityGroundingUnavailableAlarm`](#the-guardrail-grounding-check-fails) | The guardrail grounding check itself fails, and every answer fails with 502. | Read `errorDetail` in the audit record. |
+| [`ObservabilityGroundingUnavailableAlarm`](#the-grounding-check-fails) | The Grounding check itself fails, and every answer fails with 502. | Read `errorDetail` in the audit record. |
 | [`ObservabilityPermanentFailuresAlarm`](#every-question-fails-with-a-permanent-error) | Every question fails with a permanent error. | Read `errorDetail` in the audit record. |
 | [`ObservabilityRefusalsAlarm`](#many-questions-are-refused) | The number of refused questions in the window reached the threshold. | Check the source freshness alarms and the last sync. |
 | [`QueryApiApi5xxAlarm`](#the-api-returns-server-errors) | The API returned 5 or more server errors in 5 minutes. | Read the audit records with `status` 500 to 504. |
@@ -41,9 +41,9 @@ In order to respond to an alarm email, we find its id in the table below and do 
 
 In order to find an alarm in the AWS console, we search for the id that the alarm email shows. The table sorts the alarms alphabetically by id, and the number of alarms depends on which sources are configured. The console name is `<stack>-<logical id>-<suffix>`, and the table gives the logical id without its 8-character suffix. A `GitLabImport...` alarm belongs to the GitLab importer and a `ConfluenceImport...` alarm belongs to the Confluence importer.
 
-Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The alarms on timed-out and stopped runs of the ImportSource and IndexSource step functions, which import and index a source, use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
+Most alarms fire on the first event, which is a count of 1 or more in 5 minutes. The alarms on timed-out and stopped runs of ImportSource and IndexSource use a period of 6 hours, so their OK email arrives hours after the event. The alarms on the Budget watcher log lines use a period of 1 minute.
 
-Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends the alert emails through SNS, the AWS Simple Notification Service. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed sync run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
+Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
 In order to find a component in the AWS console, we use the names below. The step functions have fixed names, and the other console names contain the CDK ids plus generated parts:
 
@@ -92,7 +92,7 @@ Every question fails with 502 `generation/permanent` or `retrieval/permanent`, f
 
 After the fix, a test `/query` (or `pnpm run quick-check` in mode `none`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/rag/audit-retrieval`, and the alarm returns to `OK` after 1 quiet 5-minute period.
 
-### The guardrail grounding check fails
+### The Grounding check fails
 
 The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind = grounding/backend-unavailable`), because the grounding guardrail is missing, the `GROUNDING` filter did not run, or `ApplyGuardrail` returned an error. Every answer path then fails with 502, and no answer goes out unchecked.
 
@@ -389,12 +389,9 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 - An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
 - An index run that fails ends in the state `Failed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `Notify`.
 
-A failed sync sends no email in 2 cases, and this is an accepted risk:
+??? note "When a failed sync sends no email"
 
-- The `NotifyFailure` SNS publish itself fails after its retries.
-- A very large cleanup reaches the 25,000-event history limit of Step Functions, as [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs) describes.
-
-The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
+    In 2 accepted-risk cases a failed sync sends no email: when `NotifyFailure` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 
 ### "RAG sync: import failed"
 

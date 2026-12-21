@@ -29,7 +29,7 @@ In both modes, the plugin does 5 things:
 1. It calls the API from server to server. In production we list no browser origin as allowed in `allowedOrigins`, so the API accepts no cross-origin call from a browser, and API Gateway, the AWS service in front of the API, has no CORS route. The frontend plugin talks only to its own Backstage backend, and the API URL never reaches the code the browser loads.
 2. It checks the Backstage sign-in. Only a signed-in user gets through. The plugin builds new headers, so nothing the browser sent reaches the API, including its `Origin`, `Cookie` and `Authorization` headers.
 3. It limits questions on `/query`. Each user has a limit on questions in flight and on questions a minute, and all users together have a limit on questions in flight that is below the reserved slots, the number of copies of the query Lambda (the function that answers questions) that we let run at once. Therefore one user with several tabs cannot take all of them, and some slots stay free for other callers. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the values. Over a limit, the plugin answers 429 with `Retry-After: 5`. The counts live in memory, per backend process.
-4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the daily question limit. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
+4. It retries once when API Gateway reports a throttle. When all reserved slots are busy, API Gateway answers 500 with its own body, and the query Lambda never ran, so nothing counted the question against the Daily question cap. The plugin waits 1 to 2 seconds and tries again. A second throttle answer becomes 503 with `Retry-After: 5`.
 5. It aborts the API call when the browser tab closes. API Gateway does not stop a Lambda that already runs, so the question keeps counting in the plugin's limit on questions in flight across all users for 30 seconds. The plugin also stops waiting at its deadline.
 
 When the API requires a shared secret (mode `secret-header`), the plugin does 2 more things. It adds the secret, which must stay on the Backstage server, because a secret inside the code the browser loads is public. The plugin also sends a hashed user id, and the API trusts it and binds each conversation to that user. In mode `none` the plugin still sends the hashed user id, but the API binds nothing to it. In that mode the API has no authentication, and anyone with its URL can call it; [Answering](answering.md#api-protection-modes) explains both modes.
@@ -46,16 +46,22 @@ When the API requires a shared secret (mode `secret-header`), the plugin does 2 
 
 ## Layout
 
-The chat appears in one place, a global widget on every Backstage page, and there is no full chat page. The widget is a floating button that opens a panel from the right.
+The chat appears as a global widget on every Backstage page: a floating button that opens a right-anchored modal drawer.
 
 - The host mounts the widget in its app file, right after `<SignalsDisplay />`.
-- A Material UI v4 floating action button (a "Fab") sits at the bottom right, 24 px from both edges.
-- The button opens a right-anchored, modal drawer. Its header holds the title "HIBA", a "New conversation" button once the chat holds a question and its answer, and a close button.
-- The panel body is a chat thread. The thread scrolls, and the question box stays at the bottom.
-- The drawer stays mounted when it closes, so the answer stays, and so does a request that still runs.
-- No global keyboard shortcut opens the panel.
+- A Material UI v4 floating action button ("Fab") sits at the bottom right, 24 px from both edges.
+- The drawer header holds the title "HIBA", a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
+- The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
-On a screen 600 px or wider, the panel is 420 px wide and the page stays visible behind a dimmed backdrop. Below 600 px (the Material UI `sm` breakpoint), the panel fills the screen.
+On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px (`sm`), it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).
+
+??? note "z-index layers (Material UI v4 defaults)"
+
+    | Layer | z-index (Material UI v4 default) |
+    |---|---|
+    | Floating button | `zIndex.speedDial` (1050) |
+    | Drawer and backdrop | `zIndex.modal` (1300) |
+    | `AlertDisplay` and snackbars | `zIndex.snackbar` (1400) |
 
 ??? example "Widget layout"
 
@@ -75,14 +81,6 @@ On a screen 600 px or wider, the panel is 420 px wide and the page stays visible
     +---------------------------------------------+------- 420 px ------+
     ```
 
-The layers stack by the Material UI v4 theme z-index values. The button sits above the page, the open drawer covers the button, and Backstage alerts and snackbars show above the open panel. A snackbar at the bottom right can cover the button for a few seconds. This is an accepted risk.
-
-| Layer | z-index (Material UI v4 default) |
-|---|---|
-| Floating button | `zIndex.speedDial` (1050) |
-| Drawer and backdrop | `zIndex.modal` (1300) |
-| `AlertDisplay` and snackbars | `zIndex.snackbar` (1400) |
-
 | What | Where |
 |---|---|
 | Widget | `RagChatWidget`, rendering `<RagChat>` |
@@ -90,43 +88,26 @@ The layers stack by the Material UI v4 theme z-index values. The button sits abo
 
 ## Light and dark theme
 
-The chat takes its colours from the Backstage theme, so it matches both light and dark mode. A theme bridge reads the Material UI v4 theme and sets the chat's own CSS custom properties (named style values) on the chat, and its wrapper carries the theme type.
+The chat takes its colours from the Backstage Material UI v4 theme via `ThemedRagChat`, matching both light and dark modes. Text pairs target WCAG AA (4.5:1) and focus rings/borders target 3:1 (WCAG 1.4.11); unit tests currently check refusal and error contrast in the default light and dark themes (`test/ThemedRagChat.test.tsx`).
 
-| `--rag-chat-*` property | Material UI v4 theme value |
-|---|---|
-| `bg` | `palette.background.paper` |
-| `fg` | `palette.text.primary` |
-| `muted` | `palette.text.secondary` |
-| `border` | `palette.divider` |
-| `surface` | `palette.background.default` |
-| `accent` | `palette.primary.main` |
-| `accent-fg` | `palette.primary.contrastText` |
-| `refusal-bg`, `refusal-border`, `refusal-fg` | from `palette.warning.main`: bg `lighten(main, 0.9)` (dark theme: `darken(main, 0.9)`), border `main`, fg `darken(main, 0.6)` (dark theme: `lighten(main, 0.6)`), the Material UI v4 Alert formula |
-| `error-bg`, `error-border`, `error-fg` | the same formula from `palette.error.main` |
-| `focus-ring` | `palette.primary.main` |
-| `radius` | `shape.borderRadius` in px |
-| `font` | `typography.fontFamily` |
+??? note "CSS custom properties and contrast pairs"
 
-Contrast is how well text stands out from its background. In both themes, the chat must meet 2 rules:
+    | `--rag-chat-*` property | Material UI v4 theme value |
+    |---|---|
+    | `bg` | `palette.background.paper` |
+    | `fg` | `palette.text.primary` |
+    | `muted` | `palette.text.secondary` |
+    | `border` | `palette.divider` |
+    | `surface` | `palette.background.default` |
+    | `accent` | `palette.primary.main` |
+    | `accent-fg` | `palette.primary.contrastText` |
+    | `refusal-bg`, `refusal-border`, `refusal-fg` | `palette.warning.main` via Material UI v4 Alert formula |
+    | `error-bg`, `error-border`, `error-fg` | `palette.error.main` via Material UI v4 Alert formula |
+    | `focus-ring` | `palette.primary.main` |
+    | `radius` | `shape.borderRadius` in px |
+    | `font` | `typography.fontFamily` |
 
-1. Every text colour must meet WCAG AA, a 4.5:1 contrast, on the colour behind it. The table below lists the pairs.
-2. The focus ring and control borders must meet 3:1 against the surface (WCAG 1.4.11).
-
-| Text colour | Background |
-|---|---|
-| `fg` | `bg` and `surface` |
-| `muted` | `bg` |
-| `accent` (citation links) | `bg` |
-| `accent-fg` | `accent` |
-| `refusal-fg` | `refusal-bg` |
-| `error-fg` | `error-bg` |
-
-A test checks only the refusal and error text at 4.5:1, in the Material UI v4 default light and dark themes. The other pairs and the 3:1 rule have no test.
-
-| What | Where |
-|---|---|
-| Theme bridge | `ThemedRagChat` (`useTheme()`, `style` prop on `RagChat`, `data-theme` from `theme.palette.type`) |
-| Contrast test | `test/ThemedRagChat.test.tsx` |
+    Text contrast pairs checked against `bg`/`surface`: `fg`, `muted`, `accent`, `accent-fg` on `accent`, `refusal-fg` on `refusal-bg`, and `error-fg` on `error-bg`.
 
 ## How the chat behaves
 
@@ -149,9 +130,7 @@ From top to bottom, an answer has these parts:
 - Below the body, an ordered list labelled "Citations" shows a small chip for each source, with its number and its title, which links to the page in a new tab. When the source has a date, the chip also shows "updated" and the date in the reader's locale.
 - An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line, which shows how old the indexed docs are. When the index is stale or partial, the age line shows an amber dot.
 
-The answer view has no related links, because the API response has no `related` field.
-
-Each question stays above its answer, so the thread shows the whole conversation. "New conversation" stops a request in flight, forgets the questions, the answers and the session, and moves focus to the box.
+Each question stays above its answer, so the panel shows the whole conversation. "New conversation" stops a request in flight, clears the conversation and moves focus to the box.
 
 ### A Refusal, a warning or an error
 
@@ -176,7 +155,6 @@ When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBri
 | Loading state | `useRagConversation().loading`, built on `useRagQuery` (`src/chat/hooks.ts`) |
 | Questions and answers | `useRagConversation().conversation.turns` |
 | Box growth | CSS `field-sizing: content`, with a `scrollHeight` fallback |
-| No related links | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
 
 ## Keyboard and screen reader
 
@@ -191,31 +169,27 @@ The tab order in the open panel is:
 
 Enter, Cmd+Enter and Ctrl+Enter send the question, and Shift+Enter adds a line. Enter during IME composition does not send. Esc closes the panel and returns focus to the floating button, and a request in flight continues.
 
-The thread itself does not announce changes. Instead, the pending bubble announces "Thinking…", and a hidden status line outside the thread then announces "Answer ready" or "No answer found". An error box reads itself. A marker link is named "Source n", and the chip number is read aloud, so "[1]" in the text maps to chip 1.
+The conversation list itself does not announce changes; instead the pending bubble announces "Thinking…" and a hidden status line announces "Answer ready" or "No answer found". An error box announces itself, and each marker link maps `"Source n"` to citation chip `n`.
 
-| Element | Role and label |
-|---|---|
-| Floating button | `aria-label="HIBA"`, `aria-expanded`, `aria-controls` set to the panel id |
-| Close button | `aria-label="Close HIBA"` |
-| Panel | `role="dialog"`, `aria-modal="true"`, `aria-labelledby` set to the title id |
-| Thread | no `aria-live` |
-| Pending bubble, hidden status line, index warnings, copy result, feedback confirmation | `role="status"` |
-| Error box, feedback failure | `role="alert"` |
-| Refusal box | no role |
-| Feedback buttons while sending | `aria-disabled` |
-| Send key check | `isSubmitKey` |
+??? note "ARIA roles and labels"
+
+    | Element | Role and label |
+    |---|---|
+    | Floating button | `aria-label="HIBA"`, `aria-expanded`, `aria-controls` set to the panel id |
+    | Close button | `aria-label="Close HIBA"` |
+    | Panel | `role="dialog"`, `aria-modal="true"`, `aria-labelledby` set to the title id |
+    | Conversation list | no `aria-live` |
+    | Pending bubble, hidden status line, index warnings, copy result, feedback confirmation | `role="status"` |
+    | Error box, feedback failure | `role="alert"` |
+    | Refusal box | no role |
+    | Feedback buttons while sending | `aria-disabled` |
+    | Send key check | `isSubmitKey` |
 
 ## Continuing a conversation
 
-A reader can ask a follow-up, such as "and for production?", in the same thread. The memory lives on the server, and the chat keeps only what it needs to show the thread.
+A reader can ask a follow-up (such as "and for production?") in the same conversation. Conversation history lives on the server in `ConversationTable`, while the browser keeps only the visible turns and `sessionId` in memory (nothing goes into browser storage; reloading starts a new conversation). To see retention rules, read [Personal data and retention](data-flow-inventory.md).
 
-The first answer returns a session id, and the chat sends it back with the next question. The API stores the last questions and answers of each session, and rewrites a follow-up into a standalone question for retrieval. The text of the questions and answers is personal data, and [Personal data and retention](data-flow-inventory.md) says how long it stays.
-
-In the browser, the chat keeps the questions, the answers and the session id in memory only. A page reload starts a new conversation, and nothing goes into browser storage, because questions can hold personal data. The backend plugin forwards the session id on `/query` only and never logs it.
-
-In mode `secret-header`, the API binds a session to the signed-in user, so another user's session id starts a new conversation. In mode `none`, the API cannot tell users apart, so whoever holds a session id can continue that conversation. The chat needs no change between the modes, because it sends back what it got.
-
-Every follow-up counts as 1 question against the daily question cap, and every answer still passes the guardrail grounding check.
+In mode `secret-header`, the API binds each conversation to the signed-in user; in mode `none`, whoever holds a session id can continue it ([Answering](answering.md#api-protection-modes)). Every follow-up counts as 1 unit against the Daily question cap and still passes the Grounding check.
 
 | What | Where |
 |---|---|

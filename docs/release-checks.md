@@ -117,13 +117,15 @@ Expect these results:
 
 If the first command gets an answer, the old policy is still live, so repeat API-2. If the second command fails, stop and report with the `curl -v` output.
 
-A local `curl` build without TLS 1.1 also fails the first command. In that case, check with OpenSSL as well:
+??? note "Fallback check with OpenSSL (when `curl` lacks TLS 1.1)"
 
-```bash
-openssl s_client -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' -servername "${API_HOST}" -connect "${API_HOST}:443" </dev/null
-```
+    A local `curl` build without TLS 1.1 also fails the first command. In that case, verify with OpenSSL:
 
-Expect "no peer certificate available" and "SSL handshake has read 7 bytes", which is the server's refusal. OpenSSL 3 and 4 need `-cipher 'DEFAULT@SECLEVEL=0'`: without it they print "no protocols available" and send nothing to the server, so that output says nothing about the server.
+    ```bash
+    openssl s_client -tls1_1 -cipher 'DEFAULT@SECLEVEL=0' -servername "${API_HOST}" -connect "${API_HOST}:443" </dev/null
+    ```
+
+    Expect "no peer certificate available" and "SSL handshake has read 7 bytes" (the server's refusal). OpenSSL 3 and 4 require `-cipher 'DEFAULT@SECLEVEL=0'`; without it they print "no protocols available" locally without contacting the server.
 
 ### API-5: Backstage still gets an answer
 
@@ -162,7 +164,7 @@ aws sns list-subscriptions-by-topic --region eu-west-1 --topic-arn "$TOPIC" \
 
 Expect 1 `email` subscription with an ARN, not `PendingConfirmation`.
 
-If the check fails with `PendingConfirmation`, the Deployer confirms the email, as [3. Hand over](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
+If the check fails with `PendingConfirmation`, the person who reads that inbox confirms the email, as [3. Hand over](deploy/hand-over.md#confirm-the-alert-email) describes. No email arrives until then.
 
 ### FB-3: a thumbs-down sends one email
 
@@ -235,9 +237,11 @@ INDEX_ARN=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-n
 aws s3vectors get-index --region eu-west-1 --index-arn "$INDEX_ARN" --debug 2>&1 | grep -o '"indexMode":"[A-Z]*"'
 ```
 
-Expect `"indexMode":"ENHANCED"`. The normal output of the AWS CLI hides `indexMode`, which we have seen with AWS CLI 2.36.43 only, so the command reads the raw reply with `--debug`.
+Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed dimension or metric, stop and report (dimension and metric cannot change in place).
 
-If the index has any other mode, or a changed dimension or metric, stop and report. The dimension and the metric cannot change in place. The mode changes in place with the S3 Vectors `UpdateIndexMode` API, which needs the `s3vectors:UpdateIndexMode` permission. It can set `ENHANCED` on any index, but `CLASSIC` only in a vector bucket created before the `ENHANCED` default took effect (S3 Vectors API reference).
+??? note "Why `--debug` is needed and how index mode changes"
+
+    AWS CLI 2.36.43 omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before the `ENHANCED` default took effect).
 
 ### META-3: the metadata file holds the identifiers
 
@@ -297,7 +301,7 @@ The Deployer checks these points after the checks above, with the names from [Se
 | 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
 | 10 | Cost tag attribution works: the `user:project$rag-system` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. | Point 10 below |
 | 11 | A manual restore and re-index drill has run. | Point 11 below |
-| 12 | The Spend stop, the DynamoDB item that refuses every question with HTTP 429, works, and so does the Budget watcher Lambda that sets it when the monthly budget reaches 100 %. | Point 12 below |
+| 12 | The Spend stop and the Budget watcher work as designed. | Point 12 below |
 
 ### Point 1: an untrusted browser origin
 

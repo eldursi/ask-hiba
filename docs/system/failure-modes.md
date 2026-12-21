@@ -75,11 +75,11 @@ The query Lambda answers in the order that [the question path](answering.md#the-
       class OK ok
     ```
 
-    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a SystemStateTable failure in the cost guard (502), a guardrail grounding check failure (502), and an unexpected exception (502).
+    The border colour gives the outcome class: orange is a rejected request, blue is a pause or a limit, purple is a refusal (status 200), red is a fault, and green is an answer. The diagram leaves out 3 cases that the table includes: a SystemStateTable failure in the cost guard (502), a Grounding check failure (502), and an unexpected exception (502).
 
 ### What each failure returns
 
-To find which status and error name a failure returns, look up the stop in this table; each row links to its failure on the question path page. The column `kind` holds the error name.
+To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q10`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind because the response body has no `error` field.
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
@@ -114,13 +114,15 @@ To find which status and error name a failure returns, look up the stop in this 
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
-The mark "(client)" on a kind means that the browser client sets it, because the response body has no `error` field. A non-answer shows the model's own reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
+A non-answer shows the model's own reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
 ### Known issues in the error text
 
-One mapping in the client reads wrong to a user: a configuration error reads as "busy". The code behaves as described, and no ticket exists to change it.
+One mapping in the client reads wrong to a user: a configuration error at cold start reads as "HIBA is busy". The code behaves as described, and no ticket exists to change it.
 
-A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
+??? note "Why a cold-start misconfiguration reads as busy"
+
+    A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
 
 ## Failure ids, table columns and severity
 
@@ -168,7 +170,7 @@ A caller that omits `Origin` passes. The exposure adds nothing to S1, and tests 
 
 ### S4 Prompt injection through an indexed document
 
-Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the guardrail grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
+Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the Grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
 
 - Each passage sits inside a boundary with a random value per request, and the system prompt says that passage text is never an instruction.
 - The chat draws no images, so a planted image address cannot send data to another host.
@@ -197,11 +199,11 @@ A confused deputy is a service that acts for a caller who should not have that r
 
 ### S10 In mode `none`, a session id is a bearer key
 
-The API returns the raw session id, a random UUID, and the conversation continues any id that has a valid format and stored, unexpired questions and answers, while any other id starts a new session. Therefore anyone who holds an existing valid session id can continue that conversation and read its answers. The identity header `x-rag-user` can be forged, so there is no binding. Those answers come from the same corpus that mode `none` already exposes (S1). Mode `secret-header` closes it, because the session id is then signed for 1 User. The audit keeps only a hash of the session id.
+In mode `none`, anyone who holds an unexpired session id can continue that conversation and read its answers, because `x-rag-user` can be forged. Mode `secret-header` binds each session id to one signed-in User ([Session readers](data-flow-inventory.md#14-session-readers)). The audit log keeps only a hash of the session id.
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
-The invocation log, the log group `/rag/bedrock-invocations`, holds full prompts (the question and the retrieved passages) and answers before the guardrail masks them. It also logs the Bedrock calls of other workloads in the account, as the [data-flow inventory](data-flow-inventory.md) records. Personal data in questions and answers is kept for the log retention, and readers with the `logs:Unmask` right see it unmasked.
+The invocation log (`/rag/bedrock-invocations`) holds full prompts and answers before the guardrail masks them, and logs every Bedrock workload in the account ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)). Readers with `logs:Unmask` see personal data unmasked for the log retention period.
 
 | Row | Reported by | Probe | Gap |
 |---|---|---|---|
@@ -239,7 +241,11 @@ Answering stays off until a person with DynamoDB write rights clears the Spend s
 
 ### O6 A vector index in `CLASSIC` mode breaks hybrid search
 
-The index mode decides whether hybrid search works, and a vector index in mode `CLASSIC` makes every hybrid search fail. AWS CLI 2.36.43 hides the `indexMode` field, but the raw `GetIndex` and `GetVectorBucket` bodies show that the dev index is `ENHANCED` and that its bucket's default mode is `ENHANCED`. CloudFormation has no index-mode property, so code cannot pin it. A bucket that defaults to `CLASSIC` needs the `UpdateIndexMode` API. That API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect, which we have not checked against the S3 Vectors `UpdateIndexMode` API reference. Production review refuses a vector index that is not `ENHANCED`, and a first deploy only warns, because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
+A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
+
+??? note "AWS CLI and UpdateIndexMode details"
+
+    AWS CLI 2.36.43 hides the `indexMode` field, but raw `GetIndex` and `GetVectorBucket` responses showed the dev index and its bucket default were `ENHANCED`. A bucket defaulting to `CLASSIC` needs `UpdateIndexMode`; whether that API accepts `CLASSIC` only on older buckets has not been verified against the S3 Vectors API reference.
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
@@ -267,7 +273,7 @@ We expect these failures first, in this order. The order is an inference from fa
 |---|---|---|---|---|---|
 | 1 | The daily allowance runs out. Any caller, or failed retries, use up the org-wide daily cap. Mode `secret-header` reduces it when enabled: anonymous callers then get 403 before the cost guard. | 429 `cost/over-cap` until 00:00 UTC | `ObservabilityCapReachedAlarm` | R2 or R1 | Q5.1, Q5.5, S2 |
 | 2 | Alerts reach nobody. If the ops email subscription waits for confirmation, every alarm on this page is silent. A new account starts unconfirmed. | Nothing until users report | none | R12 | O1 |
-| 3 | The GitLab token is wrong, expired or has the wrong scope. The GitLab import fails and ends in `ImportFailed` with 1 email, and Confluence still refreshes. | GitLab answers go stale later | `GitLabImportStaleProjectAlarm` and the email | R4 | D3.1; [after the deploy](../deploy/when-a-step-fails.md#after-the-deploy) |
+| 3 | The GitLab token is wrong, expired or has the wrong scope. The GitLab import fails and ends in `ImportFailed` with 1 email, and Confluence still syncs. | GitLab answers go stale later | `GitLabImportStaleProjectAlarm` and the email | R4 | D3.1; [after the deploy](../deploy/when-a-step-fails.md#after-the-deploy) |
 | 4 | The model goes Legacy or loses access. | 502 `generation/permanent` on every question | `ObservabilityPermanentFailuresAlarm` on the first one | `./scripts/deploy-dev.sh --checks`, and R13 after 1 failed question | Q7.1, O3 |
 | 5 | One oversized metadata file. A long front-matter title holds the document back, so it is not indexed. | `index.partial: true` | `GitLabImportHeldBackAlarm` | R11 | D5.1 |
 | 6 | The URL leaks. Non-employees read the corpus. Mode `secret-header` reduces it when enabled. | Nothing | none | `curl` from outside without `Origin` | S1 |

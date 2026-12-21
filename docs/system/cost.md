@@ -28,11 +28,11 @@ In order to check the cap before each question reaches the model, the query Lamb
         BLOCK -.ObservabilityCapReachedAlarm<br/>when over cap.-> OPS[OpsAlerts]
     ```
 
-The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a refused question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
+The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a blocked question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget that is filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend. When the actual spend reaches 100 % of the monthly budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop. The monthly budget must be at least the daily cap × 30 × 0.07 USD.
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less.
 
-Two more alerts only send email to the ops topic: a daily budget, whose amount is the `dailyBudgetUsd` setting (see the [configuration reference](../deploy/configuration-reference.md)), and a Cost Anomaly alert at an impact of 10 USD or more.
+Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost Anomaly alert at 10 USD or more. Set `dailyBudgetUsd` to at least `dailyCap × 0.07` USD, and keep the 20 USD default when that result is 20 USD or less. To see all budget defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 The monthly budget counts only spend that carries the `project` tag. CDK creates an application inference profile for the generation and non-answer check models, and the query Lambda calls the models through it. The profile is a copy of the `eu.` inference profile, the geographic cross-Region profile that keeps the call in EU Regions, and it carries the `project` tag. Embedding and Rerank calls use their model ARNs directly, so the budget does not count them.
 
@@ -66,8 +66,8 @@ In order to show where the cost limits fall short, we list each gap and what we 
 | Gap | Detail | Next step |
 |---|---|---|
 | Anonymous Users can spend the cap | In mode `none`, any caller can use the org-wide cap. Mode `secret-header` is the control. The [API protection ADR](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes both modes. | Caller fairness is open work |
-| Rejected requests still cost a little | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the freshness record. | Caller fairness is open work |
-| Failed requests use the allowance | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 of the day's allowance (inferred). Nothing reports it. The [failure modes](failure-modes-question-path.md#q55-the-allowance-is-spent-before-work-that-can-still-fail) page gives the detail. | Design, Medium: a refund, or counting only answered requests |
+| Rejected requests still cost a little | A request rejected at the entry (wrong secret, origin, content type or JSON) reads nothing and writes a best-effort audit event. A request stopped inside the answer path first reads the source records. | Caller fairness is open work |
+| Failed requests use the Daily question cap | Generation, grounding, the timeout and the audit write all run after the counter increment, so 3 failed retries use 3 units of the Daily question cap (inferred). Nothing reports it. The [failure modes](failure-modes-question-path.md#q55-the-allowance-is-spent-before-work-that-can-still-fail) page gives the detail. | Design, Medium: a refund, or counting only answered requests |
 | The cost tag is not active | Both budgets filter on the `project` cost-allocation tag. Without the active tag they match nothing, so they never notify and never set the Spend stop. The daily question cap still bounds the spend. The pre-deploy checks of the dev deploy script include a check for the active tag. They WARN on a first deploy, when no stack exists yet, and FAIL once `RagIngestionStack` or `RagRetrievalStack` exists. `pnpm run deploy:review` applies the same rule and refuses to write the review. Probe: `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1`. | Design, Medium: a person checks the tagged model spend |
 | Tagged spend in the company account | Cost Explorer shows tagged spend only for usage after the `project` tag is activated. Tagged model spend in the company account is not checked yet. | Check the company account after its first month |
 | Budget data lags | AWS updates Budgets data "up to three times a day ... typically 8-12 hours after the previous update". So spend can pass the limit before the Spend stop is set, and a budget alert arrives after the money is spent. The daily question cap is the real-time limit and bounds the overrun. Nothing reports it. | Low |
@@ -79,7 +79,7 @@ In order to show where the cost limits fall short, we list each gap and what we 
 
 ## What a question costs
 
-A first question costs at most about 3 US cents and a follow-up at most about 10 US cents. At the production cap of 125 questions a day, a month of first questions costs at most 110.82 USD and a month of follow-ups at most 380.52 USD.
+A first question costs at most about 3 US cents and a follow-up at most about 10 US cents (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
 
 The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
 
@@ -98,11 +98,11 @@ In order to count what a question costs, we list the calls it makes on each path
 | `ApplyGuardrail` contextual grounding | 1 | 1 | 0 |
 | `Converse` non-answer check (Haiku) | 1 | 1 | 0 |
 
-The input-output guardrail checks the question with content filters and the prompt-attack filter. It also masks personal data in the answer.
+The input-output Guardrail checks the question for harmful content and prompt attacks, and masks personal data in the answer.
 
 ### Token and text sizes
 
-In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A passage is a text chunk that the search returns, and a reranker is a model that reorders the passages; the default settings use no reranker. To see the defaults, read the [configuration reference](../deploy/configuration-reference.md).
+In order to bound the cost, we size each input at its maximum for the default settings, because the recorded dev answers hold latency and answer length only and no token counts. The settings accept more, for example up to 4,096 output tokens. A Passage is a piece of a document that search returns, and a reranker reorders passages (off by default; [Configuration reference](../deploy/configuration-reference.md)).
 
 CloudWatch holds measured token counts for each Haiku call. In a 14-day dev window, across 4 dev model ids and 641 calls with token data, the largest call had 5,231 input tokens and the largest answer 412 output tokens. Both are under the bounds below. The measurement read the `Maximum` of the `InputTokenCount` and `OutputTokenCount` metrics in `AWS/Bedrock`.
 
@@ -118,8 +118,8 @@ CloudWatch holds measured token counts for each Haiku call. In a 14-day dev wind
 | Follow-up answer call input | 42,552 tokens | 11,192 + 2,560 + 28,800 |
 | Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; the rewrite call asks for at most 200 output tokens |
 | Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
-| Guardrail grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
-| Content and prompt-attack filters | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
+| Grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
+| Input-output Guardrail (content and prompt attack) | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
 | Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer, before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less, and we have not measured the characters per output token |
 
 ### Cost per question
@@ -131,9 +131,9 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 | Embedding | 4,000 / 1,000 × 0.000026004 | 0.000104 | 0.000104 |
 | Rewrite | 33,021 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.037423 |
 | Answer | 11,192 (follow-up: 42,552) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.016711 | 0.051207 |
-| Content and prompt-attack filters | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
+| Input-output Guardrail (content and prompt attack) | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
-| Guardrail grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
+| Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
 | Non-answer check | 5,250 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.005819 | 0.005819 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
 | Lambda | 0.5 GB × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
@@ -146,7 +146,7 @@ The Haiku calls make 76 % (first question) to 93 % (follow-up) of the total, and
 
 Some items are not in the total:
 
-- DynamoDB calls other than the cost guard (freshness, conversation). Each extra write unit a question adds 0.0026 USD a month at the cap. We have not measured the number of units a question uses.
+- DynamoDB calls other than the cost guard (source records, conversation). Each extra write unit a question adds 0.0026 USD a month at the cap. We have not measured the number of units a question uses.
 - S3 Vectors bytes processed and returned. Processed bytes depend on the index size, which we have not measured.
 - Lambda log lines. In dev, the query Lambda logged 36,510 bytes for 81 invocations in a time window that is not recorded, about 450 bytes a question, which costs under 0.000001 USD. The time window differs from the one on [status and risks](status-and-risks.md). The figures come from `IncomingBytes` in `AWS/Logs` for the query Lambda log group and `Invocations` in `AWS/Lambda`.
 - Audit records. In dev, answered records were at most 1,664 bytes (23 records) and refused records at most 1,449 bytes (25 records), out of 62 records in `/rag/audit-retrieval`. So the 1,764-byte refusal above is larger than every dev record, and an answered record is not larger than it.
@@ -174,29 +174,27 @@ These costs do not depend on questions. Nobody has measured them, because they d
 
 ## Prices
 
-The arithmetic above uses these list prices. They come from the AWS Price List API (`GetProducts`) for eu-west-1 and from the AWS pricing pages. The date we read the Price List API values is not recorded.
+The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (fetch date unrecorded). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live on [Why this design](why-this-design.md).
 
-| Item | Price (USD) | Unit | SKU (Price List API, eu-west-1) |
-|---|---:|---|---|
-| Claude Haiku 4.5 input, `eu.` profile | 1.10 | 1 million tokens | `Y5XUHY8VXAWRCZYQ` (`EU-MP:EU_InputTokenCount-Units`, "Regional") |
-| Claude Haiku 4.5 output, `eu.` profile | 5.50 | 1 million tokens | `KNQVRYRHS3G7EDBA` (`EU-MP:EU_OutputTokenCount-Units`, "Regional") |
-| Titan Text Embeddings V2 | 0.000026004 | 1,000 tokens | `3WCTR7VK48VUCXDZ` |
-| Guardrail contextual grounding | 0.10 | 1,000 text units | `YHDM8CUH7R33FGFC` |
-| Guardrail content filters (prompt attack is a content filter) | 0.15 | 1,000 text units | `DNBN6C5UR33R4K85` |
-| Guardrail sensitive information (personal data) | 0.10 | 1,000 text units | `NPW68ZD7BGZPHCV6` (paid units). The free SKU `CBYZU98UJTTT7AGT` is the regex filter: its usage type is `EU-Guardrail-SensitiveInformationPolicyFreeUnitsConsumed` at 0 USD (Price List API), and the [pricing page](https://aws.amazon.com/bedrock/pricing/) lists "regular-expression sensitive information filters" as free |
-| S3 Vectors `QueryVectors` | 0.0025 | 1,000 requests | `ZKD7YDW4CCCFT4D4` |
-| S3 Vectors storage | 0.06 | GB-month | `YETM5A6BS576AP85` |
-| S3 Vectors PUT | 0.20 | GB put | `UE6SCDEFKZ5FG6ZE` |
-| S3 Vectors query bytes returned | 0.01 | GB | `75VMCJJK9UG9PEZ7` |
-| Lambda requests (x86) | 0.20 | 1 million requests | `B5V2RNHAWGVJBZD3` |
-| Lambda compute (x86, first tier) | 0.0000166667 | GB-second | `SGGKTWDV7PGMPPSJ` |
-| API Gateway REST requests (first 333 million) | 3.50 | 1 million requests | `97HEGEHSUXEP2W8Y` |
-| DynamoDB on-demand reads | 0.1415 | 1 million read units | `3ERQSZWPAMX2JWHN` |
-| DynamoDB on-demand writes | 0.705 | 1 million write units | `F4EZE5SAMS3D49NJ` |
-| CloudWatch Logs ingestion (Standard) | 0.57 | GB | `KJBTQPDHW2H92B8Y` |
-| CloudWatch Logs storage | 0.03 | GB-month | `M93YPPU987S2T6U9` |
-| Step Functions Standard | 0.000025 | state transition | `XGGWEYVMS82UQ68Y` |
+??? note "AWS list prices and SKUs (eu-west-1)"
 
-AWS bills the `eu.` profile at the "Regional" usage type. The Global profile is about 10 % cheaper (1.00 and 5.00 USD), according to "Global cross-Region inference" in the Bedrock user guide.
-
-The prices of the closed options, Q Business and the Managed Knowledge Base, are on the [why this design](why-this-design.md) page.
+    | Item | Price (USD) | Unit | SKU (Price List API, eu-west-1) |
+    |---|---:|---|---|
+    | Claude Haiku 4.5 input, `eu.` profile | 1.10 | 1 million tokens | `Y5XUHY8VXAWRCZYQ` (`EU-MP:EU_InputTokenCount-Units`, "Regional") |
+    | Claude Haiku 4.5 output, `eu.` profile | 5.50 | 1 million tokens | `KNQVRYRHS3G7EDBA` (`EU-MP:EU_OutputTokenCount-Units`, "Regional") |
+    | Titan Text Embeddings V2 | 0.000026004 | 1,000 tokens | `3WCTR7VK48VUCXDZ` |
+    | Guardrail contextual grounding | 0.10 | 1,000 text units | `YHDM8CUH7R33FGFC` |
+    | Guardrail content filters (prompt attack is a content filter) | 0.15 | 1,000 text units | `DNBN6C5UR33R4K85` |
+    | Guardrail sensitive information (personal data) | 0.10 | 1,000 text units | `NPW68ZD7BGZPHCV6` (paid); regex filter SKU `CBYZU98UJTTT7AGT` is 0 USD ([pricing page](https://aws.amazon.com/bedrock/pricing/)) |
+    | S3 Vectors `QueryVectors` | 0.0025 | 1,000 requests | `ZKD7YDW4CCCFT4D4` |
+    | S3 Vectors storage | 0.06 | GB-month | `YETM5A6BS576AP85` |
+    | S3 Vectors PUT | 0.20 | GB put | `UE6SCDEFKZ5FG6ZE` |
+    | S3 Vectors query bytes returned | 0.01 | GB | `75VMCJJK9UG9PEZ7` |
+    | Lambda requests (x86) | 0.20 | 1 million requests | `B5V2RNHAWGVJBZD3` |
+    | Lambda compute (x86, first tier) | 0.0000166667 | GB-second | `SGGKTWDV7PGMPPSJ` |
+    | API Gateway REST requests (first 333 million) | 3.50 | 1 million requests | `97HEGEHSUXEP2W8Y` |
+    | DynamoDB on-demand reads | 0.1415 | 1 million read units | `3ERQSZWPAMX2JWHN` |
+    | DynamoDB on-demand writes | 0.705 | 1 million write units | `F4EZE5SAMS3D49NJ` |
+    | CloudWatch Logs ingestion (Standard) | 0.57 | GB | `KJBTQPDHW2H92B8Y` |
+    | CloudWatch Logs storage | 0.03 | GB-month | `M93YPPU987S2T6U9` |
+    | Step Functions Standard | 0.000025 | state transition | `XGGWEYVMS82UQ68Y` |

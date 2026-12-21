@@ -41,7 +41,7 @@ In order to say who does what, we name the system and each role around it. One p
 
 ??? note "Deployer: the role that configures and deploys the system"
 
-    The Deployer is the role that configures and deploys the system in the company account. It includes the AWS admin steps that an agent cannot do, such as filling secrets or attaching policies.
+    The Deployer is the role that configures and deploys the system in the company account. Separate people named in Prepare handle the AWS admin steps (such as bootstrapping CDK, creating the CI identity and creating the Owner's AWS role) and put source tokens into Secrets Manager.
 
     Normally the Developer also deploys.
 

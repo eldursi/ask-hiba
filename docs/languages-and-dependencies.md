@@ -4,11 +4,7 @@ In order to know what the code is written in, what it depends on and what each d
 
 ## The languages
 
-We write the query Lambda that answers questions, the ingestion Lambdas that import and index the pages, the stacks of the AWS CDK (the Cloud Development Kit that defines our infrastructure), the scripts and the 2 plugins for Backstage, the company's documentation website, in TypeScript.
-
-Every Node Lambda runs Node.js 24.
-
-None of our own Lambdas runs Python. The CDK bucket deployment helper Lambda does; it exists only in `RagDocsStack`, the optional stack that publishes this docs site, and runs on `python3.13`, the runtime that the installed `aws-cdk-lib` sets.
+We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts and the 2 Backstage plugins in TypeScript. None of our own Lambdas runs Python; only the CDK bucket deployment helper in the optional `RagDocsStack` runs `python3.13` (set by `aws-cdk-lib`).
 
 | Language | Where | Runtime |
 |---|---|---|
@@ -33,7 +29,7 @@ We add a library or framework only when it removes more code than it adds. We do
 
 ## Install roots and toolchain
 
-In order to install the code and its tools, we use pnpm, a package manager, with 2 independent install roots. Each root is a folder with its own `package.json`, its own lock file and an install that fails when the lock file is out of date. The root builds the backend and the CDK app, and `frontend/` builds the 2 Backstage plugins. The setting `minimumReleaseAge` in both `pnpm-workspace.yaml` files sets how old a release must be before we install it (10080 minutes, 7 days), and every dependency is the newest release that passes it, except where the Lambda runtime or the Backstage host decides the major version.
+In order to install the code and its tools, we use pnpm with 2 independent install roots, each with its own `package.json` and frozen lock file. Both workspaces enforce a 7-day release age (`minimumReleaseAge`) and stay on the newest release that passes it, except where the Lambda runtime or Backstage host fixes the major version.
 
 ??? example "The pnpm install roots"
 
@@ -70,13 +66,13 @@ The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Nod
 | Package | Why we use it |
 |---|---|
 | `@aws-sdk/client-bedrock` | `GetGuardrail` in the grounding guardrail check, which reads the guardrail |
-| `@aws-sdk/client-bedrock-agentcore` | `Evaluate` for the judges, the Amazon Bedrock AgentCore evaluators that score answers in the evaluation |
+| `@aws-sdk/client-bedrock-agentcore` | `Evaluate` for the Eval judges (Amazon Bedrock AgentCore evaluators) |
 | `@aws-sdk/client-bedrock-agent` | `GetIngestionJob` and `ListIngestionJobs` |
 | `@aws-sdk/client-bedrock-agent-runtime` | `Rerank` |
 | `@aws-sdk/client-bedrock-runtime` | `ApplyGuardrail`, `Converse` (the answer, the question rewrite and the check that finds non-answers) and `InvokeModel` (the question embedding) |
 | `@aws-sdk/client-cloudwatch` | `PutMetricData` for the metric that reports the age of the index |
 | `@aws-sdk/client-cloudwatch-logs` | The audit log |
-| `@aws-sdk/client-dynamodb` | Base client for the checks of the daily question limit and the Spend stop, the read of the index age, and the storage of feedback and conversation questions and answers |
+| `@aws-sdk/client-dynamodb` | Base client for the Daily question cap, Spend stop, index age read, feedback and conversations |
 | `@aws-sdk/lib-dynamodb` | Document client, so the code never touches a raw `AttributeValue` |
 | `@aws-sdk/client-s3` | Corpus objects, state files and conditional writes |
 | `@aws-sdk/client-secrets-manager` | `GetSecretValue` for the source tokens |
@@ -136,11 +132,11 @@ We rate each risk. High means a change can lose data or break production, medium
 
 ### S3 Vectors has only raw CloudFormation resources (high)
 
-Amazon S3 Vectors, the AWS service that stores the vector index, holds the production index. CDK has no higher-level construct for it, so we use the raw resources for the vector bucket (the container that holds the index) and the index (the searchable store of document vectors), and CDK makes no checks on them. Chunking, the way the Knowledge Base splits each document into pieces for the index, cannot change after the data source exists, and a change to the non-filterable metadata keys replaces the index. Root `AGENTS.md` lists the settings that cannot change in place.
+Amazon S3 Vectors holds the production Index. CDK has no higher-level construct for it, so we use raw CloudFormation resources for `VectorBucket` and `VectorIndex`, and CDK performs no safety checks on them. Chunking and `nonFilterableMetadataKeys` cannot change in place (root `AGENTS.md`, "Cannot change in place").
 
 ### The answer's XSS safety is a dependency default (high)
 
-The chat renders the model's answer with `react-markdown`, a package that turns Markdown into page elements, and the answer comes from employee-written documents. `react-markdown` escapes raw HTML unless a plugin such as `rehype-raw` turns it back on, and the frontend source has no `rehype-raw`, no `dangerouslySetInnerHTML` and no `skipHtml` override. Adding `rehype-raw` would turn a malicious corpus document into script in a colleague's browser, a stored cross-site scripting (XSS) attack, where a page runs an attacker's script in the reader's browser, from a one-line dependency change. No test covers this, so a reviewer must reject `rehype-raw`, `dangerouslySetInnerHTML` and `skipHtml={false}` in the chat code.
+The chat renders answers with `react-markdown`, which escapes raw HTML unless a plugin such as `rehype-raw` turns it back on, and the frontend source has no `rehype-raw`, no `dangerouslySetInnerHTML` and no `skipHtml` override. Adding `rehype-raw` would allow a malicious corpus page to run stored XSS in a colleague's browser from a one-line dependency change. No test covers this, so reviewers must reject `rehype-raw`, `dangerouslySetInnerHTML` and `skipHtml={false}` in the chat code.
 
 ### Material UI v4 in the Backstage plugin (medium)
 
@@ -148,22 +144,16 @@ The plugin uses the legacy v4 line of Material UI, because the targeted Backstag
 
 ### Node 24 for build and run (low)
 
-CI builds on Node 24, the frontend requires Node 24 or newer, and every Node Lambda runs Node 24, while bundling runs on the CI or laptop Node. A Node API that the Lambda runtime lacks fails when the Lambda starts a new instance (a cold start), not in `pnpm run check`, so we keep the same major version everywhere.
+CI, the frontend and every Node Lambda all pin Node 24 so a bundled Node API never fails at Lambda cold start after passing `pnpm run check`.
 
 ### Held-back upgrades (low)
 
-We hold back TypeScript 7 because `typescript-eslint` does not support it yet, `jsonata` 2 because `evaluate` becomes async and the simulator needs a rewrite, and `jsdom` 31 because it reports CSS support for `field-sizing`, which breaks 1 chat test.
+Three packages are held below their latest major release (`typescript` 6, `jsonata` 1 and `jsdom` 25) for the compatibility reasons noted in the package tables above.
 
 ### Security audit of dependencies (low)
 
-In order to find known vulnerabilities, CI runs `pnpm audit --prod --audit-level=high`, which checks the production dependencies for advisories of high severity or above, in both install roots. This is an accepted risk for 1 react-router advisory in the frontend, because every Backstage release still requires react-router 6.
+In order to find known vulnerabilities, CI runs `pnpm audit --prod --audit-level=high` in both install roots. This is an accepted risk for 1 react-router advisory in the frontend, because every Backstage release still requires react-router 6.
 
 ### Every Node Lambda bundles its own AWS SDK (low)
 
-The query Lambda that answers questions, the Budget watcher Lambda that sets the Spend stop, the eval runner that scores the evaluation set, and the 7 ingestion Lambdas bundle the pinned AWS SDK clients. The artefacts are larger, and an AWS SDK security fix needs a redeploy of every function, not only a runtime update. We accept this, because the functions then run the pinned SDK version.
-
-The 7 ingestion Lambdas are:
-
-- 2 importer Lambdas that copy pages into the Corpus bucket.
-- 2 cleanup Lambdas that remove the stored content of a source by prefix (its state files, Corpus objects and source lock).
-- 3 Lambdas that accept, finalise and consume an index request, the queue message that an import sends after its last write.
+All 10 Node Lambdas (query, Budget watcher, eval runner, and the 7 ingestion Lambdas: 2 importers, 2 cleanup functions, and the index consumer, acceptance and finalise functions) bundle their pinned AWS SDK clients. Artefacts are larger and an SDK security fix requires redeploying every function, which we accept so runtime versions stay pinned.

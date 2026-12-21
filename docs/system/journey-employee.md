@@ -7,27 +7,27 @@ HIBA (Home of Intelligent Business Answers) answers your questions from the GitL
 [![A chat answer with citations](../assets/slides/ui-answer.png)](../assets/slides/ui-answer.png)
 
 1. Enter a question in the box at the bottom of the panel. Select the send button or press Enter.
-2. The question moves into the thread and the chat shows 3 moving dots while it waits. The send button becomes "Stop": select it to cancel the request. After a Stop or an error, the question comes back into the box, so you can send it again.
+2. The question moves into the conversation and the chat shows 3 moving dots while it waits. The send button becomes "Stop": select it to cancel the request. After a Stop or an error, the question comes back into the box, so you can send it again.
 3. Read the answer. Select a number in the text, or a source chip under the answer, to open the source page.
-4. Check the index age at the right of the row under the answer, which is the time since the oldest completed sync of any source. A warning can say that recent changes or some sources are missing.
+4. Check the index age at the right of the row under the answer, which is the time since the oldest [Last complete sync](../glossary.md#index-age-and-warnings) of any source. A warning can say that recent changes or some sources are missing.
 5. Ask a follow-up in the same conversation, or select the "New conversation" icon in the panel header to start again.
 6. Select the copy button under an answer to copy its text.
 
-To answer, the query Lambda, the AWS Lambda function that handles each question, searches the index for the pages that match your question, the Bedrock model we use for generation writes an answer from them, and the [Answer policy](../glossary.md), the single check before release, compares that answer with those pages before the chat shows it. If the pages cannot support the answer, the query Lambda returns a Refusal.
+To answer, HIBA searches the indexed pages, writes an answer from them, and checks that those pages support the answer before showing it. When the pages cannot support an answer, HIBA returns a [Refusal](../glossary.md#answers-and-refusals) instead of guessing. To see how answering works under the hood, read [Answering](answering.md).
 
-A follow-up question uses the latest questions and answers of the conversation, which we keep in the DynamoDB ConversationTable. A conversation becomes eligible for deletion in DynamoDB a fixed time after its last question and answer; the deletion runs in the background, so the data can remain longer. To see how long we keep conversation data, read [personal data and retention](data-flow-inventory.md).
+A follow-up question uses the latest questions and answers of your conversation. Conversations expire automatically a fixed time after their last turn. To see how long HIBA keeps conversation and feedback data, read [Personal data and retention](data-flow-inventory.md).
 
 ## Give feedback
 
-In order to tell the owner whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
+In order to tell the [Owner](../glossary.md#the-product-and-the-people) whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
 
 Thumbs-down opens a short report. Select 1 category and add a comment, both optional, then select "Send report". Feedback does not change the answer. If the submission fails, the chat shows an error.
 
 ## When the chat cannot answer
 
-In order to stop an answer the pages cannot support, the system applies checks. The chat can then refuse, show an error in place of the answer, or add a warning under it when the pages can be out of date.
+In order to stop an answer the pages cannot support, HIBA checks every reply. The chat can refuse, show an error (for example when the organisation reaches the [Daily question cap](../glossary.md#cost-limits)), or add a warning when the indexed pages can be out of date.
 
-The Daily question cap is the most questions the whole organisation can ask in one day. To see what each message means, what to do and which questions count against the cap, read [Chat messages and when they show](chat-messages.md).
+To see what each message means, what to do and which questions count against the cap, read [Chat messages and when they show](chat-messages.md).
 
 To see where each check sits, open the box below; the diagrams are wide, so scroll horizontally or open each image.
 

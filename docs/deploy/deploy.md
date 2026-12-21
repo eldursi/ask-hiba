@@ -58,11 +58,15 @@ Confirm the setup in GitLab: `main` appears under Settings → Repository → Pr
 In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights, whom the Owner named in [question 7](prepare.md#ask-the-owner-the-questions), creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
 
 - As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy. The Owner named who sets them in [question 9](prepare.md#ask-the-owner-the-questions).
-- As a role that the runner already has. Then every job on that runner receives the role, on every branch. To limit this, the runner admin marks the runner as protected. On an EC2 runner, the instance metadata hop limit must be 2 or more, because only then do the Docker containers reach the instance role.
+- As a role that the runner already has. Then every job on that runner receives the role, on every branch, so the runner admin must mark the runner as protected.
+
+??? note "EC2 runner instance metadata hop limit"
+
+    On an EC2 runner, set the instance metadata hop limit to 2 or more so Docker containers can reach the instance role.
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
 
-In order to stop a deploy that breaks a rule, the `deployment:review` job runs the model Region check, which verifies that the model profile points only to EU Regions, and it checks that the cost tag, the cost allocation tag of this system, is active and that the vector index is in the mode `ENHANCED`, and both jobs check that the grounding guardrail is correct. The identity needs the rights below for these checks and for the deploy itself.
+In order to stop a deploy that breaks a rule, `deployment:review` checks that the model profile points only to EU Regions, that the `project` cost-allocation tag is active and that the vector index is in mode `ENHANCED`, and both jobs verify the grounding guardrail. The identity needs the rights below for these checks and for the deploy itself.
 
 In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hnb659fds`, and a bootstrap role is a role that the CDK bootstrap creates in the account.
 
@@ -154,7 +158,7 @@ In order to deploy a newer revision of the repository or a changed `deployment/p
 6. Run the quick check, the script that [3. Hand over](hand-over.md#ask-1-question-and-run-the-quick-check) describes, with a question that worked before. The check exits 0.
 7. Check the alarms and the email with the commands of [3. Hand over](hand-over.md#check-the-alarms-and-the-alert-email).
    - No alarm is in `ALARM` that was not in `ALARM` before the deploy.
-   - The alarms send to the ops topic `OpsAlerts`, the SNS topic that emails the alert address, which the deploy does not replace, so the email subscription stays. Confirm that the subscription check prints an ARN, not `PendingConfirmation`.
+   - The alarms send to `OpsAlerts`, which the deploy does not replace, so the email subscription stays. Confirm that the subscription check prints an ARN, not `PendingConfirmation`.
 8. Ask a question on the Backstage demo page, the page that holds the chat. Backstage shows an answer with at least 1 citation.
 
 ## Add a project or a space

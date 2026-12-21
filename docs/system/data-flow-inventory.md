@@ -46,11 +46,13 @@ Notes on the table:
 
 ## Inventory
 
+Each numbered note in the table links to detail in [Notes on the inventory](#notes-on-the-inventory) below.
+
 | Data class | Where it lives (construct, Region) | Retention as configured | Writes | Reads |
 |---|---|---|---|---|
 | Question text | Audit record in log group `/rag/audit-retrieval` (`AuditLogGroup`, `RagRetrievalStack`, eu-west-1); in transit to Bedrock (note 17) | `RetentionDays.ONE_MONTH` (30 days) | Query Lambda role (`QueryFn`), which has write access to the log group | Only the Owner's AWS role |
 | Answers | Returned to the User. The audit record holds no answer text (note 1). The answer text is also kept in `ConversationTable` (next row). | Not stored apart from `ConversationTable`; the audit fields follow `RetentionDays.ONE_MONTH` (30 days) | Query Lambda | The User |
-| Conversation questions and answers | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last questions and answers of each session (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
+| Conversation questions and answers | DynamoDB `ConversationTable` (`RagRetrievalStack`, eu-west-1): the last questions and answers of each conversation (`conversationWindowTurns`), with the question, the answer and the cited passages (notes 15 and 16) | `ttl` 24 hours after the latest write; no point-in-time recovery (note 16) | Query Lambda (`PutItem` only) | Query Lambda (`GetItem` only), for the next follow-up; no `Query` or `Scan` |
 | Feedback comments | DynamoDB `FeedbackTable` (`RagRetrievalStack`, eu-west-1) (note 2) | `ttl` 30 days at write; TTL deletion is asynchronous, so items can outlive 30 days | Query Lambda (`PutItem` only) | Only the Owner's AWS role, through the console or when collecting new Evaluation set cases; the Pipe `FeedbackNotify` for the thumbs-down email (note 3) |
 | Citation snippets | Returned in the response; the text lives in the corpus bucket and the vector index, and a copy sits in `ConversationTable` (notes 4 and 16) | Corpus copy: not stored outside the corpus. Conversation copy: as the conversation row | Query Lambda | The User |
 | Source copies in S3 | `CorpusBucket` (`RagIngestionStack`, eu-west-1), prefixes `gitlab/` and `confluence/`; SSE-S3, public access blocked, SSL enforced (note 5) | Versioned; old versions 30 days (note 6) | GitLab and Confluence importer Lambdas and their cleanup Lambdas (`GitLabImport`, `ConfluenceImport`) | Same Lambdas, and the Knowledge Base role (`S3VectorsKb/KbRole`, read on the indexed prefixes) |
@@ -64,7 +66,7 @@ Notes on the table:
 | Model prompts and completions at Bedrock | Sent from the query Lambda to Bedrock; the model call runs in an EU Region through the `eu.` profile (note 8) | Not stored by this repo unless `invocationLogging=on`; Bedrock keeps no invocation log unless the account enables one | Query Lambda role | Bedrock service |
 | Bedrock model invocation logs | Off by default, and off in dev. Only with `invocationLogging=on`: log group `/rag/bedrock-invocations` (`RagRetrievalStack`, eu-west-1) (note 9) | 1 month; KMS key with rotation; a data protection policy masks (note 10) | Bedrock, through the `DeliveryRole` (only Bedrock in this account can assume it) | Humans with CloudWatch Logs read access (masked unless they hold `logs:Unmask`). Only the Owner's AWS role holds `logs:Unmask`. |
 | Answer-quality Eval judge data | Only when an Owner runs `pnpm run eval:score --judge agentcore` (note 11) | Not stored by this repo. AWS retention of on-demand `Evaluate` input is not known, because the AWS docs do not say. | The scorer with Owner credentials (`bedrock-agentcore:Evaluate`) | Owner |
-| CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), KB logs | 1 month, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
+| CloudWatch logs (operational) | One log group per Lambda and state machine: query, importers, cleanup, consumer, acceptance, finalise Lambdas, Budget watcher, the 2 sync machines (level ERROR), the Pipe `FeedbackNotify` (level ERROR, without the record: no `traceId`, comment or IP), Knowledge Base logs | 1 month, `DESTROY` | The function or service itself | Humans with CloudWatch Logs read access |
 | Scheduled evaluation results | Only with `--context evalSchedule` (dev): log group `RunnerLogs` (`RagRetrievalStack`, eu-west-1). Each run logs one `eval-run` line with every Evaluation set Question's answer text, citation snippets and audit record | 1 month, `DESTROY` | The eval runner Lambda | Humans with CloudWatch Logs read access |
 | Dead-letter queues | 3 SQS queues that hold messages that could not be processed, none with corpus or feedback text (note 20) | 14 days each (`retentionPeriod`) | EventBridge Scheduler, SQS and the Pipe `FeedbackNotify`, each after its retries (note 20) | Owner |
 | Secrets | Secrets Manager: `GitlabToken`, `ConfluenceToken`, and `ProxySecret` in `secret-header` mode | Until replaced; `removalPolicy` follows the stack | Owner by `put-secret-value`; CDK for the first `ProxySecret` value | Importer Lambdas; the query Lambda for `ProxySecret` |
@@ -81,18 +83,11 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 ### 3. Feedback notification
 
-The Pipe `FeedbackNotify`, an EventBridge Pipe that reads the DynamoDB stream of the feedback table (DynamoDB keeps the stream for 24 hours), sends one email for each thumbs-down report to the address behind the ops topic, which we call the alarm inbox. The email copies 4 fields from the item into the body as JSON: the trace id, the timestamp, the category and the comment. It never copies the question text, and there is no SMS. The email is a copy outside the 30-day rule: it sits in an inbox this repo does not control, and it cannot be edited later. There is no daily cap counter.
+Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. To see the full flow to the inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails). The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later.
 
-The pipe error log (level ERROR) holds the error, not the record. A failed record leaves its stream position in the dead-letter queue, which keeps it for 14 days, and we have not checked whether the message also holds the record. The EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and on [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) say that a stream source can send failed events to an SQS dead-letter queue, but they do not say whether the message holds the record or only its position. One forced pipe failure in dev and a read of the queue message would confirm it.
+??? note "Dead-letter queue payload detail"
 
-| Resource | Name |
-|---|---|
-| Pipe | `FeedbackNotify` |
-| Feedback table | `FeedbackTable` |
-| Ops topic | `OpsAlerts` |
-| Dead-letter queue | `FeedbackNotifyDlq` |
-
-To see the flow of a thumbs-down to the alarm inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails).
+    The pipe error log (level ERROR) holds the error, not the record. A failed record goes to `FeedbackNotifyDlq` (14-day retention), and we have not verified whether the SQS message holds only the stream position or also the record body: the EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) do not say. One forced pipe failure in dev would confirm it.
 
 ### 4. Citation snippets
 
@@ -112,8 +107,8 @@ We treat the whole audit log group as personal data, because a User can type per
 
 - About the question, the record holds a timestamp, the source IP, the Question text, the outcome, the status, the Trace
   id, the cited URIs, the retrieved keys, the steps, the latency in ms and the context usage percent.
-- About the session, a question in a conversation adds a SHA-256 hash of the session id, a flag for a restarted session and a flag
-  for an owner mismatch, which means that a user other than the one who started the session sent its id. We never store the raw id. The record also holds 2 more flags with no text: whether the retrieval fell back from hybrid (keyword plus vector) search to vector-only search, and whether the session save failed.
+- About the conversation, a question in a conversation adds a SHA-256 hash of the session id, a flag for a restarted conversation and a flag
+  for an owner mismatch, which means that a user other than the one who started the conversation sent its id. We never store the raw id. The record also holds 2 more flags with no text: whether the retrieval fell back from hybrid (keyword plus vector) search to vector-only search, and whether the session save failed.
 - About errors, the record holds the name of the error and a note that says why API Gateway refused the request. The error detail
   field holds the internal failure text that the response withholds: the raw AWS error message, which can name an account
   id, a role ARN or a Knowledge Base id. A separate status-read failure field holds the raw AWS error message when the
@@ -125,7 +120,7 @@ We treat the whole audit log group as personal data, because a User can type per
 
 ### 8. Bedrock calls
 
-Each question makes one call that embeds the question. An optional rerank call follows in eu-central-1, with the question and the passages, and only when a reranker is configured. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the guardrail grounding check, and the Non-answer check sends the question and the answer to a generation call.
+Each question makes one call that embeds the question. An optional rerank call follows in eu-central-1, with the question and the passages, and only when a reranker is configured. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the Grounding check, and the Non-answer check sends the question and the answer to a generation call.
 
 | What | Where it lives |
 |---|---|
@@ -137,43 +132,49 @@ The log is off in dev because it cannot be limited to this app. The setting is o
 
 ### 10. Invocation log masking
 
-The data protection policy masks names, emails, addresses, IP addresses, UK phone and national insurance numbers, card numbers and keys for readers without `logs:Unmask`. Masking starts at ingestion and is not retroactive.
+The data protection policy masks personal data on read for readers without `logs:Unmask`. Masking starts at ingestion and is not retroactive.
+
+??? note "Masked entity types"
+
+    The policy masks names, emails, addresses, IP addresses, UK phone and national insurance numbers, card numbers and keys.
 
 ### 11. Eval judge data
 
-The judge is off by default, and CI does not run it. For each answered Evaluation set case, the scorer sends the question, our answer and the cited passages (the sample corpus) to the AgentCore evaluation as 3 hand-built spans. It then makes 4 calls per case: Faithfulness, Correctness, ResponseRelevance and Refusal.
+The Eval judge is off by default and CI does not run it. The AWS documentation does not say how long AWS keeps on-demand `Evaluate` inputs, so we do not know that retention period.
 
-The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. The call returns the scores, labels and explanations in its response, and the scorer prints them and writes no file. The results page says that online evaluation results go to CloudWatch Logs and metrics, but it does not say what AWS keeps after an on-demand `Evaluate` call, so we do not know it.
+??? note "Eval judge spans, Regions and AWS references"
 
-| What | Where it lives |
-|---|---|
-| Call | `Evaluate` |
-| Online results log group | `/aws/bedrock-agentcore/evaluations/results/<online-evaluation-config-id>` |
-| AWS documentation | [judge Regions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-cross-region-inference.html), [results page](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/results-and-output.html) |
+    For each answered Evaluation set case, the scorer sends the question, our answer and the cited passages (the sample corpus) to AgentCore `Evaluate` as 3 hand-built spans and makes 4 calls per case: Faithfulness, Correctness, ResponseRelevance and Refusal. The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. The scorer prints scores, labels and explanations and writes no file.
+
+    | What | Where it lives |
+    |---|---|
+    | Call | `Evaluate` |
+    | Online results log group | `/aws/bedrock-agentcore/evaluations/results/<online-evaluation-config-id>` |
+    | AWS documentation | [Eval judge Regions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-cross-region-inference.html), [results page](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/results-and-output.html) |
 
 ### 12. Session storage in the browser
 
-The browser keeps the session value and the questions and answers it shows in memory only, and nothing goes into browser storage. No conversation is stored at Bedrock, and the system does not use `RetrieveAndGenerate` sessions.
+The browser keeps the session id and the questions and answers it shows in memory only, and nothing goes into browser storage. No conversation is stored at Bedrock.
 
 ### 13. "New conversation"
 
-The button in the widget only stops using the session. It does not delete the item in `ConversationTable`, and the item expires by TTL.
+The button in the widget only stops using the conversation. It does not delete the item in `ConversationTable`, and the item expires by TTL.
 
 ### 14. Session readers
 
-In mode `secret-header` the session belongs to one signed-in User. The User gets a signed session id, not the raw id, and a signed session id that another User sends starts a new session. In mode `none` the identity header can be forged. There, per-user session privacy is impossible: whoever holds the id can continue the conversation. The backend plugin never logs the session value. These rules apply to the `ConversationTable` session id.
+In mode `secret-header` the conversation belongs to one signed-in User. The User gets a signed session id, not the raw id, and a signed session id that another User sends starts a new conversation. In mode `none` the identity header can be forged, so whoever holds the id can continue the conversation. The backend plugin never logs the session value. These rules apply to the `ConversationTable` session id.
 
 For the decision on the API protection modes, read [The API is public unless a shared secret header protects it](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
 
 ### 15. Conversation questions and answers
 
-The table keeps one item per session with the last questions and answers (setting `conversationWindowTurns`). For each question, the item holds the question text and the final answer text with its `[n]` citation markers. This text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
+The table keeps one item per conversation with the last questions and answers (setting `conversationWindowTurns`). For each question, the item holds the question text and the final answer text with its `[n]` citation markers. This text is personal data, because a User can type personal data into a question. The stored question is the original text, not the rewritten one. The table uses the default DynamoDB encryption. A failed save serves the answer and sets `sessionSaveFailed` on the audit record.
 
 ### 16. Cited passages in the conversation
 
-An answered question stores the raw text of its cited passages: at most 5 per question, for the last 3 answered questions, 60,000 bytes in all, and at most 300,000 bytes for the whole item. The next follow-up sends at most 5 distinct earlier passages to the model (newest question first), and the guardrail grounding check receives only the passages the new answer cites.
+An answered question stores the raw text of its cited passages: at most 5 per question, for the last 3 answered questions, 60,000 bytes in all, and at most 300,000 bytes for the whole item. The next follow-up sends at most 5 distinct earlier passages to the model (newest question first), and the Grounding check receives only the passages the new answer cites.
 
-Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. We accept this for an internal tool. A read ignores an expired, missing or invalid `ttl`, so the next question starts a new session, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
+Each write sets `ttl` again, so a conversation that keeps citing a passage keeps it. There is no absolute limit, and no removal when the source page is withdrawn. We accept this for an internal tool. A read ignores an expired, missing or invalid `ttl`, so the next question starts a new conversation, and TTL deletion is asynchronous. A page withdrawn from the corpus stays in an active conversation until that expiry.
 
 ### 17. Other copies of the question
 
@@ -181,13 +182,19 @@ The question text is also kept in `ConversationTable` (row "Conversation questio
 
 ### 18. State files
 
-The file holds paths, ids, content hashes (SHA-256), S3 ETags (the version tags that S3 gives each object), versions, the documents the importer held back and the reason for each, failure records, the point where a paused listing resumes, and the owner mark, which holds the Lambda invocation that works on the project or space and the time until which no other invocation can take it over.
+State files hold no document text, title or personal data: only paths, hashes and sync metadata under `ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`.
 
-Each project or space has one state file in the Corpus bucket, and only the importer calls for that project or space write it. The key of the file is `ingestion-state/<source>/<URL-encoded project or space>.json`.
+??? note "Fields stored in each state file"
+
+    Each state file holds paths, ids, content hashes (SHA-256), S3 ETags, versions, held-back records and reasons, failure records, paused-listing cursors, and the owner mark (which holds the Lambda invocation and expiry for that scope). Only the importer and cleanup Lambdas for that source write it.
 
 ### 19. Source lock writers
 
-The source lock is an item in the DynamoDB system state table that lets only one sync of a source run at a time, and the steps below write it. ImportSource is the state machine that imports a source, and IndexSource is the state machine that starts and follows the indexing job for an import. The acceptance Lambda is the Lambda of IndexSource that both state machines call to take the lock. It writes the lock when it accepts an import and when it hands the import to IndexSource. ImportSource writes it when it marks the import as draining (`MarkDraining`) and when it releases it (`Release`). IndexSource writes it when it records the index job (`RecordIndexJob`). FinaliseResult, the IndexSource step that handles the final outcome of the indexing job, writes it when it commits the result and deletes the lock. After a timeout, an abort or an uncertain indexing result, a run leaves the source lock in place for the next schedule.
+The source lock item (`lock#<source>` in `SystemStateTable`) holds only operational sync state (owner id, expiry, draining flag and `indexJobId`), never personal or corpus data.
+
+??? note "Which steps write the source lock"
+
+    ImportSource imports a source, and IndexSource starts and follows the Ingestion job. The acceptance Lambda writes the lock when accepting an import and when handing it to IndexSource. ImportSource writes it on `MarkDraining` and `Release`. IndexSource writes it on `RecordIndexJob`, and `FinaliseResult` deletes it on commit or release. After a timeout, abort or uncertain indexing result, a run leaves the lock for the next schedule.
 
 ### 20. Dead-letter queues
 

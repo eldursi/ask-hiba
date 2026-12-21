@@ -10,7 +10,7 @@ In order to keep the index in line with the sources, we run a sync: one run that
 
 In order to keep the index in line with the sources, a sync runs twice a day for each source when the schedules are enabled. A schedule starts the import machine, the ImportSource step function, for each source. ImportSource first locks the source with the source lock, a record in the DynamoDB system state table that names the one run allowed to write the source's documents, and then it starts a separate run for each project or space. Each of these runs calls the importer Lambda until its project or space is done, and the importer writes only changed documents, using one state file per project or space to resume after a stop.
 
-After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock ingestion job for the source. When a clean job follows a complete import, IndexSource records the last complete sync in the same table and releases the lock.
+After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock Ingestion job for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#index-age-and-warnings) (the time of the last import that was fully indexed) in the same table and releases the lock.
 
 The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import. For each source, the diagram below has its schedule, its ImportSource execution and its IndexSource run, with the queue and the Knowledge Base that both sources share. To look up a state name, a timing or a limit of the sync, read the [Sync reference](sync-reference.md).
 
@@ -43,7 +43,7 @@ In order to copy the changed documents of a source into the Corpus bucket while 
         EA->>EA: SelectSource - the projects or spaces, concurrency and limits are fixed at synth
         EA->>AC: AcquireImport - scheduled lock check
         AC->>DDB: conditional put of lock#n, owner import#run, expiry 45,000 s
-        alt previous execution still running, or a source indexing job is active
+        alt previous execution still running, or a source Ingestion job is active
             EA->>EA: Skipped - no email
         else source lock taken
             Note over EA: the projects or spaces follow in the next diagram
@@ -83,17 +83,11 @@ With the source locked, ImportSource starts one child execution, a separate Step
         end
     ```
 
-When every child has ended, ImportSource checks their results. If any child is unsafe, ImportSource marks the lock as draining, so that no new importer call starts, and waits for the drain, a fixed wait for the importer calls that can still be writing. It then releases the lock, sends one email and ends as failed. Otherwise ImportSource calls the cleanup Lambda of the source, which deletes the documents and the state file of each project or space that left the allowlist, the configured list of projects or spaces. When cleanup is done, ImportSource puts one index request on a queue in Amazon SQS, the AWS message queue service, and ends. The source lock stays held, so that IndexSource can take it over.
-
-The index request carries 2 flags. The import is complete when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it incomplete. The import is partial when any child finished with a held-back document or could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed indexing job.
-
-To see every state of ImportSource and how it routes, the results the importer returns and the cases that count as unsafe, read [ImportSource](sync-reference.md#importsource) in the Sync reference.
+When every child execution ends, ImportSource checks the results. If any scope returned `unsafe`, ImportSource marks the lock as draining, waits for the drain, releases the lock, emails `OpsAlerts` and ends failed ([ImportSource](sync-reference.md#importsource)). Otherwise it runs cleanup for removed projects or spaces and puts 1 index request on SQS (marking whether the import was complete and whether it was partial; it sends a request even when nothing changed so a failed Ingestion job heals on the next run). The lock stays held until IndexSource takes it over.
 
 ## How an importer call resumes after a stop
 
-In order to let a large project or space take many importer calls, each call continues where the last one stopped. The importer keeps one state file for each project or space in the Corpus bucket, outside the indexed folders, and every write to it names the version of the previous write, so 2 calls cannot both write it. The state file records the change cursor, the stored version of each document and the owner mark, a marker that names the one call allowed to write that project or space.
-
-A call first checks that its run still holds the source lock, and then reads the state file. If nothing changed since the cursor, it returns complete with no writes. Otherwise it writes its owner mark, lists the changes, removes the documents that are gone, and then fetches and writes the rest in batches of 25 documents. Before each batch, the state file names the keys of the batch as in flight, and after the batch it records their new versions, so a stop loses at most 25 documents of work. The call checks the lock again before every batch, and a call that lost the lock writes nothing more. When little time of the call is left, the call saves its listing, clears the owner mark and returns, so that the child calls again. The cursor moves only when no document of the project or space is unread or pending.
+In order to let a large project or space span multiple Lambda calls, the importer keeps 1 conditional-write state file per project or space outside the indexed folders (storing the change cursor, stored document versions and an Owner mark). Each call checks the source lock, processes changed documents in batches of 25, records in-flight keys before writing so a stop loses at most 1 batch, and exits cleanly before its timeout so the next call resumes. If a call times out or crashes, the run fails safely and the next scheduled run recovers from the state file. For write rules, half-written safety and held-back rules, read [The state file of a scope](sync-reference.md#the-state-file-of-a-scope).
 
 ??? example "An importer call works on one project or space"
 
@@ -158,17 +152,13 @@ A call first checks that its run still holds the source lock, and then reads the
         end
     ```
 
-A call that times out or crashes does not resume inside the same run: its child ends unsafe, so the whole source run fails. The call of the next run then finds the expired owner mark, fetches the in-flight documents again from the source and continues from the last saved state.
-
-To see the write rules of the state file, why a half-written document and metadata file are safe to index, and when a document is held back, read [The state file of a scope](sync-reference.md#the-state-file-of-a-scope) in the Sync reference.
+To see the write rules, half-written safety and held-back document conditions in detail, read [The state file of a scope](sync-reference.md#the-state-file-of-a-scope).
 
 ## How IndexSource indexes the source
 
-In order to index the imported documents and record the last complete sync, the index request goes to one queue that both sources share. A consumer Lambda, the function that reads the queue, takes one message at a time and starts an IndexSource run named after the source and the import, so a duplicate request starts nothing new. A message that fails 5 times goes to the dead-letter queue of the index queue.
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import (a duplicate starts nothing new; 5 failures send the message to `IndexSourceDlq`).
 
-IndexSource first moves the source lock from the import run to itself. It then starts one Bedrock ingestion job for the data source of the source, records the job id on the lock and polls the job every 60 s until it ends. When the job ends, the FinaliseResult Lambda decides the result. A clean job after a complete import commits: one DynamoDB transaction writes the last complete sync of the source and deletes the lock, and then the Lambda publishes the freshness metric. A clean job after an incomplete import releases the lock, and the last complete sync does not move. When a newer import is already recorded, the run releases the lock. Every other ending sends one email, "RAG sync: index failed", and either releases the lock or keeps it when a job is active or its state is unknown.
-
-Both sources share one Knowledge Base, and Bedrock runs only 1 ingestion job at a time for each Knowledge Base. When the 2 IndexSource runs meet, Bedrock refuses the later start, and IndexSource retries it 3 times, 300 s apart.
+IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base (1 concurrent Ingestion job), so if both IndexSource runs meet, Bedrock refuses the second start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"RAG sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
 
@@ -201,21 +191,19 @@ To see each state of IndexSource and what each ending of the job does to the las
 
 ## How the source lock keeps 2 runs apart
 
-In order to keep 2 runs from importing and indexing the same source at once, each source has one source lock, which names the one run allowed to write the documents of the source or index them. Without it, 2 runs could both import before either started an ingestion job, and they would race on S3 and the state files. Because the importer writes a document and then its metadata file, no job may read a source while it imports. One hold of the lock lasts from the start of the import to the commit or release at the end of indexing.
-
-The lock has a fixed expiry that nothing renews. When a scheduled run finds the lock of a run that has ended, it takes the lock over only when that is safe: for an import run, after the expiry and the drain, and for an index run, once no ingestion job of the source is running. To see the expiries and each recovery case, read [The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference.
+In order to stop 2 runs from importing and indexing the same source at once (racing on S3, state files or document/metadata pairs), each source has 1 [Source lock](../glossary.md#how-a-sync-works). The lock is held from the start of the import to the commit or release at the end of indexing, carries a fixed expiry, and is recovered automatically by the next schedule once safe ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
 
 ## How a document becomes a retrievable chunk
 
-In order to make a GitLab Markdown file searchable, the importer reads the file when its content has changed and writes it, with its metadata file, to S3. Because the importer never rewrites unchanged bytes, the Knowledge Base does not embed unchanged content again. The Knowledge Base then splits the text into chunks with semantic chunking and turns each chunk into a vector with the embedding model that the configuration sets, and it stores the vectors in Amazon S3 Vectors. When a newer version of a stored document is held back, the scope run marks the document `deprecated: true` in its metadata file, and at question time the retrieval filter drops that document.
+In order to make a GitLab Markdown file or Confluence page searchable without re-embedding unchanged bytes, the importer writes only changed bodies and metadata files to S3. The Knowledge Base runs semantic chunking, embeds chunks into S3 Vectors, and marks held-back documents `deprecated: true` so questions skip them ([Answering](answering.md)).
 
-To see each stage, read [Stages 1 to 4 of the RAG pipeline](sync-reference.md#stages-1-to-4-of-the-rag-pipeline) in the Sync reference and [Stages 5 to 8](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline) in the question path reference. To follow one sample page through these stages, read [From a sample document to a cited answer](code-tour.md#from-a-sample-document-to-a-cited-answer) in the code tour. To see where personal data flows, read [Personal data and retention](data-flow-inventory.md).
+To see each stage, read [Stages 1 to 4 of the RAG pipeline](sync-reference.md#stages-1-to-4-of-the-rag-pipeline), [Stages 5 to 8](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline), [Code tour](code-tour.md#from-a-sample-document-to-a-cited-answer) and [Personal data and retention](data-flow-inventory.md).
 
 ## What Content owners and the Owner see
 
-A Content owner, the person responsible for the pages of one project or space, sees a change to a page in the answers once a sync of its source has imported the page and the ingestion job has indexed it. The sync runs twice a day, and every answer and Refusal shows the Index age, the time since the oldest last complete sync over all sources. When a Content owner adds the `deprecated` label to a Confluence page, the next import marks the page deprecated in its metadata file, and the retrieval filter drops it from answers. When a project or space leaves the configured list, the cleanup Lambda deletes its documents when the next import runs its cleanup.
+A Content owner sees edits in answers once a scheduled sync imports and indexes them; every answer shows the Index age, and deprecated or removed scopes leave the index on the next sync ([Publish, change or remove a page](journey-content-owner.md)).
 
-In order to send a notification when a sync fails or stops, we set alarms on the sync that publish to the ops topic, the SNS topic that emails the alert address. A failed ImportSource run sends its own email, "RAG sync: import failed", so it has no failed-run alarm, and a failed IndexSource run sends "RAG sync: index failed". The freshness alarm of each source fires when the metric of the last complete sync stops, which covers a failed, timed-out, aborted, incomplete or often skipped run, and a schedule that never fired. Separate alarms watch each machine's timed-out and aborted runs, the schedule dead-letter queue, the age of the oldest request in the queue and the queue's dead-letter queue. The timed-out ImportSource alarm means the 12 h timeout. The importers also alarm on held-back documents and on a project or space they cannot read, and the Knowledge Base alarms on documents that failed in an ingestion job.
+In order to report sync failures, failed runs send 1 email (`"RAG sync: import failed"` or `"RAG sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
 
 ??? example "Alarms of the ingestion stack"
 

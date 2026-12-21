@@ -8,7 +8,7 @@ ImportSource and IndexSource are the 2 state machines that import a source and i
 
 ## Amazon Bedrock Knowledge Bases
 
-The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the vector index in Amazon S3 Vectors, the AWS vector store, and we declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Chunking is the splitting of each document into passages, and we use semantic chunking. It cannot change after we create a data source, so a chunking change also changes the data source name suffix (to see the chunking stage, read [stage 2](sync-reference.md#stage-2-chunking)). The embedding model cannot change in place either: a change replaces the Knowledge Base.
+The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the Index in Amazon S3 Vectors, and we declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Semantic chunking splits each document into passages and cannot change in place: a chunking change also changes the data source name suffix ([stage 2](sync-reference.md#stage-2-chunking)). The embedding model cannot change in place either: a change replaces the Knowledge Base.
 
 | Logical ID | Resource | Detail |
 |---|---|---|
@@ -27,7 +27,7 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the vecto
 
 A guardrail is a Bedrock filter that checks text. We use 2: a grounding guardrail on the finished answer and an input-output guardrail inside the answer call.
 
-The grounding guardrail checks the finished answer against the retrieved sources and blocks it when the grounding score is too low. The system uses it only after the answer, through `ApplyGuardrail`, once per answer. It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it.
+The grounding guardrail checks the finished answer against the retrieved passages and blocks it when the grounding score is too low. The system uses it only after the answer, through `ApplyGuardrail`, once per answer. It uses the Standard tier through the EU guardrail profile. CloudFormation cannot set the grounding tier, so a custom resource creates the guardrail, updates it with the full policy every time, and deletes it.
 
 The input-output guardrail checks the question for prompt attacks and harmful content, and it masks personal data in the answer. On the question, it applies the filters in the table below.
 
@@ -61,7 +61,7 @@ The query Lambda and the sync machines call a small set of Bedrock APIs. We do n
 | `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) |
 | `Converse` | The answer, the follow-up rewrite and the Non-answer check |
 | `Rerank` | Optional reranking, in the Region eu-central-1 |
-| `ApplyGuardrail` | The guardrail grounding check |
+| `ApplyGuardrail` | The Grounding check |
 | `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job in the IndexSource machine; the start call has its own retry setting for index capacity |
 | `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release, from the acceptance Lambda and `FinaliseResult` |
 
@@ -77,7 +77,7 @@ We keep the documents, the state files and the docs site in S3.
 
 ## Amazon S3 Vectors
 
-S3 Vectors is the vector database of the system, and its resources are in the Knowledge Base section. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
+Amazon S3 Vectors holds the Index of the system, and its resources are in the Knowledge Base section. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
 
 
 ## Amazon DynamoDB
@@ -88,7 +88,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 |---|---|---|
 | `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify`. |
-| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per session, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
+| `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
 
 To see how long each item stays, read [Personal data and retention](data-flow-inventory.md).
 
@@ -143,7 +143,7 @@ Logs hold the audit trail, the operational logs of every Lambda and sync machine
 
 ## Amazon CloudWatch alarms and dashboard
 
-In order to send a notification when a sync stalls or needs attention, when the answer path breaks, or when we have reached the daily question limit or stopped spending for the month, we build each alarm with 1 helper and wire it to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. To see every alarm by its full id, with its meaning and what to check or do first, read the [runbook](../RUNBOOK.md).
+In order to send a notification when a sync stalls or needs attention, when the answer path breaks, or when we have reached the Daily question cap or stopped spending for the month, we build each alarm with 1 helper and wire it to the ops topic, the SNS topic that emails the alert address, on both ALARM and OK. No alarm covers a failed ImportSource or IndexSource run, because a failed run sends its own email. To see every alarm by its full id, with its meaning and what to check or do first, read the [runbook](../RUNBOOK.md).
 
 ## Amazon SNS
 
@@ -172,7 +172,7 @@ Each source has its own schedule, and 1 EventBridge Pipe turns thumbs-down feedb
 
 Each schedule starts 1 ImportSource execution twice a day in UTC. The flexible window is off, and a failed start retries 2 times within 1 hour and then goes to the DLQ. The `syncSchedulesEnabled` setting turns the schedules on, and the CDK synth step refuses that setting together with `sourceMock=true`. The schedule role is trusted only for this account, and it can start ImportSource and send to the DLQ, nothing else. The schedules exist when at least 1 GitLab project or Confluence space is configured.
 
-The Pipe reads the feedback table's stream from `LATEST`, in batches of 1, with 2 retries and a maximum record age of 3600 s. It passes only records with `NewImage.verdict = down`. An input template copies 4 fields into 1 JSON message and sends it to the ops topic. The Pipe role is trusted only for this account, and it can read that stream, publish to the ops topic and send to the DLQ, nothing else. The Pipe writes errors at level `ERROR`, without the record, to its own log group. The feedback email has no daily cap.
+The Pipe reads `FeedbackTable`'s stream from `LATEST` and forwards thumbs-down records (`NewImage.verdict = down`) to the ops topic ([Feedback on an answer](question-path-reference.md#feedback-on-an-answer)). Its role is trusted only for this account, and can read that stream, publish to the ops topic and send to the DLQ. The Pipe logs errors at level `ERROR`, without the record, to its own log group.
 
 | Item | Names |
 |---|---|
@@ -190,7 +190,7 @@ In order to import and index a source, the sync runs 2 Step Functions state mach
 - Both write execution logs at the error level.
 - Each has a timeout as a safety limit.
 - Each has a fixed name, the stack name followed by the machine name, so its execution role can trust Step Functions for that 1 machine only.
-- The `SyncNoRedrive` managed policy denies redrive for every role, on the executions of both machines and on the per-project or per-space child executions that ImportSource starts (starting at `ImportBatch`), because a redrive resets the machine timeout. To rerun, we start a new execution.
+- The `SyncNoRedrive` managed policy denies redrive for every role on both machines and on the per-project or per-space child executions that ImportSource starts ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
 
 To see the whole sync from schedule to finished index, read [The ingestion path, end to end](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). To see every state of both machines, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state).
 
@@ -216,11 +216,7 @@ The shared secret exists in the retrieval stack only in mode `secret-header`, an
 
 ## AWS Budgets and Cost Anomaly Detection
 
-We set 2 budgets, one monthly and one daily, to watch the cost, and Cost Anomaly Detection watches for sudden spend. At 100 % of actual spend, the monthly budget notifies the budget topic, the SNS topic that starts the Budget watcher Lambda, while the daily budget only alerts. To see how the budgets work with the daily question cap and the Spend stop, and how a person clears the Spend stop, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
-
-Both budgets are scoped to this project, not to the account. They carry a cost filter on the project tag, and the CDK app adds the `project=rag-system` tag to every resource in every stack. The filter is fixed in code, and no context key turns it off. To see why the filter matters in an account that we share with another project, read [Sharing the AWS account](#sharing-the-aws-account). We check the filter with 2 architecture tests, one on both budgets and one on the 2 stacks.
-
-The filter needs the `project` cost-allocation tag to be active in the Billing console (Billing, Cost allocation tags, User-defined). Until then the filter matches no spend, the budget never reaches 100 %, and the Budget watcher never sets the Spend stop. Activation applies only to usage recorded after it. To see who activates the tag and how long each step takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag). Check with a tag-scoped Cost Explorer query before you rely on the Budget watcher.
+We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=rag-system` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, [Sharing the AWS account](#sharing-the-aws-account) explains why the tag filter is required, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
 
 | Item | Value | Names |
 |---|---|---|
@@ -280,7 +276,7 @@ The dev deploy script asks STS who the caller is (`aws sts get-caller-identity`)
 
 ## Amazon Bedrock AgentCore Evaluations
 
-An evaluator can score a run offline on a laptop with the opt-in Eval judge. The script calls 4 built-in judges for each answered case and reads the run's observations document. No stack deploys anything for it, and it is not a runtime dependency.
+An evaluator can score a run offline on a laptop with the opt-in Eval judge. The script calls 4 built-in Eval judges for each answered case and reads the run's observations document. No stack deploys anything for it, and it is not a runtime dependency.
 
 | Item | Detail |
 |---|---|
@@ -290,8 +286,6 @@ An evaluator can score a run offline on a laptop with the opt-in Eval judge. The
 ## Models
 
 The system uses 3 model roles: an embedding model, an optional reranker and a generation model. Every model comes from configuration, and the code holds no model ID. The settings that change accuracy are hybrid search, the `deprecated` metadata filter and `numberOfResults`.
-
-The embedding model, the model that turns text into vectors for search, has no default in the code. The dev configuration sets Titan Text Embeddings V2, and production sets its own value. A change replaces the Knowledge Base and needs a full re-ingest.
 
 | Role | Identifier | Detail |
 |---|---|---|

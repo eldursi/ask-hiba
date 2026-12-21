@@ -26,13 +26,11 @@ Another project, `project-agent`, deploys into the same AWS account and Region, 
 
 ## EU residency
 
-In order to keep data in the EU, both stacks run in eu-west-1. A Bedrock inference profile (the AWS routing name for a model) can send a model call to another EU Region, and the optional Rerank model (it reorders search results) runs in eu-central-1. CloudFront and AWS Budgets are global services that the stacks use.
-
-When `cdk synth` runs, it refuses a system inference-profile ARN whose prefix is not `eu.`. An application inference profile has a random ID, so that check cannot see where it routes. In order to stop a call leaving the EU, the deploy tools read the profile's destinations and refuse any Region outside the allowed EU list.
+In order to keep data in the EU, both stacks run in `eu-west-1`. Model calls use `eu.` cross-Region inference profiles (optional Rerank runs in `eu-central-1`), and both `cdk synth` and the deploy checks refuse any destination outside the EU ([Model configuration](question-path-reference.md#model-configuration)). CloudFront and AWS Budgets are global AWS services.
 
 ## The RAG pipeline
 
-The RAG pipeline (retrieval-augmented generation) is what turns a source document into a checked answer, and a document passes 8 stages between its source and an answer. Bedrock manages 3 of them, chunking, embedding and vector storage, and the repository owns the others. The query Lambda runs retrieval and generation itself (stages 5 to 7), which means one embedding call, one S3 Vectors `QueryVectors` call and then `Converse`, and the application owns the Answer policy (stage 8). There is one answer path, with no exact lookup and no `related` link.
+The RAG pipeline turns a source document into a checked answer in 8 stages. Bedrock manages chunking, embedding and vector storage (stages 2 to 4), while our code owns ingestion, hybrid retrieval, generation and the Answer policy (stages 1 and 5 to 8).
 
 | Stage | What happens | Who runs it |
 |---|---|---|
@@ -53,7 +51,7 @@ In order to send a notification when something breaks, CloudWatch alarms publish
 
 ### Alarms and observability of the retrieval stack
 
-In order to be told when the retrieval stack fails, we set alarms, and the diagram shows 10 of them. The feedback queue alarm and the 3 cost alarms are in the diagrams of the feedback email and the Budget watcher.
+In order to notify the team when the retrieval stack fails, CloudWatch alarms watch the API, query Lambda and audit log (10 alarms in the diagram below; the feedback and cost alarms appear in the next two sections).
 
 ??? example "Alarms of the retrieval stack"
 
@@ -106,7 +104,7 @@ In order to tell the team about a negative rating, a Pipe (the AWS service that 
 
 ### The Budget watcher
 
-In order to stop spending when the monthly budget is used up, AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop. To see how the budgets, the daily question cap and the Spend stop work together, and how a person clears the Spend stop, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+In order to stop spending when the monthly budget is used up, AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda to set the Spend stop (the DynamoDB item closing `/query` until cleared). To see how the budgets, the Daily question cap and the Spend stop work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 ??? example "The Budget watcher"
 
@@ -171,7 +169,7 @@ In order to score the answers offline, a person can run AgentCore Evaluations (t
 
 We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. A dev deploy resolves the model ARN from Bedrock, shows the diff by default, checks the account read-only with `--checks`, and deploys with `--deploy`. A production deploy runs 3 steps, in CI only: validate, review and production deploy. To see the CI stages, jobs and checks, read the [CI pipeline](../ci-pipeline.md). A quick check script and an evaluation script call a deployed API.
 
-In order to host the docs site in our own account, Zensical builds `docs/` into `site/`, and the docs stack publishes it to a private S3 bucket behind CloudFront. We store Mermaid and the fonts in the repository, so the site works offline and behind a firewall. We use no GitLab Pages, no GitHub Pages and no outside docs service.
+In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and `RagDocsStack` publishes it to a private S3 bucket behind CloudFront. Mermaid and web fonts are vendored in the repository so the site works offline and behind a firewall.
 
 | Item | Command |
 |---|---|
@@ -180,22 +178,19 @@ In order to host the docs site in our own account, Zensical builds `docs/` into 
 | Quick check | `pnpm run quick-check` (needs `RAG_BASE_URL`) |
 | Evaluation against a deployed API | `pnpm run eval:live` |
 
-### Custom resources
+### Custom resources and pre-deploy checks
 
-We declare the Knowledge Base and the other resources as native CloudFormation resources. Three resources are custom resources, because CloudFormation cannot set them:
+We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property, and `cdk synth` plus the deploy tools verify EU routing, query settings and vector index mode before deployment.
 
-- A custom resource, always on, turns on full-text search on the vector index. The native CloudFormation property fails in eu-west-1 with a 403.
-- A custom resource, always on, owns the guardrail that checks that an answer is grounded in the sources, because the native CloudFormation guardrail resource cannot set the grounding tier, the strictness level of that check.
-- With the context setting `invocationLogging=on`, a custom resource sets Bedrock model invocation logging. CloudFormation has no resource type for it.
+??? note "Custom resources and deploy-time checks"
 
-If we move to a Managed Knowledge Base, we declare it with the native type, not a custom resource.
+    Three custom resources exist because CloudFormation cannot configure them natively:
 
-### What synth and the deploy tools check
+    - `TextSearchConfig` enables full-text search on the S3 Vectors index ([Stage 4: Index](sync-reference.md#stage-4-index)).
+    - `GroundingGuardrail` creates the Standard-tier grounding guardrail.
+    - Optional `invocationLogging=on` configures Bedrock model invocation logging.
 
-Before a deploy, `cdk synth` and the deploy tools check the configuration, such as the EU-only model rule above and the vector index mode.
-
-- In order to keep the query Lambda's settings in one place, we declare them all in 1 query settings file. `cdk synth` fails when the code uses a setting that the file does not list, and the Lambda fails when it starts if a required setting is missing.
-- Hybrid search runs only on an `ENHANCED` vector index. The production deploy review reads the index mode with the S3 Vectors SDK and refuses any other mode. On a first deploy there is no index yet, so it only warns.
+    Before a deploy, `cdk synth` validates every query setting against `contracts/query-settings.ts` and refuses non-EU `modelArn` prefixes, while `pnpm run deploy:review` checks that the vector index mode is `ENHANCED` (warning on a first deploy when no index exists yet).
 
 ??? example "The checks before a deploy"
 

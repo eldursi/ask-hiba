@@ -22,7 +22,7 @@ The chat widget in Backstage sends the text of the question, and a follow-up als
 
 ### 2. Backstage backend
 
-The backend plugin forwards the body and adds the identity of the caller, a SHA-256 hash of the user. When a shared secret is set, it also adds the secret. On a query it also forwards the session id, and it limits each user to 1 question at a time, with a burst of 5 questions and then 10 questions a minute, and all users together to 18 questions in flight. These limits are fixed in the backend plugin code.
+The backend plugin forwards the body, adds a SHA-256 hash of the signed-in user, forwards the session id on a follow-up, and adds `x-rag-shared-secret` when configured. It also enforces the Backstage backend per-user and total in-flight limits. To see those values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path).
 
 When the API gives no answer before the plugin's deadline, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
 
@@ -32,7 +32,7 @@ When the API gives no answer before the plugin's deadline, the plugin answers 50
 
 ### 3. API Gateway
 
-In order to control who can call the API, we run it in one of 2 protection modes, `none` and `secret-header`. The API is a public REST API, and in the default mode, `none`, it checks nothing. In this mode anyone with the URL can read the corpus. In `secret-header`, the Backstage backend plugin sends a shared secret in a header, and the API entry Lambda, the function that receives each request from the API, checks it. The stage throttle, the request limit set on the API Gateway stage, limits the request rate and answers 429 above that rate.
+The API is a public REST API with a stage throttle that returns 429 above its rate. Access protection (`none` or `secret-header`) is enforced at API entry in the query Lambda rather than by an API Gateway authoriser. To read about both modes, see [API protection modes](answering.md#api-protection-modes).
 
 ??? example "Step through API Gateway"
 
@@ -93,7 +93,7 @@ Generation has one production implementation. When it stops, the result depends 
 
 ### 9. Answer policy
 
-The Answer policy resolves the citations, runs the guardrail grounding check, the only grounding check in the system, and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
+The Answer policy resolves the citations, runs the Grounding check (the only grounding check in the system), and then runs the Non-answer check, which is on by default. It is the only place that releases an answer. When the sources do not support the answer, the response is 200 with `refused: true`, a Refusal.
 
 ??? example "Step through the Answer policy"
 
@@ -101,7 +101,7 @@ The Answer policy resolves the citations, runs the guardrail grounding check, th
 
 ### 10. Audit
 
-The audit step writes the audit record with its steps and the latency. A question in a conversation adds a hash of the session id, and never the id itself. It also adds a flag when the session restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
+The audit step writes the audit record with its steps and the latency. A question in a conversation adds a hash of the session id, and never the id itself. It also adds a flag when the conversation restarted, and a flag when, in mode `secret-header`, the caller sent a session id that was not signed for it. It can also add a flag when the search fell back from hybrid search to vector search only, a flag for a failed session save, and the error text of a failed read of the index age.
 
 An answered question must have its audit record. Therefore, when the write fails, the response is 502 and the answer is withheld.
 
@@ -270,7 +270,7 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Retrieval | `ConverseGeneration.generate` in `src/implementations/bedrock/converse-generation.ts`; `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; `QUERY_SETTINGS.numberOfResults`, `rerankerModelArn`, `DEFAULT_RERANK_CANDIDATES` and `DEFAULT_PASSAGES_TO_MODEL` in `contracts/query-settings.ts` |
 | Draft generation | `ConverseGeneration`; `passageHeader` in `src/core/passage-header.ts` |
 | Citation check | `parseCitationMarkers` in `src/implementations/bedrock/converse-generation.ts`; `resolveCitations` in `src/modules/answering/answer-policy.ts` |
-| Guardrail grounding check | `GuardrailsGrounding` in `src/implementations/bedrock/guardrails-grounding.ts`; context `groundingThreshold` in `contracts/query-settings.ts` |
+| Grounding check | `GuardrailsGrounding` in `src/implementations/bedrock/guardrails-grounding.ts`; context `groundingThreshold` in `contracts/query-settings.ts` |
 | Non-answer check | `BedrockNonAnswerCheck` in `src/implementations/bedrock/bedrock-non-answer-check.ts`; context `nonAnswerCheck` |
 | Release | `AnswerPolicy.finalise` in `src/modules/answering/answer-policy.ts`; `toResponse` in `src/modules/serving/query-handler.ts` |
 | The response | `AnswerBody` and `toResponse` in `src/modules/serving/query-handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json` |

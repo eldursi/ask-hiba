@@ -1,23 +1,12 @@
 # GitLab CI pipeline
 
-In order to check every change before it reaches production, we run a GitLab CI pipeline, defined in `.gitlab-ci.yml` at the repository root. CI (continuous integration) is a set of automatic checks that run on every change.
+In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. Five validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
 
-5 validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
-
-The repository remote is GitHub, and the Owner (the person who makes the decisions for this project) names the company GitLab project that runs the pipeline. The Deployer (the role that configures and deploys) sets up that project, its runner (the machine that executes the jobs) and its CI/CD variables (the settings that the jobs read) as [2. Deploy](deploy/deploy.md#set-up-the-gitlab-project) describes.
+The repository remote is GitHub, and the Owner names the company GitLab project that runs the pipeline. The Deployer sets up that project, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
 
 ## Jobs and stages
 
-The pipeline runs 3 stages in order. The `validate` stage checks the code: its jobs run at the same time and need no AWS credentials. The `review` stage shows the production diff, and a person starts its job by hand. The `deploy` stage deploys to production, and its job runs only after the review job.
-
-The file keeps 2 reusable blocks of setup steps, which jobs include with GitLab's `!reference` keyword:
-
-- `.pnpm-setup` activates pnpm, the package manager that installs the project's dependencies, with Corepack
-  (the tool included with Node 24 that downloads the pinned package manager). `packageManager` in
-  `package.json` names the exact version and its sha512 hash. Corepack refuses a download that does not match
-  the hash, and no downloaded script runs in a shell.
-- `.awscli-v2-setup` installs AWS CLI v2 (the AWS command-line tool) from the official zip. It then
-  checks, without network access, that the `bedrock` and `s3vectors` commands exist.
+The pipeline runs 3 stages in order: `validate` (checks code with no AWS credentials), `review` (manual production diff) and `deploy` (manual production deploy after review).
 
 | Job | Stage | Image | Runs | When |
 |-----|-------|-------|------|------|
@@ -29,19 +18,22 @@ The file keeps 2 reusable blocks of setup steps, which jobs include with GitLab'
 | `deployment:review` | review | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:review`; writes `deployment-review.json`, the review artifact, a file that the deploy job reads | manual, with the production rules (below) |
 | `deployment:production` | deploy | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:production` with the review artifact | manual, with the production rules (below), needs `deployment:review` |
 
-The `eval-gate` job runs `pnpm run eval:score` from the repository root against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` (the score a run must reach) and `eval/fixtures/observations-below-pass-mark.json` (a file of recorded answers to the evaluation questions), and it expects exit code 1.
+The `eval-gate` job runs `pnpm run eval:score` against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json` and expects exit code 1. When `EVAL_OBSERVATIONS` holds a path from the repository root, the job also scores that file without blocking.
 
-When `EVAL_OBSERVATIONS` is set, the job also scores that file of observations (the variable holds a path from the repository root). The job prints that the run scored below its pass marks or was inconclusive, and it blocks nothing. When `EVAL_OBSERVATIONS` is not set, the job only runs the fixture check and scores no run of the system.
+??? note "Reusable setup blocks and version pins"
 
-## Version pins and the tests that guard them
+    Two `!reference` blocks install tools safely:
 
-The image tags follow the version files: `.nvmrc` for Node and `.python-version` for Python. The docs builder itself needs Python 3.11 or newer, and the toolchain check (the script that checks the installed tool versions) accepts any version in that range. 3 tests keep these pins and this page in line with the pipeline file:
+    - `.pnpm-setup` activates the pinned pnpm version via Corepack using the exact version and sha512 hash in `package.json` (`packageManager`), with no shell-piped installer.
+    - `.awscli-v2-setup` installs AWS CLI v2 from the official zip and checks offline that `bedrock` and `s3vectors` exist.
 
-| Test | What it pins |
-|---|---|
-| `tests/toolchain-pnpm.test.ts`, `tests/toolchain-version.test.ts` | The version pins |
-| `tests/doc-drift.test.ts` | That this page names every `validate` job |
-| `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job |
+    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Three tests keep the pins and this page in sync with `.gitlab-ci.yml`:
+
+    | Test | What it pins |
+    |---|---|
+    | `tests/toolchain-pnpm.test.ts`, `tests/toolchain-version.test.ts` | The version pins |
+    | `tests/doc-drift.test.ts` | That this page names every `validate` job |
+    | `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job |
 
 ## Rules for the production jobs
 

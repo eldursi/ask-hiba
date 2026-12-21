@@ -20,25 +20,11 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 
 ## Deploy a change
 
-When you have new code, for example after you pull, you deploy it to the account whose stacks already exist.
+In order to deploy new code to an existing dev account, run the 7 steps below in order: [Sign in](#sign-in), [Set the deploy inputs](#set-the-deploy-inputs), [Write your settings](#write-your-settings), [Run the pre-deploy checks](#run-the-pre-deploy-checks), [Preview](#preview), [Deploy the change](#deploy-the-change), and [Check the result](#check-the-result).
 
-Each deploy replaces the whole configuration. CDK does not remember the settings of the last deploy, so a value that you leave out goes back to its default. The script adds only these settings itself:
+Each deploy replaces the whole configuration because CDK does not remember earlier `--context` values. `./scripts/deploy-dev.sh` supplies only `env`, `modelArn`, `embeddingModelArn` (when `EMBEDDING_MODEL_ARN` is set), `opsAlertEmail` (from `OPS_ALERT_EMAIL`) and `nonAnswerCheckModelArn`. Pass all remaining settings in `$CTX` on every deploy, because omitting source settings deletes `ImportSource` and `IndexSource`.
 
-- `env`
-- `modelArn`
-- `embeddingModelArn`, only when `EMBEDDING_MODEL_ARN` is set
-- the alert email, from `OPS_ALERT_EMAIL`
-- the non-answer check model, the model that checks whether an answer is a refusal
-
-The answering stack, `RagRetrievalStack`, is the CloudFormation stack that holds the query API and its Lambda. It needs the model ARN on every deploy. Without it the query Lambda, the function that answers questions, fails when it starts, with `missing required env var: MODEL_ARN`. The dev deploy script always passes the model ARN, and it passes extra `--context key=value` arguments on to CDK, which is why the script is the only laptop path.
-
-| What | Exact name |
-|---|---|
-| The answering stack | `RagRetrievalStack` |
-| The model ARN setting | `modelArn` |
-| The dev deploy script | `./scripts/deploy-dev.sh` |
-
-You write the rest of the settings once, as `$CTX`, the list of `--context` settings in [Write your settings](#write-your-settings) below, and you pass the same settings every time. A command that leaves out part of `$CTX` drops the settings of a source you leave out, `anomalyMonitorArn` and any other setting you omit. For example, a deploy without the source settings deletes the 2 sync machines: the ImportSource step function, which imports one source, and the IndexSource step function, which indexes what the import wrote.
+`RagRetrievalStack` requires `modelArn` on every deploy (otherwise the query Lambda fails at cold start with `missing required env var: MODEL_ARN`), which is why `./scripts/deploy-dev.sh` is the only laptop deploy path.
 
 ### Sign in
 
@@ -83,7 +69,9 @@ CTX=(
 )
 ```
 
-To make the mock slower or make it ask for a retry, add `--context sourceMockSlowGitlab=true`, `--context sourceMockLatencyMs=<ms>`, which the mock caps at 20000, or `--context sourceMockRetryAfterSeconds=<s>` to the array. To see what each setting does, read the [configuration reference](deploy/configuration-reference.md).
+??? note "Mock fault-injection flags"
+
+    To slow down the mock or force retry responses, add `--context sourceMockSlowGitlab=true`, `--context sourceMockLatencyMs=<ms>` (capped at 20000), or `--context sourceMockRetryAfterSeconds=<s>` to `$CTX`. To see what each setting does, read the [configuration reference](deploy/configuration-reference.md).
 
 The real-sources variant uses only projects and spaces that every employee can read. Before you write it, put each token into its secret, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes, and do not paste a token in the terminal.
 
@@ -155,7 +143,7 @@ CloudFormation refuses the change and rolls `RagIngestionStack` back, so nothing
 
 The recovery below is for dev only. In the company account, stop and report, as the [deployer guide](deployer-guide.md) describes.
 
-1. Check the Spend stop, the stop that makes the question-answering system, HIBA, refuse every question because spend is too high. A replaced SystemStateTable starts without it.
+1. Check the Spend stop, the stop that makes HIBA block every question when spend is too high. A replaced SystemStateTable starts without it.
 
    ```bash
    SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
@@ -299,13 +287,13 @@ Any other result means a real fault, and these are the common ones:
 
 The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/rag-system/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
-Every request passes. With the mock, the `Query - grounded question` and `Query - identifier` requests ask about the sample pages, so they are expected to fail.
+Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question` and `Query - identifier`, which ask about sample-corpus pages and are expected to fail.
 
 ### Run a sync
 
-In order to test a sync, you start ImportSource for one source, which needs a configured source. ImportSource then sends an index request to the index request queue, and the queue starts the IndexSource run named `<source>-<run name>`. To start the run and read both runs, use the commands of step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync), which work the same in dev. If you want to start both sources at once, [Start a sync by hand](operations.md#start-a-sync-by-hand) gives the command.
+In order to test a sync against a configured source or the dev source mock, start `ImportSource` for each configured source and check both `ImportSource` and `IndexSource` using the commands in [Start a sync by hand](operations.md#start-a-sync-by-hand) (or step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync)).
 
-Both runs print `SUCCEEDED`. If a run prints `FAILED`, stop and read the [alarm runbook](RUNBOOK.md).
+Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped run also prints `SUCCEEDED`) and `IndexSource` ends `SUCCEEDED` with `"finalised":{"status":"indexed"`. If either run ends `FAILED`, stop and read the [alarm runbook](RUNBOOK.md).
 
 ### Run the evaluation
 
@@ -325,7 +313,7 @@ In order to score the deployed system, the Evaluation asks every case of the eva
 
    The exit code is 0 at the pass marks, 1 below a pass mark and 2 when the run is inconclusive.
 
-The sample cases and pass marks are placeholders. To see how to change the cases and pass marks, and to turn on the optional judges, the models that score the answers, read the evaluation guide.
+The sample cases and pass marks are placeholders. To see how to change the cases and pass marks, and to turn on the optional Eval judges, read `eval/AGENTS.md`.
 
 ## Try it with the wizard
 
@@ -350,7 +338,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
 | 1 | Checks who you are signed in as and finds the API address (the `QueryApiEndpoint` output of `RagRetrievalStack`). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
-| 2 | Asks a question about the docs. You can type your own. | HTTP 200, the API answered (`refused: false`) and cited at least 1 document. It also shows `index.stale`: `true` means the docs have not been refreshed for a while. |
+| 2 | Asks a question about the docs. You can type your own. | HTTP 200, the API answered (`refused: false`) and cited at least 1 document. It also shows `index.stale`: `true` means the docs have not been synced for a while. |
 | 3 | Asks "What is the capital of France?". The docs cannot answer this. | HTTP 200, `refused: true` and 0 citations. A refusal is the safe result when the docs do not hold the answer. |
 | 4 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved the way the code says. The API does not remove duplicates: each call spends 1 question, even for the same question. |
 | 5 | Reads the audit log (`/rag/audit-retrieval`, the record kept of every question) for the questions of stages 2 and 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |

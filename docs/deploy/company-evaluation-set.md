@@ -2,7 +2,7 @@
 
 In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company pages and run it after the first deploy. The Evaluation set is a list of questions from the company pages, each with a known good answer that the Owner approved. We build it once the first sync in [3. Hand over](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
 
-We first build the set and score a first run, and then run the full Evaluation with the AgentCore judges, the AWS service that scores each answer for faithfulness, correctness and relevance. When a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
+We first build the set and score a first run, and then run the full Evaluation with the AgentCore Eval judges (scoring faithfulness, correctness and relevance). When a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
 Both runs call the live API through the `eval:live` command, which works only when the API protection mode is `none`. In the other mode, `secret-header`, `eval:live` sends no secret and gets HTTP 403. In that case do steps 1 to 4 of "Build the set and score a first run", skip steps 5 to 7 and the full Evaluation, and report the live runs as outstanding.
 
@@ -38,7 +38,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
    The command prints `wrote evaluation-set-candidates.md: N candidates (K keep, D drop) from P pages and Q pairs`, where K is the number of candidates with the verdict `keep` and D the number with the verdict `drop`. The candidates file lists the keeps first and the drops last. The options `--pages 30 --pairs 5` sample up to 30 pages and 5 page pairs, which is not 30 approved cases. The Owner decides the final count.
 3. Send `evaluation-set-candidates.md` to the Owner. The Owner approves, edits or removes each case. Each `expectAnswerContains` must name every fact that must be right: names, numbers, flags.
-4. Write the approved cases into `eval/company/evaluation_set.json`. The candidates file is a Markdown table, and the set is a JSON file, so you copy each approved row by hand. The file has this shape:
+4. Write the approved cases into `eval/company/evaluation_set.json`, copying each approved row from the Markdown candidates table into JSON:
 
    ```json
    {
@@ -51,16 +51,16 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
    }
    ```
 
-   Each case has these fields:
+   ??? note "Evaluation case field reference"
 
-   | Field | Meaning |
-   |---|---|
-   | `id` | A text id that is unique in the file |
-   | `category` | `factual`, `exact-identifier`, `multi-hop` or `refusal`. The pass marks use these 4 names. |
-   | `query` | The question |
-   | `expectSource` | The source the answer must cite, as a path suffix of the cited document. It is required for every case except a refusal, and a refusal case has none. Copy it from the `expectSource` column of the candidates file: for a Confluence page it starts at `spaces/`, for a GitLab page it is the file path inside the project. |
-   | `expectAnswerContains` | Optional. The facts that the answer must hold, which the Correctness judge reads. |
-   | `shouldRefuse` | `true` on a refusal case, and only there |
+       | Field | Meaning |
+       |---|---|
+       | `id` | A text id that is unique in the file |
+       | `category` | `factual`, `exact-identifier`, `multi-hop` or `refusal`. The pass marks use these 4 names. |
+       | `query` | The question |
+       | `expectSource` | The source the answer must cite, as a path suffix of the cited document (required except on a refusal case). Copy from the candidates file: Confluence starts at `spaces/`, GitLab is the file path inside the project. |
+       | `expectAnswerContains` | Optional. Facts that the answer must hold, read by the Correctness Eval judge. |
+       | `shouldRefuse` | `true` on a refusal case, and only there |
 
    Keep `version`, and leave out the sample cases and the sample `note` of the sample evaluation set in the repository.
 
@@ -83,13 +83,13 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
 
    The Owner confirms the value in writing.
 
-## Run the full Evaluation with the AgentCore judges
+## Run the full Evaluation with the AgentCore Eval judges
 
-In order to score each answer with the AgentCore judges, we run the cases against the API and send each answer to AgentCore. We have run the judges against AWS only on fixture data. Do this run after the Owner has approved the company set in "Build the set and score a first run". It is the first run that goes from the question to a judged score. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
+In order to score each answer with the AgentCore Eval judges, we run the cases against the API and send each answer to AgentCore. We have run the Eval judges against AWS only on fixture data. Do this run after the Owner has approved the company set in "Build the set and score a first run". It is the first run that goes from the question to a judged score. The run uses the company files when `eval/company/` exists, and the sample files otherwise.
 
 Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the answer and the passages go to AgentCore in eu-west-1. You need `pnpm install` done, and in your own AWS identity `logs:FilterLogEvents` on `/rag/audit-retrieval` and `bedrock-agentcore:Evaluate`, which the person with AWS admin rights grants. Check the remaining Daily question cap first, as for the first run.
 
-1. Run the cases against the API, then score the observations with the judges.
+1. Run the cases against the API, then score the observations with the Eval judges.
 
    ```bash
    RAG_BASE_URL="$RAG_BASE_URL" RAG_AUDIT_LOG_GROUP=/rag/audit-retrieval EVAL_OBSERVATIONS_OUT=judged-run.json \
@@ -97,14 +97,14 @@ Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the 
    pnpm run eval:score --observations judged-run.json --judge agentcore
    ```
 
-2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the judge scores. It exits with 0 when every category with a pass mark meets it, and with 1 when a category is below its pass mark, which you report. Exit code 2 means the run is inconclusive: a case has no answer or no judge verdict, a file cannot be read, or the command had a usage error, and the output names what was not measured. Do not run again before the Owner decides, because a run spends the cap again.
+2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it, and with 1 when a category is below its pass mark, which you report. Exit code 2 means the run is inconclusive: a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error, and the output names what was not measured. Do not run again before the Owner decides, because a run spends the cap again.
 
 3. Report to the Owner the full output, the per-category scores and the exit code of `eval:score`. The scores are these 5 measures:
 
-   - Faithfulness, a judge score.
-   - Correctness, a judge score.
-   - Relevance, a judge score.
+   - Faithfulness, an Eval judge score.
+   - Correctness, an Eval judge score.
+   - Relevance, an Eval judge score.
    - Citation recall, which the scorer computes.
    - Refusal correctness, which the scorer computes.
 
-   The Owner sets the pass marks for the judge scores. We add them to the company pass marks file under the key `judge`, with a number for each of `faithfulness`, `correctness` and `relevance` that has a pass mark. The copied file has no `judge` entry.
+   The Owner sets the pass marks for the Eval judge scores. We add them to the company pass marks file under the key `judge`, with a number for each of `faithfulness`, `correctness` and `relevance` that has a pass mark. The copied file has no `judge` entry.

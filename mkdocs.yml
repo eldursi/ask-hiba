@@ -104,8 +104,8 @@ nav:
       - Code: system/code.md
       - Domain model: domain-model.md
       - Languages and dependencies: languages-and-dependencies.md
-      - Update the dev account: deploy-dev-from-a-laptop.md
       - Set up a new dev account: new-dev-account.md
+      - Update the dev account: deploy-dev-from-a-laptop.md
       - When you change something: when-you-change-something.md
       - Probe recipes: probe-recipes.md
       - Rules for developers and agents: agent-rules.md

@@ -1,6 +1,6 @@
 # System map
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal. The whole system is deployed on AWS in `eu-west-1` and runs serverless.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a [Refusal](../glossary.md#answers-and-refusals) (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
 
 To understand more about the terms we use, such as the Spend stop or the Corpus bucket, see the [glossary](../glossary.md). You will find what is outstanding on [Status and risks](status-and-risks.md).
 
@@ -10,17 +10,14 @@ In order to answer from the configured pages, we import them, index them, answer
 
 <div class="grid cards">
 <ul>
-<li><p><strong>Import</strong></p><p>When the schedules are enabled, a sync twice a day copies only the new, changed or removed pages from GitLab and Confluence into an S3 bucket, the Corpus bucket.</p></li>
-<li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into pieces (chunks), turns each chunk into numbers that stand for its meaning (an embedding), and stores them in an S3 Vectors index.</p></li>
-<li><p><strong>Answer</strong></p><p>A question goes from Backstage to one Lambda, the query Lambda. It searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
-<li><p><strong>Check</strong></p><p>Before the answer leaves, the Answer policy runs the Grounding check, which tests whether the sources support the answer. If they do not, the user gets a Refusal instead of a guess.</p></li>
+<li><p><strong>Import</strong></p><p>A scheduled <a href="../glossary.md#how-a-sync-works">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the Corpus bucket in S3.</p></li>
+<li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into chunks, embeds them and stores them in an S3 Vectors index.</p></li>
+<li><p><strong>Answer</strong></p><p>The query Lambda searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
+<li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a Refusal instead of a guess when they do not.</p></li>
 </ul>
 </div>
 
-Import and index make up ingestion, and answer and check make up answering. Ingestion keeps the index up to date. Answering searches that index for each question and returns an answer or a Refusal, and every answer passes the Answer policy, the single check before release, which includes the Grounding check. Ingestion and answering fail and deploy separately.
-
-- **Ingestion** copies the configured documents into the Corpus bucket and keeps the index up to date. Each source (GitLab, Confluence) runs on its own, so a failure in one source does not stop the other.
-- **Answering** takes a question and returns one outcome: an answer with citations, or a Refusal. It also owns the cost controls, the audit log, the feedback table and the alarms.
+Import and index make up **Ingestion**, where each source (GitLab and Confluence) runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. The 2 parts fail and deploy separately.
 
 | Part | Stack | Code | AWS resources |
 |---|---|---|---|
@@ -55,19 +52,11 @@ Import and index make up ingestion, and answer and check make up answering. Inge
         QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
     ```
 
-| Part | Step | Its job | Main code |
-|---|---|---|---|
-| Ingestion | Import | Reads only the changed documents of the configured GitLab projects and Confluence spaces and writes them, with their metadata files, to the Corpus bucket. The same import loop, the scope run, handles each project or space and keeps a state file for it. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
-| Ingestion | Indexing | IndexSource starts a Knowledge Base ingestion job for each index request. | `infra/constructs/index-machine.ts` |
-| Answering | Answer path | Gives one outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
-| Answering | API and chat UI | The `/query` API writes the audit record and the response, and the chat widget in Backstage draws the answer. | `src/modules/serving/query-handler.ts`, `frontend/` |
-| Both | Controls | Alarms, budgets, Spend stop, Evaluation, audit and source configuration. | `infra/constructs/` |
-
 ## How a question becomes an answer
 
-A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits. The plugin then makes a `POST /query` request to the system's API on API Gateway, which passes it to the query Lambda, the AWS Lambda function that answers questions.
+A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits, then over `POST /query` on API Gateway to the query Lambda.
 
-The query Lambda checks the request and runs the same steps for every question. It first checks how old the document index is, and whether we have reached the daily question limit or stopped spending for the month. It then opens the conversation, searches the vector index that the Bedrock Knowledge Base built for the passages closest to the question, using both the meaning of the question and its exact words, and asks a Bedrock model to write an answer from those passages. Before the answer goes back, the Answer policy checks that the answer is grounded in the retrieved passages. The Lambda then records the question and answer in the conversation, writes the audit record and returns the answer to the user. If a step fails, the response carries an error and the chat shows a message for it. To see the message for each error, read [Chat messages](chat-messages.md).
+The query Lambda runs the same steps for every question. It checks the index age, checks the [Daily question cap](../glossary.md#cost-limits) and Spend stop, opens the conversation, runs hybrid search on the vector index, and asks a Bedrock model to write a cited answer. Before releasing the answer, the Answer policy runs the Grounding check and Non-answer check. The Lambda then saves the conversation turn, writes the audit record and returns the reply. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
 
 ??? example "Watch a question go through the system"
 
@@ -83,18 +72,9 @@ To follow a question through the code, read the [code tour](code-tour.md). The [
 
 ## How a sync keeps the index up to date
 
-In order to keep the index in line with the pages, the sync copies the configured pages into S3 and then indexes them. Each source (GitLab and Confluence) syncs on its own, and the sync exists only when at least one source is configured. A sync follows these steps:
+In order to keep the index in line with the pages, a scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured source independently. Each run locks its source so only one sync writes to it at a time, imports only changed documents into the Corpus bucket in S3, removes documents from unconfigured projects or spaces, and queues an index request.
 
-1. A schedule starts the ImportSource step function for each source at 03:00 and 12:00 UTC. The times are set in the code.
-2. ImportSource locks the source, so that only one sync of that source runs at a time. If a sync of the same source is still running, ImportSource skips this run.
-3. ImportSource imports each GitLab project or Confluence space in its own scope run, the import loop for one project or space, which calls the importer Lambda, the function that reads the documents from the source, until that project or space is done. The importer writes only the changed documents to the Corpus bucket in S3.
-4. The cleanup Lambda, which deletes documents from the Corpus bucket, removes the documents of projects and spaces that are not configured for import.
-5. When every project or space is imported, ImportSource sends an index request to an SQS queue.
-6. A consumer Lambda reads the request and starts the IndexSource step function, which indexes the imported documents.
-7. IndexSource starts a Bedrock Knowledge Base ingestion job and waits for it to finish.
-8. When the job finishes with no failed documents after a complete import, the finalisation Lambda of IndexSource commits the last complete sync to the DynamoDB system state table and releases the source lock.
-
-If a sync fails, it sends an email to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. If the email step still fails after its retries, no email arrives, and the freshness alarm of that source detects the failure later, once the source has gone too long without a complete sync.
+A second workflow (`IndexSource`) picks up that index request, runs a Bedrock Knowledge Base Ingestion job, and on a clean finish records the [Last complete sync](../glossary.md#index-age-and-warnings) and releases the lock. Failed runs send an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
 
 ??? example "Watch a sync go through the system"
 
@@ -106,35 +86,28 @@ If a sync fails, it sends an email to the ops topic, the SNS topic that emails t
 
     <div class="hiba-player" data-player="sync"></div>
 
-If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the [Importing and indexing page](importing-and-indexing.md). [The sync](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) shows the sync on AWS and every state of its [step functions](sync-reference.md#sync-machines-state-by-state).
+If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see the full 8-step sync flow, resume rules and failure handling, read [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state).
 
 ## Alarms and the Spend stop
 
-In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that emails the address in `opsAlertEmail`. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first.
+In order to notify the team when something breaks, CloudWatch alarms (covering query errors, refusals, sync failures and source freshness) publish to the shared alert topic. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first, and [Failure modes](failure-modes.md) lists how each part fails.
 
-The refusals alarm fires when the number of refused questions within a time window reaches a set count, however many questions were answered. The count and the length of the window are configurable, and you can find their defaults in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys). Each source also has a freshness alarm, which fires when the source has no recent last complete sync. To see how each part fails, read [failure modes](failure-modes.md).
-
-In order to stop spending when the monthly budget is used up, the Budget watcher Lambda sets the Spend stop, an item in the DynamoDB system state table, when AWS Budgets reports that the actual spend has reached 100 % of the budget, and from then on every question is refused with HTTP 429 until a person clears it. To see how the Spend stop works with the daily question cap and the monthly budget, and how a person clears it, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
-
-| What | Exact name |
-|---|---|
-| Ops topic | SNS topic `OpsAlerts` |
-| Feedback pipe | `FeedbackNotify` |
-| Refusals alarm settings | context `refusalAlarmCount` and `refusalAlarmMinutes` |
-| Why the Spend stop, and what it costs | [Why this design](why-this-design.md), [Cost](cost.md) |
-| Evaluation schedule setting | context `evalSchedule` |
-| The budget value | [Configuration reference](../deploy/configuration-reference.md) |
+In order to stop spending when the monthly budget is used up, the Budget watcher Lambda sets the Spend stop at 100 % of actual monthly spend, blocking every question with HTTP 429 until a person with DynamoDB write rights clears it. To see how the Daily question cap, Spend stop and monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 ## The CloudFormation stacks
 
-We deploy HIBA on AWS as 2 CloudFormation stacks, one for ingestion and one for answering, which the CDK app builds in eu-west-1. The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because the chat runs inside Backstage as a plugin. A third stack, for this documentation site, deploys only when it is switched on. You will find every resource with its name in the AWS console on [AWS resources](aws-resources.md).
+We deploy HIBA on AWS as 2 CloudFormation stacks in `eu-west-1`: `RagIngestionStack` (ingestion and storage) and `RagRetrievalStack` (answering, cost controls and alarms). The answering stack depends on the ingestion stack, never the other way round. There is no stack for the chat, because it runs inside Backstage as a plugin. An optional third stack (`RagDocsStack`) serves this documentation site when enabled.
 
-| Stack | Owns | Entry point |
-|---|---|---|
-| `RagIngestionStack` | Corpus bucket, SystemStateTable, Knowledge Base on S3 Vectors, `OpsAlerts` topic, the importer and cleanup Lambdas. With at least one source: ImportSource and its schedules, the index request queue and consumer, IndexSource and its 2 Lambdas (acceptance, which ImportSource also uses, and finalisation) | `infra/ingestion-stack.ts` |
-| `RagRetrievalStack` | API Gateway, query Lambda, guardrails, model profiles, feedback and conversation tables, audit log group, dashboard, alarms, budgets, feedback email | `infra/retrieval-stack.ts` |
-| `RagDocsStack` | This site on CloudFront and S3, only with `--context docsStack=true` | `infra/docs-stack.ts` |
-| CDK app | Builds every stack | `buildApp` in `infra/app.ts` |
+| Part | Step | Its job | Main code |
+|---|---|---|---|
+| Ingestion (`RagIngestionStack`) | Import | Copies changed pages from configured GitLab projects and Confluence spaces into the Corpus bucket, using one scope run and state file per project or space. | `ingestion/core/scope-run.ts`, `ingestion/core/<source>-scope-adapter.ts` |
+| Ingestion (`RagIngestionStack`) | Indexing | `IndexSource` starts a Knowledge Base Ingestion job for each queued index request. | `infra/constructs/index-machine.ts` |
+| Answering (`RagRetrievalStack`) | Answer path | Returns one outcome per question: an answer or a Refusal. | `src/modules/answer-path/answer-path.ts` |
+| Answering (`RagRetrievalStack`) | API and chat UI | The `/query` API writes the audit record and response, and the Backstage chat widget draws the reply. | `src/modules/serving/query-handler.ts`, `frontend/` |
+| Both stacks | Controls | Alarms, budgets, Spend stop, Evaluation, audit and source configuration. | `infra/constructs/` |
+| Docs (`RagDocsStack`) | Documentation site | Optional CloudFront and S3 site (`--context docsStack=true`). | `infra/docs-stack.ts` |
+
+To see every AWS resource and its console name, read [AWS resources](aws-resources.md). To see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 ## Why we built it this way
 

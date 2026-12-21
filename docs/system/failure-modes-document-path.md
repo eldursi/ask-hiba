@@ -106,25 +106,25 @@ Each scope run, the import of one project or space, ends with one summary log li
 
 ## Which error fails a source
 
-The sync machines have no failed-run alarm, so the email is the signal, and its `error` says what failed. The [Sync failure emails](../RUNBOOK.md#sync-failure-emails) tables on the alarms page list every `error` that fails a source, with its source lock state and what to check or do first. The table below covers the errors that the failures on this page explain.
+The sync machines have no failed-run alarm, so the email is the signal, and its `error` says what failed. To see the source lock state, email subject and first check for every `error`, read [Sync failure emails](../RUNBOOK.md#sync-failure-emails) and [The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult). The table below maps each failure row on this page to its machine endings and alarm.
 
-| Error (row) | ImportSource end | IndexSource end | Source lock | Email | Alarm |
-|---|---|---|---|---|---|
-| Another owner holds the source (D2.1) | `Skipped` | Not started | Stays with its owner | none | Freshness alarm if it repeats |
-| Every project or space unreadable, for example a rejected token (D3.1) | `ImportFailed`, `ListingUnavailable` | Not run | Released at once, no wait | import failed | `<Source>ImportStaleProjectAlarm` |
-| Importer Lambda error or timeout (D2.4, D3.8, D5.2) | `ImportFailed` | Not run | Draining, released after 960 s | import failed | `<Source>ImportErrorsAlarm` |
-| Cleanup error or deferred cleanup (D3.5) | `ImportFailed` | Not run | Draining, released after 960 s | import failed | none |
-| `AcquireImport` error (D2.3) | `ImportFailed` | Not run | Released at once | import failed | none |
-| `SendIndexRequest` failed (D2.6) | `ImportFailed` | Not run | Released at once | import failed | none |
-| `MarkDraining` failed (D2.5) | `ImportFailed` | Not run | Kept until expiry plus 960 s | import failed, names the original error and `MarkDraining` | none |
-| One project or space unreadable, others fine (D3.2) | `RequestSent`, `partial: true` | Commits | Deleted by the commit | none | `<Source>ImportStaleProjectAlarm` |
-| One file cannot be read (D4.3) | `RequestSent`, `importComplete: false` | Job runs, no commit | Released | none | Freshness alarm after about 22 h |
-| Start rejected, no active job (D6.1) | - | `Failed` (`IndexFailed`), `startRejected` | Released | index failed | none |
-| Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `Failed` (`IndexFailed`) | Released | index failed | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
-| Outcome unknown (D6.2a) | - | `Failed` (`IndexFailed`) | Kept for the next schedule | index failed | none |
-| `RecordIndexJob` failed (D6.2b) | - | `Failed` (`IndexFailed`) | Kept for the next schedule | index failed | none |
-| A newer import is already recorded (D7.5) | - | `Done` | Released | none | none |
-| 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | Import: kept until expiry + 960 s; Index: recovered by next schedule once execution and job end | none | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
+| Error (row) | ImportSource end | IndexSource end | Alarm |
+|---|---|---|---|
+| Another owner holds the source (D2.1) | `Skipped` | Not started | Freshness alarm if it repeats |
+| Every project or space unreadable, for example a rejected token (D3.1) | `ImportFailed`, `ListingUnavailable` | Not run | `<Source>ImportStaleProjectAlarm` |
+| Importer Lambda error or timeout (D2.4, D3.8, D5.2) | `ImportFailed` | Not run | `<Source>ImportErrorsAlarm` |
+| Cleanup error or deferred cleanup (D3.5) | `ImportFailed` | Not run | none |
+| `AcquireImport` error (D2.3) | `ImportFailed` | Not run | none |
+| `SendIndexRequest` failed (D2.6) | `ImportFailed` | Not run | none |
+| `MarkDraining` failed (D2.5) | `ImportFailed` | Not run | none |
+| One project or space unreadable, others fine (D3.2) | `RequestSent`, `partial: true` | Commits | `<Source>ImportStaleProjectAlarm` |
+| One file cannot be read (D4.3) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
+| Start rejected, no active job (D6.1) | - | `Failed` (`IndexFailed`), `startRejected` | none |
+| Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `Failed` (`IndexFailed`) | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
+| Outcome unknown (D6.2a) | - | `Failed` (`IndexFailed`) | none |
+| `RecordIndexJob` failed (D6.2b) | - | `Failed` (`IndexFailed`) | none |
+| A newer import is already recorded (D7.5) | - | `Done` | none |
+| 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
 
 ## D1. Schedule (EventBridge Scheduler and Step Functions)
 
@@ -172,7 +172,7 @@ A timeout, an abort or a failed release leaves the lock in place. The next run t
 
 ### D2.3 SystemStateTable fails when the run takes the lock
 
-A DynamoDB throttle or outage fails the call, and Step Functions retries the Lambda task 3 times. The machine then releases the lock with no wait, under the owner condition, and sends the failure email. No importer call has started, and the source is not refreshed this run.
+A DynamoDB throttle or outage fails the call, and Step Functions retries the Lambda task 3 times. The machine then releases the lock with no wait, under the owner condition, and sends the failure email. No importer call has started, and the source is not synced this run.
 
 ### D2.4 The run lost the source lock
 
@@ -192,7 +192,7 @@ Sending the index request can fail after its message arrived, and we then get 2 
 |---|---|---|---|---|
 | D2.1 | Nothing | The `Skipped` end; the freshness alarm if the skip repeats | R5 | none |
 | D2.2 | Nothing once the takeover runs | Nothing | R6 | After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. |
-| D2.3 | The source is not refreshed this run | The email "RAG sync: import failed" | No safe trigger on dev | none |
+| D2.3 | The source is not synced this run | The email "RAG sync: import failed" | No safe trigger on dev | none |
 | D2.4 | Nothing | Import: the email "RAG sync: import failed" and `<Source>ImportErrorsAlarm`. Index: the email "RAG sync: index failed" with `LockLost` | Unit tests. R5 shows the skip of a held lock. | none |
 | D2.5 | The stale warning later | 1 email; later `IndexSourceSourceFreshnessAlarm<source>` | none | Low |
 | D2.6 | A delay only | The email | none | none |
@@ -203,7 +203,7 @@ These failures happen while the importer lists the projects or spaces and their 
 
 ### D3.1 A bad, expired or revoked token (HTTP 401)
 
-Every listing call gets 401, and the client turns the error into `ListingUnavailable`. Each child execution (the run for one project or space) logs a stale-project line and returns `failed` with `ListingUnavailable`, so no importer Lambda fails. Every project or space is unreadable, so the machine releases the lock at once, with no wait. The run sends 1 email with the error `ListingUnavailable` and ends in `ImportFailed`. Users see nothing until the last complete sync is older than `indexWarnAfterHours`, and then every answer shows the stale warning. The other source still refreshes (D1.4).
+Every listing call gets 401, and the client turns the error into `ListingUnavailable`. Each child execution (the run for one project or space) logs a stale-project line and returns `failed` with `ListingUnavailable`, so no importer Lambda fails. Every project or space is unreadable, so the machine releases the lock at once, with no wait. The run sends 1 email with the error `ListingUnavailable` and ends in `ImportFailed`. Users see nothing until the last complete sync is older than `indexWarnAfterHours`, and then every answer shows the stale warning. The other source still syncs (D1.4).
 
 ### D3.2 One project or space cannot be listed
 
@@ -211,11 +211,19 @@ A 404, a 403 for that project only, or a GitLab project with no default branch (
 
 ### D3.3 A GitLab project is renamed or moved
 
-Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path ([GitLab docs: Repository path changes](https://docs.gitlab.com/user/project/repository/#repository-path-changes)). The importer uses the HTTP client built into Node.js, which follows a GET redirect by default. Therefore the importer keeps importing under the old keys, although no rename has run on a deployed system. When another project claims the old path, the API returns that project or 404, and a 404 makes the project unreadable (D3.2) until the allowlist changes. Then the importer fetches the new path in full, and the old keys get removal markers (inferred). Old citations stay until the allowlist is updated.
+Old citations stay until the allowlist is updated to the new path; if another project claims the old path, a 404 makes the project unreadable (D3.2) until the allowlist changes.
+
+??? note "How GitLab redirects affect a moved project"
+
+    Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path ([GitLab docs: Repository path changes](https://docs.gitlab.com/user/project/repository/#repository-path-changes)). The importer uses Node.js `fetch`, which follows GET redirects by default, so it keeps importing under the old keys (no rename has run on a deployed system). Once the allowlist changes, the importer fetches the new path in full and the old keys get removal markers (inferred).
 
 ### D3.4 GitLab `compare` fails
 
-The `compare` call can fail or time out (`compare_timeout`), or the stored SHA was force-pushed away. The adapter then walks the whole tree as an inventory. It fetches the files whose blob id changed, the files named for a fresh read, and held-back files whose blob id differs from the held-back one. A compare of more than 500 paths also walks the tree. Users see nothing, but GitLab gets more calls, and only a warning log records it.
+When `compare` fails, times out (`compare_timeout`), sees a force-pushed SHA, or reports more than 500 paths, the adapter falls back to a full tree walk. Users see nothing; GitLab receives more calls and a warning log records the fallback.
+
+??? note "Which files the fallback tree walk fetches"
+
+    The fallback fetches files whose blob id changed, files named for a fresh read, and held-back files whose blob id differs from the held-back record.
 
 ### D3.5 A large project or space needs many importer calls
 
@@ -235,11 +243,15 @@ Each space listing also reads the labels of the space: one call, plus one when t
 
 ### D3.8 A state file is corrupt
 
-A state file does not parse, has an unknown shape, or names another scope. The file has no format version number, and its strict parser rejects invalid state, so the importer raises `StateCorruptError` before it asks the source anything and before it writes. The child execution returns `unsafe`, so the whole source run waits and fails, and every later run fails the same way. Therefore the whole source stops refreshing, and later the stale warning shows. The fix is to [reset a scope](../operations.md#reset-a-scope-or-a-source). A removed scope with a corrupt state file also stops the cleanup with the same error.
+A state file does not parse, has an unknown shape, or names another scope. The strict parser raises `StateCorruptError` before asking the source anything or writing. The child execution returns `unsafe`, so the whole source run waits and fails, and every later run fails the same way. The whole source stops syncing, and later the stale warning shows. The fix is to [reset a scope](../operations.md#reset-a-scope-or-a-source). A removed scope with a corrupt state file also stops cleanup with the same error.
 
 ### D3.9 A Confluence page carries more than 50 labels
 
-We read the deprecated flag from the complete space-label listing and carry it through the page token into the stored metadata. We do not request the embedded label list, which holds at most 50 labels. Therefore a deprecated label beyond those 50 still excludes the page after its metadata is indexed. An unchanged next import skips the page with the correct flag stored.
+A `deprecated` label beyond a page's first 50 labels still excludes the page once indexed, because the importer reads deprecated pages from the space-label listing rather than the capped embedded list.
+
+??? note "How the space-label listing works"
+
+    The adapter reads the deprecated flag from the complete space-label listing and carries it through the page token into the stored metadata. An unchanged next import skips the page with the correct flag stored.
 
 ### D3.10 A first GitLab import at company size is long
 
@@ -278,7 +290,11 @@ A document that fails to read in 3 runs is held back with the reason `unread-3-r
 
 ### D4.4 A held-back document is logged once
 
-The state file keeps a held-back record per document with its version identity. The scope run reads a document held back as `unread-3-runs` again on every import, and a retry that fails again writes no new line. A version held back for a fixed reason is not read again until the version changes. The fixed reasons are a file that is not UTF-8, a malformed metadata file and a metadata file over the budget. Therefore its log line and the alarm come once, and an unfixed held-back document gives no signal after the first run.
+The held-back log line and alarm fire once per held-back document version, so an unfixed document produces no further alarm on later runs.
+
+??? note "Retry rules by held-back reason"
+
+    The state file keeps a held-back record per document with its version identity. The scope run retries a document held back as `unread-3-runs` on every import without logging a new line on failure. A version held back for a fixed reason (`not-utf8`, malformed metadata or metadata over budget) is not read again until its version identity changes.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -297,24 +313,26 @@ A front-matter title has no length bound, so the importer checks the metadata fi
 
 ### D5.2 The importer stops mid-write
 
-A timeout or a crash stops a batch in the middle. Before the first corpus write, the state file names the keys of the batch as in flight. The next call of that project or space takes the owner mark in one conditional write, which moves those keys to the list for a fresh read, and logs a recovery line. That step deletes nothing. The run then fetches each key again and reads the stored object with `HEAD` for each of its 2 objects. An object whose ETag equals the MD5 of the new bytes is adopted, and anything else is written with a condition. The timed-out call fails the whole source run: the machine waits, releases the lock and sends 1 email. Users see only a late refresh.
+A timeout or a crash stops a batch in the middle. Before the first corpus write, the state file names the keys of the batch as in flight. The next call of that project or space takes the owner mark in one conditional write, which moves those keys to the list for a fresh read, and logs a recovery line. That step deletes nothing. The run then fetches each key again and reads the stored object with `HEAD` for each of its 2 objects. An object whose ETag equals the MD5 of the new bytes is adopted, and anything else is written with a condition. The timed-out call fails the whole source run: the machine waits, releases the lock and sends 1 email. Users see only a late sync.
 
 ### The write order and the torn pair
 
-A document is 2 objects, the body and its metadata file. A crash can leave only one of them written, which we call a torn pair. The write order inside a document makes every torn pair safe to index ([ADR-0026](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md)):
+A crash mid-document leaves a torn pair (only body or metadata written), and the write order makes every torn pair safe to index ([ADR-0026](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md)).
 
-| Case | Order | What a crash leaves | What retrieval does |
-|---|---|---|---|
-| Ordinary write | body, then metadata file | a new body with the old metadata file (an old title or date, the same `deprecated` as before), or a new live document with no metadata file | The old metadata still holds. A document with no metadata file is indexed with no filter keys until the next call writes it |
-| The new version is deprecated | metadata file, then body | the old body with a metadata file that says `deprecated: true` | Retrieval hides it |
-| Removal | body, then metadata file | a metadata file with no body | Nothing to cite |
+??? note "Write order and retrieval behaviour for torn pairs"
 
-No Knowledge Base job runs while an import holds the source lock, so a torn pair can be indexed only after a crash and before the next call fixes it. The next call never blocks indexing for it, and an index request is never held back for a possible torn pair.
+    | Case | Order | What a crash leaves | What retrieval does |
+    |---|---|---|---|
+    | Ordinary write | body, then metadata file | a new body with the old metadata file (an old title or date, the same `deprecated` as before), or a new live document with no metadata file | The old metadata still holds. A document with no metadata file is indexed with no filter keys until the next call writes it |
+    | The new version is deprecated | metadata file, then body | the old body with a metadata file that says `deprecated: true` | Retrieval hides it |
+    | Removal | body, then metadata file | a metadata file with no body | Nothing to cite |
+
+    No Knowledge Base job runs while an import holds the source lock, so a torn pair can be indexed only after a crash and before the next call fixes it. The next call never blocks indexing for it, and an index request is never held back for a possible torn pair.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | D5.1 | `index.partial: true` | `<Source>ImportHeldBackAlarm` | R11 (a 1,100-character front-matter title) | none |
-| D5.2 | A late refresh | `<Source>ImportErrorsAlarm` and `<Source>ImportDurationAlarm` | none | none |
+| D5.2 | A late sync | `<Source>ImportErrorsAlarm` and `<Source>ImportDurationAlarm` | none | none |
 
 ## D6. Index request and ingestion job
 
@@ -352,7 +370,11 @@ The sync then fails when it starts the job. The query path maps the error to `re
 
 ### D6.5 A retried job start relies on untested `ClientToken` behaviour
 
-The token is the SHA-256 of the execution name, 64 characters. AWS accepts 33 to 256 characters and ignores a request whose token matches a previous request, with no error. That a retry after a started job starts no second job comes from the AWS docs only ([StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html); inferred).
+IndexSource relies on Bedrock ignoring a retried `StartIngestionJob` with the same `ClientToken` while a job is running; that behaviour comes from AWS docs only ([StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html); inferred).
+
+??? note "ClientToken format"
+
+    The token is the 64-character SHA-256 of the execution name (AWS accepts 33 to 256 characters).
 
 ### D6.6 The job cannot index some documents but ends `COMPLETE`
 

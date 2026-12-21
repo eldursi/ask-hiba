@@ -2,7 +2,7 @@
 
 In order to turn the 2 created stacks into a service that the Owner can open to Users, you start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Other people do the first 4 steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the Owner's AWS role), as each step names, and you run the checks after them. When a step gives a result that is not described here, stop and report, as the [deployer guide](../deployer-guide.md) says.
 
-Each question that the API accepts, that is when the daily question limit and the Spend stop have not been reached, counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and report how many you used.
+Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and report how many you used.
 
 The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
@@ -51,7 +51,11 @@ Tokens go only into Secrets Manager. Never put a token in `deployment/production
 > into shell history and shows it in `ps` while the call runs. Read it with `read -r` while `stty -echo` hides the input, into a
 > file that `umask 077` makes private, and pass `file://`.
 
-The token holder runs this block in their own shell, with the secret ids that you give them: find the 2 ids with the 2 `describe-stack-resources` commands in the block, or have the person with AWS admin rights run them. The block works in zsh and in bash. In zsh, `read -p` reads from a coprocess, so the block uses `stty -echo` and `read -r` instead. The block has one part for each source. Run only the parts for the sources you use.
+The token holder runs this block in their own shell, with the secret ids that you give them (or have the person with AWS admin rights run the 2 `describe-stack-resources` commands first). Run only the parts for the sources you use.
+
+??? note "Shell notes (zsh and interrupted input)"
+
+    The block works in both zsh and bash because it uses `stty -echo` and `read -r` instead of `read -p`. The shell refuses to overwrite an existing token file, so inspect any existing file before removing it. If a command fails or you interrupt it, run `stty echo`, remove the temporary file and `unset TOKEN` before trying again.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
@@ -74,15 +78,13 @@ stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
 rm -P cf.json                              # macOS; use `shred -u` on Linux and in CloudShell
 ```
 
-Replace `svc@you.co` with the email of the Confluence service account. The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and unset `TOKEN` before you try again.
-
-Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "RAG sync: import failed", which is expected at this point.
+Replace `svc@you.co` with the email of the Confluence service account. Each `put-secret-value` prints a `VersionId`. Until the tokens are in, a GitLab sync fails with HTTP 401, and a Confluence sync fails with `Confluence secret must contain both 'email' and 'token'`. Each failed sync sends an email, "RAG sync: import failed", which is expected at this point.
 
 In `secret-header` mode, the API also needs the shared secret in Backstage. The Backstage owner sets it in the step "Give the API URL to the Backstage owner" below. Nobody prints the value.
 
 ### Activate the cost tag
 
-The budgets count only spend that carries the tag `project`, so without this step the budget sees 0 USD and the monthly Spend stop never starts. A person who can sign in to the management account, from answer 7 in Prepare, does this step there. In a standalone account, the person with AWS admin rights does it. Do it before Users get access.
+The budgets count only spend tagged `project=rag-system`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account, from answer 7 in Prepare, does this step there. In a standalone account, the person with AWS admin rights does it. Do it before Users get access.
 
 Once the stacks exist, the review job refuses to write the review artifact that the deploy job requires, while the tag is inactive. Therefore any later deploy, such as the one that turns on the sync schedules, needs this step first.
 
@@ -187,9 +189,7 @@ If `modelArn` in `deployment/production.json` is the company's own application i
 
 ### Run the first sync
 
-The sync copies the configured pages into the search index, and the first sync is the only check that shows whether the paths, keys, URLs and tokens are right. It runs as 2 step functions: ImportSource, with 1 run per source, and IndexSource. You start ImportSource once per source, after the tokens are in. A first import of the whole configured corpus takes hours, plus the indexing. We have not measured the import throughput.
-
-ImportSource locks the source and copies its pages into the Corpus bucket, then its index request starts IndexSource, which runs the Bedrock Knowledge Base ingestion job that builds the index. To see each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date).
+The first sync copies configured pages into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of a company corpus can take hours plus indexing, because we have not measured import throughput yet.
 
 ??? example "The first sync, step by step"
 
@@ -322,7 +322,7 @@ The page shows an answer with at least 1 citation link, and the Owner confirms t
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see checked before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then go through the list "Before access opens" with the Owner. Some points of that list name another person, and 1 point has no procedure in the repository. Report each point you could not check.
+The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points the Owner must see checked before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then go through the list "Before access opens" with the Owner. Some points of that list name another person. Point 11 has no procedure in the repository, and parts of Points 5, 9 and 12 have none either. Report each point you could not check.
 
 ### Build the company evaluation set
 

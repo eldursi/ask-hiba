@@ -46,17 +46,11 @@ When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel
 
 ### Q2.3 Anyone with the URL reaches the Lambda
 
-The API has no resource policy and no authorizer. In the default protection mode `none`, anyone with the URL can therefore read the indexed corpus through answers (S1) and use up the daily question cap for everyone (S2).
+The API has no resource policy and no authoriser. In the default protection mode `none`, anyone with the URL can therefore read the indexed corpus through answers (S1) and use up the daily question cap for everyone (S2).
 
 ### Q2.4 The Backstage backend refuses a question
 
-The backend plugin refuses a question in 3 cases:
-
-- the user already has 1 question in flight;
-- the user has used up their per-minute question limit;
-- 18 questions are in flight in total.
-
-That user gets 429 with `Retry-After: 5` and the kind `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the numbers. A closed question frees its user at once, but it keeps its place in the total of 18 for 30 s, because the Lambda keeps running until its timeout. The Backstage log records each refusal with the hashed user and status 429.
+When any of the 3 Backstage backend limits in the table above trips, the user gets 429 with `Retry-After: 5` and `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the numbers. A closed question frees its user at once, but keeps its place in the total of 18 for 30 s because the Lambda keeps running until its timeout. The Backstage log records each rate-limited request with the hashed user and status 429.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -113,7 +107,7 @@ In order to tell the reader how old the index is, the answer path reads the time
 
 ### Q4.3 The index status cannot be read
 
-When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some requested items unread, answering continues with the cost guard and then with generation. The response reports an unknown index age, with `updatedAt: null`, `stale: true` and `partial: false`, and the audit record keeps the raw read failure message. This failure does not produce a 5xx response or an alarm.
+When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some requested items unread, answering continues with [the cost guard](#q5-cost-guard) and then with generation. The response reports an unknown index age, with `updatedAt: null`, `stale: true` and `partial: false`, and the audit record keeps the raw read failure message. This failure does not produce a 5xx response or an alarm.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -121,7 +115,7 @@ When the read fails after 3 attempts by the AWS SDK, or DynamoDB leaves some req
 
 ## Q5. Cost guard
 
-Before any model call, the cost guard checks whether we have stopped spending for the month and whether we have reached the daily question limit: it reads the Spend stop and counts the question against the daily cap. To see how the cap, the Spend stop and the monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+Before any model call, the cost guard checks whether the Spend stop is engaged and whether the Daily question cap is spent. To see how the cap, the Spend stop and the monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 ??? example "The order of the cost guard's calls"
 
@@ -147,11 +141,11 @@ Before any model call, the cost guard checks whether we have stopped spending fo
 
 ### Q5.1 The daily counter reaches the cap
 
-When the daily counter (the item `count#<UTC date>`) reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting, and [Daily question cap](../operations.md#daily-question-cap) gives its values. The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with this kind appears within 5 minutes.
+When the daily counter (the item `count#<UTC date>`) reaches the cap, the condition of the counter update fails. The cap is the `dailyCap` setting ([Daily question cap](../operations.md#daily-question-cap)). The day is the UTC day, so every user gets 429 `cost/over-cap` until 00:00 UTC. The cap-reached alarm emails `OpsAlerts` when 1 audit record with this kind appears within 5 minutes.
 
 ### Q5.2 The Spend stop is set
 
-The strongly consistent read finds the stop engaged: the field `engaged` is present and not exactly `false`. An absent item or field, or exactly `false`, means off. The counter is not touched, and every user gets 429 `cost/spend-stop`. An alarm reports the stop only when the Budget watcher, the Lambda that sets the Spend stop when the monthly budget is used up, set it, and nothing reports it when a person sets it.
+The strongly consistent read finds the stop engaged: the field `engaged` is present and not exactly `false`. An absent item or field, or exactly `false`, means off. The counter is not touched, and every user gets 429 `cost/spend-stop`. An alarm reports the stop only when the Budget watcher set it, and nothing reports it when a person sets it.
 
 ### Q5.3 The system state table call fails
 
@@ -179,7 +173,7 @@ These failures happen in retrieval, in the conversation store and in the model c
 
 ### Q7.1 The model goes Legacy or loses access
 
-Bedrock refuses the call, and the mapping from an AWS error to an error kind gives `generation/permanent`. Every question that reaches the model call gets 502 `generation/permanent`, while a question with no passages is refused before it. The model probe of the pre-deploy checks catches this at deploy time. At run time, the permanent-failures alarm emails the ops topic, the SNS topic that emails the address in `opsAlertEmail`, when 1 audit record with a permanent error kind appears within 5 minutes.
+Bedrock refuses the call, and the mapping from an AWS error to an error kind gives `generation/permanent`. Every question that reaches the model call gets 502 `generation/permanent`, while a question with no passages is refused before it. The model probe of the pre-deploy checks catches this at deploy time. At run time, the permanent-failures alarm emails `OpsAlerts` when 1 audit record with a permanent error kind appears within 5 minutes.
 
 ### Q7.2 Bedrock throttles the model call
 
@@ -209,7 +203,11 @@ The guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is mis
 
 ### Q7.8 The model cites an unknown marker, or no marker
 
-Code, inline or fenced, holds no marker. A bracketed number glued to a word that names no passage (`rows[0]`) is text, while a glued valid marker (`Friday[1]`) still counts as a marker. The citation check gives an empty Draft, with the step `converse-unknown-marker` for an unknown marker and `no-evidence` for no marker, and users get 200 `refused: true`.
+The citation check gives an empty Draft (`converse-unknown-marker` or `no-evidence`), and users get 200 `refused: true`.
+
+??? note "Marker parsing rules"
+
+    Code, inline or fenced, holds no marker. A bracketed number glued to a word that names no passage (`rows[0]`) stays text, while a glued valid marker (`Friday[1]`) still counts as a marker.
 
 ### Q7.9 Rerank fails (with a reranker only)
 
@@ -221,7 +219,11 @@ The generation step sends the guardrail in the Converse call, with the trace on.
 
 ### Q7.15 The full-text field is not `ACTIVE` yet
 
-The retriever runs a hybrid search through the S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) call, which [Stage 5: Retrieval](question-path-reference.md#stage-5-retrieval) describes. After the full-text field is added, it is `BUILDING` for a time, and the vector query rejects the keyword part, so the retriever runs the vector search alone. Answers then come from vector search only, and exact identifiers rank lower.
+While the full-text field is building, the retriever falls back to vector search alone, so exact identifiers rank lower.
+
+??? note "Why the fallback runs"
+
+    The retriever runs a hybrid search through S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) ([Stage 5: Retrieval](question-path-reference.md#stage-5-retrieval)). After the full-text field is added, it stays `BUILDING` for a time and rejects the keyword part, so the retriever falls back to vector-only search and records `hybridFallback: true`.
 
 ### Q7.16 The embedding or the vector query fails
 
@@ -231,19 +233,19 @@ When the embedding of the question, the list of numbers that stands for the ques
 
 The read or write of the conversation in `ConversationTable` fails, or the follow-up rewrite fails. None of them stops the answer:
 
-- A failed read starts a new session.
+- A failed read starts a new conversation.
 - A failed rewrite searches with the original question.
 - A failed save still serves the answer, but the next follow-up lacks this question and answer.
 
-For 2 overlapping follow-ups in 1 session, see Q7.18.
+For 2 overlapping follow-ups in 1 conversation, see Q7.18.
 
-### Q7.18 Two requests arrive at the same moment in one session
+### Q7.18 Two requests arrive at the same moment in one conversation
 
 Both requests read the same saved conversation, so the second save fails its condition. That request then reads again, appends its question and answer under the next number and retries once, and if the retry also conflicts, the answer returns but its question and answer are not saved.
 
 ### Q7.14 A session id from another user does not open
 
-This applies in mode `secret-header` only. A session id signed for another user, or under an old shared secret, does not open, and the question starts a new session without a message. The status is 200, and the reader loses the earlier context. After a secret rotation, every open conversation restarts (O7).
+This applies in mode `secret-header` only. A session id signed for another user, or under an old shared secret, does not open, and the question starts a new conversation without a message. The status is 200, and the reader loses the earlier context. After a secret rotation, every open conversation restarts (O7).
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -261,7 +263,7 @@ This applies in mode `secret-header` only. A session id signed for another user,
 | Q7.16 | 502 `retrieval/*` | `QueryApiApi5xxAlarm`, and `ObservabilityPermanentFailuresAlarm` on a permanent error | No safe trigger | Code, Medium: if the `s3vectors:QueryVectors` grant depends on the `rerankerModelArn` check, every hybrid question gets 502 `retrieval/permanent` (AccessDenied). A wiring test pins the grant on the default path. See [Status and risks](status-and-risks.md). |
 | Q7.17 | The answer; a later follow-up can lack a question and answer | The audit field `sessionSaveFailed: true`; no alarm | No safe trigger | Low: by design |
 | Q7.18 | The answer; its question and answer can be unsaved | The audit field `sessionSaveFailed` | Send 2 follow-ups with the same `sessionId` at once in dev | Low: see Q7.17 |
-| Q7.14 | A new session with no message | The audit fields `sessionOwnerMismatch: true` and `sessionRestarted: true`; no alarm | Ask once, then send the returned `sessionId` with another `x-rag-user` | Low: by design |
+| Q7.14 | A new conversation with no message | The audit fields `sessionOwnerMismatch: true` and `sessionRestarted: true`; no alarm | Ask once, then send the returned `sessionId` with another `x-rag-user` | Low: by design |
 
 ## Q8. Answer policy
 
@@ -269,7 +271,7 @@ These failures happen in the checks that release or refuse an answer.
 
 ### Q8.1 The grounding guardrail has no grounding filter
 
-The grounding guardrail is the Bedrock guardrail whose contextual grounding filter scores the answer against its sources. It returns no grounding filter, because the id or version is wrong or the filter is off. The guardrail grounding check then returns an error, so the request is refused. Every answer that gets past the intervention check gets 502 `grounding/backend-unavailable`, because a response with an intervention is refused as not grounded before the filter check.
+The grounding guardrail returns no grounding filter, because the id or version is wrong or the filter is off. The Grounding check then returns an error, so the request is refused. Every answer that gets past the intervention check gets 502 `grounding/backend-unavailable`, because a response with an intervention is refused as not grounded before the filter check.
 
 ### Q8.2 The grounding call throttles or fails
 
@@ -277,11 +279,11 @@ When the grounding call fails, users get 502 `grounding/backend-unavailable` aft
 
 ### Q8.3 An answer over 5,000 characters
 
-Only the first 5,000 characters reach the guardrail grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. A long answer is refused instead of answering with an unchecked tail.
+Only the first 5,000 characters reach the Grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. A long answer is refused instead of answering with an unchecked tail.
 
 ### Q8.4 A question over 1,000 characters
 
-The guardrail grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The refusal carries the step `grounding:input-truncated`.
+The Grounding check reads only the first 1,000 characters of the question, and a question whose intent is in the tail can be refused. The refusal carries the step `grounding:input-truncated`.
 
 ### Q8.5 The Non-answer check fails
 

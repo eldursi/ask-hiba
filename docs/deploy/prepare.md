@@ -205,14 +205,14 @@ The following rules decide the values that need more than a lookup.
 
 - `embeddingModelArn` is required and has no default in the code. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A later change replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
 - The repository file sets `dailyCap` to 5 questions for each employee who asks on a day, and `monthlyBudgetUsd` by the budget rule below. If the number of daily users changes, set `dailyCap` to 5 times that number. The defaults are in the [configuration reference](configuration-reference.md).
-- The budgets follow the table below. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the Daily question cap, the limit on questions per day, is reached. AWS Budgets then starts the Budget watcher, which sets the Spend stop, as the [cost page](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains. The factor 0.07 is the cost in USD that the rule assumes for one question.
+- Set the budgets by the rules below ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the 0.07 USD per-question factor and why a budget below this triggers the Spend stop before the Daily question cap):
 
   | Key | Rule | Keep the default value when |
   |---|---|---|
   | `monthlyBudgetUsd` | At least `dailyCap` x 30 x 0.07, rounded up | The result is 84 or less |
   | `dailyBudgetUsd` | `dailyCap` x 0.07, rounded up | The result is 20 or less |
 
-- Leave `conversationWindowTurns` out. A follow-up keeps and sends the latest questions and answers of the session, and the default and the range are in the [configuration reference](configuration-reference.md). Set a value only if the Owner asks, because a larger window costs more per follow-up question.
+- Leave `conversationWindowTurns` out. A follow-up keeps and sends the latest questions and answers of the conversation ([configuration reference](configuration-reference.md)). Set a value only if the Owner asks, because a larger window costs more per follow-up question.
 - Leave `syncSchedulesEnabled` out for the first deploy. You add `true` in [3. Hand over](hand-over.md), after a manual sync with the real tokens completes. Until then the sync schedules of the configured sources stay off.
 - The grounding guardrail always uses the Standard tier, and `guardrailTier` controls only the input-output guardrail, the separate guardrail that the query function applies to the model call. After the deploy, the job reads the published grounding guardrail back and checks that the guardrail has a published version number, that the status is `READY`, that the tier is Standard, and that its filter and threshold match `groundingThreshold`. The deploy fails when one check fails.
 - Keep the other values as shown, and leave every other optional key out. Never set `rerankerModelArn` or `guardrailTier` for the first production deploy.
@@ -227,7 +227,11 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here. The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already there or comes from the AWS installer.
+The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
+
+??? note "Non-macOS `aws` tool fix text"
+
+    The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already installed or comes from the AWS installer.
 
 The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and the review in the next phase applies the full rules.
 

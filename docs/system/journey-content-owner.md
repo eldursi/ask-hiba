@@ -1,18 +1,16 @@
 # Publish, change or remove a page
 
-In order to keep the answers in line with the pages you write, the system reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches the answers through a sync, which is a scheduled import of changed pages followed by indexing.
+In order to keep answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#how-a-sync-works).
 
-As a Content owner you write the source page. The Owner, who receives the sync alerts, chooses what we import, and the Deployer, who configures and deploys the change, sets it up. The system does not notify you when a page is indexed.
+As a [Content owner](../glossary.md#the-product-and-the-people) you write and maintain source pages. The [Owner](../glossary.md#the-product-and-the-people) chooses which employee-readable projects and spaces to import and receives sync alerts, and the [Deployer](../glossary.md#the-product-and-the-people) configures them. HIBA does not notify you when a page finishes indexing.
 
 ## How a change reaches answers
 
-Before a page can reach the answers, the Owner chooses which project or space we import, and it must be readable by every employee. The Deployer configures and deploys it. From then on you save pages as usual, and a scheduled sync reads the source and copies the changed pages of each project or space. The change reaches answers when the indexing job of the Bedrock Knowledge Base, which builds the vector index that questions search, succeeds. A change follows these steps:
+Once the Owner approves an employee-readable project or space and the Deployer adds it, you edit pages as usual:
 
-1. You save a Markdown file in GitLab or a page in Confluence.
-2. The next scheduled sync reads the changed content. No webhook starts a sync when a page is saved. GitLab and Confluence sync as 2 separate runs, so one source never waits for the other.
-3. When a source has finished importing, the ImportSource step function, which imports one source, puts an index request on an SQS queue, a message queue that holds requests until they are handled, and the IndexSource step function, which indexes one source, then starts the Knowledge Base indexing job that indexes the content.
-
-The 2 sources share one Knowledge Base, and Bedrock runs one indexing job at a time for each Knowledge Base, a fixed limit, so the 2 sources index one after the other. A successful job makes the change available to answers.
+1. Save a Markdown file in GitLab or a page in Confluence.
+2. The next scheduled sync copies only changed pages. No webhook starts a sync on save. GitLab and Confluence import independently, so a failure in one source does not stop the other.
+3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#how-a-sync-works) to update the search index. The 2 sources index one after the other; once the job succeeds, answers use your change.
 
 ??? example "Watch a change go from a saved page to the answers"
 
@@ -31,49 +29,42 @@ The 2 sources share one Knowledge Base, and Bedrock runs one indexing job at a t
       C --> D["Employees can ask about the page"]
     ```
 
-Because the sync has no webhook, the wait between a save and an answer depends on the clock. The schedule starts a sync twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one. We assume a healthy run then takes up to 4 hours, which gives about 19 hours in a healthy system. This is an estimate, not a deadline. A skipped run, a failure, a first import or a longer indexing job makes the wait longer.
+Because there is no webhook, the wait depends on the clock. Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
 
-The first import of all company projects takes longer still. We have not measured its duration, and indexing adds more time.
-
-To see the schedule, read the [ingestion path](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) on the Importing and indexing page.
+The first import of all company projects takes longer still, and its duration has not been measured yet. To see how the sync works under the hood, read [Importing and indexing](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date).
 
 ## Changed, deleted and deprecated pages
 
-In order to keep the answers in line with the pages, the sync handles each change to a page like this:
+In order to keep answers accurate as documentation evolves, each edit takes effect after the next completed Ingestion job:
 
-- When the content of a page changes, the sync writes a new copy, and answers use the new content after indexing.
-- When you delete or rename a page, the importer, the part of the sync that reads the source and writes the pages to S3, deletes the old copy and its metadata file, the small file beside the page that holds its labels such as deprecated, from the Corpus bucket, the S3 bucket that holds the imported pages. The vectors of the deleted page remain until a Knowledge Base job completes.
-- When you mark a page deprecated, in its front matter in GitLab or with a label in Confluence, a question's search leaves out deprecated pages by default, once the indexing job has read the updated metadata file. Front matter is the settings block at the top of a Markdown file.
-- When you add identifiers to the front matter of a GitLab page, the metadata file keeps them, so that we can use them when we draft evaluation questions. Answers do not use them, because hybrid search, which matches words as well as meaning, already finds an identifier in the page text.
+- When a page changes, HIBA replaces its stored copy and answers use the new text after indexing.
+- When you delete or rename a page, HIBA removes the old copy. Passages from the deleted page stay searchable until the next Ingestion job completes.
+- When you mark a page deprecated (in its YAML front matter in GitLab or with the deprecation label in Confluence, using the markers in the table at the end), answers exclude it by default once indexed.
 
 ## When a sync cannot update a page
 
-In order to keep answers usable when a sync fails, the sync keeps the old copy of what it cannot update. We record the time of the last complete sync in a DynamoDB table, which is an AWS database table. We record it when an import and its indexing job both finish without failed documents. The cases are these:
+In order to keep answers available during source problems, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#index-age-and-warnings) only when both import and indexing finish with no failed documents:
 
-- If a page cannot be read in a run, the old copy stays. The import is incomplete, and the last complete sync does not advance.
-- The importer holds a page back when it has invalid UTF-8, front matter that makes a malformed metadata file, metadata larger than the size limit for a metadata file, or a read that failed in 3 runs. The old copy stays, but its metadata is marked deprecated, so answers leave it out. The chat warns that the index is partial, and the Owner receives an alarm. To see when the importer reads the page again, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).
-- If a project or space cannot be listed, its old content remains and answers can still use it. The chat warns that the index is partial, and the Owner receives an alarm. If every project or space is unreadable, the import fails and the Owner receives an email.
-- If the indexing job fails, the last complete sync does not advance, and the Owner receives a failure alert.
-- If another sync of the same source is still running, this run does not start, and the source waits for the next scheduled sync. The other source is not affected.
+- If a single page fails to read, the old copy stays and the last complete sync does not advance.
+- If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. To see exact rules and recovery, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).
+- If a project or space cannot be listed, its old content stays searchable, the chat shows the partial-index warning, and the Owner receives an alarm (or a failure email if every project or space fails).
+- If the Ingestion job fails, or another sync of the same source is already running, the last complete sync does not advance and the other source is unaffected.
 
-When a source has no recent complete sync, a freshness alarm alerts the Owner first.
+When a source goes too long without a complete sync, an alarm alerts the Owner first. Later, once the index is older than the configured warning age (whose default is set in the [configuration reference](../deploy/configuration-reference.md)), the chat warns employees that recent edits could be missing. An old or partial index does not stop answers.
 
-Later, once the index is older than a configurable age, the chat warns readers that the docs can be out of date. The Deployer sets that age in the deployment configuration. The [configuration reference](../deploy/configuration-reference.md) lists the default. An old or partial index does not stop answers.
-
-To see the exact rule for each warning, including the first sync after a deploy, read [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line). To see each way a sync can fail, read [failure modes](failure-modes.md), and for what to check or do first when the freshness alarm fires, read the [Runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+To see the exact wording of every chat warning, read [Chat messages and when they show](chat-messages.md#warnings-and-the-age-line). To see how sync failures behave and how alarms are handled, read [Failure modes](failure-modes.md) and the [Alarms runbook](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ## Remove a page from the answers at once
 
-In order to remove a page from the answers at once, delete it at the source and tell the operations contact immediately, because deleting the source page alone does not remove its indexed passages at once. The permanent operations contact and the AWS write role for urgent removal are pending an Owner decision (rows 5.1 and 5.6 of [Owner decisions and actions](status-and-risks.md#operations)).
+In order to remove a sensitive or wrong page before the next scheduled sync, follow these steps (deleting the source page alone does not remove indexed passages immediately):
 
-If the removal cannot wait, a person with S3 and Step Functions write rights (not the read-only Owner AWS role) deletes the stored copy from the Corpus bucket, starts a sync of that source by hand, confirms that the ingestion job ended `COMPLETE`, and checks with a question in a new conversation that the answer does not use the removed text. Existing conversations can keep cited passages until they expire. To see each step with its commands, read the [urgent removal procedure](../operations.md#withdrawn-content).
-
-## Where it lives
+1. Delete the page in GitLab or Confluence.
+2. Notify the operations contact immediately. The permanent operations contact and the AWS write role for urgent removal are pending an Owner decision (rows 5.1 and 5.6 of [Owner decisions and actions](status-and-risks.md#operations)).
+3. An authorised person with AWS write rights (not the read-only Owner AWS role) removes the stored copy and runs a manual sync following [Withdrawn content](../operations.md#withdrawn-content).
+4. Confirm the removal by asking a question about the removed text in a **New conversation** in Backstage: expect a Refusal or an answer without the removed text. Existing conversations can retain cited passages until they expire.
 
 | What | Exact name |
-|--|--|
+|---|---|
 | GitLab deprecation marker | front matter `deprecated: true` or `status: deprecated` |
 | Confluence deprecation marker | the `deprecated` label |
-| Identifier example | front matter `identifiers: service-repo:payments-api` |
 | Age after which the chat warns | context `indexWarnAfterHours`, default in the [configuration reference](../deploy/configuration-reference.md) |
-| Why answers ignore identifiers | [ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |

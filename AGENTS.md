@@ -45,7 +45,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
 - **Querying the API directly** → `docs/call-the-api-by-hand.md`.
 
 ## Rules
-1. **EU only.** Stacks deploy to eu-west-1. Generation and judge calls use `eu.` inference profiles; Rerank uses a
+1. **EU only.** Stacks deploy to eu-west-1. Generation and Non-answer check calls use `eu.` inference profiles; Rerank uses a
    foundation model in eu-central-1 and the embedding model is a foundation model in eu-west-1.
    `assertEuModelArn` (`infra/config.ts`) refuses other geographies.
 2. **Models are configuration.** Read model ARNs from CDK context (`modelArn`, `nonAnswerCheckModelArn`,
@@ -75,7 +75,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
    - `none` (default, owner-accepted risk, ADR-0020): no authentication. Anyone with the
      URL can read the corpus, and whoever holds a session id can continue that conversation.
    - `secret-header` (ADR-0020): the API accepts only requests with the shared `x-rag-shared-secret`, and a
-     follow-up session is bound to `x-rag-user` (`src/modules/serving/session-binding.ts`, D-122).
+     follow-up conversation is bound to `x-rag-user` (`src/modules/serving/session-binding.ts`, D-122).
 
    Answered requests refuse the request when the audit write fails; rejected requests log best effort. There is no IP allowlist.
 9. **Tests are author-owned.** Make code meet the tests; `*.architecture.test.ts` encode architecture
@@ -84,15 +84,15 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
     claim under "Claims we have not verified" in `docs/system/status-and-risks.md`, with its page and what would settle it; reader pages state only what is known. An empty grep result is a question: check the pattern and the file set.
 11. **A library must remove more code than it adds.** Add a library or framework when it removes more code than it adds, and ask the
     owner first (D-151).
-12. **No custom-resource KB.** Declare every Bedrock KB as a native CloudFormation resource (D-109). A future Managed KB
+12. **No custom-resource Knowledge Base.** Declare every Bedrock Knowledge Base as a native CloudFormation resource (D-109). A future Managed Knowledge Base
     uses `AWS::Bedrock::KnowledgeBase` with `Type: MANAGED` (ADR-0028).
 
 ## Cannot change in place (replacement, not configuration)
-- KB chunking settings, and the vector index dimension, metric and `nonFilterableMetadataKeys`:
-  changing any replaces the data source or index; the fixed KB name then fails with a 409 (D-22).
+- Knowledge Base chunking settings, and the vector index dimension, metric and `nonFilterableMetadataKeys`:
+  changing any replaces the data source or index; the fixed Knowledge Base name then fails with a 409 (D-22).
   Chunking is `SEMANTIC` (512 tokens, buffer 1, breakpoint 95; ADR-0021, D-128). A chunking change
   must also change the data source name suffix (now `-sem`), or the replacement collides with the old name.
-- Metadata budget: a Bedrock KB on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector (D-25, D-44).
+- Metadata budget: a Bedrock Knowledge Base on S3 Vectors caps custom metadata at 1 KB and 35 keys per vector (D-25, D-44).
   Over 35 keys fails that document (`KbIngestionFailure` alarms); a metadata file over 1 KB is skipped
   silently, with no alarm (D-163). The importer holds back a document at 921 bytes.
 

@@ -2,7 +2,7 @@
 
 In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14. R8 and R10 are not used, and the ids keep their numbers so that those citations stay valid.
 
-We run these probes against the dev account only. Every question that passes the Spend stop check (the DynamoDB item that closes answering when the monthly budget is used up) counts 1 against the Daily question cap, the number of questions we allow each day, a refusal included, and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
+We run these probes against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
 
 The sync probes R4 to R7 need a configured source or the dev source mock (context `sourceMock=true`), which is an HTTP API with fixed data that stands in for GitLab and Confluence. A dev deploy with no source creates no sync step functions (ImportSource and IndexSource), so `SYNC_SM` in R0 resolves to `None` and R4 to R6 cannot run. R7 then shows nothing either, because every answer already reports a stale index.
 
@@ -32,7 +32,7 @@ audit() { aws logs tail /rag/audit-retrieval --since 10m --format short; }
 
 ## R1 100-question burst
 
-In order to see which limit stops a burst of questions, we send 100 questions in parallel and count the status codes. The stage throttle is the request rate limit of API Gateway, the reserved concurrency of the query Lambda, the function that answers a question, is the number of its executions that can run at once, and the Daily question cap is the number of questions we allow each day. We set the Daily question cap with the `dailyCap` setting, which the [configuration reference](deploy/configuration-reference.md) lists.
+In order to see which limit stops a burst of questions, we send 100 questions in parallel and count the status codes. The burst tests the API Gateway stage throttle, the query Lambda reserved concurrency and the Daily question cap (`dailyCap` in the [configuration reference](deploy/configuration-reference.md)).
 
 ```bash
 seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "${API}query" \
@@ -40,19 +40,19 @@ seq 100 | xargs -P 20 -I{} curl -s -o /dev/null -w '%{http_code}\n' -X POST "${A
   -d '{"text":"How do I request annual leave?"}' | sort | uniq -c
 ```
 
-The first calls return 200. A call over the stage throttle returns a rate-limit refusal, and a call over the daily cap returns a cost refusal. Any 5xx points at the Lambda limit or at generation.
+The first calls return `200`. A call over the stage throttle returns `429` (`request/rate-limited`), and a call over the Daily question cap returns `429` (`cost/over-cap`). Any `5xx` points at reserved Lambda concurrency or Bedrock throttling.
 
 | Status | Meaning |
 |---|---|
-| `200` | An answer or a refusal |
-| `429` | The stage throttle (`request/rate-limited`), or the daily cap once the count reaches the deployed `dailyCap` (`cost/over-cap`) |
+| `200` | An answer or a Refusal |
+| `429` | Stage throttle (`request/rate-limited`), or Daily question cap once the count reaches `dailyCap` (`cost/over-cap`) |
 | any `5xx` | All reserved Lambda slots are busy, or Bedrock throttles the model call |
 
-The command prints only status codes, so it cannot tell the 2 kinds of 429 apart. The stage throttle writes no audit record, while the cap writes 1 per refusal. Therefore we run `audit` after the burst and count the records with `errorKind` `cost/over-cap`. The other 429 responses came from the stage throttle.
+The command prints only status codes, so it cannot tell the 2 kinds of `429` apart. The stage throttle writes no audit record, while the Daily question cap writes 1 per `cost/over-cap` response. Run `audit` after the burst and count the records with `errorKind` `cost/over-cap`; the remaining `429` responses came from the stage throttle.
 
 ## R2 DynamoDB conditional failure on a seeded counter
 
-In order to check that the next question gets the cost refusal, we fill the daily counter to the cap. We use an isolated dev account and stop all other query traffic for the whole probe and restore. We confirm the account and the deployed `dailyCap` before we start, and we do not run the probe across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore. If any command fails, we stop and restore the saved item before we allow query traffic again.
+In order to check that the next question returns `429` `cost/over-cap`, we fill the daily counter to the cap. We use an isolated dev account and stop all other query traffic for the whole probe and restore. We confirm the account and the deployed `dailyCap` before we start, and we do not run the probe across 00:00 UTC. A concurrent request or a UTC date change makes the saved counter unsafe to restore. If any command fails, we stop and restore the saved item before we allow query traffic again.
 
 1. Read the existing item into a private temporary file. Check that the command succeeds before you continue.
 
@@ -88,25 +88,28 @@ A record with `errorKind` `cost/over-cap` puts the cap-reached alarm (`Observabi
 
 ## R3 A Budgets notification
 
-In order to check that the Spend stop closes answering, we invoke the Budget watcher Lambda, the function that sets the Spend stop when AWS Budgets reports the budget as used up, with a made-up Budgets notification.
+In order to check that the Spend stop closes answering, invoke the Budget watcher Lambda with a simulated Budgets notification, confirm `429` `cost/spend-stop`, then clear the item and remove the temp files:
 
 ```bash
 printf '{"Records":[{"EventSource":"aws:sns","Sns":{"TopicArn":"%s","Message":"AWS Budget Notification November 18, 2026\\nAWS Account %s\\nYou have exceeded the budgeted amount for budget: probe."}}]}' \
   "$BUDGET_TOPIC" "$ACCOUNT" > budget-event.json
 aws lambda invoke --function-name "$WATCHER_FN" --cli-binary-format raw-in-base64-out \
   --payload file://budget-event.json watcher-out.json
-q '{"text":"How do I request annual leave?"}'      # 429, kind cost/spend-stop; CostControlSpendStopSetAlarm
-aws dynamodb delete-item --table-name "$STATE" --key '{"pk":{"S":"spend-stop"}}'   # restore (operations page, Spend stop)
+q '{"text":"How do I request annual leave?"}'      # expect HTTP 429, kind cost/spend-stop; CostControlSpendStopSetAlarm fires
+aws dynamodb delete-item --table-name "$STATE" --key '{"pk":{"S":"spend-stop"}}'
+rm -f budget-event.json watcher-out.json
 ```
+
+Expect `watcher-out.json` to show the stop engaged, `q` to return `HTTP 429` with `cost/spend-stop`, and a second `q` after the delete to return `HTTP 200`.
 
 The same command has 2 variants:
 
-- Replace `AWS Budget Notification` with other text. The Budget watcher declines and logs `budget-notification-not-engaged`. This is the case where AWS changes the wording of its message ([cost page](system/cost.md#what-the-limits-do-not-cover)).
-- Replace the topic ARN. The Budget watcher declines, which shows the check that stops another AWS service from publishing to the budget topic (failure S9 on the [failure modes](system/failure-modes.md#s9-a-confused-deputy-publishes-to-the-budget-topic) page).
+- Replace `AWS Budget Notification` with other text. The Budget watcher declines and logs `budget-notification-not-engaged` ([cost page](system/cost.md#what-the-limits-do-not-cover)).
+- Replace the topic ARN. The Budget watcher declines (failure [S9](system/failure-modes.md#s9-a-confused-deputy-publishes-to-the-budget-topic)).
 
 ## R4 A bad token
 
-In order to see how an import ends when the token is invalid, we put an invalid GitLab token into its secret and start a run of the ImportSource step function, which imports the configured GitLab projects. We write the bad value to a file and never put it on the command line.
+In order to see how an import ends when the token is invalid, write an invalid GitLab token via a file (never on the command line) and start `ImportSource`:
 
 ```bash
 umask 077; printf '{"token":"glpat-invalid-probe"}' > bad-token.json
@@ -116,13 +119,9 @@ aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-b
   --input '{"source":"gitlab"}'
 ```
 
-No project can be listed, so the ImportSource step function starts one import for each project and every one returns `failed` with `ListingUnavailable`, and no importer Lambda (the function that imports one project) fails. ImportSource then releases the lock `lock#gitlab`, with no wait, and ends in `ImportFailed`. Afterwards `lock#gitlab` is absent.
+Expect every child execution to return `failed` with `ListingUnavailable` (no importer Lambda fails), `ImportSource` to release `lock#gitlab` immediately and end in `ImportFailed`, one "RAG sync: import failed" (`ListingUnavailable`) email, and `GitLabImportStaleProjectAlarm` in `ALARM` while `GitLabImportErrorsAlarm` stays `OK`. Confluence is unaffected.
 
-It also sends an email ("RAG sync: import failed", error `ListingUnavailable`). `GitLabImportStaleProjectAlarm` goes into alarm, and `GitLabImportErrorsAlarm` does not.
-
-Confluence runs in its own ImportSource execution and is not affected.
-
-To restore, put the real token back as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
+Restore the real token via [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) and confirm the next run succeeds.
 
 ## R5 Concurrent runs
 
@@ -196,32 +195,34 @@ The ids D4.1, D4.2 and D5.1 in the comments name the failures that each file sho
 
 ## R12 SNS subscription check
 
-In order to check that the ops topic, the SNS topic that emails the alert address, has a confirmed email subscription, we list its subscriptions.
+In order to check that `OpsAlerts` has a confirmed email subscription, list its subscriptions:
 
 ```bash
 aws sns list-subscriptions-by-topic --topic-arn "$OPS_TOPIC" \
   --query 'Subscriptions[].[Protocol,SubscriptionArn]' --output text
 ```
 
-`PendingConfirmation` in place of an ARN means that no alarm reaches anyone (failure O1 on the [failure modes](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) page).
+Expect an `email` subscription with a subscription ARN; `PendingConfirmation` means no alarm reaches anyone (failure [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed)).
 
 ## R13 Alarm state
 
-In order to see which alarms are firing, we list the alarms in the ALARM state.
+In order to see which alarms are firing, list alarms in `ALARM`:
 
 ```bash
 aws cloudwatch describe-alarms --state-value ALARM --query 'MetricAlarms[].AlarmName' --output text
 ```
 
+Expect no output on a healthy account (aside from a source freshness alarm before the first completed sync).
+
 ## R14 Account concurrency
 
-In order to check that the account allows the reserved concurrency, we read its Lambda concurrency limit.
+In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit:
 
 ```bash
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-The stacks reserve concurrent executions for the query Lambda (20) and, for each importer, its `concurrency` setting (see the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency)). Lambda refuses a reservation that leaves fewer than 100 concurrent executions unreserved ([AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). Therefore the account limit must be at least 20, plus the concurrency of each importer, plus 100. The formula for the minimum is in [1. Prepare](deploy/prepare.md#check-the-aws-account). An account below that fails to create the stacks. We have not yet run this probe in the production account.
+Expect `UnreservedConcurrentExecutions` to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved; [AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). An account below that fails stack creation. We have not yet run this probe in the production account.
 
 ## Deploy and cost checks
 

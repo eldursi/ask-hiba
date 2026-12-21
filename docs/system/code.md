@@ -18,8 +18,8 @@ A second generation path is one new class and a switch in the wiring file, and `
 
 | Interface | Method | Production implementation |
 |---|---|---|
-| `AnswerGeneration` | `generate(question, history)` → `Draft`, the answer text with its evidence and retrieved sources, which generation hands to the Answer policy, the one check every answer passes before the caller sees it (stage 8) | `ConverseGeneration` |
-| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop, which blocks all answers, and counts 1 question against the daily cap, the limit on questions each day; every fresh attempt uses 1 allowance | `DynamoCostGuard` |
+| `AnswerGeneration` | `generate(question, history)` → `Draft` (answer text, Evidence and retrieved sources for `AnswerPolicy.finalise`) | `ConverseGeneration` |
+| `CostGuard` | `authorizeAnswer()` → `Result<void, CostGuardError>`: checks the Spend stop and counts 1 question against the Daily question cap | `DynamoCostGuard` |
 | `FreshnessCheck` | `readIndex()` → the index age and an optional `readError` | `DynamoFreshnessCheck` |
 | `Grounding` | `check(question, answerText, evidenceText)` | `GuardrailsGrounding` |
 | `NonAnswerCheck` | the yes/no check on a grounded answer | `BedrockNonAnswerCheck` |
@@ -147,7 +147,7 @@ graph TD
     subgraph modules["Application - src/modules, no AWS"]
         SRV["serving/query-handler.ts - checks the body, toResponse, toAuditRecord"]
         FBH["serving/feedback-handler.ts - /feedback, checks the body"]
-        SB["serving/session-binding.ts - binds a session to x-rag-user"]
+        SB["serving/session-binding.ts - binds a session id to x-rag-user"]
         RTR["answer-path/answer-path.ts - answer path, QueryOutcome"]
         POL["answering/answer-policy.ts - finalise"]
         CNV["conversation/conversation.ts - open, record after the Answer policy"]

@@ -11,7 +11,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 3. The Lambda entry sends feedback requests to the feedback handler and everything else to the query handler.
 4. The API entry checks the content type, and it rejects any type other than JSON, which it accepts with optional parameters and in any letter case. It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
 5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets.
-6. In the shared secret mode, the query handler opens the caller's signed session id, and a session id signed for another user starts a new session with status 200. In the default mode the session id goes to generation as it is. In both modes an unknown or expired id starts a new session.
+6. In the shared secret mode, the query handler opens the caller's signed session id, and a session id signed for another user starts a new conversation with status 200. In the default mode the session id goes to generation as it is. In both modes an unknown or expired id starts a new conversation.
 
 | Name | What it is |
 |---|---|
@@ -62,16 +62,7 @@ In order to reject a bad request before any lookup or model call, the query Lamb
 
 ## The answer path
 
-In order to treat every question the same way, the answer path, the part of the question path inside the query Lambda after the request checks, runs the same 6 steps for every question:
-
-1. the index age read;
-2. the cost guard, the check of the Spend stop and the daily question cap;
-3. open the conversation;
-4. retrieve and generate;
-5. the Answer policy;
-6. record the question and answer.
-
-The answer path turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+In order to treat every question the same way, the answer path runs the fixed 6 steps summarised in [Answering](answering.md#the-answer-path) and turns every failure into an outcome instead of raising an error. It reads the index age from DynamoDB first, then runs the cost guard before conversation lookup, retrieval or any model call, and a question the cost guard blocks gets a 429. To see how the cost guard reads the Spend stop and counts the question, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 | Failure | Outcome |
 |---|---|
@@ -124,7 +115,7 @@ In order to turn an allowed question into a cited answer, the generation step re
         participant RR as Bedrock Rerank - eu-central-1
 
         opt a sessionId was sent
-            R->>CT: GetItem - the last questions and answers, an expired ttl or a fault starts a new session
+            R->>CT: GetItem - the last questions and answers, an expired ttl or a fault starts a new conversation
             R->>B: Converse - rewrite the follow-up into a standalone question, for retrieval only
         end
         R->>B: InvokeModel - embed the question with the Knowledge Base's embedding model
@@ -189,16 +180,16 @@ To read why we retrieve with our own hybrid search instead of the Knowledge Base
 
 #### Follow-ups
 
-A follow-up question continues a session, and the session id links the questions and answers. When the API requires the shared secret, the session id is signed with a keyed hash (an HMAC), so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a SHA-256 hash of the session id, and "New conversation" in the chat drops the id.
+A follow-up question continues a conversation, and the session id links the questions and answers. When the API requires the shared secret, the session id is signed with a keyed hash (an HMAC), so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a SHA-256 hash of the session id, and "New conversation" in the chat drops the id.
 
-In order to keep the conversation, the conversation table in the answering stack holds one item per session, keyed by the session id, with the last questions and answers of the conversation window, which a setting sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). An item is expired when its expiry is at or before the current time. A read treats an expired, missing or invalid expiry as no history, so the session restarts with a new id, and DynamoDB deletes the item later.
+In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). An item is expired when its expiry is at or before the current time. A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
 
 A follow-up goes through 4 steps:
 
 1. The answer path opens the conversation before generation.
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
 3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. The audit list of retrieved passages holds this question's passages only.
-4. A store fault lets the answer continue, either as a new session or as an answer that the audit record marks as a failed session save.
+4. A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
 
 | Name | What it is |
 |---|---|
@@ -261,16 +252,16 @@ A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refus
 
 ## The audit record and the response
 
-In order to answer the caller and keep a record of every question, the pipeline returns one outcome, and the serving module builds 2 views of it. The first view is the response. It always has the latency and the trace id. An answer adds how much of the retrieved context the answer cited, which is cited passages divided by retrieved passages, and a question in a session adds the session id.
+In order to answer the caller and keep a record of every question, the pipeline returns one outcome, and the serving module builds 2 views of it. The first view is the response. It always has the latency and the trace id. An answer adds how much of the retrieved Evidence the answer cited, which is cited passages divided by retrieved passages, and a question in a conversation adds the session id.
 
-The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. To see the field names, read [Personal data and retention](data-flow-inventory.md). A question in a session adds a SHA-256 of the session id, never the id, and whether the session restarted or its owner did not match. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
+The second view is the audit record. It goes to CloudWatch with the outcome, the status, the failure kind, the internal failure message, a trace id and the steps. When they apply, it also records the cited pages, how full the context was, and whether hybrid search or the session save failed. To see the field names, read [Personal data and retention](data-flow-inventory.md). A question in a conversation adds a SHA-256 of the session id, never the id, and whether the conversation restarted or its owner did not match. An answer needs its audit record: if the audit write fails, the caller gets the audit error and not the answer, and the API entry then logs a line that an alarm counts. A rejected request is audited on a best-effort basis.
 
 | Name | What it is |
 |---|---|
 | `latencyMs`, `traceId` | The response fields that every reply has |
 | `contextUsagePercent` | The response field for cited divided by retrieved passages |
 | `sessionId` | The response field with the session id |
-| `sessionHash`, `sessionRestarted`, `sessionOwnerMismatch` | The audit fields of a question in a session |
+| `sessionHash`, `sessionRestarted`, `sessionOwnerMismatch` | The audit fields of a question in a conversation |
 | `audit-delivery-failed` | The log line of a failed audit write |
 | `ObservabilityAuditDeliveryFailedAlarm` | The alarm that counts that line |
 
@@ -287,7 +278,7 @@ The second view is the audit record. It goes to CloudWatch with the outcome, the
         participant CT as DynamoDB ConversationTable
         participant A as CloudWatch audit log
 
-        R->>G: Answer policy - the guardrail grounding check, ApplyGuardrail with source, Question and answer
+        R->>G: Answer policy - the Grounding check, ApplyGuardrail with source, Question and answer
         G-->>R: grounded or intervened - an answer clamped at 5000 characters counts as not grounded -
         opt Non-answer check wired
             R->>B: does the answer answer the Question - on a fault the answer continues, with a step -
@@ -340,7 +331,7 @@ Each hop of a question sets its own limit, and the daily cap applies before retr
       F --> C["Cost guard (DynamoDB)<br/>daily question cap<br/>Spend stop"]
       C --> R["Embedding, S3 Vectors QueryVectors, Converse"]
       R --> M["Generation model (context modelArn)<br/>dev default Claude Haiku 4.5:<br/>5,000,000 tokens/min<br/>10,000 calls/min"]
-      M --> Q["Guardrail grounding check (ApplyGuardrail)<br/>106 text units/s"]
+      M --> Q["Grounding check (ApplyGuardrail)<br/>106 text units/s"]
       Q --> A["Answer or refusal"]
     ```
 
@@ -351,7 +342,7 @@ The monthly budget is not a step in the request, and it acts later: when the act
 | Backstage backend | 1 in flight per user, 10 a minute, burst 5, 18 in total, 35 s |
 | API Gateway stage | 3 requests/s, burst 10 |
 | API Gateway integration | 29 s, the API Gateway default ([Amazon API Gateway quotas](https://docs.aws.amazon.com/apigateway/latest/developerguide/limits.html)) |
-| Query Lambda | 20 slots, 25 s, 4,000 characters |
+| Query Lambda | 20 slots, 25 s timeout (about 21 s request deadline, keeping 4 s for audit), 4,000 characters |
 | Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) |
 | AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend sets the Spend stop |
 | Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s. We took these values from the AWS quota documentation and have not read them in Service Quotas |

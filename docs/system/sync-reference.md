@@ -158,11 +158,9 @@ Any other result, or an importer error, ends the child as `unsafe`, because the 
 | `ReturnImportResult` | Returns the project or space, the status, and `partial` or the error. |
 | `ReturnUnsafeWrites` | Returns the status `unsafe`: a call may still write, so the parent execution drains. |
 
-The cleanup Lambda lists the state folder of the source and finds the projects or spaces that left the allowlist, the configured list of projects or spaces. Each project or space is a scope. The state file of a scope can hold an owner mark, a marker that names the one call allowed to write that scope. Under that owner mark, the Lambda deletes the documents of each of those scopes by prefix and then the state file of that scope.
+The cleanup Lambda removes documents and state files for projects or spaces that left the allowlist ([Removal of a scope](#removal-of-a-scope)). It also reports how many removed scopes it deferred because another call holds a live owner mark on them. A `done` result with a deferred scope ends the run as an unsafe import: removed content can still be in the corpus, so no index request goes out, and the next scheduled import cleans the scope.
 
-The cleanup Lambda also returns the number of removed scopes that it deferred because another call holds a live owner mark on them. A `done` with a deferred scope ends the run as a failed import (the unsafe case described below): removed content can still be in the corpus, so no index request goes out, and the next scheduled import cleans the scope.
-
-The index request sets 2 flags. The import-complete flag, `importComplete`, is true when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it false. The partial flag is true when any child finished with a held-back document, or any child could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed indexing job. IndexSource starts the ingestion job, and the importers never do.
+The index request sets 2 flags. The import-complete flag, `importComplete`, is true when every child either finished its project or space or could not get its listing, and one child that could not read a listed document makes it false. The partial flag is true when any child finished with a held-back document, or any child could not get its listing. The request goes out even when nothing changed, so the next run repairs a failed Ingestion job. IndexSource starts the Ingestion job, and the importers never do.
 
 An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with deferred scopes, a Map Run failed, or cleanup returned an error. For an unsafe import, the execution marks the lock as draining, so that no new call starts, then waits for the drain, for importer calls that can still be writing. It then releases the lock, sends one email and ends in `ImportFailed`. Any other failure releases the lock at once. If the draining mark itself fails, the execution does not drain or release: it sends an email and keeps the lock until the expiry plus the drain. To see how each run ends, read [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) in the failure modes.
 
@@ -262,12 +260,7 @@ The client token of the ingestion job (`ClientToken`) is the SHA-256 of the run 
 
 IndexSource polls the job every 60 s. There is no poll limit; the 24-hour timeout is the bound.
 
-When the job ends, the FinaliseResult Lambda decides the result:
-
-- A clean job after a complete import commits. One DynamoDB transaction writes the source item (the last complete sync, with the `partial` flag) and deletes the lock. Then it publishes the freshness metric (`LastCompleteSyncUpdated`), on a best-effort basis. A failed publish logs a line (`RAG_SYNC_METRIC_FAILED`), returns success with the metric marked unpublished (`metricPublished: false`), and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
-- When a newer import is already recorded, the run releases the lock (`superseded`).
-- A clean job after an incomplete import releases the lock (`importIncomplete`), and the last complete sync does not move.
-- Other outcomes release or keep the lock and send an email, as the table in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends) describe. A rejected request never releases the lock of another owner.
+When the job ends, the FinaliseResult Lambda decides the outcome as listed in [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) and [how a source run ends](failure-modes-document-path.md#how-a-source-run-ends). A rejected request never releases another owner's lock. After a clean commit, FinaliseResult publishes the metric of the last complete sync (`LastCompleteSyncUpdated`) on a best-effort basis. A failed publish logs `RAG_SYNC_METRIC_FAILED`, returns success with `metricPublished: false`, and changes nothing else: it cannot start a job, reverse the commit or restore the lock.
 
 ??? example "The index phase on AWS"
 
@@ -320,7 +313,7 @@ When the lock is kept, the next scheduled `AcquireImport` takes it back. To see 
 
 In order to keep 2 runs from importing and indexing the same source at once, each source has one source lock. The system has no global lock; Bedrock enforces its own limit of 1 job.
 
-`AcquireImport` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so one hold lasts from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkDraining`, `Release` and `RecordIndexJob`.
+`AcquireImport` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so the lock is held from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkDraining`, `Release` and `RecordIndexJob`.
 
 The lock has a fixed expiry that nothing renews, so a run never extends its lock. The sync also has no deadline, no cap on rounds and no job search, and a locked source has no busy answer: the new execution ends at `Skipped`.
 
@@ -486,9 +479,9 @@ The scope run keeps 5 rules:
 - A deleted document loses its object. A key that a finished inventory does not list loses its object and its metadata file, body first. After a GitLab compare, a key goes only on an explicit removal. The data source deletes the vectors of a removed object (`dataDeletionPolicy: 'DELETE'`).
 - A listing error stops the call. A project or space that the source cannot list ends its call `failed` with `ListingUnavailable`, before any removal. The state file keeps its documents and records the scope as unreadable, so a source outage never deletes the corpus. A state file that does not parse also stops the call (`StateCorruptError`).
 - The listing asks only for changes. GitLab compares each project's default branch and HEAD SHA with the stored cursor (`repository/compare?straight=true`), which takes 2 source calls when nothing changed. It fetches only the paths that the compare reports, and it walks the tree only when it must. Confluence lists pages without bodies and fetches only pages whose version, title or `deprecated` label changed. In each space, the Confluence importer also lists the pages that carry the deprecated label. The parent id is not a change token.
-- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget (stage 4). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`RAG_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
+- A document that cannot be indexed is held back. The importer holds back a document with a body that is not UTF-8, or a metadata file that is malformed or over the budget ([stage 4](#stage-4-index)). A body has no size cap. The importer keeps any stored older version, marks it `deprecated: true`, and writes one log line for the document (`RAG_INGEST_HELD_BACK`). A held-back document does not make the import incomplete, but it makes `partial` true. To see the retry rules, read [The state file of a scope](#the-state-file-of-a-scope).
 
-Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer writes no exact-lookup rows, as [the ADR on the application's 3 DynamoDB tables](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) records, and it keeps identifier metadata from the front matter for evaluation drafting.
+Next to each document body, the importer writes a metadata file (`<object-key>.metadata.json`), which holds the Bedrock `metadataAttributes` envelope, and 2 of its keys matter later: `deprecated` is on every indexed document, so the retriever's filter on it is safe, and `modified_at` (epoch seconds) is the freshness signal. The bytes use sorted keys and fixed separators, so identical metadata always gives identical bytes and the hash stays stable. The GitLab importer keeps identifier metadata from the front matter for evaluation drafting.
 
 The Corpus bucket has 3 prefixes, and each importer touches only its own prefix and its own state folder:
 
@@ -500,11 +493,11 @@ The Corpus bucket has 3 prefixes, and each importer touches only its own prefix 
 
 ### Stage 2: Chunking
 
-Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-ingests its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
+Bedrock does the chunking, and we configure it, so the repository has no chunking code. Each Knowledge Base data source uses semantic chunking (`SEMANTIC`), with the settings recorded in [the chunking decision](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md), and semantic chunking has no overlap setting. Chunking cannot change in place: a change recreates the data source and re-indexes its prefix. A change must also change the data source name suffix, now `-sem`, or the new data source collides with the old name.
 
 ### Stage 3: Embedding
 
-The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it, in `cdk.json` for dev and `deployment/production.json` for production. Both files set Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full re-ingest.
+The embedding model is configuration, with no default in the code. The context setting `embeddingModelArn` sets it, in `cdk.json` for dev and `deployment/production.json` for production. Both files set Amazon Titan Text Embeddings V2, with 1024 dimensions, and the parser accepts only a foundation-model ARN in eu-west-1. The model cannot change in place: a new model replaces the Knowledge Base and needs a full Ingestion job.
 
 Bedrock calls the model under the Knowledge Base service role, which can invoke only that model ARN (`bedrock:InvokeModel`). The query Lambda embeds only the question, with the same model, which it reads from the environment variable `EMBEDDING_MODEL_ARN`.
 
