@@ -42,7 +42,7 @@ In order to show the right text for a refused turn, we apply 5 rules:
 
 A second guardrail, the input-output guardrail, runs in the generation call. It has no grounding filter, so the answer policy stays the only grounding check, and it has no topic policy. It blocks prompt attacks and harmful content in the question, and it masks 6 types of personal data in the answer, while names, emails, phones and usernames stay visible. A blocked question is a refusal with the guardrail block text, and the audit record names the input block as its trace event. A deployment setting chooses the tier of the input-output guardrail (see the Where it lives table). The grounding guardrail is always Standard.
 
-A change to the threshold, a message or the profile creates a new version of the grounding guardrail. A change to the personal data list, a filter strength or the tier creates a new version of the input-output guardrail. An architecture test pins both versions.
+A change to the threshold, a message or the profile creates a new version of the grounding guardrail. A change to the personal data list, a filter strength, the tier or either blocked message creates a new version of the input-output guardrail. An architecture test pins both versions.
 
 This decision does not cover the index status read, which never stops an answer.
 

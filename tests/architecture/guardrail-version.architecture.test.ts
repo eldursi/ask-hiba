@@ -251,11 +251,11 @@ describe('architecture: output PII list and its version fingerprint', () => {
   });
 
   it('gives 2 different PII lists 2 different descriptions, and the same list the same one', () => {
-    const a = ioGuardrailVersionDescription('classic', ['EMAIL', 'PHONE']);
-    const b = ioGuardrailVersionDescription('classic', ['EMAIL', 'PHONE', 'NAME']);
+    const a = ioGuardrailVersionDescription('classic', ['EMAIL', 'PHONE'], 'in', 'out');
+    const b = ioGuardrailVersionDescription('classic', ['EMAIL', 'PHONE', 'NAME'], 'in', 'out');
     expect(a).not.toEqual(b);
-    expect(ioGuardrailVersionDescription('classic', ['PHONE', 'EMAIL'])).toEqual(a);
-    expect(ioGuardrailVersionDescription('standard', ['EMAIL', 'PHONE'])).not.toEqual(a);
+    expect(ioGuardrailVersionDescription('classic', ['PHONE', 'EMAIL'], 'in', 'out')).toEqual(a);
+    expect(ioGuardrailVersionDescription('standard', ['EMAIL', 'PHONE'], 'in', 'out')).not.toEqual(a);
   });
 
   // A filter strength change alone must also cut a new version, so the fingerprint covers
@@ -269,9 +269,21 @@ describe('architecture: output PII list and its version fingerprint', () => {
       .PiiEntitiesConfig.map((e) => e.Type);
     const filterItems = (io.ContentPolicyConfig as { FiltersConfig: { Type: string; InputStrength: string }[] })
       .FiltersConfig.map((f) => `${f.Type}=${f.InputStrength}`);
-    expect(ioVersionDescription()).toEqual(ioGuardrailVersionDescription('classic', [...pii, ...filterItems]));
-    expect(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=HIGH']))
-      .not.toEqual(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=MEDIUM']));
+    expect(ioVersionDescription()).toEqual(
+      ioGuardrailVersionDescription('classic', [...pii, ...filterItems], io.BlockedInputMessaging as string, io.BlockedOutputsMessaging as string),
+    );
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=HIGH'], 'in', 'out'))
+      .not.toEqual(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=MEDIUM'], 'in', 'out'));
+  });
+
+  // The 2 blocked messages are part of the guardrail, so editing either must cut a new version. They are
+  // labelled, so swapping them is also a change.
+  it('gives a changed input message, a changed output message and swapped messages different descriptions', () => {
+    const base = ioGuardrailVersionDescription('classic', ['EMAIL'], 'in', 'out');
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL'], 'in', 'out')).toEqual(base);
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL'], 'in changed', 'out')).not.toEqual(base);
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL'], 'in', 'out changed')).not.toEqual(base);
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL'], 'out', 'in')).not.toEqual(base);
   });
 
   it('keeps the tier and stays within 1-200 safe characters in the synthesized description', () => {

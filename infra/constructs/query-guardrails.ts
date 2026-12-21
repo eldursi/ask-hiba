@@ -34,14 +34,19 @@ const OUTPUT_PII_ENTITIES = [
 // EMAIL, PHONE and USERNAME are not masked: employees ask HIBA who to contact.
 //
 // The version description names the tier and a short fingerprint of the policy: the PII
-// list and each content filter as `TYPE=STRENGTH`. `Description` is the only property
+// list, each content filter as `TYPE=STRENGTH`, and the 2 blocked messages. `Description` is the only property
 // that makes CloudFormation replace the version, so a changed policy must change it, or the old
-// version stays live. Order does not matter. Only letters, digits,
+// version stays live. Order in the list does not matter; the input and output messages are labelled, so
+// swapping them changes the description. Only letters, digits,
 // spaces, commas, dots and hyphens are used; the Bedrock limit is 1-200 characters
 // (https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrock-guardrailversion.html).
-export function ioGuardrailVersionDescription(tier: GuardrailTier, policy: readonly string[]): string {
-  const fingerprint = createHash('sha256').update([...policy].sort().join(',')).digest('hex').slice(0, 8);
-  return `Input filters and output PII masking, tier ${tier}, policy ${fingerprint}, D-125. New version cut per tier, filter or PII list change.`;
+export function ioGuardrailVersionDescription(
+  tier: GuardrailTier, policy: readonly string[], blockedInputMessage: string, blockedOutputMessage: string,
+): string {
+  const fingerprint = createHash('sha256')
+    .update([...policy].sort().join(',') + `\ninput:${blockedInputMessage}\noutput:${blockedOutputMessage}`)
+    .digest('hex').slice(0, 8);
+  return `Input filters and output PII masking, tier ${tier}, policy ${fingerprint}, D-125. New version cut per tier, filter, PII list or message change.`;
 }
 
 // The grounding version description: the literal threshold (so the console shows what a version holds),
@@ -157,6 +162,7 @@ export function createQueryGuardrails(
     ]),
   });
 
+  const ioBlockedOutputMessage = 'This answer cannot be shown.';
   // A second, non-grounding guardrail, applied in the generation call to the question (prompt
   // attack, content filters) and the answer (PII masking). It has no grounding filter: grounding
   // stays the single check in the Answer policy. Versioned like the grounding guardrail.
@@ -164,7 +170,7 @@ export function createQueryGuardrails(
     ...crossRegionConfig,
     name: 'rag-input-output-guardrail',
     blockedInputMessaging: IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
-    blockedOutputsMessaging: 'This answer cannot be shown.',
+    blockedOutputsMessaging: ioBlockedOutputMessage,
     contentPolicyConfig: {
       contentFiltersTierConfig: { tierName: guardrailTier === 'standard' ? 'STANDARD' : 'CLASSIC' },
       filtersConfig: [
@@ -187,7 +193,7 @@ export function createQueryGuardrails(
       ...OUTPUT_PII_ENTITIES,
       `PROMPT_ATTACK=${PROMPT_ATTACK_STRENGTH}`,
       ...Object.entries(INPUT_CONTENT_FILTERS).map(([type, strength]) => `${type}=${strength}`),
-    ]),
+    ], IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE, ioBlockedOutputMessage),
   });
   // Grounding calls (always) and input-output calls (on `standard`) may run in each documented
   // destination Region of the EU profile, and the role needs ApplyGuardrail on the profile ARN in every one.

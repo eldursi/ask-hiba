@@ -133,8 +133,8 @@ Rules: see the root AGENTS.md.
   (`../tests/support/test-app.ts`, `NO_BUNDLING`); those 2 tests and `constructs/ingestion-function.test.ts` bundle for real (`../tests/support/bundled-synth.ts`).
 - The output PII list is `OUTPUT_PII_ENTITIES` in `constructs/query-guardrails.ts` (no `NAME`, `EMAIL`,
   `PHONE` or `USERNAME`, D-125). Content filter strengths are `INPUT_CONTENT_FILTERS` and `PROMPT_ATTACK_STRENGTH`;
-  the version description fingerprints both lists.
-  `ioGuardrailVersionDescription` puts a fingerprint of that list in the version description; `Description` is the
+  the version description fingerprints both lists and the 2 blocked messages.
+  `ioGuardrailVersionDescription` puts a fingerprint of that list and the 2 blocked messages in the version description; `Description` is the
   only property that makes CloudFormation publish a new `GuardrailVersion`, so never set it by hand.
 - The input-output guardrail has no denied topics (D-155). `converse-generation.ts` reads the blocked-input message by
   exact text as a fallback signal (`IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` in `../contracts/runtime-constants.ts`); do not change it without the guardrail text in `constructs/query-guardrails.ts`.
