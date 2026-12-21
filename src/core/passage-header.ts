@@ -9,7 +9,7 @@ export function passageHeader(p: Passage): string {
   if (p.title) parts.push(p.title);
   if (p.modifiedAt !== undefined) {
     const d = new Date(p.modifiedAt * 1000);
-    parts.push(`(last updated: ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()})`);
+    if (Number.isFinite(d.getTime())) parts.push(`(last updated: ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()})`);
   }
   return parts.join(' ');
 }

@@ -4,6 +4,8 @@
 import { describe, it, expect } from 'vitest';
 import { InvokeModelCommand } from '@aws-sdk/client-bedrock-runtime';
 import { QueryVectorsCommand } from '@aws-sdk/client-s3vectors';
+import { RerankCommand } from '@aws-sdk/client-bedrock-agent-runtime';
+import { ConverseGeneration } from '../bedrock/converse-generation.js';
 import { hybridRetriever, toPassage, type HybridSettings } from './hybrid-retrieval.js';
 import { EMBEDDING_DIMENSIONS } from '../../../contracts/runtime-constants.js';
 import { namedError as named } from '../test-support/clients.js';
@@ -64,6 +66,39 @@ function fakeClients(opts: { vectors?: unknown[]; queryError?: (input: { queryTe
 const QUESTION = { text: 'which port does ledger-service use for gRPC?' };
 
 describe('hybridRetriever', () => {
+  it.each([false, true])('drops missing, empty and whitespace-only text (vector-only: %s)', async (fallback) => {
+    const fake = fakeClients({
+      vectors: [hit({}), hit({ text: '' }), hit({ text: ' \t\n' }), hit({ text: ' valid text ' })],
+      queryError: (input) => fallback && input.queryTexts ? named('ValidationException', 'Text search configuration is BUILDING') : undefined,
+    });
+    const out = await hybridRetriever(fake.client, fake.client, SETTINGS)(QUESTION);
+    expect(out).toEqual({ ok: true, value: { passages: [{ text: ' valid text ' }], ...(fallback ? { vectorOnly: true } : {}) } });
+  });
+
+  it.each([false, true])('passes only nonblank retrieval text to Rerank (all blank: %s)', async (allBlank) => {
+    const fake = fakeClients({ vectors: [hit({}), hit({ text: '' }), hit({ text: ' \n' }), ...(allBlank ? [] : [hit({ text: 'valid text' })])] });
+    const commands: unknown[] = [];
+    const model = { async send(command: unknown) {
+      commands.push(command);
+      if (command instanceof RerankCommand) return { results: [{ index: 0, relevanceScore: 1 }] };
+      return { output: { message: { content: [{ text: 'Fact. [1]' }] } } };
+    } };
+    const generation = new ConverseGeneration(model, {
+      modelArn: 'configured-model', retriever: hybridRetriever(fake.client, fake.client, SETTINGS),
+      inputOutputGuardrail: { guardrailId: 'guard', guardrailVersion: '1' }, passagesToModel: 20,
+    }, { client: model, modelArn: 'configured-reranker' });
+    const out = await generation.generate(QUESTION, []);
+    expect(out.ok).toBe(true);
+    if (allBlank) {
+      expect(commands).toEqual([]);
+      expect(out.ok && out.value.evidence.passages).toEqual([]);
+    } else {
+      const rerank = commands.find((c) => c instanceof RerankCommand) as RerankCommand;
+      expect(rerank.input.sources?.map((s) => s.inlineDocumentSource?.textDocument?.text)).toEqual(['valid text']);
+      expect(out.ok && out.value.evidence.passages).toEqual([{ text: 'valid text' }]);
+    }
+  });
+
   it('embeds the question once with the KB embedding model (1024 dims, normalised)', async () => {
     const fake = fakeClients();
     await hybridRetriever(fake.client, fake.client, SETTINGS)(QUESTION);
@@ -192,6 +227,19 @@ function hit(o: { text?: string; location?: string; metadata?: Record<string, un
 }
 
 describe('toPassage: one direct mapping from a vector', () => {
+  it.each(['', ' \t\n'])('falls back to the source location for a blank page URL (%j)', (url) => {
+    expect(toPassage(hit({ text: 'p', location: 's3://corpus/doc.md', metadata: { url, title: url } }))).toEqual({
+      text: 'p', sourceUri: 's3://corpus/doc.md', key: 'doc.md',
+    });
+  });
+
+  it.each(['', ' \t\n'])('falls back to the metadata URI for a blank KB location (%j)', (location) => {
+    expect(toPassage(hit({ text: 'p', metadata: {
+      AMAZON_BEDROCK_METADATA: JSON.stringify({ source: { sourceLocation: location } }),
+      'x-amz-bedrock-kb-source-uri': 's3://corpus/doc.md', url: 'https://example.com/doc',
+    } }))).toEqual({ text: 'p', sourceUri: 'https://example.com/doc', key: 'doc.md' });
+  });
+
   // The link is the page URL from the metadata `url`, not the S3 location,
   // or the chat shows a citation with no usable link.
   it('maps text, the page URL as sourceUri, title and the object key from the location', () => {

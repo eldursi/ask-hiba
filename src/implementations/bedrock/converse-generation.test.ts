@@ -259,6 +259,20 @@ describe('ConverseGeneration: the retrieved-sources list for recall@k', () => {
 });
 
 describe('parseCitationMarkers', () => {
+  it.each(['\n', '\r\n', '\n\n'])('preserves line breaks before a marker (%j)', (newline) => {
+    expect(parseCitationMarkers(`A.${newline}\t [1] B.`, 1)).toEqual({
+      kind: 'cited', text: `A.${newline} B.`, citations: [{ endIndex: 2 + newline.length, marker: 1 }],
+    });
+  });
+
+  it('keeps numeric Markdown links as text, including links outside the passage range', () => {
+    const text = 'See [1](https://example.com) and [99](https://example.org).';
+    expect(parseCitationMarkers(text, 1)).toEqual({ kind: 'no-marker' });
+    expect(parseCitationMarkers(`${text} Fact. [1]`, 1)).toEqual({
+      kind: 'cited', text: `${text} Fact.`, citations: [{ endIndex: text.length + 6, marker: 1 }],
+    });
+  });
+
   it('strips markers with the whitespace before them and spans the text since the previous marker', () => {
     expect(parseCitationMarkers('A. [1] B. [2]', 2)).toEqual({
       kind: 'cited',

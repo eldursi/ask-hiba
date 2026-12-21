@@ -89,7 +89,7 @@ async function search(client: AwsSendClient, input: QueryVectorsCommandInput): P
 }
 
 function retrieved(vectors: readonly QueryOutputVector[]): Retrieved {
-  return { passages: vectors.map(toPassage) };
+  return { passages: vectors.map(toPassage).filter((p) => p.text.trim() !== '') };
 }
 
 // The S3 object key of an `s3://bucket/key` URI; any other URI is its own key.
@@ -127,14 +127,14 @@ function sourceLocation(kbMetadata: unknown): string | undefined {
   if (typeof kbMetadata !== 'string') return undefined;
   try {
     const uri = (JSON.parse(kbMetadata) as { source?: { sourceLocation?: unknown } }).source?.sourceLocation;
-    return typeof uri === 'string' ? uri : undefined;
+    return asString(uri);
   } catch {
     return undefined;
   }
 }
 
 function asString(v: unknown): string | undefined {
-  return typeof v === 'string' ? v : undefined;
+  return typeof v === 'string' && v.trim() !== '' ? v : undefined;
 }
 
 // Tolerant numeric coercion for modified_at: a NUMBER may surface as a number or a numeric string.

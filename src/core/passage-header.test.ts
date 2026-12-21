@@ -8,6 +8,9 @@ describe('passageHeader', () => {
   it('leaves out the date part when modifiedAt is absent', () => {
     expect(passageHeader({ text: 't', title: 'Runbook' })).toBe('Runbook');
   });
+  it.each([8.64e12 + 1, -8.64e12 - 1, Infinity, NaN])('leaves out an invalid edit date (%s)', (modifiedAt) => {
+    expect(passageHeader({ text: 't', title: 'Runbook', modifiedAt })).toBe('Runbook');
+  });
   it('gives only the date part when the title is absent', () => {
     expect(passageHeader({ text: 't', modifiedAt: Date.UTC(2026, 0, 5) / 1000 })).toBe('(last updated: 5 January 2026)');
   });

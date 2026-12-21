@@ -107,7 +107,7 @@ function after(prior: readonly Step[] | undefined, own: readonly Step[] | undefi
 
 function addMarkers(text: string, markers: readonly { end: number; number: number }[]): string {
   let result = text;
-  for (const marker of [...markers].reverse()) {
+  for (const marker of [...markers].sort((a, b) => a.end - b.end).reverse()) {
     result = `${result.slice(0, marker.end)} [${marker.number}]${result.slice(marker.end)}`;
   }
   return result;

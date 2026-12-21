@@ -15,6 +15,20 @@ const evidence: Evidence = {
 
 // Groups finalization behavior around the two possible grounding outcomes.
 describe('AnswerPolicy', () => {
+  it('inserts unsorted markers at their original positions and keeps equal-position order', async () => {
+    const input: Evidence = {
+      passages: [{ text: 'a' }, { text: 'b' }, { text: 'c' }],
+      citations: [
+        { endIndex: 9, passageRef: 0 },
+        { endIndex: 4, passageRef: 1 },
+        { endIndex: 9, passageRef: 2 },
+      ],
+    };
+    const result = await new AnswerPolicy(new FakeGrounding(true)).finalise('q', 'One. Two.', input);
+    expect(result.ok && result.value.text).toBe('One. [2] Two. [1] [3]');
+    expect(input.citations.map((c) => c.endIndex)).toEqual([9, 4, 9]);
+  });
+
   it('numbers cited pages by first appearance while grounding every distinct passage', async () => {
     let grounded = '';
     const checker: Grounding = { async check(_q, _a, text) { grounded = text; return ok({ grounded: true, steps: [] }); } };

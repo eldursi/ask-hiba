@@ -91,9 +91,9 @@ type ParsedMarkers =
   | { readonly kind: 'unknown-marker'; readonly markers: readonly number[] }
   | { readonly kind: 'no-marker' };
 
-// Whitespace before a marker goes with it, so "Friday. [1]" becomes "Friday.". Group 1 is code (a
+// Spaces and tabs before a marker go with it, so "Friday. [1]" becomes "Friday.". Group 1 is code (a
 // fenced block or an inline span): it stays text, so `rows[1]` in code is never a marker.
-const MARKER = /(```[\s\S]*?```|`[^`\n]*`)|(\s*)\[(\d+)\]/g;
+const MARKER = /(```[\s\S]*?```|`[^`\n]*`)|([ \t]*)\[(\d+)\](?!\()/g;
 // A character that makes a glued bracketed number code-like, as in rows[0] or f()[9].
 const GLUED = /[\w)`]/;
 
