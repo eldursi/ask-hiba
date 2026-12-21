@@ -139,4 +139,203 @@ describe('repo explorer', () => {
     expect(citedCount).toBeGreaterThan(20);
     expect(missingPaths).toEqual([]);
   });
+
+  describe('player playback controls', () => {
+    type StubEl = {
+      tag: string;
+      attrs: Record<string, string>;
+      dataset: Record<string, string>;
+      children: StubEl[];
+      textContent: string;
+      disabled: boolean;
+      hidden: boolean;
+      onclick: ((e: { target: StubEl }) => void) | null;
+      classList: {
+        items: Set<string>;
+        add: (...names: string[]) => void;
+        remove: (...names: string[]) => void;
+      };
+      setAttribute: (k: string, v: string) => void;
+      appendChild: (child: StubEl) => StubEl;
+      querySelector: (selector: string) => StubEl | null;
+      querySelectorAll: (selector: string) => StubEl[];
+      closest: (selector: string) => StubEl | null;
+      innerHTML: string;
+    };
+
+    const makeEl = (tag: string, initialClass = ''): StubEl => {
+      const items = new Set(initialClass ? initialClass.split(/\s+/).filter(Boolean) : []);
+      let rawHtml = '';
+      const el: StubEl = {
+        tag,
+        attrs: {},
+        dataset: {},
+        children: [],
+        textContent: '',
+        disabled: false,
+        hidden: false,
+        onclick: null,
+        classList: {
+          items,
+          add: (...names: string[]) => {
+            for (const n of names) items.add(n);
+          },
+          remove: (...names: string[]) => {
+            for (const n of names) items.delete(n);
+          },
+        },
+        setAttribute: (k: string, v: string) => {
+          el.attrs[k] = v;
+          if (k === 'class') {
+            items.clear();
+            for (const n of v.split(/\s+/).filter(Boolean)) items.add(n);
+          }
+        },
+        appendChild: (child: StubEl) => {
+          el.children.push(child);
+          return child;
+        },
+        querySelector: (selector: string) => el.querySelectorAll(selector)[0] ?? null,
+        querySelectorAll: (selector: string) => {
+          const out: StubEl[] = [];
+          const matches = (node: StubEl): boolean => {
+            if (selector.startsWith('.')) return node.classList.items.has(selector.slice(1));
+            const attrMatch = /^\[data-a=([^\]]+)\]$/.exec(selector);
+            if (attrMatch) return node.dataset.a === attrMatch[1];
+            return node.tag === selector;
+          };
+          const visit = (node: StubEl) => {
+            for (const child of node.children) {
+              if (matches(child)) out.push(child);
+              visit(child);
+            }
+          };
+          visit(el);
+          return out;
+        },
+        closest: () => null,
+        get innerHTML() {
+          return rawHtml;
+        },
+        set innerHTML(html: string) {
+          rawHtml = html;
+          el.children = [];
+          if (html.includes('class="controls"')) {
+            el.children.push(makeEl('div', 'chips'), makeEl('div', 'controls'), makeEl('div', 'diagram'), makeEl('div', 'steppanel'));
+          } else if (html.includes('data-a="play"')) {
+            for (const m of html.matchAll(/<button[^>]*data-a="([^"]+)"[^>]*>([^<]*)<\/button>/g)) {
+              const btn = makeEl('button', 'btn');
+              btn.dataset.a = m[1]!;
+              btn.textContent = m[2]!;
+              el.children.push(btn);
+            }
+            el.children.push(makeEl('div', 'dots'));
+          }
+        },
+      };
+      return el;
+    };
+
+    const mountPlayer = () => {
+      let nextId = 1;
+      const intervals = new Map<number, { fn: () => void; ms: number; elapsed: number }>();
+      const setIntervalStub = (fn: () => void, ms: number) => {
+        const id = nextId++;
+        intervals.set(id, { fn, ms, elapsed: 0 });
+        return id;
+      };
+      const clearIntervalStub = (id: number) => {
+        intervals.delete(id);
+      };
+      const advance = (ms: number) => {
+        for (const entry of [...intervals.values()]) {
+          entry.elapsed += ms;
+          while (entry.elapsed >= entry.ms && [...intervals.values()].includes(entry)) {
+            entry.elapsed -= entry.ms;
+            entry.fn();
+          }
+        }
+      };
+
+      type MountedPlayer = { step: number; play: () => void; stop: () => void };
+      const win: {
+        HibaPlayers?: { mount: (el: StubEl, name: string, opts?: { speed?: number }) => MountedPlayer };
+      } = {};
+      runInNewContext(readFileSync(repoPath('scripts/repo-explorer/players.js'), 'utf8'), {
+        window: win,
+        document: {
+          readyState: 'complete',
+          querySelectorAll: () => [],
+          createElementNS: (_ns: string, tag: string) => makeEl(tag),
+        },
+        setInterval: setIntervalStub,
+        clearInterval: clearIntervalStub,
+      });
+
+      const root = makeEl('div');
+      const player = win.HibaPlayers!.mount(root, 'ops', { speed: 100 });
+      const controls = root.querySelector('.controls')!;
+      const click = (action: 'prev' | 'next' | 'play' | 'reset') => {
+        const btn = controls.querySelector(`[data-a=${action}]`)!;
+        controls.onclick!({ target: btn });
+      };
+      const playButton = () => controls.querySelector('[data-a=play]')!;
+      return { player, click, playButton, advance };
+    };
+
+    it('toggles Play/Pause when clicking Play while playing, resumes on next click, and switches label between ▶ Play and ❚❚ Pause', () => {
+      const { player, click, playButton, advance } = mountPlayer();
+      expect(player.step).toBe(-1);
+      expect(playButton().textContent).toBe('▶ Play');
+
+      click('play');
+      expect(playButton().textContent).toBe('❚❚ Pause');
+      advance(100);
+      expect(player.step).toBe(0);
+
+      // Clicking Play while playing pauses playback so advancing timers does not advance steps.
+      click('play');
+      expect(playButton().textContent).toBe('▶ Play');
+      advance(300);
+      expect(player.step).toBe(0);
+
+      // Clicking Play again resumes playback and advances steps.
+      click('play');
+      expect(playButton().textContent).toBe('❚❚ Pause');
+      advance(100);
+      expect(player.step).toBe(1);
+    });
+
+    it('stops playback when clicking Next or Back while playing', () => {
+      const { player, click, playButton, advance } = mountPlayer();
+
+      click('play');
+      advance(100);
+      expect(player.step).toBe(0);
+
+      click('next');
+      expect(player.step).toBe(1);
+      expect(playButton().textContent).toBe('▶ Play');
+      advance(300);
+      expect(player.step).toBe(1);
+
+      click('play');
+      expect(playButton().textContent).toBe('❚❚ Pause');
+      click('prev');
+      expect(player.step).toBe(0);
+      expect(playButton().textContent).toBe('▶ Play');
+      advance(300);
+      expect(player.step).toBe(0);
+    });
+
+    it('keeps direct play() working for external callers like template.html', () => {
+      const { player, playButton, advance } = mountPlayer();
+      player.play();
+      expect(playButton().textContent).toBe('❚❚ Pause');
+      advance(100);
+      expect(player.step).toBe(0);
+      player.stop();
+      expect(playButton().textContent).toBe('▶ Play');
+    });
+  });
 });

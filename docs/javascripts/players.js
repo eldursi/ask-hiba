@@ -58,7 +58,7 @@ function makePlayer(cfg){
   let sc=cfg.scenarios[0],i=-1,timer=null;
   cEl.innerHTML=`<button class="btn ghost" data-a="prev">◀ Back</button><button class="btn" data-a="next">Next ▶</button><button class="btn ghost" data-a="play">▶ Play</button><button class="btn ghost" data-a="reset">Reset</button><div class="dots"></div>`;
   const dots=cEl.querySelector('.dots');
-  cEl.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='prev')go(i-1);if(a==='next')go(i+1);if(a==='play')play();if(a==='reset'){stop();go(-1)}};
+  cEl.onclick=e=>{const a=e.target.dataset.a;if(!a)return;if(a==='prev'){stop();go(i-1)}if(a==='next'){stop();go(i+1)}if(a==='play'){timer?stop():play()}if(a==='reset'){stop();go(-1)}};
   function renderChips(){chEl.hidden=cfg.scenarios.length<2;chEl.innerHTML=cfg.scenarios.map(s=>`<button class="chip" aria-pressed="${s===sc}" data-s="${s.id}">${esc(s.label)}${s.tag?`<span class="k">${esc(s.tag)}</span>`:''}</button>`).join('');}
   chEl.onclick=e=>{const b=e.target.closest('.chip');if(!b)return;select(b.dataset.s)};
   function select(id){stop();sc=cfg.scenarios.find(s=>s.id===id);renderChips();go(-1);cfg.onSelect&&cfg.onSelect(sc)}
@@ -84,7 +84,7 @@ function makePlayer(cfg){
       (cur.stops?`<div class="stopbox"><b>${cur.stop?'It stops here':'If it stops here'}:</b> ${md(cur.stops)}</div>`:'');
   }
   function go(k){const st=sc.steps;i=Math.max(-1,Math.min(st.length-1,k));paint();cfg.onStep&&cfg.onStep(sc,i)}
-  function play(){stop();if(i>=sc.steps.length-1)go(-1);timer=setInterval(()=>{if(i>=sc.steps.length-1){stop();return}go(i+1)},cfg.speed||2200);cEl.querySelector('[data-a=play]').textContent='❚❚ Playing'}
+  function play(){stop();if(i>=sc.steps.length-1)go(-1);timer=setInterval(()=>{if(i>=sc.steps.length-1){stop();return}go(i+1)},cfg.speed||2200);cEl.querySelector('[data-a=play]').textContent='❚❚ Pause'}
   function stop(){if(timer){clearInterval(timer);timer=null}const b=cEl.querySelector('[data-a=play]');if(b)b.textContent='▶ Play'}
   renderChips();go(cfg.start??-1);
   return {select,go,play,stop,get step(){return i},get scenario(){return sc},el:pEl};
