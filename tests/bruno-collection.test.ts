@@ -1,11 +1,13 @@
 // The Bruno collection (bruno/rag-system) must stay in step with the serving handler: every request
 // targets a real route, every JSON body parses, and every public route has a request.
 import { describe, it, expect } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FEEDBACK_CATEGORIES } from '../src/modules/interfaces/feedback.js';
 
-const DIR = join(__dirname, '..', 'bruno', 'rag-system');
+const REPO = join(__dirname, '..');
+const DIR = join(REPO, 'bruno', 'rag-system');
 const requestFiles = readdirSync(DIR).filter((f) => f.endsWith('.bru') && f !== 'collection.bru');
 
 // Returns the body of a top-level `name { ... }` block (closing brace alone at column 0).
@@ -69,5 +71,21 @@ describe('bruno collection', () => {
     expect(dev).toMatch(/^\s*baseUrl:[ \t]*$/m);
     const template = readFileSync(join(DIR, 'environments', 'template.bru'), 'utf8');
     expect(template).toMatch(/baseUrl: https:\/\/\S+\/prod\/\n/);
+  });
+
+  it('git-ignores local Bruno environment copies and documented generated outputs, while keeping dev and template tracked', () => {
+    const isIgnored = (relPath: string): boolean => {
+      try {
+        execFileSync('git', ['check-ignore', '--quiet', '--no-index', relPath], { cwd: REPO });
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(isIgnored('bruno/rag-system/environments/prod.bru')).toBe(true);
+    expect(isIgnored('company-corpus/sample.md')).toBe(true);
+    expect(isIgnored('frontend/packages/backstage-plugin-rag/internal-plugin-rag-0.1.0.tgz')).toBe(true);
+    expect(isIgnored('bruno/rag-system/environments/dev.bru')).toBe(false);
+    expect(isIgnored('bruno/rag-system/environments/template.bru')).toBe(false);
   });
 });

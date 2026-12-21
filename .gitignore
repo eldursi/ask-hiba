@@ -28,3 +28,10 @@ cf.json
 .scratch/
 # Output of pnpm run eval:draft, for the owner to review
 evaluation-set-candidates.md
+# Local Bruno environment copies (only dev.bru and template.bru are committed)
+bruno/rag-system/environments/*.bru
+!bruno/rag-system/environments/dev.bru
+!bruno/rag-system/environments/template.bru
+# Local company corpus exports and packed Backstage plugin tarballs
+company-corpus/
+frontend/packages/*/*.tgz
