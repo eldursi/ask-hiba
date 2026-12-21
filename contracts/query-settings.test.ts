@@ -50,11 +50,11 @@ const BAD: Partial<Record<QuerySettingKey, string[]>> = {
   conversationWindowTurns: ['0', '21', '1.5', 'abc'],
   allowedOrigins: ['*', 'https://x.example.test/admin', 'https://user:pass@x.example.test', 'not a url'],
   nonAnswerCheck: ['yes', 'true'],
-  numberOfResults: ['0', '3.7'],
+  numberOfResults: ['0', '3.7', '101', '   '],
   suppressDeprecated: ['yes'],
   rerankCandidates: ['0', '1.5', 'abc', '101'],
   passagesToModel: ['0', '1.5', 'abc'],
-  generationTemperature: ['-0.1', '1.1', 'abc'],
+  generationTemperature: ['-0.1', '1.1', 'abc', '   ', '\t\n'],
   generationMaxTokens: ['63', '4097', '5000', '1.5'],
   apiProtection: ['iam'],
   groundingThreshold: ['0', '1.1'],
@@ -147,4 +147,19 @@ describe('query settings: 1 row per setting', () => {
 it.each([undefined, ''])('defaults an absent result count at cold start (%j)', (numberOfResults) => {
   const env = envOf(parseQueryContext(contextOf({})));
   expect(readQuerySettings({ ...env, NUMBER_OF_RESULTS: numberOfResults }).numberOfResults).toBe(12);
+});
+
+it.each(['1', '100', ' 100 '])('accepts result count boundaries at synth and cold start (%j)', (raw) => {
+  const settings = parseQueryContext(contextOf({ numberOfResults: raw }));
+  expect(settings.numberOfResults).toBe(Number(raw));
+  expect(readQuerySettings(envOf(settings)).numberOfResults).toBe(Number(raw));
+});
+
+it.each([
+  ['NUMBER_OF_RESULTS', '101'],
+  ['GENERATION_TEMPERATURE', '   '],
+  ['GENERATION_TEMPERATURE', '\t\n'],
+])('rejects invalid numeric settings independently at cold start (%s=%j)', (name, raw) => {
+  const env = envOf(parseQueryContext(contextOf({})));
+  expect(() => readQuerySettings({ ...env, [name]: raw })).toThrow(name);
 });

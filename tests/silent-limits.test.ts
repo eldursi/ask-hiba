@@ -70,10 +70,10 @@ describe('a grounding threshold of zero is refused, not merely discouraged', () 
   });
 });
 
-describe('the retrieval breadth knob refuses values that would disable retrieval', () => {
+describe('the retrieval breadth knob refuses values outside the supported range', () => {
   // The parser existing does not help if `retrieval-stack.ts` goes back to its inline ternary.
-  it('refuses a disabling breadth through the stack, not just through the parser', () => {
-    expect(() => synthRetrieval({ ...SOURCES, numberOfResults: '0' })).toThrow(/positive integer/);
+  it.each(['0', '101'])('refuses breadth %s through the stack, not just through the parser', (numberOfResults) => {
+    expect(() => synthRetrieval({ ...SOURCES, numberOfResults })).toThrow(/integer from 1 to 100/);
   });
 });
 

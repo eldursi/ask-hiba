@@ -22,7 +22,11 @@ interface Codec<T> {
   encode(value: T): string;
 }
 
-const numberOf = (raw: unknown): number => (typeof raw === 'number' ? raw : Number(String(raw).trim()));
+const numberOf = (raw: unknown): number => {
+  if (typeof raw === 'number') return raw;
+  const value = String(raw).trim();
+  return value ? Number(value) : NaN;
+};
 
 // An integer in [min, max].
 function int(min: number, max?: number): Codec<number> {
@@ -201,7 +205,7 @@ export const QUERY_SETTINGS = {
   }),
   nonAnswerCheck: row(onOff, { env: 'NON_ANSWER_CHECK', context: 'nonAnswerCheck', presence: 'optional', coldStartDefault: true, readBy: 'BedrockNonAnswerCheck (`off` removes the non-answer check)' }),
   // 0 retrieves nothing, so every question would refuse. Absent at cold start = 12 passages.
-  numberOfResults: row(int(1), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', coldStartDefault: 12, readBy: 'hybridRetriever' }),
+  numberOfResults: row(int(1, 100), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', coldStartDefault: 12, readBy: 'hybridRetriever' }),
   suppressDeprecated: row(bool, { env: 'SUPPRESS_DEPRECATED', context: 'suppressDeprecated', presence: 'optional', coldStartDefault: true, readBy: 'hybridRetriever' }),
   // Both apply only with a reranker. Without one, numberOfResults is the whole retrieval.
   rerankCandidates: row(int(1, 100), { env: 'RERANK_CANDIDATES', context: 'rerankCandidates', presence: 'optional', default: DEFAULT_RERANK_CANDIDATES, coldStartDefault: DEFAULT_RERANK_CANDIDATES, readBy: 'compose (the retriever size with a reranker)' }),

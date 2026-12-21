@@ -41,7 +41,7 @@ Each key must be in the file. A list can be empty where the table says so.
 | `confluenceSpaces` | Confluence space keys to import. Empty when Confluence is not a source. | `["ENG", "OPS"]` |
 | `confluenceBaseUrl` | The Confluence address for the token type: the gateway form for a scoped token, the site form for a classic token. The placeholder `https://example.atlassian.net` marks Confluence as not a source. | `"https://api.atlassian.com/ex/confluence/<cloud id>"` |
 | `groundingThreshold` | The grounding score below which an answer is refused ([Answering](../system/answering.md#the-question-path-end-to-end)). More than 0, at most 1. | `0.6` |
-| `numberOfResults` | Passages retrieved per question ([Answering](../system/answering.md#the-question-path-end-to-end)). A positive integer. | `12` |
+| `numberOfResults` | Passages retrieved per question ([Answering](../system/answering.md#the-question-path-end-to-end)). An integer from 1 to 100. | `12` |
 | `suppressDeprecated` | `true` leaves documents marked deprecated out of the search ([Importing and indexing](../system/importing-and-indexing.md#how-a-document-becomes-a-retrievable-chunk)). | `true` |
 | `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"rag-ops@acme.com"` |
 
