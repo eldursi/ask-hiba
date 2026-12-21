@@ -11,40 +11,6 @@ In order to start the deploy with a filled and valid `deployment/production.json
 | AWS CLI v2 | The `aws` commands of this guide, when you hold a signed-in session; otherwise the person with AWS admin rights runs them |
 | `curl` | The calls to the API and to the Atlassian site |
 
-## What we deploy
-
-In order to run HIBA, we deploy exactly 2 stacks to eu-west-1, and the deploy job refuses any other list. The `deployment:review` job in GitLab CI shows the resources they create. A stack is a group of AWS resources that CloudFormation creates and updates together. The production deploy runs only in GitLab CI, the company GitLab pipeline, and never from a laptop.
-
-| Stack | What it holds |
-|---|---|
-| `RagIngestionStack` | The sync: the importers, the Lambda functions that read GitLab and Confluence; the 2 sync machines, the step functions ImportSource, which imports one source, and IndexSource, which starts a Knowledge Base ingestion job for each index request; the corpus bucket, the S3 bucket that holds the imported pages; SystemStateTable, the DynamoDB table that holds the state of the sync; the vector index, the store of page embeddings; the Knowledge Base, the Bedrock resource that builds the vector index from the corpus bucket; and their alarms |
-| `RagRetrievalStack` | Answering: the question API; the query function, the Lambda function that answers a question; the feedback and conversation tables, the DynamoDB tables that hold the feedback and the conversations; and their alarms |
-
-The question API is a `REGIONAL` REST API that accepts TLS 1.2 or 1.3 only, and a first deploy creates it that way. You read its URL from the stack output that starts with `QueryApiEndpoint` after the deploy.
-
-The system answers with hybrid search, which searches the vector index with keywords and vectors together. Therefore the index must be in the mode `ENHANCED`, and a new vector bucket starts in that mode. CloudFormation cannot yet turn on the keyword search or set the tier of the grounding guardrail, which is the check that an answer rests on the retrieved pages. As a result, the `deployment:review` job shows 2 custom resources, each with its own Lambda function, as additions:
-
-| Custom resource | What it does |
-|---|---|
-| `TextSearchConfig` | Turns on the keyword search on the vector index |
-| `GroundingGuardrail` | Creates the grounding guardrail on the Standard tier |
-
-The account can hold other teams' API Gateway APIs and Bedrock workloads, and the stacks change no setting that applies to the whole account. They do not set the API Gateway CloudWatch logging role, and they do not turn on Bedrock model invocation logging. Only the dev context `invocationLogging=on` turns it on, and the production file has no key for it, so a production deploy leaves it as it is.
-
-| Setting | Exact name |
-|---|---|
-| API Gateway CloudWatch logging role, not set | `cloudWatchRole: false` |
-| Bedrock model invocation logging, dev only | context `invocationLogging=on` |
-
-A Cost Anomaly monitor is the resource in AWS Cost Anomaly Detection that watches spend for unusual amounts. When the account already has one for AWS services, the stack subscribes to it when you pass its ARN and creates no second one, as the step "Check the AWS account" below describes.
-
-The production job deploys with `--context env=prod`, which turns on 2 protections:
-
-- Termination protection on both stacks, so an accidental `cdk destroy` fails.
-- `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
-
-The API runs in access mode `none` by default, with no authentication, and the first Owner question below decides the mode. To understand the risk of `none` and how the other mode, `secret-header`, works, read the [decision record on API protection](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md).
-
 ## Where the AWS commands run
 
 Each `aws` command in this guide needs a signed-in session for the company account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
@@ -174,12 +140,13 @@ In order to settle what each source imports and make sure its token exists, do t
 2. Set the base URLs. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review.
    - `gitlabBaseUrl` is the root address of the GitLab that holds the projects. Take a project's web address and cut everything after the host. Do not add `/api/v4`, because the code adds it. On gitlab.com it is `https://gitlab.com`.
    - `confluenceBaseUrl` depends on the token type from Owner answer 4, and the wrong form gives HTTP 401 in every sync. For a scoped API token, the default, run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints `{"cloudId":"<uuid>"}`, and you set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and report, and do not guess an id. For a classic API token, set `https://<site>.atlassian.net`.
-3. Leave the import rate as it is. The import rate and the concurrency of each importer are configurable, and without the `sourceImport` key they keep their defaults. Set the key only when the Owner gives other numbers, for example `"sourceImport": {"gitlab": {"concurrency": 3}}`. Synth refuses a concurrency above the limit its rate allows, and the limits at the default rates are in the table "Highest `concurrency` at the default rate" of the configuration reference. A higher concurrency also raises the account minimum of the Lambda concurrency check above.
-4. Have the tokens created. The person named in Owner answer 4 creates them, and they stay with that person until they go into AWS after the deploy. Do not read, print or store a token yourself.
-   - For GitLab, the person creates the token that [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes, with its role and scope.
-   - For Confluence, the person creates the token that [The Confluence token](../sources-and-tokens.md#the-confluence-token) describes, with its scopes, and you note the service account's email.
+3. Have the tokens created. The person named in Owner answer 4 creates them, and they stay with that person until they go into AWS after the deploy. Do not read, print or store a token yourself.
+   - For GitLab, the person creates and tests the token described in [The GitLab token](../sources-and-tokens.md#the-gitlab-token).
+   - For Confluence, the person creates and tests the token described in [The Confluence token](../sources-and-tokens.md#the-confluence-token), and you note the service account's email.
 
-The person who creates the tokens confirms that the token of each configured source exists and has the role and scopes of those sections. No check before the deploy confirms that a host, path, space key or token is real, and only the first sync, in [3. Hand over](hand-over.md), shows it.
+Leave `sourceImport` out unless the Owner gives non-default import rates or concurrency (for example `"sourceImport": {"gitlab": {"concurrency": 3}}`). Synth refuses concurrency above the rate cap in the [configuration reference](configuration-reference.md#import-rate-and-concurrency), and higher concurrency raises the Lambda concurrency minimum in step 6 above.
+
+The person who creates the tokens confirms that each configured source's token passes its verification check. Only the first sync in [3. Hand over](hand-over.md) tests the full project and space lists in AWS.
 
 ## Fill the deployment file
 
@@ -263,3 +230,18 @@ pnpm run deploy:validate --config deployment/production.json
 The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here. The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already there or comes from the AWS installer.
 
 The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and the review in the next phase applies the full rules.
+
+## What we deploy
+
+In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync and storage, `RagRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)). The production job deploys with `--context env=prod`, which turns on 2 protections:
+
+- Termination protection on both stacks, so an accidental `cdk destroy` fails.
+- `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
+
+The API runs in access mode `none` by default, with no authentication, and Owner question 1 above decides whether to accept that or choose `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
+
+??? note "Custom resources and account-wide settings shown in the review"
+
+    Because CloudFormation cannot yet enable keyword search on an S3 Vectors index (`ENHANCED` mode) or set the grounding guardrail to the Standard tier, `deployment:review` shows 2 custom resources (`TextSearchConfig` and `GroundingGuardrail`), each with its own Lambda function.
+
+    The stacks change no account-wide setting: `cloudWatchRole: false` leaves the API Gateway CloudWatch logging role untouched, and Bedrock model invocation logging stays off (the dev-only context `invocationLogging=on` has no key in `deployment/production.json`). When the account already has a Cost Anomaly monitor for AWS services, passing its `anomalyMonitorArn` subscribes to it without creating a second monitor.

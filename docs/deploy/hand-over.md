@@ -6,6 +6,22 @@ Each question that the API accepts, that is when the daily question limit and th
 
 The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
+## Rights of your own identity
+
+In order to run the commands on this page, your own AWS identity, or the identity of the person with AWS admin rights who runs them for you, needs these rights. The Owner's role and the CI identity have their own tables.
+
+| Right | Used by |
+|---|---|
+| `cloudformation:DescribeStacks`, `cloudformation:DescribeStackResources`, `cloudformation:ListStackResources` | Finding the secrets, the query function, the log groups, the step functions and the API URL |
+| `secretsmanager:PutSecretValue` | The token holder, who puts the tokens into their secrets |
+| `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution` | The first sync |
+| `logs:FilterLogEvents` | The importer log, on the importer log groups |
+| `lambda:GetFunctionConfiguration` | Reading `MODEL_ARN` of the query function |
+| `bedrock:ListTagsForResource` | The cost tag check of the model profile |
+| `sns:ListSubscriptions` | The alert email check |
+| `cloudwatch:DescribeAlarms` | The alarm check |
+| `ce:ListCostAllocationTags`, and `ce:UpdateCostAllocationTagsStatus` in the management account | The cost tag |
+
 ## Steps other people do first
 
 Each step names the person who does it.
@@ -110,7 +126,7 @@ The Owner needs an AWS role that reads the audit logs, the feedback table and th
 
    The operations procedures also hold actions that change the system: start a sync, set the Spend stop, delete objects, stop the feedback emails and disable a schedule. This role does not hold them. The repository names no role that runs these actions, so ask the Owner which role runs them and report the answer.
 
-3. Attach the managed policy `SyncNoRedrive` to this role, and to every other role that the Owner or the Deployer uses. The stack creates the policy, and it denies `states:RedriveExecution` on both sync step functions. A redrive resets the step function timeout. The lock on a source expires after a fixed time and relies on that timeout. Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
+3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every other role that the Owner or the Deployer uses. The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Find the policy with:
 
    ```bash
    aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
@@ -122,22 +138,6 @@ The Owner confirms that they can assume the role and run a query on `/rag/audit-
 ## Set up the deployed system
 
 In order to turn the created stacks into a working service, you set the names, give the API URL to the Backstage owner, check the model profile and run the first sync.
-
-### Rights of your own identity
-
-In order to run the commands on this page, your own AWS identity, or the identity of the person with AWS admin rights who runs them for you, needs these rights. The Owner's role and the CI identity have their own tables.
-
-| Right | Used by |
-|---|---|
-| `cloudformation:DescribeStacks`, `cloudformation:DescribeStackResources`, `cloudformation:ListStackResources` | Finding the secrets, the query function, the log groups, the step functions and the API URL |
-| `secretsmanager:PutSecretValue` | The token holder, who puts the tokens into their secrets |
-| `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution` | The first sync |
-| `logs:FilterLogEvents` | The importer log, on the importer log groups |
-| `lambda:GetFunctionConfiguration` | Reading `MODEL_ARN` of the query function |
-| `bedrock:ListTagsForResource` | The cost tag check of the model profile |
-| `sns:ListSubscriptions` | The alert email check |
-| `cloudwatch:DescribeAlarms` | The alarm check |
-| `ce:ListCostAllocationTags`, and `ce:UpdateCostAllocationTagsStatus` in the management account | The cost tag |
 
 ### Set the names that the checks use
 

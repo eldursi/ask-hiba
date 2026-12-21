@@ -76,64 +76,71 @@ These alarms watch the question path, from API Gateway to the audit record.
 
 ### The daily question cap is spent
 
-The org-wide daily question cap is spent: an audit record has `errorKind = cost/over-cap`, and every user gets HTTP 429 until 00:00 UTC. The alarm fires on the first request over the cap.
+The org-wide daily question cap is spent: an audit record has `errorKind = cost/over-cap`, and every user gets HTTP 429 until 00:00 UTC. The alarm fires on 1 such record in 5 minutes.
 
-1. Search `/rag/audit-retrieval` for the senders by `sourceIp`.
+1. Search `/rag/audit-retrieval` for the senders by `sourceIp`, using the query in [Audit record queries](operations.md#audit-record-queries).
 2. Raise `dailyCap` only after a cost review, as [Daily question cap](operations.md#daily-question-cap) describes.
 
-In order to stop anonymous traffic, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes.
+In order to stop anonymous traffic, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes. The alarm returns to `OK` after 1 quiet 5-minute period with no `cost/over-cap` record (after 00:00 UTC, or after a higher `dailyCap` is deployed), and a test `/query` returns HTTP 200.
 
 ### Every question fails with a permanent error
 
 Every question fails with 502 `generation/permanent` or `retrieval/permanent`, for example because of a Legacy or revoked model or a missing vector index. The alarm fires on 1 such audit record in 5 minutes.
 
-1. Read `errorDetail` in the audit record.
+1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Fix `modelArn`, or redeploy both stacks so that `VECTOR_INDEX_ARN` names the index.
+
+After the fix, a test `/query` (or `pnpm run quick-check` in mode `none`) returns HTTP 200 with citations, no new `generation/permanent` or `retrieval/permanent` records appear in `/rag/audit-retrieval`, and the alarm returns to `OK` after 1 quiet 5-minute period.
 
 ### The guardrail grounding check fails
 
-The guardrail grounding check itself fails: an audit record has `errorKind = grounding/backend-unavailable`. The guardrail grounding check is the Bedrock guardrail that checks that each answer is grounded in its sources. The cause is a missing guardrail, a GROUNDING filter that did not run, or an `ApplyGuardrail` error. Every answer path then fails with 502, and no answer goes out unchecked.
+The [Grounding](glossary.md#answers-and-refusals) check itself fails (`errorKind = grounding/backend-unavailable`), because the grounding guardrail is missing, the `GROUNDING` filter did not run, or `ApplyGuardrail` returned an error. Every answer path then fails with 502, and no answer goes out unchecked.
 
-1. Read `errorDetail` in the audit record.
+1. Read `errorDetail` in the audit record ([Audit record queries](operations.md#audit-record-queries)).
 2. Check the query Lambda env `GUARDRAIL_ID` and `GUARDRAIL_VERSION`.
 3. Run `GetGuardrail` with that version. Expect status `READY`, tier `STANDARD`, and a `GROUNDING` filter with action `BLOCK`. The AWS CLI 2.36 omits the tier field, so read the tier with the SDK or the console.
 4. Read the log group of the `GroundingGuardrail` custom resource (`QueryApiGroundingGuardrailLogs*`) and the last CloudFormation events of `RagRetrievalStack`.
 
+After the fix, `GetGuardrail` shows `READY` with tier `STANDARD` and `GROUNDING` `BLOCK`, a test `/query` returns HTTP 200 with no new `grounding/backend-unavailable` record, and the alarm returns to `OK` after 1 quiet 5-minute period (live incident recovery is unverified).
+
 ### An audit record cannot be written
 
-The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got the audit error instead of the answer.
+The query Lambda could not write an audit record, and it logged `audit-delivery-failed`. An answered question then got 502 `audit/backend-unavailable` instead of the answer, so every delivered answer still has a record ([Diagnose a user report](operations.md#diagnose-a-user-report)).
 
 1. Read the log line in the query Lambda's log group.
 2. Check that `/rag/audit-retrieval` exists.
 3. If many lines come in a row, treat it as an outage.
 
-An answered request is refused with 502 `audit/backend-unavailable`, so every delivered answer has a record. [Diagnose a user report](operations.md#diagnose-a-user-report) explains what a missing record means for each kind of request.
+After the fix, `/rag/audit-retrieval` exists and receives a new record for a test `/query` (HTTP 200, not 502), no new `audit-delivery-failed` lines appear in the query Lambda log, and the alarm returns to `OK` after 1 quiet 5-minute period (live incident recovery is unverified).
 
 ### Many questions are refused
 
-The alarm fires when the number of refused questions in a window reaches a threshold, however many questions were answered. The settings `refusalAlarmCount` and `refusalAlarmMinutes` set the threshold and the window, and their defaults are in the [configuration reference](deploy/configuration-reference.md).
+The alarm fires when the number of refused questions in `refusalAlarmMinutes` (default 15 minutes) reaches `refusalAlarmCount` (default 3), however many questions were answered. The defaults live in the [configuration reference](deploy/configuration-reference.md).
 
 1. Check the source freshness alarms and the last sync.
-2. Read `steps` in the refused audit records.
+2. Read `steps` in the refused audit records ([Audit record queries](operations.md#audit-record-queries)).
 3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-A stale or broken index, a changed prompt or a changed guardrail can cause it. `steps` holds the refusal reason: `guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`. `retrievedSources` holds only the retrieved keys, the scores and a `cited` flag. A single guardrail block fires no alarm, and [A refusal with the block text](operations.md#a-refusal-with-the-block-text) explains how to read one.
+A stale or broken index, a changed prompt or a changed guardrail can cause it. `steps` holds the refusal reason (`guardrail-intervened/input`, `no-evidence`, `non-answer-check` or `grounding:*`), and `retrievedSources` holds the retrieved keys, scores and a `cited` flag. A single guardrail block fires no alarm ([A refusal with the block text](operations.md#a-refusal-with-the-block-text)). After the fix, a known-answerable question returns `"refused":false` with citations, refused questions stay below `refusalAlarmCount` for 1 full `refusalAlarmMinutes` window, and the alarm returns to `OK`.
 
 ### Bedrock throttles model calls
 
-Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm counts every model in the Region, including the calls of the other project in the account.
+Bedrock refused 5 or more model calls in 5 minutes for a rate limit. The alarm counts every model in the Region, including the calls of other workloads in the account.
 
 1. Check `QueryApiApi5xxAlarm`.
 2. If users are affected, compare the load with the Bedrock quotas in Service Quotas.
+
+Confirm recovery by checking that `AWS/Bedrock` `InvocationThrottles` drops below 5 in a 5-minute window, `QueryApiApi5xxAlarm` is `OK`, and this alarm returns to `OK` (live incident recovery is unverified).
 
 ### The API returns server errors
 
 The API returned 5 or more server errors (HTTP 5xx) in 5 minutes, and users see failed answers.
 
-1. Read the audit records with `status` 500 to 504 and their `errorKind`.
-2. If a deploy came just before, [roll back](operations.md#roll-back).
+1. Read the audit records with `status` 500 to 504 and their `errorKind` ([Audit record queries](operations.md#audit-record-queries)).
+2. If no audit record exists, the Lambda did not run or failed start-up (throttle 500 or cold-start failure 502): read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
+3. If a deploy came just before, [roll back](operations.md#roll-back).
 
-No audit record means that the Lambda did not run or did not finish its start-up. A Lambda throttle (500) or a cold-start failure (502) writes none. In that case we read the query Lambda's log and check `QueryApiQueryFnThrottlesAlarm`.
+After the fix, a test `/query` returns HTTP 200, no new `status` 500 to 504 records appear in `/rag/audit-retrieval`, and the alarm returns to `OK` after 1 quiet 5-minute period with fewer than 5 errors.
 
 ### The query Lambda fails
 
@@ -143,14 +150,16 @@ The query Lambda failed 5 or more times in 5 minutes. The cause is a crash, a ti
 2. A start-up error names the missing setting. Fix it and redeploy `RagRetrievalStack`.
 3. Otherwise, [roll back](operations.md#roll-back).
 
+After the fix, query Lambda logs show clean invocations with no crash, timeout or start-up errors, a test `/query` returns HTTP 200, and the alarm returns to `OK` after 1 quiet 5-minute period with fewer than 5 errors.
+
 ### All query Lambda instances are busy
 
 All reserved query Lambda instances were busy. API Gateway then returns HTTP 500, so `QueryApiApi5xxAlarm` usually fires too.
 
-1. Search `/rag/audit-retrieval` for the senders by `sourceIp`.
+1. Search `/rag/audit-retrieval` for the senders by `sourceIp` ([Audit record queries](operations.md#audit-record-queries)).
 2. If it is real demand, report it, because more concurrency is a code change.
 
-The stage burst does not stop a sudden parallel burst. The Backstage backend retries that 500 once and then returns 503. In order to stop one heavy sender, we can switch the API to mode `secret-header`, as [API protection modes](system/answering.md#api-protection-modes) describes.
+The stage burst does not stop a sudden parallel burst; the Backstage backend retries that 500 once and then returns 503. To stop one heavy sender, switch the API to mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)). Confirm recovery by checking that Lambda `Throttles` stays at 0 for 1 full 5-minute period and both `QueryApiApi5xxAlarm` and this alarm return to `OK`.
 
 ### Answers are slow
 
@@ -159,32 +168,40 @@ The slowest 5 % of questions took 20 s or more over 5 minutes, which is 80 % of 
 1. Check `ObservabilityBedrockThrottlesAlarm`.
 2. Open an X-Ray trace of a slow request to see which call was slow.
 
+Confirm recovery by checking that query Lambda `p95` duration drops below 20,000 ms for a 5-minute period and the alarm returns to `OK` (live incident recovery is unverified).
+
 ## Cost alarms
 
 These alarms watch the monthly budget and the Lambda that sets the Spend stop.
 
 ### The Spend stop is set
 
-The Budget watcher sets the Spend stop at 100 % of the monthly budget, as the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, and every question then gets 429 `cost/spend-stop`. The alarm counts over a period of 1 minute. It fires only when the Budget watcher sets the item, and nothing fires when a person sets it.
+The Budget watcher sets the Spend stop at 100 % of the monthly budget ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)), and every question then gets 429 `cost/spend-stop`. The alarm counts over a 1-minute period and fires only when the Budget watcher sets the item, not when a person sets it.
 
 1. Confirm the spend in the Billing console.
 2. Reset the Spend stop only after a cost review, as [Spend stop](operations.md#spend-stop) describes.
 
+The alarm itself returns to `OK` after 1 quiet 1-minute period even while the Spend stop stays engaged. To confirm answering has resumed after a manual reset, run the `get-item --consistent-read` check in [Spend stop](operations.md#spend-stop) (expect no output) and confirm a `/query` returns HTTP 200 instead of 429 `cost/spend-stop` (the automatic Budget watcher path has not run live).
+
 ### The Budget watcher fails
 
-The Budget watcher Lambda failed. A budget breach then does not set the Spend stop.
+The Budget watcher Lambda failed, so a budget breach does not set the Spend stop.
 
 1. Read the Budget watcher's log.
 2. During a breach, set the [Spend stop](operations.md#spend-stop) by hand.
 3. Report the error to the Developer.
 
+The alarm returns to `OK` after 1 quiet 5-minute period; during a real breach, confirm the manual Spend stop reads back `true` with `get-item --consistent-read` (live incident recovery is unverified).
+
 ### The Budget watcher cannot read a message
 
-The Budget watcher could not identify a message as a Budgets notification and logged `RAG_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a period of 1 minute.
+The Budget watcher could not identify a message as a Budgets notification and logged `RAG_BUDGET_WATCHER_UNRECOGNISED`. The Spend stop did not engage. The alarm counts over a 1-minute period.
 
 1. Read the log line.
 2. If it was a real breach, set the [Spend stop](operations.md#spend-stop) by hand.
 3. Report the new message shape to the Developer.
+
+The alarm returns to `OK` after 1 quiet 1-minute period; during a real breach, confirm the manual Spend stop reads back `true` with `get-item --consistent-read` (live incident recovery is unverified).
 
 ## Feedback alarm
 
@@ -192,19 +209,19 @@ This alarm watches the email that each thumbs-down sends.
 
 ### A thumbs-down email is lost
 
-A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in the `FeedbackTable` DynamoDB table that stores each report. A record that the Pipe cannot deliver goes to the dead-letter queue `FeedbackNotifyDlq`, which keeps it for 14 days.
+A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in `FeedbackTable`. Undelivered records go to `FeedbackNotifyDlq`, which keeps them for 14 days.
 
-1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason, as we read it from the code; we have not yet seen a lost email.
+1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason, as we read from the code; we have not yet seen a lost email.
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
-3. Find the missed reports in `FeedbackTable`, which keeps them for 30 days: look for items with `verdict = down` by `timestamp`.
+3. Find the missed reports in `FeedbackTable` (retained 30 days): look for items with `verdict = down` by `timestamp`.
 
-[Feedback emails](#feedback-emails) describes the email itself.
+[Feedback emails](#feedback-emails) describes the email itself. After fixing the Pipe fault and deleting handled messages from `FeedbackNotifyDlq`, confirm `ApproximateNumberOfMessages` is `0`, the alarm returns to `OK` after 1 quiet 5-minute period, and a test thumbs-down sends 1 email (live DLQ recovery is unverified).
 
 ## Sync alarms
 
 These alarms watch the ImportSource and IndexSource step functions, the importer Lambdas and the Knowledge Base ingestion job.
 
-ImportSource runs the importer Lambda once for each project or space, and each of those runs is a child execution. When an importer call returns `unsafe` because it cannot continue safely, ImportSource marks the source lock, which lets only one sync of a source run at a time, as draining and releases it after a wait; to see how a run ends in each case, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
+ImportSource runs the importer Lambda once for each project or space in a scope run. When an importer call returns `unsafe`, ImportSource marks the source lock as draining and releases it after a wait. To see how each run ends, read [How a source run ends](system/failure-modes-document-path.md#how-a-source-run-ends).
 
 ### An importer fails
 
@@ -213,16 +230,20 @@ The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptEr
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
 
-A Lambda error emails "RAG sync: import failed" and ends the run in `ImportFailed`. Each project or space keeps its own state file, and the next schedule resumes from it. A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error.
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the underlying fix by starting a sync ([Start a sync by hand](operations.md#start-a-sync-by-hand)): `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and no new failure email.
+
+??? note "What does and does not fire this alarm"
+
+    A Lambda error emails "RAG sync: import failed" and ends the run in `ImportFailed`. Each project or space keeps its own state file, and the next schedule resumes from it. A rejected token (HTTP 401) does not fire this alarm, because the listing fails without a Lambda error.
 
 ### An importer call runs long
 
-A GitLab or Confluence importer call ran 840 s or more of its 900 s timeout: it ran past its stop point.
+A GitLab or Confluence importer call ran 840 s or more of its 900 s timeout, overrunning its stop margin ([Resume rules of an importer call](system/sync-reference.md#resume-rules-of-an-importer-call)).
 
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
-2. Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer.
+2. Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
 
-An importer call stops when 120 s of its 900 s are left, so a call with more work runs about 780 s. The alarm fires at 840 s, and therefore it fires only when a single step overran the margin. The call times out when a single step of 25 documents takes longer than 120 s. The fix is a code change to the batch size or the time margin, not a setting.
+The alarm returns to `OK` after 1 quiet 5-minute period once no invocation reaches 840 s. Confirm the fix on the next run by checking `REPORT Duration` stays under 840 s and the errors alarm stays `OK` (never observed live).
 
 ### A project or space cannot be listed
 
@@ -232,7 +253,11 @@ A GitLab project or a Confluence space could not be listed, and it keeps its doc
 2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
 
-A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so we ask the content owner the same day.
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOPE_DONE` line shows `"status":"complete"` and `"partial":false`, with no new `RAG_INGEST_PROJECT_STALE` line.
+
+??? note "Partial imports and access revocations"
+
+    A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
 
 ### A document is held back
 
@@ -241,7 +266,11 @@ A document was held back because it is not UTF-8 text, its metadata file is malf
 1. Read `RAG_INGEST_HELD_BACK` in the importer log.
 2. Fix the document at the source.
 
-A metadata file that is too large is held back before it reaches Bedrock, and the cause is usually a long URL or title. We shorten the title or the path, or we remove that document from the configured scope. The metadata budget and the byte limit at which the importer holds a document back are in [Stage 4: Index](system/sync-reference.md#stage-4-index).
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix after the next sync by checking no new `RAG_INGEST_HELD_BACK` line appears for that document and `RAG_INGEST_SCOPE_DONE` shows `"partial":false`.
+
+??? note "Metadata size limit cause"
+
+    A metadata file that is too large is held back before it reaches Bedrock, usually because of a long URL or title. Shorten the title or path, or remove that document from the configured scope. The metadata budget and byte limit live in [Stage 4: Index](system/sync-reference.md#stage-4-index).
 
 ### The ingestion job cannot index some documents
 
@@ -264,14 +293,16 @@ A Knowledge Base ingestion job could not index 1 or more documents: `number_of_r
 3. If a reason names `identifiers`, stop and report it with the document keys, because code would need to change ([When a deploy step fails](deploy/when-a-step-fails.md#after-the-deploy) holds the cause list).
 4. Otherwise fix the document at the source, then [start ImportSource](operations.md#start-a-sync-by-hand).
 
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix on the next sync by checking `get-ingestion-job` returns status `COMPLETE` with `numberOfDocumentsFailed` equal to `0` and `IndexSource` ends `SUCCEEDED` with `"status":"indexed"`.
+
 ### An ImportSource run times out
 
 An ImportSource run hit its 12-hour timeout. No email went out, because a step function cannot catch its own timeout. Its source lock stays until its expiry plus 960 s. This alarm counts over a period of 6 hours.
 
 1. Read the last child executions in the run history.
-2. Do not redrive. The managed policy `SyncNoRedrive` denies redrive on both step functions, and the [hand-over](deploy/hand-over.md#create-the-owners-aws-role) attaches it to the roles that the Owner and the Deployer use. We start a new run instead.
+2. Do not redrive (`SyncNoRedrive` denies redrive; start a new run instead). To see why redrive breaks the fixed lock expiry, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs).
 
-The next schedule recovers the lock only after its expiry plus the drain, as [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives. Each project or space then resumes from its state file.
+The next schedule recovers the lock after its expiry plus the 960 s drain ([When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run)), and each project or space resumes from its state file. The alarm returns to `OK` after 1 quiet 6-hour period; confirm recovery once the next ImportSource run acquires the lock (`"acquired":true`) and IndexSource ends `"status":"indexed"` (timeout recovery is unverified live).
 
 ### An ImportSource run is stopped
 
@@ -280,14 +311,16 @@ Someone stopped an ImportSource run. Its source lock and the old last complete s
 1. Confirm that the stop was intended.
 2. Stop any child execution that still runs, as step 4 of [Stop the sync](operations.md#stop-the-sync) describes.
 
-The lock recovers as for a timed-out run: after the expiry plus 960 s, and each project or space resumes from its state file.
+The lock recovers after the expiry plus 960 s, and each project or space resumes from its state file. Confirm `list-executions --status-filter RUNNING` for Map runs prints nothing; the alarm returns to `OK` after 1 quiet 6-hour period, and the next run after expiry plus 960 s acquires the lock and completes.
 
 ### The schedule cannot start ImportSource
 
 EventBridge Scheduler could not start ImportSource for a source, and the event is in the dead-letter queue `ScheduleDlq`.
 
 1. Read the message in the queue. It holds the error, which is usually a permission or deploy problem.
-2. Fix it, then [start ImportSource by hand](operations.md#start-a-sync-by-hand).
+2. Fix it, delete the handled message from `ScheduleDlq`, then [start ImportSource by hand](operations.md#start-a-sync-by-hand).
+
+Confirm `ApproximateNumberOfMessages` on `ScheduleDlq` is `0`, the alarm returns to `OK` after 1 quiet 5-minute period, and the manual (or next scheduled) ImportSource run ends `SUCCEEDED` (live schedule DLQ recovery is unverified).
 
 ### An IndexSource run times out
 
@@ -296,11 +329,15 @@ An IndexSource run hit its 24-hour timeout. Its ingestion job can still be runni
 1. Read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 2. Do not redrive: redrive is denied.
 
+The alarm returns to `OK` after 1 quiet 6-hour period; confirm recovery once no Bedrock ingestion job is active and the next ImportSource run acquires the lock and IndexSource ends `"status":"indexed"` (timeout recovery is unverified live).
+
 ### An IndexSource run is stopped
 
 Someone stopped an IndexSource run. Its source lock and the old last complete sync stay, and its ingestion job can still be running. This alarm counts over a period of 6 hours.
 
 1. Stop the ingestion job, or leave it: the next schedule skips the source while a job of that source is active.
+
+Confirm the ingestion job status is `STOPPED` or `COMPLETE` with `aws bedrock-agent get-ingestion-job`; the alarm returns to `OK` after 1 quiet 6-hour period, and the next ImportSource run recovers the lock and completes.
 
 ### An index request reaches the dead-letter queue
 
@@ -309,20 +346,28 @@ An index request reached `IndexSourceDlq` because the consumer could not start I
 1. Read the message and the consumer log.
 2. Fix the cause, then follow [Replay an index request](operations.md#replay-an-index-request).
 
+After replaying (IndexSource ends `SUCCEEDED` with `"finalised":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0` and the alarm returns to `OK` after 1 quiet 5-minute period (live DLQ replay is unverified).
+
 ### An index request waits in the queue
 
 An index request has waited over 1 hour in `IndexSourceRequests`, so the consumer is not running. The import lock expires 45,000 s after the import started.
 
 1. Read the consumer log and its event source mapping, and fix the fault. The waiting requests then run.
 
+Confirm `ApproximateAgeOfOldestMessage` drops below 3,600 s as the queue drains, IndexSource runs start, and the alarm returns to `OK` after 1 quiet 5-minute period (live recovery is unverified).
+
 ### A source has no recent complete sync
 
-A source has no verified last complete sync in about 22 hours. The alarm exists once per source.
+A source has no verified last complete sync in about 22 hours (11 consecutive 2-hour periods without `LastCompleteSyncUpdated`). The alarm exists once per source.
 
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 
-The alarm watches for silence, so it treats missing data as a breach. For this reason, each source freshness alarm is in `ALARM` on a fresh stack before the first completed sync, and that needs no action. The code derives the window of about 22 hours from the longest gap between scheduled runs (15 hours), a healthy run (4 hours) and a margin. Answers carry `index.stale: true` after the number of hours set in `indexWarnAfterHours`, so the alarm warns before answers go stale. The default is in the [configuration reference](deploy/configuration-reference.md). An OK email follows when the next sync completes.
+The alarm watches for silence, so it treats missing data as a breach and stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)), so the alarm warns before answers go stale. Confirm recovery by checking that `IndexSource` ends `SUCCEEDED` with `"finalised":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}`, `source#<source>` shows a new `indexedAt`, and the alarm returns to `OK` and sends an OK email once CloudWatch evaluates that 2-hour period (exact clear latency is unverified).
+
+??? note "How the 22-hour window is derived"
+
+    The code derives the window of about 22 hours from the longest gap between scheduled runs (15 hours), a healthy run (4 hours) and a 2-hour margin, rounded up to 11 two-hour evaluation periods (`infra/constructs/sync-timing.ts`).
 
 To see how the alarm moves to ALARM and clears, open the diagram.
 

@@ -65,9 +65,25 @@ To remove a project, take it out of the list and deploy. While GitLab keeps at l
 
 ### The GitLab token
 
-The GitLab token is the credential the importer uses to read the configured projects. The token must be a group or project access token of a service account (a bot user) with the Reporter role, not a person's token. For several projects, we use a group access token on a group that holds all of them.
+The GitLab token is the credential the importer uses to read the configured projects. Create a group access token on a group that holds all configured projects (preferred; requires the Group Owner role, and on gitlab.com requires Premium or Ultimate) or a project access token, never a personal access token.
 
-The token needs the `read_api` scope and no other. The `read_repository` scope is not enough, because GitLab limits it to Git over HTTP and the repository files API, and the importer also calls `/projects/:id` and `/repository/tree` ([GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/)). A gitlab.com token expires after at most 365 days, according to the GitLab documentation, which we have not checked, and the sync then fails with HTTP 401 until the token is replaced.
+1. Follow GitLab's UI steps to create a [group access token](https://docs.gitlab.com/ee/user/group/settings/group_access_tokens.html) or [project access token](https://docs.gitlab.com/ee/user/project/settings/project_access_tokens.html).
+2. Assign role **Reporter** and scope **`read_api`** only. Set an expiry date (GitLab caps group and project tokens at 365 days by default; once expired, syncs fail with HTTP 401 until replaced).
+3. Verify the token against a configured project (replace `<group>%2F<project>` with the URL-encoded project path):
+
+   ```bash
+   printf 'GitLab token (input hidden): ' >&2
+   stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
+   curl -sS -w '\n%{http_code}\n' -H "PRIVATE-TOKEN: $TOKEN" \
+     "<gitlabBaseUrl>/api/v4/projects/<group>%2F<project>"
+   unset TOKEN
+   ```
+
+   Expect HTTP `200` and JSON with a non-null `"default_branch"` (`null` means an empty repository, which the importer reports as unreadable via `RAG_INGEST_PROJECT_STALE`) and `"web_url"`.
+
+??? note "Why `read_repository` is not enough"
+
+    The `read_repository` scope covers only Git over HTTP and the repository files API, whereas the importer also calls `/api/v4/projects/:id` and `/repository/tree` ([GitLab token scopes](https://docs.gitlab.com/security/tokens/access_token_scopes/)).
 
 | Item | Name |
 |---|---|
@@ -95,7 +111,21 @@ To import a space, we put its key in the Confluence list and deploy. In producti
 
 ### The Confluence token
 
-The Confluence token is the credential the importer uses to read the configured spaces. The token belongs to a service account with read access to exactly the configured spaces. A scoped token needs the scopes `read:space:confluence` and `read:page:confluence`. We create the token at `id.atlassian.com/manage-profile/security/api-tokens`.
+The Confluence token belongs to a service account with read access to exactly the configured spaces.
+
+1. Open [Atlassian API tokens](https://id.atlassian.com/manage-profile/security/api-tokens) signed in as the service account, following [Manage API tokens for your Atlassian account](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/).
+2. Choose **Create API token with scopes**, set a name and expiry (1 to 365 days), select **Confluence**, and select exactly 2 scopes: `read:space:confluence` and `read:page:confluence`.
+3. Verify the token against a configured space key (use `https://api.atlassian.com/ex/confluence/<cloudId>` for a scoped token, or `https://<site>.atlassian.net` for a classic token):
+
+   ```bash
+   printf 'Confluence token (input hidden): ' >&2
+   stty -echo; IFS= read -r TOKEN; stty echo; echo >&2
+   curl -sS -w '\n%{http_code}\n' -u "<service-account-email>:$TOKEN" \
+     "<confluenceBaseUrl>/wiki/api/v2/spaces?keys=<SPACE_KEY>"
+   unset TOKEN
+   ```
+
+   Expect HTTP `200` and `"results"` holding 1 space object with an `"id"`. An empty `"results": []` means a wrong space key or missing space view permission; `401` means a wrong token, email or `confluenceBaseUrl` form. Note that Basic auth with a scoped service-account token on the gateway URL has not yet been tested against a live Confluence site.
 
 | Item | Name |
 |---|---|

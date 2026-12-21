@@ -37,6 +37,34 @@ When a record is missing, it matters which kind of request it was, because the k
 
 The API entry ignores an audit failure on purpose, so that a flood of malformed requests cannot turn an audit-store problem into a 500 outage. In front of the Lambda sit the API Gateway stage throttle and the Backstage limits, which the [Question path reference](system/question-path-reference.md#limits-on-the-question-path) lists. To see what each failure returns, read the [failure modes error overview](system/failure-modes.md#error-overview).
 
+### Audit record queries
+
+Run these CloudWatch Logs Insights queries against `/rag/audit-retrieval` in `eu-west-1` (`logs:StartQuery`, `logs:GetQueryResults`; the Owner's AWS role holds both):
+
+- Find top senders by `sourceIp` (cap or throttle alarms):
+
+  ```
+  stats count(*) as requests by sourceIp | sort requests desc | limit 20
+  ```
+
+- Read 5xx errors and their `errorKind` / `errorDetail`:
+
+  ```
+  filter status >= 500 | fields @timestamp, traceId, status, errorKind, errorDetail | sort @timestamp desc | limit 50
+  ```
+
+- Read refused questions and their `steps`:
+
+  ```
+  filter outcome = 'refused' | fields @timestamp, traceId, steps, queryText | sort @timestamp desc | limit 50
+  ```
+
+- Look up a single report by `traceId`:
+
+  ```
+  filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps, citedUris, contextUsagePercent
+  ```
+
 ### A thumbs-down report
 
 A thumbs-down report is negative feedback from a user. We find the audit record of the same question by its trace id and read the outcome, the status and the internal failure message, which the response withholds on purpose. The record carries these fields, and the table names each one:
@@ -158,7 +186,8 @@ In order to stop the ingestion spend and the ingestion writes, which the Spend s
 3. Stop each run with `stop-execution`. Disabling the schedule does not stop a run in flight.
 4. List the runs that ImportSource started for each project or space, and stop any that still run. When ImportSource stops, Step Functions stops these runs too, so this step is a check ([AWS docs: Troubleshooting issues in Step Functions](https://docs.aws.amazon.com/step-functions/latest/dg/troubleshooting.html)).
 5. Stop the Knowledge Base ingestion job of a stopped IndexSource run (`aws bedrock-agent stop-ingestion-job`).
-6. Re-enable the schedules when the cost cause is fixed. The corpus does not update while a schedule is off. Run the same `update-schedule` command with `--state ENABLED`.
+6. Confirm no executions remain active: run the `list-executions --status-filter RUNNING` command from [Source lock and manual syncs](#source-lock-and-manual-syncs) and expect empty `executions` lists.
+7. Re-enable the schedules when the cost cause is fixed. The corpus does not update while a schedule is off. Run the same `update-schedule` command with `--state ENABLED`.
 
 ```bash
 # The sync fires from 1 EventBridge Scheduler schedule per source.
@@ -294,7 +323,7 @@ We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused`.
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists.
 3. Delete the scope's objects under its prefix, then its state file (the commands below).
-4. Resume the schedule. Start ImportSource for the source once and watch it to the end.
+4. Resume the schedule, then [start ImportSource](#start-a-sync-by-hand) for the source once. Confirm `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and `source#<source>` shows a new `indexedAt`.
 
 ```bash
 CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
@@ -309,55 +338,135 @@ To reset a whole source, we pause the sync, wait until no ImportSource or IndexS
 
 ## Start a sync by hand
 
-In order to bring the corpus up to date outside the schedule, we start ImportSource for each source, which is the normal way to import again and re-index. ImportSource owns the source and imports, a usable import sends an index request, the request starts IndexSource for that source, and IndexSource records the last complete sync:
-
-```bash
-# Looks up the ImportSource ARN, so this block runs on its own.
-SM=$(aws stepfunctions list-state-machines \
-  --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
-for SOURCE in gitlab confluence; do
-  aws stepfunctions start-execution --state-machine-arn "$SM" \
-    --name "manual-$SOURCE-$(date -u +%Y%m%dT%H%M%SZ)" --input "{\"source\":\"$SOURCE\"}"
-done
-```
-
-We use a unique run name, and the input is the source name. The run continues from the saved state files. It answers `Skipped` while another run, or a timed-out or stopped run, still holds the source lock, and [Source lock and manual syncs](#source-lock-and-manual-syncs) says when a new run can take the lock over.
-
-To re-index the existing S3 content only, for example after we regenerate metadata files, we start the ingestion job directly. Starting ImportSource and starting an ingestion job do different things:
+In order to bring the corpus up to date outside the schedule, start `ImportSource` for each source, which imports changed pages, queues an index request, runs `IndexSource` and updates `indexedAt`. To re-index content already in S3 without calling GitLab or Confluence, start a Knowledge Base ingestion job directly.
 
 | Command | Imports from the source? | Takes the source lock? | Moves the last complete sync? | Use it to |
 |---|---|---|---|---|
-| Start ImportSource | Yes | Yes | Yes: IndexSource records it | Refresh from the source |
-| `start-ingestion-job` | No: it re-indexes what is already in S3 and never runs the importers | No | No | Re-index the existing S3 content |
+| Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
+| `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-A manual `start-ingestion-job` does not lock the source, and the import's lock check looks only for a running index job that IndexSource started. As a result, a scheduled import can write while the manual job reads. Before a manual job, we therefore disable the schedules and confirm that no `lock#<source>` item exists:
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`. The Owner's read-only AWS role holds none of these write permissions; which role runs manual syncs is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
 
-```bash
-KB=<kb id>; DS=$(aws bedrock-agent list-data-sources --knowledge-base-id $KB \
-  --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
-aws bedrock-agent start-ingestion-job --knowledge-base-id $KB --data-source-id $DS
-# poll: aws bedrock-agent get-ingestion-job --knowledge-base-id $KB --data-source-id $DS --ingestion-job-id <id> --query 'ingestionJob.statistics'
-```
+### Full sync via ImportSource
 
-- The metadata files of the development seed corpus are plain committed files that sit next to their pages, and no script generates them. If we change a page in the sample corpus, we edit its metadata file by hand and set `modified_at` to the Unix time in seconds of the page `date:` (00:00 UTC). A test in the normal check (`pnpm run check`) fails when a committed metadata file is over the size limits.
-- In the job statistics, `numberOfMetadataDocumentsScanned` equals the number of documents. A value of `0` means that the metadata files are missing, and then freshness and citations get worse.
+1. Look up both state machine ARNs and start `ImportSource` with a unique execution name for each configured source (`gitlab`, `confluence`, or both):
+
+   ```bash
+   IMPORT_SM=$(aws stepfunctions list-state-machines \
+     --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
+   INDEX_SM=$(aws stepfunctions list-state-machines \
+     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
+   RUN="manual-gitlab-$(date -u +%Y%m%dT%H%M%SZ)"
+   aws stepfunctions start-execution --state-machine-arn "$IMPORT_SM" \
+     --name "$RUN" --input '{"source":"gitlab"}'
+   ```
+
+   Replace `gitlab` with `confluence` for Confluence. The run resumes from saved state files and ends `Skipped` (`"acquired":false`) while another run still holds the source lock ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
+
+2. Confirm `ImportSource` succeeded and acquired the lock:
+
+   ```bash
+   aws stepfunctions describe-execution --execution-arn "${IMPORT_SM/:stateMachine:/:execution:}:$RUN" \
+     --query '[status,output]' --output text
+   ```
+
+   Expect `SUCCEEDED` and an output without `"acquired":false`.
+
+3. Confirm `IndexSource` indexed the import and updated `source#<source>`:
+
+   ```bash
+   aws stepfunctions describe-execution --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN" \
+     --query '[status,output]' --output text
+   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+     --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
+   aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
+     --key '{"pk":{"S":"source#gitlab"}}' --consistent-read --query 'Item.indexedAt.S' --output text
+   ```
+
+   Expect `IndexSource` status `SUCCEEDED` with `"finalised":{"status":"indexed"` and a new `indexedAt` timestamp.
+
+### Re-index existing S3 content only
+
+A manual `start-ingestion-job` does not lock the source, and the importer's lock check looks only for a job that `IndexSource` started, so a scheduled import can write while the manual job reads.
+
+1. Disable both sync schedules ([Stop the sync](#stop-the-sync)) and confirm no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
+2. Look up the Knowledge Base and data source ids, then start the ingestion job:
+
+   ```bash
+   KB_ID=$(aws bedrock-agent list-knowledge-bases \
+     --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
+   DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
+     --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
+   JOB_ID=$(aws bedrock-agent start-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+     --query 'ingestionJob.ingestionJobId' --output text)
+   ```
+
+3. Poll the job until it finishes, then re-enable the sync schedules (`--state ENABLED`):
+
+   ```bash
+   aws bedrock-agent get-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
+     --ingestion-job-id "$JOB_ID" --query 'ingestionJob.[status,statistics]'
+   ```
+
+   Expect status `COMPLETE`, `numberOfDocumentsFailed` equal to `0`, and `numberOfMetadataDocumentsScanned` equal to the number of scanned documents (a `0` means metadata files are missing).
+
+??? note "Development seed corpus metadata files"
+
+    The metadata files of the development seed corpus are plain committed files next to their pages, with no generator script. When changing a page in the sample corpus, edit its metadata file by hand and set `modified_at` to the Unix time in seconds of the page `date:` (00:00 UTC). `pnpm run check` fails when a committed metadata file exceeds the size limit.
 
 ## Replay an index request
 
-In order to index again an import that IndexSource never received, we replay the index request that landed in `IndexSourceDlq`, the SQS dead-letter queue that holds requests the consumer could not process. This follows `IndexSourceDlqAlarm`. We start a new IndexSource run with the same request, because redrive is denied and a run name is never reused:
+In order to index an import that `IndexSource` never received after `IndexSourceDlqAlarm`, read the failed request from `IndexSourceDlq` and start a new `IndexSource` execution with it (redrive is denied and run names are never reused).
 
-```bash
-# REQUEST: the dead-letter queue message body.
-REQUEST='<index request JSON>'
-SM=$(aws stepfunctions list-state-machines \
-  --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
-aws stepfunctions start-execution --state-machine-arn "$SM" \
-  --name "replay-$(date -u +%Y%m%dT%H%M%SZ)" --input "{\"request\":$REQUEST}"
-```
+Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix the root cause of the consumer failure. This procedure needs `cloudformation:DescribeStackResources`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes`, `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`. Role assignment is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6). Live DLQ replay has not been tested on a deployed stack.
 
-- A replay works only while the import that sent the request still owns the source lock, which is the dead-letter queue case. A replay also works when the import's lock has expired and no other run has taken it over. Any other owner, or a free record, ends the replay with `LockLost`, the state that means the request is out of date, because the request can be older than the S3 content.
-- Do not replay a failed IndexSource run. It has already taken the source lock over for itself (the owner becomes `index#<old run>`) or has released it, so the replay finds a lock that the import that sent the request does not hold and ends with `LockLost`. To retry a failed index run, we [start ImportSource](#start-a-sync-by-hand) for that source again, which rewrites only changed content and sends a fresh request.
-- After a replay from the dead-letter queue, delete the message from `IndexSourceDlq`.
+1. Look up the dead-letter queue URL and the `IndexSource` state machine ARN:
+
+   ```bash
+   DLQ_URL=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+     --query "StackResources[?ResourceType=='AWS::SQS::Queue' && contains(LogicalResourceId,'IndexSourceDlq')].PhysicalResourceId" --output text)
+   SM=$(aws stepfunctions list-state-machines \
+     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
+   ```
+
+2. Read 1 message from `IndexSourceDlq`:
+
+   ```bash
+   MSG=$(aws sqs receive-message --queue-url "$DLQ_URL" --max-number-of-messages 1 --output json)
+   REQUEST=$(printf '%s' "$MSG" | jq -r '.Messages[0].Body')
+   RECEIPT=$(printf '%s' "$MSG" | jq -r '.Messages[0].ReceiptHandle')
+   printf '%s\n' "$REQUEST"
+   ```
+
+3. Start a new `IndexSource` run with that request:
+
+   ```bash
+   RUN="replay-$(date -u +%Y%m%dT%H%M%SZ)"
+   aws stepfunctions start-execution --state-machine-arn "$SM" \
+     --name "$RUN" --input "{\"request\":$REQUEST}"
+   ```
+
+4. Check the execution outcome:
+
+   ```bash
+   aws stepfunctions describe-execution --execution-arn "${SM/:stateMachine:/:execution:}:$RUN" \
+     --query '[status,output]' --output text
+   ```
+
+   Expect `SUCCEEDED` with `"finalised":{"status":"indexed"` (or `"superseded"` / `"released"` with `"reason":"importIncomplete"`). A `FAILED` run with `LockLost` means the request is out of date and a newer sync covers the source.
+
+5. Delete the handled message from `IndexSourceDlq` and confirm the queue is empty:
+
+   ```bash
+   aws sqs delete-message --queue-url "$DLQ_URL" --receipt-handle "$RECEIPT"
+   aws sqs get-queue-attributes --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
+   ```
+
+   Expect `ApproximateNumberOfMessages` equal to `0` (when no other messages wait), and `IndexSourceDlqAlarm` returns to `OK` after 1 quiet 5-minute period.
+
+??? note "When a replay ends in LockLost"
+
+    A replay works only while the import that sent the request still owns the source lock (or its lock expired and no other run took it over). Do not replay a failed `IndexSource` run: it already took the lock as `index#<old run>` or released it, so a replay ends in `LockLost`. To retry a failed index run, [start ImportSource](#start-a-sync-by-hand) again.
 
 | What | Where it lives |
 |---|---|
@@ -408,25 +517,37 @@ aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
 
 ## Rotate the shared secret
 
-In order to replace the shared secret that Backstage sends to the API, we rotate the `ProxySecret` secret in AWS Secrets Manager. We rotate it only in API mode `secret-header`, where the query Lambda accepts only requests whose `x-rag-shared-secret` header equals it. The secret sits in `RagRetrievalStack`. The default mode is `none`, with no authentication, and [API protection modes](system/answering.md#api-protection-modes) describes both modes. The quick-check script, the live evaluation and the opt-in scheduled evaluation send no header, so they get 403 in this mode.
+In order to replace the shared secret that Backstage sends in `x-rag-shared-secret`, write a new bare string value to `ProxySecret` in `RagRetrievalStack` and update `rag.sharedSecret` in Backstage. This applies only in API protection mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)).
 
-Each Lambda execution environment reads the secret on the first request that needs it, and it keeps the first successful read until the environment is recycled. A failed read is not kept, so the next request tries again.
+Before rotating the secret, confirm mode `secret-header` is deployed, set Region `eu-west-1`, and coordinate with the Backstage owner. This procedure needs `cloudformation:DescribeStackResources` and `secretsmanager:PutSecretValue` on `ProxySecret` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6). Plan rotation as a short chat outage: warm Lambda environments keep the old secret until AWS recycles them, so users see 403 `request/forbidden` and open conversations restart during the overlap window. Live rotation in `secret-header` mode has not been tested on a deployed stack.
 
-After `put-secret-value`, the warm environments, which are the ones already running, still accept only the old value, and new environments accept only the new value. Expect 403 errors until every warm environment has recycled and Backstage holds the new value.
+1. Look up `ProxySecret`, generate a new bare secret (no JSON wrapper, no trailing newline) in a private temporary file outside the repository, and upload it:
 
-AWS states no exact maximum life for a warm environment, but Lambda ends each one "every few hours", even under constant use ([AWS docs: Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)).
+   ```bash
+   SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name RagRetrievalStack \
+     --query "StackResources[?ResourceType=='AWS::SecretsManager::Secret' && contains(LogicalResourceId,'ProxySecret')].PhysicalResourceId" --output text)
+   umask 077
+   SECRET_FILE=$(mktemp "${TMPDIR:-/tmp}/rag-shared-secret.XXXXXXXX")
+   openssl rand -hex 32 | tr -d '\n' > "$SECRET_FILE"
+   aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string "file://$SECRET_FILE"
+   ```
 
-1. Write the new value to a file, then run `put-secret-value` (the commands below).
-2. Right after it, set the new `rag.sharedSecret` in Backstage and restart its backend.
+   Expect `put-secret-value` to print a new `VersionId`.
 
-We plan a rotation as a short outage of the chat. Session ids are signed with a key derived from this secret, and until a warm environment recycles, it still accepts session ids signed under the old secret. After the rotation, a conversation that was open before it starts a new session instead of continuing. The window has no fixed length, because the secret has no cache TTL, only the life of the environment.
+2. Pass the new value from `$SECRET_FILE` to the Backstage owner over your secret channel, then remove the temporary file (`rm -P "$SECRET_FILE"` on macOS, or `shred -u "$SECRET_FILE"` on Linux/CloudShell).
+3. The Backstage owner sets `rag.sharedSecret` to the new value and restarts the Backstage backend.
+4. Confirm recovery after warm Lambda environments recycle: ask a question in Backstage and expect a cited answer (HTTP 200), and confirm `/rag/audit-retrieval` shows no new `request/forbidden` records. Do not use `pnpm run quick-check` for this check, because it sends no `x-rag-shared-secret` header and always gets 403 in mode `secret-header`.
+
+??? note "Why warm Lambda environments return 403 during rotation"
+
+    Each query Lambda execution environment reads `ProxySecret` once on the first request that needs it and caches that successful read until AWS recycles the environment (AWS states no exact maximum life, noting environments recycle "every few hours", [AWS docs: Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)). Failed reads are not cached. Because session ids are signed with a key derived from `ProxySecret`, open conversations from before the rotation start a new conversation after it.
 
 ??? example "Rotation, step by step"
 
     ```mermaid
     %%{init: {"sequence": {"wrap": true, "width": 120, "actorMargin": 20, "noteMargin": 6, "messageMargin": 22}}}%%
     sequenceDiagram
-      participant Op as Owner
+      participant Op as Authorised role
       participant SM as Secrets Manager
       participant BS as Backstage
       participant W as Warm Lambda
@@ -439,14 +560,8 @@ We plan a rotation as a short outage of the chat. Session ids are signed with a 
       BS->>C: request with the new value
       C->>SM: read the secret at cold start
       C-->>BS: 200
-      Note over BS,C: an open conversation starts a new session (session id signed under the old secret)
+      Note over BS,C: an open conversation starts a new conversation (session id signed under the old secret)
     ```
-
-```bash
-SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name RagRetrievalStack \
-  --query "StackResources[?ResourceType=='AWS::SecretsManager::Secret' && contains(LogicalResourceId,'ProxySecret')].PhysicalResourceId" --output text)
-aws secretsmanager put-secret-value --secret-id "$SECRET_ARN" --secret-string file://<file with the bare value>
-```
 
 | What | Where it lives |
 |---|---|
@@ -514,31 +629,67 @@ When a resource is lost or must be replaced, a rollback does not fix it, and we 
 
 ### Recover a table
 
-Production uses point-in-time recovery (PITR: a continuous DynamoDB backup that restores a new table to an earlier moment) for `FeedbackTable` and SystemStateTable. `ConversationTable` does not need it:
+In order to restore lost items from `SystemStateTable` or `FeedbackTable`, use DynamoDB point-in-time recovery (PITR, enabled in production only). `ConversationTable` has no PITR.
 
 | Table | If you lost it |
 | --- | --- |
-| SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. See the warning below. |
-| `FeedbackTable` | PITR restores verdicts that still exist within its 35-day window. Raw verdicts carry a 30-day TTL by design, so nothing older exists to restore. |
-| `ConversationTable` | Open conversations restart. Each item expires after its last question and answer anyway. |
+| SystemStateTable (CDK id `FreshnessTable`) | PITR restores the Spend stop, last complete syncs and locks to a new table. A re-sync rebuilds only the last complete syncs. Daily counters carry a TTL and self-correct. |
+| `FeedbackTable` | PITR restores verdicts within its 35-day window (raw verdicts carry a 30-day TTL). |
+| `ConversationTable` | Open conversations restart; each item expires after 24 hours anyway. |
 
-For production, we stop and report. We do not delete state files or stacks without an approved recovery plan.
+!!! warning "Replacing SystemStateTable silently disengages the Spend stop"
 
-Replacing SystemStateTable silently disengages the Spend stop. The Spend stop is one row in that table, SystemStateTable with `pk='spend-stop'`. A missing row means that `/query` spend is allowed, and a malformed row blocks answering.
+    A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `SystemStateTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
 
-A fresh deploy has never written that row, so a missing row after a rebuild is dangerous because nothing reports an error. The cause is usually a `cdk diff` that shows a replacement. `RETAIN` keeps the old table and gives us a new empty one, and a new sync writes only last complete syncs and does not restore the Spend stop.
+Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime`, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
 
-Therefore, before any deploy that replaces this table, we check whether the Spend stop is engaged. After the deploy, we engage it again and confirm that it reads back.
+1. Confirm PITR is enabled and inspect its restorable window:
+
+   ```bash
+   TABLE_NAME=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+     --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
+   aws dynamodb describe-continuous-backups --table-name "$TABLE_NAME" \
+     --query 'ContinuousBackupsDescription.PointInTimeRecoveryDescription.[PointInTimeRecoveryStatus,EarliestRestorableDateTime,LatestRestorableDateTime]'
+   ```
+
+   For `FeedbackTable`, query `RagRetrievalStack` with `contains(LogicalResourceId,'FeedbackTable')`. Expect `ENABLED`.
+
+2. Restore to a **new** table (DynamoDB PITR cannot overwrite a table in place):
+
+   ```bash
+   aws dynamodb restore-table-to-point-in-time \
+     --source-table-name "$TABLE_NAME" \
+     --target-table-name "${TABLE_NAME}-restored-$(date -u +%Y%m%dT%H%M%SZ)" \
+     --use-latest-restorable-time
+   ```
+
+   To restore to a specific moment inside the window, replace `--use-latest-restorable-time` with `--restore-date-time "<YYYY-MM-DDTHH:MM:SSZ>"`.
+
+3. Confirm the restored table reaches `ACTIVE`:
+
+   ```bash
+   aws dynamodb describe-table --table-name "<restored-table-name>" \
+     --query 'Table.[TableStatus,ItemCount]' --output text
+   ```
+
+   Expect `ACTIVE`.
+
+4. Stop and report in production before cutover. CloudFormation still points the stacks' Lambdas, Step Functions and `FeedbackNotify` stream at the original table name and ARN. Cutting the stacks over to a restored table (or copying items back and re-attaching `FeedbackTable`'s stream) has no tested procedure in this repository (unverified; tracked in [Release checks](release-checks.md#point-11-a-restore-and-re-index-drill)). Do not delete state files or stacks without an approved recovery plan.
 
 ### Replace the Knowledge Base in dev
 
-Some settings of the Knowledge Base and the index can be set only once, and changing them means destroying and recreating the resources. Suppose we change the non-filterable keys of the S3 Vectors index, or anything else that forces the Knowledge Base to be replaced. The deploy then fails with `409 AlreadyExists` on the fixed Knowledge Base name. This procedure is safe in development:
+Some settings of the Knowledge Base and the index can be set only once, so changing them forces replacement and fails a normal deploy with `409 AlreadyExists` on the fixed Knowledge Base name (`AGENTS.md`, "Cannot change in place"). This procedure is for development only.
 
-1. Delete the index with `aws s3vectors delete-index --vector-bucket-name <B> --index-name <I>`. Do not use `delete-vectors`, because it needs an explicit `--keys` list.
-2. Run `cdk destroy RagIngestionStack`.
-3. Deploy fresh.
+1. Look up the vector bucket and index names (`aws s3vectors list-vector-buckets`, then `aws s3vectors list-indexes --vector-bucket-name <B>`) and delete the index:
 
-You will find the list of settings in `AGENTS.md` under "Cannot change in place".
+   ```bash
+   aws s3vectors delete-index --vector-bucket-name <B> --index-name <I>
+   ```
+
+   Do not use `delete-vectors`, because it needs an explicit `--keys` list.
+2. Run `pnpm exec cdk destroy RagIngestionStack` (pass the dev `--context` flags).
+3. Deploy fresh with `./scripts/deploy-dev.sh --deploy`.
+4. Confirm `RagIngestionStack` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].status" --output text` prints `ACTIVE`.
 
 ### Replace the Knowledge Base in production
 
@@ -618,7 +769,7 @@ Leave the `CDKToolkit` stack, because every later deploy to the account needs it
 
 ## Review the Non-answer check
 
-The Non-answer check is the step after retrieval where a model judges whether the retrieved passages are enough to answer, and refuses when they are not. In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
+The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 1 month after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
 
 1. Take the go-live date, the day Users got access, and do the count 1 month after it. The audit log keeps records for `RetentionDays.ONE_MONTH` (30 days), so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
@@ -654,37 +805,51 @@ The result shows question text, so we read it in the console only and do not cop
 
 ## Tear down the dev stacks
 
-In order to remove the dev stacks, we empty the vector index before we destroy them, because a plain destroy stops: AWS deletes a vector bucket only when it is empty, and each data source deletes its data when it is deleted. CloudFormation then reports `DELETE_FAILED` on `RagIngestionStack`. In detail, each Knowledge Base data source has the deletion policy `DELETE`, so deleting it first deletes its vectors from the index, and once the index is gone, that step fails with "Unable to delete data from vector store". Therefore we set each data source to keep its data, delete the index (which empties the bucket), and then destroy the stacks. `delete-vectors` is the wrong tool here, because it requires `--keys` and has no delete-all option.
+In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the vector bucket, set each Knowledge Base data source to `RETAIN`, delete the vector index, destroy both stacks, and delete the leftover custom-resource log groups. For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `Rag`, never destroy a stack that holds real data, and leave `CDKToolkit`.
 
-```bash
-# 1. the Knowledge Base, its data sources, the vector bucket and its index
-KB=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
-  --query "StackResources[?ResourceType=='AWS::Bedrock::KnowledgeBase'].PhysicalResourceId | [0]" --output text)
-aws bedrock-agent list-data-sources --knowledge-base-id "$KB" --query "dataSourceSummaries[].dataSourceId" --output text
-aws s3vectors list-vector-buckets
-aws s3vectors list-indexes --vector-bucket-name <BUCKET_NAME>
+1. Look up the Knowledge Base, its data sources, the vector bucket and its index:
 
-# 2. for each data source id: set the deletion policy to RETAIN (update-data-source needs the full definition)
-aws bedrock-agent get-data-source --knowledge-base-id "$KB" --data-source-id <DATA_SOURCE_ID> \
-  --query "dataSource.{knowledgeBaseId:knowledgeBaseId,dataSourceId:dataSourceId,name:name,dataSourceConfiguration:dataSourceConfiguration,vectorIngestionConfiguration:vectorIngestionConfiguration}" \
-  > ds.json
-aws bedrock-agent update-data-source --cli-input-json file://ds.json --data-deletion-policy RETAIN \
-  --query "dataSource.dataDeletionPolicy" --output text
+   ```bash
+   KB=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+     --query "StackResources[?ResourceType=='AWS::Bedrock::KnowledgeBase'].PhysicalResourceId | [0]" --output text)
+   aws bedrock-agent list-data-sources --knowledge-base-id "$KB" --query "dataSourceSummaries[].dataSourceId" --output text
+   aws s3vectors list-vector-buckets
+   aws s3vectors list-indexes --vector-bucket-name <BUCKET_NAME>
+   ```
 
-# 3. delete the index - this is what empties the bucket
-aws s3vectors delete-index --vector-bucket-name <BUCKET_NAME> --index-name <INDEX_NAME>
+2. For each data source id, set the data deletion policy to `RETAIN`:
 
-# 4. now the stacks can go. RetrievalStack first: it depends on IngestionStack.
-#    Pass the same settings as the deploy (the CTX array), so the app synthesises.
-pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
+   ```bash
+   aws bedrock-agent get-data-source --knowledge-base-id "$KB" --data-source-id <DATA_SOURCE_ID> \
+     --query "dataSource.{knowledgeBaseId:knowledgeBaseId,dataSourceId:dataSourceId,name:name,dataSourceConfiguration:dataSourceConfiguration,vectorIngestionConfiguration:vectorIngestionConfiguration}" \
+     > ds.json
+   aws bedrock-agent update-data-source --cli-input-json file://ds.json --data-deletion-policy RETAIN \
+     --query "dataSource.dataDeletionPolicy" --output text
+   ```
 
-# 5. 2 log groups (3 with `invocationLogging=on`) come back after the destroy, with no retention: the Lambda behind each AwsCustomResource
-#    (hybrid search settings, grounding guardrail; a third one when context `invocationLogging` is `on`) logs its delete call after CloudFormation removed the group.
-#    List them, then delete exactly the names listed.
-aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text
-aws logs delete-log-group --log-group-name <NAME>
-```
+   Expect `RETAIN`.
 
-After the teardown, `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, and `aws s3vectors list-vector-buckets` and the step 5 list print nothing.
+3. Delete the vector index (this empties the vector bucket):
 
-The corpus S3 bucket empties itself in development (`autoDeleteObjects`). For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `Rag`, and never destroy a stack that holds real data. If a stack still gets stuck, we open its CloudFormation Events tab, which names the one resource that blocked the stack. Leave the `CDKToolkit` stack, because every later deploy to the account needs it.
+   ```bash
+   aws s3vectors delete-index --vector-bucket-name <BUCKET_NAME> --index-name <INDEX_NAME>
+   ```
+
+4. Destroy `RagRetrievalStack` first (it depends on `RagIngestionStack`), passing the same `CTX` array used at deploy time:
+
+   ```bash
+   pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
+   ```
+
+5. List and delete the leftover custom-resource log groups (2 by default, 3 with `invocationLogging=on`):
+
+   ```bash
+   aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text
+   aws logs delete-log-group --log-group-name <NAME>
+   ```
+
+6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, and `aws s3vectors list-vector-buckets` and `aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text` print nothing.
+
+??? note "Why the vector index must be deleted before cdk destroy"
+
+    AWS deletes an S3 vector bucket only when it is empty, while each Knowledge Base data source defaults to deletion policy `DELETE`, which fails with "Unable to delete data from vector store" if the index is deleted first. Setting each data source to `RETAIN`, deleting the index, and then destroying the stacks avoids `DELETE_FAILED`. `delete-vectors` is not used because it requires an explicit `--keys` list. In dev, `CorpusBucket` empties itself (`autoDeleteObjects`). If a stack still gets stuck, check its CloudFormation Events tab.

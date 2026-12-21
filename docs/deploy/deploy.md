@@ -37,7 +37,7 @@ In order to run the pipeline jobs, GitLab needs a runner that uses the Docker ex
 
 If the company sends npm traffic through its own registry, that registry must answer `pnpm audit`. If the `dependency-audit` job fails with a network or 404 error, stop and report.
 
-No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, the runner must show "Run untagged jobs". If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`.
+No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 5 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to the 5 hosts above.
 
 ### The project settings
 
@@ -49,7 +49,9 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 |---|---|---|
 | `DEPLOYMENT_ENABLED` | `true` | Protected. Without it the 2 deploy jobs do not exist. If it is not protected, the deploy job appears on every branch. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Short-lived credentials for the AWS identity below, when the runner has no role of its own. These are the standard names that the AWS CLI and CDK read. | Protected, so that only jobs on protected branches receive them |
-| `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, it holds the path of an observations file, the recorded answers of a live [Evaluation](../glossary.md) run, and the `eval-gate` job, one of the 5 validation jobs, scores it. The job reports the score and blocks nothing, whether the variable is set or not. |
+| `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, `eval-gate` scores that observations file and reports without blocking ([GitLab CI pipeline](../ci-pipeline.md)). |
+
+Confirm the setup in GitLab: `main` appears under Settings → Repository → Protected branches, `production` appears under Settings → CI/CD → Protected environments with only the people the Owner named in question 8, and Settings → CI/CD → Variables shows `DEPLOYMENT_ENABLED` as `true` and Protected (with any `AWS_*` credential variables also Protected and `EVAL_OBSERVATIONS` unset).
 
 ### The AWS identity
 
@@ -81,7 +83,11 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 
 The CDK bootstrap image-publishing role is not needed, and the 5 validation jobs need no AWS rights.
 
-The header of `.gitlab-ci.yml` has a comment that says the destination project is a placeholder. GitLab ignores a comment, so leave it as it is.
+Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. Running `deployment:review` in step 4 of [Run the deploy](#run-the-deploy) verifies all 12 rights in the table above end to end (the GitLab CI pipeline has not run live).
+
+??? note "Placeholder comment in `.gitlab-ci.yml`"
+
+    The header of `.gitlab-ci.yml` has a comment saying the destination project is a placeholder. GitLab ignores comments, so leave it as it is.
 
 ## Run the deploy
 

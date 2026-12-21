@@ -1,6 +1,6 @@
 # Release checks
 
-In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production. In production you run the checks at the end of [3. Hand over](deploy/hand-over.md), and you run them again after a later deploy.
+In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Hand over](deploy/hand-over.md), and you run them again after a later deploy.
 
 Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence.
 
@@ -335,7 +335,7 @@ To set up the Backstage host route, the sidebar, the Backstage backend and the a
 
 ### Point 5: a stale or unreadable last complete sync
 
-Read the `index` field of the IAM-1 reply. Expect it to hold `updatedAt`, the time of the oldest last complete sync, and `stale` and `partial`, and expect `"stale":false` after the first sync. The repository has no command that makes the index stale or its status unreadable on purpose in production, so the check of the stale case in production is outstanding: report it to the Owner.
+Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; report that check to the Owner as outstanding.
 
 ### Point 7: a test alarm arrives
 
@@ -365,7 +365,7 @@ Expect `30` on every row. A row with `None` has no retention: stop and report it
 
 ### Point 9: feedback expiry
 
-TTL (time to live) is the automatic expiry of old items. The query function writes each feedback item with a `ttl` 30 days after the write. DynamoDB deletes expired items some time after the expiry, not at an exact time.
+This check requires `cloudformation:DescribeStackResources`, `dynamodb:DescribeTimeToLive` and `dynamodb:GetItem` on `FeedbackTable`. The query function writes each feedback item with a `ttl` 30 days after the write, and DynamoDB deletes expired items asynchronously after that time.
 
 ```bash
 FEEDBACK_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
@@ -375,9 +375,7 @@ aws dynamodb get-item --region eu-west-1 --table-name "$FEEDBACK_TABLE" \
   --key "{\"pk\":{\"S\":\"$TRACE\"}}" --query 'Item.ttl.N' --output text
 ```
 
-Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`. The second command reads the feedback item that FB-3 wrote, by its `traceId`. Expect a Unix time in seconds about 30 days after FB-3 ran.
-
-A check that a short-lived test record becomes eligible for deletion needs a test item written by hand with a `ttl` in the past, and the repository has no command for it, so report that part to the Owner as outstanding.
+Expect `"TimeToLiveStatus": "ENABLED"` with `"AttributeName": "ttl"`, and a Unix timestamp about 30 days after FB-3 ran. Testing live deletion of an expired record has no procedure in this repository; report that part to the Owner as outstanding.
 
 ### Point 10: cost tag attribution
 
@@ -398,21 +396,40 @@ Expect a group `project$rag-system` with an amount above 0. Until this point pas
 
 ### Point 11: a restore and re-index drill
 
-In order to confirm that we can restore and re-index after a loss, we run a drill. The drill runs with the Spend stop set, on a disposable test source that is configured for import. First we save a snapshot of the sync state and the documents. Then we test the restore and the re-index, verify S3, clear the Spend stop and ask a verification question in a new conversation. `RETAIN` is not a backup or a restore procedure.
-
-The repository has no procedure for this drill. [Recover](operations.md#recover) covers the recovery of a table and of the Knowledge Base, not a drill, and a test source needs a change to `deployment/production.json` and a deploy. The Deployer does not add a test source on their own, so report this point to the Owner as outstanding, and the Owner decides who runs the drill and when.
+`RETAIN` is not a backup or a restore procedure, and this repository has no procedure for a live restore and re-index drill ([Recover](operations.md#recover) covers table and Knowledge Base recovery limits, and adding a disposable test source requires a config change and deploy). Report this point to the Owner as outstanding so the Owner decides who runs the drill and when.
 
 ### Point 12: the Budget watcher and the Spend stop
 
-In order to confirm that the Spend stop refuses questions, we engage it by hand, ask a question and reset it. The commands are in [Spend stop](operations.md#spend-stop).
+In order to confirm that the Spend stop refuses questions, engage it by hand, ask a question and reset it ([Spend stop](operations.md#spend-stop)). The Spend stop does not cancel work already accepted, retract delivered answers, or stop ingestion.
 
-The Spend stop does not cancel work that the system has already accepted, retract delivered answers, or stop ingestion.
+This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:GetItem` and `dynamodb:DeleteItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
 
-1. Engage it with the ENGAGE command, and read it back with the CHECK command. Expect `true`.
-2. Ask one question, as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.
-3. Reset it with the RESET command. Expect CHECK to print nothing, and the next question to get an answer.
+1. Look up `SystemStateTable`, engage the Spend stop, and read it back:
 
-The Budget watcher sets the Spend stop by itself only when the monthly budget reaches 100 %, and the repository has no command that starts it on purpose in production. Point 10 shows that the budget sees the spend. Report the Budget watcher itself to the Owner as outstanding.
+   ```bash
+   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+     --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
+   aws dynamodb put-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
+     --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"release-check"}}'
+   aws dynamodb get-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
+     --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
+   ```
+
+   Expect `true`.
+
+2. Ask 1 question as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.
+3. Reset the Spend stop and confirm answering resumes:
+
+   ```bash
+   aws dynamodb delete-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
+     --key '{"pk":{"S":"spend-stop"}}'
+   aws dynamodb get-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
+     --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
+   ```
+
+   Expect `get-item` to print nothing, and the next question to return HTTP 200.
+
+Triggering the Budget watcher live at 100 % monthly spend has no procedure in production (Point 10 checks that the budget sees tagged spend); report the Budget watcher itself to the Owner as outstanding.
 
 ## The order of the checks on each release
 

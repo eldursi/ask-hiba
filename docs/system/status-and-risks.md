@@ -406,10 +406,12 @@ Each item names the claim, the page it is on and what would settle it.
 - The message in `FeedbackNotifyDlq` holds the stream position and not the reason; this is read from the code, and no lost email has been seen ([Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). Reading a real dead-letter message settles it.
 - The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). Reading the log group after an ingestion job with a failed document settles it.
 - The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([3. Hand over](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
+- The live incident, dead-letter queue and timeout recovery checks on [Alarms](../RUNBOOK.md) are derived from the CDK alarm definitions and code and have not run during a live incident. Running each check during a dev drill or live incident settles it.
 
 ### Operations
 
 - The Logs Insights query for the Non-answer check review has not run against a deployed log group ([Operations](../operations.md#review-the-non-answer-check)). Running it on `/rag/audit-retrieval` with real traffic settles it.
+- Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)), live shared-secret rotation in `secret-header` mode ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)), and live DynamoDB PITR table cutover ([Recover a table](../operations.md#recover-a-table)) have not run on a deployed stack. Running each procedure in a dev test settles it.
 
 ### Release checks
 
@@ -454,7 +456,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Sources and tokens
 
-- A gitlab.com token expires after at most 365 days, from the GitLab documentation, not checked ([Sources and tokens](../sources-and-tokens.md#the-gitlab-token)). Reading the GitLab token documentation settles it.
+- Basic authentication with a scoped Confluence Cloud service-account token on the gateway URL (`https://api.atlassian.com/ex/confluence/<cloudId>`) has not run against a live Confluence site ([Sources and tokens](../sources-and-tokens.md#the-confluence-token)). Running the verification `curl` check against a live Confluence Cloud site settles it.
 
 ### Semantic chunking
 
