@@ -49,6 +49,7 @@ started by the index request on SQS (ADR-0022).
    a removal deletes the body first; a new version that is deprecated writes the metadata file first; anything else writes the body first.
 3. **A listing is never partial.** Only a complete inventory drops a record because nobody listed it. After a delta (a GitLab compare),
    a record goes only on an explicit removal. A removal happens even when the rest of the scope is incomplete.
+   Only a key with a `docs` or `refetch` entry gets delete calls; every other removed key only loses its records. A complete inventory clears the `failures` record of each key it does not plan for a read.
 4. **Reading and holding back.** A body has no size cap. A body that is not UTF-8, or a metadata file that is malformed or over the budget,
    is held back. A document that fails to read in 3 runs is held back as `unread-3-runs` and is read again on every import.
    A held-back new version, for any reason, marks the stored old version `deprecated: true`.

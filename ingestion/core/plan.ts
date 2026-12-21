@@ -7,12 +7,13 @@
 // The planner rules:
 // 1. A key is removed only when a finished listing proves it is gone; a paused or failed listing removes nothing.
 // 2. A removed key leaves `docs`, `heldBack`, `failures` and `refetch`, and is never both a removal and a ref.
+//    `Plan.removals` (the delete calls) lists only removed keys with a `docs` or `refetch` entry: no other key owns an object.
 // 3. A ref is skipped when it is a tree or space entry, a deterministic `heldBack` record exists, and its `v`
 //    equals the listed version identity; a compare ref is never skipped.
 // 4. A `heldBack` or `failures` record is dropped when an inventory does not report its key, or after a delta on
 //    an explicit removal or a successful read; records stay when the scope is unreadable. A `failures` record is
-//    also dropped when an inventory reports its key but not as a ref: the source shows the stored version, so the
-//    failed change is gone (a revert).
+//    also dropped when an inventory does not plan its key as a ref (the source shows the stored version, or a held-back
+//    version that is skipped): the failed change is gone (a revert).
 // 5. Write gate: a body is written when it has no entry, its SHA differs, or its key is in `refetch`; the
 //    metadata file is gated the same way, separately.
 // 6. Held back, with no write: body not UTF-8; metadata file malformed; metadata file over 921 bytes.
@@ -113,12 +114,11 @@ export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
   const unreported = (key: string): boolean =>
     kind === 'inventory' && !listedKeys.has(key) && (!(key in state.docs) || namedRemovals.has(key));
   // Rule 2: a key the listing names as a ref is never removed. A refetch key an inventory lost is a removal.
-  const removals = [...new Set([...named, ...state.refetch.filter(unreported)])].filter((key) => !listedKeys.has(key));
-  const removed = new Set(removals);
+  // `removed` is the whole logical set: it clears every record of the key.
+  const removed = new Set([...named, ...state.refetch.filter(unreported)].filter((key) => !listedKeys.has(key)));
+  // Only a key that has a stored entry or an in-flight write can own an object: the others have nothing to delete.
+  const removals = [...removed].filter((key) => key in state.docs || state.refetch.includes(key));
   const drop = (key: string): boolean => removed.has(key) || unreported(key); // rule 4
-  // An inventory that reports a failed key but not as a ref lists it at its stored version, so the
-  // failed change is gone (a revert) and the record clears. Else a stale record blocks every later import.
-  const dropFailure = (key: string): boolean => drop(key) || (kind === 'inventory' && !listedKeys.has(key));
   const refs = listed.filter((r) => {
     const held = state.heldBack[r.key];
     if (kind !== 'inventory' || held === undefined) return true;
@@ -127,6 +127,10 @@ export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
     if (held.reason === 'unread-3-runs') return held.run !== run.id || !(held.v.startsWith('commit:') || held.v === r.v);
     return !sameVersion(held.v, r.v);
   });
+  const plannedRefKeys = new Set(refs.map((r) => r.key));
+  // An inventory that does not plan a failed key lists it at its stored version, or at a held-back version it
+  // skips, so the failed change is gone (a revert) and the record clears. Else a stale record blocks every later import.
+  const dropFailure = (key: string): boolean => drop(key) || (kind === 'inventory' && !plannedRefKeys.has(key));
   return {
     state: {
       ...state,

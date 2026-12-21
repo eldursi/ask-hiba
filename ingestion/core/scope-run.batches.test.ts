@@ -347,6 +347,72 @@ describe('recovery after a crash', () => {
     expect(stored(s3)).toMatchObject({ docs: {}, refetch: [], inFlight: [], cursor: TARGET });
   });
 
+  it('a call stopped between removal batches: the next call lists the same delta again and deletes only the keys left', async () => {
+    const s3 = new FakeS3();
+    const keys = Array.from({ length: BATCH_SIZE + 1 }, (_, i) => `gone-${i}.md`);
+    const docs: Record<string, DocRecord> = {};
+    for (const key of keys) docs[key] = await storeDoc(s3, key, `blob-${key}`, '# gone', meta('G'));
+    seed(s3, base({ docs }));
+    const adapter = (): FakeAdapter => new FakeAdapter(() => delta([], keys), () => { throw new Error('no read'); });
+    expect(await go(call(s3, adapter(), { shouldStop: () => true }))).toEqual({ status: 'more' });
+    expect(s3.deletes).toHaveLength(2 * BATCH_SIZE);
+    expect(Object.keys(stored(s3).docs)).toEqual([keys[BATCH_SIZE]]);
+    const second = call(s3, adapter(), { invocation: 'call-2', now: LATER });
+    expect(await go(second)).toEqual({ status: 'complete', partial: false });
+    expect(s3.deletes.slice(2 * BATCH_SIZE)).toEqual([
+      { Key: bodyKey(keys[BATCH_SIZE]!), IfMatch: docs[keys[BATCH_SIZE]!]!.body.etag },
+      { Key: metaKey(keys[BATCH_SIZE]!), IfMatch: docs[keys[BATCH_SIZE]!]!.meta.etag },
+    ]);
+    expect(doneLine(second)).toMatchObject({ removed: 1 });
+    for (const key of keys) {
+      expect(s3.objects.has(bodyKey(key))).toBe(false);
+      expect(s3.objects.has(metaKey(key))).toBe(false);
+    }
+    expect(stored(s3)).toMatchObject({ docs: {}, heldBack: {}, failures: {}, refetch: [], cursor: TARGET, inFlight: [] });
+  });
+
+  it('an object a crash left for a key with no docs entry (a refetch key) is still deleted when the delta removes that key', async () => {
+    const s3 = new FakeS3();
+    await storeDoc(s3, 'new.md', 'blob-n', '# new', meta('N')); // objects written, then the call stopped before the state recorded them
+    seed(s3, base({ inFlight: ['new.md'] }));
+    const removal = new FakeAdapter(() => delta([], ['new.md']), () => { throw new Error('no read'); });
+    const removing = call(s3, removal);
+    expect(await go(removing)).toEqual({ status: 'complete', partial: false });
+    expect(doneLine(removing)).toMatchObject({ removed: 1 }); // the scope counts as changed
+    expect(s3.objects.has(bodyKey('new.md'))).toBe(false);
+    expect(s3.objects.has(metaKey('new.md'))).toBe(false);
+    expect(stored(s3)).toMatchObject({ docs: {}, heldBack: {}, failures: {}, refetch: [], inFlight: [], cursor: TARGET });
+  });
+
+  it('a held-back key with a stored old version is deleted with both objects when the delta removes it', async () => {
+    const s3 = new FakeS3();
+    const record = await storeDoc(s3, 'h.md', 'blob-1', '# old', meta('H'));
+    seed(s3, base({
+      docs: { 'h.md': record },
+      heldBack: { 'h.md': { v: 'blob-2', reason: 'not-utf8', at: '2026-12-02T03:00:00Z', run: 'import#earlier' } },
+    }));
+    const adapter = new FakeAdapter(() => delta([], ['h.md']), () => { throw new Error('no read'); });
+    const running = call(s3, adapter);
+    expect(await go(running)).toEqual({ status: 'complete', partial: false });
+    expect(doneLine(running)).toMatchObject({ removed: 1 });
+    expect(s3.objects.has(bodyKey('h.md'))).toBe(false);
+    expect(s3.objects.has(metaKey('h.md'))).toBe(false);
+    expect(stored(s3)).toMatchObject({ docs: {}, heldBack: {}, failures: {}, cursor: TARGET });
+  });
+
+  it('a stored key with a failure record and an older stored copy is deleted with both objects when the delta removes it', async () => {
+    const s3 = new FakeS3();
+    const record = await storeDoc(s3, 'f.md', 'blob-1', '# old', meta('F'));
+    seed(s3, base({ docs: { 'f.md': record }, failures: { 'f.md': { v: 'blob-2', count: 2, run: 'import#earlier' } } }));
+    const adapter = new FakeAdapter(() => delta([], ['f.md']), () => { throw new Error('no read'); });
+    const running = call(s3, adapter);
+    expect(await go(running)).toEqual({ status: 'complete', partial: false });
+    expect(doneLine(running)).toMatchObject({ removed: 1 });
+    expect(s3.objects.has(bodyKey('f.md'))).toBe(false);
+    expect(s3.objects.has(metaKey('f.md'))).toBe(false);
+    expect(stored(s3)).toMatchObject({ docs: {}, heldBack: {}, failures: {}, refetch: [], cursor: TARGET });
+  });
+
   it('a refetch key that is now held back with nothing stored loses what the crash left', async () => {
     const s3 = new FakeS3();
     const answers: ReadResult[] = [ok('# A', meta('A'), 'blob-1'), { kind: 'permanent', v: 'blob-2', reason: 'not-utf8' }];

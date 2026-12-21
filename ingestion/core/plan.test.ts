@@ -87,6 +87,29 @@ describe('rule 2: a removal and a ref never share a key', () => {
   });
 });
 
+describe('rule 1 and 2: physical removals', () => {
+  it('a delta removal with no docs entry and no refetch entry is no physical removal, and still clears heldBack and failures', () => {
+    const before = state({
+      docs: { 'kept.md': stored('blob-k') },
+      heldBack: { 'never.md': held('blob-n', 'not-utf8') },
+      failures: { 'never.md': failure('blob-n', 1, RUN_A.id) },
+    });
+    const p = plan(before, delta([], ['already-gone.md', 'never.md']), RUN_B);
+    expect(p.removals).toEqual([]);
+    expect(p.state.heldBack).toEqual({});
+    expect(p.state.failures).toEqual({});
+    expect(p.state.docs).toEqual(before.docs);
+  });
+
+  it('a delta removal stays a physical removal when the key has a docs entry or a refetch entry', () => {
+    const before = state({ docs: { 'stored.md': stored('blob-s') }, refetch: ['crashed.md'] });
+    const p = plan(before, delta([], ['stored.md', 'crashed.md', 'never.md']), RUN_B);
+    expect(p.removals).toEqual(['stored.md', 'crashed.md']);
+    expect(p.state.docs).toEqual({});
+    expect(p.state.refetch).toEqual([]);
+  });
+});
+
 describe('rule 3: a deterministic hold is not read again at the same version', () => {
   for (const reason of ['not-utf8', 'metadata-malformed', 'metadata-over-budget'] as const) {
     it(`${reason}: the same blob id is not read; a different blob id is read`, () => {
@@ -172,6 +195,42 @@ describe('rule 4: inventory drops records, a delta keeps them', () => {
     expect(p.state.failures['k.md']).toBeUndefined();
     const again = plan(state(records), inventory([ref('k.md', 'blob-k3')]), RUN_B);
     expect(again.state.failures['k.md']).toEqual(records.failures['k.md']);
+  });
+
+  it('a held-back key whose new version failed to read, then reverted to the held version, loses its failure record', () => {
+    // k.md: v2 held back (not UTF-8), v3 failed to read once, the source went back to v2. The planner skips the ref
+    // (deterministic hold at the same version), so no read can ever clear the failure: the inventory must.
+    const stuck = state({
+      docs: { 'k.md': stored('blob-k') },
+      heldBack: { 'k.md': held('blob-k2', 'not-utf8') },
+      failures: { 'k.md': failure('blob-k3', 1, RUN_A.id) },
+    });
+    const p = plan(stuck, inventory([ref('k.md', 'blob-k2')]), RUN_B);
+    expect(refKeys(p)).toEqual([]);
+    expect(p.state.heldBack['k.md']).toEqual(stuck.heldBack['k.md']);
+    expect(p.state.failures).toEqual({});
+  });
+
+  it('a failure of a key that is still planned for a read stays (inventory or delta)', () => {
+    const stuck = state({
+      docs: { 'k.md': stored('blob-k') },
+      heldBack: { 'k.md': held('blob-k2', 'not-utf8') },
+      failures: { 'k.md': failure('blob-k3', 1, RUN_A.id) },
+    });
+    const newer = plan(stuck, inventory([ref('k.md', 'blob-k4')]), RUN_B);
+    expect(refKeys(newer)).toEqual(['k.md']);
+    expect(newer.state.failures).toEqual(stuck.failures);
+    const viaDelta = plan(stuck, delta([ref('k.md', 'blob-k2')]), RUN_B);
+    expect(refKeys(viaDelta)).toEqual(['k.md']);
+    expect(viaDelta.state.failures).toEqual(stuck.failures);
+  });
+
+  it('a delta that does not plan a key keeps its failure, even when the key is held back at the listed version', () => {
+    const stuck = state({
+      heldBack: { 'k.md': held('blob-k2', 'not-utf8') },
+      failures: { 'k.md': failure('blob-k3', 1, RUN_A.id) },
+    });
+    expect(plan(stuck, delta([ref('other.md')]), RUN_B).state.failures).toEqual(stuck.failures);
   });
 
   it('records stay while the listing has not finished (a paused listing; a failed one never reaches plan)', () => {
