@@ -108,7 +108,11 @@ export class ImportSource extends Construct {
     });
     release.addRetry(DYNAMO_LOCK_RETRY);
     release.addCatch(notifyFailure, { errors: ['DynamoDB.ConditionalCheckFailedException'], outputs: keepInput });
-    release.addCatch(notifyFailure, { outputs: keepInput, assign: assignError });
+    // Every route here has set `$error`: the email keeps it and adds that Release failed (ADR-0022).
+    release.addCatch(notifyFailure, {
+      outputs: keepInput,
+      assign: { error: "{% $error & ' (Release failed with ' & $states.errorOutput.Error & ': the source lock may still be held)' %}" },
+    });
     release.next(notifyFailure);
 
     // A call that may still write: refuse every later owner check, then outlast 1 importer call.

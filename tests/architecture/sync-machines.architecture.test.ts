@@ -328,7 +328,7 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     expect(email(r)!.error).toBe('SQS.SdkClientException');
   });
 
-  it('a release that finds the record gone still emails the first error; a release that fails emails its own error', () => {
+  it('a release that finds the record gone still emails the first error; a release that fails adds its own error to it', () => {
     const gone = run('gitlab', (c) => {
       if (c.state === 'CleanupRemovedContent') throw new TaskFailure('ValueError');
       if (c.state === 'Release') throw new TaskFailure('DynamoDB.ConditionalCheckFailedException');
@@ -340,7 +340,9 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
       if (c.state === 'Release') throw new TaskFailure('DynamoDB.InternalServerErrorException');
       return undefined;
     });
-    expect(email(broken)!.error).toBe('DynamoDB.InternalServerErrorException');
+    expect(email(broken)!.error).toBe(
+      'Sandbox.Timedout (Release failed with DynamoDB.InternalServerErrorException: the source lock may still be held)',
+    );
     expect(broken.end.state).toBe('ImportFailed');
   });
 

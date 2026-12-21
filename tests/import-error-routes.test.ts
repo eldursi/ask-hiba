@@ -83,6 +83,37 @@ describe('an error of the cleanup call', () => {
   });
 });
 
+// Every route into Release sets the error first, so the email always names why the import failed.
+describe('a failed Release', () => {
+  const fail = (state: string, name: string) => (c: TaskCall) => { if (c.state === state) throw new TaskFailure(name); return undefined; };
+  const ROUTES: [string, string, (c: TaskCall) => unknown][] = [
+    ['the acquisition fails', 'TransientAwsError', fail('AcquireImport', 'TransientAwsError')],
+    ['an importer call fails', 'AccessDenied', fail('ImportBatch', 'AccessDenied')],
+    ['the cleanup fails', 'NoSuchBucket', fail('CleanupRemovedContent', 'NoSuchBucket')],
+    ['the index request is not sent', 'SQS.SdkClientException', fail('SendIndexRequest', 'SQS.SdkClientException')],
+    ['every listing fails', 'ListingUnavailable',
+      (c) => (c.state === 'ImportBatch' ? { Payload: { status: 'failed', error: 'ListingUnavailable' } } : undefined)],
+  ];
+
+  it.each(ROUTES)('%s: the email keeps %s and adds the release error', (_, original, route) => {
+    const r = run((c) => {
+      if (c.state === 'Release') throw new TaskFailure('DynamoDB.InternalServerErrorException');
+      return route(c);
+    });
+    expect(states(r).filter((s) => s === 'NotifyFailure')).toHaveLength(1);
+    expect(email(r)!.error).toBe(`${original} (Release failed with DynamoDB.InternalServerErrorException: the source lock may still be held)`);
+    expect(r.end.state).toBe('ImportFailed');
+  });
+
+  it.each(ROUTES)('%s: a lock that another run holds adds nothing to %s', (_, original, route) => {
+    const r = run((c) => {
+      if (c.state === 'Release') throw new TaskFailure('DynamoDB.ConditionalCheckFailedException');
+      return route(c);
+    });
+    expect(email(r)!.error).toBe(original);
+  });
+});
+
 describe('retry blocks of the importer and cleanup calls', () => {
   it('retry only a refused call (Lambda.TooManyRequestsException), no other name', () => {
     const child = DEF.States.ImportProjectsOrSpaces!.ItemProcessor!;

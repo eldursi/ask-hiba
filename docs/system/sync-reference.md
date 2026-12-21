@@ -135,7 +135,7 @@ ImportSource locks the source, imports each project or space in a child executio
 | `MarkDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
 | `DrainBeforeRelease` | Waits 960 s, the drain, for importer calls that can still be writing. |
 | `Release` | Deletes the lock if this execution is the owner. |
-| `NotifyFailure` | Sends one email, "RAG sync: import failed". |
+| `NotifyFailure` | Sends one email, "RAG sync: import failed", with the error that ended the import. When `MarkDraining` or `Release` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
 Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 results:
