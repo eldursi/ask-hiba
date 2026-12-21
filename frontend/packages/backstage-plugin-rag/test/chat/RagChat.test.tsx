@@ -156,6 +156,59 @@ describe('<RagChat>', () => {
     });
   });
 
+  it('toggles the report form closed and reopens it with its draft unchanged', async () => {
+    const { client } = makeClient(() => jsonResponse(200, { ok: true }));
+    render(<AnswerView answer={groundedAnswer} client={client} />);
+    const user = userEvent.setup();
+    const report = screen.getByRole('button', { name: /report a problem/i });
+    await user.click(report);
+    await user.type(screen.getByLabelText(/what went wrong/i), 'Draft report');
+    await user.click(report);
+    expect(report).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/what went wrong/i)).not.toBeInTheDocument();
+    expect(report).toHaveFocus();
+    await user.click(report);
+    expect(screen.getByLabelText(/what went wrong/i)).toHaveValue('Draft report');
+  });
+
+  it('blocks feedback edits while sending and allows them again after a failed send', async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const fetchImpl = (() => new Promise<Response>((resolve) => { finish = resolve; })) as typeof fetch;
+    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    render(<AnswerView answer={groundedAnswer} client={client} />);
+    const user = userEvent.setup();
+    const report = screen.getByRole('button', { name: /report a problem/i });
+    await user.click(report);
+    const comment = screen.getByLabelText(/what went wrong/i);
+    const outdated = screen.getByRole('button', { name: 'Outdated' });
+    const other = screen.getByRole('button', { name: 'Other' });
+    await user.type(comment, 'Original comment');
+    await user.click(outdated);
+    const send = screen.getByRole('button', { name: 'Send report' });
+    await user.click(send);
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    expect(send).toHaveFocus();
+    expect(comment).toHaveAttribute('readonly');
+    for (const chip of within(screen.getByRole('group', { name: /category/i })).getAllByRole('button')) {
+      expect(chip).toHaveAttribute('aria-disabled', 'true');
+    }
+    await user.type(comment, ' edit');
+    await user.click(other);
+    await user.click(report);
+    expect(comment).toHaveValue('Original comment');
+    expect(outdated).toHaveAttribute('aria-pressed', 'true');
+    expect(other).toHaveAttribute('aria-pressed', 'false');
+    expect(report).toHaveAttribute('aria-expanded', 'true');
+    await act(async () => finish(jsonResponse(500, { error: 'down', kind: 'serving/unexpected' })));
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't submit feedback");
+    expect(comment).not.toHaveAttribute('readonly');
+    expect(other).toHaveAttribute('aria-disabled', 'false');
+    await user.type(comment, ' edit');
+    await user.click(other);
+    expect(comment).toHaveValue('Original comment edit');
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('reports a problem: the category is optional and lists the 4 owner labels', async () => {
     const { client } = makeClient((call) =>
       call.url.endsWith('/query') ? jsonResponse(200, groundedAnswer) : jsonResponse(200, { ok: true })

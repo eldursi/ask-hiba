@@ -144,7 +144,7 @@ The reader can rate an answer with 2 buttons. "This answer was helpful" sends a 
 - an optional comment box;
 - the buttons "Send report" and "Cancel".
 
-On success the chat shows "Thanks, reported." and moves focus to it once, and Cancel returns focus to the report button. On failure, focus stays on "Send report" for a retry. While a report sends, the buttons are marked disabled for assistive technology but keep focus.
+Clicking the report button again closes the form and keeps its draft for reopening. On success the chat shows "Thanks, reported." and moves focus to it once, and Cancel returns focus to the report button. On failure, focus stays on "Send report" for a retry. While a report sends, the buttons are marked disabled for assistive technology but keep focus and ignore clicks, and the comment box is read-only. A failed send allows edits again.
 
 When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBridge Pipe that reads the DynamoDB stream of the feedback table) emails the ops topic.
 

@@ -94,7 +94,7 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
           className="rag-chat__icon-button"
           ref={reportButtonRef}
           onClick={() => {
-            if (!sending) setReportOpen(true);
+            if (!sending) setReportOpen((open) => !open);
           }}
           aria-disabled={sending}
           aria-label={FEEDBACK.reportName}
@@ -116,7 +116,8 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
                 type="button"
                 className="rag-chat__chip"
                 aria-pressed={category === chip}
-                onClick={() => setCategory(category === chip ? '' : chip)}
+                aria-disabled={sending}
+                onClick={() => { if (!sending) setCategory(category === chip ? '' : chip); }}
               >
                 {feedbackCategoryLabel(chip)}
               </button>
@@ -129,6 +130,7 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
             id={commentId}
             className="rag-chat__feedback-textarea"
             value={comment}
+            readOnly={sending}
             onChange={(event) => setComment(event.target.value)}
             rows={2}
             placeholder={FEEDBACK.commentPlaceholder}
