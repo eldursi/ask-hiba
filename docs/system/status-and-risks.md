@@ -383,6 +383,7 @@ Each item names the claim, the page it is on and what would settle it.
 - The quotas of the generation model and of grounding: 5,000,000 tokens and 10,000 calls a minute for Claude Haiku 4.5, and 106 text units a second for grounding ([Limits on the question path](question-path-reference.md#limits-on-the-question-path)). A read in the dev Service Quotas settles them.
 - The Titan Text Embeddings V2 quotas of 6,000 requests and 300,000 tokens a minute ([Limits on the question path](question-path-reference.md#limits-on-the-question-path) and [Limits on the sync path at company size](sync-reference.md#limits-on-the-sync-path-at-company-size)). A read in the dev Service Quotas settles them.
 - The unit of the Bedrock quota "Ingestion job file size with text content", set at 50 ([Failures and held-back documents](sync-reference.md#failures-and-held-back-documents)). An answer from AWS or a test with a large file settles it.
+- The short address `/pages/viewpage.action?pageId=<id>` opens the Confluence page that a citation names ([Stage 4: Index](sync-reference.md#stage-4-index)). The importer uses it when a long title and address make the metadata file too big, and only tests with fake pages have run it. Opening the citation of such a page on the real Confluence site settles it.
 - Without the non-filterable keys, 8 of 10 seed documents failed on the first ingestion ([Stage 4: Index](sync-reference.md#stage-4-index)). No file in the repo records this dev result, so a new ingestion without the keys settles it.
 
 ### Why this design
