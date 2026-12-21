@@ -40,7 +40,7 @@ server can host it: run `python3 -m http.server 8848` inside `dist/` and open `h
 A technical design review with no time limit: what the application is, how it is
 built, why, and where it goes next. `slides.md` holds the cover and imports 1
 file per section from `sections/`, in the order below. The full speaker notes, in order, are in `speaker-notes.md`. The
-review findings behind the deck are in `.claude/reports/architecture-review-2026-12-01.md` (not committed).
+review findings behind the deck live outside the committed repository.
 
 | Section label | File | First and last slide title |
 |---|---|---|

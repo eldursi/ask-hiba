@@ -2,11 +2,12 @@
 // A rename or a delete that forgets any page fails here. The matcher is simple on purpose: a backticked
 // string counts as a repo path when it starts with a top folder of the repo, or when it holds a "/" and
 // ends in a file extension. Placeholders (<...>, *, $, {...}) and URLs are skipped.
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LIVE_DOCS, TOP_FOLDERS, readDoc } from './support/live-docs.js';
-import { repoPath } from './support/repo.js';
+import { REPO, repoPath } from './support/repo.js';
 
 const PAGES = LIVE_DOCS.filter(
   (doc) =>
@@ -58,14 +59,35 @@ function citedPaths(text: string): string[] {
   return out;
 }
 
+// Non-ignored repo paths (tracked or new untracked files not excluded by .gitignore / .git/info/exclude),
+// so citing a local git-ignored file fails locally instead of only failing on a clean checkout.
+const NON_IGNORED_FILES = new Set(
+  execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: REPO, encoding: 'utf8' })
+    .trim()
+    .split('\n')
+    .filter(Boolean),
+);
+const NON_IGNORED_DIRS = new Set(
+  [...NON_IGNORED_FILES].flatMap((file) => {
+    const parts = file.split('/');
+    return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('/'));
+  }),
+);
+
+function nonIgnoredExists(absPath: string): boolean {
+  if (!existsSync(absPath)) return false;
+  const rel = relative(REPO, absPath).split('\\').join('/').replace(/\/+$/, '');
+  return NON_IGNORED_FILES.has(rel) || NON_IGNORED_DIRS.has(rel);
+}
+
 /** A cited path exists at repo root, relative to the page's folder, under a documented sub-root, or as an architecture test shorthand. */
 function pathExists(page: string, path: string): boolean {
-  if (existsSync(repoPath(path))) return true;
+  if (nonIgnoredExists(repoPath(path))) return true;
   const pageDir = dirname(page);
-  if (pageDir !== '.' && existsSync(repoPath(join(pageDir, path)))) return true;
-  if (path.startsWith('tests/architecture/') && existsSync(repoPath(`${path}.architecture.test.ts`))) return true;
+  if (pageDir !== '.' && nonIgnoredExists(repoPath(join(pageDir, path)))) return true;
+  if (path.startsWith('tests/architecture/') && nonIgnoredExists(repoPath(`${path}.architecture.test.ts`))) return true;
   for (const root of SUB_ROOTS[page] ?? []) {
-    if (existsSync(repoPath(join(root, path)))) return true;
+    if (nonIgnoredExists(repoPath(join(root, path)))) return true;
   }
   return false;
 }
