@@ -87,7 +87,7 @@ We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string)
 | Logical ID | Stack | Purpose |
 |---|---|---|
 | `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
-| `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_AND_OLD_IMAGES` stream feeds the Pipe `FeedbackNotify`. |
+| `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
 | `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
 
 To see how long each item stays, read [Personal data and retention](data-flow-inventory.md).
@@ -99,7 +99,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 | Logical ID | Runtime and limits | Purpose |
 |---|---|---|
 | `QueryApi/QueryFn` | Node.js 24, `queryTimeout`, 512 MB, reserved concurrency | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
-| `CostControl/BudgetWatcher` | Node.js 24, 30 s | Reads a validated Budgets notification and writes the Spend stop item |
+| `CostControl/BudgetWatcher` | Node.js 24, 30 s, 256 MB | Reads a validated Budgets notification and writes the Spend stop item |
 | `GitLabImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | GitLab importer, called for each project by the `ImportBatch` state of ImportSource's per-project child execution |
 | `ConfluenceImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | Confluence importer, called the same way when spaces are configured |
 | `GitLabImport/Cleanup/Fn`, `ConfluenceImport/Cleanup/Fn` | Node.js 24, 15 min, 512 MB | `CleanupRemovedContent`: removes the documents and the state file of projects and spaces that are not configured |

@@ -73,6 +73,7 @@ export class CostControlConstruct extends Construct {
       entry: ENTRY,
       handler: 'handler',
       timeout: Duration.seconds(30),
+      memorySize: 256,
       bundling: { externalModules: [] }, // bundle the pinned DynamoDB SDK
       logGroup: watcherLogs,
       environment: {
@@ -192,31 +193,6 @@ export class CostControlConstruct extends Construct {
       },
       notificationsWithSubscribers: [notify('ACTUAL', 100, ops)],
     });
-
-    const opsTopic = props.opsTopic;
-    const opsAccount = Stack.of(opsTopic).account;
-
-    // Budgets and Cost Anomaly Detection must be allowed to publish to the ops topic, for THIS
-    // account only (confused-deputy prevention, as on the Budget watcher topic above). The policy lands in
-    // the stack that owns the topic. The ops topic must stay unencrypted for the same reason.
-    // https://docs.aws.amazon.com/cost-management/latest/userguide/ad-SNS.html
-    opsTopic.addToResourcePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      principals: [new ServicePrincipal('budgets.amazonaws.com')],
-      actions: ['SNS:Publish'],
-      resources: [opsTopic.topicArn],
-      conditions: {
-        StringEquals: { 'aws:SourceAccount': opsAccount },
-        ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${opsAccount}:budget/*` },
-      },
-    }));
-    opsTopic.addToResourcePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      principals: [new ServicePrincipal('costalerts.amazonaws.com')],
-      actions: ['SNS:Publish'],
-      resources: [opsTopic.topicArn],
-      conditions: { StringEquals: { 'aws:SourceAccount': opsAccount } },
-    }));
 
     // Cost Anomaly Detection. "Cost monitors for ... cost allocation tags ... can only be created in
     // the management account" (AWS), so a member account watches AWS services. An account holds at

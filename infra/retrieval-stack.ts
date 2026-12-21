@@ -74,7 +74,7 @@ export class RetrievalStack extends Stack {
       billingMode: BillingMode.PAY_PER_REQUEST,
       timeToLiveAttribute: 'ttl', // raw feedback is eligible for deletion after 30 days (implementation writes it)
       // The stream feeds the feedback email Pipe. Do not disable it: that breaks the Pipe for good.
-      stream: StreamViewType.NEW_AND_OLD_IMAGES,
+      stream: StreamViewType.NEW_IMAGE,
       // Point-in-time recovery in production only; verdicts cannot be rebuilt.
       pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: removalPolicy === RemovalPolicy.RETAIN },
       removalPolicy,

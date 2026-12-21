@@ -51,11 +51,40 @@ describe('Budget watcher: only a Budgets notification for this account engages t
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const outcome = await handleBudgetEvent(doc, { spendStop, expected }, snsEvent());
     expect(outcome.engaged).toBe(true);
+    expect(outcome).toEqual({ engaged: true, budgetName: 'RagDailyBudget' });
     expect(doc.puts).toHaveLength(1);
     // The item DynamoCostGuard reads: a call is allowed only when `engaged` is absent or exactly false.
     const put = (doc.puts[0] as { input: { TableName: string; Item: Record<string, unknown> } }).input;
     expect(put.TableName).toBe(spendStop.tableName);
     expect(put.Item).toMatchObject({ pk: 'spend-stop', engaged: true, engagedBy: 'budget-watcher', engagedAt: spendStop.nowIso });
+  });
+
+  it('identifies the budget name after the colon rather than the notification heading', () => {
+    expect(identifyBudgetNotification(snsEvent({ message: budgetMessage(ACCOUNT, 'RagMonthlyBudget') }), expected)).toEqual({
+      ok: true, budgetName: 'RagMonthlyBudget',
+    });
+  });
+
+  // The wording of a published Budgets SNS delivery: https://dev.classmethod.jp/articles/aws-budgets-line
+  it('engages on the "Budget Name:" wording that AWS Budgets delivers', async () => {
+    const doc = fakeDoc();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const message = [
+      'AWS Budget Notification May 12, 2021', `AWS Account ${ACCOUNT}`, '', 'Dear AWS Customer,', '',
+      'You requested that we alert you when the ACTUAL Cost associated with your rag.monthly budget is greater than $0.24 for the current month. The ACTUAL Cost associated with this budget is $1.65. You can find additional details below and by accessing the AWS Budgets dashboard [1].',
+      '', 'Budget Name: rag.monthly', 'Budget Type: Cost', 'Budgeted Amount: $0.30', 'Alert Type: ACTUAL', 'Alert Threshold: > $0.24', 'ACTUAL Amount: $1.65',
+      '', '[1] https://console.aws.amazon.com/billing/home#/budgets', '',
+    ].join('\n');
+    expect(await handleBudgetEvent(doc, { spendStop, expected }, snsEvent({ message }))).toEqual({ engaged: true, budgetName: 'rag.monthly' });
+    expect(doc.puts).toHaveLength(1);
+  });
+
+  it.each(['', 'You have exceeded the budgeted amount for budget:   .', 'Budget Name: \nBudget Type: Cost'])('declines a notification without a budget name (%j)', async (line) => {
+    const doc = fakeDoc();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const message = `AWS Budget Notification September 23, 2026\nAWS Account ${ACCOUNT}\n${line}`;
+    expect((await handleBudgetEvent(doc, { spendStop, expected }, snsEvent({ message }))).engaged).toBe(false);
+    expect(doc.puts).toHaveLength(0);
   });
 
   // Receiving a message is not proof of an overspend: only a Budgets notification engages.

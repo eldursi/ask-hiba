@@ -6,7 +6,7 @@
 //   1 API Gateway -> query Lambda (QueryApifeedbackPOST integrates QueryApiQueryFn; query-api-construct.ts:284-289)
 //   2 query Lambda -> FeedbackTable PutItem, pk = traceId, 30-day TTL, up-votes stored too
 //     (feedback-handler.ts, dynamo-feedback.ts, retrieval-stack.ts:74-82)
-//   3 FeedbackTable -> its stream, NEW_AND_OLD_IMAGES (retrieval-stack.ts:79)
+//   3 FeedbackTable -> its stream, NEW_IMAGE (retrieval-stack.ts:77)
 //   4 stream -> the feedback Pipe (EventBridge Pipes): 1 filter, NewImage.verdict = down, batch size 1
 //     (feedback-notify-construct.ts:50-63)
 //   5 the Pipe -> SNS OpsAlerts, 1 message per report, no daily cap (input template FEEDBACK_EMAIL_TEMPLATE)

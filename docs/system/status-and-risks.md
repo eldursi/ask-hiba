@@ -360,12 +360,14 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Personal data and retention
 
+- Continued invocation-log delivery after removing a stack with `RETAIN` is unverified ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)). The configuration has no delete call, and the log group and key are retained, but the delivery role and its grants follow normal stack deletion. A dev lifecycle test that removes a retained stack, reads the account logging configuration and checks delivery of a subsequent model call settles it.
 - Bedrock model invocation logging has no account-level configuration in the production account ([EU residency](data-flow-inventory.md#eu-residency)). A read of `GetModelInvocationLoggingConfiguration` in the production account settles it.
 - How long AWS keeps the input of an on-demand AgentCore `Evaluate` call ([Inventory](data-flow-inventory.md#inventory) and [Eval judge data](data-flow-inventory.md#11-eval-judge-data)). The AWS docs do not say, so an answer from AWS settles it.
 - The message in the feedback dead-letter queue holds only the stream position of a failed record, not the record, and the queue keeps it for 14 days ([Feedback notification](data-flow-inventory.md#3-feedback-notification) and [Dead-letter queues](data-flow-inventory.md#20-dead-letter-queues)). One forced pipe failure in dev and a read of the queue message settle it.
 
 ### Failure modes
 
+- Feedback delivery during the change to a `NEW_IMAGE` stream is unverified ([AWS resources](aws-resources.md#amazon-dynamodb)). AWS documents that changing the [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream and that a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). A dev update with thumbs-down reports before, during and after the change, followed by checks of the Pipe source and dead-letter queue, settles delivery during that handover.
 - The S3 Vectors `UpdateIndexMode` API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect ([O6](failure-modes.md#o6-a-vector-index-in-classic-mode-breaks-hybrid-search)). A read of the `UpdateIndexMode` API reference settles it.
 - The thresholds of the alarms that the code marks as not verified ([O3](failure-modes.md#o3-alarm-thresholds-do-not-fit-the-traffic)). Traffic from real use settles them.
 - The stage rate assumes about 6 s per answer ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)). The p95 of the query Lambda `Duration` after real use in production settles it.

@@ -12,7 +12,7 @@
 //
 // CloudFormation has no resource type for this setting (the regional availability API rejects
 // AWS::Bedrock::ModelInvocationLoggingConfiguration), so 1 AwsCustomResource calls the
-// Bedrock API. It is the only custom resource for Bedrock in our stacks; the KB stays native (rule 12).
+// Bedrock API. The KB stays a native CloudFormation resource (rule 12).
 import { Arn, ArnFormat, Duration, RemovalPolicy, Stack } from 'aws-cdk-lib';
 import { Key } from 'aws-cdk-lib/aws-kms';
 import { DataIdentifier, DataProtectionPolicy, LogGroup, RetentionDays } from 'aws-cdk-lib/aws-logs';
@@ -101,7 +101,9 @@ export class InvocationLoggingConstruct extends Construct {
     const config = new AwsCustomResource(this, 'Config', {
       onCreate: configure,
       onUpdate: configure,
-      onDelete: { service: 'Bedrock', action: 'DeleteModelInvocationLoggingConfiguration' },
+      ...(props.removalPolicy !== RemovalPolicy.RETAIN
+        ? { onDelete: { service: 'Bedrock', action: 'DeleteModelInvocationLoggingConfiguration' } }
+        : {}),
       policy: AwsCustomResourcePolicy.fromStatements([
         new PolicyStatement({
           actions: ['bedrock:PutModelInvocationLoggingConfiguration', 'bedrock:DeleteModelInvocationLoggingConfiguration'],

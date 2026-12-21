@@ -85,7 +85,7 @@ In order to tell the team about a negative rating, a Pipe (the AWS service that 
     %%{init: {"flowchart": {"wrappingWidth": 160, "nodeSpacing": 25, "rankSpacing": 35, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     graph TD
         subgraph ret["RagRetrievalStack - answers"]
-            FB["DynamoDB FeedbackTable - NEW_AND_OLD_IMAGES stream"]
+            FB["DynamoDB FeedbackTable - NEW_IMAGE stream"]
             PIPE["EventBridge Pipe FeedbackNotify - filter verdict = down, batch 1, 2 retries, max age 1 h"]
             FQ["SQS FeedbackNotifyDlq - failed records"]
             ALM["CloudWatch FeedbackNotifyDlqAlarm - 1 message in 5 min"]

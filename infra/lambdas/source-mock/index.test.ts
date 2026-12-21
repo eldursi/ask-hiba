@@ -18,6 +18,10 @@ afterEach(() => {
 });
 
 describe('SourceMock GitLab', () => {
+  it.each(['%', '%ZZ', '%E0%A4%A'])('returns 400 for malformed URL encoding (%s)', async (encoded) => {
+    expect(await call(`/gitlab/${encoded}`)).toEqual({ status: 400, body: { message: '400 Bad Request' } });
+  });
+
   it('delays GitLab only when the dev mock delay is enabled', async () => {
     vi.useFakeTimers();
     vi.stubEnv('MOCK_SLOW_GITLAB', 'true');

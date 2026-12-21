@@ -130,6 +130,8 @@ Each question makes one call that embeds the question. An optional rerank call f
 
 The log is off in dev because it cannot be limited to this app. The setting is one per account and Region, so it also logs the Bedrock calls of other workloads in that account. Each record holds the full prompt (question and retrieved passages) and the answer before the guardrail masks them, plus token counts.
 
+With `RETAIN`, the custom resource omits `DeleteModelInvocationLoggingConfiguration` on removal. With `DESTROY`, it calls that API. Continued log delivery after a retained stack is removed is unverified, as [Status and risks](status-and-risks.md#personal-data-and-retention) records.
+
 ### 10. Invocation log masking
 
 The data protection policy masks personal data on read for readers without `logs:Unmask`. Masking starts at ingestion and is not retroactive.

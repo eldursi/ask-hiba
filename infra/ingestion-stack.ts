@@ -56,7 +56,7 @@ export class IngestionStack extends Stack {
     // dependency) and shared to RetrievalStack. A deployment-configured Owner email becomes
     // an SNS subscription; delivery still requires AWS's email confirmation.
     const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });
-    // The topic has its own policy (the cost controls add the budgets and costalerts statements), which replaces
+    // The topic has its own policy for CloudWatch, Budgets and Cost Anomaly Detection, which replaces
     // the SNS default policy. CloudWatch alarms then publish only when this statement names them. On dev every alarm action failed with "CloudWatch Alarms is not authorized to perform: SNS:Publish".
     opsTopic.addToResourcePolicy(new PolicyStatement({
       effect: Effect.ALLOW,
@@ -68,6 +68,29 @@ export class IngestionStack extends Stack {
         ArnLike: { 'aws:SourceArn': this.formatArn({ service: 'cloudwatch', resource: 'alarm', resourceName: '*', arnFormat: ArnFormat.COLON_RESOURCE_NAME }) },
       },
     }));
+    const opsAccount = Stack.of(opsTopic).account;
+
+    // This stack owns the policy that lets Budgets and Cost Anomaly Detection publish for this
+    // account only (confused-deputy prevention). The ops topic stays unencrypted for these services.
+    // https://docs.aws.amazon.com/cost-management/latest/userguide/ad-SNS.html
+    opsTopic.addToResourcePolicy(new PolicyStatement({
+      effect: Effect.ALLOW,
+      principals: [new ServicePrincipal('budgets.amazonaws.com')],
+      actions: ['SNS:Publish'],
+      resources: [opsTopic.topicArn],
+      conditions: {
+        StringEquals: { 'aws:SourceAccount': opsAccount },
+        ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${opsAccount}:budget/*` },
+      },
+    }));
+    opsTopic.addToResourcePolicy(new PolicyStatement({
+      effect: Effect.ALLOW,
+      principals: [new ServicePrincipal('costalerts.amazonaws.com')],
+      actions: ['SNS:Publish'],
+      resources: [opsTopic.topicArn],
+      conditions: { StringEquals: { 'aws:SourceAccount': opsAccount } },
+    }));
+
     this.opsTopic = opsTopic;
     const opsAlertEmail = this.node.tryGetContext('opsAlertEmail');
     if (opsAlertEmail !== undefined) {

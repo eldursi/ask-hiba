@@ -32,9 +32,9 @@ const feedbackTableId = (): string => {
 const actionsOf = (s: any): string[] => [s.Action].flat();
 
 describe('feedback email Pipe', () => {
-  it('the one table with a stream has a NEW_AND_OLD_IMAGES stream', () => {
+  it('the one table with a stream has a NEW_IMAGE stream', () => {
     expect(feedbackTableId()).toBeDefined();
-    expect(resources('AWS::DynamoDB::Table')[feedbackTableId()]!.Properties.StreamSpecification).toEqual({ StreamViewType: 'NEW_AND_OLD_IMAGES' });
+    expect(resources('AWS::DynamoDB::Table')[feedbackTableId()]!.Properties.StreamSpecification).toEqual({ StreamViewType: 'NEW_IMAGE' });
   });
 
   it('exactly 1 Pipe reads the table stream and publishes to the ops topic', () => {

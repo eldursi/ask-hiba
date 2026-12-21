@@ -19,6 +19,10 @@ function build(context: Record<string, unknown>) {
 const PRICE = unitPrices().models['eu.anthropic.claude-haiku-4-5-20251001-v1:0']!;
 
 describe('cost widget', () => {
+  it('labels audit delivery failures for both rejected requests and withheld answers', () => {
+    expect(build({}).body).toContain('Audit delivery failures (rejected requests and withheld answers)');
+  });
+
   it('shows model cost per day and per answered question for a priced model', () => {
     const { body } = build({ modelArn: PRICED });
     expect(body).toContain('Model cost per day (USD)');

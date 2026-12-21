@@ -173,7 +173,12 @@ export async function handler(event: HttpEvent): Promise<HttpResult> {
   const limited = rateLimited(Date.now(), Number(process.env.MOCK_RETRY_AFTER_SECONDS ?? 0));
   if (limited) return limited;
   // GitLab sends the project and file path URL-encoded (`meridian%2Fhandbook`), so match on the decoded path.
-  const path = decodeURIComponent(event.rawPath);
+  let path: string;
+  try {
+    path = decodeURIComponent(event.rawPath);
+  } catch {
+    return json({ message: '400 Bad Request' }, 400);
+  }
   const q = event.queryStringParameters ?? {};
   const origin = `https://${event.requestContext.domainName}`;
   const sc = scenario();

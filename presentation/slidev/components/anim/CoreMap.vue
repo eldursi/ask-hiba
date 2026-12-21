@@ -246,7 +246,7 @@ const zLabelsQ = [
 ]
 // Zoomed feedback view: the same hops as FeedbackWalk.vue, plus the separate alarm path.
 // Sources: query-api-construct.ts (POST /feedback -> QueryFn), retrieval-stack.ts (FeedbackTable, stream
-// NEW_AND_OLD_IMAGES), feedback-notify-construct.ts (the Pipe: filter NewImage.verdict = down, 1 message per
+// NEW_IMAGE), feedback-notify-construct.ts (the Pipe: filter NewImage.verdict = down, 1 message per
 // report, no daily cap), ingestion-stack.ts (OpsAlerts email), ops-alarm.ts (SnsAction).
 const RA = 140, RB = 300
 const zNodesO: ZN[] = [

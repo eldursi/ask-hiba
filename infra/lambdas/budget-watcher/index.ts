@@ -72,7 +72,8 @@ function asString(value: unknown): string | undefined {
 // AWS Budgets delivers text over SNS:
 //         AWS Budget Notification <date>
 //         AWS Account 123456789012
-//         You have exceeded the budgeted amount for budget: <name>.
+//         Budget Name: <name>
+// The sentence `You have exceeded the budgeted amount for budget: <name>.` is accepted too.
 //
 // The text form is NOT a documented, versioned contract, which is exactly why the account id is
 // matched as a substring rather than by pinning the surrounding wording. If AWS ever changes the
@@ -82,7 +83,8 @@ function asString(value: unknown): string | undefined {
 function identifyBudgetMessage(message: string, accountId: string): string | undefined {
   if (!/AWS\s+Budget\s+Notification/i.test(message)) return undefined;
   if (!message.includes(accountId)) return undefined;
-  return /budget:?\s+([^\n.]+)/i.exec(message)![1]!.trim();
+  const name = /\b(?:Budget Name|for budget):[ \t]*([^\n]*)/i.exec(message)?.[1];
+  return name?.trim().replace(/\.$/, '').trim() || undefined;
 }
 
 // Returns ok:true ONLY when every record in the event is an SNS delivery from the expected topic

@@ -169,7 +169,7 @@ export class ObservabilityConstruct extends Construct {
             props.api.metricClientError({ period, statistic: 'Sum' }),
             props.api.metricServerError({ period, statistic: 'Sum' }),
           ]),
-          graph('Audit delivery failures (rejected requests)', [auditDeliveryFailed]),
+          graph('Audit delivery failures (rejected requests and withheld answers)', [auditDeliveryFailed]),
         ],
         costWidgets(answered, props.modelCosts, props.guardrails),
       ],

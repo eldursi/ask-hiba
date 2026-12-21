@@ -10,6 +10,16 @@ const LOG_GROUP = '/rag/bedrock-invocations';
 const retrieval = (context: Record<string, unknown> = {}): Template => synthRetrieval(context);
 
 describe('Bedrock model invocation logging', () => {
+  it('keeps the account logging configuration when its log group and key are retained', () => {
+    const t = synthRetrieval({ invocationLogging: 'on' }, true);
+    const configs = Object.values(t.findResources('Custom::AWS')).filter((r) => JSON.stringify(r.Properties.Create).includes('PutModelInvocationLoggingConfiguration'));
+    expect(configs).toHaveLength(1);
+    expect(configs[0]!.Properties).not.toHaveProperty('Delete');
+    expect(configs[0]!.Properties.Update).toEqual(configs[0]!.Properties.Create);
+    t.hasResource('AWS::Logs::LogGroup', { Properties: { LogGroupName: LOG_GROUP }, DeletionPolicy: 'Retain' });
+    t.hasResource('AWS::KMS::Key', { DeletionPolicy: 'Retain' });
+  });
+
   it('is off unless the context turns it on', () => {
     const t = retrieval({});
     t.resourcePropertiesCountIs('AWS::Logs::LogGroup', { LogGroupName: LOG_GROUP }, 0);
