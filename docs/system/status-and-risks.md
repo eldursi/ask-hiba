@@ -3,14 +3,14 @@
 In order to show where HIBA stands, we record what runs where, open Owner decisions, dev test results, outstanding live tests and requirements, accepted risks, and unverified claims.
 
 - Production is not deployed yet (`deployment/production.json` holds placeholders and the GitLab CI pipeline has not run).
-- Dev stacks were torn down after testing, leaving only `CDKToolkit` and 3 leftover custom-resource log groups (tracked in row 4.4).
+- Both stacks run in the dev account on the source mock. 3 log groups of earlier, deleted dev stacks also remain there (tracked in row 4.4).
 - Go-live requires completing [Release checks](../release-checks.md#before-access-opens) and closing the open Owner decisions below, except row 5.5, which closes 1 month after go-live.
 
 ## What runs where
 
 Production is not deployed, and the GitLab CI pipeline has not run. `deployment/production.json` holds placeholder values and configures no GitLab project or Confluence space.
 
-The dev account holds no HIBA stack: only `CDKToolkit` and 3 leftover custom-resource log groups remain in `eu-west-1` (row 4.4 tracks their removal). The results in [Results of the dev tests](#results-of-the-dev-tests) come from earlier dev tests of both stacks.
+The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as the source, both sync schedules disabled and the API in mode `none`. 3 log groups of earlier, deleted dev stacks also remain (row 4.4 tracks their removal). The results in [Results of the dev tests](#results-of-the-dev-tests) come from the current stacks and from earlier dev deploys.
 
 Some account facts were read live in dev and are unknown for the company account:
 
@@ -74,7 +74,7 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 | 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes | | |
 | 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) | | |
 | 4.3 | Does the dev account stay deployed after production goes live? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
-| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 10 KB in total, a figure we have not read in the dev account. The Owner runs the delete commands | | |
+| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 13 KB in total. The Owner runs the delete commands, and first leaves out the log group of the current dev stack, because its name starts with the same prefix | | |
 
 | What | Exact name |
 |---|---|
@@ -169,7 +169,9 @@ In the dev mock test, the GitLab sync failed while the Confluence sync succeeded
 
 The metadata file worked live in dev. The S3 connector of the Bedrock Knowledge Base read the typed metadata file form for the seed corpus. A change to the connector configuration needs a new check of that form.
 
-We also tested withdrawn content live in dev. Withdrawn content is a document removed from its source.
+We also tested withdrawn content live in dev. Withdrawn content is a document removed from its source. We removed 1 page from each source on the mock, and the next sync removed it from the Corpus bucket and the index, so answers no longer used it. The sync did not rewrite the unchanged pages. When the pages came back on the mock, the following sync imported and indexed them again.
+
+Both sync machines ran in dev under their fixed names, with trust policies that accept Step Functions for one named machine only. All 6 import runs and all 6 index runs on the current stacks succeeded, including the Map Run in each import run.
 
 The Knowledge Base also behaved as the design expects. A busy Knowledge Base returned HTTP 409 to a second ingestion job, the Bedrock job that indexes the documents of a source. The job list showed 1 job per IndexSource run, where IndexSource is the step function that starts the Bedrock ingestion job for a source, and in one run the first call got 409 and the retry with the same client token started the job.
 
@@ -237,7 +239,6 @@ In order to know what remains before production, we list the tests that have not
 - No budget value has been checked against a real bill, and a real budget notification has not reached the Budget watcher, the Lambda that sets the Spend stop. Tagged spend has not reached the budgets yet. No Spend stop drill has run in production. Rows 4.1 and 4.2 hold the Owner's budget and tag actions.
 - In the Bruno collection, the wrong-shared-secret request (mode `secret-header`) and the thumbs-down request have not run live.
 - No failed Map run and no timed-out task of the sync has been observed live. The importer duration alarm is read from the code and not yet seen live. The probe for an expired source lock (R6) has not run on the current sync design.
-- The fixed sync machine names and the trust policies that accept Step Functions for one named machine only are not deployed to dev yet. A dev deploy must show that both machines start and that the Map Run executions that ImportSource, the step function that imports each project or space, starts for each project run under that trust policy.
 - The urgent removal procedure needs a live drill in the destination account for each source.
 - The metadata limit is not measured against a real corpus, and throughput is not measured. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second.
 - For answer quality on the real corpus, the Evaluation set has only starter cases over the sample corpus, and no company-corpus evaluation run is recorded. The Owner builds the real-corpus Evaluation set after the first sync and sets the pass marks.
@@ -396,7 +397,6 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Status and risks
 
-- The 3 log groups left by deleted dev stacks hold about 10 KB in total ([Cost decisions](#cost-decisions), row 4.4). A read in the dev account settles it.
 - The Lambda concurrency limit of the company account ([What runs where](#what-runs-where)). The Service Quotas page of that account settles it.
 - The runs behind the Non-answer check refusing 3 of 3 times and the refusal category passing 2 of 2 ([Answering](#answering)). A new `eval:live` run records them.
 - The time window and the latency figures of the 81 query Lambda invocations ([Answering](#answering)). The query Lambda metrics of a new dev deploy settle them.
