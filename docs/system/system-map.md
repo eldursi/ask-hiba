@@ -90,7 +90,7 @@ If you write pages and want to know when your change shows in answers, read [Pub
 
 ## Alarms and the Spend stop
 
-In order to notify the team when something breaks, CloudWatch alarms publish to the shared alert topic, and a failed sync run sends an email. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first, and [Failure modes](failure-modes.md) lists how each part fails.
+In order to notify the team when something breaks, CloudWatch alarms publish to the shared alert topic, and a failed Run sends an email. For each alarm, the [runbook](../RUNBOOK.md) explains what it means and what to check or do first, and [Failure modes](failure-modes.md) lists how each part fails.
 
 In order to stop spending when the monthly budget is used up, the Budget watcher Lambda sets the Spend stop at 100 % of actual monthly spend, blocking every question with HTTP 429 until a person with DynamoDB write rights clears it. To see how the Daily question cap, Spend stop and monthly budget work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 

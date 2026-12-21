@@ -222,7 +222,7 @@ In order to check that the account allows the reserved concurrency, read its Lam
 aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
 ```
 
-Expect `ConcurrentExecutions`, the account limit, to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved; [AWS docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)). An account below that fails stack creation. We have not yet run this probe in the production account.
+Expect `ConcurrentExecutions`, the account limit, to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation. We have not yet run this probe in the production account.
 
 ## Deploy and cost checks
 

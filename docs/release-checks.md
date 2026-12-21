@@ -301,7 +301,7 @@ The Deployer checks these points after the checks above, with the names from [Se
 | 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
 | 10 | Cost tag attribution works: the `user:project$rag-system` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. | Point 10 below |
 | 11 | A manual restore and re-index drill has run. | Point 11 below |
-| 12 | The Spend stop, the DynamoDB item that refuses every question with HTTP 429, works, and so does the Budget watcher Lambda that sets it when the monthly budget reaches 100 %. | Point 12 below |
+| 12 | The Spend stop, the DynamoDB item that blocks every question with HTTP 429, works, and so does the Budget watcher Lambda that sets it when the monthly budget reaches 100 %. | Point 12 below |
 
 ### Point 1: an untrusted browser origin
 
