@@ -103,6 +103,16 @@ describe('keys and metadata', () => {
 
 // The title and the files the importer reads.
 describe('title and scope', () => {
+  it.each(['```', '~~~'])('keeps a %s fence with trailing text inside the code block', (fence) => {
+    const body = [fence, '# hidden', `${fence}md`, '# still code', fence, '# Actual'].join('\n');
+    expect(titleFor(new Map(), body, 'README.md')).toBe('Actual');
+  });
+
+  it.each(['```', '~~~'])('accepts a longer %s closing fence with trailing spaces and tabs', (fence) => {
+    const body = [`${fence}md`, '# hidden', `  ${fence}${fence[0]} \t`, '# Actual'].join('\n');
+    expect(titleFor(new Map(), body, 'README.md')).toBe('Actual');
+  });
+
   it('the title is the front matter title then the first heading then the file name', () => {
     expect(titleFor(new Map([['title', 'Front']]), '# Heading', 'docs/a.md')).toBe('Front');
     expect(titleFor(new Map(), 'intro\r\n# Heading  \nmore', 'docs/a.md')).toBe('Heading');

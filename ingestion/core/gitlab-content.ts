@@ -98,10 +98,11 @@ export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: 
   if (title) return title;
   let fence: string | null = null; // the opening marker of a fenced code block we are inside, else null
   for (const line of splitTextLines(body)) {
-    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    const marker = match?.[1];
     if (marker !== undefined) {
       if (fence === null) fence = marker;
-      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      else if (marker[0] === fence[0] && marker.length >= fence.length && /^[ \t]*$/.test(match![2]!)) fence = null;
       continue;
     }
     if (fence === null && line.startsWith('# ')) return trimText(line.slice(2));
