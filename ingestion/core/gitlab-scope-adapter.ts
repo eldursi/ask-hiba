@@ -34,7 +34,7 @@ const treeStage = (target: GitlabCursor, found: readonly FoundFile[], next: stri
   ({ stage: 'listing', kind: 'inventory', target, phase: 'tree', next, found });
 
 export class GitLabScopeAdapter implements ScopeAdapter {
-  private head: ProjectHead | null = null;
+  private webUrl: string | null = null;
   private readonly commitEpochs = new Map<string, number>();
 
   constructor(private readonly source: GitLabSource, private readonly project: string) {}
@@ -46,7 +46,8 @@ export class GitLabScopeAdapter implements ScopeAdapter {
         const saved = resume as GitlabTreeListing; // the state parser accepts only a tree listing for GitLab
         return await this.walk(state, saved.target, saved.next ?? '1', saved.found, shouldStop);
       }
-      const head = (this.head = await this.source.head(this.project));
+      const head = await this.source.head(this.project);
+      this.webUrl = head.webUrl;
       const target: GitlabCursor = { branch: head.branch, sha: head.sha };
       const cursor = state.cursor as GitlabCursor | null;
       // A refetch or failure record needs an inventory: only a tree can show the file at its stored version.
@@ -119,15 +120,15 @@ export class GitLabScopeAdapter implements ScopeAdapter {
     const { branch, sha } = target as GitlabCursor;
     const tried = ref.v ?? `commit:${sha}`; // the blob id when the tree gave it, else the head that named the path
     const unread = (reason: string): ReadResult => ({ kind: 'unread', v: tried, reason });
-    let head: ProjectHead;
+    let webUrl: string;
     try {
-      head = (this.head ??= await this.source.head(this.project)); // only for the citation address
+      webUrl = this.webUrl ??= await this.source.projectWebUrl(this.project); // only for the citation address: 1 call, no branch
     } catch (error) {
       if (error instanceof ListingUnavailable) return unread(`project not readable: ${error.reason}`);
       throw error;
     }
     const { path } = ref as GitlabRef;
-    const file: GitLabFile = { repo: this.project, path, blobId: ref.v ?? '', ref: branch, webUrl: head.webUrl, commit: sha };
+    const file: GitLabFile = { repo: this.project, path, blobId: ref.v ?? '', ref: branch, webUrl, commit: sha };
     let doc: SourceDoc | null;
     try {
       doc = await this.source.readFile(file);

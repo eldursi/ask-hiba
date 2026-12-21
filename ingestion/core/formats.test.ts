@@ -37,6 +37,9 @@ describe('metadata bytes', () => {
 
   it('parse epoch reads offsets and fractions and refuses impossible dates', () => {
     expect(parseEpoch('2024-06-01T02:00:00+02:00')).toBe(1717200000);
+    expect(parseEpoch('2024-06-01t00:00:00z')).toBe(1717200000); // the case of T and Z does not matter
+    expect(parseEpoch('2024-06-01T00:00:00+99:99')).toBeNull(); // an offset beyond 23:59 is not a time zone
+    expect(parseEpoch('2024-06-01T00:00:00+0560')).toBeNull();
     expect(parseEpoch('2024-06-01T00:00:00')).toBe(1717200000); // no offset is UTC
     expect(parseEpoch(' 2024-06-01T00:00:00.999Z ')).toBe(1717200000);
     expect(parseEpoch('2024-02-30')).toBeNull();

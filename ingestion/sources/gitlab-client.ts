@@ -69,6 +69,19 @@ export class GitLabHttpSource implements GitLabSource {
     }
   }
 
+  /** The project's web address from 1 project call, with no branch call. */
+  async projectWebUrl(project: string): Promise<string> {
+    try {
+      const info = asObject((await this.getJson(`/projects/${quote(project)}`)).body, 'project');
+      if (typeof info.web_url !== 'string' || !info.web_url) throw new MalformedResponse('web_url is not text');
+      return info.web_url;
+    } catch (e) {
+      if (!isReadError(e)) throw e;
+      console.error(`cannot read the project ${project} after retries: ${errorMessage(e)}`);
+      throw new ListingUnavailable(errorMessage(e));
+    }
+  }
+
   /**
    * The paths changed between the two commits, or `null` when the tree must be walked: compare failed (a 404
    * when `from` is gone, any other error after retries) or reported `compare_timeout` (its size or time limit

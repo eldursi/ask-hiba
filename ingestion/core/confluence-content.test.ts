@@ -2,6 +2,7 @@
 // rendered body, and the page metadata file.
 import { describe, expect, it } from 'vitest';
 import { buildPageMetadata, pageText } from './confluence-content.js';
+import { checkBudget } from './metadata.js';
 import { confluencePage } from '../tests/support/docs.js';
 
 describe('page text', () => {
@@ -43,5 +44,41 @@ describe('page freshness metadata', () => {
       .toContain('"modified_at":{"value":{"numberValue":1717200000,"type":"NUMBER"}}');
     // A time that is not ISO leaves `modified_at` out.
     expect(buildPageMetadata(confluencePage(1, { updatedAt: '20260601' }))).not.toContain('modified_at');
+  });
+});
+
+// A page whose title and address are long and not ASCII must not be held back for its metadata size (921 bytes).
+describe('page metadata budget', () => {
+  const longTitle = '手順書'.repeat(30); // 90 characters, 270 bytes
+  const longUrl = `https://x.atlassian.net/wiki/spaces/ENG/pages/7/${encodeURIComponent(longTitle)}`; // about 1900 bytes
+  const attributes = (text: string) => JSON.parse(text).metadataAttributes;
+
+  it('a long address falls back to the short address of the page and the page fits', () => {
+    const page = { ...confluencePage(7, { title: longTitle }), url: longUrl, shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7' };
+    const text = buildPageMetadata(page);
+    expect(checkBudget(text)).toBeNull();
+    expect(attributes(text).url.value.stringValue).toBe(page.shortUrl);
+    expect(attributes(text).title.value.stringValue).toBe(longTitle); // the title is kept whole while it fits
+  });
+
+  it('a page that fits keeps its own address', () => {
+    const page = { ...confluencePage(7, { title: 'Short' }), shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7' };
+    expect(attributes(buildPageMetadata(page)).url.value.stringValue).toBe(page.url);
+  });
+
+  it('a title that is still too long is cut at a character boundary', () => {
+    const title = '手'.repeat(400); // 1200 bytes
+    const page = { ...confluencePage(7, { title }), shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7' };
+    const text = buildPageMetadata(page);
+    expect(checkBudget(text)).toBeNull();
+    const stored = attributes(text).title.value.stringValue as string;
+    expect(stored.endsWith('…')).toBe(true);
+    expect(title.startsWith(stored.slice(0, -1))).toBe(true);
+    expect(stored).not.toContain('\uFFFD');
+  });
+
+  it('the same page always gives the same text', () => {
+    const page = { ...confluencePage(7, { title: longTitle }), url: longUrl, shortUrl: 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7' };
+    expect(buildPageMetadata(page)).toBe(buildPageMetadata(page));
   });
 });

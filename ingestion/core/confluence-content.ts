@@ -3,7 +3,7 @@
 // stored as is and parsed by the Bedrock default parser; nothing is converted (D-126). Identical input
 // gives identical text, because the content SHA gates rewrites.
 import { trimTextStart } from './formats.js';
-import { parseEpoch, serializeMetadata } from './metadata.js';
+import { checkBudget, parseEpoch, serializeMetadata, type Attributes } from './metadata.js';
 
 /** 1 page as the client reads it: the rendered body plus what the metadata file needs. */
 export interface ConfluencePage {
@@ -12,6 +12,7 @@ export interface ConfluencePage {
   readonly title: string;
   readonly version: number;
   readonly url: string; // absolute web UI URL: the citation target
+  readonly shortUrl?: string; // the page id address, used when `url` makes the metadata file too big
   readonly bodyHtml: string; // `export_view` format: HTML rendered on the server
   readonly updatedAt?: string; // the version's ISO time (the last edit)
   readonly deprecated?: boolean;
@@ -35,16 +36,32 @@ export function pageText(page: ConfluencePage): string {
  * The typed metadata file, the same form as GitLab's. Keys shared with GitLab (source, url, title,
  * deprecated, modified_at) mean the same, so retrieval filters work across sources. `deprecated` is
  * always present (the retrieval filter key); `modified_at` (from the version time) is dropped when absent.
+ *
+ * The file must fit the budget, so a page is not held back for a long title or address (the address holds the
+ * title again, percent-encoded). In this order: the page's own address; its short id address (`shortUrl`); the title cut
+ * at a character boundary and ended with `…`. The result depends only on the page, so the metadata SHA is stable.
  */
 export function buildPageMetadata(page: ConfluencePage): string {
-  return serializeMetadata({
+  const attributes = (url: string, title: string): Attributes => ({
     source: 'confluence',
     space: page.space,
     page_id: page.pageId,
     version: String(page.version),
-    url: page.url,
-    title: page.title,
+    url,
+    title,
     deprecated: page.deprecated ?? false,
     modified_at: page.updatedAt ? parseEpoch(page.updatedAt) : null,
   });
+  const own = serializeMetadata(attributes(page.url, page.title));
+  if (checkBudget(own) !== 'metadata-over-budget' || page.shortUrl === undefined) return own;
+  const url = page.shortUrl;
+  const whole = serializeMetadata(attributes(url, page.title));
+  if (checkBudget(whole) !== 'metadata-over-budget') return whole;
+  const characters = [...page.title];
+  while (characters.length > 0) {
+    characters.pop();
+    const text = serializeMetadata(attributes(url, `${characters.join('')}…`));
+    if (checkBudget(text) !== 'metadata-over-budget') return text;
+  }
+  return whole; // still over without a title: checkBudget holds the page back
 }

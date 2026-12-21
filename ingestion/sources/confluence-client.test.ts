@@ -91,6 +91,7 @@ describe('Confluence client', () => {
     const { read } = await sync('https://api.atlassian.com/ex/confluence/c0ffee-1d');
     expect(read[0]).toEqual({
       space: 'ENG', pageId: '41', title: 'T', version: 3, url: 'https://acme.atlassian.net/wiki/spaces/ENG/pages/41/T',
+      shortUrl: 'https://acme.atlassian.net/wiki/pages/viewpage.action?pageId=41',
       bodyHtml: '<p>hi</p>', updatedAt: '2026-11-01T00:00:00.000Z', deprecated: true,
     });
   });
@@ -164,6 +165,17 @@ describe('Confluence client failures', () => {
       url.pathname.includes('/pages/') ? jsonResponse({ body: { export_view: { value: '<p>x</p>' } } }) : (undefined as unknown as Response));
     const page = await sourceFor('https://a.atlassian.net', api).readPage({ ...summary('9'), version: 4, title: 'Kept' });
     expect(page).toMatchObject({ title: 'Kept', version: 4, url: 'https://a.atlassian.net/wiki/pages/9', updatedAt: '', deprecated: false });
+  });
+
+  it('the address joins site and path with exactly 1 slash, and the version is a whole number', async () => {
+    const reply = (extra: Record<string, unknown>) => confluenceApi((url) =>
+      url.pathname.includes('/pages/') ? jsonResponse({ body: { export_view: { value: '<p>x</p>' } }, ...extra }) : (undefined as unknown as Response));
+    const page = await sourceFor('https://a.atlassian.net', reply({ _links: { base: 'https://a.atlassian.net/wiki/', webui: 'spaces/E/pages/9/T' }, version: { number: 'x7' } }))
+      .readPage({ ...summary('9'), version: 4 });
+    expect(page).toMatchObject({ url: 'https://a.atlassian.net/wiki/spaces/E/pages/9/T', version: 4, shortUrl: 'https://a.atlassian.net/wiki/pages/viewpage.action?pageId=9' });
+    const second = await sourceFor('https://a.atlassian.net', reply({ _links: { base: 'https://a.atlassian.net/wiki', webui: '/spaces/E/pages/9/T' }, version: { number: 5 } }))
+      .readPage({ ...summary('9'), version: 4 });
+    expect(second).toMatchObject({ url: 'https://a.atlassian.net/wiki/spaces/E/pages/9/T', version: 5 });
   });
 
   it('a transient failure is retried and a page that keeps failing is unread', async () => {

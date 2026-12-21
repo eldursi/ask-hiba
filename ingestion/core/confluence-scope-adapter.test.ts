@@ -346,6 +346,24 @@ describe('the real scope run with the Confluence adapter (fakes only)', () => {
     OPS: { id: '77', pages: { '201': page('Runbook') } },
   });
 
+  it('a changed address shape rewrites no stored page: an unchanged page is not read, and a page removed at the source is deleted', async () => {
+    const bucket = new Bucket('confluence');
+    const first = make({ ENG: { id: '99', pages: { '101': page('Alpha'), '102': page('Beta') } } });
+    expect(await bucket.run(first.adapter(), SPACE, 1)).toEqual({ status: 'complete', partial: false });
+    const stored = bucket.text('confluence/ENG/101.html.metadata.json');
+    // Run 2: 102 is gone, and every page read would now answer another address and a long title (the new shape).
+    const intercept: Intercept = (url) => (url.pathname.includes('/api/v2/pages/')
+      ? jsonResponse({ title: 'Alpha', version: { number: 1 }, body: { export_view: { value: '<p>x</p>' } }, _links: { base: `${BASE}/wiki/`, webui: 'other/shape' } })
+      : undefined);
+    const second = make({ ENG: { id: '99', pages: { '101': page('Alpha') } } }, { intercept });
+    const puts = bucket.s3.puts.length;
+    expect(await bucket.run(second.adapter(), SPACE, 2)).toEqual({ status: 'complete', partial: false });
+    expect(bucket.corpusPuts(puts)).toEqual([]); // no rewrite
+    expect(bucket.text('confluence/ENG/101.html.metadata.json')).toBe(stored);
+    expect(second.api.kinds()).not.toContain('page'); // 101 was not read again
+    expect(bucket.corpusKeys()).toEqual(['confluence/ENG/101.html', 'confluence/ENG/101.html.metadata.json']); // 102 deleted
+  });
+
   it('2 spaces, 2 runs: run 1 writes, run 2 writes 0 objects and makes only the listing calls', async () => {
     const bucket = new Bucket('confluence');
     const { api, adapter } = make(twoSpaces());

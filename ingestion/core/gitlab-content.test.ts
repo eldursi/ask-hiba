@@ -107,6 +107,10 @@ describe('title and scope', () => {
     expect(titleFor(new Map([['title', 'Front']]), '# Heading', 'docs/a.md')).toBe('Front');
     expect(titleFor(new Map(), 'intro\r\n# Heading  \nmore', 'docs/a.md')).toBe('Heading');
     expect(titleFor(new Map(), '## Not level 1', 'docs/a.md')).toBe('a.md');
+    // A `# ` line inside a fenced code block (a shell comment) is code, not the title.
+    expect(titleFor(new Map(), '```sh\n# restart the pod\nkubectl rollout\n```\n# Real title', 'docs/a.md')).toBe('Real title');
+    expect(titleFor(new Map(), '~~~\n# only code\n~~~\n', 'docs/a.md')).toBe('a.md');
+    expect(titleFor(new Map(), '```\n# never closed', 'docs/a.md')).toBe('a.md');
   });
 
   it('only markdown files are in scope', () => {

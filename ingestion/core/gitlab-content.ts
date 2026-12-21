@@ -92,12 +92,19 @@ export const cleanMarkdown = (markdown: string): string => normalize(parseFrontM
 /** A `.md` file: the only files the importer reads (D-11). */
 export const inScope = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
-/** The title: front matter `title`, else the first level-1 heading, else the file name. */
+/** The title: front matter `title`, else the first level-1 heading outside a fenced code block, else the file name. */
 export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: string): string {
   const title = meta.get('title');
   if (title) return title;
+  let fence: string | null = null; // the opening marker of a fenced code block we are inside, else null
   for (const line of splitTextLines(body)) {
-    if (line.startsWith('# ')) return trimText(line.slice(2));
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (marker !== undefined) {
+      if (fence === null) fence = marker;
+      else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
+      continue;
+    }
+    if (fence === null && line.startsWith('# ')) return trimText(line.slice(2));
   }
   return path.split('/').pop()!;
 }

@@ -142,14 +142,16 @@ export class ConfluenceHttpSource implements ConfluenceSource {
       // site") sits in the response's own extra object, so no field is promised: each falls back to the listed summary or the site URL.
       const version = (item.version ?? {}) as Record<string, unknown>;
       const links = (item._links ?? {}) as Record<string, unknown>;
-      const site = String(links.base || `${this.base}/wiki`);
-      const web = String(links.webui || `/pages/${page.pageId}`);
+      const site = String(links.base || `${this.base}/wiki`).replace(/\/+$/, '');
+      const web = String(links.webui || `/pages/${page.pageId}`).replace(/^\/*/, '/');
+      const number = Number(version.number);
       return {
         space: page.space,
         pageId: page.pageId,
         title: String(item.title ?? page.title),
-        version: Number(version.number || page.version),
+        version: Number.isInteger(number) && number > 0 ? number : page.version,
         url: `${site}${web}`,
+        shortUrl: `${site}/pages/viewpage.action?${urlencode({ pageId: page.pageId })}`,
         bodyHtml: html,
         updatedAt: String(version.createdAt || ''),
         deprecated: page.deprecated,

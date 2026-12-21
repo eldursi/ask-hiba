@@ -288,6 +288,14 @@ describe('read', () => {
     expect(listed.api.projectReads).toEqual([PROJECT]); // the listing's head call only
   });
 
+  it('a resumed read asks 1 project call for the web address and no branch call, so a renamed default branch cannot fail it', async () => {
+    const intercept: Intercept = (url) => (url.pathname.includes('/repository/branches/') ? new Response('gone', { status: 404 }) : undefined);
+    const { api, adapter } = make({ [PROJECT]: FILES }, {}, undefined, intercept);
+    const result = await adapter().read({ key: 'a.md', path: 'a.md', v: null }, target);
+    expect(result.kind).toBe('read');
+    expect(api.kinds()).toEqual(['project', 'files', 'commits']);
+  });
+
   it('a read that fails after retries is unread with the blob id of a tree entry', async () => {
     const { api, adapter } = make({ [PROJECT]: FILES });
     api.failures.set('a.md', null);
@@ -675,6 +683,6 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     expect(bucket.state(PROJECT).listing).toMatchObject({ stage: 'fetching', kind: 'delta', pending: [{ key: 'b.md', path: 'b.md', v: null }] });
     const urls = api.urls.length;
     expect(await bucket.run(adapter(), PROJECT, 2)).toEqual({ status: 'complete', partial: false });
-    expect(api.kinds().slice(urls)).toEqual(['project', 'branches', 'files', 'commits']); // the head (for the web address), then b.md
+    expect(api.kinds().slice(urls)).toEqual(['project', 'files', 'commits']); // 1 project read (for the web address), then b.md
   });
 });

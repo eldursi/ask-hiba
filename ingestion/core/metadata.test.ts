@@ -24,7 +24,7 @@ describe('Budget', () => {
   it('a file of the wrong shape is malformed', () => {
     for (const text of [
       '{"metadataAttributes": null}', '{"metadataAttributes": "x"}', '{"metadataAttributes": [1, 2]}',
-      '[]', '"x"', '{"metadataAttributes": {"title": "T"}}',
+      '[]', '"x"', '{}', '{"source": "x"}', '{"metadataAttributes": {"title": "T"}}',
       '{"metadataAttributes": {"title": {"type": "STRING"}}}',
     ]) {
       expect(checkBudget(text), text).toBe('metadata-malformed');

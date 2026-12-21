@@ -34,6 +34,9 @@ export interface GitLabSource {
   /** The default branch and its HEAD SHA. Throws `ListingUnavailable` after retries. */
   head(project: string): Promise<ProjectHead>;
 
+  /** The project's web address: 1 call, for a read that has no head yet. Throws `ListingUnavailable` after retries. */
+  projectWebUrl(project: string): Promise<string>;
+
   /**
    * Every path changed between the commits (`straight=true`), or null when the diff could not be had
    * complete (the compare failed or `compare_timeout`): the adapter then walks the tree.

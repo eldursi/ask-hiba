@@ -41,11 +41,11 @@ export function typedAttributes(attributes: Attributes): Record<string, TypedAtt
 }
 
 // `YYYY-MM-DD`, optionally followed by `T` or a space and `hh:mm[:ss[.fraction]]` and an offset (`Z`, `+hh:mm`, `+hhmm`).
-const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
 
 /**
- * An ISO date or date-time string as epoch seconds (UTC), or null when it does not match the form above or names an
- * impossible date. A value without an offset is UTC; a fraction of a second is dropped. The same input
+ * An ISO date or date-time string as epoch seconds (UTC), or null when it does not match the form above (the letters T and Z in either case) or names an
+ * impossible date or time zone offset. A value without an offset is UTC; a fraction of a second is dropped. The same input
  * always gives the same number, so it never changes the metadata SHA by itself.
  */
 export function parseEpoch(raw: string): number | null {
@@ -55,8 +55,11 @@ export function parseEpoch(raw: string): number | null {
   if (hour > 23 || minute > 59 || second > 59) return null;
   const at = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) return null;
-  const zone = m[7];
-  const offsetMinutes = zone === undefined || zone === 'Z' ? 0 : (zone.startsWith('-') ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2)));
+  const zone = m[7]?.toUpperCase();
+  const zoneHours = zone === undefined || zone === 'Z' ? 0 : Number(zone.slice(1, 3));
+  const zoneMinutes = zone === undefined || zone === 'Z' ? 0 : Number(zone.slice(-2));
+  if (zoneHours > 23 || zoneMinutes > 59) return null;
+  const offsetMinutes = (zone?.startsWith('-') ? -1 : 1) * (zoneHours * 60 + zoneMinutes);
   return at.getTime() / 1000 - offsetMinutes * 60;
 }
 
@@ -83,7 +86,7 @@ export function checkBudget(text: string): BudgetReason | null {
     return 'metadata-malformed';
   }
   if (!isObject(raw)) return 'metadata-malformed';
-  const attributes = 'metadataAttributes' in raw ? raw.metadataAttributes : {};
+  const attributes = raw.metadataAttributes;
   if (!isObject(attributes)
     || !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)) {
     return 'metadata-malformed'; // not the typed shape `serializeMetadata` writes
