@@ -57,8 +57,9 @@ export class AnswerPath {
   // Never throws: a deadline timeout (`signal` aborted) and an unexpected rejection from below
   // (`serving/unexpected`) both come back as an outcome.
   async run(question: Question, signal: AbortSignal): Promise<QueryOutcome> {
+    const abort = rejectOnAbort(signal);
     try {
-      return await Promise.race([this.steps(question, signal), rejectOnAbort(signal)]);
+      return await Promise.race([this.steps(question, signal), abort.promise]);
     } catch (reason) {
       // Return the typed timeout at once, without waiting for the transport to notice the abort,
       // so the reserved Lambda time remains for the audit write.
@@ -66,20 +67,29 @@ export class AnswerPath {
         ? { kind: 'answering/timeout', message: 'answer deadline exceeded' }
         : { kind: 'serving/unexpected', message: errorMessage(reason) };
       return { result: err(error) };
+    } finally {
+      abort.cleanup();
     }
   }
 
   private async steps(question: Question, signal: AbortSignal): Promise<IndexedOutcome> {
+    // A soft-fault step never fails the run, so it can absorb an abort; check between steps so an
+    // aborted run starts no further (paid) work.
+    signal.throwIfAborted();
     const { index, readError } = await this.deps.freshnessCheck.readIndex();
+    signal.throwIfAborted();
     const indexRead = { index, ...(readError !== undefined ? { indexReadError: readError } : {}) };
     // The cost guard runs before any model call. Every run takes a new
     // allowance.
     const auth = await this.deps.costGuard.authorizeAnswer();
     if (!auth.ok) return { ...indexRead, result: auth };
+    signal.throwIfAborted();
     // A session fault never errors: a failed read is a new session with a step, a failed save a flag.
     const conversation = this.deps.conversation;
     const opened = await conversation.open(question.sessionId);
+    signal.throwIfAborted();
     const generated = await this.deps.generation.generate(question, opened.history);
+    signal.throwIfAborted();
     if (!generated.ok) return { ...indexRead, result: generated };
     const draft = prependDraftSteps(generated.value, opened.steps);
     const result = await this.deps.answerPolicy.finalise(question.text, draft.text, draft.evidence);
@@ -99,9 +109,22 @@ export class AnswerPath {
   }
 }
 
-function rejectOnAbort(signal: AbortSignal): Promise<never> {
-  return new Promise<never>((_, reject) => {
-    if (signal.aborted) reject(signal.reason);
-    else signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+// Rejects when the signal aborts. `cleanup` removes the listener once the run settles, so a
+// long-lived signal does not keep one listener per finished run.
+function rejectOnAbort(signal: AbortSignal): { promise: Promise<never>; cleanup: () => void } {
+  let onAbort: (() => void) | undefined;
+  const promise = new Promise<never>((_, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
   });
+  return {
+    promise,
+    cleanup: () => {
+      if (onAbort) signal.removeEventListener('abort', onAbort);
+    },
+  };
 }

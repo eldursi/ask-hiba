@@ -227,6 +227,76 @@ describe('Answer path - conversations', () => {
     expect(store.saved).toEqual([]);
   });
 
+  it('starts no steps when the signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const freshnessCheck = new FakeFreshnessCheck();
+    const readIndex = vi.spyOn(freshnessCheck, 'readIndex');
+    const out = await new AnswerPath(deps({ freshnessCheck })).run({ text: 'q' }, controller.signal);
+    expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
+    expect(readIndex).not.toHaveBeenCalled();
+  });
+
+  it('does not invoke the answer policy when generation returns after cancellation', async () => {
+    const controller = new AbortController();
+    const generation: AnswerGeneration = {
+      async generate() {
+        controller.abort();
+        return ok(FakeAnswerGeneration.defaultDraft());
+      },
+    };
+    const answerPolicy = new AnswerPolicy(new FakeGrounding(true));
+    const finalise = vi.spyOn(answerPolicy, 'finalise');
+    const out = await new AnswerPath(deps({ generation, answerPolicy })).run({ text: 'q' }, controller.signal);
+    expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
+    expect(finalise).not.toHaveBeenCalled();
+  });
+
+  it('does not invoke costGuard or later steps when aborted during freshnessCheck', async () => {
+    const controller = new AbortController();
+    const costGuard = { authorizeAnswer: vi.fn(async () => ok(undefined)) };
+    const generation: AnswerGeneration = { generate: vi.fn(async () => ok(FakeAnswerGeneration.defaultDraft())) };
+    const freshnessCheck = {
+      async readIndex() {
+        controller.abort();
+        return { index: { updatedAt: null, stale: true, partial: false } };
+      },
+    };
+    const out = await new AnswerPath(deps({ freshnessCheck, costGuard, generation })).run({ text: 'q' }, controller.signal);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
+    expect(costGuard.authorizeAnswer).not.toHaveBeenCalled();
+    expect(generation.generate).not.toHaveBeenCalled();
+  });
+
+  it('does not invoke generation when aborted during conversation.open', async () => {
+    const controller = new AbortController();
+    const generation: AnswerGeneration = { generate: vi.fn(async () => ok(FakeAnswerGeneration.defaultDraft())) };
+    const { conversation } = withConversation();
+    const abortingConversation = {
+      open: async (id?: string) => {
+        const opened = await conversation.open(id);
+        controller.abort();
+        return opened;
+      },
+      record: conversation.record.bind(conversation),
+    };
+    const out = await new AnswerPath(deps({ generation, conversation: abortingConversation as unknown as Conversation })).run({ text: 'q', sessionId: 'sess-1' }, controller.signal);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(out.result.ok ? undefined : out.result.error.kind).toBe('answering/timeout');
+    expect(generation.generate).not.toHaveBeenCalled();
+  });
+
+  it('removes its abort listener from the signal on normal completion', async () => {
+    const controller = new AbortController();
+    const addSpy = vi.spyOn(controller.signal, 'addEventListener');
+    const removeSpy = vi.spyOn(controller.signal, 'removeEventListener');
+    const out = await new AnswerPath(deps()).run({ text: 'q' }, controller.signal);
+    expect(out.result.ok).toBe(true);
+    expect(addSpy).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+    expect(removeSpy).toHaveBeenCalledWith('abort', addSpy.mock.calls[0]![1]);
+  });
+
   it('every turn of a conversation takes one cost-guard unit: the third turn on a cap of 2 is refused 429', async () => {
     const { generation } = recordingEngine();
     const answerPath = new AnswerPath(deps({ generation, costGuard: new FakeCostGuard(2), conversation: withConversation().conversation }));

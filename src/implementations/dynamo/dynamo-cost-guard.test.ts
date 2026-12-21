@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { DynamoCostGuard } from './dynamo-cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { namedError as awsError } from '../test-support/clients.js';
+import { withRequestDeadline } from '../../modules/serving/request-deadline.js';
 
 const CFG = { tableName: 'cost', dailyCap: 40 };
 const NOW_MS = Date.parse('2026-06-22T12:00:00Z');
@@ -166,4 +167,20 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
       expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     },
   );
+
+  it('aborts throttle backoff sleep immediately when the request deadline fires and skips further retries', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    const client = mockClient(undefined, () => { throw awsError('ThrottlingException'); });
+    const controller = new AbortController();
+    const pending = withRequestDeadline(controller.signal, () => new DynamoCostGuard(client, CFG, client).authorizeAnswer());
+    // Flush the SDK rejection without advancing past the 49 ms backoff.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(client.updates).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(1);
+    controller.abort(new Error('answer deadline exceeded'));
+    const res = await pending;
+    expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
+    expect(client.updates).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });

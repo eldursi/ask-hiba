@@ -112,7 +112,9 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
 
   const feedback = new DynamoFeedback(docClient, { tableName: settings.feedbackTableName });
 
-  const auditLog = new CloudWatchAuditLog(deadlineAwareClient(makeCloudWatchLogsClient()), {
+  // Not deadline-aware: the audit write runs after the answer deadline, outside `withRequestDeadline`,
+  // so there is no request signal for a wrapper to read.
+  const auditLog = new CloudWatchAuditLog(makeCloudWatchLogsClient(), {
     logGroupName: settings.auditLogGroup,
     logStreamName: settings.auditLogStream,
   });

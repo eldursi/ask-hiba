@@ -11,6 +11,7 @@ import type { CostGuard } from '../../modules/interfaces/cost-guard.js';
 import type { AwsSendClient } from '../aws-send-client.js';
 import { SECONDS_PER_DAY, epochSeconds } from './time.js';
 import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
+import { currentRequestAbortSignal } from '../../modules/serving/request-deadline.js';
 
 const COUNTER_TTL_DAYS = 2;
 // The counter update is not idempotent: the write client makes 1 SDK attempt, and this code
@@ -27,6 +28,23 @@ interface DynamoCostGuardConfig {
   readonly tableName: string;
   // Required, with no default here: a cost control must be set explicitly.
   readonly dailyCap: number;
+}
+
+// Resolves true after `ms`, or false at once when `signal` aborts first. Removes its listener and
+// timer either way.
+function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve(true);
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
 }
 
 export class DynamoCostGuard implements CostGuard {
@@ -87,7 +105,10 @@ export class DynamoCostGuard implements CostGuard {
         if (!THROTTLING_ERRORS.has(name) || retry >= MAX_THROTTLE_RETRIES) {
           return err({ kind: 'cost/backend-unavailable', message: errorMessage(e) });
         }
-        await new Promise((resolve) => setTimeout(resolve, Math.floor(Math.random() * THROTTLE_BACKOFF_BASE_MS * 2 ** retry)));
+        const signal = currentRequestAbortSignal();
+        const slept = await abortableSleep(Math.floor(Math.random() * THROTTLE_BACKOFF_BASE_MS * 2 ** retry), signal);
+        // The request deadline passed while backing off: stop, without another (counting) attempt.
+        if (!slept) return err({ kind: 'cost/backend-unavailable', message: errorMessage(e) });
       }
     }
   }
