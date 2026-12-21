@@ -1,6 +1,6 @@
 # Glossary terms and words to avoid
 
-Agents use each term below and never the words in its _Avoid_ list; the meaning of each term is in `docs/glossary.md`.
+Agents use the canonical term below for hard domain terms (especially `Refusal`, `Ingestion job`, `Eval judge`, `Non-answer check`, `Conversation`, `Daily question cap`, `Knowledge Base`, `Guardrail` and `Grounding`) and avoid the words in each _Avoid_ list. Plain English words stay plain (`rate an answer`, `reader`, `cited sources`, `query decomposition`); full definitions live in `docs/glossary.md`.
 
 - **HIBA**. _Avoid_: Ask the docs, RAG system, the bot, docs service, assistant
 - **User**. _Avoid_: colleague, client, caller (for a person), asker, end user
@@ -25,7 +25,7 @@ Agents use each term below and never the words in its _Avoid_ list; the meaning 
 - **Scope run**
 - **Importer call**
 - **Index request**. _Avoid_: ingestion request, manifest, completion record, trigger
-- **Ingestion job**. _Avoid_: indexing run, ingest
+- **Ingestion job**. _Avoid_: indexing run, indexing job, ingest
 - **Source lock**. _Avoid_: lease, hold, mutex, single-flight
 - **Skip**. _Avoid_: conflict, locked failure
 - **Rate limit**. _Avoid_: pacer
@@ -46,13 +46,13 @@ Agents use each term below and never the words in its _Avoid_ list; the meaning 
 - **Chunk**. _Avoid_: segment, batch
 - **Passage**. _Avoid_: result, hit, chunk (when you mean a returned one)
 - **Hybrid search**. _Avoid_: keyword mode, BM25 mode
-- **Evidence**. _Avoid_: context, chunks, results, sources
+- **Evidence**. _Avoid_: context, chunks, results (plain "cited sources" is fine in user prose; do not confuse `Evidence` with `Source`, meaning GitLab or Confluence)
 - **Identifier**. _Avoid_: exact index, exact match, related link
-- **Question**. _Avoid_: query (except in technical names such as `POST /query`), request (for the Question; an HTTP request is fine), prompt (for the Question; the model prompt is fine), tier, lane, route (for the path a Question takes; an API route is fine)
+- **Question**. _Avoid_: query (for a User's Question; technical names such as `POST /query`, `query Lambda` and `query decomposition` are fine), request (for the Question; an HTTP request is fine), prompt (for the Question; the model prompt is fine), tier, lane, route (for the path a Question takes; an API route is fine)
 - **Draft**
 - **Answer**
 - **Citation**. _Avoid_: reference, source link, footnote
-- **Guardrail**. _Avoid_: content filter, safety filter, PII filter (use "guardrail" for this check only)
+- **Guardrail**. _Avoid_: content filter, safety filter, PII filter (use "Guardrail" for the input-output guardrail on the model call only; use "Grounding" or "grounding check" for the grounding check in the Answer policy)
 - **Answer policy**
 - **Grounding**. _Avoid_: hallucination check, fact-check
 - **Non-answer check**. _Avoid_: answerability judge, answerability check, judge
@@ -60,7 +60,7 @@ Agents use each term below and never the words in its _Avoid_ list; the meaning 
 - **Agentic loop**. _Avoid_: multi-hop search, agent loop
 - **Conversation**. _Avoid_: session (except in "session id"), chat history, memory, thread
 - **Session id**. _Avoid_: sealed token
-- **Feedback**. _Avoid_: rating, review, vote
+- **Feedback**. _Avoid_: review, vote (plain "rate an answer" is fine in prose)
 - **Audit record**. _Avoid_: audit log (that is where the records are kept), trace, log line
 - **Trace id**. _Avoid_: trace (bare), request id
 - **Backstage**. _Avoid_: developer portal

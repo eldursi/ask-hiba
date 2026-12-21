@@ -169,7 +169,7 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 
 ??? note "Skip: when a Run leaves one Source alone"
 
-    A Skip is when a Run leaves one Source alone, because another Run has its Source lock, or because an indexing job of that Source is still active or its state could not be read.
+    A Skip is when a Run leaves one Source alone, because another Run has its Source lock, or because an Ingestion job of that Source is still active or its state could not be read.
 
     A Skip is not a failure.
 

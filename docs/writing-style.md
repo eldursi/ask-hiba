@@ -22,13 +22,14 @@ In order to make each sentence say exactly what happens, we write it by these ru
 - Use "must" for requirements, "can" for capabilities and "do not" for prohibitions.
 - Write a number as digits when the number is the fact ("the sync runs at 2 fixed times a day"), and "a" or "one" when it is an article ("starts an ImportSource run for each source"). Do not start a sentence with a digit.
 - Use British spelling in prose. AWS names and code names stay as they are written.
-- There is no sentence-length limit.
+- Aim for about 25 words per sentence and 3 to 4 sentences per paragraph. When a paragraph covers 3 or more cases, use a list or subheadings.
+- Describe the system as it is today across every page, not only in ADRs. Leave out negations of removed designs, dead fields or past migrations unless a reader genuinely needs a current product boundary (such as "no Jira source" in the employee guide). Design history belongs in ADRs and git, not everyday prose.
 
 ## Flow
 
 In order to let a reader follow a section without stopping, each paragraph walks through one topic in the order things happen.
 
-- Open a page or a section with its purpose and what we do, then say what that gives: "In order to keep the index in line with the pages, the sync copies the configured pages into S3 and then indexes them." State the purpose plainly: "In order to send a notification when something breaks", not "In order to tell the Owner". "On this page we define each term, how it is built and how we use it" is also fine.
+- Open a page or a section with its purpose and what we do, then say what that gives: "In order to keep the index in line with the pages, the sync copies the configured pages into S3 and then indexes them." Keep "In order to ..." as the opener, without repeating the heading word for word. State the purpose plainly: "In order to send a notification when something breaks", not "In order to tell the Owner". "On this page we define each term, how it is built and how we use it" is also fine.
 - Explain a mechanism in the order it happens and name the actor of each step: "When the actual spend reaches 100 % of the budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, and the Budget watcher sets the Spend stop." Do not write "the monthly budget starts the Budget watcher".
 - Say when a step happens ("When every project or space is imported, ImportSource sends an index request") and where data is kept ("in the DynamoDB system state table").
 - Keep one topic in a paragraph. A fact that does not belong to the topic moves to the section it belongs to, or leaves the page.
@@ -38,21 +39,24 @@ In order to let a reader follow a section without stopping, each paragraph walks
 
 ## Clarity
 
-In order to let a reader decode every term, we introduce each component and define each term at its first mention.
+In order to keep prose crisp without forcing readers to hunt for terms, link to the glossary or the home page with at most 1 short gloss in a sentence.
 
-- Introduce every component by what it is at its first mention on the page: "the ImportSource step function", "the cleanup Lambda", "the ops topic, the SNS topic that emails the address in `opsAlertEmail`".
-- Define each technical term in a short sentence the first time it appears on the page.
+- Link to the [glossary](glossary.md) or the topic's home page on first mention, adding at most 1 short gloss when needed for the sentence. Do not re-define every component inline on every page.
+- Keep user guides (`Use HIBA`) free of AWS implementation detail; explain what the reader sees and does, and link to `How it works` for mechanics.
 - Do not use internal shorthand that a reader cannot decode, such as "draft", "child" or "error kind". Say what happens: "locks the source, so that only one sync of that source runs at a time", not "takes the lock"; "what to check or do first", not "first action"; "in line", not "in step".
-- Say whether a value is configurable, and link to the page where its default is set. Do not repeat the default in prose, and do not state counts that change with configuration, such as the number of GitLab projects or Confluence spaces.
+- Say whether a value is configurable, and link to the page where its default is set. Do not repeat the default in prose unless the reader needs that number for the task (list intentional copies in [Where each fact is written](when-you-change-something.md#where-each-fact-is-written)), and do not state counts that change with configuration.
 - Keep an overview page an overview: no names of error types from the code, no setup history and no detail that a reference page owns. The reader meets a deployed system.
+- Follow the two-tier glossary rule in `GLOSSARY.md`: always use hard domain terms where confusion causes bugs or wrong mental models (`Refusal` for a 200 refused reply, `Ingestion job`, `Eval judge`, `Non-answer check`, `Conversation`, `Daily question cap`, `Knowledge Base`, `Guardrail` for the input-output check and `Grounding` for the grounding check), while letting plain English words stay plain (`rate an answer`, `reader`, `cited sources`, `query decomposition`).
 
 ## Pages and links
 
-In order to let a reader follow a page without leaving it, we explain the point on the page and link only to the detail.
+In order to avoid drifting copies while keeping task pages actionable, give each mechanism, procedure and table one home page, and keep local context where the reader needs it to finish the task.
 
-- Explain the point on the page itself, so a reader does not need to open another page to follow the argument.
+- Give each mechanism, procedure and table one home page (recorded in [Where each fact is written](when-you-change-something.md#where-each-fact-is-written)). A 1-line contextual number or task-critical note may stay where the reader needs it; add intentional copies to the copy list on that page.
 - Write a link as part of the narrative, and say why the reader goes there: "To see more detail on the different cases, such as resuming a sync, the ways a sync can end and its limits, read the sync design." Do not write a bare "See X", and do not break an argument with a link.
-- Keep file paths, setting names, decision ids, ADR numbers and test names out of the middle of a sentence, because they break the reading. Explain in plain words, and then list the exact names in a short table after the prose. That table needs no lead-in sentence.
+- Place exact names according to the audience:
+  - On **Deploy, Develop, Operate and reference pages**, name settings, states, commands and alarms in backticks directly in the sentence.
+  - On **User (`Use HIBA`) and overview pages** (`Start here`, `How it works` overviews and `Decide`), explain in plain words and list exact names in a short table after the prose. That table needs no lead-in sentence.
 - End a page with its last section. Do not add a Related pages list, a Next link or a recap: the site footer links the previous and next page in menu order, and the menu and search take the reader anywhere else.
 - Do not describe the page's own sections in a paragraph. The site shows the table of contents.
 - Put code terms, paths, settings and commands in backticks, exactly as they appear in the code.
@@ -64,8 +68,8 @@ In order to let a reader follow a page without leaving it, we explain the point 
 In order to let a reader find a topic and follow a procedure, we name each section by its topic and write steps and visuals in a fixed form.
 
 - Write headings in sentence case. A heading names its topic or the question its section answers, such as "Alarms and the Spend stop" or "How a question becomes an answer". Do not use counted labels, such as "The 2 parts", or slogans and taglines.
-- Write steps as a numbered list, with the command in the step and the result the reader checks after it. Write options as a bulleted list, and use a table for a mapping or a comparison.
-- When a step carries long detail, we can put that detail in a collapsible box, so the steps stay easy to follow.
+- Write steps as a numbered list, with the goal, prerequisites, required permissions, command for each step and the observable check after it. Write options as a bulleted list, and use a table for a mapping or a comparison.
+- Collapse only rare branches and internals in `??? note "..."` blocks. Keep main reference text, warnings before destructive actions, required permissions and recovery limits open.
 - Put a diagram or a step-by-step animation in a collapsible box under the text it illustrates, written as `??? example "Title"`. Keep every visual; when a visual repeats the text, we trim the text, not the visual.
 
 ## ADRs
@@ -121,7 +125,7 @@ In order to keep the prose plain and not machine-written, we do not use these wo
 - Stock words: robust, seamless, comprehensive, powerful, leverage, harness, crucial, vital, pivotal, essential and "key" as filler. Give the number, the consequence or the trade-off instead.
 - Metaphors that the idiom rule under Sentences already names, such as "ships", "gate" for a check, "backstop", "bake-off" and "surface" for an interface. Write the plain verb or noun: "returns", "check", "last limit".
 - Filler openers and recaps: "It is important to note", "Overall", "In conclusion", and a closing paragraph that repeats the page.
-- The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" for the Owner or the Deployer and "KB" in prose. Use the [glossary](glossary.md) term.
+- The words that the agent file `GLOSSARY.md` at the repository root lists under _Avoid_, such as "operator" for the Owner or the Deployer and "KB" in prose. Use the [glossary](glossary.md) term for hard domain terms; plain words such as "rate an answer", "reader", "cited sources" and "query decomposition" stay plain.
 
 ## Rewriting an existing page
 
