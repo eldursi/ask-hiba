@@ -192,6 +192,18 @@ function post(host: Host, path: string, body: unknown, headers: Record<string, s
 
 // --- Tests -------------------------------------------------------------------------------------
 
+describe('rag.timeoutMs at startup', () => {
+  it.each([1.5, Number.POSITIVE_INFINITY, Number.NaN, 2 ** 31, 0.5])('rejects %s and names the setting', async (value) => {
+    await expect(
+      startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value }),
+    ).rejects.toThrow(/rag\.timeoutMs/);
+  });
+
+  it.each([1, 35_000, 2 ** 31 - 1])('accepts %s', async (value) => {
+    await expect(startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value })).resolves.toBeDefined();
+  });
+});
+
 describe('POST /query', () => {
   it('forwards a signed-in user\'s question to {apiBaseUrl}/query and returns the answer unchanged', async () => {
     const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
@@ -469,6 +481,48 @@ describe('rag.sharedSecret', () => {
     });
 
     expect(api.seen[0]!.headers).not.toHaveProperty('x-rag-shared-secret');
+  });
+});
+
+describe('upstream failure logging', () => {
+  it('warns with the failure name, not the question, the entity ref or the secret', async () => {
+    const api = await startFakeApi(() => ({ status: 200, body: ANSWER }));
+    await api.close();
+    const host = await startHost({ 'rag.apiBaseUrl': api.baseUrl, 'rag.sharedSecret': 'topsecret' });
+
+    await post(host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${USER_REF}` });
+
+    const warn = host.logs.find((l) => l.level === 'warn');
+    expect(warn, 'an unreachable API is logged as a warning').toBeDefined();
+    expect(warn!.meta).toMatchObject({ user: USER_HASH, route: '/query', failure: expect.any(String) });
+    const everything = JSON.stringify(host.logs);
+    expect(everything).not.toContain(QUESTION);
+    expect(everything).not.toContain('jane.doe');
+    expect(everything).not.toContain('topsecret');
+  });
+
+  it('logs a timeout as a timeout and a non-JSON body as a bad body', async () => {
+    const slow = await withApi(() => 'hang', { 'rag.timeoutMs': 50 });
+    await post(slow.host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${USER_REF}` });
+    expect(slow.host.logs.find((l) => l.level === 'warn')?.meta).toMatchObject({ failure: 'timeout' });
+
+    const bad = await withApi(() => ({ status: 200, body: 'not json' }));
+    await post(bad.host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${USER_REF}` });
+    expect(bad.host.logs.find((l) => l.level === 'warn')?.meta).toMatchObject({ failure: 'invalid-body' });
+  });
+
+  it('does not log a client abort as status 502 or as an upstream failure', async () => {
+    const { api, host } = await withApi(replyOrHang, { 'rag.timeoutMs': 30_000 });
+    const first = startHanging(host, USER_REF);
+    await until(() => api.seen.length === 1);
+    first.abort();
+    await until(() => api.closedEarly() === 1, 2_000);
+    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+
+    expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
+    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    expect(forwarded!.meta).toMatchObject({ clientClosed: true });
+    expect(forwarded!.meta).not.toHaveProperty('status');
   });
 });
 

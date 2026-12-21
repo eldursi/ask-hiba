@@ -106,7 +106,7 @@ rag:
   # The QueryApiEndpoint output of RagRetrievalStack, with the /prod stage.
   apiBaseUrl: https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod
   # Optional. Milliseconds to wait for the HIBA API. Default 35000 (`DEFAULT_TIMEOUT_MS` in src/router.ts).
-  # A value below 1 stops the backend at start.
+  # A fraction, a value below 1 or a value above 2147483647 stops the backend at start.
   # timeoutMs: 35000
   # Only when the API runs in secret-header mode (see below). A Backstage secret.
   # sharedSecret: ${RAG_SHARED_SECRET}

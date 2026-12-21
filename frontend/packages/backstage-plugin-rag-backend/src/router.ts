@@ -38,6 +38,8 @@ type Route = '/query' | '/feedback';
  * serves only a host that sets `rag.timeoutMs` lower.
  */
 const DEFAULT_TIMEOUT_MS = 35_000;
+/** The largest `rag.timeoutMs` a timer holds (2^31 - 1 ms, about 24.8 days). */
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 interface Outcome {
   status: number;
@@ -93,8 +95,11 @@ const STILL_BUSY = busy(503, BUSY_TEXT);
 
 function waitOrAbort(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener('abort', () => { clearTimeout(timer); resolve(); }, { once: true });
+    // An `abort` event does not fire again for a signal that is already aborted.
+    if (signal.aborted) return resolve();
+    const onAbort = (): void => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
   });
 }
 
@@ -148,9 +153,10 @@ export function createRouter(options: RagRouterOptions): express.Router {
   const { httpAuth, userInfo, logger, config } = options;
   const apiBaseUrl = config.getString('rag.apiBaseUrl').replace(/\/+$/, '');
   const timeoutMs = config.getOptionalNumber('rag.timeoutMs') ?? DEFAULT_TIMEOUT_MS;
-  // AbortSignal.timeout throws on a negative value, which would turn every call into a bare 500.
-  if (!(timeoutMs >= 1)) {
-    throw new Error(`rag.timeoutMs ${timeoutMs} is not supported (allowed: 1 or more milliseconds)`);
+  // AbortSignal.timeout throws on a fraction, a negative value, Infinity or more than 2^32 - 1, and
+  // above 2^31 - 1 it waits 1 ms: each would turn every call into a bare 500 or a false timeout.
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
+    throw new Error(`rag.timeoutMs ${timeoutMs} is not supported (allowed: a whole number from 1 to ${MAX_TIMEOUT_MS} milliseconds)`);
   }
   // For the API's secret-header mode. A Backstage secret: never logged.
   const sharedSecret = config.getOptionalString('rag.sharedSecret');
@@ -215,8 +221,8 @@ export function createRouter(options: RagRouterOptions): express.Router {
     logger.info('rag request forwarded', {
       user,
       route,
-      status: outcome.status,
-      ...(clientGone.signal.aborted ? { clientClosed: true } : {}),
+      // A closed client got no answer, so there is no status to log.
+      ...(clientGone.signal.aborted ? { clientClosed: true } : { status: outcome.status }),
       ...(outcome.traceId ? { traceId: outcome.traceId } : {}),
     });
     if (clientGone.signal.aborted) return;
@@ -256,7 +262,19 @@ export function createRouter(options: RagRouterOptions): express.Router {
         traceId: typeof traceId === 'string' ? traceId : undefined,
         ...(gatewayThrottle ? { gatewayThrottle } : {}),
       };
-    } catch {
+    } catch (err) {
+      // A client abort is not an upstream failure. Only names and codes are logged: never the
+      // question, the secret or an error message, which can carry a URL.
+      if (clientGone.aborted) return UNREACHABLE;
+      const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
+      const code = (err as { cause?: { code?: unknown } }).cause?.code;
+      logger.warn('rag upstream call failed', {
+        user: headers[USER_HEADER],
+        route,
+        failure,
+        error: err instanceof Error ? err.name : typeof err,
+        ...(typeof code === 'string' ? { code } : {}),
+      });
       return deadline.aborted ? TIMED_OUT : UNREACHABLE;
     }
   }
