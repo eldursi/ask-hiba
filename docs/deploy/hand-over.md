@@ -8,7 +8,7 @@ The alarm names below are the middle part of the real name. CloudFormation adds 
 
 ## Rights of your own identity
 
-In order to run the commands on this page, your AWS identity (or an AWS admin running them with you) needs these rights. The read-only Owner AWS role and the CI identity have their own tables.
+In order to run the verification commands below, your AWS identity (or an AWS admin running them with you) needs these rights. The read-only Owner AWS role and the CI identity have their own tables.
 
 | Right | Used by |
 |---|---|

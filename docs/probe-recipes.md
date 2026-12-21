@@ -151,9 +151,10 @@ The ImportSource run that held the lock has ended and the lock's expiry plus the
 
 To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
 
-## R7 A last complete sync older than 48 h
+<a id="r7-a-last-complete-sync-older-than-48-h"></a>
+## R7 A last complete sync older than the stale warning age
 
-In order to check that answers report a stale index, we write an old last complete sync.
+In order to check that answers report a stale index (older than `indexWarnAfterHours`, [configuration reference](deploy/configuration-reference.md#optional-context-keys)), we write an old last complete sync.
 
 ```bash
 aws dynamodb get-item --table-name "$STATE" --key '{"pk":{"S":"source#gitlab"}}' > last-sync-backup.json

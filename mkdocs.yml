@@ -76,9 +76,9 @@ nav:
       - Publish, change or remove a page: system/journey-content-owner.md
       - Query the API directly: call-the-api-by-hand.md
   - How it works:
-      - Architecture: system/architecture.md
       - Importing and indexing: system/importing-and-indexing.md
       - Answering: system/answering.md
+      - Architecture: system/architecture.md
       - Cost: system/cost.md
       - Chat widget: system/chat-widget.md
       - Reference:
@@ -93,9 +93,9 @@ nav:
       - When a deploy step fails: deploy/when-a-step-fails.md
       - Deploy reference:
           - Configuration reference: deploy/configuration-reference.md
-          - Sources and tokens: sources-and-tokens.md
+          - Configure sources and tokens: sources-and-tokens.md
           - Release checks: release-checks.md
-          - Company evaluation set: deploy/company-evaluation-set.md
+          - Build the company evaluation set: deploy/company-evaluation-set.md
           - GitLab CI pipeline: ci-pipeline.md
   - Develop:
       - Developer getting started: developer-getting-started.md

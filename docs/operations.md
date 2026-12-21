@@ -13,7 +13,7 @@ The company account is deployed through the [deployment guide](deployer-guide.md
 
 ## Before you run a command
 
-Every command on this page assumes the same shell. We record no account ids or URLs here, so we read them from the outputs of our own stacks, and we work in the AWS Region eu-west-1 (Ireland):
+Every operational command below assumes the same shell. We record no account ids or URLs here, so we read them from the outputs of our own stacks, and we work in the AWS Region eu-west-1 (Ireland):
 
 ```bash
 export AWS_PROFILE=<your rag-system profile>   # deploy only Rag* stacks
@@ -43,25 +43,25 @@ Run these CloudWatch Logs Insights queries against `/rag/audit-retrieval` in `eu
 
 - Find top senders by `sourceIp` (cap or throttle alarms):
 
-  ```
+  ```text
   stats count(*) as requests by sourceIp | sort requests desc | limit 20
   ```
 
 - Read 5xx errors and their `errorKind` / `errorDetail`:
 
-  ```
+  ```text
   filter status >= 500 | fields @timestamp, traceId, status, errorKind, errorDetail | sort @timestamp desc | limit 50
   ```
 
 - Read refused questions and their `steps`:
 
-  ```
+  ```text
   filter outcome = 'refused' | fields @timestamp, traceId, steps, queryText | sort @timestamp desc | limit 50
   ```
 
 - Look up a single report by `traceId`:
 
-  ```
+  ```text
   filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps, citedUris, contextUsagePercent
   ```
 
@@ -137,7 +137,7 @@ Two audit fields explain an answer that looks normal but used a fallback. The re
 
 ## Spend stop
 
-The Spend stop is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Three controls stop spending, and none of them stops everything:
+The [Spend stop](glossary.md#spend-stop) is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it requires `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on `SystemStateTable` (not on the read-only Owner AWS role). Three controls stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
@@ -244,7 +244,7 @@ In order to limit the number of questions for the whole organisation each day, w
 
 | Setting | Default | Dev | Production | Where you set it |
 |---|---|---|---|---|
-| `dailyCap` | 40 (the code default in the [configuration reference](deploy/configuration-reference.md)) | The default | The value in `deployment/production.json` | Context `dailyCap` |
+| `dailyCap` | Code default in the [configuration reference](deploy/configuration-reference.md#required-context-keys) | The code default | The value in `deployment/production.json` | Context `dailyCap` |
 
 - All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
 - The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what counts against the cap. Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
@@ -256,12 +256,7 @@ In order to limit the number of questions for the whole organisation each day, w
 
 ## Withdrawn content
 
-In order to take withdrawn content out of the answers, we rely on the sync for the cases in the table marked Yes, and we follow the procedure below for the cases that the sync does not remove. To follow how content leaves, we use these terms:
-
-- A scope is one GitLab project or Confluence space. Its state file records what the importer has already imported for it, and its owner mark is the lock record that stops 2 calls from cleaning the same scope.
-- Cleanup by prefix removes a scope that left the configured list. It deletes the documents under the scope's prefix and then its state file, while it holds the owner mark.
-- A removal marker deletes a document from S3, and its vectors can remain until a successful Knowledge Base ingestion job.
-- A metadata file is a small JSON file next to each document that holds its metadata.
+In order to take withdrawn content out of the answers, we rely on the sync for the cases in the table marked Yes, and we follow the procedure below for the cases that the sync does not remove. Each project or space (scope) tracks its writes through its [State file](glossary.md#state-file), [Owner mark](glossary.md#owner-mark), [Removal marker](glossary.md#removal-marker) and per-document [Metadata file](glossary.md#metadata-file) ([Importing and indexing](system/importing-and-indexing.md)). Cleanup by prefix deletes a removed scope's documents and then its state file while holding the owner mark.
 
 | Case | Removed by the next sync? | Signal | Action |
 |---|---|---|---|
@@ -279,7 +274,7 @@ The cleanup Lambda writes 2 log lines and stops on one error, and each one has a
 
 ### Urgent removal
 
-We use this procedure when a project, a space or a file must leave the answers before the next sync would remove it:
+We use this procedure when a project, a space or a file must leave the answers before the next sync would remove it. Deleting objects and triggering a manual sync requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution` (not on the read-only Owner AWS role):
 
 1. Delete the page at the source, or remove its project or space from the configured list when another of that source remains.
 
@@ -291,7 +286,7 @@ We use this procedure when a project, a space or a file must leave the answers b
 
    1. Remove the project or space in `deployment/production.json` on a new branch and push it.
    2. Open a merge request. The Owner reviews it and merges it to the protected branch.
-   3. On the protected-branch pipeline, run `deployment:review`, read the diff, and get the Owner's written yes.
+   3. On the protected-branch pipeline, run `deployment:review`, read the diff, and record written approval.
    4. In the review diff, check that only the intended changes appear: the importer's bundled list and the sync machines change. The source must retain its workflow branch. If the diff removes that branch or either sync machine, stop.
    5. Run `deployment:production`.
 2. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like `gitlab/<group>/<project>/<path>`, and Confluence keys look like `confluence/<SPACE>/...`. Each document body has a `<key>.metadata.json` metadata file, and we delete both.
@@ -321,7 +316,7 @@ For the 2 cases marked No or Not yet in the table above (an unreadable project o
 
 ## Reset a scope or a source
 
-We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused`. A scope is one project or one space, and it has a state file and documents. A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings. The state file is `ingestion-state/<source>/<URL-encoded scope>.json`, and the documents sit under `gitlab/<project>/` or `confluence/<space>/`.
+We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` ([Importing and indexing](system/importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop)). This requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus schedule-disable and `states:StartExecution` rights (not on the read-only Owner AWS role). A scope is one project or one space, with a [State file](glossary.md#state-file) (`ingestion-state/<source>/<URL-encoded scope>.json`) and documents (`gitlab/<project>/` or `confluence/<space>/`). A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings.
 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
@@ -780,7 +775,7 @@ The Non-answer check is the model call after the Grounding check that tests whet
 1. Take the go-live date, the day Users got access, and do the count 30 days after it. The audit log keeps records for 30 days, so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
 
-   ```
+   ```text
    filter outcome = 'answered' or (outcome = 'refused' and @message like /"type":"non-answer-check"/)
    | fields strcontains(@message, '"type":"non-answer-check"') as refusedByCheck
    | stats count(*) as checkCalls, sum(refusedByCheck) as checkRefusals

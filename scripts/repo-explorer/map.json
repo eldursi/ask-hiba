@@ -4504,6 +4504,20 @@
     ]
   },
   {
+    "path": "tests/fixtures/",
+    "type": "folder",
+    "summary": "Committed fixture files read by repo tests.",
+    "details": "Holds the published docs URL and anchor manifest so removed pages or renamed headings fail tests unless a compatibility anchor stays in place.",
+    "key": []
+  },
+  {
+    "path": "tests/fixtures/docs-url-manifest.json",
+    "type": "file",
+    "summary": "Committed manifest of published docs/ pages and their heading and compatibility anchors.",
+    "details": "Checked by tests/docs-site-links.test.ts so renaming a heading or moving a page cannot silently break bookmarks or external links.",
+    "key": []
+  },
+  {
     "path": "tests/support/",
     "type": "folder",
     "summary": "Shared helpers for the repo tests: stack synthesis, bundled synthesis, test apps, deployment configs, repo walking and a Step Functions simulator.",

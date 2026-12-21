@@ -19,6 +19,7 @@
     "eval:score": "tsx eval/score-cli.ts",
     "eval:draft": "tsx eval/draft-evaluation-set.ts",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run lint:mermaid && pnpm run test && pnpm run synth",
+    "docs:check": "zensical build --strict",
     "deploy:validate": "tsx scripts/deploy-production.ts validate",
     "deploy:review": "tsx scripts/deploy-production.ts review",
     "deploy:production": "tsx scripts/deploy-production.ts deploy"

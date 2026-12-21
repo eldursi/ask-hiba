@@ -2,7 +2,7 @@
 
 HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
 
-To understand more about the terms we use, such as the Spend stop or the Corpus bucket, see the [glossary](../glossary.md). You will find what is outstanding on [Status and risks](status-and-risks.md).
+To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is still open before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [Why this design](why-this-design.md).
 
 ## How HIBA works
 
@@ -10,7 +10,7 @@ In order to answer from the configured pages, we import them, index them, answer
 
 <div class="grid cards">
 <ul>
-<li><p><strong>Import</strong></p><p>When the schedules are enabled, a <a href="../glossary.md#how-a-sync-works">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the Corpus bucket in S3.</p></li>
+<li><p><strong>Import</strong></p><p>Once sync schedules are turned on, a <a href="../glossary.md#sync">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the <a href="../glossary.md#corpus-bucket">Corpus bucket</a> in S3.</p></li>
 <li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into chunks, embeds them and stores them in an S3 Vectors index.</p></li>
 <li><p><strong>Answer</strong></p><p>The query Lambda searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
 <li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a Refusal instead of a guess when they do not.</p></li>
@@ -56,7 +56,7 @@ Import and index make up **Ingestion**, where each source (GitLab and Confluence
 
 A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits, then over `POST /query` on API Gateway to the query Lambda.
 
-The query Lambda runs the same steps for every question. It checks the index age, checks the [Daily question cap](../glossary.md#cost-limits) and Spend stop, opens the conversation, runs hybrid search on the vector index, and asks a Bedrock model to write a cited answer. Before releasing the answer, the Answer policy runs the Grounding check and Non-answer check. The Lambda then saves the conversation turn, writes the audit record and returns the reply. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
+The query Lambda runs the same steps for every question. It checks the index age, checks the [Daily question cap](../glossary.md#daily-question-cap) and [Spend stop](../glossary.md#spend-stop), opens the conversation, runs hybrid search on the vector index, and asks a Bedrock model to write a cited answer. Before releasing the answer, the [Answer policy](../glossary.md#answer-policy) runs the [Grounding](../glossary.md#grounding) check and [Non-answer check](../glossary.md#non-answer-check). The Lambda then saves the conversation turn, writes the [Audit record](../glossary.md#audit-record) and returns the reply. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
 
 ??? example "Watch a question go through the system"
 
@@ -72,9 +72,9 @@ To follow a question through the code, read the [code tour](code-tour.md). The [
 
 ## How a sync keeps the index up to date
 
-In order to keep the index in line with the pages, a scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured source independently. Each run locks its source so only one sync writes to it at a time, imports only changed documents into the Corpus bucket in S3, removes documents from unconfigured projects or spaces, and queues an index request.
+In order to keep the index in line with the pages, a scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured source independently. The import workflow (`ImportSource`) locks its source so only one sync writes to it at a time, imports only changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3, removes documents from unconfigured projects or spaces, and queues an [Index request](../glossary.md#index-request).
 
-A second workflow (`IndexSource`) picks up that index request, runs a Bedrock Knowledge Base Ingestion job, and on a clean finish records the [Last complete sync](../glossary.md#index-age-and-warnings) and releases the lock. Failed runs send an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
+A second workflow (`IndexSource`) picks up that index request, runs a Bedrock Knowledge Base [Ingestion job](../glossary.md#ingestion-job), and on a clean finish records the [Last complete sync](../glossary.md#last-complete-sync) and releases the lock. Failed runs send an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
 
 ??? example "Watch a sync go through the system"
 

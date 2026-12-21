@@ -65,7 +65,7 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 
 ??? example "Widget layout"
 
-    ```
+    ```text
     +---------------------------------------------+---------------------+
     | Backstage sidebar | page content (dimmed)   | HIBA  [+][x]|
     |                   |                         |---------------------|

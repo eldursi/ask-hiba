@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and then fill the file. Prepare deploys no HIBA stack, though the account checks can make one-time account prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` to create `CDKToolkit`, or requesting a Lambda concurrency quota increase. Each step that you carry out gives a result you can check. Do the steps in order, and when a step gives a result that is not described here, stop and report, as the [deployment guide](../deployer-guide.md) says.
+In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and fill the file. Prepare deploys no HIBA stack, though the account checks can perform one-time prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` for `CDKToolkit`, or requesting a Lambda concurrency quota increase. Do the steps in order, verify each result, and stop and report any unexpected output as the [deployment guide](../deployer-guide.md) says.
 
 ## What you need on your machine
 

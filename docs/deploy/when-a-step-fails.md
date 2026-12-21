@@ -2,7 +2,7 @@
 
 In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from. If the fix is not a value in `deployment/production.json`, a token or an AWS action named here, stop and report, as the [deployment guide](../deployer-guide.md) says.
 
-CloudFormation builds each real alarm name from the stack name, the alarm name and a random suffix, so the alarm names on this page omit the stack name and the suffix.
+CloudFormation builds each real alarm name from the stack name, the alarm name and a random suffix, so the alarm names below omit the stack name and the suffix.
 
 ## A first deploy fails
 

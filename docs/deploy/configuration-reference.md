@@ -1,12 +1,12 @@
 # Configuration reference
 
-On this page we give the range and default of every key of `deployment/production.json`, every other CDK context key, the environment variables of each Lambda function and the secrets. The deploy pages say which value to use; to follow the steps, start at the [deployment guide](../deployer-guide.md).
+Look up the range and default of every key of `deployment/production.json`, every other CDK context key, the environment variables of each Lambda function and the secrets below. The deploy guides say which value to use; to follow the steps, start at the [deployment guide](../deployer-guide.md).
 
 ## The production file
 
 `deployment/production.json` is the checked-in, non-secret configuration for the 2 stacks, `RagIngestionStack` and `RagRetrievalStack`. The checked-in file holds placeholders for the destination account and the sources. The structure check accepts them. The review and the deploy refuse the required placeholders and half-configured sources before they call CDK. A source that is not used keeps its empty list and its placeholder URL while the other source is configured.
 
-Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses a key that is not on this page, a missing required key and a value outside its range, with an error that names the key.
+Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses an unknown key, a missing required key and a value outside its range, with an error that names the key.
 
 | What | Name |
 |---|---|
@@ -40,9 +40,9 @@ Each key must be in the file. A list can be empty where the table says so.
 | `gitlabBaseUrl` | The root `https` address of the GitLab host, without `/api/v4`. The placeholder `https://gitlab.example.invalid/replace-me` marks GitLab as not a source. | `"https://gitlab.com"` |
 | `confluenceSpaces` | Confluence space keys to import. Empty when Confluence is not a source. | `["ENG", "OPS"]` |
 | `confluenceBaseUrl` | The Confluence address for the token type: the gateway form for a scoped token, the site form for a classic token. The placeholder `https://example.atlassian.net` marks Confluence as not a source. | `"https://api.atlassian.com/ex/confluence/<cloud id>"` |
-| `groundingThreshold` | The grounding score below which an answer is refused. More than 0, at most 1. | `0.6` |
-| `numberOfResults` | Passages retrieved per question. A positive integer. | `12` |
-| `suppressDeprecated` | `true` leaves documents marked deprecated out of the search. | `true` |
+| `groundingThreshold` | The grounding score below which an answer is refused ([Answering](../system/answering.md#the-question-path-end-to-end)). More than 0, at most 1. | `0.6` |
+| `numberOfResults` | Passages retrieved per question ([Answering](../system/answering.md#the-question-path-end-to-end)). A positive integer. | `12` |
+| `suppressDeprecated` | `true` leaves documents marked deprecated out of the search ([Importing and indexing](../system/importing-and-indexing.md#how-a-document-becomes-a-retrievable-chunk)). | `true` |
 | `opsAlertEmail` | The email address that `OpsAlerts` sends alarms, sync failure emails and thumbs-down reports to. A `.invalid` or `replace-me` address fails the review. | `"rag-ops@acme.com"` |
 
 A deploy without the production file, such as a dev deploy, can leave out some of these keys, and the code default then applies. The context keys `rerankCandidates` and `passagesToModel` are not in the production file and apply only with a reranker.
@@ -63,21 +63,21 @@ A key that we leave unset keeps the stack default.
 | Key | Default | What it does |
 |---|---|---|
 | `apiProtection` | `none` | Who can call the API. See "API protection" below. |
-| `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up conversation keeps and sends to the model, from 1 to 20. Each extra question and answer goes into 2 model calls per follow-up. |
-| `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer. It alerts the ops topic at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
-| `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer. Alert only. |
-| `refusalAlarmCount` | 3 | The number of refused questions within the window that sends the refusals alarm email, however many questions were answered. A whole number from 1 to 100. Example: `5`. |
+| `conversationWindowTurns` | 6 | How many of the latest questions and answers a follow-up conversation keeps and sends to the model, from 1 to 20 ([Answering](../system/answering.md#the-question-path-end-to-end)). Each extra question and answer goes into 2 model calls per follow-up ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). |
+| `monthlyBudgetUsd` | 84 | The tag-scoped monthly budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). It alerts the ops topic at 50 % and 80 % actual and 100 % forecast, and sets the Spend stop at 100 % actual. |
+| `dailyBudgetUsd` | 20 | The tag-scoped daily budget, a positive integer ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Alert only. |
+| `refusalAlarmCount` | 3 | The number of refused questions within the window that sends the refusals alarm email, however many questions were answered ([Alarms](../RUNBOOK.md)). A whole number from 1 to 100. Example: `5`. |
 | `refusalAlarmMinutes` | 15 | The length of that window in minutes. A whole number from 1 to 1440. Example: `30`. |
 | `organizationManagementAccount` | `false` | `true` only in the AWS Organizations management account: the anomaly monitor then watches the `project` tag. Otherwise it watches AWS services. |
 | `anomalyMonitorArn` | unset | The account's existing Cost Anomaly monitor for AWS services (`arn:aws:ce::<12 digits>:anomalymonitor/<uuid>`). An account holds only one. When such a monitor already exists and this key is unset, the deploy fails with "Limit exceeded". |
-| `syncSchedulesEnabled` | `false` | `true` turns on a schedule for each configured source to start `ImportSource`. Leave it off until a manual sync with the real tokens completes. |
+| `syncSchedulesEnabled` | `false` | `true` turns on a schedule for each configured source to start `ImportSource` ([Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date)). Leave it off until a manual sync with the real tokens completes. |
 | `sourceImport` | unset | The import rate and concurrency per source. See "Import rate and concurrency" below. Example: `{"gitlab": {"concurrency": 3}}`. |
-| `nonAnswerCheckModelArn` | `modelArn` | A cheaper model for the yes or no Non-answer check and the follow-up rewrite, in the same form as `modelArn`. A different model gets its own tagged copy. |
-| `generationTemperature` | 0.2 | The answer model temperature, from 0 to 1. |
-| `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096. The deploy passes it as the CDK context `generationMaxTokens`. |
-| `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale. A positive integer. |
-| `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1, the only EU Region with Rerank. When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. A production configuration refuses any other Region. The production model Region check does not resolve this ARN. The step needs no credential, because it runs under the query role's IAM grant. |
-| `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region. The grounding guardrail is always Standard. |
+| `nonAnswerCheckModelArn` | `modelArn` | A cheaper model for the yes or no Non-answer check and the follow-up rewrite ([Answering](../system/answering.md#the-question-path-end-to-end)), in the same form as `modelArn`. A different model gets its own tagged copy. |
+| `generationTemperature` | 0.2 | The answer model temperature, from 0 to 1 ([Answering](../system/answering.md#the-question-path-end-to-end)). |
+| `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The deploy passes it as the CDK context `generationMaxTokens`. |
+| `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale ([Answering](../system/answering.md#what-the-reader-sees)). A positive integer. |
+| `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. A production configuration refuses any other Region. The production model Region check does not resolve this ARN. The step needs no credential, because it runs under the query role's IAM grant. |
+| `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding guardrail is always Standard. |
 
 ### API protection
 

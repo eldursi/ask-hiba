@@ -9,23 +9,23 @@ HIBA (Home of Intelligent Business Answers) answers your questions from the GitL
 1. Enter a question in the box at the bottom of the panel. Select the send button or press Enter.
 2. The question moves into the conversation and the chat shows 3 moving dots while it waits. The send button becomes "Stop": select it to cancel the request. After a Stop or an error, the question comes back into the box, so you can send it again.
 3. Read the answer. Select a number in the text, or a source chip under the answer, to open the source page.
-4. Check the index age at the right of the row under the answer, which is the time since the oldest [Last complete sync](../glossary.md#index-age-and-warnings) of any source. A warning can say that recent changes or some sources are missing.
+4. Check the index age at the right of the row under the answer, which is the time since the oldest [Last complete sync](../glossary.md#last-complete-sync) of any source. A warning can say that recent changes or some sources are missing.
 5. Ask a follow-up in the same conversation, or select the "New conversation" icon in the panel header to start again.
 6. Select the copy button under an answer to copy its text.
 
-To answer, HIBA searches the indexed pages, writes an answer from them, and checks that those pages support the answer before showing it. When the pages cannot support an answer, HIBA returns a [Refusal](../glossary.md#answers-and-refusals) instead of guessing. To see how answering works under the hood, read [Answering](answering.md).
+To answer, HIBA searches the indexed pages, writes an answer from them, and checks that those pages support the answer before showing it. When the pages cannot support an answer, HIBA returns a [Refusal](../glossary.md#refusal) instead of guessing. To see how answering works under the hood, read [Answering](answering.md).
 
 A follow-up question uses the latest questions and answers of your conversation. Conversations expire automatically a fixed time after their last turn; the deletion runs in the background, so a conversation can remain for some time after that. To see how long HIBA keeps conversation and feedback data, read [Personal data and retention](data-flow-inventory.md).
 
 ## Give feedback
 
-In order to tell the [Owner](../glossary.md#the-product-and-the-people) whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
+In order to tell the [Owner](../glossary.md#owner) whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
 
 Thumbs-down opens a short report. Select 1 category and add a comment, both optional, then select "Send report". Feedback does not change the answer. If the submission fails, the chat shows an error.
 
 ## When the chat cannot answer
 
-In order to stop an answer the pages cannot support, HIBA checks every reply. The chat can refuse, show an error (for example when the organisation reaches the [Daily question cap](../glossary.md#cost-limits)), or add a warning when the indexed pages can be out of date.
+In order to stop an answer the pages cannot support, HIBA checks every reply. The chat can refuse, show an error (for example when the organisation reaches the [Daily question cap](../glossary.md#daily-question-cap)), or add a warning when the indexed pages can be out of date.
 
 To see what each message means, what to do and which questions count against the cap, read [Chat messages and when they show](chat-messages.md).
 
@@ -54,4 +54,4 @@ HIBA answers only from the GitLab projects and Confluence spaces configured for 
 - It does not import attachments, such as PDF, Word or Excel files attached to a page.
 - It does not read images. Of an image in a page, only its alt text, the short description written for the image, reaches the index.
 
-If a page you expect is missing, ask the [Owner](../glossary.md) whether its project or space is configured for import.
+If a page you expect is missing, ask the [Owner](../glossary.md#owner) whether its project or space is configured for import.

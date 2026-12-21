@@ -1,8 +1,8 @@
 # Publish, change or remove a page
 
-In order to keep answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#how-a-sync-works).
+In order to keep answers in line with the pages you write, HIBA reads the GitLab Markdown files and Confluence pages configured for import. A page you publish, change or remove reaches answers through a scheduled [Sync](../glossary.md#sync).
 
-As a [Content owner](../glossary.md#the-product-and-the-people) you write and maintain source pages. The [Owner](../glossary.md#the-product-and-the-people) chooses and configures which employee-readable projects and spaces to import (following [Sources and tokens](../sources-and-tokens.md)) and receives sync alerts. HIBA does not notify you when a page finishes indexing.
+As a [Content owner](../glossary.md#content-owner) you write and maintain source pages. The [Owner](../glossary.md#owner) chooses and configures which employee-readable projects and spaces to import (following [Configure sources and tokens](../sources-and-tokens.md)) and receives sync alerts. HIBA does not notify you when a page finishes indexing.
 
 ## How a change reaches answers
 
@@ -10,7 +10,7 @@ Once the Owner approves and adds an employee-readable project or space, you edit
 
 1. Save a Markdown file in GitLab or a page in Confluence.
 2. The next scheduled sync copies only changed pages. No webhook starts a sync on save. GitLab and Confluence import independently, so a failure in one source does not stop the other.
-3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#how-a-sync-works) to update the search index. The 2 sources index one after the other; once the job succeeds, answers use your change.
+3. After a source finishes importing, HIBA runs an [Ingestion job](../glossary.md#ingestion-job) to update the search index. The 2 sources index one after the other; once the job succeeds, answers use your change.
 
 ??? example "Watch a change go from a saved page to the answers"
 
@@ -43,7 +43,7 @@ In order to keep answers accurate as documentation evolves, each edit takes effe
 
 ## When a sync cannot update a page
 
-In order to keep answers available during source problems, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#index-age-and-warnings) only when both import and indexing finish with no failed documents:
+In order to keep answers available during source problems, HIBA keeps the previous indexed copy of anything it cannot update and advances the [Last complete sync](../glossary.md#last-complete-sync) only when both import and indexing finish with no failed documents:
 
 - If a single page fails to read, the old copy stays and the last complete sync does not advance.
 - If a page is held back (for example invalid UTF-8, malformed or oversized metadata, or 3 consecutive read failures), answers exclude it, the chat warns that some docs could not be refreshed, and the Owner receives an alarm. To see exact rules and recovery, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).

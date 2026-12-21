@@ -78,13 +78,4 @@ In order to continue a conversation on a follow-up question, send the `sessionId
 
 ## What a refusal can mean
 
-In order to tell why a question was refused (HTTP 200 with `refused: true` and no citations), read the `steps` field of the audit record, because the response body never names its internal cause.
-
-- These 3 causes share the same body text, `"I couldn't find an answer to this in the docs."`:
-  - The docs hold no passage that answers the question, or the model wrote no resolvable citations.
-  - The grounding check failed because the passages did not support the answer.
-  - The answer was longer than 5,000 characters. The grounding check reads only the first 5,000 characters of an answer, so the service refuses instead of returning an unchecked answer (`grounding:input-truncated`).
-- When the Non-answer check marks the reply a non-answer, the body returns the model's own reply with `refused: true`, unless that text matches the block message below (in which case the body returns `"I couldn't find an answer to this in the docs."`).
-- When the input-output Guardrail blocks the question as a prompt attack or harmful content, the body says `"I can't help with this request."` (`guardrail-intervened/input`).
-
-To see what the Backstage chat shows for each refusal, read [Chat messages](system/chat-messages.md).
+A [Refusal](glossary.md#refusal) returns HTTP 200 with `refused: true` and no citations; the response body withholds the internal cause, so read the `steps` field of the [Audit record](glossary.md#audit-record) to see why it refused. [Stage 8: Answer policy](system/question-path-reference.md#stage-8-answer-policy) lists every refusal cause and the 3 reply texts (missing evidence or grounding failure, Non-answer check refusal, and Guardrail input block), and [Chat messages](system/chat-messages.md) shows how Backstage renders each one.

@@ -180,7 +180,7 @@ In order to host the docs site in our own account, Zensical builds `docs/` into 
 
 ### Custom resources and pre-deploy checks
 
-We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property, and `cdk synth` checks the query settings and the `eu.` prefix of a system model profile, while the deploy tools check where a profile routes and the vector index mode, before deployment.
+We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property. Before deployment, `cdk synth` checks query settings and the `eu.` prefix on system model profiles, and the deploy tools verify EU routing and the vector index mode.
 
 ??? note "Custom resources and deploy-time checks"
 

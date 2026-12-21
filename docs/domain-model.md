@@ -1,12 +1,12 @@
 # Domain model
 
-In order to go from a [glossary](glossary.md) term to the code that builds it, this page shows how the terms fit together in the code, which rules (invariants) tests check, and which code builds each glossary term. The query Lambda, the AWS Lambda function that answers each question, runs one fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out.
+In order to go from a [glossary](glossary.md) term to the code that builds it, trace how the terms fit together in the code, which rules (invariants) tests check, and which code builds each glossary term. The query Lambda, the AWS Lambda function that answers each question, runs one fixed path for every question, and our domain is that path: the evidence it gathers and the policy that decides whether an answer goes out.
 
 ## The chain from question to answer
 
 A Question becomes a Draft, and the Answer policy, the code that decides whether a Draft becomes an Answer, turns the Draft into an Answer:
 
-```
+```text
 Question → Draft (text + Evidence + steps) → Answer (+ ResponseCitations)
 ```
 
@@ -66,7 +66,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
 | Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`) |
 | Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
-| Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` (default 48) |
+| Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md#optional-context-keys)) |
 | Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
 | Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |

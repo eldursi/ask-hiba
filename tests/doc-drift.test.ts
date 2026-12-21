@@ -3,8 +3,11 @@
 // update. The freshness arithmetic itself is pinned in architecture/sync-cadence; dangerous commands in
 // docs are checked by doc-unsafe-commands.
 import { describe, it, expect } from 'vitest';
+import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { QUERY_SETTINGS } from '../contracts/query-settings.js';
-import { SYNC_SCHEDULE_HOURS_UTC } from '../infra/constructs/sync-timing.js';
+import { DEFAULT_DAILY_BUDGET_USD, DEFAULT_MONTHLY_BUDGET_USD } from '../infra/config.js';
+import { REFUSAL_ALARM_SETTINGS } from '../infra/constructs/observability-construct.js';
+import { SOURCE_IMPORT_DEFAULTS, SYNC_SCHEDULE_HOURS_UTC } from '../infra/constructs/sync-timing.js';
 import { PRODUCTION_CONTEXT_KEYS } from '../infra/deployment-config.js';
 import { LIVE_DOCS, readDoc } from './support/live-docs.js';
 
@@ -129,5 +132,131 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
       if (actual !== expected) mismatches.push(`${docKey}: doc=${JSON.stringify(actual)} code=${JSON.stringify(expected)}`);
     }
     expect(mismatches).toEqual([]);
+  });
+
+  it('lists no stale or unknown key in Required or Optional context keys (two-way check)', () => {
+    const sectionOf = (heading: string): string => {
+      const start = doc.indexOf(`### ${heading}`);
+      const next = doc.indexOf('\n### ', start + 4);
+      return doc.slice(start, next === -1 ? undefined : next);
+    };
+    const keysInTable = (section: string): string[] => {
+      const lines = section.split('\n');
+      const keys: string[] = [];
+      let inKeyTable = false;
+      for (const line of lines) {
+        if (/^\|\s*Key\s*\|/.test(line)) {
+          inKeyTable = true;
+          continue;
+        }
+        if (inKeyTable && /^\|---/.test(line)) continue;
+        if (inKeyTable && !line.startsWith('|')) {
+          inKeyTable = false;
+          continue;
+        }
+        if (!inKeyTable) continue;
+        const firstCell = line.split('|')[1]?.trim() ?? '';
+        const key = /^`([^`]+)`$/.exec(firstCell)?.[1];
+        if (key) keys.push(key);
+      }
+      return keys;
+    };
+    const knownRequired = new Set<string>(PRODUCTION_CONTEXT_KEYS.filter((k) => k.required).map((k) => k.key));
+    const knownOptional = new Set<string>(PRODUCTION_CONTEXT_KEYS.filter((k) => !k.required).map((k) => k.key));
+    // Required context keys section also has a second "Code default" table with dev-only rerank keys.
+    const requiredFirstTable = sectionOf('Required context keys').split('\n\nA deploy without')[0]!;
+    const staleRequired = keysInTable(requiredFirstTable).filter((k) => !knownRequired.has(k));
+    const staleOptional = keysInTable(sectionOf('Optional context keys')).filter((k) => !knownOptional.has(k));
+    expect({ staleRequired, staleOptional }).toEqual({ staleRequired: [], staleOptional: [] });
+  });
+
+  it('states the code defaults for budgets, refusal alarms, schedule/org flags, and sourceImport', () => {
+    const defaults = documentedDefaults();
+    expect(defaults.get('monthlyBudgetUsd')).toBe(String(DEFAULT_MONTHLY_BUDGET_USD));
+    expect(defaults.get('dailyBudgetUsd')).toBe(String(DEFAULT_DAILY_BUDGET_USD));
+    expect(defaults.get('refusalAlarmCount')).toBe(String(REFUSAL_ALARM_SETTINGS.refusalAlarmCount.fallback));
+    expect(defaults.get('refusalAlarmMinutes')).toBe(String(REFUSAL_ALARM_SETTINGS.refusalAlarmMinutes.fallback));
+    expect(defaults.get('organizationManagementAccount')).toBe('false');
+    expect(defaults.get('syncSchedulesEnabled')).toBe('false');
+
+    const gitlab = SOURCE_IMPORT_DEFAULTS.gitlab;
+    const confluence = SOURCE_IMPORT_DEFAULTS.confluence;
+    expect(doc).toContain(`| GitLab | ${gitlab.requestsPerMinute} | ${gitlab.concurrency} |`);
+    expect(doc).toContain(`| Confluence | ${confluence.requestsPerMinute} | ${confluence.concurrency} |`);
+  });
+
+  it('documents every INGESTION_ENV variable and the exact QUERY_SETTINGS env variable count', () => {
+    const envVars = Object.values(INGESTION_ENV);
+    expect(envVars.length).toBeGreaterThan(10);
+    const missing = envVars.filter((v) => !doc.includes(`\`${v}\``));
+    expect(missing, 'Add missing INGESTION_ENV variables to docs/deploy/configuration-reference.md').toEqual([]);
+
+    const queryEnvCount = Object.values(QUERY_SETTINGS).filter((r) => 'env' in r && r.env).length;
+    expect(doc).toContain(`reads ${queryEnvCount} environment variables`);
+    expect(readDoc('docs/system/code.md')).toContain(`There are ${queryEnvCount} variables`);
+  });
+});
+
+describe('documented config examples, audit queries, and code fences match code', () => {
+  it('docs/deploy/prepare.md production.json snippet uses only known PRODUCTION_CONTEXT_KEYS', () => {
+    const prepare = readDoc('docs/deploy/prepare.md');
+    const match = /```json\n([\s\S]*?)\n```/.exec(prepare);
+    expect(match, 'expected a json block in docs/deploy/prepare.md').not.toBeNull();
+    const block = match![1]!;
+    const ctxMatch = /"context"\s*:\s*\{([\s\S]*?)\}/.exec(block);
+    expect(ctxMatch, 'expected a context object in the prepare.md json block').not.toBeNull();
+    const keys = [...ctxMatch![1]!.matchAll(/"([a-zA-Z0-9_]+)"\s*:/g)].map((m) => m[1]!);
+    expect(keys.length).toBeGreaterThan(10);
+    const known = new Set<string>(PRODUCTION_CONTEXT_KEYS.map((k) => k.key));
+    expect(keys.filter((k) => !known.has(k))).toEqual([]);
+  });
+
+  it('Logs Insights queries in docs/operations.md reference only fields on QueryAuditEvent', () => {
+    const auditSrc = readDoc('src/modules/interfaces/audit-log.ts');
+    const iface = /export interface QueryAuditEvent \{([\s\S]*?)\n\}/.exec(auditSrc);
+    expect(iface).not.toBeNull();
+    const validFields = new Set([...iface![1]!.matchAll(/readonly\s+([a-zA-Z0-9_]+)\??:/g)].map((m) => m[1]!));
+    expect(validFields.size).toBeGreaterThan(10);
+
+    const ops = readDoc('docs/operations.md');
+    const queries = [
+      ...ops.matchAll(/^\s*(?:stats|filter)\s+.+$/gm),
+    ].map((m) => m[0]!);
+    expect(queries.length).toBeGreaterThan(3);
+
+    const referenced = new Set<string>();
+    for (const q of queries) {
+      for (const [, list] of q.matchAll(/\bfields\s+([^|]+)/g)) {
+        for (const item of list!.split(',')) {
+          const token = item.trim();
+          if (token.startsWith('@') || token.includes('(')) continue;
+          const name = /^([a-zA-Z][a-zA-Z0-9_]*)$/.exec(token)?.[1];
+          if (name) referenced.add(name);
+        }
+      }
+      for (const [, field] of q.matchAll(/\bby\s+([a-zA-Z][a-zA-Z0-9_]*)/g)) referenced.add(field!);
+      for (const [, field] of q.matchAll(/\bfilter\s+([a-zA-Z][a-zA-Z0-9_]*)\s*(?:=|>=|<=|>|<)/g)) referenced.add(field!);
+    }
+    expect(referenced.size).toBeGreaterThan(5);
+    const unknown = [...referenced].filter((f) => !validFields.has(f));
+    expect(unknown, 'Logs Insights queries in docs/operations.md must use QueryAuditEvent fields').toEqual([]);
+  });
+
+  it('every fenced code block in docs/ has an explicit language tag', () => {
+    const unlabeled: string[] = [];
+    for (const docPath of LIVE_DOCS.filter((p) => p.startsWith('docs/'))) {
+      let inFence = false;
+      readDoc(docPath).split('\n').forEach((line, i) => {
+        const m = /^(\s*)```(.*)$/.exec(line);
+        if (!m) return;
+        if (!inFence) {
+          inFence = true;
+          if (!m[2]!.trim()) unlabeled.push(`${docPath}:${i + 1}`);
+        } else {
+          inFence = false;
+        }
+      });
+    }
+    expect(unlabeled, 'Add a language tag (e.g. text, bash, json, sql) to every opening ``` fence in docs/').toEqual([]);
   });
 });

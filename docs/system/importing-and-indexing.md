@@ -1,6 +1,6 @@
 # Importing and indexing
 
-In order to keep the index in line with the sources, we run a sync: one run that copies the changed documents of one source into the Corpus bucket, the S3 bucket that holds the documents and their metadata files, and then indexes them in the Bedrock Knowledge Base, which builds the vector index that questions search. To see the rest of the design, read [Architecture](architecture.md) for the system on AWS and the RAG pipeline, [Answering](answering.md) for the question path and [Code](code.md) for the shape of the code.
+In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. To see the rest of the design, read [Answering](answering.md) for the question path, [Architecture](architecture.md) for the AWS stacks, and [Code](code.md) for the shape of the code.
 
 ??? example "Step through a sync"
 
@@ -10,7 +10,7 @@ In order to keep the index in line with the sources, we run a sync: one run that
 
 In order to keep the index in line with the sources, a sync runs twice a day for each source when the schedules are enabled. A schedule starts the import machine, the ImportSource step function, for each source. ImportSource first locks the source with the source lock, a record in the DynamoDB system state table that names the one run allowed to write the source's documents, and then it starts a separate run for each project or space. Each of these runs calls the importer Lambda until its project or space is done, and the importer writes only changed documents, using one state file per project or space to resume after a stop.
 
-After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock Ingestion job for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#index-age-and-warnings) (the time of the last import that was fully indexed) in the same table and releases the lock.
+After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) (the time of the last import that was fully indexed) in the same table and releases the lock.
 
 The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import. For each source, the diagram below has its schedule, its ImportSource execution and its IndexSource run, with the queue and the Knowledge Base that both sources share. To look up a state name, a timing or a limit of the sync, read the [Sync reference](sync-reference.md).
 
@@ -156,7 +156,7 @@ To see the write rules, half-written safety and held-back document conditions in
 
 ## How IndexSource indexes the source
 
-In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import (a duplicate starts nothing new; 5 failures send the message to `IndexSourceDlq`).
+In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. A duplicate request starts nothing new, and 5 failures send the message to `IndexSourceDlq`.
 
 IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base (1 concurrent Ingestion job), so if both IndexSource runs meet, Bedrock refuses the second start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"RAG sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)).
 
@@ -191,7 +191,7 @@ To see each state of IndexSource and what each ending of the job does to the las
 
 ## How the source lock keeps 2 runs apart
 
-In order to stop 2 runs from importing and indexing the same source at once (racing on S3, state files or document/metadata pairs), each source has 1 [Source lock](../glossary.md#how-a-sync-works). The lock is held from the start of the import to the commit or release at the end of indexing, carries a fixed expiry, and is recovered automatically by the next schedule once safe ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
+In order to stop 2 runs from importing and indexing the same source at once (racing on S3, state files or document/metadata pairs), each source has 1 [Source lock](../glossary.md#source-lock). The lock is held from the start of the import to the commit or release at the end of indexing, carries a fixed expiry, and is recovered automatically by the next schedule once safe ([The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery)).
 
 ## How a document becomes a retrievable chunk
 
@@ -201,7 +201,7 @@ To see each stage, read [Stages 1 to 4 of the RAG pipeline](sync-reference.md#st
 
 ## What Content owners and the Owner see
 
-A Content owner sees edits in answers once a scheduled sync imports and indexes them; every answer and Refusal shows the Index age, pages marked deprecated are excluded once indexed, and a project or space that leaves the configured list leaves the index on the next sync ([Publish, change or remove a page](journey-content-owner.md)).
+A Content owner sees edits in answers once a scheduled sync imports and indexes them ([Publish, change or remove a page](journey-content-owner.md)). Every answer and Refusal shows the Index age. Pages marked deprecated are excluded once indexed, and a project or space removed from the configured list leaves the index on the next sync.
 
 In order to report sync failures, failed runs send 1 email (`"RAG sync: import failed"` or `"RAG sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
 

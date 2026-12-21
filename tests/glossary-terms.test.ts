@@ -73,4 +73,12 @@ describe('live docs use the glossary words', () => {
     expect(agentTerms.length).toBeGreaterThan(0);
     expect(agentTerms).toEqual(readerTerms);
   });
+
+  it('gives every glossary term its own <a id="..."> anchor in docs/glossary.md', () => {
+    const slug = (term: string) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const glossary = readDoc('docs/glossary.md');
+    const terms = [...readDoc('GLOSSARY.md').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]!);
+    const missing = terms.filter((term) => !glossary.includes(`<a id="${slug(term)}"></a>`));
+    expect(missing, 'Add <a id="<slug>"></a> above each term in docs/glossary.md').toEqual([]);
+  });
 });
