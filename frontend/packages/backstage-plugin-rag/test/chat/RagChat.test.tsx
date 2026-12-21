@@ -855,3 +855,32 @@ describe('<RagChat> conversation thread', () => {
     expect(sessionHeader(calls[1])).toBe('sess-1');
   });
 });
+
+describe('RagChat "New conversation" while an answer loads', () => {
+  it('clears the pending question and the loading state, and the late answer does not appear', async () => {
+    let release: (r: Response) => void = () => {};
+    let calls = 0;
+    const fetchImpl = (() => {
+      calls += 1;
+      if (calls === 1) return Promise.resolve(jsonResponse(200, groundedAnswer));
+      return new Promise<Response>((resolve) => { release = resolve; });
+    }) as typeof fetch;
+    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    let reset: (() => void) | null = null;
+    render(<RagChat client={client} onNewConversationChange={(r) => { reset = r; }} />);
+
+    typeAndSubmit('first question');
+    await screen.findByText(/Rayleigh scattering/);
+    typeAndSubmit('second question');
+    expect(await screen.findByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(screen.getAllByText('second question')).toHaveLength(1);
+
+    act(() => { (reset as (() => void) | null)?.(); });
+
+    expect(screen.queryByRole('button', { name: 'Stop' })).not.toBeInTheDocument();
+    expect(screen.queryByText('second question')).not.toBeInTheDocument();
+    await act(async () => { release(jsonResponse(200, { ...groundedAnswer, answer: 'LATE ANSWER' })); });
+    expect(screen.queryByText(/LATE ANSWER/)).not.toBeInTheDocument();
+    expect(screen.queryByText('first question')).not.toBeInTheDocument();
+  });
+});

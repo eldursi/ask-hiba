@@ -3561,6 +3561,20 @@
     "key": []
   },
   {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat/discovery-abort.test.ts",
+    "type": "file",
+    "summary": "Tests that a stalled API address lookup ends at once on Stop or timeout.",
+    "details": "Checks the client settles as cancelled or timed out while the lookup is pending, sends no request when the lookup answers late, and leaves no unhandled rejection. Feedback gets the same checks.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-safety.test.tsx",
+    "type": "file",
+    "summary": "Tests that answer text cannot pass for a citation marker, and that errors and copy stay safe.",
+    "details": "Checks a written link titled Source 1 is no marker, a link that is not http(s) is plain text, a network failure shows fixed wording, and the copy button starts no timer after unmount.",
+    "key": []
+  },
+  {
     "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-view-model.test.ts",
     "type": "file",
     "summary": "Tests the display rules: answers, markers, refusals, errors and the index line.",

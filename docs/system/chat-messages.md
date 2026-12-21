@@ -105,7 +105,8 @@ An error box replaces the reply: its title names the problem and the message und
 | Something went wrong | "The answer took too long and was stopped. Try again." | The answer did not finish within the API deadline (about 21 seconds, [Limits on the question path](question-path-reference.md#limits-on-the-question-path)). | Try again. |
 | Something went wrong | "Backstage could not reach HIBA. Try again in a few minutes." | The plugin could not reach the API, or the API returned non-JSON. | Try again in a few minutes. |
 | Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout (`rag.timeoutMs`) is lower than the browser's 35-second wait and the API took longer. | Try again. |
-| Something went wrong | The browser's own text, such as "Failed to fetch", or "Request failed with status N" | The browser lost the connection, or received an unexpected status with no message (such as HTTP 500). | Check your connection and try again. |
+| Something went wrong | "Couldn't connect to HIBA. Check your connection and try again." | The browser lost the connection, or could not read the reply. | Check your connection and try again. |
+| Something went wrong | "Request failed with status N" | The browser received an unexpected status with no message (such as HTTP 500). | Try again shortly. |
 | Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask with other words. |
 | Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4,000 characters. The chat box sets no limit, so you learn this only after you send. | Shorten the question. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or origin (points to a changed setup when seen in Backstage). | Report it. |

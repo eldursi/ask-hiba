@@ -14,6 +14,11 @@ interface UseRagQueryResult {
   ask: (text: string, sessionId?: string) => Promise<RagResult | null>;
   /** Stops the in-flight request, if any. The result comes back as `kind: 'cancelled'`. */
   cancel: () => void;
+  /**
+   * Drops the in-flight request at once: aborts it, ignores its result and clears `loading`, without
+   * waiting for the client to settle.
+   */
+  dropInFlight: () => void;
   loading: boolean;
 }
 
@@ -52,6 +57,13 @@ export function useRagQuery(client: RagClient): UseRagQueryResult {
     inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
   }, []);
 
+  const dropInFlight = useCallback(() => {
+    latestRequestId.current += 1;
+    inFlight.current?.abort(RAG_CANCEL_ABORT_REASON);
+    inFlight.current = null;
+    setLoading(false);
+  }, []);
+
   const ask = useCallback(
     async (text: string, sessionId?: string) => {
       const requestId = latestRequestId.current + 1;
@@ -88,7 +100,7 @@ export function useRagQuery(client: RagClient): UseRagQueryResult {
     [client]
   );
 
-  return { ask, cancel, loading };
+  return { ask, cancel, dropInFlight, loading };
 }
 
 /** What `useRagConversation` returns. */
@@ -115,7 +127,7 @@ interface UseRagConversationResult {
  * conversation is dropped instead of landing in the new, empty thread.
  */
 export function useRagConversation(client: RagClient): UseRagConversationResult {
-  const { ask: askOnce, cancel, loading } = useRagQuery(client);
+  const { ask: askOnce, cancel, dropInFlight, loading } = useRagQuery(client);
   const [conversation, setConversation] = useState<RagConversation>(NEW_CONVERSATION);
   /** The latest conversation, read at ask time: a quick second question still sees the newest session. */
   const latest = useRef<RagConversation>(NEW_CONVERSATION);
@@ -137,9 +149,9 @@ export function useRagConversation(client: RagClient): UseRagConversationResult 
   const reset = useCallback(() => {
     generation.current += 1;
     latest.current = NEW_CONVERSATION;
-    cancel();
+    dropInFlight();
     setConversation(NEW_CONVERSATION);
-  }, [cancel]);
+  }, [dropInFlight]);
 
   return { ask, cancel, reset, loading, conversation };
 }

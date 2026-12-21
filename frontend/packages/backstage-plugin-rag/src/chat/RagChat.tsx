@@ -115,9 +115,15 @@ export function RagChat(props: RagChatProps): React.JSX.Element {
   // Empty while loading, so the same line twice in a row ("Answer ready") is read again.
   const announcement = newestTurn && !loading ? turnAnnouncement(newestTurn.result) : '';
 
+  // "New conversation" also drops the pending question: its answer is dropped and never clears it.
+  const newConversation = useCallback(() => {
+    setPending(null);
+    reset();
+  }, [reset]);
+
   useEffect(() => {
-    onNewConversationChange?.(hasTurns ? reset : null);
-  }, [hasTurns, reset, onNewConversationChange]);
+    onNewConversationChange?.(hasTurns ? newConversation : null);
+  }, [hasTurns, newConversation, onNewConversationChange]);
 
   // While a question is in flight, keep its pending bubble, at the bottom, in view.
   useEffect(() => {

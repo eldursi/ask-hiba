@@ -611,7 +611,7 @@
       "payload": "answer id + verdict",
       "detail": "`POST /feedback` sends the feedback input, including `traceId`, `verdict` and the optional category and comment.",
       "citations": [
-        {"path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts", "anchor": "const response = await this.fetchImpl(`${await this.resolveBaseUrl()}/feedback`, {", "role": "call / write"}
+        {"path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts", "anchor": "const response = await this.fetchImpl(`${baseUrl}/feedback`, {", "role": "call / write"}
       ]
     },
     {

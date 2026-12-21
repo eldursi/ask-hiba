@@ -126,7 +126,7 @@ When the reader sends a question, the box clears and the question shows as a bub
 From top to bottom, an answer has these parts:
 
 - The answer body renders as Markdown with no box around it.
-- Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL.
+- Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL. Only these links get the marker style; a link the answer text writes itself is drawn as a normal link, and a link that is not http(s) is drawn as plain text.
 - Below the body, an ordered list labelled "Citations" shows a small chip for each source, with its number and its title, which links to the page in a new tab. When the source has a date, the chip also shows "updated" and the date in the reader's locale.
 - An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line, which shows how old the indexed docs are. When the index is stale or partial, the age line shows an amber dot.
 
@@ -204,7 +204,6 @@ The chat has these outstanding checks and limits:
 1. Backstage themes other than the Material UI v4 defaults are not checked for contrast in a host.
 2. The daily question cap and the Spend stop (a DynamoDB item that closes `/query` until a person clears it) are not faults, but they use the red error box.
 3. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the reader usually sees "Request stopped" and not the plugin's timeout sentence.
-4. A browser network failure shows the raw cause, for example "Failed to fetch".
-5. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
-6. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
-7. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.
+4. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
+5. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
+6. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.

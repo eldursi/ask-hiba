@@ -2,7 +2,7 @@
 // Must not decide wording; that is `answer-view-model.ts`.
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
-import { CITATIONS_LABEL, COPY_BUTTON, citationLinker, isMarkerTitle, toAnswerView, type IndexView } from './answer-view-model.js';
+import { CITATIONS_LABEL, COPY_BUTTON, MARKER_ATTRIBUTE, citationLinker, isWebLink, toAnswerView, type IndexView } from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import type { RagAnswer } from './types.js';
 import { CitationCard } from './CitationCard.js';
@@ -50,11 +50,14 @@ export function IndexNotice({ index }: { index?: IndexView }): React.JSX.Element
   );
 }
 
-// Every link in an answer opens in a new tab. A `[n]` marker link (its title made by
-// `markerTitle`) is drawn as a small numbered pill, and its title is its screen-reader name.
+// Every web link in an answer opens in a new tab; any other link is drawn as plain text. A `[n]`
+// marker link (tagged by `citationLinker`, not by its title) is drawn as a small numbered pill,
+// and its title is its screen-reader name.
 const MARKDOWN_COMPONENTS: Components = {
-  a: ({ href, title, children }) => {
-    const marker = isMarkerTitle(title);
+  a: (props) => {
+    const { href, title, children } = props;
+    if (!isWebLink(href)) return <span>{children}</span>;
+    const marker = (props as Record<string, unknown>)[MARKER_ATTRIBUTE] === 'true';
     return (
       <a
         href={href}
@@ -81,11 +84,20 @@ const COPY_ICONS = { idle: 'copy', copied: 'check', failed: 'warn' } as const;
 function CopyButton({ text }: { text: string }): React.JSX.Element | null {
   const [copyState, setCopyState] = useState<keyof typeof COPY_BUTTON>('idle');
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(resetTimer.current), []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      clearTimeout(resetTimer.current);
+    };
+  }, []);
 
   if (typeof navigator.clipboard?.writeText !== 'function') return null;
 
   const showResult = (state: 'copied' | 'failed'): void => {
+    // The copy can finish after the answer is gone: set no state and start no timer then.
+    if (!mounted.current) return;
     setCopyState(state);
     clearTimeout(resetTimer.current);
     resetTimer.current = setTimeout(() => setCopyState('idle'), COPY_RESULT_MS);

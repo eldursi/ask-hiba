@@ -57,4 +57,47 @@ describe('useRagConversation', () => {
     expect(result.current.conversation).toEqual({ turns: [] });
     expect(result.current.loading).toBe(false);
   });
+
+  it('a reset clears loading at once when the request cannot be stopped', async () => {
+    // A discovery lookup that never settles and a fetch that ignores abort: nothing ends the request.
+    const client = new RagClient({
+      apiBaseUrl: () => new Promise<string>(() => {}),
+      fetchImpl: (() => new Promise<Response>(() => {})) as typeof fetch,
+    });
+    const { result } = renderHook(() => useRagConversation(client));
+
+    act(() => { void result.current.ask('stuck question'); });
+    expect(result.current.loading).toBe(true);
+    act(() => { result.current.reset(); });
+
+    expect(result.current.loading).toBe(false);
+    expect(result.current.conversation).toEqual({ turns: [] });
+  });
+
+  it('after a reset, a new question gets its own answer, not the old one', async () => {
+    let calls = 0;
+    const releases: Array<(r: Response) => void> = [];
+    const fetchImpl = (() => new Promise<Response>((resolve) => { calls += 1; releases.push(resolve); })) as typeof fetch;
+    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+    const { result } = renderHook(() => useRagConversation(client));
+    const ok = (id: string) => new Response(JSON.stringify(answer(id, `s-${id}`)), { status: 200, headers: { 'content-type': 'application/json' } });
+
+    let first: Promise<RagResult | null> = Promise.resolve(null);
+    let second: Promise<RagResult | null> = Promise.resolve(null);
+    act(() => { first = result.current.ask('old'); });
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+    act(() => { result.current.reset(); });
+    act(() => { second = result.current.ask('new'); });
+    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+    await act(async () => {
+      releases[0]?.(ok('old'));
+      releases[1]?.(ok('new'));
+      await Promise.all([first, second]);
+    });
+
+    expect(calls).toBe(2);
+    expect(await first).toBeNull();
+    expect(result.current.conversation.turns.map((t) => t.question)).toEqual(['new']);
+    expect(result.current.loading).toBe(false);
+  });
 });

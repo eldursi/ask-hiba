@@ -162,10 +162,18 @@ function markerTitle(sourceNumber: number | string): string {
   return `Source ${sourceNumber}`;
 }
 
-/** True when a link title is a marker title, so `<AnswerView>` draws that link as a marker. */
-export function isMarkerTitle(title: string | undefined): boolean {
-  const sourceNumber = title?.match(/\d+$/)?.[0];
-  return sourceNumber !== undefined && title === markerTitle(sourceNumber);
+/** The attribute `citationLinker` puts on each link it makes: text written in an answer cannot set it. */
+export const MARKER_ATTRIBUTE = 'data-rag-marker';
+
+/** True for an `http:` or `https:` URL: the only links an answer may draw as links. */
+export function isWebLink(href: string | undefined): boolean {
+  if (!href) return false;
+  try {
+    const { protocol } = new URL(href);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
@@ -179,6 +187,7 @@ interface MarkdownNode {
   value?: string;
   url?: string;
   title?: string | null;
+  data?: { hProperties: Record<string, string> };
   children?: MarkdownNode[];
 }
 
@@ -200,7 +209,7 @@ function splitMarkers(text: string, hrefFor: (sourceNumber: number) => string | 
     const href = hrefFor(Number(sourceNumber));
     if (!href) continue;
     if (match.index > textStart) nodes.push({ type: 'text', value: text.slice(textStart, match.index) });
-    nodes.push({ type: 'link', url: href, title: markerTitle(sourceNumber), children: [{ type: 'text', value: sourceNumber }] });
+    nodes.push({ type: 'link', url: href, title: markerTitle(sourceNumber), data: { hProperties: { [MARKER_ATTRIBUTE]: 'true' } }, children: [{ type: 'text', value: sourceNumber }] });
     textStart = match.index + marker.length;
   }
   if (textStart < text.length) nodes.push({ type: 'text', value: text.slice(textStart) });
@@ -413,6 +422,9 @@ export function ragErrorMessage(error: RagError): string {
       );
     case RAG_ERROR_KIND.cancelled:
       return 'Request cancelled.';
+    // The raw text is a runtime artefact ("Failed to fetch", a JSON parse error, an HTML page).
+    case RAG_ERROR_KIND.network:
+      return "Couldn't connect to HIBA. Check your connection and try again.";
     // Purpose-written: a 401 or 403 with no backend sentence (in practice from Backstage),
     // and the API's own shared-secret refusal, whose body says only "forbidden".
     case RAG_ERROR_KIND.notAllowed:
