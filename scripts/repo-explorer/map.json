@@ -2205,6 +2205,13 @@
     "key": []
   },
   {
+    "path": "ingestion/core/scope-run.wait-limit.test.ts",
+    "type": "file",
+    "summary": "Tests that a Retry-After over 1 hour fails its project or space.",
+    "details": "It runs the real HTTP clients over fake GitLab and Confluence APIs, the real adapters and the real scope run. Cases cover exactly 3,600 s, 3,601 s, an HTTP date 2 hours ahead and the largest safe integer, for a listing and for a read. They check that stored documents and saved progress stay, that no failure is counted for the document and that the next run completes.",
+    "key": []
+  },
+  {
     "path": "ingestion/core/state-write-refusal.test.ts",
     "type": "file",
     "summary": "Tests that AccessDenied and NoSuchBucket on a state write keep their name.",
@@ -2755,12 +2762,13 @@
     "path": "ingestion/core/retry.ts",
     "type": "file",
     "summary": "Retries temporary HTTP errors and limits the request rate for every source call.",
-    "details": "A call runs at most 4 times. A Retry-After (in seconds or as an HTTP date) is waited in full when it fits the time this Lambda call can still sleep, and otherwise throws WaitRequired so the worker saves its progress and Step Functions waits. Without Retry-After it waits a jittered backoff, and it stops when the run waits more than 180 s in total. The policy also spaces requests to a calls-per-minute limit and counts requests and HTTP 429 answers.",
+    "details": "A call runs at most 4 times. A Retry-After (in seconds or as an HTTP date) is waited in full when it fits the time this Lambda call can still sleep, and otherwise throws WaitRequired so the worker saves its progress and Step Functions waits. The scope run turns a wait of more than 3,600 s into a failed project or space. Without Retry-After it waits a jittered backoff, and it stops when the run waits more than 180 s in total. The policy also spaces requests to a calls-per-minute limit and counts requests and HTTP 429 answers.",
     "key": [
       "RetryPolicy",
       "HttpError",
       "WaitRequired",
-      "retryAfterSeconds"
+      "retryAfterSeconds",
+      "MAX_REQUESTED_WAIT_SECONDS"
     ]
   },
   {
@@ -4145,6 +4153,13 @@
       "runs no scheduled sync with no source",
       "creates credential secrets"
     ]
+  },
+  {
+    "path": "tests/wait-limit-workflow.test.ts",
+    "type": "file",
+    "summary": "Tests the ImportSource workflow when a source asks for a wait over 1 hour.",
+    "details": "The importer answers come from the real scope run, and the real ImportSource machine runs them in the ASL simulator. Cases check that the other projects finish, that WaitForRetryAfter is not entered and what the index request says, for a listing and for a read, and when every project or space fails.",
+    "key": []
   },
   {
     "path": "tests/asl-simulator.test.ts",

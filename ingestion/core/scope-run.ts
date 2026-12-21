@@ -9,7 +9,7 @@ import {
   classify, countFailure, finish, operationsFor, recordChange,
   type DocChange, type ObjectName, type Operation, type Run,
 } from './plan.js';
-import { WaitRequired } from './retry.js';
+import { MAX_REQUESTED_WAIT_SECONDS, WaitRequired } from './retry.js';
 import type { ReadResult, Ref } from './scope-adapter.js';
 import {
   documentKey, metadataKey, type DocRecord, type FetchingStage, type ScopeState,
@@ -35,6 +35,9 @@ export interface RunScopeDeps extends ScopeRunDeps {
   readonly corpus: CorpusPort;
 }
 
+
+// The 1 error line of a read that the source asked to wait for longer than `MAX_REQUESTED_WAIT_SECONDS`. It has no alarm.
+const WAIT_TOO_LONG_LOG = 'RAG_INGEST_WAIT_TOO_LONG';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -208,18 +211,25 @@ export async function runScope(deps: RunScopeDeps, request: ScopeRequest): Promi
     if (pending.length === 0) break;
     const results: (readonly [Ref, ReadResult])[] = [];
     let paused: ScopeRunResult | null = null;
+    let tooLong: number | null = null;
     for (const ref of pending.slice(0, BATCH_SIZE)) {
       if (deps.shouldStop()) { paused = { status: 'more' }; break; }
       try {
         results.push([ref, await deps.adapter.read(ref, work.target)]);
       } catch (error) {
         if (!(error instanceof WaitRequired)) throw error;
-        paused = { status: 'retry', retryAfterSeconds: error.seconds };
+        if (error.seconds > MAX_REQUESTED_WAIT_SECONDS) tooLong = error.seconds;
+        else paused = { status: 'retry', retryAfterSeconds: error.seconds };
         break;
       }
     }
     if (results.length > 0) state = await writeBatch(deps, file, state, results, run);
     if (paused) return stop(paused, state);
+    if (tooLong !== null) {
+      // The source is busy, the document is not broken: no failure is counted, and the fetching stage stays for the next import.
+      deps.log.error(`${WAIT_TOO_LONG_LOG} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, retryAfterSeconds: tooLong, limitSeconds: MAX_REQUESTED_WAIT_SECONDS })}`);
+      return stop({ status: 'failed', error: 'DocumentReadFailed' }, state);
+    }
   }
   // Rule 10: a key in `failures` was read and failed, and has not been read since: its change is not stored.
   const finished = finish(state, work.target, Object.keys(state.failures));

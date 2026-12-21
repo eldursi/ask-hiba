@@ -118,6 +118,8 @@ The sync machines have no failed-run alarm, so the email is the signal, and its 
 | `SendIndexRequest` failed (D2.6) | `ImportFailed` | Not run | none |
 | `MarkDraining` failed (D2.5) | `ImportFailed` | Not run | none |
 | One project or space unreadable, others fine (D3.2) | `RequestSent`, `partial: true` | Commits | `<Source>ImportStaleProjectAlarm` |
+| A source asks for a wait over 1 hour while it lists (D3.11) | `RequestSent`, `partial: true`; `ImportFailed` with `ListingUnavailable` when every project or space does the same | Commits, or not run | `<Source>ImportStaleProjectAlarm` |
+| A source asks for a wait over 1 hour while it is read (D3.11) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
 | One file cannot be read (D4.3) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
 | Start rejected, no active job (D6.1) | - | `Failed` (`IndexFailed`), `startRejected` | none |
 | Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `Failed` (`IndexFailed`) | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
@@ -227,7 +229,7 @@ When `compare` fails, times out (`compare_timeout`), sees a force-pushed SHA, or
 
 ### D3.5 A large project or space needs many importer calls
 
-Each project or space runs as its own child execution. An importer call returns `more`, `retry` (with a wait time), `complete` or `failed`, saves the state file after every batch of 25 documents, and stops when 120 s of its 900 s are left. A child that must retry waits while the others run. Retries allow 180 s of backoff waits per call, and a wait that the source asks for does not count. No call count and no deadline stop the loop, so the 12 h ImportSource timeout is the final limit. D3.10 gives the rate settings and the synth rule that refuses a bad pair.
+Each project or space runs as its own child execution. An importer call returns `more`, `retry` (with a wait time), `complete` or `failed`, saves the state file after every batch of 25 documents, and stops when 120 s of its 900 s are left. A child that must retry waits while the others run. Retries allow 180 s of backoff waits per call, and a wait that the source asks for does not count, up to 3,600 s (D3.11). No call count and no deadline stop the loop, so the 12 h ImportSource timeout is the final limit. D3.10 gives the rate settings and the synth rule that refuses a bad pair.
 
 The cleanup Lambda removes the documents of projects or spaces that left the allowlist. It deletes by prefix and returns `done` or `more`, with no cap, so a very large cleanup can reach the 25,000-event history limit of Step Functions. The ImportSource execution then fails, sends no index request and does not release the lock, and it sends no email, because the machine cannot catch the failure. Saved progress survives, and the next import runs after the lock expiry and the wait. Until the backlog clears, the source keeps its old last complete sync, and later the stale warning shows. Only the freshness alarm of the source reports it, after about 22 h. [Limits and trade-offs](sync-reference.md#limits-and-trade-offs) gives the event counts.
 
@@ -269,6 +271,15 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 | D3.8 | The stale warning later | `<Source>ImportErrorsAlarm`, and the email "RAG sync: import failed" names `StateCorruptError` | Upload `{` to `ingestion-state/confluence/<project or space>.json` in a scratch copy of the bucket, never the live one | none |
 | D3.9 | Nothing | Nothing | The adapter regression imports a page with 51 labels, with `deprecated` last, checks the stored metadata and checks that the next import reads no body and writes no corpus object | none |
 | D3.10 | `stale` on every answer until the first import ends | `GitLabImportDurationAlarm`, and `ImportSourceTimedOutExecutionsAlarm` for the ImportSource timeout | The first real sync with the full list; read `RAG_INGEST_SCOPE_DONE` in the importer log | Low: an import that passes the 12 h timeout resumes from its state files after the expiry and the wait |
+| D3.11 | Nothing at once; the next import tries again | A listing: `<Source>ImportStaleProjectAlarm`. A read: the `RAG_INGEST_WAIT_TOO_LONG` log line only | Unit tests with fake sources and the ASL simulator; no live source has asked for more than 1 hour | Low: the `Retry-After` values of the real sources are not observed |
+
+### D3.11 A source asks for a wait longer than 1 hour
+
+GitLab or Confluence answers 429 or 503 with a `Retry-After` of more than 3,600 s, as seconds or as an HTTP date. The importer does not wait. That project or space fails at once, the other projects and spaces continue, and the next scheduled import tries it again. A `Retry-After` of exactly 3,600 s still waits, as a shorter one does. Without this limit the child would wait until the 12 h timeout of ImportSource.
+
+- **While it lists.** The importer keeps the saved listing progress and the stored documents, and records the scope as unreadable. The reason names the seconds asked for. The importer logs 1 `RAG_INGEST_PROJECT_STALE` line, and the child returns `failed` with `ListingUnavailable`, as in D3.2. The import is complete with `partial: true`, unless every project or space is unreadable, which ends as in D3.1.
+- **While it reads a document.** The importer settles the documents it read before the wait, keeps the saved list of documents still to read, and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line with `source`, `projectOrSpace` and `retryAfterSeconds`. It has no alarm. The child returns `failed` with `DocumentReadFailed`, so the import is incomplete and the last complete sync does not move, as in D4.3. The document is not counted as a failed read, because the source is busy and the document is not broken, so it is not held back after 3 such runs. The next import resumes at the saved list.
+- **Every project or space asks.** For listings, the run ends as D3.1 describes. For reads, the index request goes out with `importComplete: false`, and indexing runs without a commit.
 
 ## D4. Fetch
 

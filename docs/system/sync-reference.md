@@ -143,10 +143,12 @@ Each child calls the importer Lambda, the function that reads one project or spa
 | Result | Meaning | What the child does |
 |---|---|---|
 | `more` | The call stopped at its time margin. | Calls again. |
-| `retry`, with a wait in seconds | The source asked for a pause. | Waits, then calls again. |
+| `retry`, with a wait in seconds | The source asked for a pause of 3,600 s or less. | Waits, then calls again. |
 | `complete`, with `partial` | The project or space is done. `partial` is true when a document is held back, a document that the importer did not write because it could not read it or its metadata was invalid. | Returns the result. |
-| `failed`, with `ListingUnavailable` | The listing failed. | Returns the result. |
-| `failed`, with `DocumentReadFailed` | A listed document was unread. | Returns the result. |
+| `failed`, with `ListingUnavailable` | The listing failed, or the source asked for a pause of more than 3,600 s while it was listed. | Returns the result. |
+| `failed`, with `DocumentReadFailed` | A listed document was unread, or the source asked for a pause of more than 3,600 s while a document was read. | Returns the result. |
+
+The importer never returns a `retry` above 3,600 s (`MAX_REQUESTED_WAIT_SECONDS` in `ingestion/core/retry.ts`). A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The call does not shorten the wait: the source is not called before it asked. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
 
 Any other result, or an importer error, ends the child as `unsafe`, because the call can still be writing. A child never ends as failed. The only error the machine retries is a Lambda throttle (`Lambda.TooManyRequestsException`), up to 6 times with a wait that starts at 30 s, doubles and stops at 300 s, because a throttled call never ran.
 

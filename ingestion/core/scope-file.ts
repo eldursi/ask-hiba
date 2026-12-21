@@ -15,6 +15,7 @@ import { PROJECT_STALE_LOG_TERM, type SyncSource } from '../../contracts/runtime
 import { ListingUnavailable, ScopeOwned, refusedBeforeApply } from './errors.js';
 import { stableJson, utcIso } from './formats.js';
 import { finish, plan, type Run } from './plan.js';
+import { MAX_REQUESTED_WAIT_SECONDS } from './retry.js';
 import type { ListOutcome, Ref, ScopeAdapter } from './scope-adapter.js';
 import {
   emptyState, parseState, serializeState,
@@ -221,13 +222,16 @@ async function exit(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState, resu
   return { result, stateBytes };
 }
 
-/** The listing failed after retries: keep everything, record `unreadable`, alarm ops. */
-async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUnavailable): Promise<Started> {
+/**
+ * The listing failed after retries: keep everything, record `unreadable`, alarm ops. `listing` is the saved progress
+ * to keep (default: the file's own).
+ */
+async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUnavailable, listing: ScopeState['listing'] = file.state.listing): Promise<Started> {
   const now = utcIso(deps.clock());
   const old = file.state.unreadable;
   const lastGoodSync = old ? old.lastGoodSync : await deps.lastGoodSync();
   deps.log.error(`${PROJECT_STALE_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, reason: error.reason, lastGoodSync })}`);
-  const state: ScopeState = { ...file.state, unreadable: { reason: error.reason, since: old ? old.since : now, lastGoodSync } };
+  const state: ScopeState = { ...file.state, listing, unreadable: { reason: error.reason, since: old ? old.since : now, lastGoodSync } };
   return exit(deps, file, state, { status: 'failed', error: 'ListingUnavailable' });
 }
 
@@ -258,6 +262,11 @@ export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Pro
   }
   if ('paused' in outcome) return exit(deps, file, { ...file.state, listing: outcome.paused }, { status: 'more' });
   if ('wait' in outcome) {
+    // A wait over the limit is not waited for: the scope counts as unreadable until the next import.
+    if (outcome.wait > MAX_REQUESTED_WAIT_SECONDS) {
+      const reason = `the source asked to wait ${outcome.wait} s, more than the limit of ${MAX_REQUESTED_WAIT_SECONDS} s`;
+      return unreadable(deps, file, new ListingUnavailable(reason), outcome.saved);
+    }
     return exit(deps, file, { ...file.state, listing: outcome.saved }, { status: 'retry', retryAfterSeconds: outcome.wait });
   }
 

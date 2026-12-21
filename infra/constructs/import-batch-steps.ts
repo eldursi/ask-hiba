@@ -1,7 +1,7 @@
 // The project-or-space child: 1 Standard child execution of ImportSource's Distributed Map
 // imports 1 GitLab project or Confluence space. 5 states: ImportBatch, ImportComplete?, WaitForRetryAfter,
-// ReturnImportResult, ReturnUnsafeWrites. No batch count, no busy branch, no wait cap: the worker decides
-// `more`, `retry` (Retry-After), `complete` or `failed` (`contracts/sync-protocol.contract.json` `worker`).
+// ReturnImportResult, ReturnUnsafeWrites. No batch count, no busy branch, no wait cap here: the worker decides
+// `more`, `retry` (Retry-After, 3,600 s at most; a longer one is `failed`), `complete` or `failed` (`contracts/sync-protocol.contract.json` `worker`).
 // The child never fails on a worker error: an error or an unknown answer returns `unsafe`, because that
 // call may have left a torn write; the parent then drains before it releases ownership. A refused call
 // (reserved concurrency) never ran, so only it is retried. Tests: infra/constructs/import-batch-steps.test.ts.

@@ -252,12 +252,21 @@ A GitLab project or a Confluence space could not be listed, and it keeps its doc
 1. Read `RAG_INGEST_PROJECT_STALE` in the importer log. It names the project or space and the reason.
 2. For a 401, replace the token, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes.
 3. If the project or space was withdrawn on purpose, follow [Withdrawn content](operations.md#withdrawn-content).
+4. If the reason reads "the source asked to wait N s, more than the limit of 3600 s", the source was busy and asked for a pause of more than 1 hour. Do nothing: the project or space keeps its documents, and the next scheduled import tries it again. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests a minute setting of the source.
 
 The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOPE_DONE` line shows `"status":"complete"`, with no new `RAG_INGEST_PROJECT_STALE` line. The line shows `"partial":false` only when no document of that project or space is held back, so a held-back document makes it `true` for an unrelated reason.
 
 ??? note "Partial imports and access revocations"
 
     A single unreadable project or space gives a partial import, and answers carry `index.partial: true`. When every project or space is unreadable, the run sends "RAG sync: import failed" with `ListingUnavailable` and releases the lock at once. A reason with HTTP 401, 403 or 404 can be an access revocation, so ask the Content owner the same day.
+
+### A source asked for a wait of more than 1 hour while it was read
+
+The importer log has 1 `RAG_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move. The documents already read stay written, and the document that was waiting is not counted as a failed read.
+
+1. Do nothing at once. The next scheduled import resumes at the saved list of documents.
+2. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests a minute setting of the source.
+3. If the last complete sync gets older than `indexWarnAfterHours`, the stale warning shows. It clears after the next import completes.
 
 ### A document is held back
 

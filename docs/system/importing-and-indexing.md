@@ -113,11 +113,11 @@ In order to let a large project or space span multiple Lambda calls, the importe
         alt the time margin is reached
             EX->>S3: save the listing, clear the owner mark
             EX-->>EX: return more
-        else the source asks for a wait
+        else the source asks for a wait of 1 hour or less
             EX-->>EX: return retry with retryAfterSeconds
-        else the project or space cannot be listed
+        else the project or space cannot be listed, or the source asks for a wait over 1 hour
             EX-->>EX: return failed - ListingUnavailable, the project or space is unreadable
-        else a listed document cannot be read
+        else a listed document cannot be read, or the source asks for a wait over 1 hour
             EX-->>EX: return failed - DocumentReadFailed, the import is incomplete
         else every document is handled
             EX->>S3: move the cursor, drop the listing, clear the owner mark

@@ -23,7 +23,7 @@ The folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS 
     The source lock errors (`LockLost`, `SourceLocked`, `CommitSuperseded`, `InspectionFailed`, `LockRecordInvalid`, `InvalidEvent`) are in `source-record.ts`.
     Each other error class sits in the 1 module that throws it: `cleanup-by-prefix.ts`, `retry.ts`, `env.ts`, `index-request.ts`, `../sources/http.ts`,
     `../aws/transient.ts`, `../handlers/index-consumer.ts`.
-  - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `trimText`, `splitTextLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
+  - `retry.ts` (D-61; `MAX_REQUESTED_WAIT_SECONDS`, the longest `Retry-After` an import waits for), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `trimText`, `splitTextLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
     `env.ts` (`required`, `requiredInt`, the allowlist parser), `index-request.ts` (the 5-key request),
     `source-record.ts` and `source-lock-port.ts` (the source lock, D-265).
 - `sources/` - the HTTP clients on the built-in `fetch`: `gitlab-client.ts`, `confluence-client.ts`, `http.ts`.
@@ -37,7 +37,7 @@ The folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS 
 
 ## How 1 call works
 1 call is `{source, projectOrSpace, owner}` and returns `more`, `retry`, `complete` or `failed`
-(`../contracts/sync-protocol.contract.json`). Steps: check the event and the source lock, read the state file, decide if
+(`../contracts/sync-protocol.contract.json`). `retry` carries at most `MAX_REQUESTED_WAIT_SECONDS` (3,600 s). A longer `Retry-After` fails the scope at once: a listing as `ListingUnavailable` (unreadable, `RAG_INGEST_PROJECT_STALE`), a read as `DocumentReadFailed` with 1 `RAG_INGEST_WAIT_TOO_LONG` line, no failure counted and the saved fetching stage kept. The call never shortens the wait. Steps: check the event and the source lock, read the state file, decide if
 anything is left (an unchanged GitLab project costs 2 source calls and 0 writes), take the owner mark, list, plan, remove, fetch and
 write in batches, move the cursor, clear the owner mark. The importers start no KB ingestion job: IndexSource does,
 started by the index request on SQS (ADR-0022).
@@ -93,7 +93,7 @@ A third source needs all of these, in 1 change:
   `core/scope-worker.test.ts`, `core/cleanup-by-prefix.test.ts`, `source-isolation.test.ts`.
 - Sources: `core/gitlab-scope-adapter.test.ts`, `core/confluence-scope-adapter.test.ts`, `sources/confluence-client.label-phases.test.ts`,
   `sources/gitlab-client.test.ts`, `sources/confluence-client.test.ts`, `core/gitlab-content.test.ts`,
-  `core/confluence-content.test.ts`, `sources/http.test.ts`, `core/retry.test.ts`.
+  `core/confluence-content.test.ts`, `sources/http.test.ts`, `core/retry.test.ts`, `core/scope-run.wait-limit.test.ts` (a `Retry-After` over 1 hour, both sources; the ImportSource side is `../tests/wait-limit-workflow.test.ts`).
 - Handlers: `handlers/run-import.test.ts` (the shared handler `runImport` and both importers), `handlers/cleanup-removed-content.test.ts`, `handlers/importer-config.gitlab.test.ts`, `handlers/importer-config.confluence.test.ts`.
 - Control path (D-265): `aws/scheduled-ownership.test.ts`, `aws/source-lock.test.ts`, `core/source-record.test.ts`, `handlers/accept-index-request.test.ts`,
   `handlers/finalise-index.test.ts`, `handlers/index-consumer.test.ts`, `aws/control-adapters.test.ts`, `core/index-request.test.ts` (the sync protocol contract).
@@ -146,6 +146,7 @@ malformed file raises at cold start: the import is closed by default. The reader
 - The state files of a source live under `ingestion-state/<source>/`, outside every indexed prefix. The state file has no format
   version number: a strict parser rejects any other shape. To reset 1 scope, follow "Reset 1 scope" in `../docs/operations.md`.
 - A change to the project or space list needs a redeploy (the allowlist files above are bundled into the package).
+- `RAG_INGEST_WAIT_TOO_LONG` is a log-only error line (`source`, `projectOrSpace`, `retryAfterSeconds`, `limitSeconds`); it is not in `contracts/runtime-constants.ts` and has no alarm.
 - `RAG_INGEST_SCOPE_DONE` has `source`, `projectOrSpace`, the result fields (`status`, plus `partial`, `retryAfterSeconds` or `error`),
   `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.
 - Error names reach Step Functions as thrown errors (`LockLost`, `ScopeOwned`, `CorpusWriteRefused`, `StateCorruptError`,

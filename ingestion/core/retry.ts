@@ -34,7 +34,13 @@ export class HttpError extends Error {
   }
 }
 
-/** The source asked for a wait longer than this call can sleep. The worker saves progress and returns `retry`. */
+/**
+ * The longest `Retry-After` an import waits for, in seconds. The scope run (`scope-file.ts`, `scope-run.ts`) fails
+ * the project or space at once when a source asks for more; the next scheduled import tries it again. Exactly this many seconds still wait.
+ */
+export const MAX_REQUESTED_WAIT_SECONDS = 3600;
+
+/** The source asked for a wait longer than this call can sleep. The worker saves progress and returns `retry`, up to `MAX_REQUESTED_WAIT_SECONDS`. */
 export class WaitRequired extends Error {
   constructor(readonly seconds: number) {
     super(`source asked to wait ${seconds} s`);
