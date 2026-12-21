@@ -3,18 +3,10 @@
 // `If-None-Match: *` for the first, so 2 writers cannot both win. The loser gets `StateConflict`.
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand } from '@aws-sdk/client-s3';
 import { STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
+import { StateConflict } from '../core/errors.js';
 import type { StateStorePort, StoredState } from '../core/scope-file.js';
 import { stateKey } from '../core/state.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
-
-/** The state file changed under this call, was deleted, or already exists: another writer got there first. */
-export class StateConflict extends Error {
-  constructor(readonly source: string, readonly scope: string, options?: { cause?: unknown }) {
-    super(`state of ${source} scope ${scope} changed under this call`, options);
-    this.name = 'StateConflict';
-  }
-}
-
 
 /** The state files of the scope run (`StateStorePort`). Keys come from `stateKey` (core/state.ts), their 1 home. */
 export class StateStore implements StateStorePort {

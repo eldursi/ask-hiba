@@ -106,10 +106,13 @@ async function cleanScope(deps: CleanupDeps, ownerMark: OwnerMarkDeps, scope: st
     file = await openScope(ownerMark, scope);
     await takeOwnerMark(ownerMark, file);
   } catch (error) {
-    // A live owner mark of another call, or an owner mark write that was refused or whose answer was lost.
+    // A live owner mark of another call, or an owner mark write that was refused or whose answer was lost. An
+    // `AccessDenied` or `NoSuchBucket` is not `ScopeOwned`: it ends the call (the other removed scopes wait for the next call).
     if (error instanceof ScopeOwned) return 'deferred';
     throw error;
   }
+  // Without the ETag of the state file there is no `If-Match` for its delete: leave the scope for the next call.
+  if (typeof file.etag !== 'string') return 'deferred';
   const prefix = scopePrefix(deps.source, scope);
   for (;;) {
     if (deps.shouldStop()) return 'more';
@@ -119,5 +122,5 @@ async function cleanScope(deps: CleanupDeps, ownerMark: OwnerMarkDeps, scope: st
     await deps.corpus.deleteMany(keys.slice(0, CLEANUP_BATCH));
   }
   await deps.assertOwner();
-  return (await deps.states.deleteIfMatch(deps.source, scope, file.etag!)) ? 'done' : 'deferred';
+  return (await deps.states.deleteIfMatch(deps.source, scope, file.etag)) ? 'done' : 'deferred';
 }

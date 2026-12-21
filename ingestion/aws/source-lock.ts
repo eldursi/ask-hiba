@@ -55,10 +55,23 @@ function ownershipCancellation(error: unknown): ReadonlyArray<{ Code?: string }>
   return reasons.some((reason) => reason.Code === 'ConditionalCheckFailed') ? reasons : undefined;
 }
 
+/** The record is this execution's own, live acquisition: same owner, same execution, not draining, not expired. */
+const isOwnLive = (held: LockItem, owner: string, execution: Execution, now: Date): boolean =>
+  held.lockOwner === owner && held.executionArn === execution.Id && !held.draining && parseMoment(held.lockExpiresAt) > now;
+
 const addSeconds = (moment: Date, seconds: number): Date => new Date(moment.getTime() + seconds * 1000);
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
-/** The lock attributes every path reads; a record that lacks one is never overwritten. */
+/** A stored time that does not read is a corrupt record (`LockRecordInvalid`), not a bad event. */
+function checkMoment(source: string, attr: string, value: unknown): void {
+  try {
+    parseMoment(value as string);
+  } catch {
+    throw new LockRecordInvalid(`the ${source} lock record has an unreadable ${attr}: ${JSON.stringify(value)}`);
+  }
+}
+
+/** The lock attributes every path reads, and their times; a record that lacks one or holds a corrupt one is never overwritten. */
 function readHeld(source: string, held: Record<string, unknown>): LockItem {
   for (const attr of [OWNER_ATTR, EXECUTION_ATTR, EXPIRES_ATTR]) {
     if (typeof held[attr] !== 'string') throw new LockRecordInvalid(`the ${source} lock record has no ${attr}`);
@@ -66,6 +79,8 @@ function readHeld(source: string, held: Record<string, unknown>): LockItem {
   if (held[DRAINING_ATTR] && typeof held[DRAIN_UNTIL_ATTR] !== 'string') {
     throw new LockRecordInvalid(`the ${source} lock record is draining without ${DRAIN_UNTIL_ATTR}`);
   }
+  checkMoment(source, EXPIRES_ATTR, held[EXPIRES_ATTR]);
+  if (held[DRAINING_ATTR]) checkMoment(source, DRAIN_UNTIL_ATTR, held[DRAIN_UNTIL_ATTR]);
   return held as unknown as LockItem;
 }
 
@@ -83,7 +98,8 @@ export class DynamoSourceLock {
 
   /**
    * Acquire `source` for the ImportSource `execution` (its context `Id`, `Name`, `StartTime`), or return false to
-   * skip this schedule. Never waits and never stops anything.
+   * skip this schedule. Never waits and never stops anything. A put refused by its condition is a lost race
+   * unless the record read again is this execution's own live record (a first attempt that was applied).
    *
    * `previousExecution(arn)` returns the DescribeExecution status of the holder's execution, or
    * `EXECUTION_MISSING`; `indexJobActive(jobId)` returns whether the recorded job (or, for `undefined`, any job
@@ -103,7 +119,7 @@ export class DynamoSourceLock {
       const held = readHeld(source, heldRaw);
       priorOwner = held.lockOwner;
       if (held.lockOwner === owner) { // a retry of this execution's own acquisition
-        return held.executionArn === execution.Id && !held.draining && parseMoment(held.lockExpiresAt) > now;
+        return isOwnLive(held, owner, execution, now);
       }
       if (!(await this.safeToRecover(source, held, now, previousExecution, indexJobActive))) return false;
       // The record must be exactly the one inspected: a concurrent handoff or recovery wins.
@@ -125,6 +141,13 @@ export class DynamoSourceLock {
       await this.put(item, condition, values);
     } catch (error) {
       if (isConditionalFailure(error)) {
+        // The SDK may have retried a write whose first attempt was applied but whose answer was lost, so the
+        // refusal can be this run's own record. Read it again: only the own live record is an acquisition.
+        const current = await this.holder(source);
+        if (Object.keys(current).length > 0 && isOwnLive(readHeld(source, current), owner, execution, now)) {
+          console.info(`${owner} acquired ${source} until ${item[EXPIRES_ATTR]} (its first write was applied; previous owner ${priorOwner})`);
+          return true;
+        }
         console.info(`${owner} lost the ${source} acquisition race; skipping this schedule`);
         return false;
       }

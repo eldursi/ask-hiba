@@ -225,7 +225,7 @@ ImportSource runs the importer Lambda once for each project or space in a scope 
 
 ### An importer fails
 
-The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptError`, `ScopeOwned`, `CorpusWriteRefused`, a start-up error or a timeout. The import fails.
+The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptError`, `ScopeOwned`, `AccessDenied`, `NoSuchBucket`, `CorpusWriteRefused`, a start-up error or a timeout. The import fails.
 
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
@@ -401,15 +401,28 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 | `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. The importer call for that project or space returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The importer call for that project or space returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
 | `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or an answer that was lost). The importer call for that project or space returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
+| `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The importer call for that project or space returns `unsafe`. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
 | `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). The importer call for that project or space returns `unsafe`. | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
 | `ImportRequestInvalid` | An importer call got a bad event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. The importer call for that project or space returns `unsafe`. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
 | `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
 | `InvalidImportResult` | An importer call or the cleanup returned a result of an unknown shape. | Released (after the drain when an importer call returned it) | Report it to the Developer with the execution history. |
 | A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. The errors alarm of that importer (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) fires for an importer error. | Released after the drain | Read the importer log, and see [An importer call runs long](#an-importer-call-runs-long). The next run resumes from the state files. |
+| `LockRecordInvalid` | `AcquireImport` found a source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
 | An error from `AcquireImport` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
 | `error` ends with `(MarkDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
+
+### A lock record that cannot be read
+
+The code never writes an unreadable time, so report the item and how it came to the Developer. The record cannot show who holds the source, so check it from outside before anyone deletes it. This is a step for the Owner:
+
+1. In Step Functions, confirm that no ImportSource or IndexSource execution of that source is running. The command in [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) lists the running executions of both machines.
+2. In Bedrock, confirm that no ingestion job of the data source of that source is active (`aws bedrock-agent list-ingestion-jobs` for the knowledge base and the data source; no job `STARTING`, `IN_PROGRESS` or `STOPPING`).
+3. Read the item (`aws dynamodb get-item` with `--consistent-read`, as on the same page) and note its `lockOwner`.
+4. Delete the item with a condition that `lockOwner` still equals the value you read: `--condition-expression "lockOwner = :o"` with `:o` set to that value. When the item has no `lockOwner`, use `--condition-expression "attribute_not_exists(lockOwner)"`. A refused condition means the record changed: start again at step 1.
+
+The next scheduled import then acquires the source. [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) states the same rule for a record released by hand: a conditional delete on the observed `lockOwner`, after the owning execution and its job ended.
 
 Do not delete a kept lock while an importer call can still run. After a failed `MarkDraining`, the record has no `draining` mark, so a late importer call can still pass its owner check until the expiry.
 

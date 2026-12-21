@@ -5,12 +5,14 @@
 // - The call checks the source lock (`assertOwner`) at its start and before every state write.
 // - The state file's ETag chain fences the scope: every write is `If-Match` on the ETag of the previous
 //   write, `If-None-Match: *` for the first. A write that fails in any way (refused, or its answer lost)
-//   ends the call with `ScopeOwned`: this call no longer knows the ETag, so it may write nothing more.
+//   ends the call with `ScopeOwned`: this call no longer knows the ETag, so it may write nothing more. The
+//   exception is an error that proves S3 did not apply the write (`refusedBeforeApply`: `AccessDenied`,
+//   `NoSuchBucket`): it leaves the call under its own name, and the call still writes nothing more.
 // - The owner mark is taken only when the call has in-flight keys or work to fetch or remove. An unchanged
 //   scope costs 1 state read and 0 writes; a call with nothing to fetch that changes only the state
 //   writes it once, with no owner mark. Every normal exit clears the owner mark in its last state write.
 import { PROJECT_STALE_LOG_TERM, type SyncSource } from '../../contracts/runtime-constants.js';
-import { ListingUnavailable, ScopeOwned } from './errors.js';
+import { ListingUnavailable, ScopeOwned, refusedBeforeApply } from './errors.js';
 import { stableJson, utcIso } from './formats.js';
 import { finish, plan, type Run } from './plan.js';
 import type { ListOutcome, Ref, ScopeAdapter } from './scope-adapter.js';
@@ -161,6 +163,9 @@ async function write(deps: OwnerMarkDeps, file: ScopeFile, next: ScopeState): Pr
   try {
     file.etag = await deps.states.write(deps.source, file.scope, body, file.etag);
   } catch (cause) {
+    // S3 refused the request before it could apply it (no access, no bucket): the file is as it was, so the error
+    // keeps its name for ImportSource and the ops email. The call ends here either way and writes nothing more.
+    if (refusedBeforeApply(cause)) throw cause;
     // Refused (412, 409, 404) or the answer was lost: either way the stored ETag is no longer ours.
     throw new ScopeOwned(deps.source, file.scope, 'state write refused or its answer lost; writing nothing more', { cause });
   }

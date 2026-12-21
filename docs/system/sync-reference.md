@@ -328,6 +328,8 @@ An expired lock does not show that a Bedrock job stopped, so `AcquireImport` rec
 
 Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. Workers check the owner, the expiry and the draining flag before each write. A lock read cannot make a later S3 write conditional on the lock, so these checks do not depend on what Bedrock shows.
 
+`AcquireImport` writes the record with a condition. When that write is refused, it reads the record again: its own live record (same owner, same execution, not draining, not expired) counts as acquired, because the first attempt of a retried write may have been applied. Any other record, or none, means another run won and the schedule skips. `AcquireImport` never overwrites a record it cannot read. A record with no owner, execution or expiry, an expiry or draining time that is not a time, or an unknown owner fails the acceptance Lambda with `LockRecordInvalid`. The record stays as it is, and every later schedule fails the same way until the Owner resets the record.
+
 The acceptance Lambda gets one extra IAM policy, `IndexSourceOwnershipInspection`, which allows it to read the status of the executions of the 2 machines (`states:DescribeExecution`) and nothing more. It is a separate policy, because a statement in the default policy of the Lambda would create a CloudFormation dependency cycle.
 
 ??? example "The source lock, state by state"
@@ -374,7 +376,7 @@ The file holds the change cursor (for GitLab the default branch and HEAD SHA, fo
 
 ### Writes
 
-1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write is conditional on the object not existing (`If-None-Match: *`). A refused write ends the call (`ScopeOwned`).
+1. Every state write is conditional on the ETag of the previous write (`If-Match`), and the first write is conditional on the object not existing (`If-None-Match: *`). A refused write, or a write whose answer is lost, ends the call (`ScopeOwned`), because the write may have been applied. One refusal proves that S3 applied nothing: `AccessDenied` or `NoSuchBucket`. The call then ends under that name and writes nothing more. Every other error of a state write stays `ScopeOwned`.
 2. Every corpus write is conditional. A known stored ETag is the condition for a replacement (`If-Match`), and a new object is conditional on not existing (`If-None-Match: *`). For an in-flight or refetch key, the importer first reads the headers of the object (`HEAD`) and then writes conditionally.
 3. After a refusal (HTTP 412), the importer reads the ETag of the object. If it equals the MD5 of the bytes the importer meant to write, the importer adopts the object and writes nothing; otherwise the write fails (`CorpusWriteRefused`). The bucket uses SSE-S3 and single-part writes, so the ETag is the MD5 of the bytes, and tests check both facts.
 4. A call writes the owner mark only when it has in-flight keys or documents to fetch or remove, so an unchanged scope costs 1 state read and 0 writes. Every normal exit clears the owner mark in its last state write. The owner mark expires at the call start plus the remaining Lambda time plus 60 seconds.
@@ -402,7 +404,7 @@ To read why each project or space keeps its state in one file, see [the ADR on k
 
 1. A removed project or space is deleted by S3 prefix: the cleanup lists the keys, then deletes them in batches of 1,000 keys. The state file is deleted last, conditional on its ETag.
 2. Before it deletes anything, cleanup writes its owner mark on a removed scope with a conditional state write. The owner mark names the cleanup after the import owner, so a later cleanup call of the same import recognises it and resumes. The owner mark reads `cleanup:<import owner>`.
-3. A scope whose state file holds a live owner mark of anyone else is deferred and is not cleaned. A late importer call for a scope under the owner mark of the cleanup fails (`ScopeOwned`).
+3. A scope whose state file holds a live owner mark of anyone else is deferred and is not cleaned. A late importer call for a scope under the owner mark of the cleanup fails (`ScopeOwned`). A scope is deferred too when its owner mark write is refused by a concurrent writer or its answer is lost, and when the write answers with no ETag, because the cleanup then has no `If-Match` for the delete of the state file. When S3 answers the owner mark write with `AccessDenied` or `NoSuchBucket`, the cleanup call fails instead of deferring: the scopes after it wait for the next call, and the run ends as an unsafe import with that error name.
 4. ImportSource runs cleanup only after a clean Map, which means that no child answered that its scope is unsafe. It loops while cleanup answers that more work remains.
 5. When cleanup ends done with a deferred scope, the run ends as a failed import with the error `CleanupDeferred`. It sends no index request, and the next scheduled import tries again.
 6. The allowlist parser rejects a path that is a `/`-prefix of another path, and cleanup refuses a removed scope that overlaps a configured one.

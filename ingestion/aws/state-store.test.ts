@@ -2,7 +2,8 @@
 // ETag is a `StateConflict`, which the scope run turns into `ScopeOwned`.
 import { S3ServiceException } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
-import { StateConflict, StateStore } from './state-store.js';
+import { StateConflict } from '../core/errors.js';
+import { StateStore } from './state-store.js';
 import { conditionalConflict, FakeS3, md5Etag, preconditionFailed } from '../tests/support/fake-s3.js';
 
 const fresh = () => { const s3 = new FakeS3(); return { s3, store: new StateStore(s3, 'corpus') }; };

@@ -2093,6 +2093,20 @@
     "key": []
   },
   {
+    "path": "ingestion/core/cleanup-null-etag.test.ts",
+    "type": "file",
+    "summary": "Tests that the cleanup deletes nothing without the ETag of the state file.",
+    "details": "An owner mark write that answers with no ETag defers the scope and leaves its objects and state file.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/cleanup-lock-before-delete.test.ts",
+    "type": "file",
+    "summary": "Tests that the cleanup checks the source lock before it deletes a state file.",
+    "details": "A lock lost after the objects went leaves the state file and its owner mark in place.",
+    "key": []
+  },
+  {
     "path": "ingestion/core/confluence-content.test.ts",
     "type": "file",
     "summary": "Tests the stored Confluence document text and its metadata file.",
@@ -2191,6 +2205,20 @@
     "key": []
   },
   {
+    "path": "ingestion/core/state-write-refusal.test.ts",
+    "type": "file",
+    "summary": "Tests that AccessDenied and NoSuchBucket on a state write keep their name.",
+    "details": "The import and the cleanup stop with no later write. Every other error stays ScopeOwned.",
+    "key": []
+  },
+  {
+    "path": "ingestion/core/state-write-safety.test.ts",
+    "type": "file",
+    "summary": "Tests that a refused or lost state write ends as ScopeOwned with no later write.",
+    "details": "Cases cover a missing state file, a 5xx, a timeout and a dropped connection, in the import and in the cleanup.",
+    "key": []
+  },
+  {
     "path": "ingestion/core/scope-worker.test.ts",
     "type": "file",
     "summary": "Tests the scope worker: event check, lock check, the result and error names.",
@@ -2251,6 +2279,20 @@
     "type": "file",
     "summary": "Tests scheduled ownership: acquire, recover or skip without stopping any run.",
     "details": "Cases cover acquiring a free source, recovery after an uncertain start, a known index job, an execution not yet visible, and the import-to-index handoff and drain.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/lock-timestamps.test.ts",
+    "type": "file",
+    "summary": "Tests that a lock record with an unreadable time is refused and kept.",
+    "details": "Cases cover a corrupt expiry, an empty expiry and a corrupt drain time. Each ends as LockRecordInvalid with the record unchanged.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/acquire-lost-answer.test.ts",
+    "type": "file",
+    "summary": "Tests that a run acquires its own record when its first write was applied and the retry was refused.",
+    "details": "The run reads the record again. Its own live record is an acquisition; another run, a missing, draining, expired or corrupt record is not, and a failed re-read propagates.",
     "key": []
   },
   {
@@ -2438,7 +2480,7 @@
     "path": "ingestion/aws/clients.ts",
     "type": "file",
     "summary": "Builds the AWS SDK clients for DynamoDB, S3, Secrets Manager, Step Functions, Bedrock and CloudWatch.",
-    "details": "Each function creates one client that the handlers reuse for the life of the Lambda container. The CloudWatch client uses 2 attempts and short timeouts because the freshness metric is best effort.",
+    "details": "Each function creates one client that the handlers reuse for the life of the Lambda container. Every client is pinned to eu-west-1 and has a connection and a request timeout that aborts the request (throwOnRequestTimeout); the file header gives the timeout arithmetic. The CloudWatch client keeps 2 attempts because the freshness metric is best effort.",
     "key": [
       "dynamoDocumentClient",
       "s3Client",
@@ -2447,6 +2489,20 @@
       "bedrockAgentClient",
       "cloudWatchClient"
     ]
+  },
+  {
+    "path": "ingestion/aws/clients.test.ts",
+    "type": "file",
+    "summary": "Tests the Region and the timeouts of every AWS client, and that the request timeout aborts.",
+    "details": "It reads the resolved client config, and it sends a request to a local server that never answers: with throwOnRequestTimeout the call fails with a TimeoutError, and without it the request stays pending.",
+    "key": []
+  },
+  {
+    "path": "ingestion/aws/clients-retry.test.ts",
+    "type": "file",
+    "summary": "Tests the SDK attempt count of every AWS client.",
+    "details": "Each client keeps the SDK default of attempts; the CloudWatch client makes 2.",
+    "key": []
   },
   {
     "path": "ingestion/aws/corpus-store.ts",
@@ -2523,10 +2579,9 @@
     "path": "ingestion/aws/state-store.ts",
     "type": "file",
     "summary": "Reads and writes the state file of each scope in S3 under an ETag chain.",
-    "details": "The state file lives at ingestion-state/<source>/<scope>.json, outside every indexed prefix. Each write is conditional on the previous ETag, and a lost race throws StateConflict, which the scope run turns into ScopeOwned.",
+    "details": "The state file lives at ingestion-state/<source>/<scope>.json, outside every indexed prefix. Each write is conditional on the previous ETag, and a lost race throws StateConflict (defined in core/errors.ts), which the scope run turns into ScopeOwned.",
     "key": [
-      "StateStore",
-      "StateConflict"
+      "StateStore"
     ]
   },
   {
@@ -2599,14 +2654,16 @@
     "path": "ingestion/core/errors.ts",
     "type": "file",
     "summary": "All error classes of the scope state design, each with an explicit name.",
-    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, CorpusWriteRefused and ImportRequestInvalid. It also holds errorMessage, which reads the message of a thrown value.",
+    "details": "The name reaches Step Functions, alarms and the ops email, so each class sets it by hand. Examples are StateCorruptError, ListingUnavailable, ScopeOwned, StateConflict, CorpusWriteRefused and ImportRequestInvalid. It also holds errorMessage, which reads the message of a thrown value, and refusedBeforeApply, which names the 2 S3 errors that prove a state write did not happen.",
     "key": [
       "StateCorruptError",
       "ListingUnavailable",
       "ScopeOwned",
+      "StateConflict",
       "CorpusWriteRefused",
       "ImportRequestInvalid",
-      "errorMessage"
+      "errorMessage",
+      "refusedBeforeApply"
     ]
   },
   {
@@ -4282,6 +4339,13 @@
       "no statement allows states:RedriveExecution",
       "Map policy keeps Start, Describe and Stop"
     ]
+  },
+  {
+    "path": "tests/import-error-routes.test.ts",
+    "type": "file",
+    "summary": "Checks how ImportSource routes each error name of an importer call and of the cleanup.",
+    "details": "In the ASL simulator every name ends at mark draining, drain, release and 1 email, with no index request and no retry.",
+    "key": []
   },
   {
     "path": "tests/ingestion-engine-synth.test.ts",

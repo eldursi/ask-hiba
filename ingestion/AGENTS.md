@@ -19,9 +19,10 @@ The folders follow the layering rule. Only `aws/` and `handlers/` touch the AWS 
   - `metadata.ts` - the metadata file: typed attributes, budget (`checkBudget`, `METADATA_MAX_BYTES`), `fit`, `serializeMetadata`.
   - `cleanup-by-prefix.ts` - removes the scopes that left the allowlist, by prefix, under an owner mark.
   - `errors.ts` - the error classes of the scope run (state file, listing, documents, corpus writes, the import event). Every error class has an explicit `name` (it reaches Step Functions and the ops email).
+    It also holds `StateConflict` (a refused state write, thrown by `aws/state-store.ts`) and `refusedBeforeApply`.
     The source lock errors (`LockLost`, `SourceLocked`, `CommitSuperseded`, `InspectionFailed`, `LockRecordInvalid`, `InvalidEvent`) are in `source-record.ts`.
     Each other error class sits in the 1 module that throws it: `cleanup-by-prefix.ts`, `retry.ts`, `env.ts`, `index-request.ts`, `../sources/http.ts`,
-    `../aws/transient.ts`, `../aws/state-store.ts`, `../handlers/index-consumer.ts`.
+    `../aws/transient.ts`, `../handlers/index-consumer.ts`.
   - `retry.ts` (D-61), `formats.ts` (`stableJson`, `contentSha`, `utcIso`, and the whitespace and line-break rules `trimText`, `splitTextLines`). The date readers are `parseEpoch` in `metadata.ts` (`modified_at`) and `retryAfterSeconds` in `retry.ts` (`Retry-After`),
     `env.ts` (`required`, `requiredInt`, the allowlist parser), `index-request.ts` (the 5-key request),
     `source-record.ts` and `source-lock-port.ts` (the source lock, D-265).
@@ -43,7 +44,7 @@ started by the index request on SQS (ADR-0022).
 
 ## Rules for this area
 1. **The state file is the only per-document memory.** Every state write is conditional (`If-Match` on the previous ETag).
-   A refused write ends the call with `ScopeOwned`. The state is written with `stableJson`, so it changes only when its content changes.
+   A refused write, or a write whose answer is lost, ends the call with `ScopeOwned`; only `AccessDenied` and `NoSuchBucket` (`refusedBeforeApply`, `core/errors.ts`) pass under their own name. The state is written with `stableJson`, so it changes only when its content changes.
 2. **Conditional writes, fixed order.** Every corpus write and delete is conditional; a refusal that cannot be adopted
    throws `CorpusWriteRefused`. The state file lists a batch as `inFlight` before the first corpus write of it. Inside 1 document:
    a removal deletes the body first; a new version that is deprecated writes the metadata file first; anything else writes the body first.
@@ -129,7 +130,7 @@ The importers read these variables. A missing required variable fails at cold st
 | `SYSTEM_STATE_TABLE_NAME` | Both | Required | The SystemStateTable, which holds the source lock. |
 | `REQUESTS_PER_MINUTE` | Both | Required | The request rate to the source. Each worker paces its requests at `REQUESTS_PER_MINUTE` / `CONCURRENCY`. |
 | `CONCURRENCY` | Both | `1` | The import concurrency setting of the source. |
-| `AWS_REGION` | Both | Set by Lambda | The Region of the AWS clients. Lambda sets it; the stack runs in eu-west-1 (root AGENTS.md rule 1). |
+| `AWS_REGION` | Both | Set by Lambda | Not read by the AWS clients: `aws/clients.ts` pins every client to eu-west-1 (root AGENTS.md rule 1). |
 | `GITLAB_TOKEN_SECRET_ARN` | GitLab | Required | The Secrets Manager secret that holds the GitLab token. |
 | `GITLAB_BASE_URL` | GitLab | Required | The GitLab base URL, HTTPS only. |
 | `CONFLUENCE_BASE_URL` | Confluence | Required | The Confluence base URL, HTTPS only. |
@@ -148,8 +149,11 @@ malformed file raises at cold start: the import is closed by default. The reader
 - `RAG_INGEST_SCOPE_DONE` has `source`, `projectOrSpace`, the result fields (`status`, plus `partial`, `retryAfterSeconds` or `error`),
   `calls`, `http429`, `rateRemaining`, `stateBytes`, `written`, `removed`, `unread` and `heldBack`.
 - Error names reach Step Functions as thrown errors (`LockLost`, `ScopeOwned`, `CorpusWriteRefused`, `StateCorruptError`,
-  `ImportRequestInvalid`); the child turns each into the result `unsafe`.
-- `acquireImport` takes a free record, or the same execution's own live record (a retry). It recovers a held record only
+  `ImportRequestInvalid`, and `AccessDenied` or `NoSuchBucket` from a state write); the child turns each into the result `unsafe`, and
+  a cleanup error goes to `MarkDraining`. Both drain, release and email the name; `tests/import-error-routes.test.ts` pins it.
+- Every client in `aws/clients.ts` has Region eu-west-1 and a connection and request timeout with `throwOnRequestTimeout: true`; without that
+  option the SDK only logs a warning at the request timeout. A new client goes through `CLIENT_CONFIG`; the arithmetic is in the file header.
+- `acquireImport` takes a free record, or the same execution's own live record (a retry, also when its first write was applied and the retry was refused: it reads the record again after a refused put). It recovers a held record only
   when the holder execution ended and the recovery is safe (ADR-0022).
 - `accept-index-request.ts` also moves the source lock to the IndexSource run; `finalise-index.ts` commits and releases in 1 transaction.
   IndexSource does the rest in native states.
