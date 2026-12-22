@@ -16,11 +16,11 @@ const definition = Object.values(definitions(Template.fromStack(stack)))[0]!;
 const input = { source: 'gitlab', projectOrSpace: 'group/project', functionArn: 'worker', owner: 'import#run' };
 const run = (answer: (call: TaskCall) => unknown) => simulate(definition, answer, { input });
 
-describe('ImportBatch child', () => {
+describe('CallImporter child', () => {
   it('has the 5 approved states', () => {
     expect(Object.keys(definition.States).sort()).toEqual([
-      'ImportBatch',
-      'ImportComplete?',
+      'CallImporter',
+      'ImporterAnswer?',
       'ReturnImportResult',
       'ReturnUnsafeWrites',
       'WaitForRetryAfter',

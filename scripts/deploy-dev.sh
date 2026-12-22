@@ -92,15 +92,6 @@ pf_context() {
   printf '%s' "$fallback"
 }
 
-# True when the stack exists and holds deployed resources. A first create that rolled back is
-# ROLLBACK_COMPLETE: it holds none, and AWS lists no cost-allocation tag for it, so it counts as a
-# first deploy, as in scripts/deploy-production.ts (isDeployedStatus). Every other status counts as deployed.
-stack_deployed() {
-  local status
-  status="$(aws cloudformation describe-stacks --stack-name "$1" --region "$REGION" --query 'Stacks[0].StackStatus' --output text 2>/dev/null)" || return 1
-  [[ "$status" != "ROLLBACK_COMPLETE" ]]
-}
-
 # Read one dotted path from JSON on stdin; prints nothing when it is absent.
 pf_json() {
   node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{let v=JSON.parse(s);for(const k of process.argv[1].split("."))v=v?.[k];if(v!=null)console.log(typeof v==="object"?JSON.stringify(v):v)}catch{}})' "$1"
@@ -113,20 +104,20 @@ pre_deploy_checks() {
   expected_account="$(pf_context expectedAccountId "${EXPECTED_ACCOUNT_ID:-}" "$@")"
   email="$(pf_context opsAlertEmail "${OPS_ALERT_EMAIL:-}" "$@")"
 
-  # 1) Identity. Without credentials nothing else can run, so stop here.
-  if ! out="$(aws sts get-caller-identity --region "$REGION" --output json 2>/dev/null)" || [[ -z "$(pf_json Account <<<"$out")" ]]; then
-    pf_fail "AWS credentials not resolvable" 'eval "$(aws configure export-credentials --profile <your-profile> --format env)", or run with AWS_PROFILE=<your-profile>'
+  # 1) Identity (scripts/deploy-checks.ts, shared with deploy-production.ts). Without credentials
+  #    nothing else can run, so exit code 2 stops here.
+  local account_file rc=0
+  account_file="$(mktemp)"
+  pnpm exec tsx scripts/deploy-checks.ts identity --region "$REGION" --expected "$expected_account" --account-file "$account_file" || rc=$?
+  if [[ $rc -eq 2 ]]; then
+    rm -f "$account_file"
+    pf_failed=1
     printf 'pre-deploy checks: %d failed\n' "$pf_failed"
     return 1
   fi
-  account="$(pf_json Account <<<"$out")"
-  if [[ -z "$expected_account" ]]; then
-    pf_fail "expectedAccountId is not set (signed in to $account)" "pass --context expectedAccountId=<12-digit account id> or export EXPECTED_ACCOUNT_ID"
-  elif [[ "$account" == "$expected_account" ]]; then
-    pf_pass "account $account matches expectedAccountId"
-  else
-    pf_fail "account $account is not expectedAccountId $expected_account" "sign in to account $expected_account (AWS_PROFILE=<profile for $expected_account>), or correct expectedAccountId"
-  fi
+  if [[ $rc -ne 0 ]]; then pf_failed=$((pf_failed + 1)); fi
+  account="$(<"$account_file")"
+  rm -f "$account_file"
 
   # 2) Region.
   if [[ "$REGION" == "eu-west-1" ]]; then pf_pass "region $REGION"
@@ -256,27 +247,11 @@ pre_deploy_checks() {
     fi
   fi
 
-  # 8) Cost-allocation tag. AWS lists a tag key only after tagged resources exist, so on a first
-  #    deploy (none of our stacks exists) an inactive tag is a WARN: activate it after the deploy. Once a
-  #    stack exists the tag is listable, and an inactive tag is a FAIL: both budgets match no spend and the
-  #    monthly stop cannot fire. In an Organization only the management account can activate it.
-  local stacks_exist=0 deployed_name
-  for deployed_name in "$INGESTION_STACK" "$RETRIEVAL_STACK"; do
-    if stack_deployed "$deployed_name"; then stacks_exist=1; fi
-  done
-  # A failed read (for example a member account that may not read Billing data) proves nothing: WARN.
-  local tag_status
-  if out="$(aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --output json 2>/dev/null)"; then
-    tag_status="$(pf_json CostAllocationTags.0.Status <<<"$out")"
-  else tag_status="UNREADABLE"; fi
-  if [[ "$tag_status" == "Active" ]]; then pf_pass "cost-allocation tag project is Active"
-  elif [[ "$tag_status" == "UNREADABLE" ]]; then
-    pf_warn "cost-allocation tag project: status could not be read (ce list-cost-allocation-tags failed)" "check it in the account that pays the bill: Billing, Cost allocation tags, User-defined; the budgets match no spend until project is Active"
-  elif [[ $stacks_exist -eq 1 ]]; then
-    pf_fail "cost-allocation tag project is not Active: the budgets match no spend and the monthly stop cannot fire" "activate project in Billing, Cost allocation tags, User-defined (the management account in an Organization); see docs/deploy/hand-over.md, \"Activate the cost tag\""
-  else
-    pf_warn "cost-allocation tag project is not Active (first deploy: no stack exists yet)" "AWS shows the tag only after tagged resources exist; activate it after the first deploy in Billing, Cost allocation tags (the management account in an Organization). From then on this check fails until it is Active"
-  fi
+  # 8) Cost-allocation tag (scripts/deploy-checks.ts, shared with deploy-production.ts). AWS lists a tag
+  #    key only after tagged resources exist, so on a first deploy (none of our stacks exists) an
+  #    inactive tag is a WARN: activate it after the deploy. Once a stack exists an inactive tag is a
+  #    FAIL: both budgets match no spend and the monthly stop cannot fire.
+  pnpm exec tsx scripts/deploy-checks.ts cost-tag --region "$REGION" --stack "$INGESTION_STACK" --stack "$RETRIEVAL_STACK" || pf_failed=$((pf_failed + 1))
 
   # 9) Cost Anomaly monitor: an account holds 1 AWS-services monitor, so a second
   #    one fails the deploy with "Limit exceeded". CE is global. Denied CE access is a WARN: not every role may call it.

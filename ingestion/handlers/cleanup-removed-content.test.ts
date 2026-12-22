@@ -10,6 +10,7 @@ import { emptyState, serializeState, stateKey } from '../core/state.js';
 import { aws } from '../tests/support/aws-world.js';
 import { FakeDynamo } from '../tests/support/fake-dynamo.js';
 import { FakeS3, md5Etag } from '../tests/support/fake-s3.js';
+import { SYNC_PROTOCOL } from '../tests/support/fake-control.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
 vi.mock('@aws-sdk/client-s3', async (original) => {
@@ -79,7 +80,10 @@ describe('the cleanup Lambda', () => {
     env('gitlab');
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
 
-    expect(await handler({ source: 'gitlab', owner: OWNER }, context())).toEqual({ status: 'done', deferred: 0 });
+    const answer = await handler({ source: 'gitlab', owner: OWNER }, context());
+    expect(answer).toEqual({ status: 'done', deferred: 0 });
+    expect(Object.keys(answer).sort()).toEqual([...SYNC_PROTOCOL.cleanupAnswer.keys].sort()); // the contract
+    expect(SYNC_PROTOCOL.cleanupAnswer.statuses).toContain(answer.status);
 
     expect(keysOf('gitlab', 'g/removed')).toEqual([]);
     expect(keysOf('gitlab', 'g/kept')).toHaveLength(3);

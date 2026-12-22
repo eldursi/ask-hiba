@@ -120,15 +120,15 @@ describe('ImportSource with 960 projects at concurrency 5 (Distributed Map)', ()
     const r = simulate(
       def,
       (call: TaskCall) => {
-        if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
-        if (call.state === 'ImportBatch') return { Payload: { status: 'complete', partial: false } };
+        if (call.state === 'AcquireSourceLock') return { Payload: { acquired: true } };
+        if (call.state === 'CallImporter') return { Payload: { status: 'complete', partial: false } };
         if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
         return {};
       },
       { input: { source: 'gitlab' }, maxSteps: 100_000 },
     );
     const items = r.calls
-      .filter((c) => c.state === 'ImportBatch')
+      .filter((c) => c.state === 'CallImporter')
       .map((c) => (c.input as { Payload: { projectOrSpace: string } }).Payload.projectOrSpace);
     expect(items).toHaveLength(960);
     expect(new Set(items)).toEqual(new Set(projects));

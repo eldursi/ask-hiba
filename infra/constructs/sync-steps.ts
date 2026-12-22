@@ -21,6 +21,19 @@ export interface SyncBranch {
 }
 export const INDEX_REQUEST = syncProtocol.indexRequest;
 export const OWNERS = syncProtocol.owners;
+export const IMPORTER_ANSWER = syncProtocol.importerAnswer;
+export const CLEANUP_ANSWER = syncProtocol.cleanupAnswer;
+export const ACCEPTANCE_ANSWERS = syncProtocol.acceptanceAnswers;
+export const INDEX_OUTCOME = syncProtocol.indexOutcome;
+
+/**
+ * A word that a machine condition compares with, taken from the contract list that owns it. The build
+ * fails when the contract no longer holds the word, so a condition cannot read a value no Lambda answers.
+ */
+export const contractWord = (list: readonly string[], word: string): string => {
+  if (!list.includes(word)) throw new Error(`the sync protocol contract has no "${word}" in ${list.join(', ')}`);
+  return word;
+};
 
 /** The format of `utcIso` (ingestion/core/formats.ts): UTC, whole seconds. */
 export const ISO_SECONDS = "'[Y0001]-[M01]-[D01]T[H01]:[m01]:[s01]Z'";

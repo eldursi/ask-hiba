@@ -41,15 +41,15 @@ In order to copy the changed documents of a source into the Corpus bucket while 
 
         EB->>EA: Schedule-n starts 1 execution - source n
         EA->>EA: SelectSource - the projects or spaces, concurrency and limits are fixed at synth
-        EA->>AC: AcquireImport - scheduled lock check
+        EA->>AC: AcquireSourceLock - scheduled lock check
         AC->>DDB: conditional put of lock#n, owner import#run, expiry 45,000 s
         alt previous execution still running, or a source Ingestion job is active
             EA->>EA: Skipped - no email
         else source lock taken
             Note over EA: the projects or spaces follow in the next diagram
         else the acceptance Lambda fails after 3 retries
-            EA->>DDB: Release - only if this run is the owner
-            EA->>SNS: NotifyFailure - email RAG sync: import failed, then ImportFailed
+            EA->>DDB: ReleaseSourceLock - only if this run is the owner
+            EA->>SNS: NotifyImportFailed - email RAG sync: import failed, then ImportFailed
         end
     ```
 
@@ -68,7 +68,7 @@ With the source locked, ImportSource starts one child execution, a separate Step
 
         EA->>CH: ImportProjectsOrSpaces - Distributed Map, at most sourceImport.n.concurrency children at once
         loop until the importer returns complete or failed
-            CH->>EX: ImportBatch - source, project or space, owner
+            CH->>EX: CallImporter - source, project or space, owner
             EX-->>CH: more, retry, complete or failed
             alt retry
                 CH->>CH: WaitForRetryAfter - retryAfterSeconds, then the next call
@@ -175,11 +175,11 @@ IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls
         Q->>CO: 1 message, batch 1 - the index request
         CO->>IS: start run source-import id - a duplicate request starts nothing new
         IS->>AC: AcceptIndexRequest - check the request, move lock#n from import#id to index#name
-        Note over IS,AC: LockLost, RequestRejected or a Lambda error after 3 retries - Notify, IndexFailed
+        Note over IS,AC: LockLost, RequestRejected or a Lambda error after 3 retries - NotifyIndexFailed, IndexFailed
         IS->>KB: StartIngestionJob - ClientToken SHA-256 of the run name
         Note over IS,KB: Conflict, ServiceQuotaExceeded or Throttling - native retry 3 times, 300 s apart. Any start error that remains goes to FinaliseResult
-        IS->>DDB: RecordIndexJob - save indexJobId on lock#n
-        Note over IS,DDB: a failed save - Notify, IndexFailed, the lock is kept
+        IS->>DDB: SaveJobIdOnLock - save indexJobId on lock#n
+        Note over IS,DDB: a failed save - NotifyIndexFailed, IndexFailed, the lock is kept
         loop until terminal - no poll limit
             IS->>IS: WaitJob - 60 s
             IS->>KB: GetJob - a transient error waits for the next poll, any other error goes to FinaliseResult

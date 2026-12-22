@@ -107,6 +107,7 @@ describe('accept', () => {
     const run = execution('gitlab-run-1');
     const result = await accept({ request: REQUEST, execution: run }, DATA_SOURCES, lockOf(table), NOW);
     expect(result).toEqual({ source: 'gitlab', dataSourceId: 'DSGITLAB01' });
+    expect(Object.keys(result)).toEqual(SYNC_PROTOCOL.acceptanceAnswers.acceptIndexRequest.keys); // the contract
     const held = table.get('lock#gitlab')!;
     expect([held.lockOwner, held.executionArn, held.lockExpiresAt]).toEqual([
       'index#gitlab-run-1',
@@ -230,6 +231,7 @@ describe('acquire', () => {
       later,
     );
     expect(out).toEqual({ acquired: true });
+    expect(Object.keys(out)).toEqual(SYNC_PROTOCOL.acceptanceAnswers.acquireImport.keys); // the contract
     expect(inspected).toEqual([execution('gitlab-run-1').Id, ['DSGITLAB01', undefined]]);
   });
 

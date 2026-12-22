@@ -3,8 +3,8 @@
 # Dev account only: do not point it at production.
 # Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]
 # It tries the copy of the current git branch; DEPLOYMENT_NAME=<name> picks another copy, DEPLOYMENT_NAME=none the unsuffixed one.
-#   --yes  do not wait for Enter, use the suggested questions, and skip the optional sync step.
-# Stage 8 starts a sync behind a y/N question. Stage 6 writes feedback.
+#   --yes  do not wait for Enter, and skip the optional sync step.
+# Stage 2 runs the quick check, which writes 1 feedback item. Stage 6 starts a sync behind a y/N question.
 # Plain-words guide: docs/deploy-dev-from-a-laptop.md, "Try it with the wizard".
 
 set -euo pipefail
@@ -16,7 +16,7 @@ else
   BOLD=""; DIM=""; RESET=""; BLUE=""; GREEN=""; YELLOW=""
 fi
 
-TOTAL_STAGES=8
+TOTAL_STAGES=6
 _STAGE_INDEX=0
 
 # _clear wipes the terminal so only the current step is on screen. No-op when
@@ -52,10 +52,8 @@ INGESTION_STACK="$(stack_name RagIngestionStack)"
 RETRIEVAL_STACK="$(stack_name RagRetrievalStack)"
 AUDIT_LOG_GROUP="/rag/audit-retrieval${DEPLOYMENT_SUFFIX:+-$DEPLOYMENT_SUFFIX}"
 DAILY_CAP="?" # read from the query Lambda in stage 1
-DEFAULT_QUESTION="How do I request access to the handbook repository?"
 OUT_OF_CORPUS_QUESTION="What is the capital of France?"
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK_DIR="$(mktemp -d)"
 RUN_ID="tryit-$(date -u +%Y%m%dT%H%M%S)-$RANDOM"
 YES=0
@@ -89,43 +87,6 @@ post_query() {
   HTTP="$(curl -sS -o "$WORK_DIR/$2.json" -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
     --max-time 60 -d "$payload" "${API_URL}query" 2>"$WORK_DIR/$2.err" || true)"
   [[ -n "$HTTP" ]] || HTTP="000"
-}
-
-# show_answer FILE: print the key fields of a /query body (never the raw JSON).
-show_answer() {
-  python3 -c '
-import json, sys
-try:
-    b = json.load(open(sys.argv[1]))
-except Exception:
-    print("  (the reply is not JSON)"); sys.exit(0)
-if "error" in b:
-    print("  error kind: %s" % b.get("kind")); print("  message:    %s" % b.get("error")); sys.exit(0)
-ans = " ".join(str(b.get("answer", "")).split())
-print("  answer:     %s" % (ans[:300] + (" ..." if len(ans) > 300 else "")))
-cits = b.get("citations") or []
-print("  citations:  %d" % len(cits))
-if cits:
-    c = cits[0]
-    print("  first:      %s" % (c.get("title") or "(no title)"))
-    print("              %s" % (c.get("url") or c.get("sourceUri") or "(no link)"))
-print("  refused:    %s" % str(b.get("refused")).lower())
-idx = b.get("index") or {}
-print("  index:      stale=%s partial=%s updatedAt=%s" % (str(idx.get("stale")).lower(), str(idx.get("partial")).lower(), idx.get("updatedAt")))
-print("  traceId:    %s" % b.get("traceId"))
-' "$1"
-}
-
-# field FILE KEY: one top-level field of a JSON file, as text ("" when absent).
-field() {
-  python3 -c '
-import json, sys
-try:
-    v = json.load(open(sys.argv[1])).get(sys.argv[2])
-except Exception:
-    v = None
-print("" if v is None else (json.dumps(v) if isinstance(v, (list, dict)) else str(v).lower() if isinstance(v, bool) else v))
-' "$1" "$2"
 }
 
 # cost_count: today's question counter in the system state table (0 when no question was asked today).
@@ -165,11 +126,11 @@ run_wizard() {
 for arg in "$@"; do
   case "$arg" in
     --yes|-y) YES=1 ;;
-    -h|--help) printf 'Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]\n  --yes  no waiting, suggested questions, optional steps skipped\n'; exit 0 ;;
+    -h|--help) printf 'Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]\n  --yes  no waiting, optional steps skipped\n'; exit 0 ;;
     *) printf 'unknown option: %s (use --yes or --help)\n' "$arg"; exit 2 ;;
   esac
 done
-for tool in aws curl python3; do
+for tool in aws curl python3 pnpm; do
   command -v "$tool" >/dev/null 2>&1 || { printf 'missing tool: %s. Install it, then run this again.\n' "$tool"; exit 1; }
 done
 if [[ ! "$EXPECTED_ACCOUNT" =~ ^[0-9]{12}$ ]]; then
@@ -179,8 +140,8 @@ fi
 _clear
 printf '\n%s%s  Try the rag-system in dev%s\n' "$BOLD" "$BLUE" "$RESET"
 printf '%s  %s stages. Each stage says what it does, runs it and says PASS or FAIL.%s\n' "$DIM" "$TOTAL_STAGES" "$RESET"
-note "Stages 1-7 only read, except that each question uses 1 of the daily questions."
-note "Stage 8 starts a sync in dev, so it asks first. Stop at any time with Ctrl-C."
+note "Stages 1-5 only read, except that each question uses 1 of the daily questions and the quick check writes 1 feedback item."
+note "Stage 6 starts a sync in dev, so it asks first. Stop at any time with Ctrl-C."
 printf '\n'
 pause "Press Enter to start."
 
@@ -213,45 +174,18 @@ pass "Identity and API URL" "account $ACCOUNT, API URL found"
 pause
 
 # ── 2 ───────────────────────────────────────────────────────────────────────
-stage "Ask a question"
-say "This step asks the API a question about the docs and shows the answer and its sources."
-QUESTION="$DEFAULT_QUESTION"
-if (( ! YES )); then
-  read -e -r -p "  Your question [Enter uses: $DEFAULT_QUESTION] " QUESTION || true
-  [[ -n "$QUESTION" ]] || QUESTION="$DEFAULT_QUESTION"
-fi
-say "question: $QUESTION"
-post_query "$QUESTION" q2
-say "HTTP status: $HTTP"
-show_answer "$WORK_DIR/q2.json"
-REFUSED="$(field "$WORK_DIR/q2.json" refused)"
-NCIT="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("citations") or []))' "$WORK_DIR/q2.json" 2>/dev/null || echo 0)"
-if [[ "$HTTP" == 200 && "$REFUSED" == false && "$NCIT" -ge 1 ]]; then
-  pass "Grounded question" "HTTP 200, answered with $NCIT citation(s)"
-elif [[ "$HTTP" == 200 && "$REFUSED" == true ]]; then
-  fail "Grounded question" "HTTP 200 but refused: the docs had no grounded answer (try another question)"
-else
-  fail "Grounded question" "HTTP $HTTP, refused=$REFUSED, citations=$NCIT"
-fi
+stage "Quick check of the API"
+say "This step runs pnpm run quick-check: a grounded question, a question the docs cannot answer,"
+say "an empty request and 1 thumbs-up feedback. Its own lines follow."
+QC_RC=0
+(cd "$ROOT" && RAG_BASE_URL="$API_URL" pnpm run quick-check) > "$WORK_DIR/quick-check.out" 2>&1 || QC_RC=$?
+QUESTIONS=$((QUESTIONS + 2))
+sed 's/^/  /' "$WORK_DIR/quick-check.out"
+if (( QC_RC == 0 )); then pass "Quick check" "quick-check exited 0"
+else fail "Quick check" "quick-check exited $QC_RC (see the lines above)"; fi
 pause
 
 # ── 3 ───────────────────────────────────────────────────────────────────────
-stage "Ask a question the docs cannot answer"
-say "This step asks something outside the docs and expects a polite refusal with no sources."
-say "question: $OUT_OF_CORPUS_QUESTION"
-post_query "$OUT_OF_CORPUS_QUESTION" q3
-say "HTTP status: $HTTP"
-show_answer "$WORK_DIR/q3.json"
-REFUSED="$(field "$WORK_DIR/q3.json" refused)"
-NCIT="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("citations") or []))' "$WORK_DIR/q3.json" 2>/dev/null || echo 0)"
-if [[ "$HTTP" == 200 && "$REFUSED" == true && "$NCIT" == 0 ]]; then
-  pass "Out-of-corpus refusal" "HTTP 200, refused=true, 0 citations"
-else
-  fail "Out-of-corpus refusal" "HTTP $HTTP, refused=$REFUSED, citations=$NCIT"
-fi
-pause
-
-# ── 4 ───────────────────────────────────────────────────────────────────────
 stage "Same question twice"
 say "This step sends 1 question twice and reads the daily counter after each call."
 note "The response does not show the counter, so the step reads it from the system state table ($STATE_TABLE)."
@@ -274,11 +208,11 @@ else
 fi
 pause
 
-# ── 5 ───────────────────────────────────────────────────────────────────────
-stage "Audit records for stages 2 and 3"
-say "This step reads the audit log (the record kept of every question) for the questions of stages 2 and 3."
+# ── 4 ───────────────────────────────────────────────────────────────────────
+stage "Audit records for stage 3"
+say "This step reads the audit log (the record kept of every question) for the 2 questions of stage 3."
 trace_of() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("traceId") or "")' "$WORK_DIR/$1.json" 2>/dev/null || true; }
-TRACE_Q2="$(trace_of q2)"; TRACE_Q3="$(trace_of q3)"
+TRACE_A="$(trace_of q4a)"; TRACE_B="$(trace_of q4b)"
 FOUND=0
 for _try in 1 2 3 4 5 6; do
   aws logs filter-log-events --region "$REGION" --log-group-name "$AUDIT_LOG_GROUP" \
@@ -301,7 +235,7 @@ for key in keys:
             found += 1
             break
 print(found)
-' "$WORK_DIR/audit.json" "$TRACE_Q2" "$TRACE_Q3")"
+' "$WORK_DIR/audit.json" "$TRACE_A" "$TRACE_B")"
   [[ "$FOUND" == 2 ]] && break
   note "found $FOUND of 2 records; the log can lag a few seconds, so waiting 5 s..."
   sleep 5
@@ -330,27 +264,12 @@ for key in sys.argv[2:]:
     print("  citedUris:      %s" % (", ".join(rec.get("citedUris") or []) or "none"))
     print("  retrievedSources: %d passage(s), %d cited%s" % (len(rt), sum(1 for x in rt if x.get("cited")), (", top score %.3f" % max(scores)) if scores else ""))
     print("")
-' "$WORK_DIR/audit.json" "$TRACE_Q2" "$TRACE_Q3"
+' "$WORK_DIR/audit.json" "$TRACE_A" "$TRACE_B"
 if [[ "$FOUND" == 2 ]]; then pass "Audit records" "2 of 2 records found in $AUDIT_LOG_GROUP"
 else fail "Audit records" "$FOUND of 2 records found in $AUDIT_LOG_GROUP after 30 s"; fi
 pause
 
-# ── 6 ───────────────────────────────────────────────────────────────────────
-stage "Run the Bruno collection"
-say "This step runs the 8 saved Bruno requests (bru run --env dev); 4 of them ask questions."
-if ! command -v bru >/dev/null 2>&1; then
-  skip "Bruno collection" "bru is not installed (pnpm add -g @usebruno/cli)"
-else
-  BRU_RC=0
-  (cd "$REPO_ROOT/bruno/rag-system" && bru run --env dev --env-var "baseUrl=$API_URL") > "$WORK_DIR/bruno.out" 2>&1 || BRU_RC=$?
-  QUESTIONS=$((QUESTIONS + 4))
-  grep -E '│ *(Requests|Tests|Assertions)|✗' "$WORK_DIR/bruno.out" | sed 's/^/  /' | head -20 || true
-  if (( BRU_RC == 0 )); then pass "Bruno collection" "bru exited 0"
-  else fail "Bruno collection" "bru exited $BRU_RC (see the lines above)"; fi
-fi
-pause
-
-# ── 7 ───────────────────────────────────────────────────────────────────────
+# ── 5 ───────────────────────────────────────────────────────────────────────
 stage "Alarms and their states"
 say "This step lists every rag-system alarm and whether it is OK or firing (ALARM)."
 if aws cloudwatch describe-alarms --region "$REGION" --alarm-name-prefix Rag --output json > "$WORK_DIR/alarms.json" 2>"$WORK_DIR/alarms.err"; then
@@ -378,7 +297,7 @@ else
 fi
 pause
 
-# ── 8 ───────────────────────────────────────────────────────────────────────
+# ── 6 ───────────────────────────────────────────────────────────────────────
 stage "Optional: run 1 sync"
 say "This step starts the sync (the job that copies the docs into the index) and follows it for 3 minutes."
 say "It starts ImportSource for GitLab. A finished import sends an index request to SQS, which starts IndexSource to index that source."

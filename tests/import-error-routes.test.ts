@@ -1,5 +1,5 @@
 // How ImportSource routes each error name that an importer call or the cleanup can throw, in the ASL simulator.
-// Any error of a child call becomes the result `unsafe`; any error of the cleanup call goes to MarkDraining.
+// Any error of a child call becomes the result `unsafe`; any error of the cleanup call goes to MarkLockDraining.
 // Both paths mark draining, wait the drain, release, email the error name and send no indexing request.
 // A name that the machine does not list for a retry is not retried. A cleanup that answers `done` with deferred
 // scopes takes the same path, as `CleanupDeferred`.
@@ -45,8 +45,8 @@ const run = (override: (call: TaskCall) => unknown) =>
     (call: TaskCall): unknown => {
       const answer = override(call);
       if (answer !== undefined) return answer;
-      if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
-      if (call.state === 'ImportBatch') return { Payload: { status: 'complete', partial: false } };
+      if (call.state === 'AcquireSourceLock') return { Payload: { acquired: true } };
+      if (call.state === 'CallImporter') return { Payload: { status: 'complete', partial: false } };
       if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
       return {};
     },
@@ -54,7 +54,7 @@ const run = (override: (call: TaskCall) => unknown) =>
   );
 const states = (r: { calls: TaskCall[] }) => r.calls.map((c) => c.state);
 const email = (r: { calls: TaskCall[] }) =>
-  (r.calls.find((c) => c.state === 'NotifyFailure')?.input as { Message: { error: string } } | undefined)?.Message;
+  (r.calls.find((c) => c.state === 'NotifyImportFailed')?.input as { Message: { error: string } } | undefined)?.Message;
 
 // Every name that the importer or the cleanup throws today or after a refused AWS call.
 const NAMES = [
@@ -79,20 +79,20 @@ describe('an error of an importer call', () => {
     (name) => {
       const r = run((c) => {
         if (
-          c.state === 'ImportBatch' &&
+          c.state === 'CallImporter' &&
           (c.input as { Payload: { projectOrSpace: string } }).Payload.projectOrSpace === 'group/b'
         )
           throw new TaskFailure(name);
         return undefined;
       });
-      expect(states(r).filter((s) => s === 'ImportBatch')).toHaveLength(2);
+      expect(states(r).filter((s) => s === 'CallImporter')).toHaveLength(2);
       expect(states(r)).not.toContain('CleanupRemovedContent');
       expect(states(r)).not.toContain('SendIndexRequest');
       expect(r.visited.slice(-5)).toEqual([
-        'MarkDraining',
-        'DrainBeforeRelease',
-        'Release',
-        'NotifyFailure',
+        'MarkLockDraining',
+        'WaitForDrain',
+        'ReleaseSourceLock',
+        'NotifyImportFailed',
         'ImportFailed',
       ]);
       expect(email(r)!.error).toBe(name);
@@ -109,10 +109,10 @@ describe('an error of the cleanup call', () => {
     expect(states(r)).toEqual(expect.not.arrayContaining(['SendIndexRequest']));
     expect(states(r).filter((s) => s === 'CleanupRemovedContent')).toHaveLength(1); // no retry
     expect(r.visited.slice(-5)).toEqual([
-      'MarkDraining',
-      'DrainBeforeRelease',
-      'Release',
-      'NotifyFailure',
+      'MarkLockDraining',
+      'WaitForDrain',
+      'ReleaseSourceLock',
+      'NotifyImportFailed',
       'ImportFailed',
     ]);
     expect(email(r)!.error).toBe(name);
@@ -124,49 +124,49 @@ describe('an error of the cleanup call', () => {
     );
     expect(states(r)).not.toContain('SendIndexRequest');
     expect(r.visited.slice(-5)).toEqual([
-      'MarkDraining',
-      'DrainBeforeRelease',
-      'Release',
-      'NotifyFailure',
+      'MarkLockDraining',
+      'WaitForDrain',
+      'ReleaseSourceLock',
+      'NotifyImportFailed',
       'ImportFailed',
     ]);
     expect(email(r)!.error).toBe('CleanupDeferred');
   });
 });
 
-// Every route into Release sets the error first, so the email always names why the import failed.
-describe('a failed Release', () => {
+// Every route into ReleaseSourceLock sets the error first, so the email always names why the import failed.
+describe('a failed ReleaseSourceLock', () => {
   const fail = (state: string, name: string) => (c: TaskCall) => {
     if (c.state === state) throw new TaskFailure(name);
     return undefined;
   };
   const ROUTES: [string, string, (c: TaskCall) => unknown][] = [
-    ['the acquisition fails', 'TransientAwsError', fail('AcquireImport', 'TransientAwsError')],
-    ['an importer call fails', 'AccessDenied', fail('ImportBatch', 'AccessDenied')],
+    ['the acquisition fails', 'TransientAwsError', fail('AcquireSourceLock', 'TransientAwsError')],
+    ['an importer call fails', 'AccessDenied', fail('CallImporter', 'AccessDenied')],
     ['the cleanup fails', 'NoSuchBucket', fail('CleanupRemovedContent', 'NoSuchBucket')],
     ['the index request is not sent', 'SQS.SdkClientException', fail('SendIndexRequest', 'SQS.SdkClientException')],
     [
       'every listing fails',
       'ListingUnavailable',
-      (c) => (c.state === 'ImportBatch' ? { Payload: { status: 'failed', error: 'ListingUnavailable' } } : undefined),
+      (c) => (c.state === 'CallImporter' ? { Payload: { status: 'failed', error: 'ListingUnavailable' } } : undefined),
     ],
   ];
 
   it.each(ROUTES)('%s: the email keeps %s and adds the release error', (_, original, route) => {
     const r = run((c) => {
-      if (c.state === 'Release') throw new TaskFailure('DynamoDB.InternalServerErrorException');
+      if (c.state === 'ReleaseSourceLock') throw new TaskFailure('DynamoDB.InternalServerErrorException');
       return route(c);
     });
-    expect(states(r).filter((s) => s === 'NotifyFailure')).toHaveLength(1);
+    expect(states(r).filter((s) => s === 'NotifyImportFailed')).toHaveLength(1);
     expect(email(r)!.error).toBe(
-      `${original} (Release failed with DynamoDB.InternalServerErrorException: the source lock may still be held)`,
+      `${original} (ReleaseSourceLock failed with DynamoDB.InternalServerErrorException: the source lock may still be held)`,
     );
     expect(r.end.state).toBe('ImportFailed');
   });
 
   it.each(ROUTES)('%s: a lock that another run holds adds nothing to %s', (_, original, route) => {
     const r = run((c) => {
-      if (c.state === 'Release') throw new TaskFailure('DynamoDB.ConditionalCheckFailedException');
+      if (c.state === 'ReleaseSourceLock') throw new TaskFailure('DynamoDB.ConditionalCheckFailedException');
       return route(c);
     });
     expect(email(r)!.error).toBe(original);
@@ -178,7 +178,7 @@ describe('retry blocks of the importer and cleanup calls', () => {
     const child = DEF.States.ImportProjectsOrSpaces!.ItemProcessor!;
     const retried = (state: { Retry?: { ErrorEquals: string[] }[] }) =>
       (state.Retry ?? []).flatMap((r) => r.ErrorEquals);
-    expect(retried(child.States.ImportBatch as never)).toEqual(['Lambda.TooManyRequestsException']);
+    expect(retried(child.States.CallImporter as never)).toEqual(['Lambda.TooManyRequestsException']);
     expect(retried(DEF.States.CleanupRemovedContent as never)).toEqual(['Lambda.TooManyRequestsException']);
   });
 });

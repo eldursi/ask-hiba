@@ -27,6 +27,9 @@ Agents use the canonical term below for hard domain terms (especially `Refusal`,
 - **Ingestion job**. _Avoid_: indexing run, indexing job, ingest
 - **Source lock**. _Avoid_: lease, hold, mutex, single-flight
 - **Skip**. _Avoid_: conflict, locked failure
+- **Child execution**
+- **Unsafe**
+- **Drain**
 - **Rate limit**. _Avoid_: pacer
 - **Sync State**. _Avoid_: manifest, catalogue, database
 - **State file**. _Avoid_: checkpoint, claim, manifest

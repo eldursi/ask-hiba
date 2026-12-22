@@ -6,8 +6,8 @@
     "the acceptance Lambda), moves it to IndexSource (`takeOver`), and COMMITs (one TransactWriteItems: Put the",
     "last complete sync and Delete the record on the condition that this run still owns it) or RELEASEs it.",
     "ImportSource and IndexSource also release natively, and ImportSource sets `draining` and `drainUntil`",
-    "natively (MarkDraining), both with `lock.conditions.release`. IndexSource sets `indexJobId` natively",
-    "(RecordIndexJob, right after StartIngestionJob) with the same condition.",
+    "natively (MarkLockDraining), both with `lock.conditions.release`. IndexSource sets `indexJobId` natively",
+    "(SaveJobIdOnLock, right after StartIngestionJob) with the same condition.",
     "",
     "One reader of the last complete sync: src/implementations/dynamo/dynamo-freshness-check.ts (query admission).",
     "",
@@ -31,7 +31,7 @@
       "drainUntil",
       "indexJobId"
     ],
-    "_conditions": "The native writers (release, MarkDraining) send `release`; ingestion/aws/source-lock.ts sends it too. Both sides test against this string.",
+    "_conditions": "The native writers (release, MarkLockDraining) send `release`; ingestion/aws/source-lock.ts sends it too. Both sides test against this string.",
     "conditions": {
       "release": "lockOwner = :me"
     }

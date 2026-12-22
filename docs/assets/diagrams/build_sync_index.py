@@ -40,13 +40,13 @@ for y, src in ((250, "gitlab"), (590, "confluence")):
     p.execution(520, y, 740, 300, "IndexSource run", f"run {src}-<importId>, 1 per index request")
     p.chip(530, y + 58, 220, 55, ["AcceptIndexRequest", "acceptance Lambda: moves", f"lock#{src} import# to index#"])
     p.chip(765, y + 58, 230, 55, ["StartIngestionJob", "Conflict, Quota, Throttling:", "retried 3 x 300 s"])
-    p.chip(1010, y + 58, 240, 55, ["RecordIndexJob", f"saves indexJobId on lock#{src}", "(DynamoDB updateItem)"])
+    p.chip(1010, y + 58, 240, 55, ["SaveJobIdOnLock", f"saves indexJobId on lock#{src}", "(DynamoDB updateItem)"])
     p.chip(1010, y + 128, 240, 55, ["WaitJob 60 s, then GetJob", "until COMPLETE, FAILED or", "STOPPED; no poll limit"])
-    p.chip(765, y + 128, 230, 55, ["Finished?", "an ended job goes to", "FinaliseResult, then its outcome"])
+    p.chip(765, y + 128, 230, 55, ["CheckJobAndOutcome", "an ended job goes to", "FinaliseResult, then its outcome"])
     p.chip(530, y + 128, 220, 55, ["FinaliseResult", "Lambda: commit or release", "(outcomes: right panel)"])
     p.chip(530, y + 198, 220, 55, ["Done (Succeed)", "indexed, superseded or", "import incomplete"], fill="#EEF7EC", stroke=GREEN)
-    p.chip(765, y + 198, 230, 55, ["Notify, then Failed", "SNS OpsAlerts: RAG sync:", "index failed"], fill="#FDECEA", stroke=RED)
-    p.text(530, y + 272, ["Accept, RecordIndexJob or FinaliseResult Lambda error: Notify. A start error or an",
+    p.chip(765, y + 198, 230, 55, ["NotifyIndexFailed, IndexFailed", "SNS OpsAlerts: RAG sync:", "index failed"], fill="#FDECEA", stroke=RED)
+    p.text(530, y + 272, ["Accept, SaveJobIdOnLock or FinaliseResult Lambda error: NotifyIndexFailed. A start error or an",
                           "unreadable status goes to FinaliseResult, which releases or keeps the lock."],
            size=11, color=MUTED, gap=13)
     p.arrow([(750, y + 85), (763, y + 85)], "control")
@@ -89,14 +89,14 @@ p.chip(1612, 366, 246, 96, ["released, no email", "superseded: a newer import", 
 p.chip(1612, 476, 246, 82, ["released, 1 email", "jobFailed, documentsFailed,", "startRejected (no active job",
                             "on this source's data source)"], fill="#FDECEA", stroke=RED)
 p.chip(1612, 572, 246, 112, ["retained, 1 email: lock kept", "uncertainStart, activeJob,", "unreadableStatus,",
-                             "inspectionFailed; the next", "AcquireImport recovers it", "after 1 Bedrock read"],
+                             "inspectionFailed; the next", "AcquireSourceLock recovers it", "after 1 Bedrock read"],
        fill="#FDECEA", stroke=RED)
 
 # Source lock and Last complete sync.
 p.box(560, 915, 700, 80, stroke="#C925D1", width=2)
 p.icon("AmazonDynamoDB", 572, 927)
 p.text(640, 935, ["Amazon DynamoDB SystemStateTable: lock#<source>, source#<source>",
-                  "AcceptIndexRequest: lock to index#<run>, expiry start + 24 h; RecordIndexJob: indexJobId",
+                  "AcceptIndexRequest: lock to index#<run>, expiry start + 24 h; SaveJobIdOnLock: indexJobId",
                   "FinaliseResult writes source#<source> and deletes the lock in 1 transaction"],
        size=13, weight="first-bold", gap=19)
 p.arrow([(535, 902), (535, 955), (558, 955)], "control", ["move, record,", "commit or release"], at=(420, 930))
@@ -109,7 +109,7 @@ p.service("AmazonCloudWatch", 560, 1036, ["Amazon CloudWatch", "SourceFreshnessA
                                           "Dlq; IndexSource timed out, aborted;", "KbIngestionFailure"])
 p.service("AmazonSimpleNotificationService", 1400, 1036, ["Amazon SNS OpsAlerts", "email to the Owner"])
 p.arrow([(1030, 1060), (1398, 1060)], "monitor", "alarm actions", at=(1200, 1065))
-p.arrow([(995, 815), (1278, 815), (1278, 1000), (1428, 1000), (1428, 1034)], "monitor", "Notify email", at=(1500, 995))
+p.arrow([(995, 815), (1278, 815), (1278, 1000), (1428, 1000), (1428, 1034)], "monitor", "NotifyIndexFailed email", at=(1500, 995))
 p.arrow([(528, 745), (505, 745), (505, 1005), (588, 1005), (588, 1034)], "monitor", "LastCompleteSyncUpdated",
         at=(400, 985))
 

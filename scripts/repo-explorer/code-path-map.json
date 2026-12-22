@@ -700,7 +700,7 @@
       "citations": [
         {
           "path": "infra/constructs/import-batch-steps.ts",
-          "anchor": "const batch = jsonataState(scope, 'ImportBatch', {",
+          "anchor": "const batch = jsonataState(scope, 'CallImporter', {",
           "role": "call / write"
         },
         {
@@ -1182,7 +1182,7 @@
         },
         {
           "path": "infra/constructs/import-machine.ts",
-          "anchor": "const notifyFailure = notify(this, 'NotifyFailure', {",
+          "anchor": "const notifyFailure = notify(this, 'NotifyImportFailed', {",
           "role": "call"
         }
       ]
@@ -1204,7 +1204,7 @@
         },
         {
           "path": "infra/constructs/index-machine.ts",
-          "anchor": "const notifyFailure = notify(this, 'Notify', {",
+          "anchor": "const notifyFailure = notify(this, 'NotifyIndexFailed', {",
           "role": "call"
         }
       ]

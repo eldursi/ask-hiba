@@ -196,6 +196,24 @@ describe('outcome table', () => {
     }
   });
 
+  it('every answer uses the statuses and keys of the contract (indexOutcome), and IndexSource succeeds only on its success statuses', async () => {
+    const outcome = SYNC_PROTOCOL.indexOutcome;
+    const seen = new Set<string>();
+    for (const event of [
+      { job: CLEAN },
+      { job: { ...CLEAN, Status: 'FAILED' } },
+      { statusError: 'BedrockAgent.AccessDeniedException' },
+    ] as Outcome[]) {
+      await setUp();
+      const out = (await run(event)) as Record<string, unknown>;
+      expect(outcome.statuses).toContain(out.status);
+      for (const key of Object.keys(out)) expect(outcome.keys).toContain(key);
+      seen.add(String(out.status));
+    }
+    expect([...seen].sort()).toEqual(['indexed', 'released', 'retained']);
+    for (const status of outcome.successStatuses) expect(outcome.statuses).toContain(status);
+  });
+
   it('an unreadable job status keeps ownership', async () => {
     const out = await run({ statusError: 'BedrockAgent.AccessDeniedException' });
     expect(out).toEqual({ status: 'retained', reason: 'unreadableStatus', freshnessUpdated: false });

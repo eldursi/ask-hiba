@@ -47,8 +47,8 @@ describe('contract', () => {
   });
 
   it('the lock item matches the contract', async () => {
-    // acquireImport writes every attribute except the 2 that ImportSource's native MarkDraining sets and
-    // the 1 that IndexSource's native RecordIndexJob sets.
+    // acquireImport writes every attribute except the 2 that ImportSource's native MarkLockDraining sets and
+    // the 1 that IndexSource's native SaveJobIdOnLock sets.
     const table = new FakeControlTable();
     const run = { Name: 'run-1', Id: 'arn:execution:run-1', StartTime: '2026-11-18T03:00:00.000Z' };
     const never = (): never => {

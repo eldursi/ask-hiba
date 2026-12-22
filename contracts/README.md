@@ -12,7 +12,7 @@ The folder holds 2 kinds of file. The TypeScript modules are imported at runtime
 | `ingestion-env.ts` | The environment variable names of the ingestion Lambdas | The infrastructure writes them and the ingestion handlers read them |
 | `query-response.contract.json` | The `/query` response and its error kinds | The query Lambda, the chat plugin and their tests |
 | `source-record.contract.json` | The source lock and last complete sync items in DynamoDB | The ingestion code, the infrastructure and the query Lambda's freshness check |
-| `sync-protocol.contract.json` | The importer call and its result, and the index request | The infrastructure and the ingestion code |
+| `sync-protocol.contract.json` | The importer call and its answer, the cleanup answer, the acceptance answers, the index request and the IndexSource outcome | The infrastructure and the ingestion code |
 | `document-metadata.contract.json` | The metadata file the importer writes next to each document | The ingestion code and the tests |
 | `ingestion-state.contract.json` | The state file of 1 project or space | The ingestion code's state tests only: it documents the format rather than joining 2 sides |
 

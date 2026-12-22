@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// Usage: node scripts/vendor-fonts.mjs   (needs network access; run by hand to refresh the fonts)
 // Vendors the docs' web fonts locally so the site renders fully behind a firewall /
 // offline - no view-time dependency on fonts.googleapis.com or fonts.gstatic.com. Same
 // rationale as vendoring Mermaid (this is an internal, VPN-gated docs site).

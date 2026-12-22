@@ -4,10 +4,10 @@
 // starts 1 execution per request, named `<source>-<import id>`, so a duplicate message starts nothing new.
 //
 // AcceptIndexRequest takes the import ownership over (index ownership, expiry fixed at this start + 24 h).
-// Native states start the job once, save its id on the ownership record (RecordIndexJob, so the next
+// Native states start the job once, save its id on the ownership record (SaveJobIdOnLock, so the next
 // scheduled check can read that 1 job) and poll it. FinaliseResult handles every final outcome, the uncertain
 // ones included: it commits and releases, releases, or retains ownership for the next scheduled inspection,
-// and publishes the freshness metric after a commit, best effort. RecordIndexJob is the machine's only write.
+// and publishes the freshness metric after a commit, best effort. SaveJobIdOnLock is the machine's only write.
 // Tests: infra/constructs/index-machine.test.ts (ASL simulator).
 import { ArnFormat, Duration, Stack } from 'aws-cdk-lib';
 import { ComparisonOperator, Metric, TreatMissingData } from 'aws-cdk-lib/aws-cloudwatch';
@@ -42,11 +42,14 @@ import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
 import {
+  ACCEPTANCE_ANSWERS,
   EXECUTION,
   EXECUTION_EXPR,
+  INDEX_OUTCOME,
   LAST_COMPLETE_SYNC_METRIC_NAME,
   OWNERS,
   SYNC_METRIC_NAMESPACE,
+  contractWord,
   jsonataState,
   notify,
   syncMachineIdentity,
@@ -67,7 +70,14 @@ import { leadingKeysCondition } from './leading-keys.js';
 
 /** FinaliseResult outcomes that end the execution Succeeded (ADR-0022). */
 const SUCCESSFUL =
-  "(status = 'indexed' or status = 'superseded' or (status = 'released' and reason = 'importIncomplete'))";
+  '(' +
+  [
+    ...INDEX_OUTCOME.successStatuses.map((s) => `status = '${contractWord(INDEX_OUTCOME.statuses, s)}'`),
+    ...INDEX_OUTCOME.successReleasedReasons.map(
+      (r) => `(status = '${contractWord(INDEX_OUTCOME.statuses, 'released')}' and reason = '${r}')`,
+    ),
+  ].join(' or ') +
+  ')';
 
 export interface IndexSourceProps {
   readonly knowledgeBaseId: string;
@@ -157,8 +167,11 @@ export class IndexSource extends Construct {
     );
 
     // The 1 failure end: 1 email with the source, the error name and the execution.
-    const failed = Fail.jsonata(this, 'Failed', { error: 'IndexFailed', cause: 'See the email from Notify' });
-    const notifyFailure = notify(this, 'Notify', {
+    const failed = Fail.jsonata(this, 'IndexFailed', {
+      error: 'IndexFailed',
+      cause: 'See the email from NotifyIndexFailed',
+    });
+    const notifyFailure = notify(this, 'NotifyIndexFailed', {
       topic,
       subject: 'RAG sync: index failed',
       source: "{% $type($states.input.request.source) = 'string' ? $states.input.request.source : 'unknown' %}",
@@ -178,7 +191,7 @@ export class IndexSource extends Construct {
       ),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
-      outputs: '{% $merge([$states.input, {"finalised": $states.result.Payload}]) %}',
+      outputs: '{% $merge([$states.input, {"outcome": $states.result.Payload}]) %}',
     });
     finalise.addRetry(CONTROL_RETRY);
     finalise.addCatch(notifyFailure, { outputs: keepInput, assign: assignError });
@@ -203,8 +216,8 @@ export class IndexSource extends Construct {
       outputs: `{% {${carried}, "jobId": $states.input.jobId, "statusError": $states.errorOutput.Error} %}`,
     });
     waitJob.next(getJob);
-    const f = '$states.input.finalised';
-    const finished = Choice.jsonata(this, 'Finished?')
+    const f = '$states.input.outcome';
+    const finished = Choice.jsonata(this, 'CheckJobAndOutcome')
       .when(Condition.jsonata(`{% $exists(${f}) and ${f}.${SUCCESSFUL} %}`), done)
       .when(Condition.jsonata(`{% $exists(${f}) %}`), notifyFailure, {
         assign: { error: `{% $type(${f}.reason) = 'string' ? ${f}.reason : $string(${f}.status) %}` },
@@ -238,9 +251,9 @@ export class IndexSource extends Construct {
     startJob.addRetry(INDEX_CAPACITY_RETRY);
     startJob.addCatch(finalise, { outputs: `{% {${carried}, "startError": $states.errorOutput.Error} %}` });
 
-    // RecordIndexJob (owner decision): the job id on the ownership record, only while this execution
+    // SaveJobIdOnLock (owner decision): the job id on the ownership record, only while this execution
     // owns it. Any error but throttling ends in the email with ownership kept; the next schedule inspects.
-    const recordJob = jsonataState(this, 'RecordIndexJob', {
+    const recordJob = jsonataState(this, 'SaveJobIdOnLock', {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
@@ -270,7 +283,7 @@ export class IndexSource extends Construct {
       }),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
-      outputs: '{% {"request": $states.input.request, "dataSourceId": $states.result.Payload.dataSourceId} %}',
+      outputs: `{% {"request": $states.input.request, "dataSourceId": $states.result.Payload.${contractWord(ACCEPTANCE_ANSWERS.acceptIndexRequest.keys, 'dataSourceId')}} %}`,
     });
     accept.addRetry(CONTROL_RETRY);
     accept.addCatch(notifyFailure, { outputs: keepInput, assign: assignError });

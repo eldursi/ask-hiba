@@ -28,14 +28,14 @@ ImportSource first takes the source lock for its run (below, "the machine" means
 
 A usable import ends in `RequestSent` and keeps the source lock for IndexSource. To see these endings state by state, see [ImportSource, state by state](sync-reference.md#importsource).
 
-When IndexSource fails, it sends one email, "RAG sync: index failed", and ends in the state `Failed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](sync-reference.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult).
+When IndexSource fails, it sends one email, "RAG sync: index failed", and ends in the state `IndexFailed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](sync-reference.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult).
 
 The states that the AWS console shows are listed below:
 
 | Step function | States |
 |---|---|
-| ImportSource | `AcquireImport`, `MarkDraining`, `DrainBeforeRelease`, `Release`, `SendIndexRequest`, `NotifyFailure`, `RequestSent` |
-| IndexSource | `AcceptIndexRequest`, `RecordIndexJob`, `FinaliseResult`, `Notify`, `Failed` |
+| ImportSource | `AcquireSourceLock`, `MarkLockDraining`, `WaitForDrain`, `ReleaseSourceLock`, `SendIndexRequest`, `NotifyImportFailed`, `RequestSent` |
+| IndexSource | `AcceptIndexRequest`, `SaveJobIdOnLock`, `FinaliseResult`, `NotifyIndexFailed`, `IndexFailed` |
 
 A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start). For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and no ingestion job of that data source is active.
 
@@ -114,17 +114,17 @@ The sync machines have no failed-run alarm, so the email is the signal, and its 
 | Every project or space unreadable, for example a rejected token (D3.1) | `ImportFailed`, `ListingUnavailable` | Not run | `<Source>ImportStaleProjectAlarm` |
 | Importer Lambda error or timeout (D2.4, D3.8, D5.2) | `ImportFailed` | Not run | `<Source>ImportErrorsAlarm` |
 | Cleanup error or deferred cleanup (D3.5) | `ImportFailed` | Not run | none |
-| `AcquireImport` error (D2.3) | `ImportFailed` | Not run | none |
+| `AcquireSourceLock` error (D2.3) | `ImportFailed` | Not run | none |
 | `SendIndexRequest` failed (D2.6) | `ImportFailed` | Not run | none |
-| `MarkDraining` failed (D2.5) | `ImportFailed` | Not run | none |
+| `MarkLockDraining` failed (D2.5) | `ImportFailed` | Not run | none |
 | One project or space unreadable, others fine (D3.2) | `RequestSent`, `partial: true` | Commits | `<Source>ImportStaleProjectAlarm` |
 | A source asks for a wait over 1 hour while it lists (D3.11) | `RequestSent`, `partial: true`; `ImportFailed` with `ListingUnavailable` when every project or space does the same | Commits, or not run | `<Source>ImportStaleProjectAlarm` |
 | A source asks for a wait over 1 hour while it is read (D3.11) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
 | One file cannot be read (D4.3) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
-| Start rejected, no active job (D6.1) | - | `Failed` (`IndexFailed`), `startRejected` | none |
-| Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `Failed` (`IndexFailed`) | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
-| Outcome unknown (D6.2a) | - | `Failed` (`IndexFailed`) | none |
-| `RecordIndexJob` failed (D6.2b) | - | `Failed` (`IndexFailed`) | none |
+| Start rejected, no active job (D6.1) | - | `IndexFailed` (`IndexFailed`), `startRejected` | none |
+| Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `IndexFailed` (`IndexFailed`) | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
+| Outcome unknown (D6.2a) | - | `IndexFailed` (`IndexFailed`) | none |
+| `SaveJobIdOnLock` failed (D6.2b) | - | `IndexFailed` (`IndexFailed`) | none |
 | A newer import is already recorded (D7.5) | - | `Done` | none |
 | 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
 
@@ -182,7 +182,7 @@ A later run took an expired lock before this run wrote its state file or handed 
 
 ### D2.5 Marking the lock as draining fails
 
-The machine then neither waits nor releases. It sends one email that names the original error and says that `MarkDraining` failed, and ends in `ImportFailed`. Without the draining mark, a wait cannot stop a call that starts late, so the machine keeps the lock, and the source lock stays held until its expiry plus 960 s, as [When the next import can run](#when-the-next-import-can-run) describes. Runs inside that window skip the source.
+The machine then neither waits nor releases. It sends one email that names the original error and says that `MarkLockDraining` failed, and ends in `ImportFailed`. Without the draining mark, a wait cannot stop a call that starts late, so the machine keeps the lock, and the source lock stays held until its expiry plus 960 s, as [When the next import can run](#when-the-next-import-can-run) describes. Runs inside that window skip the source.
 
 ### D2.6 Release at once or after the wait
 
@@ -361,7 +361,7 @@ A busy Knowledge Base returns `ConflictException` (HTTP 409), because only one j
 
 ### D6.2 The job fails
 
-The job ends `FAILED` or `STOPPED`, or `COMPLETE` with failed documents or without statistics. FinaliseResult releases the lock with the reason `jobFailed` or `documentsFailed`, and the machine sends an email and ends in the state `Failed` (error `IndexFailed`). The other source still runs (D1.4), and this run writes no last complete sync.
+The job ends `FAILED` or `STOPPED`, or `COMPLETE` with failed documents or without statistics. FinaliseResult releases the lock with the reason `jobFailed` or `documentsFailed`, and the machine sends an email and ends in the state `IndexFailed` (error `IndexFailed`). The other source still runs (D1.4), and this run writes no last complete sync.
 
 ### D6.2a The job outcome is unknown
 
@@ -369,7 +369,7 @@ The start outcome is uncertain, the job status is unreadable, an active job exis
 
 ### D6.2b Recording the job id fails
 
-The native write of the job id on the source lock fails after its retries, or the run does not own the lock any more. The machine sends an email and ends in the state `Failed` (error `IndexFailed`). The lock is kept, and the job runs on. This run writes no last complete sync.
+The native write of the job id on the source lock fails after its retries, or the run does not own the lock any more. The machine sends an email and ends in the state `IndexFailed` (error `IndexFailed`). The lock is kept, and the job runs on. This run writes no last complete sync.
 
 ### D6.3 The job reports an unknown status
 

@@ -191,6 +191,27 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 
     A Skip is not a failure.
 
+<a id="child-execution"></a>
+??? note "Child execution: the execution that imports one project or space"
+
+    A Child execution is the execution that ImportSource starts for each GitLab project or Confluence space, through its Distributed Map state `ImportProjectsOrSpaces`.
+
+    It calls the importer Lambda until it gets a final answer, and it always ends in a Succeed state, even when its answer is Unsafe, so the AWS console shows every child as succeeded.
+
+<a id="unsafe"></a>
+??? note "Unsafe: the answer of a Child execution after which an Importer call may still be writing"
+
+    Unsafe is the status that a Child execution returns when it ends without a valid final answer, for example after an importer error or an answer outside the protocol. A cleanup that ends with a deferred scope, a failed Map Run and a cleanup error have the same meaning for the whole import.
+
+    Because an Importer call may still be writing, ImportSource does not release the Source lock at once. It marks the lock as draining, waits for the Drain, and then releases the lock.
+
+<a id="drain"></a>
+??? note "Drain: the wait of 960 s that lets an Importer call that is still writing end"
+
+    The Drain is the wait of 960 s (`WaitForDrain`) after ImportSource marks the Source lock as draining. While the lock is marked, no new Importer call can start.
+
+    When the wait ends, no earlier call can still write, so ImportSource releases the lock.
+
 <a id="rate-limit"></a>
 ??? note "Rate limit: the most calls per minute that the Imports of one Source make"
 

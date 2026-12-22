@@ -129,7 +129,7 @@ A Sync and the project and space lists have size limits, and the rule is simple:
       CL --> T3["ImportSource marks the lock as draining,<br/>waits 960 s and releases"]
       T3 --> T4["One email, ImportFailed,<br/>no index request"]
       T4 --> T5["The next run goes on<br/>from the state files"]
-      CL -.-> M["MarkDraining fails: one email, no release,<br/>the source stays locked until the lock expiry plus 960 s"]
+      CL -.-> M["MarkLockDraining fails: one email, no release,<br/>the source stays locked until the lock expiry plus 960 s"]
 
       classDef warn fill:#f0c24b33,stroke:#b07d00,stroke-width:2px
       class T2 warn

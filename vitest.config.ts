@@ -14,5 +14,11 @@ export default defineConfig({
     ],
     // Synth-backed tests build a CDK stack each and can pass 5 s under load; 20 s still shows a hang.
     testTimeout: 20_000,
+    // Off by default; `pnpm run test:coverage:ingestion` turns it on for the ingestion code only.
+    coverage: {
+      provider: 'v8',
+      include: ['ingestion/core/**', 'ingestion/sources/**', 'ingestion/aws/**', 'ingestion/handlers/**'],
+      reporter: ['text'],
+    },
   },
 });

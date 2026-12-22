@@ -88,8 +88,8 @@
   {
     "path": "contracts/sync-protocol.contract.json",
     "type": "file",
-    "summary": "Describes the internal indexing request sent for each eligible source import.",
-    "details": "It lists the key prefixes of import and index owners, the status values a worker returns (more, retry, complete, failed), the keys of an index request and the keys of an operations alert message. It has one example request.",
+    "summary": "Lists the answers and requests that the sync state machines and the ingestion Lambdas both rely on.",
+    "details": "It lists the key prefixes of import and index owners, the status values an importer call returns (more, retry, complete, failed), the answer of the cleanup Lambda, the answers of the acceptance Lambda, the outcome of FinaliseResult, the keys of an index request and the keys of an operations alert message. It has one example request.",
     "key": []
   },
   {
@@ -1276,7 +1276,7 @@
   {
     "path": "infra/constructs/import-batch-steps.test.ts",
     "type": "file",
-    "summary": "Tests the ImportBatch child state machine in the simulator.",
+    "summary": "Tests the CallImporter child state machine in the simulator.",
     "details": "It checks the 5 states, that the import continues past 8 batches, that a Retry-After delay is waited in full and that a document read failure does not abort the Map. A write failure is never repeated, and only a refused call is retried.",
     "key": [
       "has the 5 approved states",
@@ -1301,7 +1301,7 @@
       "runs the 3 control Lambdas at 256 MB",
       "has the 10 states",
       "clean path: accept, start, poll, finalise",
-      "RecordIndexJob writes only while owned"
+      "SaveJobIdOnLock writes only while owned"
     ]
   },
   {
@@ -1594,14 +1594,21 @@
     "path": "scripts/block-non-dev-deploy.sh",
     "type": "file",
     "summary": "Claude Code hook that blocks deploy commands other than the dev deploy script.",
-    "details": "Runs before each shell command (wired in the local, untracked .claude/settings.json), reads the command from JSON on stdin and exits 2 to block it. It also blocks commands that set up a production run. Real production protection stays in CI and IAM.",
+    "details": "Runs before each shell command (wired in the local, untracked .claude/settings.json, as docs/developer-getting-started.md shows), reads the command from JSON on stdin and exits 2 to block it. It also blocks commands that set up a production run. Real production protection stays in CI and IAM.",
     "key": []
+  },
+  {
+    "path": "scripts/deploy-checks.ts",
+    "type": "file",
+    "summary": "The identity and cost-allocation-tag checks that the dev and production deploy scripts share.",
+    "details": "deploy-production.ts imports the functions. deploy-dev.sh runs the identity and cost-tag commands, which print the PASS, WARN or FAIL lines and exit 1 on a FAIL. The model Region check is shared the same way through infra/model-region-check.ts.",
+    "key": ["callerAccountId", "identityVerdict", "costTagVerdict", "stackExists", "isDeployedStatus"]
   },
   {
     "path": "scripts/deploy-dev.sh",
     "type": "file",
     "summary": "The only laptop deploy path: pre-deploy checks, cdk diff and deploy for the dev stacks.",
-    "details": "Reads the model ARN live from Bedrock so the required context is never forgotten. With no flag it only shows the diff, --checks runs read-only account checks and --deploy deploys after the checks pass. EMBEDDING_MODEL_ARN overrides the embedding model that cdk.json sets. It refuses a non-dev account.",
+    "details": "Reads the model ARN live from Bedrock so the required context is never forgotten. With no flag it only shows the diff, --checks runs read-only account checks and --deploy deploys after the checks pass. EMBEDDING_MODEL_ARN overrides the embedding model that cdk.json sets. It refuses a non-dev account. The identity and cost-tag checks run through scripts/deploy-checks.ts.",
     "key": ["--checks", "--deploy", "--yes"]
   },
   {
@@ -1705,8 +1712,8 @@
   {
     "path": "scripts/try-it.sh",
     "type": "file",
-    "summary": "8-stage wizard that walks a person through testing the dev deployment.",
-    "details": "Each stage says what it will do, runs it and prints PASS or FAIL. It writes feedback and, after asking first, starts a sync. It needs EXPECTED_ACCOUNT_ID and refuses another account.",
+    "summary": "6-stage wizard that walks a person through testing the dev deployment.",
+    "details": "Each stage says what it will do, runs it and prints PASS or FAIL. Stage 2 runs pnpm run quick-check, which writes 1 feedback item. After asking first, it starts a sync. It needs EXPECTED_ACCOUNT_ID and refuses another account.",
     "key": []
   },
   {
@@ -3628,6 +3635,18 @@
       "shows cost per day and per answered question",
       "leaves widgets out with a warning when no price",
       "shows text units of both guardrails"
+    ]
+  },
+  {
+    "path": "tests/deploy-checks.test.ts",
+    "type": "file",
+    "summary": "Tests the identity and cost-tag rules that both deploy scripts share.",
+    "details": "Checks each verdict for the cost-allocation tag (Active, Inactive with and without stacks, unreadable), the account match, the line format and that a rolled-back first create counts as a first deploy.",
+    "key": [
+      "cost-allocation tag verdict",
+      "identity verdict",
+      "verdict lines",
+      "a rolled-back first create is not a deployed stack"
     ]
   },
   {

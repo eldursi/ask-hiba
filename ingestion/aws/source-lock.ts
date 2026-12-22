@@ -10,13 +10,13 @@
 //   execution once its recorded job (`indexJobId`) has ended, or, with no recorded job, once 1 complete Bedrock
 //   inspection finds no active job on the source's data source. Otherwise the schedule skips; nothing is stopped.
 // * IndexSource's acceptance moves the same record to `index#<execution name>` (`takeOver`), records that
-//   execution's ARN and fixes the expiry at its start plus 24 h. IndexSource's native RecordIndexJob then adds
+//   execution's ARN and fixes the expiry at its start plus 24 h. IndexSource's native SaveJobIdOnLock then adds
 //   the job id (`indexJobId`) right after StartIngestionJob.
 // * Finalisation commits (1 transaction: the Last complete sync and the conditional delete of the record) or
 //   releases conditionally. A run that lost ownership can never mark its source fresh.
 //
-// Writers: this module, plus ImportSource's native release and MarkDraining (`draining`, `drainUntil`) and
-// IndexSource's native RecordIndexJob (`indexJobId`), with the release condition of
+// Writers: this module, plus ImportSource's native release and MarkLockDraining (`draining`, `drainUntil`) and
+// IndexSource's native SaveJobIdOnLock (`indexJobId`), with the release condition of
 // contracts/source-record.contract.json.
 import { DeleteCommand, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { IndexRequest } from '../core/index-request.js';

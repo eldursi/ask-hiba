@@ -61,15 +61,15 @@ const calls = (r: { calls: TaskCall[] }, state: string) => r.calls.filter((c) =>
 const request = (r: { calls: TaskCall[] }) =>
   (calls(r, 'SendIndexRequest')[0]?.input as { MessageBody: Record<string, unknown> } | undefined)?.MessageBody;
 const email = (r: { calls: TaskCall[] }) =>
-  (calls(r, 'NotifyFailure')[0]?.input as { Message: { error: string } } | undefined)?.Message;
+  (calls(r, 'NotifyImportFailed')[0]?.input as { Message: { error: string } } | undefined)?.Message;
 
 /** The machine with `slow` items answered by `answer` and every other item complete. */
 const execute = (source: 'gitlab' | 'confluence', slow: readonly string[], answer: Record<string, unknown>) => {
   return simulate(
     DEF,
     (call) => {
-      if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
-      if (call.state === 'ImportBatch')
+      if (call.state === 'AcquireSourceLock') return { Payload: { acquired: true } };
+      if (call.state === 'CallImporter')
         return {
           Payload: slow.includes(payloadOf(call).projectOrSpace as string)
             ? answer
@@ -88,10 +88,10 @@ describe('a Retry-After over 1 hour in a listing', () => {
     expect(answer).toEqual({ status: 'failed', error: 'ListingUnavailable' });
     const r = execute('gitlab', ['group/a'], answer);
     expect(r.visited).not.toContain('WaitForRetryAfter');
-    expect(calls(r, 'ImportBatch')).toHaveLength(3);
+    expect(calls(r, 'CallImporter')).toHaveLength(3);
     expect(request(r)).toMatchObject({ importComplete: true, partial: true });
     expect(r.end).toEqual({ state: 'RequestSent', type: 'Succeed' });
-    expect(r.visited).not.toContain('Release'); // the lock goes to indexing
+    expect(r.visited).not.toContain('ReleaseSourceLock'); // the lock goes to indexing
   });
 
   it.each(SOURCES)(
@@ -101,7 +101,12 @@ describe('a Retry-After over 1 hour in a listing', () => {
       const r = execute(source, ITEMS[source], answer);
       expect(r.visited).not.toContain('WaitForRetryAfter');
       expect(request(r)).toBeUndefined();
-      expect(r.visited.slice(-4)).toEqual(['ImportResult?', 'Release', 'NotifyFailure', 'ImportFailed']);
+      expect(r.visited.slice(-4)).toEqual([
+        'CheckCleanupAndResults',
+        'ReleaseSourceLock',
+        'NotifyImportFailed',
+        'ImportFailed',
+      ]);
       expect(email(r)!.error).toBe('ListingUnavailable');
     },
   );
@@ -113,10 +118,10 @@ describe('a Retry-After over 1 hour in a document read', () => {
     expect(answer).toEqual({ status: 'failed', error: 'DocumentReadFailed' });
     const r = execute('gitlab', ['group/a'], answer);
     expect(r.visited).not.toContain('WaitForRetryAfter');
-    expect(calls(r, 'ImportBatch')).toHaveLength(3);
+    expect(calls(r, 'CallImporter')).toHaveLength(3);
     expect(request(r)).toMatchObject({ importComplete: false, partial: false });
     expect(r.end).toEqual({ state: 'RequestSent', type: 'Succeed' });
-    expect(r.visited).not.toContain('Release');
+    expect(r.visited).not.toContain('ReleaseSourceLock');
   });
 
   it.each(SOURCES)(

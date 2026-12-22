@@ -13,9 +13,7 @@ import {
   assertReviewed,
   assertTemplatesMatch,
   templatesSha256,
-  costTagVerdict,
   indexModeVerdict,
-  isDeployedStatus,
   type ReviewArtifact,
 } from '../scripts/deploy-production.js';
 import { readDeploymentConfig } from '../infra/deployment-config.js';
@@ -151,36 +149,6 @@ describe('deploy gate: the placeholder check is wired, not merely exported', () 
   }
 });
 
-// `deploy:review` checks the `project` cost-allocation tag with the rule that
-// `deploy-dev.sh --checks` uses. Without the tag both budgets match no spend, so the monthly stop
-// (the budget that sets the Spend stop) cannot fire.
-describe('deploy gate: review refuses while the project cost tag is inactive', () => {
-  it('passes when the tag is Active', () => {
-    expect(costTagVerdict('Active', true).level).toBe('pass');
-  });
-
-  it('refuses when our stacks exist and the tag is Inactive', () => {
-    const verdict = costTagVerdict('Inactive', true);
-    expect(verdict.level).toBe('fail');
-    expect(verdict.message).toMatch(/not Active.*monthly stop cannot fire/);
-  });
-
-  it('refuses when our stacks exist and the tag is not listed at all', () => {
-    expect(costTagVerdict('', true).level).toBe('fail');
-  });
-
-  it('only warns on a first deploy: AWS lists the tag after tagged resources exist', () => {
-    const verdict = costTagVerdict('Inactive', false);
-    expect(verdict.level).toBe('warn');
-    expect(verdict.message).toMatch(/first deploy/);
-  });
-
-  it('only warns when the status cannot be read: a failed read proves nothing', () => {
-    expect(costTagVerdict(undefined, true).level).toBe('warn');
-    expect(costTagVerdict(undefined, false).level).toBe('warn');
-  });
-});
-
 // Hybrid search needs an ENHANCED index; a CLASSIC index rejects every full-text query.
 // CloudFormation has no index-mode property, so `deploy:review` reads it with the raw API.
 describe('deploy gate: review refuses a CLASSIC vector index', () => {
@@ -300,38 +268,6 @@ describe('deploy gate: the deploy refuses when the templates differ from the rev
     const check = source.indexOf('assertTemplatesMatch(review, synthesizedTemplatesSha256');
     expect(check).toBeGreaterThan(-1);
     expect(check).toBeLessThan(source.indexOf("runCdk('deploy', config)"));
-  });
-});
-
-describe('deploy gate: a rolled-back first create is not a deployed stack', () => {
-  // A failed first create leaves the stack in ROLLBACK_COMPLETE with no deployed resources. Counting it
-  // as deployed made the cost-tag and index-mode checks refuse a retry as if a real stack existed.
-  it('does not count ROLLBACK_COMPLETE as deployed', () => {
-    expect(isDeployedStatus('ROLLBACK_COMPLETE')).toBe(false);
-  });
-
-  it('counts every other status as deployed, so the checks fail closed', () => {
-    for (const status of [
-      'CREATE_COMPLETE',
-      'UPDATE_COMPLETE',
-      'UPDATE_ROLLBACK_COMPLETE',
-      'REVIEW_IN_PROGRESS',
-      'ROLLBACK_FAILED',
-      'ROLLBACK_IN_PROGRESS',
-      'CREATE_FAILED',
-      'None',
-      '',
-    ]) {
-      expect(isDeployedStatus(status), status).toBe(true);
-    }
-  });
-
-  // stackExists needs AWS, so its use of isDeployedStatus is pinned in the source.
-  it('is what stackExists returns for a stack that describe-stacks finds', () => {
-    const source = readFileSync('scripts/deploy-production.ts', 'utf8');
-    const body = source.slice(source.indexOf('const stackExists ='), source.indexOf('const assertCostTag ='));
-    expect(body).toMatch(/'--query',\s*'Stacks\[0\]\.StackStatus'/);
-    expect(body).toMatch(/return isDeployedStatus\(status\)/);
   });
 });
 

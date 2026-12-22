@@ -51,9 +51,9 @@ Each of the 2 sources has its own schedule, ImportSource execution, importer and
 
         SCHG -->|"start"| SFG
         SCHC -->|"start"| SFC
-        SFG -->|"ImportBatch,<br/>cleanup"| LGL
-        SFC -->|"ImportBatch,<br/>cleanup"| LCF
-        SFG -->|"AcquireImport"| ACC
+        SFG -->|"CallImporter,<br/>cleanup"| LGL
+        SFC -->|"CallImporter,<br/>cleanup"| LCF
+        SFG -->|"AcquireSourceLock"| ACC
         SFC --> ACC
         SFG --> Q
         SFC --> Q
@@ -116,6 +116,52 @@ The tables and flowcharts below give every state of the 2 sync step functions, I
 
 To see the failure cases and when the next import can run, read the [failure modes](failure-modes.md).
 
+### Reading the machines
+
+In order to read the conditions in the machines, this part explains the 3 words they use. A Choice is a state that picks the next state from conditions, and it runs the first condition that is true. The conditions are written in JSONata, the expression language of the machines, and they read the state data, the JSON that moves from state to state, through `$states.input`. Each state adds fields to the state data, and the table below gives every field that a condition reads or a state adds.
+
+| Field | Written by | Values | What it means |
+|---|---|---|---|
+| `source` | The schedule input | `gitlab` or `confluence` | The source of the run. |
+| `functionArn`, `cleanupArn`, `projectsOrSpaces`, `concurrency` | `SelectSource` | ARNs, a list of names, a number | The importer and cleanup Lambdas of the source, its allowlist, and how many child executions run at once. |
+| `acquired` | `AcquireSourceLock`, from the acceptance Lambda | `true` or `false` | `true` when this execution now owns the source lock. `false` when another run holds it, so the run skips. |
+| `results` | `ImportProjectsOrSpaces` | A list with 1 answer for each project or space | The child answers, each with `projectOrSpace`, a `status` and `partial` or `error`. It replaces `projectsOrSpaces`. |
+| `cleanup` | `CleanupRemovedContent`, from the cleanup Lambda | `status` is `more` or `done`, and `deferred` is a whole number of 0 or more | `more` means the call stopped at its time margin and has more to remove, so the machine calls it again. `done` means every removed scope is handled, except the `deferred` ones that another call still owns. |
+| `importerAnswer` | `CallImporter`, from the importer Lambda | `status` is `more`, `retry`, `complete` or `failed`, with `retryAfterSeconds`, `partial` or `error` | The answer of the last importer call of a child. The table of importer results below gives each value. |
+| `error` | The Catch of a state, or the Choice that sends the run to the failure path | An error name | The reason the run fails. It is also the Step Functions variable `$error` that `NotifyImportFailed` and `NotifyIndexFailed` write in the email. |
+| `request` | The index request that starts IndexSource | The 5 keys of the index request | What the importer run found, as `source`, `importId`, `snapshotCapturedAt`, `importComplete` and `partial`. |
+| `dataSourceId` | `AcceptIndexRequest`, from the acceptance Lambda | A Knowledge Base data source id | The data source of the source. |
+| `jobId`, `job` | `StartIngestionJob`, and `GetJob` | The job id, and the job as Bedrock reports it, with `Status` `STARTING`, `IN_PROGRESS`, `COMPLETE`, `FAILED` or `STOPPED` | The Ingestion job that this run started, and its last read. |
+| `startError`, `statusError` | The Catch of `StartIngestionJob`, and of `GetJob` | An error name | The job did not start, or its status cannot be read. `FinaliseResult` gets exactly 1 of `job`, `startError` and `statusError`. |
+| `outcome` | `FinaliseResult`, from the FinaliseResult Lambda | `status` is `indexed`, `superseded`, `released` or `retained`, with a `reason` for the last 2 | What the run did with the source lock and the Last complete sync. [The outcomes of FinaliseResult](#the-outcomes-of-finaliseresult) gives each case. |
+
+The word `status` has 4 different meanings, depending on the object it belongs to. The conditions always read it from 1 named field.
+
+| Where | Values | Meaning |
+|---|---|---|
+| `importerAnswer.status`, the answer of 1 importer call | `more`, `retry`, `complete`, `failed` | The call stopped at its time margin, the source asked for a pause, the project or space is done, or it failed. |
+| `cleanup.status`, the answer of the cleanup Lambda | `more`, `done` | Cleanup has more to remove, or it is finished. |
+| `results[].status`, the answer of 1 child execution | `complete`, `failed`, `unsafe` | The importer's final answer, or `unsafe` when the child ended without a valid final answer, so a call may still be writing. |
+| `outcome.status`, the answer of `FinaliseResult` | `indexed`, `superseded`, `released`, `retained` | The run committed the Last complete sync, found a newer import already recorded, released the source lock, or kept it. |
+
+These words have a fixed meaning in the machines:
+
+- Unsafe: a child, or the cleanup, ended in a way that leaves an importer call that may still be writing to the Corpus bucket. The execution does not release the source lock at once.
+- Drain: the wait of 960 s (`WaitForDrain`) after `MarkLockDraining`. During it no new call can start, so a call that is still writing ends before `ReleaseSourceLock` frees the lock.
+- Child execution: the Standard execution that the Distributed Map `ImportProjectsOrSpaces` starts for 1 project or space. It runs the 5 states of the child, and it always ends in a Succeed state, even when its answer is `unsafe`, so the console shows every child as succeeded.
+
+Each Choice asks 1 question, and its branches are the answers:
+
+| Choice | Question | Branches |
+|---|---|---|
+| `SourceLockAcquired?` | Does this execution own the source lock? | `acquired` is `true`: `ImportProjectsOrSpaces`. Anything else: `Skipped`. |
+| `ImportSafe?` | Did any child answer `unsafe`? | Yes, when `results` is a list and 1 or more entries have the status `unsafe`: `MarkLockDraining`, with the `error` of the first `unsafe` child. Otherwise: `CleanupRemovedContent`. Any other shape of `results` goes on to cleanup, and `CheckCleanupAndResults` rejects it there. |
+| `CheckCleanupAndResults` | What follows cleanup? It has 4 branches, tested in this order. | (1) `cleanup.status` is `more`: `CleanupRemovedContent` again. (2) `cleanup.status` is `done` and `cleanup.deferred` is a whole number above 0: `MarkLockDraining` with the error `CleanupDeferred`, because a removed scope is still in the corpus. (3) The results are valid and not all unreadable: `SendIndexRequest`. (4) Anything else: `ReleaseSourceLock`, with the error `ListingUnavailable` when the results are valid and every project or space is unreadable, and `InvalidImportResult` when they are not valid. |
+| `ImporterAnswer?` | What did the importer answer? It has 4 branches, tested in this order. | (1) `more`: `CallImporter` again. (2) `retry` with `retryAfterSeconds` a whole number above 0: `WaitForRetryAfter`. (3) `complete` with `partial` true or false, or `failed` with the error `ListingUnavailable` or `DocumentReadFailed`: `ReturnImportResult`. (4) Anything else: `ReturnUnsafeWrites`. |
+| `CheckJobAndOutcome` | Is the job over, and did the run succeed? It runs twice, after `GetJob` and after `FinaliseResult`, and has 4 branches, tested in this order. | (1) `outcome` exists and its status is `indexed`, `superseded`, or `released` with the reason `importIncomplete`: `Done`. (2) `outcome` exists with any other status: `NotifyIndexFailed`, with the error set to the `reason`, or the `status` when there is no reason. (3) `job.Status` is `COMPLETE`, `FAILED` or `STOPPED`: `FinaliseResult`. (4) Anything else, the job is still running: `WaitJob`. |
+
+A results list is valid when it is a non-empty list, every child answered `complete` or `failed`, and cleanup is `done` with 0 deferred scopes. It is all unreadable when every child failed with `ListingUnavailable`, which means the source is unavailable and not that the import is partial. The index request sets `importComplete` to false when 1 child failed with `DocumentReadFailed`, and `partial` to true when 1 child held back a document or could not list its project or space.
+
 ### ImportSource
 
 ImportSource locks the source, imports each project or space in a child execution, cleans up the projects or spaces that left the allowlist, and sends the index request. The machine has 3 endings: `Skipped` and `RequestSent` succeed, and `ImportFailed` follows a failure and an email.
@@ -123,19 +169,19 @@ ImportSource locks the source, imports each project or space in a child executio
 | State | What it does |
 |---|---|
 | `SelectSource` | Picks the configuration of the source, which is fixed when we build the CloudFormation template (the CDK synth). An unknown source fails here. |
-| `AcquireImport` | Calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When the acceptance Lambda fails after 3 retries, the execution goes to `Release`. |
-| `Acquired?` | Goes on to `ImportProjectsOrSpaces` when the source is locked. When another run holds the lock, or a previous execution is still running (status `RUNNING` or `PENDING_REDRIVE`), it goes to `Skipped`. |
+| `AcquireSourceLock` | Calls the acceptance Lambda, the function that guards the source lock, which locks the source for this execution, so that only one sync of that source runs at a time, with an expiry 45,000 s after the execution start. When the acceptance Lambda fails after 3 retries, the execution goes to `ReleaseSourceLock`. |
+| `SourceLockAcquired?` | Goes on to `ImportProjectsOrSpaces` when the source is locked. When another run holds the lock, or a previous execution is still running (status `RUNNING` or `PENDING_REDRIVE`), it goes to `Skipped`. |
 | `Skipped` | Ends the execution with success and no email. |
-| `ImportProjectsOrSpaces` | A Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkDraining`. |
-| `ImportSafe?` | Checks the results first. Any child that returned `unsafe` sends the run to `MarkDraining`, and cleanup does not run. |
-| `CleanupRemovedContent` | Calls the cleanup Lambda of the source, which removes the projects or spaces that left the allowlist, as [Removal of a scope](#removal-of-a-scope) describes. It returns `done` or `more`. An error goes to `MarkDraining`. |
-| `ImportResult?` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkDraining`. A usable import goes to `SendIndexRequest`. When every project or space is unreadable, or the result is invalid, it goes to `Release`. |
-| `SendIndexRequest` | Puts one index request on the queue. A send that fails after 3 retries goes to `Release`. |
+| `ImportProjectsOrSpaces` | A Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkLockDraining`. |
+| `ImportSafe?` | Checks the results first. Any child that returned `unsafe` sends the run to `MarkLockDraining`, and cleanup does not run. A `results` value that is not a list, or is empty, goes on to cleanup, and `CheckCleanupAndResults` rejects it there. |
+| `CleanupRemovedContent` | Calls the cleanup Lambda of the source, which removes the projects or spaces that left the allowlist, as [Removal of a scope](#removal-of-a-scope) describes. It returns `done` or `more`. An error goes to `MarkLockDraining`. |
+| `CheckCleanupAndResults` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkLockDraining`. A usable import goes to `SendIndexRequest`: a valid result, which is a non-empty list in which every child answered `complete` or `failed` and cleanup is `done` with 0 deferred, that is not all unreadable. When every project or space is unreadable (error `ListingUnavailable`), or the result is not valid (error `InvalidImportResult`), it goes to `ReleaseSourceLock`. [Reading the machines](#reading-the-machines) lists the 4 branches. |
+| `SendIndexRequest` | Puts one index request on the queue. A send that fails after 3 retries goes to `ReleaseSourceLock`. |
 | `RequestSent` | Ends the execution with success. The source lock stays held for IndexSource. |
-| `MarkDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
-| `DrainBeforeRelease` | Waits 960 s, the drain, for importer calls that can still be writing. |
-| `Release` | Deletes the lock if this execution is the owner. |
-| `NotifyFailure` | Sends one email, "RAG sync: import failed", with the error that ended the import. When `MarkDraining` or `Release` fails too, the email adds that error after it. |
+| `MarkLockDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
+| `WaitForDrain` | Waits 960 s, the drain, for importer calls that can still be writing. |
+| `ReleaseSourceLock` | Deletes the lock if this execution is the owner. |
+| `NotifyImportFailed` | Sends one email, "RAG sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
 Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 results:
@@ -154,8 +200,8 @@ Any other result, or an importer error, ends the child as `unsafe`, because the 
 
 | Child state | What it does |
 |---|---|
-| `ImportBatch` | Calls the importer Lambda. An error after the throttle retries goes to `ReturnUnsafeWrites`. |
-| `ImportComplete?` | Sends `more` back to `ImportBatch`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. |
+| `CallImporter` | Calls the importer Lambda. An error after the throttle retries goes to `ReturnUnsafeWrites`. |
+| `ImporterAnswer?` | Sends `more` back to `CallImporter`, `retry` to `WaitForRetryAfter`, `complete` or `failed` to `ReturnImportResult`, and anything else to `ReturnUnsafeWrites`. A `retry` counts only with `retryAfterSeconds` a whole number above 0, a `complete` only with `partial` true or false, and a `failed` only with the error `ListingUnavailable` or `DocumentReadFailed`. Any other answer is `unsafe`. |
 | `WaitForRetryAfter` | Waits the number of seconds the importer returned (`retryAfterSeconds`), then calls again. |
 | `ReturnImportResult` | Returns the project or space, the status, and `partial` or the error. |
 | `ReturnUnsafeWrites` | Returns the status `unsafe`: a call may still write, so the parent execution drains. |
@@ -179,21 +225,21 @@ An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with de
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
     flowchart TD
-      SS["SelectSource"] --> AI["AcquireImport<br/>acceptance Lambda"]
-      AI --> AQ{"Acquired?"}
+      SS["SelectSource"] --> AI["AcquireSourceLock<br/>acceptance Lambda"]
+      AI --> AQ{"SourceLockAcquired?"}
       AQ -->|no| SK(["Skipped<br/>no email"])
       AQ -->|yes| MAP["ImportProjectsOrSpaces<br/>Distributed Map, 1 child per project or space"]
       MAP --> IS{"ImportSafe?"}
-      IS -->|a child unsafe| MD["MarkDraining<br/>draining and drainUntil on lock#n"]
+      IS -->|a child unsafe| MD["MarkLockDraining<br/>draining and drainUntil on lock#n"]
       IS -->|no child unsafe| CL["CleanupRemovedContent<br/>cleanup Lambda, no round cap"]
-      CL --> IR{"ImportResult?"}
+      CL --> IR{"CheckCleanupAndResults"}
       IR -->|cleanup more| CL
       IR -->|cleanup done,<br/>a removed scope deferred| MD
       IR -->|safe| SR["SendIndexRequest<br/>SQS"]
-      IR -->|every project or space unreadable,<br/>or invalid result| RL["Release<br/>delete lock#n if owner"]
+      IR -->|every project or space unreadable,<br/>or invalid result| RL["ReleaseSourceLock<br/>delete lock#n if owner"]
       SR --> RS(["RequestSent<br/>lock kept for IndexSource"])
-      MD --> DR["DrainBeforeRelease<br/>wait for the drain"] --> RL
-      RL --> NF["NotifyFailure<br/>RAG sync: import failed"] --> IF(["ImportFailed"])
+      MD --> DR["WaitForDrain<br/>wait for the drain"] --> RL
+      RL --> NF["NotifyImportFailed<br/>RAG sync: import failed"] --> IF(["ImportFailed"])
       AI -.error.-> RL
       MAP -.Map Run failed.-> MD
       CL -.error.-> MD
@@ -208,7 +254,7 @@ An import is unsafe in 4 cases: a child answered `unsafe`, cleanup ended with de
     ```mermaid
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40}}}%%
     flowchart TD
-      IB["ImportBatch<br/>importer Lambda"] --> IC{"ImportComplete?"}
+      IB["CallImporter<br/>importer Lambda"] --> IC{"ImporterAnswer?"}
       IC -->|more| IB
       IC -->|retry| WR["WaitForRetryAfter"] --> IB
       IC -->|complete, or failed ListingUnavailable<br/>or DocumentReadFailed| RIR(["ReturnImportResult"])
@@ -241,18 +287,18 @@ The index request goes to one shared SQS queue, with a visibility timeout of 180
 
 ### IndexSource
 
-In order to index the imported documents and record the last complete sync, IndexSource runs these states. An error before the job exists, or a failed save of the job id, goes straight to `Notify`. A start or status error goes to `FinaliseResult`, which decides whether the source lock is released or kept.
+In order to index the imported documents and record the last complete sync, IndexSource runs these states. An error before the job exists, or a failed save of the job id, goes straight to `NotifyIndexFailed`. A start or status error goes to `FinaliseResult`, which decides whether the source lock is released or kept.
 
 | State | What it does |
 |---|---|
-| `AcceptIndexRequest` | Calls the acceptance Lambda, and is the only step of the index run that checks the request. It moves the source lock from the import owner to this run, with an expiry 86,400 s after the run start. A lost lock, a rejected request or a Lambda error after 3 retries goes to `Notify`. |
+| `AcceptIndexRequest` | Calls the acceptance Lambda, and is the only step of the index run that checks the request. It moves the source lock from the import owner to this run, with an expiry 86,400 s after the run start. A lost lock, a rejected request or a Lambda error after 3 retries goes to `NotifyIndexFailed`. |
 | `StartIngestionJob` | Starts one Knowledge Base ingestion job for the source's data source. A start error goes to `FinaliseResult`. |
-| `RecordIndexJob` | Writes the job id (`indexJobId`) to the source lock, only while this run owns it. Any error on that write, except a throttle, sends an email and keeps the lock. |
+| `SaveJobIdOnLock` | Writes the job id (`indexJobId`) to the source lock, only while this run owns it. Any error on that write, except a throttle, sends an email and keeps the lock. |
 | `WaitJob` | Waits 60 s. |
 | `GetJob` | Reads the job. A transient read error (a timeout, a server error or a throttle) waits for the next poll, and any other error goes to `FinaliseResult`. |
-| `Finished?` | Sends a running job back to `WaitJob`, and an ended job (COMPLETE, FAILED or STOPPED) to `FinaliseResult`. It then reads the outcome: `indexed`, `superseded` or `importIncomplete` go to `Done`, and any other outcome goes to `Notify`. |
+| `CheckJobAndOutcome` | Sends a running job back to `WaitJob`, and an ended job (COMPLETE, FAILED or STOPPED) to `FinaliseResult`. It runs a second time after `FinaliseResult`, and reads the outcome: `indexed`, `superseded` or `released` with the reason `importIncomplete` go to `Done`, and any other outcome goes to `NotifyIndexFailed`, with the reason, or the status when there is no reason, as the error of the email. |
 | `FinaliseResult` | Calls the FinaliseResult Lambda, which decides the result. When the Lambda itself fails after 3 retries, IndexSource sends the email and keeps the lock. |
-| `Notify` | Sends one email, "RAG sync: index failed". |
+| `NotifyIndexFailed` | Sends one email, "RAG sync: index failed". |
 | `Done` | Ends a successful run: `indexed`, `superseded` or `importIncomplete`. |
 | `IndexFailed` | The Fail state that ends every other run. |
 
@@ -276,8 +322,8 @@ When the job ends, the FinaliseResult Lambda decides the outcome as listed in [T
     %%{init: {"flowchart": {"wrappingWidth": 200, "nodeSpacing": 30, "rankSpacing": 40}}}%%
     flowchart TD
       AR["AcceptIndexRequest<br/>acceptance Lambda: lock import# to index#"] --> SJ["StartIngestionJob<br/>retry Conflict, Quota, Throttling 3 x 300 s"]
-      SJ --> RJ["RecordIndexJob<br/>indexJobId on lock#source"]
-      RJ --> WJ["WaitJob 60 s"] --> GJ["GetJob"] --> FN{"Finished?"}
+      SJ --> RJ["SaveJobIdOnLock<br/>indexJobId on lock#source"]
+      RJ --> WJ["WaitJob 60 s"] --> GJ["GetJob"] --> FN{"CheckJobAndOutcome"}
       FN -->|job running| WJ
       FN ---->|job ended| FR["FinaliseResult<br/>FinaliseResult Lambda"]
       SJ -.start error.-> FR
@@ -285,44 +331,44 @@ When the job ends, the FinaliseResult Lambda decides the outcome as listed in [T
       GJ -.other error.-> FR
       FR --> FN
       FN -->|indexed, superseded,<br/>import incomplete| DN(["Done"])
-      FN -->|any other outcome| NT["Notify<br/>RAG sync: index failed"]
+      FN -->|any other outcome| NT["NotifyIndexFailed<br/>RAG sync: index failed"]
       AR -.error - LockLost, RequestRejected.-> NT
       RJ -.error, lock kept.-> NT
       FR -.Lambda error.-> NT
-      NT --> FL(["Failed: IndexFailed"])
+      NT --> FL(["IndexFailed"])
     ```
 
 ### The outcomes of FinaliseResult
 
 IndexSource sends the job status and the index request to the FinaliseResult Lambda. Only the first row moves the Last complete sync: one `TransactWriteItems` call puts the source item, which holds `snapshotCapturedAt`, `indexedAt`, `jobId` and `partial`, and deletes the lock item if this run is the owner.
 
-When the lock is kept, the next scheduled `AcquireImport` takes it back. To see how, read [The source lock and its recovery](#the-source-lock-and-its-recovery).
+When the lock is kept, the next scheduled `AcquireSourceLock` takes it back. To see how, read [The source lock and its recovery](#the-source-lock-and-its-recovery).
 
 | Input | Outcome | Source lock | Email | Run ends |
 |---|---|---|---|---|
 | Job COMPLETE, 0 failed documents, import complete | `indexed`: Last complete sync written | deleted | no | `Done` |
 | The same, but a newer import is already recorded | `superseded` | released | no | `Done` |
 | Job COMPLETE, 0 failed documents, import incomplete | `released`, `importIncomplete` | released | no | `Done` |
-| Job FAILED or STOPPED | `released`, `jobFailed` | released | yes | `Failed` |
-| Job COMPLETE with failed documents | `released`, `documentsFailed` | released | yes | `Failed` |
-| Definitive start error, no active job on this source's data source | `released`, `startRejected` | released | yes | `Failed` |
-| Definitive start error, a job is active on this data source | `retained`, `activeJob` | kept | yes | `Failed` |
-| Uncertain start error | `retained`, `uncertainStart` | kept | yes | `Failed` |
-| Unreadable job status | `retained`, `unreadableStatus` | kept | yes | `Failed` |
-| The data source cannot be inspected | `retained`, `inspectionFailed` | kept | yes | `Failed` |
+| Job FAILED or STOPPED | `released`, `jobFailed` | released | yes | `IndexFailed` |
+| Job COMPLETE with failed documents | `released`, `documentsFailed` | released | yes | `IndexFailed` |
+| Definitive start error, no active job on this source's data source | `released`, `startRejected` | released | yes | `IndexFailed` |
+| Definitive start error, a job is active on this data source | `retained`, `activeJob` | kept | yes | `IndexFailed` |
+| Uncertain start error | `retained`, `uncertainStart` | kept | yes | `IndexFailed` |
+| Unreadable job status | `retained`, `unreadableStatus` | kept | yes | `IndexFailed` |
+| The data source cannot be inspected | `retained`, `inspectionFailed` | kept | yes | `IndexFailed` |
 
 ## The source lock and its recovery
 
 In order to keep 2 runs from importing and indexing the same source at once, each source has one source lock. The system has no global lock; Bedrock enforces its own limit of 1 job.
 
-`AcquireImport` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so the lock is held from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkDraining`, `Release` and `RecordIndexJob`.
+`AcquireSourceLock` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so the lock is held from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkLockDraining`, `ReleaseSourceLock` and `SaveJobIdOnLock`.
 
 The lock has a fixed expiry that nothing renews, so a run never extends its lock. The sync also has no deadline, no cap on rounds and no job search, and a locked source has no busy answer: the new execution ends at `Skipped`.
 
 - An import lock expires 45,000 s after the execution start: the 12-hour timeout plus 30 minutes for the queue hand-off.
 - An index lock expires 86,400 s after the IndexSource start: the 24-hour timeout.
 
-An expired lock does not show that a Bedrock job stopped, so `AcquireImport` recovers a lock only when the execution that holds it has ended and recovery is safe:
+An expired lock does not show that a Bedrock job stopped, so `AcquireSourceLock` recovers a lock only when the execution that holds it has ended and recovery is safe:
 
 - When the holder is an index run, the acceptance Lambda reads its recorded job once (`GetIngestionJob`). If no job is recorded, or the read answers that the job does not exist (`ResourceNotFoundException`), it lists the active jobs of that source's data source once, completely (`ListIngestionJobs`). A running job, or another failed read, skips the run. Otherwise the new run locks the source at once, and the 24-hour expiry is not needed.
 - When the holder is an import run, the new run locks the source only after the expiry plus the 960 s drain, or after the end of its draining (`drainUntil`).
@@ -330,7 +376,7 @@ An expired lock does not show that a Bedrock job stopped, so `AcquireImport` rec
 
 Recovery is one conditional write that names the exact lock it inspected, so when a concurrent recovery or hand-off changes the lock first, the recovery write fails. No step stops a job or an execution. After a takeover, Bedrock can show an earlier job, and that job can overlap later import writes. This is an accepted risk. Workers check the owner, the expiry and the draining flag before each write. A lock read cannot make a later S3 write conditional on the lock, so these checks do not depend on what Bedrock shows.
 
-`AcquireImport` writes the record with a condition. When that write is refused, it reads the record again: its own live record (same owner, same execution, not draining, not expired) counts as acquired, because the first attempt of a retried write may have been applied. Any other record, or none, means another run won and the schedule skips. `AcquireImport` never overwrites a record it cannot read. A record with no owner, execution or expiry, an expiry or draining time that is not a time, or an unknown owner fails the acceptance Lambda with `LockRecordInvalid`. The record stays as it is, and every later schedule fails the same way until the Owner resets the record.
+`AcquireSourceLock` writes the record with a condition. When that write is refused, it reads the record again: its own live record (same owner, same execution, not draining, not expired) counts as acquired, because the first attempt of a retried write may have been applied. Any other record, or none, means another run won and the schedule skips. `AcquireSourceLock` never overwrites a record it cannot read. A record with no owner, execution or expiry, an expiry or draining time that is not a time, or an unknown owner fails the acceptance Lambda with `LockRecordInvalid`. The record stays as it is, and every later schedule fails the same way until the Owner resets the record.
 
 The acceptance Lambda gets one extra IAM policy, `IndexSourceOwnershipInspection`, which allows it to read the status of the executions of the 2 machines (`states:DescribeExecution`) and nothing more. It is a separate policy, because a statement in the default policy of the Lambda would create a CloudFormation dependency cycle.
 
@@ -339,11 +385,11 @@ The acceptance Lambda gets one extra IAM policy, `IndexSourceOwnershipInspection
     ```mermaid
     stateDiagram-v2
       [*] --> Free
-      Free --> Import: AcquireImport
+      Free --> Import: AcquireSourceLock
       Import --> Index: AcceptIndexRequest
-      Import --> Draining: MarkDraining, an importer call may still run
-      Import --> Free: Release at once, invalid or all-unreadable result, or send failed
-      Draining --> Free: Release after 960 s
+      Import --> Draining: MarkLockDraining, an importer call may still run
+      Import --> Free: ReleaseSourceLock at once, invalid or all-unreadable result, or send failed
+      Draining --> Free: ReleaseSourceLock after 960 s
       Index --> Free: FinaliseResult commits or releases
       Index --> Index: outcome unknown, lock kept, 1 email
       Import --> Import: a new run takes over after expiry plus 960 s
@@ -432,7 +478,7 @@ AWS limits the history of an execution to 25,000 events, and we keep no applicat
 | ImportSource | 77 fixed, plus cleanup rounds with no known bound | after about 996 to 3,560 cleanup rounds |
 | ImportSource child | 4 fixed, plus calls with no known bound | after about 925 to 3,570 rounds; the 12-hour parent timeout normally ends it first |
 
-In 2 rare cases a failed sync sends no email: the failure notification (`NotifyFailure`) fails after its retries, or a very large cleanup reaches the 25,000-event limit. Each of these is an accepted risk. The freshness alarm of the source still fires later, at the age given on the [alarms page](../RUNBOOK.md#a-source-has-no-recent-complete-sync). No alarm watches for a failed execution, and the SNS and SQS steps set no timeout of their own.
+In 2 rare cases a failed sync sends no email: the failure notification (`NotifyImportFailed`) fails after its retries, or a very large cleanup reaches the 25,000-event limit. Each of these is an accepted risk. The freshness alarm of the source still fires later, at the age given on the [alarms page](../RUNBOOK.md#a-source-has-no-recent-complete-sync). No alarm watches for a failed execution, and the SNS and SQS steps set no timeout of their own.
 
 ## Limits on the sync path at company size
 

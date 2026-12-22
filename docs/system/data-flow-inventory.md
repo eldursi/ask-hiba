@@ -196,7 +196,7 @@ The source lock item (`lock#<source>` in `SystemStateTable`) holds only operatio
 
 ??? note "Which steps write the source lock"
 
-    ImportSource imports a source, and IndexSource starts and follows the Ingestion job. The acceptance Lambda writes the lock when accepting an import and when handing it to IndexSource. ImportSource writes it on `MarkDraining` and `Release`. IndexSource writes it on `RecordIndexJob`, and `FinaliseResult` deletes it on commit or release. After a timeout, abort or uncertain indexing result, a run leaves the lock for the next schedule.
+    ImportSource imports a source, and IndexSource starts and follows the Ingestion job. The acceptance Lambda writes the lock when accepting an import and when handing it to IndexSource. ImportSource writes it on `MarkLockDraining` and `ReleaseSourceLock`. IndexSource writes it on `SaveJobIdOnLock`, and `FinaliseResult` deletes it on commit or release. After a timeout, abort or uncertain indexing result, a run leaves the lock for the next schedule.
 
 ### 20. Dead-letter queues
 

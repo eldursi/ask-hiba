@@ -258,7 +258,7 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Step | Code and names |
 |---|---|
 | The document | `sample-corpus/services/checkout-api.md`, with its metadata file `sample-corpus/services/checkout-api.md.metadata.json` |
-| Source lock and draining | `acquireImport`, `takeOver` and `safeToRecover` in `ingestion/aws/source-lock.ts`; `MarkDraining` in `infra/constructs/import-machine.ts`; lock durations and `drainWait` in `infra/constructs/sync-timing.ts` |
+| Source lock and draining | `acquireImport`, `takeOver` and `safeToRecover` in `ingestion/aws/source-lock.ts`; `MarkLockDraining` in `infra/constructs/import-machine.ts`; lock durations and `drainWait` in `infra/constructs/sync-timing.ts` |
 | Import | `runScope` in `ingestion/core/scope-run.ts`; `GitLabScopeAdapter.read` in `ingestion/core/gitlab-scope-adapter.ts`; `cleanMarkdown`, `normalize` and `buildMetadata` in `ingestion/core/gitlab-content.ts`; `contentSha` in `ingestion/core/formats.ts`; the write rule is rule 5 in `ingestion/core/plan.ts`; `documentKey` and `metadataKey` in `ingestion/core/state.ts`. The keys are `gitlab/<project>/services/checkout-api.md` and the same key plus `.metadata.json`. |
 | Dev seed | `SeedCorpus` in `infra/ingestion-stack.ts`; the prefix is `gitlab/meridian/handbook/` |
 | Metadata identifiers | `parseIdentifiers`, `identifierKey`, `IDENTIFIER_KINDS` and `MAX_METADATA_IDENTIFIERS` in `ingestion/core/gitlab-content.ts`; the test `ingestion/core/metadata-identifiers.test.ts` ("declared identifiers become a string list of exact keys") |

@@ -80,13 +80,13 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 | What | Where |
 | --- | --- |
 | Import workflow and index workflow | Step Functions `ImportSource` and `IndexSource` |
-| Scheduled lock check | `AcquireImport`; a skip ends in `Skipped` |
+| Scheduled lock check | `AcquireSourceLock`; a skip ends in `Skipped` |
 | Lock record of a source | `lock#<source>`; recorded Bedrock job id `indexJobId` |
 | Index request message | `indexRequest` in `contracts/sync-protocol.contract.json` |
 | Queue alarms | `IndexSourceQueueAgeAlarm` (request waits over 1 hour), `IndexSourceDlqAlarm` (request fails 5 times) |
 | Bedrock calls | `StartIngestionJob` (a second job while 1 runs answers `ConflictException`), `GetIngestionJob`, `ListIngestionJobs`; `clientToken` |
 | Direct start option | `StartExecution` from `ImportSource` |
 | Pipe option | `PipeTargetStateMachineParameters` cannot set the execution name |
-| Failure notification step | `NotifyFailure` |
+| Failure notification step | `NotifyImportFailed` |
 | Quota | [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) |
 | Tests that check the names | architecture tests `alarm-names`, `sync-alarms`, `sync-machines`, `source-record`, `stack-ownership`, `sync-cadence` |

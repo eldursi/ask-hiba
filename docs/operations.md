@@ -329,7 +329,7 @@ We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
 3. Delete the scope's objects under its prefix, then its state file (the commands below).
-4. Resume the schedule, then [start ImportSource](#start-a-sync-by-hand) for the source once. Confirm `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and `source#<source>` shows a new `indexedAt`.
+4. Resume the schedule, then [start ImportSource](#start-a-sync-by-hand) for the source once. Confirm `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"outcome":{"status":"indexed"` and `source#<source>` shows a new `indexedAt`.
 
 ```bash
 CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
@@ -389,7 +389,7 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
      --key '{"pk":{"S":"source#gitlab"}}' --consistent-read --query 'Item.indexedAt.S' --output text
    ```
 
-   Expect `IndexSource` status `SUCCEEDED` with `"finalised":{"status":"indexed"` and a new `indexedAt` timestamp. `IndexSource` starts only after the consumer picks up the index request, so at first `describe-execution` can return `ExecutionDoesNotExist`, and it then follows the ingestion job for as long as the job runs. Repeat the command until the status is no longer `RUNNING`.
+   Expect `IndexSource` status `SUCCEEDED` with `"outcome":{"status":"indexed"` and a new `indexedAt` timestamp. `IndexSource` starts only after the consumer picks up the index request, so at first `describe-execution` can return `ExecutionDoesNotExist`, and it then follows the ingestion job for as long as the job runs. Repeat the command until the status is no longer `RUNNING`.
 
 ### Re-index existing S3 content only
 
@@ -468,7 +468,7 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
      --query '[status,output]' --output text
    ```
 
-   Expect `SUCCEEDED` with `"finalised":{"status":"indexed"` (or `"superseded"` / `"released"` with `"reason":"importIncomplete"`). A `FAILED` run with `LockLost` means the request is out of date and a newer sync covers the source.
+   Expect `SUCCEEDED` with `"outcome":{"status":"indexed"` (or `"superseded"` / `"released"` with `"reason":"importIncomplete"`). A `FAILED` run with `LockLost` means the request is out of date and a newer sync covers the source.
 
 ??? note "When a replay ends in LockLost"
 
@@ -499,7 +499,7 @@ The repository names no role that starts or stops a sync by hand. Redrive is den
 
 ### Recovery is automatic
 
-A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
+A run that ended without its release leaves its record, for example after a timeout, an abort, a failed release or a failed step that marks the source as being indexed (the state `MarkLockDraining`). The next schedule inspects the record once and recovers it when that is safe, as the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery) describes, so we do not delete it.
 
 - A running owner always causes a skip. Nothing stops an execution or a job.
 - An ended import run needs its expiry plus 960 s, as [When the next import can run](system/failure-modes-document-path.md#when-the-next-import-can-run) gives.

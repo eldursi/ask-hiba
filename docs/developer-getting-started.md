@@ -55,6 +55,30 @@ In order to test a change on AWS, we deploy it to a dev account from the laptop 
 - The first time, set up the dev account by following [Set up a new dev account](new-dev-account.md), which takes a fresh clone to a deployed system that answers questions about the sample pages.
 - After that, follow [Update the dev account](deploy-dev-from-a-laptop.md) for each deploy. The script previews the change unless you give it `--deploy`.
 
+## Block deploys from the agent shell
+
+In order to stop a coding agent from deploying by any route except `./scripts/deploy-dev.sh`, wire the hook `scripts/block-non-dev-deploy.sh` into Claude Code. The wiring lives in the local `settings.json` of your `.claude` folder, which git ignores, so each developer adds it once on their own machine:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/block-non-dev-deploy.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The hook matches text: it blocks any command that contains the CDK deploy, a package script named `deploy` or `deploy:production`, `deploy-production.ts deploy`, `GITLAB_CI=` or `env=prod`. A search or a message that only names such a command is blocked too, so search for a shorter string. The hook does not see what a package script expands to, so it is a convenience: production protection stays in CI and IAM.
+
 ## Read the code and working rules
 
 Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:

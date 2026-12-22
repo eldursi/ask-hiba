@@ -2,7 +2,7 @@
 // ingestion/aws/source-lock.ts, called only by FinaliseResult. `lock#<source>` has 2: source-lock.ts acquires and takes
 // over ownership (the acceptance Lambda) and commits or releases it (FinaliseResult); ImportSource only marks
 // it draining and releases it natively, with the conditions of contracts/source-record.contract.json.
-// IndexSource's only own write is RecordIndexJob: `indexJobId` on its own record, on the same condition.
+// IndexSource's only own write is SaveJobIdOnLock: `indexJobId` on its own record, on the same condition.
 // A request that is sent keeps ownership for IndexSource.
 // The commit decision (COMPLETE job, 0 failed documents, complete import) is tested in
 // ingestion/handlers/finalise-index.test.ts; here the assertions read the synthesized state graph.
@@ -69,20 +69,20 @@ describe('architecture: the writers of the source record', () => {
     Object.entries(all).filter(([, s]) => (s.Resource ?? '').includes(':dynamodb:'));
 
   it('IndexSource only records its job id; ImportSource only marks draining and releases; all on the contract condition', () => {
-    expect(dynamo(indexSource).map(([n]) => n)).toEqual(['RecordIndexJob']);
-    const record = indexSource.RecordIndexJob!;
+    expect(dynamo(indexSource).map(([n]) => n)).toEqual(['SaveJobIdOnLock']);
+    const record = indexSource.SaveJobIdOnLock!;
     expect(record.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
     expect(record.Arguments).toMatchObject({
       UpdateExpression: 'SET indexJobId = :job',
       ConditionExpression: sourceRecord.lock.conditions.release,
       ExpressionAttributeValues: { ':me': { S: "{% 'index#' & $states.context.Execution.Name %}" } },
     });
-    expect(into(indexSource, 'RecordIndexJob')).toEqual(['StartIngestionJob.Next']);
+    expect(into(indexSource, 'SaveJobIdOnLock')).toEqual(['StartIngestionJob.Next']);
     const writes = Object.fromEntries(dynamo(importSource));
-    expect(Object.keys(writes).sort()).toEqual(['MarkDraining', 'Release']);
-    expect(writes.MarkDraining!.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
-    expect(writes.Release!.Resource).toBe('arn:aws:states:::dynamodb:deleteItem');
-    for (const name of ['MarkDraining', 'Release']) {
+    expect(Object.keys(writes).sort()).toEqual(['MarkLockDraining', 'ReleaseSourceLock']);
+    expect(writes.MarkLockDraining!.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
+    expect(writes.ReleaseSourceLock!.Resource).toBe('arn:aws:states:::dynamodb:deleteItem');
+    for (const name of ['MarkLockDraining', 'ReleaseSourceLock']) {
       const args = writes[name]!.Arguments as {
         ConditionExpression: string;
         ExpressionAttributeValues: { ':me': unknown };
@@ -99,29 +99,33 @@ describe('architecture: the writers of the source record', () => {
     );
     expect(lambdas.map(([n]) => n).sort()).toEqual(['AcceptIndexRequest', 'FinaliseResult']);
     expect(into(indexSource, 'FinaliseResult').sort()).toEqual([
-      'Finished?.Choices[2]',
+      'CheckJobAndOutcome.Choices[2]',
       'GetJob.Catch[1]',
       'StartIngestionJob.Catch[0]',
     ]);
     expect(into(indexSource, 'StartIngestionJob')).toEqual(['AcceptIndexRequest.Next']);
-    expect(indexSource.Notify!.Next).toBe('Failed');
+    expect(indexSource.NotifyIndexFailed!.Next).toBe('IndexFailed');
   });
 
   it('ImportSource releases only after an error; a request that was sent keeps ownership for IndexSource', () => {
-    expect(into(importSource, 'Release').sort()).toEqual([
-      'AcquireImport.Catch[0]',
-      'DrainBeforeRelease.Next',
-      'ImportResult?.Default',
-      'SendIndexRequest.Catch[0]',
-    ]);
-    expect(into(importSource, 'MarkDraining').sort()).toEqual([
-      'CleanupRemovedContent.Catch[0]',
-      'ImportProjectsOrSpaces.Catch[0]',
-      'ImportResult?.Choices[1]',
-      'ImportSafe?.Choices[0]',
-    ]);
-    expect(into(importSource, 'DrainBeforeRelease')).toEqual(['MarkDraining.Next']); // a failed mark keeps ownership
-    expect(importSource.MarkDraining!.Catch!.map((c) => c.Next)).toEqual(['NotifyFailure']);
+    expect(into(importSource, 'ReleaseSourceLock').sort()).toEqual(
+      [
+        'AcquireSourceLock.Catch[0]',
+        'WaitForDrain.Next',
+        'CheckCleanupAndResults.Default',
+        'SendIndexRequest.Catch[0]',
+      ].sort(),
+    );
+    expect(into(importSource, 'MarkLockDraining').sort()).toEqual(
+      [
+        'CleanupRemovedContent.Catch[0]',
+        'ImportProjectsOrSpaces.Catch[0]',
+        'CheckCleanupAndResults.Choices[1]',
+        'ImportSafe?.Choices[0]',
+      ].sort(),
+    );
+    expect(into(importSource, 'WaitForDrain')).toEqual(['MarkLockDraining.Next']); // a failed mark keeps ownership
+    expect(importSource.MarkLockDraining!.Catch!.map((c) => c.Next)).toEqual(['NotifyImportFailed']);
     expect(importSource.SendIndexRequest!.Next).toBe('RequestSent');
     expect(importSource.RequestSent!.Type).toBe('Succeed');
   });

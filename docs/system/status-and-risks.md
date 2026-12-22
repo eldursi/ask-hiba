@@ -429,7 +429,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Probe recipes
 
-- `AcquireImport` takes over an expired lock of an ended ImportSource run with a single conditional write ([Probe recipes](../probe-recipes.md#r6-an-expired-source-lock)). Running R6 on dev and reading the execution history settles it.
+- `AcquireSourceLock` takes over an expired lock of an ended ImportSource run with a single conditional write ([Probe recipes](../probe-recipes.md#r6-an-expired-source-lock)). Running R6 on dev and reading the execution history settles it.
 - The account concurrency check has not run in the production account ([Probe recipes](../probe-recipes.md#r14-account-concurrency)). Running R14 there settles it.
 - The approval prompt row (deploy script with no terminal) has not run in a new account ([Probe recipes](../probe-recipes.md#deploy-and-cost-checks)). Running it in a new account settles it.
 

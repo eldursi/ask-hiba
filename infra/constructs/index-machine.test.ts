@@ -42,8 +42,8 @@ const DEF = Object.values(definitions(template))[0]! as AslDefinition & { Timeou
 
 type Answer = (call: TaskCall) => unknown;
 const INDEXED = { status: 'indexed', freshnessUpdated: true, metricPublished: true };
-/** A clean run: the job ends after `polls` running reads; FinaliseResult answers `finalised`. `override` answers first. */
-const aws = (override: Answer = () => undefined, polls = 0, finalised: unknown = INDEXED): Answer => {
+/** A clean run: the job ends after `polls` running reads; FinaliseResult answers `outcome`. `override` answers first. */
+const aws = (override: Answer = () => undefined, polls = 0, outcome: unknown = INDEXED): Answer => {
   let reads = 0;
   return (call) => {
     const answer = override(call);
@@ -58,7 +58,7 @@ const aws = (override: Answer = () => undefined, polls = 0, finalised: unknown =
           Statistics: { NumberOfDocumentsFailed: 0 },
         },
       };
-    if (call.state === 'FinaliseResult') return { Payload: finalised };
+    if (call.state === 'FinaliseResult') return { Payload: outcome };
     return {};
   };
 };
@@ -84,21 +84,23 @@ describe('IndexSource control Lambdas', () => {
 });
 
 describe('IndexSource (D-265)', () => {
-  // 9 approved states + RecordIndexJob (owner decision). `Done` stays: Finished? is a Choice, which
+  // 9 approved states + SaveJobIdOnLock (owner decision). `Done` stays: CheckJobAndOutcome is a Choice, which
   // cannot end an execution, and FinaliseResult cannot end it either, or failure outcomes would send no email.
-  it('has the 10 states: the 9 approved and RecordIndexJob', () => {
-    expect(Object.keys(DEF.States).sort()).toEqual([
-      'AcceptIndexRequest',
-      'Done',
-      'Failed',
-      'FinaliseResult',
-      'Finished?',
-      'GetJob',
-      'Notify',
-      'RecordIndexJob',
-      'StartIngestionJob',
-      'WaitJob',
-    ]);
+  it('has the 10 states: the 9 approved and SaveJobIdOnLock', () => {
+    expect(Object.keys(DEF.States).sort()).toEqual(
+      [
+        'AcceptIndexRequest',
+        'Done',
+        'IndexFailed',
+        'FinaliseResult',
+        'CheckJobAndOutcome',
+        'GetJob',
+        'NotifyIndexFailed',
+        'SaveJobIdOnLock',
+        'StartIngestionJob',
+        'WaitJob',
+      ].sort(),
+    );
     expect(DEF.StartAt).toBe('AcceptIndexRequest');
     expect(DEF.QueryLanguage).toBe('JSONata');
   });
@@ -109,7 +111,7 @@ describe('IndexSource (D-265)', () => {
     expect(states(r)).toEqual([
       'AcceptIndexRequest',
       'StartIngestionJob',
-      'RecordIndexJob',
+      'SaveJobIdOnLock',
       'GetJob',
       'GetJob',
       'GetJob',
@@ -140,9 +142,9 @@ describe('IndexSource (D-265)', () => {
 
   // Owner decision: the job id is saved on the ownership record right after the start, so a later
   // schedule reads that job's status (GetIngestionJob) instead of listing the data source's jobs.
-  it('RecordIndexJob writes the job id to the ownership record, only while this execution owns it', () => {
-    const args = input(run(), 'RecordIndexJob');
-    expect(DEF.States.RecordIndexJob!.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
+  it('SaveJobIdOnLock writes the job id to the ownership record, only while this execution owns it', () => {
+    const args = input(run(), 'SaveJobIdOnLock');
+    expect(DEF.States.SaveJobIdOnLock!.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
     expect(args).toMatchObject({
       Key: { pk: { S: 'lock#gitlab' } },
       UpdateExpression: 'SET indexJobId = :job',
@@ -165,26 +167,26 @@ describe('IndexSource (D-265)', () => {
     expect(states(r).filter((s) => s === state)).toHaveLength(3);
   });
 
-  it('RecordIndexJob retries only DynamoDB throttling and internal errors', () => {
-    expect(DEF.States.RecordIndexJob!.Retry!.map((r) => r.ErrorEquals)).toEqual([DYNAMO_LOCK_RETRY.errors]);
+  it('SaveJobIdOnLock retries only DynamoDB throttling and internal errors', () => {
+    expect(DEF.States.SaveJobIdOnLock!.Retry!.map((r) => r.ErrorEquals)).toEqual([DYNAMO_LOCK_RETRY.errors]);
     let throttled = 2;
     const r = run(
       aws((c) => {
-        if (c.state === 'RecordIndexJob' && throttled-- > 0) throw new TaskFailure('DynamoDB.ThrottlingException');
+        if (c.state === 'SaveJobIdOnLock' && throttled-- > 0) throw new TaskFailure('DynamoDB.ThrottlingException');
         return undefined;
       }),
     );
     expect(r).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
-    expect(states(r).filter((s) => s === 'RecordIndexJob')).toHaveLength(3);
+    expect(states(r).filter((s) => s === 'SaveJobIdOnLock')).toHaveLength(3);
   });
 
   it.each(['DynamoDB.ConditionalCheckFailedException', 'DynamoDB.AmazonDynamoDBException'])(
-    'RecordIndexJob fails with %s: 1 email naming it, Failed, no poll and no finalisation (ownership stays)',
+    'SaveJobIdOnLock fails with %s: 1 email naming it, Failed, no poll and no finalisation (ownership stays)',
     (error) => {
-      const r = run(aws(failWith('RecordIndexJob', error)));
-      expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'RecordIndexJob', 'Notify']);
-      expect(input(r, 'Notify')).toMatchObject({ Message: { source: 'gitlab', error } });
-      expect(r).toMatchObject({ status: 'FAILED', end: { state: 'Failed' } });
+      const r = run(aws(failWith('SaveJobIdOnLock', error)));
+      expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'SaveJobIdOnLock', 'NotifyIndexFailed']);
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { source: 'gitlab', error } });
+      expect(r).toMatchObject({ status: 'FAILED', end: { state: 'IndexFailed' } });
     },
   );
 
@@ -194,18 +196,18 @@ describe('IndexSource (D-265)', () => {
   });
 
   // The commit establishes the result; a lost metric is a monitoring failure only.
-  it('metric failure after commit: Done, no email, finalised once', () => {
+  it('metric failure after commit: Done, no email, outcome once', () => {
     const r = run(aws(undefined, 0, { status: 'indexed', freshnessUpdated: true, metricPublished: false }));
     expect(r).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
     expect(states(r).filter((s) => s === 'FinaliseResult')).toHaveLength(1);
-    expect(states(r)).not.toContain('Notify');
+    expect(states(r)).not.toContain('NotifyIndexFailed');
   });
 
   it.each([
     [{ status: 'superseded', freshnessUpdated: false }],
     [{ status: 'released', reason: 'importIncomplete', freshnessUpdated: false }],
-  ])('a successful outcome without a freshness change ends Done: %j', (finalised) => {
-    expect(run(aws(undefined, 0, finalised))).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
+  ])('a successful outcome without a freshness change ends Done: %j', (outcome) => {
+    expect(run(aws(undefined, 0, outcome))).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
   });
 
   // FinaliseResult releases or retains; the workflow emails every failure outcome.
@@ -220,8 +222,8 @@ describe('IndexSource (D-265)', () => {
         }),
       );
       expect(finalisePayload(r)).toEqual({ request: REQUEST, execution: EXECUTION, job });
-      expect(r).toMatchObject({ status: 'FAILED', end: { state: 'Failed' } });
-      expect(input(r, 'Notify')).toMatchObject({
+      expect(r).toMatchObject({ status: 'FAILED', end: { state: 'IndexFailed' } });
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({
         Subject: 'RAG sync: index failed',
         Message: { source: 'gitlab', error: 'jobFailed', execution: EXECUTION.Id },
       });
@@ -237,7 +239,7 @@ describe('IndexSource (D-265)', () => {
         }),
       );
       expect(finalisePayload(r)).toMatchObject({ job });
-      expect(input(r, 'Notify')).toMatchObject({ Message: { error: 'documentsFailed' } });
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'documentsFailed' } });
     });
 
     it.each([
@@ -252,9 +254,9 @@ describe('IndexSource (D-265)', () => {
           freshnessUpdated: false,
         }),
       );
-      expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'FinaliseResult', 'Notify']);
+      expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'FinaliseResult', 'NotifyIndexFailed']);
       expect(finalisePayload(r)).toEqual({ request: REQUEST, execution: EXECUTION, startError: error });
-      expect(input(r, 'Notify')).toMatchObject({ Message: { error: 'startRejected' } });
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'startRejected' } });
     });
 
     it('capacity refusals are retried natively (300 s apart); after the last, finalise decides on a release', () => {
@@ -275,7 +277,7 @@ describe('IndexSource (D-265)', () => {
         }),
       );
       expect(later).toMatchObject({ status: 'SUCCEEDED', end: { state: 'Done' } });
-      expect(states(later)).not.toContain('Notify');
+      expect(states(later)).not.toContain('NotifyIndexFailed');
     });
 
     // An uncertain start is never repeated; ownership stays for the next scheduled inspection.
@@ -288,10 +290,10 @@ describe('IndexSource (D-265)', () => {
             freshnessUpdated: false,
           }),
         );
-        expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'FinaliseResult', 'Notify']);
+        expect(states(r)).toEqual(['AcceptIndexRequest', 'StartIngestionJob', 'FinaliseResult', 'NotifyIndexFailed']);
         expect(finalisePayload(r)).toEqual({ request: REQUEST, execution: EXECUTION, startError: error });
-        expect(input(r, 'Notify')).toMatchObject({ Message: { error: 'uncertainStart' } });
-        expect(r.end.state).toBe('Failed');
+        expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'uncertainStart' } });
+        expect(r.end.state).toBe('IndexFailed');
       }
     });
 
@@ -313,7 +315,7 @@ describe('IndexSource (D-265)', () => {
         execution: EXECUTION,
         statusError: 'BedrockAgent.AccessDeniedException',
       });
-      expect(input(r, 'Notify')).toMatchObject({ Message: { error: 'unreadableStatus' } });
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'unreadableStatus' } });
     });
   });
 
@@ -345,9 +347,9 @@ describe('IndexSource (D-265)', () => {
     'the acceptance refuses with %s: no start, 1 email naming it, Failed',
     (error) => {
       const r = run(aws(failWith('AcceptIndexRequest', error)));
-      expect(states(r)).toEqual(['AcceptIndexRequest', 'Notify']);
-      expect(input(r, 'Notify')).toMatchObject({ Message: { source: 'gitlab', error } });
-      expect(r.end.state).toBe('Failed');
+      expect(states(r)).toEqual(['AcceptIndexRequest', 'NotifyIndexFailed']);
+      expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { source: 'gitlab', error } });
+      expect(r.end.state).toBe('IndexFailed');
     },
   );
 
@@ -355,7 +357,7 @@ describe('IndexSource (D-265)', () => {
     const r = simulate(DEF, aws(failWith('AcceptIndexRequest', 'RequestRejected')), {
       input: { request: { odd: true } },
     });
-    expect(input(r, 'Notify')).toMatchObject({ Message: { source: 'unknown', error: 'RequestRejected' } });
+    expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { source: 'unknown', error: 'RequestRejected' } });
   });
 
   it('a lost acceptance or finalisation answer is retried: both are idempotent', () => {
@@ -377,28 +379,28 @@ describe('IndexSource (D-265)', () => {
 
   it('a finalisation that fails (LockLost: another owner): 1 email naming it, Failed', () => {
     const r = run(aws(failWith('FinaliseResult', 'LockLost')));
-    expect(input(r, 'Notify')).toMatchObject({ Message: { error: 'LockLost' } });
-    expect(r.end.state).toBe('Failed');
+    expect(input(r, 'NotifyIndexFailed')).toMatchObject({ Message: { error: 'LockLost' } });
+    expect(r.end.state).toBe('IndexFailed');
   });
 
-  it("the machine's only record write is RecordIndexJob", () => {
+  it("the machine's only record write is SaveJobIdOnLock", () => {
     const resources = Object.entries(DEF.States).map(([n, s]) => [n, String(s.Resource ?? '')] as const);
-    expect(resources.filter(([, r]) => r.includes(':dynamodb:')).map(([n]) => n)).toEqual(['RecordIndexJob']);
+    expect(resources.filter(([, r]) => r.includes(':dynamodb:')).map(([n]) => n)).toEqual(['SaveJobIdOnLock']);
   });
 
   // .claude/reports/d265-history-bounds.md: a Task with `a` attempts writes 2 + 3a events; ASL's default MaxAttempts is 3.
   it('the history bound from the synthesized retriers stays under the 25,000-event quota', () => {
     const task = (n: string) =>
       2 + 3 * (1 + (DEF.States[n]!.Retry ?? []).reduce((a, r) => a + (r.MaxAttempts ?? 3), 0));
-    // ExecutionStarted, the 4 non-poll Tasks of the longest path, Finished?, Notify, Failed, ExecutionFailed.
+    // ExecutionStarted, the 4 non-poll Tasks of the longest path, CheckJobAndOutcome, NotifyIndexFailed, IndexFailed, ExecutionFailed.
     const fixed =
       1 +
       task('AcceptIndexRequest') +
       task('StartIngestionJob') +
-      task('RecordIndexJob') +
+      task('SaveJobIdOnLock') +
       task('FinaliseResult') +
       2 +
-      task('Notify') +
+      task('NotifyIndexFailed') +
       1 +
       1;
     const eventsPerPoll = 2 + task('GetJob') + 2;

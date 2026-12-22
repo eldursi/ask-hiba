@@ -229,7 +229,7 @@ Any failure that a step function handles ends in an email to the ops topic: "RAG
      --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN"
    ```
 
-   - The IndexSource command prints `SUCCEEDED` and its output holds `"finalised":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
+   - The IndexSource command prints `SUCCEEDED` and its output holds `"outcome":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
    - `RUNNING` means wait and ask again. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait.
    - ImportSource prints `SUCCEEDED` when it skips the run. A skipped run has `"acquired":false` in its output. It means another run owns the source, and IndexSource never starts. Wait for the other run to end, then start again.
    - IndexSource also prints `SUCCEEDED` for `"status":"released"` with `"reason":"importIncomplete"`. A document could not be read, so the run wrote no last complete sync. Go to the row "A freshness alarm stays in `ALARM`" in [When a deploy step fails](when-a-step-fails.md#after-the-deploy).

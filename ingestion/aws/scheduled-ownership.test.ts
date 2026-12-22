@@ -1,7 +1,7 @@
 // D-265: scheduled ownership checks recover or skip without stopping
 // operations. Every held record is written by the real writers: acquireImport and takeOver.
-// `markDraining` stands in for ImportSource's native MarkDraining update, `recordJob` for IndexSource's
-// native RecordIndexJob.
+// `markDraining` stands in for ImportSource's native MarkLockDraining update, `recordJob` for IndexSource's
+// native SaveJobIdOnLock.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
 import { DynamoSourceLock } from './source-lock.js';
@@ -234,7 +234,7 @@ describe('uncertain start scheduled recovery', () => {
 });
 
 describe('known index job', () => {
-  // RecordIndexJob saves the job id, so the check reads that 1 job; it lists the data source's active
+  // SaveJobIdOnLock saves the job id, so the check reads that 1 job; it lists the data source's active
   // jobs only when no id was saved.
   const inspected = async (active = false): Promise<[boolean, Array<string | undefined>]> => {
     const seen: Array<string | undefined> = [];

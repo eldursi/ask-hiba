@@ -140,7 +140,7 @@ Run B ends at `Skipped` and sends no email, because run A still runs and owns `l
 
 ## R6 An expired source lock
 
-In order to check that the next run takes over an expired lock, we write an expired lock for the source. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run. A record without `executionArn` makes `AcquireImport`, the step that takes ownership of the source, fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
+In order to check that the next run takes over an expired lock, we write an expired lock for the source. The record needs the name and the ARN of an ImportSource execution that has ended, for example an earlier R5 run. A record without `executionArn` makes `AcquireSourceLock`, the step that takes ownership of the source, fail, because `safeToRecover` in `source-lock.ts` reads it, so the run then ends in `ImportFailed` and not in a recovery.
 
 ```bash
 OLD_NAME=<name of an ended ImportSource execution>
@@ -150,7 +150,7 @@ aws dynamodb put-item --table-name "$STATE" --condition-expression 'attribute_no
 aws stepfunctions start-execution --state-machine-arn "$SYNC_SM" --name "probe-expired-$(date +%s)" --input '{"source":"gitlab"}'
 ```
 
-The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireImport` takes the lock over with a single conditional write, which we have not yet seen in a run of this probe. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
+The ImportSource run that held the lock has ended and the lock's expiry plus the 960 s allowance for outstanding importers has passed (the value is in `SYNC_TIMING` in `infra/constructs/sync-timing.ts`), so `AcquireSourceLock` takes the lock over with a single conditional write, which we have not yet seen in a run of this probe. We then repeat the probe with `lockExpiresAt` an hour in the future, and the run ends in `Skipped`.
 
 To restore, delete `lock#gitlab` only while `lockOwner` is still `import#$OLD_NAME` (`--condition-expression 'lockOwner = :o'`).
 

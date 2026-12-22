@@ -17,7 +17,7 @@ import {
   readDeploymentConfig,
   type DeploymentConfig,
 } from '../infra/deployment-config.js';
-import { ACCOUNT_ID, COST_TAG_KEY } from '../infra/config.js';
+import { callerAccountId, costTagCheck, formatVerdictOneLine, stackExists, type Verdict } from './deploy-checks.js';
 import { assertGroundingGuardrail, liveGuardrailProblems } from './grounding-guardrail-check.js';
 import {
   awsCliInferenceProfileResolver,
@@ -55,28 +55,8 @@ const revision = (): string => {
   return value;
 };
 
-const assertedAccountId = (region: string): string => {
-  let output: string;
-  try {
-    output = execFileSync('aws', ['sts', 'get-caller-identity', '--region', region, '--output', 'json'], {
-      encoding: 'utf8',
-    });
-  } catch {
-    throw new Error('AWS identity is not resolvable; refusing before CDK can change anything');
-  }
-  let account: unknown;
-  try {
-    account = JSON.parse(output).Account;
-  } catch {
-    throw new Error('AWS identity response was not valid JSON');
-  }
-  if (typeof account !== 'string' || !ACCOUNT_ID.test(account))
-    throw new Error('AWS identity response did not contain a valid account ID');
-  return account;
-};
-
 const assertIdentity = (config: DeploymentConfig): void => {
-  const actual = assertedAccountId(config.region);
+  const actual = callerAccountId(config.region);
   assertExpectedAccount(config, actual);
 };
 
@@ -163,86 +143,11 @@ const synthesizedTemplatesSha256 = (config: DeploymentConfig): string => {
   return templatesSha256(CDK_OUT);
 };
 
-// The cost-tag rule of `deploy-dev.sh --checks`. Without an Active
-// `project` cost-allocation tag both budgets match no spend, so the monthly stop cannot fire. AWS lists
-// the tag only after tagged resources exist, so a first deploy only warns. `status` is undefined when
-// the read failed (for example a role that may not read Billing data): that proves nothing, so it warns.
-interface Verdict {
-  readonly level: 'pass' | 'warn' | 'fail';
-  readonly message: string;
-}
-export const costTagVerdict = (status: string | undefined, stacksExist: boolean): Verdict => {
-  const where = `Billing, Cost allocation tags, User-defined (the management account in an Organization)`;
-  if (status === 'Active') return { level: 'pass', message: `cost-allocation tag ${COST_TAG_KEY} is Active` };
-  if (status === undefined) {
-    return {
-      level: 'warn',
-      message: `cost-allocation tag ${COST_TAG_KEY}: status could not be read (ce list-cost-allocation-tags failed); check it in ${where}`,
-    };
-  }
-  if (stacksExist) {
-    return {
-      level: 'fail',
-      message: `cost-allocation tag ${COST_TAG_KEY} is not Active: the budgets match no spend and the monthly stop cannot fire. Activate ${COST_TAG_KEY} in ${where}; see docs/deploy/hand-over.md, "Activate the cost tag"`,
-    };
-  }
-  return {
-    level: 'warn',
-    message: `cost-allocation tag ${COST_TAG_KEY} is not Active (first deploy: no stack exists yet); activate it after the first deploy in ${where}`,
-  };
-};
-
-const readCostTagStatus = (): string | undefined => {
-  try {
-    const out = execFileSync(
-      'aws',
-      ['ce', 'list-cost-allocation-tags', '--tag-keys', COST_TAG_KEY, '--region', 'us-east-1', '--output', 'json'],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    );
-    const status: unknown = JSON.parse(out).CostAllocationTags?.[0]?.Status;
-    return typeof status === 'string' ? status : '';
-  } catch {
-    return undefined;
-  }
-};
-
-/** A stack whose first create rolled back holds no deployed resources, so the review checks treat it as a
- * first deploy. Every other status counts as deployed, so the checks fail closed. */
-export const isDeployedStatus = (status: string): boolean => {
-  return status !== 'ROLLBACK_COMPLETE';
-};
-
-const stackExists = (name: string, region: string): boolean => {
-  try {
-    const status = execFileSync(
-      'aws',
-      [
-        'cloudformation',
-        'describe-stacks',
-        '--stack-name',
-        name,
-        '--region',
-        region,
-        '--query',
-        'Stacks[0].StackStatus',
-        '--output',
-        'text',
-      ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
-    return isDeployedStatus(status);
-  } catch {
-    return false;
-  }
-};
-
+// The cost-tag rule is shared with `deploy-dev.sh --checks` (scripts/deploy-checks.ts).
 const assertCostTag = (config: DeploymentConfig): void => {
-  const verdict = costTagVerdict(
-    readCostTagStatus(),
-    config.targetStacks.some((name) => stackExists(name, config.region)),
-  );
-  if (verdict.level === 'fail') throw new Error(verdict.message);
-  console.log(`${verdict.level.toUpperCase()} ${verdict.message}`);
+  const verdict = costTagCheck(config.targetStacks, config.region);
+  if (verdict.level === 'fail') throw new Error(formatVerdictOneLine(verdict));
+  console.log(`${verdict.level.toUpperCase()} ${formatVerdictOneLine(verdict)}`);
 };
 
 // Review path: the live grounding guardrail of an existing stack. It only warns, because a stack

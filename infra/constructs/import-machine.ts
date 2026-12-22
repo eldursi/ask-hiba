@@ -7,14 +7,14 @@
 // Path rules:
 // - SelectSource reads the source's configuration from the definition; an unknown source fails there,
 //   before any call.
-// - AcquireImport is the scheduled ownership check: the acceptance Lambda acquires ownership for this
+// - AcquireSourceLock is the scheduled ownership check: the acceptance Lambda acquires ownership for this
 //   execution (expiry fixed at the execution start + 12 h + 30 min) or answers false, and the run skips.
 // - Cleanup runs only after a clean Map: ImportSafe? sends any `unsafe` child to the failure path first.
 //   A cleanup that ends `done` with deferred scopes (`deferred > 0`) also fails, as CleanupDeferred, so no
 //   indexing request goes while a removed scope is still in the corpus.
-// - Release happens at once only where no importer call can still run. After an unsafe item, deferred
-//   cleanup or a failed Map Run, MarkDraining refuses every later owner check and the path waits `drainWait`.
-//   If MarkDraining fails, the path keeps ownership and emails; the next schedule recovers after expiry + drain.
+// - ReleaseSourceLock happens at once only where no importer call can still run. After an unsafe item, deferred
+//   cleanup or a failed Map Run, MarkLockDraining refuses every later owner check and the path waits `drainWait`.
+//   If MarkLockDraining fails, the path keeps ownership and emails; the next schedule recovers after expiry + drain.
 // - A successful request keeps ownership for IndexSource's acceptance (the queue handoff allowance).
 // - A request whose send result is unknown is followed by a release. A request that did arrive is then
 //   refused by IndexSource's acceptance (owner condition), so no indexing runs on a released record.
@@ -50,6 +50,9 @@ import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { buildImportProcessor } from './import-batch-steps.js';
 import {
+  ACCEPTANCE_ANSWERS,
+  CLEANUP_ANSWER,
+  contractWord,
   EXECUTION,
   IMPORT_OWNER,
   INDEX_REQUEST,
@@ -96,10 +99,12 @@ const RELEASE_CONDITION = sourceRecord.lock.conditions.release;
 const LOCK_KEY = { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.source %}` } };
 const RESULTS = '$states.input.results';
 const CLEANUP = '$states.input.cleanup';
+const [MORE, DONE] = ['more', 'done'].map((w) => contractWord(CLEANUP_ANSWER.statuses, w));
+const ACQUIRED = contractWord(ACCEPTANCE_ANSWERS.acquireImport.keys, 'acquired');
 const isCount = (v: string) => `($type(${v}) = 'number' and ${v} >= 0 and ${v} = $floor(${v}))`;
 /** Every child answered (complete or failed, ADR-0022 child contract) and cleanup finished with nothing deferred. */
 const VALID =
-  `$type(${RESULTS}) = 'array' and $count(${RESULTS}) > 0 and ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)}` +
+  `$type(${RESULTS}) = 'array' and $count(${RESULTS}) > 0 and ${CLEANUP}.status = '${DONE}' and ${isCount(`${CLEANUP}.deferred`)}` +
   ` and ${CLEANUP}.deferred = 0` +
   ` and $count(${RESULTS}[status != 'complete' and status != 'failed']) = 0`;
 const LISTING = "(status = 'failed' and error = 'ListingUnavailable')";
@@ -120,7 +125,7 @@ export class ImportSource extends Construct {
     const importFailed = Fail.jsonata(this, 'ImportFailed', { error: 'ImportFailed' });
     const skipped = Succeed.jsonata(this, 'Skipped');
     const requestSent = Succeed.jsonata(this, 'RequestSent');
-    const notifyFailure = notify(this, 'NotifyFailure', {
+    const notifyFailure = notify(this, 'NotifyImportFailed', {
       topic,
       subject: 'RAG sync: import failed',
       source: '{% $states.input.source %}',
@@ -130,7 +135,7 @@ export class ImportSource extends Construct {
     const assignError = { error: '{% $states.errorOutput.Error %}' };
 
     // Native release on the owner condition. A record that another owner holds is left alone; the email still goes.
-    const release = jsonataState(this, 'Release', {
+    const release = jsonataState(this, 'ReleaseSourceLock', {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:deleteItem',
       Arguments: {
@@ -144,20 +149,20 @@ export class ImportSource extends Construct {
     });
     release.addRetry(DYNAMO_LOCK_RETRY);
     release.addCatch(notifyFailure, { errors: ['DynamoDB.ConditionalCheckFailedException'], outputs: keepInput });
-    // Every route here has set `$error`: the email keeps it and adds that Release failed (ADR-0022).
+    // Every route here has set `$error`: the email keeps it and adds that ReleaseSourceLock failed (ADR-0022).
     release.addCatch(notifyFailure, {
       outputs: keepInput,
       assign: {
         error:
-          "{% $error & ' (Release failed with ' & $states.errorOutput.Error & ': the source lock may still be held)' %}",
+          "{% $error & ' (ReleaseSourceLock failed with ' & $states.errorOutput.Error & ': the source lock may still be held)' %}",
       },
     });
     release.next(notifyFailure);
 
     // A call that may still write: refuse every later owner check, then outlast 1 importer call.
-    const drain = Wait.jsonata(this, 'DrainBeforeRelease', { time: WaitTime.duration(SYNC_TIMING.drainWait) });
+    const drain = Wait.jsonata(this, 'WaitForDrain', { time: WaitTime.duration(SYNC_TIMING.drainWait) });
     drain.next(release);
-    const markDraining = jsonataState(this, 'MarkDraining', {
+    const markDraining = jsonataState(this, 'MarkLockDraining', {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
@@ -179,11 +184,11 @@ export class ImportSource extends Construct {
     markDraining.addRetry(DYNAMO_LOCK_RETRY);
     // Not marked: a wait would fence no importer call that starts late, so keep ownership and email; the next
     // schedule recovers it after its expiry and the drain allowance (owner decision).
-    // The email keeps the original error and adds that MarkDraining failed (`opsAlertMessage` has no extra key).
+    // The email keeps the original error and adds that MarkLockDraining failed (`opsAlertMessage` has no extra key).
     markDraining.addCatch(notifyFailure, {
       outputs: keepInput,
       assign: {
-        error: `{% $error & ' (MarkDraining failed with ' & $states.errorOutput.Error & ': the source lock stays held until its expiry plus ${SYNC_TIMING.drainWait.toSeconds()} s)' %}`,
+        error: `{% $error & ' (MarkLockDraining failed with ' & $states.errorOutput.Error & ': the source lock stays held until its expiry plus ${SYNC_TIMING.drainWait.toSeconds()} s)' %}`,
       },
     });
     markDraining.next(drain);
@@ -222,15 +227,19 @@ export class ImportSource extends Construct {
     });
     cleanup.addRetry(IMPORT_THROTTLE_RETRY);
     cleanup.addCatch(markDraining, { outputs: keepInput, assign: assignError });
-    const result = Choice.jsonata(this, 'ImportResult?', {
+    // CheckCleanupAndResults asks 4 things in order: does cleanup have more to do (call it again); did cleanup
+    // finish with a removed scope deferred (CleanupDeferred, drain); are the results valid (VALID: a non-empty array,
+    // every child `complete` or `failed`, cleanup `done` with 0 deferred) and not all unreadable (send the request);
+    // otherwise release with ListingUnavailable (valid, all unreadable) or InvalidImportResult (anything else).
+    const result = Choice.jsonata(this, 'CheckCleanupAndResults', {
       // The Default path: a malformed result, or every project or space unreadable.
       assign: { error: `{% ${VALID} and ${ALL_UNREADABLE} ? 'ListingUnavailable' : 'InvalidImportResult' %}` },
     })
-      .when(Condition.jsonata(`{% ${CLEANUP}.status = 'more' %}`), cleanup)
+      .when(Condition.jsonata(`{% ${CLEANUP}.status = '${MORE}' %}`), cleanup)
       // Done, but a removed scope is deferred: it is still in the corpus, so no indexing request.
       .when(
         Condition.jsonata(
-          `{% ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)} and ${CLEANUP}.deferred > 0 %}`,
+          `{% ${CLEANUP}.status = '${DONE}' and ${isCount(`${CLEANUP}.deferred`)} and ${CLEANUP}.deferred > 0 %}`,
         ),
         markDraining,
         {
@@ -242,7 +251,7 @@ export class ImportSource extends Construct {
     cleanup.next(result);
 
     // 1 Distributed Map item per project or space: each runs as its own Standard child execution with its own
-    // history. MaxConcurrency comes from the source configuration. A child never fails on a worker error; a
+    // history. MaxConcurrency comes from the source configuration. A child never fails on an importer error; a
     // failed Map Run may leave children running, so that path marks draining and drains first.
     const importItems = DistributedMap.jsonata(this, 'ImportProjectsOrSpaces', {
       items: ProvideItems.jsonata('{% $states.input.projectsOrSpaces %}'),
@@ -274,7 +283,7 @@ export class ImportSource extends Construct {
     importItems.next(mapClean);
 
     // The scheduled ownership check (ADR-0022): acquire, or skip this schedule without an email.
-    const acquire = LambdaInvoke.jsonata(this, 'AcquireImport', {
+    const acquire = LambdaInvoke.jsonata(this, 'AcquireSourceLock', {
       lambdaFunction: acceptFn,
       payload: TaskInput.fromObject({
         action: 'acquireImport',
@@ -283,14 +292,14 @@ export class ImportSource extends Construct {
       }),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
-      outputs: '{% $merge([$states.input, {"acquired": $states.result.Payload.acquired}]) %}',
+      outputs: `{% $merge([$states.input, {"${ACQUIRED}": $states.result.Payload.${ACQUIRED}}]) %}`,
     });
     acquire.addRetry(CONTROL_RETRY);
     // An earlier attempt may have written the record: release (owner condition), no drain, email.
     acquire.addCatch(release, { outputs: keepInput, assign: assignError });
     acquire.next(
-      Choice.jsonata(this, 'Acquired?')
-        .when(Condition.jsonata('{% $states.input.acquired = true %}'), importItems)
+      Choice.jsonata(this, 'SourceLockAcquired?')
+        .when(Condition.jsonata(`{% $states.input.${ACQUIRED} = true %}`), importItems)
         .otherwise(skipped),
     );
 

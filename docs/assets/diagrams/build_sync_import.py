@@ -32,7 +32,7 @@ for y, src, name, unit, rpm in LANES:
     p.text(234, y + 98, ["Schedule", src, "03:00, 12:00", "UTC"], size=12, weight="first-bold", anchor="middle", gap=15)
     p.arrow([(263, y + 54), (288, y + 54)], "control")
     p.execution(290, y, 980, 300, "ImportSource execution", f'source = {src}; input {{"source": "{src}"}}')
-    p.chip(300, y + 58, 152, 72, ["AcquireImport", "acceptance Lambda:", f"take lock#{src},", "or Skipped"])
+    p.chip(300, y + 58, 152, 72, ["AcquireSourceLock", "acceptance Lambda:", f"take lock#{src},", "or Skipped"])
     # The Distributed Map and its children.
     p.box(467, y + 58, 378, 215, fill="#FFF7FB", stroke=EXEC, r=8, width=1.4)
     p.text(477, y + 76, "ImportProjectsOrSpaces", size=13, weight="bold")
@@ -40,24 +40,24 @@ for y, src, name, unit, rpm in LANES:
            size=12, color=MUTED, gap=15)
     for k in range(3):
         p.box(480 + 6 * k, y + 128 + 6 * k, 205, 62, fill="#FFFFFF", stroke=EXEC, r=6, width=1.1)
-    p.text(500, y + 154, [f"child: 1 {unit}", "ImportBatch, ImportComplete?,", "WaitForRetryAfter"], size=11,
+    p.text(500, y + 154, [f"child: 1 {unit}", "CallImporter, ImporterAnswer?,", "WaitForRetryAfter"], size=11,
            weight="first-bold", gap=14)
     p.icon("AWSLambda", 730, y + 123, 44)
     p.text(752, y + 182, [name, "importer", "Lambda, 15 min"], size=11, weight="first-bold", anchor="middle", gap=13)
-    p.text(477, y + 222, ["each ImportBatch call resumes from the state file;",
-                          f"{rpm} calls/min per source, split across the", "concurrent calls; ImportSafe? sends an", "unsafe child to MarkDraining"], size=11, color=MUTED, gap=13)
+    p.text(477, y + 222, ["each CallImporter call resumes from the state file;",
+                          f"{rpm} calls/min per source, split across the", "concurrent calls; ImportSafe? sends an", "unsafe child to MarkLockDraining"], size=11, color=MUTED, gap=13)
     p.arrow([(452, y + 94), (465, y + 94)], "control")
     p.arrow([(845, y + 85), (858, y + 85)], "control")
     # After the Map.
     p.chip(860, y + 58, 190, 55, ["CleanupRemovedContent", "cleanup Lambda, 15 min;", "repeats on more"])
-    p.chip(860, y + 128, 190, 55, ["ImportResult?", "checks the cleanup and", "import results"])
+    p.chip(860, y + 128, 190, 55, ["CheckCleanupAndResults", "checks the cleanup and", "import results"])
     p.chip(860, y + 198, 190, 55, ["SendIndexRequest", "SQS, 3 retries; the lock", "stays for IndexSource"],
            fill="#EEF7EC", stroke=GREEN)
     p.arrow([(955, y + 113), (955, y + 126)], "control")
     p.arrow([(955, y + 183), (955, y + 196)], "control")
-    p.chip(1065, y + 58, 195, 55, ["MarkDraining", "draining = true, then", "DrainBeforeRelease 960 s"])
-    p.chip(1065, y + 128, 195, 45, ["Release", f"delete lock#{src} if owner"])
-    p.chip(1065, y + 188, 195, 55, ["NotifyFailure", "SNS OpsAlerts: RAG sync:", "import failed"], fill="#FDECEA", stroke=RED)
+    p.chip(1065, y + 58, 195, 55, ["MarkLockDraining", "draining = true, then", "WaitForDrain 960 s"])
+    p.chip(1065, y + 128, 195, 45, ["ReleaseSourceLock", f"delete lock#{src} if owner"])
+    p.chip(1065, y + 188, 195, 55, ["NotifyImportFailed", "SNS OpsAlerts: RAG sync:", "import failed"], fill="#FDECEA", stroke=RED)
     p.text(1074, y + 262, "then ImportFailed", size=12, weight="bold", color=RED)
     p.arrow([(1050, y + 138), (1057, y + 138), (1057, y + 85), (1063, y + 85)], "control")
     p.arrow([(1050, y + 165), (1063, y + 165)], "control")
@@ -91,8 +91,8 @@ p.chip(1602, 366, 256, 80, ["Skipped (Succeed)", "a running import or an active"
                             "no email"])
 p.chip(1602, 460, 256, 236, ["ImportFailed (Fail), 1 email", "drain 960 s, then release:", "- ImportSafe?: a child returned unsafe",
                              "- cleanup deferred (CleanupDeferred)", "- Map Run failed or cleanup error", "release at once:",
-                             "- AcquireImport error", "- invalid result", "- every project or space unreadable",
-                             "- send failed after 3 retries", "MarkDraining failed: no release;",
+                             "- AcquireSourceLock error", "- invalid result", "- every project or space unreadable",
+                             "- send failed after 3 retries", "MarkLockDraining failed: no release;",
                              "the lock stays to expiry + 960 s"], fill="#FDECEA", stroke=RED)
 p.text(1602, 730, ["1 unreadable project or space keeps", "its documents: partial = true (D-74)"], size=12, color=MUTED, gap=15)
 
@@ -110,8 +110,8 @@ p.arrow([(1292, 466), (1308, 466)], "data")
 p.box(440, 915, 810, 80, stroke="#C925D1", width=2)
 p.icon("AmazonDynamoDB", 452, 927)
 p.text(520, 935, ["Amazon DynamoDB SystemStateTable, per source: Source lock lock#<source>",
-                  "AcquireImport takes it: owner import#<run>, expiry start + 45,000 s; the importer checks it before each state write",
-                  "MarkDraining sets draining and drainUntil; Release deletes it; after RequestSent it stays for IndexSource"],
+                  "AcquireSourceLock takes it: owner import#<run>, expiry start + 45,000 s; the importer checks it before each state write",
+                  "MarkLockDraining sets draining and drainUntil; ReleaseSourceLock deletes it; after RequestSent it stays for IndexSource"],
        size=13, weight="first-bold", gap=19)
 p.arrow([(420, 902), (420, 955), (438, 955)], "control", ["acquire, drain,", "release"], at=(340, 940))
 
@@ -123,7 +123,7 @@ p.service("AmazonCloudWatch", 520, 1036, ["Amazon CloudWatch", "importers: Error
                                           "HeldBack, StaleProject; ImportSource: timed", "out, aborted; ScheduleDlq"])
 p.service("AmazonSimpleNotificationService", 1330, 1036, ["Amazon SNS OpsAlerts", "email to the Owner"])
 p.arrow([(985, 1060), (1328, 1060)], "monitor", "alarm actions", at=(1150, 1065))
-p.arrow([(1262, 805), (1276, 805), (1276, 1000), (1358, 1000), (1358, 1034)], "monitor", "NotifyFailure email",
+p.arrow([(1262, 805), (1276, 805), (1276, 1000), (1358, 1000), (1358, 1034)], "monitor", "NotifyImportFailed email",
         at=(1450, 995))
 p.arrow([(230, 902), (230, 1000), (480, 1000), (480, 1064), (518, 1064)], "monitor", "logs, alarms", at=(390, 1005))
 

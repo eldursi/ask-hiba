@@ -1,9 +1,27 @@
 {
-  "_comment": "One internal indexing request per eligible source import.",
+  "_comment": "The answers and requests the sync state machines (infra/constructs) and the ingestion Lambdas (ingestion/) both rely on. The conditions of ImportSource and IndexSource read exactly these words.",
   "owners": { "importPrefix": "import#", "indexPrefix": "index#", "maxLength": 87 },
-  "worker": {
+  "importerAnswer": {
+    "_comment": "The answer of 1 importer call (ingestion/core/scope-run.ts). The machine stores it as the state field importerAnswer.",
     "statuses": ["more", "retry", "complete", "failed"],
     "failureErrors": ["ListingUnavailable", "DocumentReadFailed"]
+  },
+  "cleanupAnswer": {
+    "_comment": "The answer of the cleanup Lambda (ingestion/handlers/cleanup-removed-content.ts). The machine stores it as the state field cleanup.",
+    "keys": ["status", "deferred"],
+    "statuses": ["more", "done"]
+  },
+  "acceptanceAnswers": {
+    "_comment": "The answers of the acceptance Lambda (ingestion/handlers/accept-index-request.ts), by action.",
+    "acquireImport": { "keys": ["acquired"] },
+    "acceptIndexRequest": { "keys": ["source", "dataSourceId"] }
+  },
+  "indexOutcome": {
+    "_comment": "The answer of FinaliseResult (ingestion/handlers/finalise-index.ts). The machine stores it as the state field outcome. A run succeeds on successStatuses, or on released with 1 of successReleasedReasons.",
+    "keys": ["status", "reason", "freshnessUpdated", "metricPublished"],
+    "statuses": ["indexed", "superseded", "released", "retained"],
+    "successStatuses": ["indexed", "superseded"],
+    "successReleasedReasons": ["importIncomplete"]
   },
   "indexRequest": {
     "keys": ["source", "importId", "snapshotCapturedAt", "importComplete", "partial"],

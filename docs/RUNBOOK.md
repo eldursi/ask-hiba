@@ -56,7 +56,7 @@ In order to find a component in the AWS console, we use the names below. The ste
 | GitLab and Confluence importer Lambdas | `GitLabImportFn`, `ConfluenceImportFn` |
 | FinaliseResult Lambda | `IndexSourceFinaliseFn` |
 
-In the sync tables below, `AcquireImport` is the step that checks ownership of the source before an import (acceptance Lambda `IndexSourceAcceptFn`), `MarkDraining` is the step that marks the source lock draining, `SendIndexRequest` is the step that sends the index request to the queue, `RecordIndexJob` is the step that writes the job id on the source lock, and `FinaliseResult` is the final step of IndexSource.
+In the sync tables below, `AcquireSourceLock` is the step that checks ownership of the source before an import (acceptance Lambda `IndexSourceAcceptFn`), `MarkLockDraining` is the step that marks the source lock draining, `SendIndexRequest` is the step that sends the index request to the queue, `SaveJobIdOnLock` is the step that writes the job id on the source lock, and `FinaliseResult` is the final step of IndexSource.
 
 The commands on this page assume the setup in [Before you run a command](operations.md#before-you-run-a-command).
 
@@ -250,7 +250,7 @@ The GitLab or Confluence importer Lambda failed with `LockLost`, `StateCorruptEr
 1. Read the importer log and the "import failed" email.
 2. Follow the row of its `error` in [Sync failure emails](#sync-failure-emails).
 
-The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the underlying fix by starting a sync ([Start a sync by hand](operations.md#start-a-sync-by-hand)): `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and no new failure email.
+The alarm returns to `OK` after 1 quiet 5-minute period. Confirm the underlying fix by starting a sync ([Start a sync by hand](operations.md#start-a-sync-by-hand)): `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"outcome":{"status":"indexed"` and no new failure email.
 
 ??? note "What does and does not fire this alarm"
 
@@ -375,7 +375,7 @@ An index request reached `IndexSourceDlq` because the consumer could not start I
 1. Read the message and the consumer log.
 2. Fix the cause, then follow [Replay an index request](operations.md#replay-an-index-request).
 
-After replaying (IndexSource ends `SUCCEEDED` with `"finalised":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0` and the alarm returns to `OK` after 1 quiet 5-minute period (live DLQ replay is unverified).
+After replaying (IndexSource ends `SUCCEEDED` with `"outcome":{"status":"indexed"`) and deleting the message from `IndexSourceDlq`, confirm `ApproximateNumberOfMessages` is `0` and the alarm returns to `OK` after 1 quiet 5-minute period (live DLQ replay is unverified).
 
 ### An index request waits in the queue
 
@@ -392,7 +392,7 @@ A source has no verified last complete sync in about 22 hours (11 consecutive 2-
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
 
-The alarm watches for silence, so it treats missing data as a breach and stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)), so the alarm warns before answers go stale. Confirm recovery by checking that `IndexSource` ends `SUCCEEDED` with `"finalised":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}`, `source#<source>` shows a new `indexedAt`, and the alarm returns to `OK` and sends an OK email once CloudWatch evaluates that 2-hour period (exact clear latency is unverified).
+The alarm watches for silence, so it treats missing data as a breach and stays in `ALARM` on a fresh stack until the first completed sync. Answers carry `index.stale: true` after `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md)), so the alarm warns before answers go stale. Confirm recovery by checking that `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed","freshnessUpdated":true,"metricPublished":true}`, `source#<source>` shows a new `indexedAt`, and the alarm returns to `OK` and sends an OK email once CloudWatch evaluates that 2-hour period (exact clear latency is unverified).
 
 ??? note "How the 22-hour window is derived"
 
@@ -415,12 +415,12 @@ To see how the alarm moves to ALARM and clears, open the diagram.
 
 A failed run sends an email, and no alarm repeats it. The email holds the `source`, the `error` and the run, and the `error` field names the cause. The other source is never affected, and unless a row says otherwise, the next scheduled run retries by itself.
 
-- An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyFailure`.
-- An index run that fails ends in the state `Failed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `Notify`.
+- An import that fails ends in `ImportFailed`, with the subject "RAG sync: import failed" and the state `NotifyImportFailed`.
+- An index run that fails ends in the state `IndexFailed` (error `IndexFailed`), with the subject "RAG sync: index failed" and the state `NotifyIndexFailed`.
 
 !!! note "When a failed sync sends no email"
 
-    In 2 accepted-risk cases a failed sync sends no email: when `NotifyFailure` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
+    In 2 accepted-risk cases a failed sync sends no email: when `NotifyImportFailed` fails its SNS publish after retries, or when a very large cleanup reaches the 25,000-event Step Functions history limit. To see the event counts, read [Limits and trade-offs](system/sync-reference.md#limits-and-trade-offs). The source freshness alarm still fires after about 22 hours. No failed-execution alarm exists, and the SNS and SQS steps have no `TimeoutSeconds` of their own.
 
 ### "RAG sync: import failed"
 
@@ -437,11 +437,11 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
 | `InvalidImportResult` | An importer call or the cleanup returned a result of an unknown shape. | Released (after the drain when an importer call returned it) | Report it to the Developer with the execution history. |
 | A timeout, such as `Sandbox.Timedout`, or another Lambda error | An importer call, the cleanup or the Map failed. The errors alarm of that importer (`GitLabImportErrorsAlarm` or `ConfluenceImportErrorsAlarm`) fires for an importer error. | Released after the drain | Read the importer log, and see [An importer call runs long](#an-importer-call-runs-long). The next run resumes from the state files. |
-| `LockRecordInvalid` | `AcquireImport` found a source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
-| An error from `AcquireImport` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
+| `LockRecordInvalid` | `AcquireSourceLock` found a source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
+| An error from `AcquireSourceLock` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
-| `error` ends with `(Release failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the source lock then failed after its retries. | Kept, unless the delete was applied and only its answer was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
-| `error` ends with `(MarkDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
+| `error` ends with `(ReleaseSourceLock failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the source lock then failed after its retries. | Kept, unless the delete was applied and only its answer was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
+| `error` ends with `(MarkLockDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkLockDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
 
 ### A lock record that cannot be read
 
@@ -454,7 +454,7 @@ The code never writes an unreadable time, so report the item and how it came to 
 
 The next scheduled import then acquires the source. [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) states the same rule for a record released by hand: a conditional delete on the observed `lockOwner`, after the owning execution and its job ended.
 
-Do not delete a kept lock while an importer call can still run. After a failed `MarkDraining`, the record has no `draining` mark, so a late importer call can still pass its owner check until the expiry.
+Do not delete a kept lock while an importer call can still run. After a failed `MarkLockDraining`, the record has no `draining` mark, so a late importer call can still pass its owner check until the expiry.
 
 `DocumentReadFailed` is not an email. An importer call returns it as a result when a listed document stayed unread (below 3 runs). The import is then incomplete, so the index request goes out with `importComplete: false` and the last complete sync does not move. A document that fails in 3 runs is held back instead (`RAG_INGEST_HELD_BACK`, reason `unread-3-runs`).
 
@@ -468,7 +468,7 @@ Do not delete a kept lock while an importer call can still run. After a failed `
 | `jobFailed` | The job ended `FAILED` or `STOPPED`. The last complete sync did not move. | Released | `aws bedrock-agent get-ingestion-job` for the failure reasons. |
 | `documentsFailed` | The job ended `COMPLETE` with failed documents. The last complete sync did not move. | Released | `aws bedrock-agent get-ingestion-job` for the failure reasons; fix the document at the source. |
 | `uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed` | The job outcome is unknown. | Kept for the next schedule | Nothing at once. The next schedule reads Bedrock once: an active job skips; no active job recovers the lock. |
-| A DynamoDB error from `RecordIndexJob` | The job started, but its id was not written on the lock. | Kept | Nothing at once. The next schedule lists the active jobs of that source and recovers the lock when none runs. |
+| A DynamoDB error from `SaveJobIdOnLock` | The job started, but its id was not written on the lock. | Kept | Nothing at once. The next schedule lists the active jobs of that source and recovers the lock when none runs. |
 | A Lambda error from `FinaliseResult` | The final step failed after 3 retries. | Kept | Read the FinaliseResult Lambda log (`IndexSourceFinaliseFn`). The next schedule recovers the lock as above. |
 
 A successful commit whose freshness metric failed is not an email. The log has `RAG_SYNC_METRIC_FAILED`, and the result has `metricPublished: false`. The data is correct, but the freshness alarm can fire falsely once.

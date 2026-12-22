@@ -9,12 +9,12 @@ export const INDEX_PREFIX = 'index#';
 export const OWNER_ATTR = 'lockOwner';
 /** The execution that owns the record; the next schedule inspects it. */
 export const EXECUTION_ATTR = 'executionArn';
-/** Set natively by ImportSource's MarkDraining: owner checks refuse it. */
+/** Set natively by ImportSource's MarkLockDraining: owner checks refuse it. */
 export const DRAINING_ATTR = 'draining';
 /** Set with `draining`: when the drained importer calls have all ended. */
 export const DRAIN_UNTIL_ATTR = 'drainUntil';
 export const EXPIRES_ATTR = 'lockExpiresAt';
-/** Set natively by IndexSource's RecordIndexJob after StartIngestionJob. */
+/** Set natively by IndexSource's SaveJobIdOnLock after StartIngestionJob. */
 export const INDEX_JOB_ATTR = 'indexJobId';
 
 /** Step Functions DescribeExecution statuses of an execution that can start no more work. */

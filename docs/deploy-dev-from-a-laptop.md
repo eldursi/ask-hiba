@@ -327,7 +327,7 @@ Against the sample corpus, every request passes. Against the dev source mock, al
 
 In order to test a sync against a configured source or the dev source mock, start `ImportSource` for each configured source and check both `ImportSource` and `IndexSource` using the commands in [Start a sync by hand](operations.md#start-a-sync-by-hand) (or step 1 of [Run the first sync](deploy/hand-over.md#run-the-first-sync)).
 
-Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped run also prints `SUCCEEDED`) and `IndexSource` ends `SUCCEEDED` with `"finalised":{"status":"indexed"`. If either run ends `FAILED`, stop and read the [alarm runbook](RUNBOOK.md).
+Confirm `ImportSource` ends `SUCCEEDED` without `"acquired":false` (a skipped run also prints `SUCCEEDED`) and `IndexSource` ends `SUCCEEDED` with `"outcome":{"status":"indexed"`. If either run ends `FAILED`, stop and read the [alarm runbook](RUNBOOK.md).
 
 ### Run the evaluation
 
@@ -357,7 +357,7 @@ Before you start:
 
 - Sign in to the dev account with the AWS CLI.
 - Set `EXPECTED_ACCOUNT_ID` to the 12-digit dev account id. The wizard stops at once if you are signed in to another account.
-- You need `aws`, `curl` and `python3`. Stage 6 also needs the Bruno command line tool, `bru`.
+- You need `aws`, `curl`, `python3` and `pnpm`.
 
 The wizard tries the copy of the current git branch; set `DEPLOYMENT_NAME=<name>` to try another copy, or `DEPLOYMENT_NAME=none` for the copy without a suffix. Then run it from the repo root:
 
@@ -365,24 +365,22 @@ The wizard tries the copy of the current git branch; set `DEPLOYMENT_NAME=<name>
 AWS_PROFILE=<your dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh
 ```
 
-The wizard waits for Enter after each stage, and you can stop it at any time with Ctrl-C. To run it without stops, add `--yes`, and the wizard then uses the suggested questions and answers No to the optional sync stage.
+The wizard waits for Enter after each stage, and you can stop it at any time with Ctrl-C. To run it without stops, add `--yes`, and the wizard then answers No to the optional sync stage.
 
-Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and when the cap is reached the API answers 429 until midnight UTC; to see which questions count, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget). Stage 1 reads the cap from the deployed query Lambda and shows it. A normal run spends 8 questions: 4 in stages 2 to 4 and 4 in the Bruno run.
+Each question the wizard sends uses one unit of the daily question cap that the whole organisation shares, and when the cap is reached the API answers 429 until midnight UTC; to see which questions count, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget). Stage 1 reads the cap from the deployed query Lambda and shows it. A normal run spends 4 questions: 2 in the quick check of stage 2 and 2 in stage 3.
 
 | Stage | What it does | PASS means |
 | --- | --- | --- |
 | 1 | Checks who you are signed in as and finds the API address (the `QueryApiEndpoint` output of the retrieval stack of your copy). | You are in account `EXPECTED_ACCOUNT_ID`, and the API address exists. |
-| 2 | Asks a question about the docs. You can type your own. | HTTP 200, the API answered (`refused: false`) and cited at least 1 document. It also shows `index.stale`: `true` means the docs have not been synced for a while. |
-| 3 | Asks "What is the capital of France?". The docs cannot answer this. | HTTP 200, `refused: true` and 0 citations. A refusal is the safe result when the docs do not hold the answer. |
-| 4 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved the way the code says. The API does not remove duplicates: each call spends 1 question, even for the same question. |
-| 5 | Reads the audit log (`/rag/audit-retrieval`, with your suffix, the record kept of every question) for the questions of stages 2 and 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
-| 6 | Runs the Bruno collection (`bru run --env dev`). | All requests passed. The run spends 4 questions. |
-| 7 | Lists every alarm whose name starts with `Rag`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
-| 8 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
+| 2 | Runs `pnpm run quick-check` against the API address, as in the [quick check](#quick-check): a grounded question, a question the docs cannot answer, an empty request and 1 thumbs-up feedback. | The quick check exits 0. The wizard shows its lines, and `refused: true` with 0 citations is the expected result for the question the docs cannot answer. |
+| 3 | Sends one question twice. It reads the daily counter in the system state table after each call. | Both calls got HTTP 200, and the counter moved the way the code says. The API does not remove duplicates: each call spends 1 question, even for the same question. |
+| 4 | Reads the audit log (`/rag/audit-retrieval`, with your suffix, the record kept of every question) for the 2 questions of stage 3. | Both records exist. It shows each record's `traceId`, `citedUris` and a short summary of `retrievedSources` (the passages the search found). |
+| 5 | Lists every alarm whose name starts with `Rag`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
+| 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
 
-Stage 8 starts the sync that copies the docs into S3. ImportSource then sends an index request, and IndexSource indexes the documents. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end.
+Stage 6 starts the sync that copies the docs into S3. ImportSource then sends an index request, and IndexSource indexes the documents. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end.
 
-Stages 1 to 7 only read from AWS, apart from the questions they spend and stage 6: the Bruno collection writes 2 feedback items, and its thumbs-down request sends 1 email. Stage 8 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. The wizard never prints a secret.
+Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. The wizard never prints a secret.
 
 ## Publish the docs site to dev
 
