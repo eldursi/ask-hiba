@@ -88,12 +88,22 @@ body,
 
 .md-tabs__list {
   justify-content: center;
+  gap: 0.2rem;
   margin-left: 0;
 }
 
+/* The theme pads each item by 0.6rem on both sides; the link padding below is the only spacing. */
+.md-tabs__item {
+  display: flex;
+  align-items: center;
+  height: 2.4rem;
+  padding: 0;
+}
+
 .md-tabs__link {
+  margin-top: 0;
   border-radius: 0.25rem;
-  padding: 0.35rem 0.55rem;
+  padding: 0.35rem 0.7rem;
   opacity: 1;
 }
 
