@@ -303,11 +303,11 @@ Confirm the fix after the next sync by checking no new `RAG_INGEST_HELD_BACK` li
 
 A Knowledge Base ingestion job could not index 1 or more documents: `number_of_resources_failed` is above 0. The job can still end `COMPLETE`.
 
-1. Find the latest ingestion job of the source and read its status and failure reasons. The Knowledge Base name `ask-hiba-docs` is fixed, and each data source name holds its source name (`gitlab` or `confluence`):
+1. Find the latest ingestion job of the source and read its status and failure reasons. The Knowledge Base name is `ask-hiba-docs`, followed in a dev branch copy by the suffix that the command takes from `$INGESTION_STACK`, and each data source name holds its source name (`gitlab` or `confluence`):
 
    ```bash
    KB_ID=$(aws bedrock-agent list-knowledge-bases \
-     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs'].knowledgeBaseId" --output text)
+     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
    DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
      --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
    JOB_ID=$(aws bedrock-agent list-ingestion-jobs --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \

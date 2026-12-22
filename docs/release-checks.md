@@ -198,13 +198,13 @@ In order to confirm that the Knowledge Base indexed every document with its meta
 
 ### META-1: no Knowledge Base document failed
 
-After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name `ask-hiba-docs` is fixed, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
+After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name is `ask-hiba-docs`, followed in a dev branch copy by the suffix that the command takes from `$INGESTION_STACK`, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
 
 ```bash
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $INGESTION_STACK-S3VectorsKbKbIngestionFailureAlarm \
   --query 'MetricAlarms[].StateValue' --output text
 KB_ID=$(aws bedrock-agent list-knowledge-bases --region eu-west-1 \
-  --query "knowledgeBaseSummaries[?name=='ask-hiba-docs'].knowledgeBaseId" --output text)
+  --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
 DS_ID=$(aws bedrock-agent list-data-sources --region eu-west-1 --knowledge-base-id "$KB_ID" \
   --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
 JOB_ID=$(aws bedrock-agent list-ingestion-jobs --region eu-west-1 --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \

@@ -362,7 +362,7 @@ A manual `start-ingestion-job` does not lock the source, and the importer's lock
 
    ```bash
    KB_ID=$(aws bedrock-agent list-knowledge-bases \
-     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs'].knowledgeBaseId" --output text)
+     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${INGESTION_STACK#RagIngestionStack}'].knowledgeBaseId" --output text)
    DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
      --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
    JOB_ID=$(aws bedrock-agent start-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
