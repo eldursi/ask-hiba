@@ -18,11 +18,12 @@
 // - A successful request keeps ownership for IndexSource's acceptance (the queue handoff allowance).
 // - A request whose send result is unknown is followed by a release. A request that did arrive is then
 //   refused by IndexSource's acceptance (owner condition), so no indexing runs on a released record.
-import { Duration, Stack } from 'aws-cdk-lib';
+import { Duration, Stack, TimeZone } from 'aws-cdk-lib';
 import { Policy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { IFunction } from 'aws-cdk-lib/aws-lambda';
-import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
+import { Schedule, ScheduleExpression, ScheduleTargetInput, TimeWindow } from 'aws-cdk-lib/aws-scheduler';
+import { StepFunctionsStartExecution } from 'aws-cdk-lib/aws-scheduler-targets';
 import { Queue, type IQueue } from 'aws-cdk-lib/aws-sqs';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import {
@@ -354,23 +355,19 @@ export class ImportSource extends Construct {
         conditions: { StringEquals: { 'aws:SourceAccount': Stack.of(this).account } },
       }),
     });
-    role.addToPolicy(
-      new PolicyStatement({ actions: ['states:StartExecution'], resources: [this.stateMachine.stateMachineArn] }),
-    );
-    role.addToPolicy(new PolicyStatement({ actions: ['sqs:SendMessage'], resources: [dlq.queueArn] }));
     for (const { source: name } of sources) {
-      const schedule = new CfnSchedule(this, `Schedule-${name}`, {
-        scheduleExpression: SYNC_SCHEDULE_EXPRESSION,
-        scheduleExpressionTimezone: 'UTC',
-        flexibleTimeWindow: { mode: 'OFF' },
-        state: props.schedulesEnabled ? 'ENABLED' : 'DISABLED',
-        target: {
-          arn: this.stateMachine.stateMachineArn,
-          roleArn: role.roleArn,
-          input: JSON.stringify({ source: name }),
-          retryPolicy: { maximumRetryAttempts: 2, maximumEventAgeInSeconds: Duration.hours(1).toSeconds() },
-          deadLetterConfig: { arn: dlq.queueArn },
-        },
+      // The target grants the role states:StartExecution on the machine and sqs:SendMessage on the DLQ.
+      const schedule = new Schedule(this, `Schedule-${name}`, {
+        schedule: ScheduleExpression.expression(SYNC_SCHEDULE_EXPRESSION, TimeZone.of('UTC')),
+        timeWindow: TimeWindow.off(),
+        enabled: props.schedulesEnabled,
+        target: new StepFunctionsStartExecution(this.stateMachine, {
+          role,
+          input: ScheduleTargetInput.fromObject({ source: name }),
+          retryAttempts: 2,
+          maxEventAge: Duration.hours(1),
+          deadLetterQueue: dlq,
+        }),
       });
       schedule.node.addDependency(role); // the role's policy exists before the first run
     }

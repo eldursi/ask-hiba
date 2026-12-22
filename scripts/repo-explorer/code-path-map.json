@@ -176,7 +176,7 @@
       "citations": [
         {
           "path": "infra/constructs/import-machine.ts",
-          "anchor": "const schedule = new CfnSchedule(this, `Schedule-${name}`, {",
+          "anchor": "const schedule = new Schedule(this, `Schedule-${name}`, {",
           "role": "definition"
         }
       ]
@@ -680,7 +680,13 @@
       "views": ["sync"],
       "payload": "source name",
       "detail": "Amazon EventBridge Scheduler targets the Step Functions state machine with the selected source. The schedules stay off until the Owner turns them on after a manual sync.",
-      "citations": [{ "path": "infra/constructs/import-machine.ts", "anchor": "target: {", "role": "call / write" }]
+      "citations": [
+        {
+          "path": "infra/constructs/import-machine.ts",
+          "anchor": "target: new StepFunctionsStartExecution(",
+          "role": "call / write"
+        }
+      ]
     },
     {
       "id": "E10",

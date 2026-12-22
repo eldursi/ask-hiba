@@ -117,7 +117,9 @@ export class S3VectorsKbConstruct extends Construct {
         new PolicyStatement({ actions: ['s3vectors:UpdateMetadataConfiguration'], resources: [index.attrIndexArn] }),
       ]),
       // `textSearchConfigurations` is a recent field: the Lambda runtime's bundled SDK may not
-      // know the field and would drop it, so the custom resource installs the latest SDK.
+      // know the field and would drop it, so the custom resource installs the latest SDK. Kept on
+      // because AWS does not publish the SDK version bundled in nodejs24.x (it varies by Region and
+      // runtime release), so no version is known to have the field (docs/system/status-and-risks.md).
       installLatestAwsSdk: true,
       logGroup: opsLogGroup(this, 'TextSearchConfigLogs'),
     });

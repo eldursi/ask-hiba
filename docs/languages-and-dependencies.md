@@ -88,12 +88,12 @@ The development dependencies build, test and lint the code.
 | `aws-cdk-lib`, `constructs` | All infrastructure constructs; to see the AWS services they create, read [AWS resources](system/aws-resources.md) |
 | `aws-cdk` | The `cdk` command line (`pnpm run synth`, the deploy scripts) |
 | `esbuild` | Bundles each Node Lambda at synth |
-| `typescript` | `pnpm run typecheck`. Held at version 6 for compatibility with the project toolchain |
+| `typescript` | `pnpm run typecheck`. Held at version 6 for compatibility with the project toolchain; version 7 is not yet evaluated |
 | `tsx` | Runs the CDK app directly |
 | `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
 | `@biomejs/biome` | Formatting and linting (`pnpm run format`, `pnpm run format:check`, `pnpm run lint`) |
 | `jsonata` | Evaluates the JSONata expressions of the sync step functions in the test simulator that runs those step functions locally. Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
-| `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
+| `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`). Held at version 24 to match that runtime |
 
 ## Frontend packages
 
@@ -117,7 +117,7 @@ The Python tooling uses 1 pip requirements file (`requirements.txt`) with no loc
 
 | Package | Pin | Why we use it |
 |---|---|---|
-| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements.txt` in the `documentation` job |
+| `zensical` | `==0.1.7` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements.txt` in the `documentation` job |
 | `cfn-lint` | `==1.64.0` | Validates synthesised CloudFormation templates against `eu-west-1` (`.cfnlintrc.yaml`). CI installs it from `requirements.txt` in the `cfn-lint` job |
 
 ## Code we store in the repository
@@ -151,7 +151,7 @@ CI, the frontend and every Node Lambda all pin Node 24 so a bundled Node API nev
 
 ### Held-back upgrades (low)
 
-Three packages are held below their latest major release (`typescript` 6, `jsonata` 1 and `jsdom` 25) for the compatibility reasons noted in the package tables above.
+Four packages are held below their latest major release (`typescript` 6, `@types/node` 24, `jsonata` 1 and `jsdom` 25) for the reasons noted in the package tables above.
 
 ### Security audit of dependencies (low)
 

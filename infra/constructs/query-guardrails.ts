@@ -176,6 +176,8 @@ export const createQueryGuardrails = (
     ]),
     // tierConfig for grounding is a recent field: the Lambda runtime's bundled SDK may not know the
     // field and would drop it silently, leaving the guardrail on Classic. So the latest SDK is installed.
+    // Kept on because AWS does not publish the SDK version bundled in nodejs24.x (it varies by Region
+    // and runtime release), so no version is known to have the field (docs/system/status-and-risks.md).
     installLatestAwsSdk: true,
     logGroup: opsLogGroup(scope, 'GroundingGuardrailLogs'),
   });

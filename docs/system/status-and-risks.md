@@ -357,6 +357,10 @@ Each item names the claim, the page it is on and what would settle it.
 - The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). The dev read of 2026-12-21 gives an upper bound of 5.6 read and 5.0 write units a question, which includes sync traffic. A run with the importers idle settles it.
 - The S3 Vectors bytes that a query processes at company size ([Cost per question](cost.md#cost-per-question)). The dev index holds 4 vectors, so the company-size index must be measured once it exists.
 
+### Deploy-time SDK install
+
+- The 2 custom resources that call recent API fields (`textSearchConfigurations` on the S3 Vectors index and the grounding `tierConfig` on the guardrail) install the latest AWS SDK from npm when they run (`installLatestAwsSdk: true`). If that install fails, the handler logs `Failed to install latest AWS SDK v3` and falls back to the SDK bundled in the runtime, which drops a field it does not know without an error. The Lambda Node.js 24 runtime they use bundles an AWS SDK version that AWS does not publish: the [Lambda Node.js page](https://docs.aws.amazon.com/lambda/latest/dg/lambda-nodejs.html) says it depends on the runtime release and the Region. A Lambda that returns the installed `client-s3` package version in `eu-west-1`, compared with the SDK release that added each field, settles it. If both fields exist in that version, the option can be set to `false`.
+
 ### Personal data and retention
 
 - Continued invocation-log delivery after removing a stack with `RETAIN` is unverified ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)). The configuration has no delete call, and the log group and key are retained, but the delivery role and its grants follow normal stack deletion. A dev lifecycle test that removes a retained stack, reads the account logging configuration and checks delivery of a subsequent model call settles it.

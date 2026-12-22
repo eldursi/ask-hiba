@@ -1144,7 +1144,7 @@ content-type: application/json
       title: 'The schedule starts the sync',
       what: 'Amazon EventBridge Scheduler starts 1 run of the import workflow, the state machine `RagIngestionStack-import-source` (AWS Step Functions), per source at 03:00 and 12:00 UTC. In dev both schedules are turned off, and a person starts each sync by hand.',
       data: '{"source":"gitlab"}',
-      code: '`infra/constructs/import-machine.ts` (`CfnSchedule`); `infra/constructs/sync-timing.ts` `SYNC_SCHEDULE_EXPRESSION`, `SYNC_TIMING`',
+      code: '`infra/constructs/import-machine.ts` (`Schedule`); `infra/constructs/sync-timing.ts` `SYNC_SCHEDULE_EXPRESSION`, `SYNC_TIMING`',
     },
     lock: {
       n: ['imp', 'lock'],
