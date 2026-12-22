@@ -917,13 +917,6 @@
     "key": []
   },
   {
-    "path": "requirements-docs.txt",
-    "type": "file",
-    "summary": "Python requirements for the documentation build: one pinned package, zensical 0.1.4.",
-    "details": "The documentation job and the toolchain check install and test for this package. It turns the Markdown in docs/ into the site.",
-    "key": []
-  },
-  {
     "path": "tsconfig.json",
     "type": "file",
     "summary": "TypeScript compiler settings for the whole repository.",
@@ -1670,8 +1663,8 @@
   {
     "path": "scripts/repo-explorer/build.mjs",
     "type": "file",
-    "summary": "Builds the explorer page, with its Code path map tab, from the template, the file map and the code path data.",
-    "details": "Puts map.json and the code path data into the placeholders of template.html and writes docs/system/repo-explorer.html. It also copies players.js and players.css, under a generated-file header, to docs/javascripts/ and docs/stylesheets/. For the code path data it finds each cited anchor in the working tree, reads the excerpt around it and works out the layout; it fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs or after a code change that moves a cited line.",
+    "summary": "Builds docs/system/repo-explorer.html from template.html, map.json and code-path-map.json.",
+    "details": "Inlines map.json and resolves every code-path-map.json single-line citation anchor into docs/system/repo-explorer.html.",
     "key": ["buildExplorer", "buildCodePathData", "anchorLines"]
   },
   {
@@ -1686,20 +1679,6 @@
     "type": "file",
     "summary": "The file map: 1 entry per folder and tracked file, with a plain-words summary.",
     "details": "Each entry has the path, file or folder, a 1-line summary, more details and the key names in the file. Add an entry when you add a file and remove it when you delete one.",
-    "key": []
-  },
-  {
-    "path": "scripts/repo-explorer/players.js",
-    "type": "file",
-    "summary": "The step-by-step players of Ask a question, Sync, and Ops and alarms: the drawing code, the diagrams, and every step and scenario.",
-    "details": "The build copies it to docs/javascripts/players.js. A docs page places a player with a div of class hiba-player whose data-player names the player and whose optional data-steps lists the step ids to show; the explorer page draws its 3 players with HibaPlayers.mount.",
-    "key": ["makePlayer", "mount", "QDEF", "SDEF", "ODEF"]
-  },
-  {
-    "path": "scripts/repo-explorer/players.css",
-    "type": "file",
-    "summary": "The styles of the step-by-step players, and the colours the explorer page shares with them.",
-    "details": "The build copies it to docs/stylesheets/players.css. The base colours come from the site palette in docs/stylesheets/extra.css, so light and dark follow the site.",
     "key": []
   },
   {
@@ -3908,8 +3887,8 @@
   {
     "path": "tests/repo-explorer.test.ts",
     "type": "file",
-    "summary": "Keeps the explorer page true to the repo.",
-    "details": "Fails when the file map misses a tracked file, names a file or folder that is gone, when a code path map citation anchor matches no line or more than 1 line of its file, or when the committed page differs from the build.",
+    "summary": "Verifies code-path-map citation anchors, hiba-player embeds and docs/javascripts/players.js.",
+    "details": "Checks every code-path-map.json anchor, every hiba-player embed in docs/, every path cited by docs/javascripts/players.js, and player playback controls.",
     "key": []
   },
   {
@@ -3922,8 +3901,8 @@
   {
     "path": "tests/docs-site-links.test.ts",
     "type": "file",
-    "summary": "Checks that every docs page is in the menu, on the docs home and linked from another page.",
-    "details": "Reads the mkdocs.yml menu and the links of every page under docs/, so a new page cannot be left unlinked.",
+    "summary": "Checks docs menu, home links, orphan pages and non-docs Markdown links.",
+    "details": "Ensures every docs/ page appears in mkdocs.yml nav, on docs/index.md and has an inbound link, and that relative links and heading anchors in root and per-area Markdown resolve.",
     "key": []
   },
   {
@@ -3983,20 +3962,6 @@
       "docsStack=true adds RagDocsStack only",
       "a plain synth has only the 2 target stacks"
     ]
-  },
-  {
-    "path": "tests/fixtures/",
-    "type": "folder",
-    "summary": "Committed fixture files read by repo tests.",
-    "details": "Holds the published docs URL and anchor manifest so removed pages or renamed headings fail tests unless a compatibility anchor stays in place.",
-    "key": []
-  },
-  {
-    "path": "tests/fixtures/docs-url-manifest.json",
-    "type": "file",
-    "summary": "Committed manifest of published docs/ pages and their heading and compatibility anchors.",
-    "details": "Checked by tests/docs-site-links.test.ts so renaming a heading or moving a page cannot silently break bookmarks or external links.",
-    "key": []
   },
   {
     "path": "tests/support/",
@@ -4809,8 +4774,8 @@
   {
     "path": "docs/javascripts/players.js",
     "type": "file",
-    "summary": "Copy of scripts/repo-explorer/players.js that the docs site and the explorer page load.",
-    "details": "Written by node scripts/repo-explorer/build.mjs; edit the source, not this copy. A test fails when the copy differs from the build.",
+    "summary": "Step-by-step interactive walkthrough players for Ask a question, Sync, and Ops and alarms.",
+    "details": "Source of truth for the interactive players embedded in docs pages and the repo explorer; edited directly with no build step.",
     "key": []
   },
   {
@@ -4844,8 +4809,8 @@
   {
     "path": "docs/stylesheets/players.css",
     "type": "file",
-    "summary": "Copy of scripts/repo-explorer/players.css that the docs site and the explorer page load.",
-    "details": "Written by node scripts/repo-explorer/build.mjs; edit the source, not this copy. A test fails when the copy differs from the build.",
+    "summary": "Styles for the interactive step-by-step players and repo explorer colour tokens.",
+    "details": "Source of truth for player styling loaded by docs pages and the repo explorer; edited directly with no build step.",
     "key": []
   },
   {
@@ -6539,42 +6504,14 @@
     "path": "biome.json",
     "type": "file",
     "summary": "Biome formatter and linter configuration for the root workspace.",
-    "details": "Formats the root workspace, bans AWS SDK and CDK imports in core/modules, and loads rules/no-function-declaration.grit.",
+    "details": "Formats the root workspace, enables Biome recommended bug-catching rules, and bans AWS SDK and CDK imports in core/modules.",
     "key": []
   },
   {
     "path": "frontend/biome.json",
     "type": "file",
     "summary": "Biome formatter and linter configuration for the frontend workspace.",
-    "details": "Formats the frontend workspace and enforces accessibility, React hook rules, and arrow functions via rules/no-function-declaration.grit.",
-    "key": []
-  },
-  {
-    "path": "requirements-cfn.txt",
-    "type": "file",
-    "summary": "Pinned Python package for CloudFormation template linting.",
-    "details": "Pins cfn-lint with == for local runs (pnpm run lint:cfn) and the cfn-lint GitLab CI job.",
-    "key": []
-  },
-  {
-    "path": "rules/",
-    "type": "folder",
-    "summary": "Custom Biome GritQL lint rules shared across workspaces.",
-    "details": "Holds repo-local GritQL rules loaded directly by Biome with zero extra npm dependencies.",
-    "key": []
-  },
-  {
-    "path": "rules/no-function-declaration.grit",
-    "type": "file",
-    "summary": "Biome GritQL plugin rule requiring arrow functions instead of function declarations.",
-    "details": "Flags JsFunctionDeclaration nodes across root and frontend workspaces; safe declarations can be converted automatically with pnpm run fix:functions.",
-    "key": []
-  },
-  {
-    "path": "scripts/fix-function-declarations.mjs",
-    "type": "file",
-    "summary": "Automated TypeScript AST codemod converting safe function declarations to arrow functions.",
-    "details": "Uses the installed TypeScript compiler API to convert safe function and export function declarations while skipping generators, overloads, this/arguments, and eager hoisted calls.",
+    "details": "Extends ../biome.json for shared formatting and recommended rules, and adds accessibility (a11y) and React hook checks.",
     "key": []
   },
   {
@@ -6587,15 +6524,29 @@
   {
     "path": "tests/cfn-lint.test.ts",
     "type": "file",
-    "summary": "Verifies cfn-lint configuration, CI job wiring, and real template validation.",
-    "details": "Checks .cfnlintrc.yaml, requirements-cfn.txt, scripts/lint-cfn.mjs contexts, .gitlab-ci.yml cfn-lint job, and real cfn-lint pass/fail behaviour.",
+    "summary": "Verifies cfn-lint configuration, CI job wiring, and template validation.",
+    "details": "Checks .cfnlintrc.yaml, requirements.txt, scripts/lint-cfn.mjs contexts, the .gitlab-ci.yml cfn-lint job, and live cfn-lint pass/fail behaviour when installed.",
     "key": []
   },
   {
-    "path": "tests/fix-function-declarations.test.ts",
+    "path": "requirements.txt",
     "type": "file",
-    "summary": "Unit tests for the automated function-declaration AST codemod.",
-    "details": "Verifies conversion of exported/local/async/generic/TSX/never functions and skipping of unsafe declarations.",
+    "summary": "Pinned Python packages for the docs site builder and CloudFormation linter.",
+    "details": "Pins exact versions of zensical and cfn-lint with == for local setup and the documentation and cfn-lint GitLab CI jobs.",
+    "key": []
+  },
+  {
+    "path": "eval/README.md",
+    "type": "file",
+    "summary": "Reference for evaluation scoring, commands, IAM rights and candidate drafting.",
+    "details": "Documents Citation recall, Refusal correctness, optional AgentCore Eval judges, company vs sample files, eval:live, eval:score, eval:draft and the scheduled runner limit.",
+    "key": []
+  },
+  {
+    "path": "src/compose-retrieval.test.ts",
+    "type": "file",
+    "summary": "Verifies createProductionApp retrieval and reranker sizing through recorded SDK calls.",
+    "details": "Checks QueryVectors topK and Rerank numberOfResults wired by src/compose.ts using a recording fake client with no AWS calls.",
     "key": []
   }
 ]

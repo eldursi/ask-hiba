@@ -1350,6 +1350,41 @@ content-type: application/json
         },
       ],
     },
+    {
+      id: 'drain',
+      label: 'A worker fails: drain and recover the lock',
+      tag: 'lock drain',
+      intro:
+        'An importer Lambda hits an unsafe failure (for example `CorpusWriteRefused`, `StateCorruptError` or a 900 s timeout). The workflow marks the source lock as draining and waits before releasing it so no running worker writes into the next sync.',
+      steps: [
+        T.sched,
+        T.lock,
+        T.child,
+        T.read,
+        {
+          id: 'mark-draining',
+          n: ['imp', 'lock'],
+          e: ['imp>lock'],
+          stopNode: 'lock',
+          title: 'Mark the source lock draining and wait 960 s',
+          what: 'The import workflow runs `MarkDraining` on `lock#gitlab` so any in-flight importer Lambda stops writing as soon as it checks the lock. The workflow then waits 960 s (`drainWait`, longer than the 900 s Lambda maximum) for running calls to finish before deleting the lock.',
+          data: 'UpdateItem pk=lock#gitlab SET draining=true, drainUntil=now + 960 s\n→ Wait 960 s\n→ DeleteItem pk=lock#gitlab (only if lockOwner = import#<execution>)',
+          code: '`infra/constructs/import-machine.ts` `MarkDraining`; `infra/constructs/sync-timing.ts` `SYNC_TIMING`',
+          stops: 'No index request is sent. If `MarkDraining` fails, the lock stays held until expiry plus 960 s.',
+        },
+        {
+          id: 'drain-notify-recover',
+          n: ['imp', 'lock', 'sns'],
+          e: ['imp>lock', 'imp>sns'],
+          stop: true,
+          stopNode: 'sns',
+          title: 'Email the Owner; expired locks recover safely',
+          what: 'After releasing the lock, the import workflow sends 1 email ("RAG sync: import failed") naming the error. If a run crashed or could not mark draining, the next schedule calls `safeToRecover`, confirms the old execution ended and no ingestion job is active, and recovers the lock once expiry plus the 960 s drain window has passed.',
+          code: '`ingestion/aws/source-lock.ts` `safeToRecover`; `docs/system/importing-and-indexing.md`',
+          stops: 'The next scheduled sync starts cleanly once the lock is released or safely recovered.',
+        },
+      ],
+    },
   ];
 
   /* ================= OPS FLOW ================= */

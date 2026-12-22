@@ -147,7 +147,7 @@ date: 2024-01-06
 
 The body below it says, among other things, that `checkout-api` serves the public route `/api/payments` behind the API gateway. The page then goes through these steps:
 
-1. When the page sits in a configured GitLab project, the scope run reads it. The scope run is the shared import loop that lists one project or space, reads the changed documents and writes them in batches.
+1. When the page sits in a configured GitLab project, the import workflow first takes the source lock (`lock#gitlab`) in the DynamoDB system state table so only 1 sync writes a source at a time. Inside each project, the scope run reads its S3 state file, writes its owner mark with a conditional ETag write, lists the project, reads the changed documents and writes them in batches. If a worker hits an unsafe failure or times out, the import workflow marks the source lock as draining and waits 960 s for running Lambdas to stop before releasing it, as [Importing and indexing](importing-and-indexing.md#how-importsource-imports-a-source) describes.
 
     First the importer Lambda's read step removes the front matter and normalises the line endings and trailing whitespace. Then it computes a SHA-256 of the text, a fingerprint that changes whenever the text changes. The importer writes the body only in 3 cases:
 
@@ -159,9 +159,9 @@ The body below it says, among other things, that `checkout-api` serves the publi
 
     In a dev deploy with no configured project, the scope run does not touch this page. Instead, the AWS CDK deployment, the infrastructure code that builds the stacks, copies the whole sample corpus, with its prepared metadata files, into the Corpus bucket. The prepared files have the same shape as the files the importer writes. They hold a placeholder `commit` and the front-matter date, where a real import writes the commit SHA and the date of the last commit of the file.
 
-    ??? example "Step through the import of the page"
+    ??? example "Step through the lock and import of the page"
 
-        <div class="hiba-player" data-player="sync" data-steps="child,read,list,write"></div>
+        <div class="hiba-player" data-player="sync" data-steps="lock,child,read,list,write"></div>
 
 2. The importer also writes the identifiers of the page into the metadata file. An identifier is an exact string that names a thing, such as a route or a feature flag. The importer turns each declared `kind:value` pair into `kind#value`, keeps only the 4 known kinds and at most 10 identifiers, and writes them as one string list. For this page, the metadata file holds:
 
@@ -258,6 +258,7 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Step | Code and names |
 |---|---|
 | The document | `sample-corpus/services/checkout-api.md`, with its metadata file `sample-corpus/services/checkout-api.md.metadata.json` |
+| Source lock and draining | `acquireImport`, `takeOver` and `safeToRecover` in `ingestion/aws/source-lock.ts`; `MarkDraining` in `infra/constructs/import-machine.ts`; lock durations and `drainWait` in `infra/constructs/sync-timing.ts` |
 | Import | `runScope` in `ingestion/core/scope-run.ts`; `GitLabScopeAdapter.read` in `ingestion/core/gitlab-scope-adapter.ts`; `cleanMarkdown`, `normalize` and `buildMetadata` in `ingestion/core/gitlab-content.ts`; `contentSha` in `ingestion/core/formats.ts`; the write rule is rule 5 in `ingestion/core/plan.ts`; `documentKey` and `metadataKey` in `ingestion/core/state.ts`. The keys are `gitlab/<project>/services/checkout-api.md` and the same key plus `.metadata.json`. |
 | Dev seed | `SeedCorpus` in `infra/ingestion-stack.ts`; the prefix is `gitlab/meridian/handbook/` |
 | Metadata identifiers | `parseIdentifiers`, `identifierKey`, `IDENTIFIER_KINDS` and `MAX_METADATA_IDENTIFIERS` in `ingestion/core/gitlab-content.ts`; the test `ingestion/core/metadata-identifiers.test.ts` ("declared identifiers become a string list of exact keys") |
