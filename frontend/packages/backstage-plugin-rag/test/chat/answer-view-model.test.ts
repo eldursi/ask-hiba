@@ -150,7 +150,7 @@ describe('toAnswerView: Refusal', () => {
       kind: 'refusal',
       title: "Couldn't find an answer",
       body: 'No source covers this.',
-      hint: 'Try other words, or name the project or space.',
+      hint: 'Try different phrasing, or use the words the page uses.',
       traceId: 'trace-1',
     });
   });

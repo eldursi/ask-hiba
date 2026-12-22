@@ -760,7 +760,7 @@ content-type: application/json
         kind: 'refused',
         title: "Couldn't find an answer",
         text: "I couldn't find an answer to this in the docs.",
-        hint: 'Try other words, or name the project or space.',
+        hint: 'Try different phrasing, or use the words the page uses.',
         age: 'Docs last refreshed 6 hours ago',
       },
     },

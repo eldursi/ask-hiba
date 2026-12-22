@@ -1022,6 +1022,20 @@
     "key": []
   },
   {
+    "path": "docs-overrides/",
+    "type": "folder",
+    "summary": "Theme template overrides for the docs site.",
+    "details": "mkdocs.yml points custom_dir here.",
+    "key": []
+  },
+  {
+    "path": "docs-overrides/main.html",
+    "type": "file",
+    "summary": "Adds the SVG icon and the Apple touch icon links to every page head.",
+    "details": "Extends the theme's base.html and fills its extrahead block.",
+    "key": []
+  },
+  {
     "path": "deployment/",
     "type": "folder",
     "summary": "Production deployment settings and their guide.",
@@ -4190,17 +4204,6 @@
     "key": ["server still sends each field the client reads"]
   },
   {
-    "path": "docs/domain-model.md",
-    "type": "file",
-    "summary": "Domain model: the chain from question to answer, the invariants that tests check, and the code that builds each glossary term.",
-    "details": "The glossary defines each word; this page says where the code builds it. Developers read it next to the glossary.",
-    "key": [
-      "The chain from question to answer",
-      "Invariants: the rules that tests check",
-      "Where each glossary term is built"
-    ]
-  },
-  {
     "path": "docs/developer-getting-started.md",
     "type": "file",
     "summary": "A developer's first day: clone, check the toolchain, run the checks, deploy to dev and what to read next.",
@@ -4220,13 +4223,6 @@
     "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",
     "details": "Explains how to put a token into its secret, and links the settings that are not tokens to the configuration reference. The Owner and developer read it; it is not a deploy procedure.",
     "key": ["GitLab", "Confluence", "Put a token into its secret"]
-  },
-  {
-    "path": "docs/quality-roadmap.md",
-    "type": "file",
-    "summary": "Ideas that could improve retrieval and answer quality, sorted by effort.",
-    "details": "Lists the current design and its measurements, then small and medium ideas and those blocked in eu-west-1. The Owner and the developer read it to pick the next quality work.",
-    "key": []
   },
   {
     "path": "docs/RUNBOOK.md",
@@ -4339,13 +4335,6 @@
     "summary": "Template for a new ADR (architecture decision record).",
     "details": "Starts with a 1-sentence Decision field, then Context, Decision and Consequences. Authors of an ADR copy it.",
     "key": ["Decision", "Context", "Consequences"]
-  },
-  {
-    "path": "docs/agent-rules.md",
-    "type": "file",
-    "summary": "Docs-site copy of the root AGENTS.md, included by reference.",
-    "details": "Contains no text of its own; the site pulls in the repository rules file so the rules appear on the site. Developers and coding agents read the rules there.",
-    "key": []
   },
   {
     "path": "docs/assets/diagrams/answer-generation.svg",
@@ -4520,6 +4509,20 @@
     "type": "file",
     "summary": "Vector version of the indexing-phase picture.",
     "details": "Built by build_sync_index.py.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/apple-touch-icon.png",
+    "type": "file",
+    "summary": "Logo of the docs site as a 180x180 Apple touch icon.",
+    "details": "Linked from the page head by docs-overrides/main.html.",
+    "key": []
+  },
+  {
+    "path": "docs/assets/favicon-32.png",
+    "type": "file",
+    "summary": "Logo of the docs site as a 32x32 PNG favicon.",
+    "details": "Set as the theme favicon in mkdocs.yml, because Safari does not show SVG favicons.",
     "key": []
   },
   {
@@ -4709,13 +4712,6 @@
     "type": "file",
     "summary": "What the system must do and how well, how we meet each requirement and where it is checked, grouped by theme.",
     "details": "1 table per theme with the requirement id, the requirement and its target, how we meet it and the test that checks it. Then what is left out by decision and future work.",
-    "key": []
-  },
-  {
-    "path": "docs/system/why-this-design.md",
-    "type": "file",
-    "summary": "Why the engine is a Bedrock Knowledge Base on S3 Vectors and not another AWS option or a framework.",
-    "details": "Covers the starting requirements, why we left the managed options, why not agents or a framework, what would change the decision and the evidence on answer accuracy.",
     "key": []
   },
   {
@@ -4990,13 +4986,6 @@
     "summary": "How an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
     "details": "Shows a screenshot of an answer and explains the daily cap; every message and warning, and when each shows, is on docs/system/chat-messages.md.",
     "key": ["Ask and read the answer", "Give feedback", "When the chat cannot answer"]
-  },
-  {
-    "path": "docs/system/system-map.md",
-    "type": "file",
-    "summary": "Short orientation for newcomers: ingestion and answering, how a question and a sync move through them, alarms and the Spend stop, who can call the API, and the stacks.",
-    "details": "Each part links to the page that explains it in full. Status is on docs/system/status-and-risks.md.",
-    "key": []
   },
   {
     "path": "docs/writing-style.md",

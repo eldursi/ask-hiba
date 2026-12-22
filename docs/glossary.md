@@ -224,7 +224,7 @@ In order to ask each Source only for what changed and to know how complete the i
 
     A State file is the one JSON file per project or space in the Corpus bucket. It holds paths, ids and hashes, never document text.
 
-    It holds the cursor, the Version identity, SHA-256 and ETag of each stored object, the held-back and failure records, a paused listing, the Owner mark and the keys of the batch that is writing now. The [domain model][domain-model] names each field.
+    It holds the cursor, the Version identity, SHA-256 and ETag of each stored object, the held-back and failure records, a paused listing, the Owner mark and the keys of the batch that is writing now. The [Code page](system/code.md#where-each-glossary-term-is-built) names each field.
 
     The next Importer call resumes from it.
 
@@ -568,4 +568,3 @@ In order to know that answers are good enough to release, we check the system af
     An Evaluation uses its scores to measure quality.
 
 [runbook-withdrawn]: operations.md#withdrawn-content
-[domain-model]: domain-model.md

@@ -30,9 +30,9 @@ The chat refuses with `"I couldn't find an answer to this in the docs."` when on
 2. The [Grounding](../glossary.md#answers-and-refusals) check found that the passages do not support the answer.
 3. The generated answer was longer than 5,000 characters, which exceeds the grounding check's input limit, so the system refuses rather than returning an unchecked answer.
 
-When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's reply says it could not find the answer, the chat shows that reply under the same title ("Couldn't find an answer") and hint ("Try other words, or name the project or space."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
+When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's reply says it could not find the answer, the chat shows that reply under the same title ("Couldn't find an answer") and hint ("Try different phrasing, or use the words the page uses."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
 
-Ask again with different phrasing, or name the GitLab project or Confluence space. If you know the page exists, check that its project or space is configured for import and tell the Owner with "Report a problem".
+Ask again with different phrasing, or use the words the page itself uses, such as the name of the service, system or team. If you know the page exists, check that its project or space is configured for import and tell the Owner with "Report a problem".
 
 <a id="guardrail-block-outside-what-i-can-answer"></a>
 

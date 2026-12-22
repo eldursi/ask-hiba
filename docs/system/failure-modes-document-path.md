@@ -85,7 +85,7 @@ A redrive resets the machine timeout, so the fixed lock expiry could pass while 
 
 ## D2. Source lock
 
-The source lock is one item `lock#<source>` in SystemStateTable that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [domain model](../domain-model.md) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference.
+The source lock is one item `lock#<source>` in SystemStateTable that says which run owns a source, first `import#<run>` and then `index#<run>`, and the [glossary](../glossary.md#source-lock) defines it. To see how a run takes the lock, hands it over and recovers it, read [the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference.
 
 ### D2.1 A run finds the source lock held
 

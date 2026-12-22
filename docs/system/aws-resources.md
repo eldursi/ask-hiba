@@ -1,6 +1,6 @@
 # AWS resources
 
-In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [AWS architecture](architecture.md) overview, and to see what each stack owns, read the [system map](system-map.md#the-cloudformation-stacks).
+In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [AWS architecture](architecture.md) overview, and to see what each stack owns, read its [stacks section](architecture.md#the-ingestion-and-retrieval-stacks).
 
 The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `RagIngestionStack-<suffix>`, `rag-s3v-kb-<suffix>`, `rag-query-api-<suffix>` and `/rag/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 

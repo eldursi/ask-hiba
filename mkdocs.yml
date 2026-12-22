@@ -7,7 +7,8 @@ theme:
   variant: classic
   # The Home + H mark. Self-contained SVG (no external fetch).
   logo: assets/logo.svg
-  favicon: assets/logo.svg
+  favicon: assets/favicon-32.png
+  custom_dir: docs-overrides
   # Don't let Material pull Roboto from Google Fonts - the docs must render offline /
   # behind a firewall, and our own fonts (Inter/IBM Plex Mono) are vendored
   # locally in stylesheets/fonts.css. `font: false` disables Material's webfont fetch.
@@ -68,7 +69,6 @@ extra_javascript:
 nav:
   - Home: index.md
   - Start here:
-      - System map: system/system-map.md
       - AWS architecture: system/architecture.md
       - Glossary: glossary.md
   - Use HIBA:
@@ -103,13 +103,11 @@ nav:
       - Code tour: system/code-tour.md
       - Repo explorer: system/repo-explorer.html
       - Code: system/code.md
-      - Domain model: domain-model.md
       - Languages and dependencies: languages-and-dependencies.md
       - Set up a new dev account: new-dev-account.md
       - Update the dev account: deploy-dev-from-a-laptop.md
       - When you change something: when-you-change-something.md
       - Probe recipes: probe-recipes.md
-      - Rules for developers and agents: agent-rules.md
       - Write the docs:
           - Writing style: writing-style.md
           - ADR template: adr/template.md
@@ -124,8 +122,6 @@ nav:
   - Decide:
       - Status, risks and owner actions: system/status-and-risks.md
       - Requirements: system/requirements.md
-      - Why this design: system/why-this-design.md
-      - Ideas for answer quality: quality-roadmap.md
       - ADRs:
           - ADR index: adr/index.md
           - 0007 Daily cap, Spend stop and budgets: adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md

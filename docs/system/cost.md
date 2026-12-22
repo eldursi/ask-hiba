@@ -1,6 +1,6 @@
 # Cost
 
-We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 4 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read [why this design](why-this-design.md).
+We limit what HIBA spends with a daily question cap, a Spend stop and a monthly budget, and a question costs at most about 4 US cents, or about 18 US cents for a follow-up. To see why we chose this design, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
 
 ## Daily question cap, Spend stop and monthly budget
 
@@ -152,7 +152,7 @@ These costs do not depend on questions. Nobody has measured them, because they d
 
 ## Prices
 
-The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (read on 2026-12-22; the Price List was published on 2026-12-10). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live on [Why this design](why-this-design.md).
+The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (read on 2026-12-22; the Price List was published on 2026-12-10). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live in [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose).
 
 ??? note "AWS list prices and SKUs (eu-west-1)"
 

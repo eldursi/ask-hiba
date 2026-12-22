@@ -46,7 +46,7 @@ describe('chat: answers and refusals', () => {
   it('gives a not-found refusal a hint on what to try next', async () => {
     const chat = await mountChat(answering(refusalAnswer));
     await askQuestion(chat, 'something totally ungrounded');
-    expect(await screen.findByText('Try other words, or name the project or space.')).toBeInTheDocument();
+    expect(await screen.findByText('Try different phrasing, or use the words the page uses.')).toBeInTheDocument();
   });
 
   it('links a [n] marker in the answer text to source n', async () => {

@@ -1,6 +1,6 @@
 # Code
 
-To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read the [domain model](../domain-model.md). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
+To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read [Where each glossary term is built](#where-each-glossary-term-is-built). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
 
 We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it, and each section ends with the exact names in the repository. Where the prose and the code disagree, the code is right. To understand more about the terms we use, such as the Owner, the Non-answer check and the Eval judge, see the [glossary](../glossary.md). The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages, and the [repo explorer](repo-explorer.html) describes every file.
 
@@ -287,6 +287,57 @@ graph LR
     CFK --> F4
     CFK --> F5
 ```
+
+## The rules that tests check
+
+These 6 rules must always hold, and a test checks each one.
+
+| Invariant | Rule | Evidence |
+|---|---|---|
+| C1, citation integrity | Every ResponseCitation points to a passage that is really in the Evidence, and an answer whose citations resolve to nothing is refused. | Requirement ANS-5 in [Requirements](requirements.md#answering) |
+| G1, grounding | An Answer passes the Grounding check or is refused. The check only blocks and never edits the Answer. It runs once, after generation, with all 3 inputs: source, query and answer. The in-call guardrail checks the input and personal data only, and it is not a grounding check. The threshold is provisional. | `AnswerPolicy.finalise`, through `ApplyGuardrail`; AGENTS.md rule 5; [ADR-0008](../adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
+| R1, refusal | When the Evidence is not enough, the system says "I couldn't find an answer to this in the docs." instead of guessing, and writes the reason to the audit log as a Step. A non-answer shows the model's own reply and counts as refused. | `AnswerPolicy.finalise` |
+| F1, freshness | A deleted document stops being cited only after a successful Ingestion job; until then, old vectors can still appear in answers. For urgent removal, use the [withdrawal procedure](../operations.md#withdrawn-content), and use the Spend stop when every answer must stop at once. A stale or unreadable index still answers, the response reports the index age and completeness, and the audit record keeps a failed status read. | [ADR-0027](../adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |
+| I1, incremental ingestion | The importers write an S3 object only when a SHA check shows that its content changed, so we never start a re-embed of an unchanged document. How fast the Knowledge Base stops returning a deleted document is AWS behaviour, and we do not guarantee it. | `ingestion/core/scope-run.ts`; deletion speed is left out by decision in [Requirements](requirements.md#left-out-by-decision) |
+| B1, budget | The org-wide daily question cap cannot be exceeded. It is an atomic counter, not a cost estimate per call. | Context `dailyCap`; [ADR-0007](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
+
+## Where each glossary term is built
+
+In order to find the code behind a glossary term, look up the term in the table below. It lists the code, resource or setting that builds the term. To see how a sync locks a source, keeps the state of each project or space in one file and continues a conversation, read the [AWS architecture](architecture.md) page.
+
+| Term | Built by |
+|---|---|
+| Passage | `toPassage`, from an S3 Vectors result |
+| Evidence | `ConverseGeneration` |
+| Draft | Each implementation of `AnswerGeneration` |
+| Step | Code type `Step`, field `steps`; the Steps go to the audit log, never into the response |
+| Citation | `parseCitationMarkers` in `ConverseGeneration` |
+| ResponseCitation, Answer | The Answer policy (`AnswerPolicy.finalise`) |
+| Identifier | The GitLab importer, which can read identifiers from front matter ([ADR-0024](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` ([configuration reference](../deploy/configuration-reference.md#optional-context-keys)) |
+| Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
+| Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
+| Allowlist | Context `gitlabProjects` and `confluenceSpaces`, packaged as `allowed-projects.json` and `allowed-spaces.json`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) |
+| Sync State | 1 state file per project or space: `ingestion/core/state.ts`, `ingestion/core/scope-file.ts`, `ingestion/aws/state-store.ts`; field `ownerMark` |
+| Removal marker | The deletion in `ingestion/core/scope-run.ts` of a document's object and metadata file; no marker object exists |
+| Import completeness | `importComplete` in the index request |
+| Last complete sync | The `source#<source>` item, written by `FinaliseResult` (`ingestion/handlers/finalise-index.ts`) |
+| Source lock | The `lock#<source>` item; `ingestion/aws/source-lock.ts`, `DynamoSourceLock`, field `lockOwner`, error `LockLost` |
+| Held-back document | `heldBack` in the state file; reasons `unread-3-runs`, `not-utf8`, `metadata-malformed`, `metadata-over-budget`; alarms `GitLabImportHeldBackAlarm` and `ConfluenceImportHeldBackAlarm` |
+| Rate limit | `requestsPerMinute` in context `sourceImport.<source>` (`infra/constructs/sync-timing.ts`) |
+| Skip | The state `Skipped` of ImportSource |
+| Importer call | The `CallImporter` state, which runs inside the separate execution that the Map state `ImportProjectsOrSpaces` starts for each project or space |
+| Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
+| Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
+| Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts`; audit field `sessionHash` |
+| Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
+| Audit record | Log group `/rag/audit-retrieval`; `toAuditRecord`; types `Step` and `RetrievedSource`; fields `steps`, `retrievedSources`, `indexReadError` |
+| Trace id | `traceId` in the `/query` response and in `POST /feedback` |
+| Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
+| Backstage backend | `frontend/packages/backstage-plugin-rag-backend` ([Chat widget](chat-widget.md)) |
+| Chat UI | The answer view-model, `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` |
+| Budget watcher | `infra/lambdas/budget-watcher/` |
+| Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`; scorer `eval/score-cli.ts`; [CI pipeline](../ci-pipeline.md) |
 
 ## Extension points
 

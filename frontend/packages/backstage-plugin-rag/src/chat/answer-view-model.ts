@@ -156,7 +156,7 @@ export const FEEDBACK = {
   failed: "Couldn't submit feedback. Please try again.",
 } as const;
 
-const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
+const NOT_FOUND_HINT = 'Try different phrasing, or use the words the page uses.';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;

@@ -1,6 +1,53 @@
 # AWS architecture
 
-In order to answer questions from the configured GitLab and Confluence pages, HIBA runs on AWS as 2 application stacks in eu-west-1: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. We draw the system here from the CDK code, the 2 application stacks and the optional docs stack. For a walk through what each part does and how a question, a sync and an alarm move through it, read the [system map](system-map.md).
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the documentation does not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
+
+In order to answer questions from the configured GitLab and Confluence pages, HIBA runs as 2 application stacks: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. We draw the system here from the CDK code, the 2 application stacks and the optional docs stack.
+
+To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is still open before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
+
+## How HIBA works
+
+In order to answer from the configured pages, we import them, index them, answer each question from the index and check every answer before it leaves.
+
+<div class="grid cards">
+<ul>
+<li><p><strong>Import</strong></p><p>Once sync schedules are turned on, a <a href="../glossary.md#sync">Sync</a> twice a day copies only new, changed or removed pages from GitLab and Confluence into the <a href="../glossary.md#corpus-bucket">Corpus bucket</a> in S3.</p></li>
+<li><p><strong>Index</strong></p><p>A Bedrock Knowledge Base cuts each page into chunks, embeds them and stores them in an S3 Vectors index.</p></li>
+<li><p><strong>Answer</strong></p><p>The query Lambda searches the index by keywords and meaning together (hybrid search) and asks a Bedrock model to write an answer with numbered citations.</p></li>
+<li><p><strong>Check</strong></p><p>The Answer policy runs the Grounding check to confirm the sources support the answer, returning a Refusal instead of a guess when they do not.</p></li>
+</ul>
+</div>
+
+Import and index make up **Ingestion**, where each source (GitLab and Confluence) runs independently so a failure in one does not stop the other. Answer and check make up **Answering**, which also owns cost controls, the audit log, feedback and alarms. Ingestion and Answering fail and deploy separately.
+
+??? example "Indexing and answering, step by step"
+
+    [![Indexing prepares passages and answering searches them](../assets/slides/phases.png)](../assets/slides/phases.png)
+
+    [View the steps](../assets/slides/phases.gif)
+
+??? example "System diagram"
+
+    ```mermaid
+    %%{init: {"flowchart": {"wrappingWidth": 300, "nodeSpacing": 25, "rankSpacing": 50, "subGraphTitleMargin": {"top": 4, "bottom": 14}}}}%%
+    flowchart TD
+        subgraph P1["Ingestion"]
+            SRC[GitLab · Confluence<br/>changed documents only]
+            BUCKET[(Corpus bucket<br/>Amazon S3<br/>documents and metadata files)]
+            KB[(Knowledge Base<br/>Amazon Bedrock<br/>vectors in Amazon S3 Vectors)]
+        end
+
+        subgraph P2["Answering"]
+            API[Query API<br/>Amazon API Gateway<br/>audit record · error to HTTP status]
+            QLAMBDA[Query Lambda<br/>AWS Lambda<br/>freshness check · cost guard<br/>open conversation · generate · Answer policy<br/>record the question and answer]
+        end
+
+        SRC --> BUCKET --> KB --> QLAMBDA
+        BUCKET -.freshness.-> QLAMBDA
+        API -->|question| QLAMBDA
+        QLAMBDA -->|one result:<br/>answer or refusal<br/>with index status| API
+    ```
 
 ## The system on AWS
 
@@ -44,7 +91,7 @@ In order to answer a question, the system moves data through the AWS services be
 
 We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [the ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds the docs stack, which serves this site through CloudFront. The chat has no hosting of its own, because it runs only inside Backstage.
 
-Another project, `project-agent`, deploys into the same AWS account and Region, so every stack name carries the `Rag` prefix and both budgets count only the resources with the project tag. To see what that keeps apart and which account limits the 2 projects still share, read [Sharing the AWS account](aws-resources.md#sharing-the-aws-account). To find every resource with its name in the AWS console, its settings and its IAM scope, read [AWS resources](aws-resources.md).
+Another project, `project-agent`, deploys into the same AWS account and Region, so every stack name carries the `Rag` prefix and both budgets count only the resources with the project tag. To see what that keeps apart and which account limits the 2 projects still share, read [Sharing the AWS account](aws-resources.md#sharing-the-aws-account). To find every resource with its name in the AWS console, its settings and its IAM scope, read [AWS resources](aws-resources.md), and to see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 | Stack | Name |
 |---|---|
@@ -73,9 +120,43 @@ The RAG pipeline turns a source document into a checked answer in 8 stages. Bedr
 
 To follow a document through stages 1 to 4, read [Sync reference](sync-reference.md#stages-1-to-4-of-the-rag-pipeline), and to follow a question through stages 5 to 8, read [Question path reference](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline).
 
+## How a question becomes an answer
+
+A question travels from the chat widget in Backstage to the Backstage backend plugin, which applies per-user limits, then over `POST /query` on API Gateway to the query Lambda.
+
+The query Lambda runs the same steps for every question, and the [Answer policy](../glossary.md#answer-policy) checks every answer before the Lambda releases it. To see every message and error the chat shows, read [Chat messages](chat-messages.md).
+
+??? example "Watch a question go through the system"
+
+    ![A question goes from the chat to the API, the query Lambda and back](../assets/slides/question-path.gif)
+
+    To step through it yourself, open the [repo explorer](repo-explorer.html).
+
+??? example "Step through a question"
+
+    <div class="hiba-player" data-player="question"></div>
+
+To follow a question through the code, read the [code tour](code-tour.md). The [Answering page](answering.md#the-question-path-end-to-end) lists the rule that each check applies, and [A question](question-path-reference.md#resources-on-the-question-path) shows the request path on AWS.
+
+## How a sync keeps the index up to date
+
+A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured source independently. The import workflow (`ImportSource`) imports changed documents into the [Corpus bucket](../glossary.md#corpus-bucket), and a second workflow (`IndexSource`) runs the Knowledge Base [Ingestion job](../glossary.md#ingestion-job), records the [Last complete sync](../glossary.md#last-complete-sync) and releases the lock. Failed runs send an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
+
+??? example "Watch a sync go through the system"
+
+    ![IndexSource starts a Knowledge Base ingestion job and waits for it to finish](../assets/slides/sync-path-2.gif)
+
+    The animation shows the indexing steps. To step through the whole sync, from the schedule to the last complete sync, open the box below.
+
+??? example "Step through a sync"
+
+    <div class="hiba-player" data-player="sync"></div>
+
+If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see the full 8-step sync flow, resume rules and failure handling, read [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state).
+
 ## Operations and optional resources
 
-In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. For each alarm, the [runbook](../RUNBOOK.md) gives its full id, its count, what it means and what to check or do first, and a test checks that every alarm has a row there.
+In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. For each alarm, the [runbook](../RUNBOOK.md) gives its full id, its count, what it means and what to check or do first, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed Run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
 
 ### Alarms and observability of the retrieval stack
 

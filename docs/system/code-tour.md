@@ -4,7 +4,7 @@ In order to show which code does each step of an answer, we follow one question 
 
 The sync is not on the path of a question. To see how a page gets into the index, follow the sample document in the [worked example](#from-a-sample-document-to-a-cited-answer) at the end.
 
-To understand more about the terms we use, such as Evidence, the Conversation and a Refusal, see the [glossary](../glossary.md). The Draft, the generated text with its Evidence and its steps, is described in the [domain model](../domain-model.md).
+To understand more about the terms we use, such as Evidence, the Conversation and a Refusal, see the [glossary](../glossary.md). The glossary also describes the [Draft](../glossary.md#draft), the generated text with its Evidence and its steps.
 
 ## How a question passes through the code
 
@@ -117,7 +117,7 @@ The audit step writes the audit record with its steps and the latency. A questio
 | 8. Generation | `src/modules/interfaces/answer-generation.ts` `AnswerGeneration`; `src/implementations/bedrock/converse-generation.ts` `ConverseGeneration`; `src/implementations/s3vectors/hybrid-retrieval.ts` `hybridRetriever`; `src/implementations/dynamo/dynamo-conversation-store.ts` `DynamoConversationStore`; `src/modules/conversation/conversation.ts` (the saved question and answer) | `ConverseGeneration` is the one production implementation; the S3 Vectors call is `QueryVectors`; the passage count is `QUERY_SETTINGS.numberOfResults` in `contracts/query-settings.ts`; the reranker settings are `rerankerModelArn`, `rerankCandidates` and `passagesToModel`. |
 | 9. Answer policy | `src/modules/answering/answer-policy.ts` `AnswerPolicy.finalise` | The class is `AnswerPolicy`. |
 | 10. Audit | `src/modules/serving/query-handler.ts` `AUDIT_FAILURE_POLICY`; `src/implementations/cloudwatch/cloudwatch-audit-log.ts` `CloudWatchAuditLog.recordQuery` | Fields `sessionHash` (a SHA-256 of the id), `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback` and `sessionSaveFailed`. |
-| Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in [Rules for developers and agents](../agent-rules.md). |
+| Wiring | `src/compose.ts` `createProductionApp` | The rule is rule 3 in `AGENTS.md`. |
 
 ## From a sample document to a cited answer
 

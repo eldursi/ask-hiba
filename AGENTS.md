@@ -9,7 +9,7 @@ Internal question-answering over configured GitLab Markdown and Confluence pages
 
 ## Where to look
 
-- **Orientation & code map** → `docs/system/system-map.md` (architecture overview), `docs/system/code.md` (modules and symbols).
+- **Orientation & code map** → `docs/system/architecture.md` (architecture overview), `docs/system/code.md` (modules and symbols).
 - **Changing code or docs** → `docs/when-you-change-something.md` (required doc and test updates), `docs/writing-style.md` (prose rules for `docs/`).
 - **Terms & decisions** → `GLOSSARY.md` (use canonical terms; respect _Avoid_ lists), `docs/adr/` (active decisions; ADRs override prose; create from `docs/adr/template.md`).
 - **Deploying** → `DEPLOYER.md` (company account), `docs/deploy-dev-from-a-laptop.md` and `docs/new-dev-account.md` (dev account).

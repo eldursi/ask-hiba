@@ -13,6 +13,8 @@ With a Managed Knowledge Base we could not own the S3 vector bucket. The index s
 
 S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query. AWS states that it cuts the cost of vector operations by up to 90 % compared to specialised vector databases.
 
+The system serves about 25 daily users under 1 org-wide Daily question cap and Spend stop. It stores data in the EU only, cites or refuses every answer, shows the index age and writes an audit record on every request. A library or framework must remove more code than it adds ([ADR-0014](0014-a-library-must-remove-more-code-than-it-adds.md)).
+
 The cost difference between S3 Vectors and a Managed Knowledge Base is unknown, because we have not measured it, so cost does not decide between the two. Owning the index does.
 
 In order to deploy the engine, we group its resources into CDK stacks. A CDK stack is one unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers, the Lambdas that copy GitLab and Confluence pages into the corpus bucket, run on a schedule, and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in one stack, each change to the importers or the Knowledge Base would deploy together with the API, the REST API that receives questions, and the query Lambda, the Lambda that answers a question, and removing one part would remove the other with it.
@@ -51,7 +53,7 @@ Without a reranker model, retrieval returns a fixed number of passages and no Re
 
 In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The optional docs stack, which holds the documentation site, is built only when the CDK context asks for it.
 
-The ingestion stack builds the index: the corpus bucket, the system state table, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [System map](../system/system-map.md) shows how a sync runs.
+The ingestion stack builds the index: the corpus bucket, the system state table, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [AWS architecture](../system/architecture.md) shows how a sync runs.
 
 The retrieval stack reads the ingestion stack's identifiers across stacks. It does not receive the Knowledge Base id.
 
@@ -60,7 +62,16 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 ### Options we did not choose
 
 - We considered a Managed Knowledge Base. We did not choose it because Bedrock keeps its data store "managed completely", so we could not own the S3 vector bucket. It reopens only if we drop that requirement.
-- We considered a measured comparison between engines. We did not run one, because the need to own the index decided the choice.
+- We considered Amazon Q Business. We did not choose it because it has no GitLab connector, does not let us pin the model, and costs about 400 USD a month for 100 users.
+- We considered a customer-managed Knowledge Base on OpenSearch Serverless. We did not choose it because it carries a standing OCU compute cost for low traffic, and its Confluence connector is closed to new customer-managed Knowledge Bases. Whether a collection group with 0 OCUs works with a Bedrock Knowledge Base is unverified.
+- We considered the AWS reference samples (`aws-samples/bedrock-chat`, Generative AI Application Builder, the archived `aws-genai-llm-chatbot`). We did not choose them because they lack cite-or-refuse grounding and a hard daily cap, default to `us-east-1` and add more code than they remove. Amazon Kendra is closed to new customers.
+- We considered native AWS agents or a framework. Most of the path is already native AWS (S3 Vectors, Bedrock Converse, Guardrails, AWS Budgets, API Gateway), and our code holds only what AWS does not provide: hybrid retrieval, the [Budget watcher](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget), index age, the daily cap, auditing and the importers. None of the options replace those cleanly:
+    - AgentCore Harness or Runtime runs an agentic loop whose variable model calls put a question at an estimated 1.6 to 3.5 times the current cost (calculated, not measured), and it still needs our Lambda for the cap, the Grounding check and the audit.
+    - AgentCore Memory duplicates `ConversationTable`. AgentCore Gateway cannot run the Grounding check or enforce per-user limits without a per-user token, and it could only expose our own MCP server. We use AgentCore Evaluations outside the answer path.
+    - Classic Bedrock Agents is in maintenance mode and closed to new customers.
+    - Frameworks (Strands, LangChain, LangGraph, LlamaIndex) wrap a single model call, leave the cost controls, grounding and audit to us, and add more code than they remove.
+    - Standalone SaaS products (Amazon Quick, Atlassian Rovo, GitLab Duo, Glean) bring separate UIs outside Backstage. None documents EU-only model processing for both GitLab and Confluence, and we have not confirmed this with the vendors.
+- We considered a measured comparison between engines. We did not run one, because the need to own the index decided the choice. We have not compared answer models or measured Rerank either. The planned evidence is the real-corpus [Company evaluation set](../deploy/company-evaluation-set.md).
 - We considered putting the Knowledge Base in the retrieval stack. We did not choose it because ingestion would then depend on serving.
 - We considered a third data stack. We did not choose it because nothing needs it.
 - We considered a single stack. We did not choose it because it ties the deployment of the index to the deployment of serving.

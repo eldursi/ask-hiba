@@ -85,4 +85,4 @@ Once your machine and checks are green, follow these pages to navigate the codeb
 
 - Walk through a real document and question end to end in the [Code tour](system/code-tour.md), or browse every file visually in the [Repo explorer](system/repo-explorer.html).
 - Look up modules and symbols by folder on [Code](system/code.md).
-- Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area, and [Rules for developers and agents](agent-rules.md) for the repository rules.
+- Before editing or opening a commit, check [When you change something](when-you-change-something.md) for the docs and checks tied to your area, and `AGENTS.md` at the repository root for the repository rules.

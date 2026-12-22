@@ -42,7 +42,7 @@ The pipeline file cannot set the runner, the protected branch, the protected env
 
 ## Run the same checks locally
 
-The validation jobs run the commands in the job table above in the same way on a laptop. The Commands section of the [rules for developers and agents](agent-rules.md#commands) lists them in the order we run them.
+The validation jobs run the commands in the job table above in the same way on a laptop. [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint) lists them in the order we run them.
 
 `deploy:validate` checks `deployment/production.json` and makes no AWS call. No CI job runs it, so run it on your machine before you push. `deploy:review` produces the review artifact, and the job `deployment:review` runs it:
 

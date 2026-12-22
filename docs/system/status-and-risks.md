@@ -215,11 +215,11 @@ Each item names the claim, the page it is on and what would settle it.
 
 - In a real Backstage host, `main`, `types` and each `exports` entry of the plugin packages point at the `src/` files, as the host's other plugins do ([The frontend and backend plugins](chat-widget.md#the-frontend-and-backend-plugins)). Nobody has checked this in a host. Installing the plugins in a real Backstage host settles it.
 
-### Why this design
+### Choice of design
 
-- Whether a Bedrock Knowledge Base works on an OpenSearch Serverless collection group with 0 OCUs ([Why we did not choose a managed option](why-this-design.md#why-we-did-not-choose-a-managed-option)). A test Knowledge Base settles it.
-- An agentic loop puts a question at 1.6 to 3.5 times the current cost, a calculation from the price model ([Why not native AWS agents or a framework](why-this-design.md#why-not-native-aws-agents-or-a-framework)). A measured agent run settles it.
-- None of Amazon Quick, Atlassian Rovo, GitLab Duo and Glean documents EU-only model processing for both GitLab and Confluence ([Why not native AWS agents or a framework](why-this-design.md#why-not-native-aws-agents-or-a-framework)). An answer from each vendor settles it.
+- Whether a Bedrock Knowledge Base works on an OpenSearch Serverless collection group with 0 OCUs ([ADR-0016, options we did not choose](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose)). A test Knowledge Base settles it.
+- An agentic loop puts a question at 1.6 to 3.5 times the current cost, a calculation from the price model ([ADR-0016, options we did not choose](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose)). A measured agent run settles it.
+- None of Amazon Quick, Atlassian Rovo, GitLab Duo and Glean documents EU-only model processing for both GitLab and Confluence ([ADR-0016, options we did not choose](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md#options-we-did-not-choose)). An answer from each vendor settles it.
 
 ### Status and risks
 
@@ -283,9 +283,9 @@ Each item names the claim, the page it is on and what would settle it.
 - The pinned AWS CLI zip passes `sha256sum -c` on the runner, and the runner architecture is `x86_64` or `aarch64` ([GitLab CI pipeline](../ci-pipeline.md)). The hashes come from a download of the official URL: nothing checked AWS's PGP signature. A real pipeline run settles the first part.
 - `cdk diff --app cdk.out` and the CDK deploy with `--app cdk.out` act on the synthesized folder with the reviewed context, and the 2 jobs wait for each other in `resource_group: production` ([GitLab CI pipeline](../ci-pipeline.md#rules-for-the-production-jobs)). Only a real pipeline run settles it: a local check shows that `--app <folder>` skips the synth and that stack selection works, and no check there reaches a diff or a deploy.
 
-### Ideas for answer quality
+### Metadata filter
 
-- Whether the S3 Vectors prefix match runs while our code leaves `queryMode` unset is not checked ([Ideas for answer quality](../quality-roadmap.md#r5-metadata-filter-hardening-effort-s)). A test query on an `ENHANCED` index settles it.
+- Whether the S3 Vectors prefix match runs while our code leaves `queryMode` unset is not checked. A test query on an `ENHANCED` index settles it.
 
 ### Sources and tokens
 
