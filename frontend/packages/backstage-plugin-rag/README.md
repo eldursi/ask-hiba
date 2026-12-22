@@ -63,8 +63,8 @@ Use this way when the company wants the plugin source in its Backstage repositor
    `@backstage/backend-plugin-api` `^1.9.1`. A host on 1.51.0 or later reuses its own copy. Do not raise them past the host.
 3. Fix the package files. Replace each package's `scripts` with the scripts of the host's other plugins (usually `backstage-cli package
    build`, `lint` and `test`). Point `main`, `types` and each `exports` entry at the `src/` files, as the host's
-   other plugins do [VERIFY in the host]. The frontend plugin imports its stylesheet `src/chat/styles.css` by a
-   relative path, so the host's bundler must load CSS imports, as Backstage's does.
+   other plugins do [VERIFY in the host]. The frontend plugin has no stylesheet: it takes its styles from the host's
+   Material UI v4 theme.
 4. Fix the relative imports if the host's bundler needs it. The frontend plugin imports its own files
    with a `.js` suffix, for example `from './plugin.js'`, because this repository compiles it as Node ES
    modules. The backend plugin has no suffix. If the host's build fails with `Can't resolve './plugin.js'`,

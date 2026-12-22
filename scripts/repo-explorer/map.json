@@ -2698,14 +2698,14 @@
     "path": "frontend/packages/backstage-plugin-rag-backend/test/",
     "type": "folder",
     "summary": "Tests of the server plugin.",
-    "details": "Holds a package entry test and a large router test that covers forwarding, errors, limits and logging.",
+    "details": "Holds a wiring test that starts a Backstage backend and a large router test that covers forwarding, errors, limits and logging.",
     "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/plugin.test.ts",
     "type": "file",
-    "summary": "Checks the package default export is a Backstage backend feature.",
-    "details": "One test confirms backend.add(import(...)) accepts it.",
+    "summary": "Starts a Backstage test backend with the plugin and checks sign-in on both routes.",
+    "details": "On /query and /feedback a user credential gets 200, no credential gets 401 and a service credential gets 403.",
     "key": []
   },
   {
@@ -2774,53 +2774,16 @@
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/",
     "type": "folder",
-    "summary": "The chat itself: API client, wire types, display rules, hooks, components and styles.",
-    "details": "It does not depend on Material UI, so a host can theme it with CSS variables. The widget in the parent folder wraps it.",
+    "summary": "The chat's code that draws nothing: API client, wire types, display rules, hooks and conversation model.",
+    "details": "It does not depend on Material UI or React components. The components in the parent folder draw what it decides.",
     "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/AnswerView.tsx",
-    "type": "file",
-    "summary": "Draws one answer or refusal.",
-    "details": "An answer shows Markdown with numbered source links, source chips, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows an amber box instead.",
-    "key": ["AnswerView", "IndexNotice"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/CitationCard.tsx",
-    "type": "file",
-    "summary": "Draws one numbered source chip.",
-    "details": "Shows the number, the title as a link when the address is a web link, and an optional updated date.",
-    "key": ["CitationCard"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/FeedbackControl.tsx",
-    "type": "file",
-    "summary": "Thumbs-up and report-a-problem buttons under an answer.",
-    "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a comment, then shows Thanks or an error. It manages keyboard focus.",
-    "key": ["FeedbackControl"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/RagChat.tsx",
-    "type": "file",
-    "summary": "The chat component: thread of questions and answers with the question box below.",
-    "details": "It shows the empty state, each question and its answer or error, a pending question with loading dots, a send or Stop button and a status line for screen readers. Failed questions return to the box.",
-    "key": ["RagChat", "RagChatProps"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts",
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
-    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the tone, title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
-    "key": [
-      "toAnswerView",
-      "toErrorView",
-      "toIndexView",
-      "citationLinker",
-      "COMPOSER",
-      "errorTone",
-      "errorTitle",
-      "ragErrorMessage"
-    ]
+    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
+    "key": ["toAnswerView", "toErrorView", "toIndexView", "citationLinker", "COMPOSER", "errorSeverity", "errorTitle", "ragErrorMessage"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
@@ -2837,39 +2800,18 @@
     "key": ["addTurn", "NEW_CONVERSATION", "RagConversation"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/css.d.ts",
-    "type": "file",
-    "summary": "Type declaration so TypeScript accepts CSS imports.",
-    "details": "Declares that any .css file imports as a module.",
-    "key": []
-  },
-  {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/errors.ts",
     "type": "file",
     "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
-    "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself. The wording for them is in answer-view-model.ts.",
+    "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself, including busy for a gateway answer with no body. The wording for them is in answer-view-model.ts.",
     "key": ["RAG_QUERY_TIMEOUT_MS", "RAG_ERROR_KIND"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/hooks.ts",
     "type": "file",
     "summary": "React hooks for one request, a whole conversation and feedback.",
-    "details": "useRagQuery adds the deadline, Stop and unmount abort and drops outdated answers. useRagConversation keeps the questions and answers and the session id. useRagFeedback posts a thumbs-up or report.",
+    "details": "useRagQuery adds the deadline, Stop and unmount abort and drops outdated answers. useRagConversation keeps the questions and answers, the question in flight and the session id. useRagFeedback posts a thumbs-up or report.",
     "key": ["useRagQuery", "useRagConversation", "useRagFeedback"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/icons.tsx",
-    "type": "file",
-    "summary": "Small inline SVG icons for the chat.",
-    "details": "Draws send, thumbs up, thumbs down, copy, check, warning and chat icons without Material UI.",
-    "key": ["Icon"]
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/chat/styles.css",
-    "type": "file",
-    "summary": "All styles of the chat, scoped under .rag-chat.",
-    "details": "Colours are CSS variables with light defaults and a dark set that follows the system. It styles the thread, bubbles, answer, sources, notices, feedback form, composer and loading dots.",
-    "key": []
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/submit-key.ts",
@@ -2882,14 +2824,14 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/types.ts",
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
-    "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The tone, title and message of each error kind are in answer-view-model.ts.",
+    "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The severity, title and message of each error kind are in answer-view-model.ts.",
     "key": ["RagAnswer", "RagResult", "RAG_BACKEND_ERROR_KINDS", "GUARDRAIL_BLOCK_TEXT"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/components/",
     "type": "folder",
-    "summary": "Components that need Material UI v4: the widget and the theme bridge.",
-    "details": "Backstage hosts use Material UI v4, so these 2 folders hold the only code that imports it.",
+    "summary": "The chat components, built on Material UI v4 and the host theme.",
+    "details": "Each component has its own folder. Colours, spacing and fonts come from the Backstage theme through makeStyles. These folders hold the only code that imports Material UI.",
     "key": []
   },
   {
@@ -2903,22 +2845,127 @@
     "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget/RagChatWidget.tsx",
     "type": "file",
     "summary": "The floating HIBA button and the right-hand panel.",
-    "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button and the chat. The panel stays mounted when closed.",
+    "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button, the thread and the question box. It owns the conversation hook and the API client. The panel stays mounted when closed.",
     "key": ["RagChatWidget"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/ThemedRagChat/",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView/",
     "type": "folder",
-    "summary": "The theme bridge between Material UI and the chat.",
-    "details": "Holds one component that copies the host theme colours into the chat CSS variables.",
+    "summary": "Draws one answer or refusal.",
+    "details": "An answer shows Markdown with numbered source links, the source list, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows a warning box instead, with the feedback buttons.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/ThemedRagChat/ThemedRagChat.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView/AnswerView.tsx",
     "type": "file",
-    "summary": "Passes the host Material UI theme colours to the chat.",
-    "details": "It maps palette, shape and font values to the --rag-chat-* CSS variables, builds the API client and renders the chat. It also sets data-theme to light or dark.",
-    "key": ["ThemedRagChat", "ragChatThemeVars"]
+    "summary": "Draws one answer or refusal.",
+    "details": "An answer shows Markdown with numbered source links, the source list, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows a warning box instead, with the feedback buttons.",
+    "key": ["AnswerView"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList/",
+    "type": "folder",
+    "summary": "Draws the numbered source chips of an answer.",
+    "details": "Each chip shows the source number in a circle and the title as a link when the address is a web link, then the updated date.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList/CitationList.tsx",
+    "type": "file",
+    "summary": "Draws the numbered source chips of an answer.",
+    "details": "Each chip shows the source number in a circle and the title as a link when the address is a web link, then the updated date.",
+    "key": ["CitationList"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer/",
+    "type": "folder",
+    "summary": "The question box with the Ask and Stop button.",
+    "details": "The box grows up to 6 rows. While a request runs it is read-only and Stop replaces Ask. A failed question returns to the box. Enter sends and Shift+Enter adds a line.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer/Composer.tsx",
+    "type": "file",
+    "summary": "The question box with the Ask and Stop button.",
+    "details": "The box grows up to 6 rows. While a request runs it is read-only and Stop replaces Ask. A failed question returns to the box. Enter sends and Shift+Enter adds a line.",
+    "key": ["Composer"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton/",
+    "type": "folder",
+    "summary": "The copy answer button.",
+    "details": "Copies the answer text, shows Copied or Copy failed and announces the result to screen readers.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton/CopyButton.tsx",
+    "type": "file",
+    "summary": "The copy answer button.",
+    "details": "Copies the answer text, shows Copied or Copy failed and announces the result to screen readers.",
+    "key": ["CopyButton"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl/",
+    "type": "folder",
+    "summary": "Thumbs-up and report-a-problem buttons under an answer.",
+    "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a labelled comment box, then shows Thanks or an error. It gets the API client itself and manages keyboard focus.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl/FeedbackControl.tsx",
+    "type": "file",
+    "summary": "Thumbs-up and report-a-problem buttons under an answer.",
+    "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a labelled comment box, then shows Thanks or an error. It gets the API client itself and manages keyboard focus.",
+    "key": ["FeedbackControl"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus/",
+    "type": "folder",
+    "summary": "The index age line and the index warnings.",
+    "details": "The age line shows a dot that is amber when the index is stale or partial. Each warning is a warning box that screen readers read as a status.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus/IndexStatus.tsx",
+    "type": "file",
+    "summary": "The index age line and the index warnings.",
+    "details": "The age line shows a dot that is amber when the index is stale or partial. Each warning is a warning box that screen readers read as a status.",
+    "key": ["IndexAge", "IndexWarnings"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice/",
+    "type": "folder",
+    "summary": "The coloured box for a refusal, a warning or an error.",
+    "details": "Takes the severity warning or error and colours the box from the host theme with the formula of Material UI v4's Alert. A test checks the text at 4.5:1 in the default light and dark themes.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice/Notice.tsx",
+    "type": "file",
+    "summary": "The coloured box for a refusal, a warning or an error.",
+    "details": "Takes the severity warning or error and colours the box from the host theme with the formula of Material UI v4's Alert. A test checks the text at 4.5:1 in the default light and dark themes.",
+    "key": ["Notice", "noticeColors"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread/",
+    "type": "folder",
+    "summary": "The thread of questions and answers.",
+    "details": "Shows the empty state, each turn, the pending question with a spinner and Thinking text, and a hidden status line that announces each new turn. It scrolls to the bottom while a request runs and to the top of the new turn when the answer arrives.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread/Thread.tsx",
+    "type": "file",
+    "summary": "The thread of questions and answers.",
+    "details": "Shows the empty state, each turn, the pending question with a spinner and Thinking text, and a hidden status line that announces each new turn. It scrolls to the bottom while a request runs and to the top of the new turn when the answer arrives.",
+    "key": ["Thread"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/components/visuallyHidden.ts",
+    "type": "file",
+    "summary": "Shared style that hides text from the eye but not from screen readers.",
+    "details": "Used by the hidden labels and status lines in the thread, the question box and the copy button.",
+    "key": ["visuallyHidden"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/hooks/",
@@ -2952,7 +2999,7 @@
     "path": "frontend/packages/backstage-plugin-rag/test/",
     "type": "folder",
     "summary": "Tests of the browser plugin.",
-    "details": "Covers the widget, the theme bridge, the contract with the backend, the plugin entry and the client hook. The chat tests are in the chat subfolder.",
+    "details": "Covers the widget, the chat behaviour, the notice colours, the contract with the backend, the plugin entry and the client hook. The chat code tests are in the chat subfolder.",
     "key": []
   },
   {
@@ -2963,10 +3010,17 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/ThemedRagChat.test.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/test/Notice.test.tsx",
     "type": "file",
-    "summary": "Tests the theme bridge.",
-    "details": "Checks the palette maps to the CSS variables, refusal and error text stay readable in light and dark, and data-theme is set.",
+    "summary": "Tests the notice colours.",
+    "details": "Checks the warning and error text is at least 4.5:1 on its background in the default light and dark themes.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/RagChatBehaviour.test.tsx",
+    "type": "file",
+    "summary": "Tests the chat end to end: answers, refusals, feedback, Stop, keyboard and layout.",
+    "details": "The largest test file. Names cover grounded answers, guardrail titles, feedback payloads, timeouts, Stop, focus rules, markers, copy, empty state, announcements and index age.",
     "key": []
   },
   {
@@ -2980,14 +3034,7 @@
     "path": "frontend/packages/backstage-plugin-rag/test/chat/",
     "type": "folder",
     "summary": "Tests of the chat code.",
-    "details": "Covers the client, display rules, hooks, abort handling, the conversation model and the full chat component.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/test/chat/RagChat.test.tsx",
-    "type": "file",
-    "summary": "Tests the chat component end to end: answers, refusals, feedback, Stop, keyboard and layout.",
-    "details": "The largest test file. Names cover grounded answers, guardrail titles, feedback payloads, timeouts, Stop, focus rules, markers, copy, empty state, announcements and index age.",
+    "details": "Covers the client, display rules, hooks, abort handling, the conversation model and the answer safety rules.",
     "key": []
   },
   {
@@ -3015,7 +3062,7 @@
     "path": "frontend/packages/backstage-plugin-rag/test/chat/answer-view-model.test.ts",
     "type": "file",
     "summary": "Tests the display rules: answers, markers, refusals, errors and the index line.",
-    "details": "Covers [n] marker linking in many Markdown cases, refusal and guardrail titles, error titles and copy for each tone, and the age wording.",
+    "details": "Covers [n] marker linking in many Markdown cases, refusal and guardrail titles, error titles and copy for each severity, and the age wording.",
     "key": []
   },
   {
@@ -3029,7 +3076,7 @@
     "path": "frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts",
     "type": "file",
     "summary": "Checks the client half of the shared contract file.",
-    "details": "Confirms the feedback categories, guardrail text, index fields and error kinds match the contract, every kind has a tone and heading, and an unknown kind does not throw.",
+    "details": "Confirms the feedback categories, guardrail text, index fields and error kinds match the contract, every kind has a severity and heading, and an unknown kind does not throw.",
     "key": []
   },
   {
@@ -3134,7 +3181,7 @@
     "path": "frontend/pnpm-workspace.yaml",
     "type": "file",
     "summary": "Declares the pnpm workspace: every folder under packages/.",
-    "details": "It records which dependency build scripts may run, the 7-day minimum release age, a security override for cross-spawn, and 1 accepted react-router advisory that waits for the Backstage host to move to react-router 7.",
+    "details": "It records which dependency build scripts may run, the 7-day minimum release age, the Backstage 1.51.0 release version of every @backstage package, a security override for cross-spawn, and 1 accepted react-router advisory that waits for the Backstage host to move to react-router 7.",
     "key": []
   },
   {
@@ -3148,7 +3195,7 @@
     "path": "frontend/scripts/verify-plugin-portability.mjs",
     "type": "file",
     "summary": "Checks that each plugin tarball installs in a host with no access to this repository.",
-    "details": "It packs both plugins, unpacks them in a temporary folder and fails on an undeclared package or a missing file such as the stylesheet. It runs offline through pnpm run pack:check.",
+    "details": "It packs both plugins, unpacks them in a temporary folder and fails on an undeclared package or a relative import of a file the tarball does not carry. It runs offline through pnpm run pack:check.",
     "key": ["checkPlugin"]
   },
   {
@@ -6175,7 +6222,7 @@
     "path": "docs/system/chat-widget.md",
     "type": "file",
     "summary": "How the Backstage chat widget is built: the 2 plugins, what the backend plugin does, the layout and the keyboard use.",
-    "details": "It explains why the backend plugin exists in each API protection mode, the theme bridge, how the chat behaves before, during and after a question, and what is not checked in a host. The wording of each message is on chat-messages.md. Developers read it before changing the frontend.",
+    "details": "It explains why the backend plugin exists in each API protection mode, how the chat takes its colours from the Backstage theme, how the chat behaves before, during and after a question, and what is not checked in a host. The wording of each message is on chat-messages.md. Developers read it before changing the frontend.",
     "key": ["Why the backend plugin exists", "Layout", "Keyboard and screen reader"]
   },
   {

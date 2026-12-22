@@ -106,7 +106,7 @@ The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScri
 | `react-markdown` (exact pin) | frontend | Renders the model's Markdown answer |
 | `react`, `react-dom`, `react-router-dom` (peers) | frontend | Provided by the host |
 | `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` (dev) | frontend | Component tests |
-| `jsdom` (dev) | frontend | Vitest DOM environment. Held at version 25: version 31 reports CSS support for `field-sizing`, so 1 chat test needs a new setup |
+| `jsdom` (dev) | frontend | Vitest DOM environment, held at version 25 |
 | `@backstage/backend-plugin-api` | backend | Backend plugin registration and the sign-in check |
 | `express` (exact pin) | backend | The Backstage backend router |
 
