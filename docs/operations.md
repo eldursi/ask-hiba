@@ -4,11 +4,6 @@ In order to keep the deployed system running in dev and in production, we follow
 
 Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage shows, and the stacks below serve that chat. To see what each stack owns, read the [system map](system/system-map.md#the-cloudformation-stacks).
 
-| Stack | What it holds |
-|---|---|
-| `RagIngestionStack` | The sync |
-| `RagRetrievalStack` | The answering of questions |
-
 The company account is deployed through the [deployment guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
@@ -28,7 +23,7 @@ RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
 AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
 ```
 
-A dev account can also hold another project's stacks. The rule for that case is in [Update the dev account](deploy-dev-from-a-laptop.md#rules-that-protect-the-account).
+The write actions in the procedures below are not on the read-only Owner AWS role, and which role runs them is open ([Status and risks](system/status-and-risks.md#operations), row 5.6).
 
 ## Diagnose a user report
 
@@ -73,7 +68,7 @@ Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_
   filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps.0.type, steps.1.type, citedUris.0, contextUsagePercent
   ```
 
-All 4 queries ran on `/rag/audit-retrieval` in dev on 2026-12-22 over 10 records. Logs Insights flattens a list into indexed fields, so `steps` and `citedUris` return no column; use `steps.0.type`, `steps.1.type` and `citedUris.0`, one field for each position you need, or `@message` to read the whole record. The fields `errorKind` and `errorDetail` appear only in a record that has an error, and no such record was read, so a missing column there is normal. If a query returns an error, report the exact output.
+Logs Insights flattens a list into indexed fields, so `steps` and `citedUris` return no column; use `steps.0.type`, `steps.1.type` and `citedUris.0`, one field for each position you need, or `@message` to read the whole record. The fields `errorKind` and `errorDetail` appear only in a record that has an error, so a missing column there is normal. If a query returns an error, report the exact output.
 
 ### A thumbs-down report
 
@@ -113,7 +108,7 @@ No single block raises an alarm, but `ObservabilityRefusalsAlarm` fires when man
 
 ### A follow-up question
 
-The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the conversation belonged to another user, and a hash of the session id. Each conversation is stored as one item in `ConversationTable`, and the hash is the SHA-256 of the session id, so the record never holds the raw id. To find every question of one conversation:
+The audit record of a question asked in a conversation shows whether the question started a new conversation, whether the conversation belonged to another user, and a hash of the session id. Each conversation is stored as one item in `ConversationTable`, and the hash (`sessionHash`) is the SHA-256 of the session id, so the record never holds the raw id. To find every question of one conversation:
 
 1. Take the `sessionId` that the user's browser received.
 2. In mode `secret-header`, keep only the part before the `~`.
@@ -122,30 +117,17 @@ The audit record of a question asked in a conversation shows whether the questio
 
 The record then says what happened to the question and its answer:
 
-- A restarted conversation means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
-- An owner mismatch means the session id was signed for another user or under an old shared secret. The reader sees no message ([failure mode Q7.14](system/failure-modes-question-path.md#q714-a-session-id-from-another-user-does-not-open)).
-- A failed save means the answer was served but the question and answer were not saved, so the next follow-up lacks it ([failure mode Q7.17](system/failure-modes-question-path.md#q717-the-conversation-store-or-the-follow-up-rewrite-fails)).
-
-| What | Where it lives |
-|---|---|
-| Hash of the session id | `sessionHash` in the audit record |
-| The question did not continue the earlier conversation | `sessionRestarted: true` |
-| The conversation belongs to another user or an old shared secret | `sessionOwnerMismatch: true` |
-| The question and answer were not saved | `sessionSaveFailed: true` |
-| Conversation items | `ConversationTable` |
+- A restarted conversation (`sessionRestarted: true`) means the question did not continue the earlier conversation, because the id expired or does not belong to the User.
+- An owner mismatch (`sessionOwnerMismatch: true`) means the session id was signed for another user or under an old shared secret. The reader sees no message ([failure mode Q7.14](system/failure-modes-question-path.md#q714-a-session-id-from-another-user-does-not-open)).
+- A failed save (`sessionSaveFailed: true`) means the answer was served but the question and answer were not saved, so the next follow-up lacks it ([failure mode Q7.17](system/failure-modes-question-path.md#q717-the-conversation-store-or-the-follow-up-rewrite-fails)).
 
 ### The index status read and the retriever
 
-Two audit fields explain an answer that looks normal but used a fallback. The record shows the raw failure message when the index status could not be read, and the answer then continues with an unknown index age. The record also shows when the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
-
-| What | Where it lives |
-|---|---|
-| The index status could not be read | `indexReadError` in the audit record |
-| Search fell back to vector-only | `hybridFallback: true` in the audit record |
+Two audit fields explain an answer that looks normal but used a fallback. The record shows the raw failure message (`indexReadError`) when the index status could not be read, and the answer then continues with an unknown index age. The record also shows (`hybridFallback: true`) when the full-text field was not ready, so the search ran vector-only (failure mode Q7.15). Many records with it after a deploy mean that the field is still building.
 
 ## Spend stop
 
-The [Spend stop](glossary.md#spend-stop) is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it requires `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on `SystemStateTable` (not on the read-only Owner AWS role). Three controls stop spending, and none of them stops everything:
+The [Spend stop](glossary.md#spend-stop) is an item in `SystemStateTable` ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)). Engaging or resetting it requires `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:DeleteItem` and `dynamodb:GetItem` on `SystemStateTable`. Three controls stop spending, and none of them stops everything:
 
 | Control | Stops | Does not stop | Set | Reset | User sees |
 |---|---|---|---|---|---|
@@ -181,12 +163,6 @@ We engage the Spend stop by hand and do not wait for the automatic path. The com
 
 Until someone activates the `project` cost-allocation tag in Billing, the budget matches no spend and never starts the Budget watcher, as the [cost page](system/cost.md#what-the-limits-do-not-cover) explains. [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) gives the step and its waits, and until the cost tag check in [Release checks](release-checks.md) has passed, we assume the automatic Budget watcher does not exist and stop spending with the command above.
 
-| What | Where it lives |
-|---|---|
-| The tag | `user:project$rag-system` |
-| The reasoning | [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| The activation step | [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag) in production, and Step 14 of [Set up a new dev account](new-dev-account.md) in dev |
-
 ## Stop the sync
 
 In order to stop the ingestion spend and the ingestion writes, which the Spend stop leaves running, we stop the sync. No single command stops ingestion, so we do these steps.
@@ -198,7 +174,7 @@ Set Region `eu-west-1` first ([Before you run a command](#before-you-run-a-comma
 - `states:ListStateMachines`, `states:ListExecutions`, `states:ListMapRuns` and `states:StopExecution`.
 - `bedrock:StopIngestionJob`.
 
-We have not checked this list action by action on a deployed stack. The Owner's read-only AWS role holds none of these write permissions. Which role stops a sync is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
+We have not checked this list action by action on a deployed stack.
 
 1. Disable the schedule of each source (the first part of the block below).
 2. List the ImportSource and IndexSource runs that are in progress (`RagIngestionStack-import-source`, `RagIngestionStack-index-source`).
@@ -254,13 +230,9 @@ In order to limit the number of questions for the whole organisation each day, w
 |---|---|---|---|---|
 | `dailyCap` | Code default in the [configuration reference](deploy/configuration-reference.md#required-context-keys) | The code default | The value in `deployment/production.json` | Context `dailyCap` |
 
+- The counter is the item `pk=count#<YYYY-MM-DD>` in SystemStateTable, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day.
 - All users share one hard ceiling, so one User can use all of it. We raise it only after we review the measured cost in tokens and the fairness.
 - The [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains what counts against the cap. Over the cap, the API returns HTTP 429 `cost/over-cap`, and `ObservabilityCapReachedAlarm` fires on the first request over the cap ([the alarm](RUNBOOK.md#the-daily-question-cap-is-spent)).
-
-| What | Where it lives |
-|---|---|
-| The counter | The item `pk=count#<YYYY-MM-DD>` in SystemStateTable, with a 2-day `ttl`. The date is part of the key, so the counter starts again each day. |
-| The decision | [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ## Withdrawn content
 
@@ -282,7 +254,7 @@ The cleanup Lambda writes 2 log lines and stops on one error, and each one has a
 
 ### Urgent removal
 
-We use this procedure when a project, a space or a file must leave the answers before the next sync would remove it. Deleting objects and triggering a manual sync requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution` (not on the read-only Owner AWS role):
+We use this procedure when a project, a space or a file must leave the answers before the next sync would remove it. Deleting objects and triggering a manual sync requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`:
 
 1. Delete the page at the source, or remove its project or space from the configured list when another of that source remains.
 
@@ -312,19 +284,9 @@ We use this procedure when a project, a space or a file must leave the answers b
 
 If every answer must stop during the incident, we use the [Spend stop](#spend-stop) and clear it before the verification question. It does not retract delivered answers, delete stored passages, or cancel work already in progress.
 
-### Withdrawn content that a sync does not remove
-
-For the 2 cases marked No or Not yet in the table above (an unreadable project or space, or a deleted S3 object whose Ingestion job has not yet completed), use the urgent removal procedure above. When a project or space becomes unreadable, [A project or space cannot be listed](RUNBOOK.md#a-project-or-space-cannot-be-listed) lists which causes to raise with the content owner the same day; if it is no longer employee-readable, follow urgent removal (or report to the Developer if it is the last scope of that source).
-
-| What | Where it lives |
-|---|---|
-| The alarm and the log line | `GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm` (`StaleProjects-<source>`), and `RAG_INGEST_PROJECT_STALE` |
-| The list settings | `gitlabProjects` and `confluenceSpaces` |
-| The readability rule | [ADR-0010](adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md) |
-
 ## Reset a scope or a source
 
-We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` ([Importing and indexing](system/importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop)). This requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus schedule-disable and `states:StartExecution` rights (not on the read-only Owner AWS role). A scope is one project or one space, with a [State file](glossary.md#state-file) (`ingestion-state/<source>/<URL-encoded scope>.json`) and documents (`gitlab/<project>/` or `confluence/<space>/`). A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings.
+We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` ([Importing and indexing](system/importing-and-indexing.md#how-an-importer-call-resumes-after-a-stop)). This requires `cloudformation:DescribeStackResources`, `s3:ListBucket` and `s3:DeleteObject` on `CorpusBucket`, plus schedule-disable and `states:StartExecution` rights. A scope is one project or one space, with a [State file](glossary.md#state-file) (`ingestion-state/<source>/<URL-encoded scope>.json`) and documents (`gitlab/<project>/` or `confluence/<space>/`). A reset deletes both, so the next run imports the scope from nothing and the Knowledge Base embeds its documents again, which costs embeddings.
 
 1. Pause the sync: disable the 2 schedules (context `syncSchedulesEnabled` set to `false` and a deploy, or in the console).
 2. Wait until no ImportSource or IndexSource run is open for the source and no `lock#<source>` item exists ([Source lock and manual syncs](#source-lock-and-manual-syncs)).
@@ -351,7 +313,7 @@ In order to bring the corpus up to date outside the schedule, start `ImportSourc
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`. The Owner's read-only AWS role holds none of these write permissions; which role runs manual syncs is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6).
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
 
 ### Full sync via ImportSource
 
@@ -424,7 +386,7 @@ A manual `start-ingestion-job` does not lock the source, and the importer's lock
 
 In order to index an import that `IndexSource` never received after `IndexSourceDlqAlarm`, read the failed request from `IndexSourceDlq` and start a new `IndexSource` execution with it (redrive is denied and run names are never reused).
 
-Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix the root cause of the consumer failure. This procedure needs `cloudformation:DescribeStackResources`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes`, `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`. Role assignment is open in [Status and risks](system/status-and-risks.md#operations) (row 5.6). Live DLQ replay has not been tested on a deployed stack.
+Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix the root cause of the consumer failure. This procedure needs `cloudformation:DescribeStackResources`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `sqs:GetQueueAttributes`, `states:ListStateMachines`, `states:StartExecution` and `states:DescribeExecution`. Live DLQ replay has not been tested on a deployed stack.
 
 1. Look up the dead-letter queue URL and the `IndexSource` state machine ARN:
 
@@ -474,10 +436,6 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
 
     A replay works only while the import that sent the request still owns the source lock (or its lock expired and no other run took it over). Do not replay a failed `IndexSource` run: it already took the lock as `index#<old run>` or released it, so a replay ends in `LockLost`. To retry a failed index run, [start ImportSource](#start-a-sync-by-hand) again.
 
-| What | Where it lives |
-|---|---|
-| The queue design | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
-
 ## Source lock and manual syncs
 
 Before any manual ingestion, we check the source lock, because it decides whether a run may write. Each source has one source lock, a record in SystemStateTable that names its owner, either an import run or an index run. To understand the lock, its expiries and its recovery, read the [Sync reference](system/sync-reference.md#the-source-lock-and-its-recovery), and to see the machines that take and release it, see [Sync machines, state by state](system/sync-reference.md#sync-machines-state-by-state).
@@ -514,18 +472,11 @@ aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
   --key '{"pk":{"S":"lock#gitlab"}}' --consistent-read
 ```
 
-| What | Where it lives |
-|---|---|
-| The item and its owner | `lock#<source>`, with the owner `import#<run>` or `index#<run>` |
-| The setting that turns the schedules on or off | `syncSchedulesEnabled` |
-| The policy `SyncNoRedrive` and the step that attaches it | [Create the Owner's AWS role](deploy/hand-over.md#create-the-owners-aws-role) |
-| The queue design | [ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md) |
-
 ## Rotate the shared secret
 
 In order to replace the shared secret that Backstage sends in `x-rag-shared-secret`, write a new bare string value to `ProxySecret` in `RagRetrievalStack` and update `rag.sharedSecret` in Backstage. This applies only in API protection mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)).
 
-Before rotating the secret, confirm mode `secret-header` is deployed, set Region `eu-west-1`, and coordinate with the Backstage owner. This procedure needs `cloudformation:DescribeStackResources` and `secretsmanager:PutSecretValue` on `ProxySecret` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6). Plan rotation as a short chat outage: warm Lambda environments keep the old secret until AWS recycles them, so users see 403 `request/forbidden` and open conversations restart during the overlap window. Live rotation in `secret-header` mode has not been tested on a deployed stack.
+Before rotating the secret, confirm mode `secret-header` is deployed, set Region `eu-west-1`, and coordinate with the Backstage owner. This procedure needs `cloudformation:DescribeStackResources` and `secretsmanager:PutSecretValue` on `ProxySecret`. Plan rotation as a short chat outage: warm Lambda environments keep the old secret until AWS recycles them, so users see 403 `request/forbidden` and open conversations restart during the overlap window. Live rotation in `secret-header` mode has not been tested on a deployed stack.
 
 1. Look up `ProxySecret`, generate a new bare secret (no JSON wrapper, no trailing newline) in a private temporary file outside the repository, and upload it:
 
@@ -542,11 +493,7 @@ Before rotating the secret, confirm mode `secret-header` is deployed, set Region
 
 2. Pass the new value from `$SECRET_FILE` to the Backstage owner over your secret channel, then remove the temporary file (`rm -P "$SECRET_FILE"` on macOS, or `shred -u "$SECRET_FILE"` on Linux/CloudShell).
 3. The Backstage owner sets `rag.sharedSecret` to the new value and restarts the Backstage backend.
-4. Confirm recovery after warm Lambda environments recycle: ask a question in Backstage and expect a cited answer (HTTP 200), and confirm `/rag/audit-retrieval` shows no new `request/forbidden` records. Do not use `pnpm run quick-check` for this check, because it sends no `x-rag-shared-secret` header and always gets 403 in mode `secret-header`.
-
-??? note "Why warm Lambda environments return 403 during rotation"
-
-    Each query Lambda execution environment reads `ProxySecret` once on the first request that needs it and caches that successful read until AWS recycles the environment (AWS states no exact maximum life, noting environments recycle "every few hours", [AWS docs: Understanding the Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html)). Failed reads are not cached. Because session ids are signed with a key derived from `ProxySecret`, open conversations from before the rotation start a new conversation after it.
+4. Confirm recovery after warm Lambda environments recycle. A failed secret read is not cached, so the next request reads the secret again: ask a question in Backstage and expect a cited answer (HTTP 200), and confirm `/rag/audit-retrieval` shows no new `request/forbidden` records. Do not use `pnpm run quick-check` for this check, because it sends no `x-rag-shared-secret` header and always gets 403 in mode `secret-header`.
 
 ??? example "Rotation, step by step"
 
@@ -569,32 +516,9 @@ Before rotating the secret, confirm mode `secret-header` is deployed, set Region
       Note over BS,C: an open conversation starts a new conversation (session id signed under the old secret)
     ```
 
-| What | Where it lives |
-|---|---|
-| The setting that turns the mode on | `--context apiProtection=secret-header` |
-| The matching failure rows | Q3.0, O7 and Q7.14 in [failure modes](system/failure-modes.md) |
-| The decision for both modes | [ADR-0020](adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-
-## Deploy a change
-
-Production deploys go only through GitLab CI, as [2. Deploy](deploy/deploy.md) describes, and a dev account uses only the laptop script, as [Update the dev account](deploy-dev-from-a-laptop.md) describes. The script always passes the model ARN, because without it every `/query` gets HTTP 502. After a deploy, we run the [quick check](#quick-check).
-
-| What | Where it lives |
-|---|---|
-| The script and the setting | `./scripts/deploy-dev.sh` and `modelArn` |
-| The reason | [Rules that protect the account](deploy-dev-from-a-laptop.md#rules-that-protect-the-account) |
-
 ## Quick check
 
-A quick check verifies that the main paths of the system work after a deploy with `RAG_BASE_URL=".../prod/" pnpm run quick-check`. Its 7 checks confirm that a grounded question returns HTTP 200 with at least 1 citation, `latencyMs` and `traceId`, that an unanswerable question gets a refusal, that empty text gets 400, and that `POST /feedback` accepts a verdict. When a check fails, the command exits with a non-zero code. For manual calls, a Bruno collection holds ready-made requests to `/query` and `/feedback`. You will find the jobs that CI runs on every change in the [GitLab CI pipeline](ci-pipeline.md#jobs-and-stages).
-
-??? note "How quick-check reports HTTP failures"
-
-    Verified against a local server returning fixed status codes:
-
-    - Status `403` gives exit code 1 and *"the API refused the request (access denied; API mode `secret-header` refuses a client without the header) - not a deploy failure"*.
-    - Status `502` gives exit code 1 and *"a backend failure - check the query Lambda logs and the traceId"*.
-    - A missing `RAG_BASE_URL` gives exit code 2 and names the variable.
+After a deploy, we run the quick check as [Quick check](deploy-dev-from-a-laptop.md#quick-check) describes.
 
 ## Roll back
 
@@ -647,7 +571,7 @@ In order to restore lost items from `SystemStateTable` or `FeedbackTable`, use D
 
     A missing `pk='spend-stop'` row allows `/query` spend with no error, and a fresh sync writes only last complete syncs. Before any deploy or recovery that replaces `SystemStateTable`, check whether the Spend stop is engaged; afterwards, re-engage it and confirm `get-item --consistent-read` prints `true` ([Spend stop](#spend-stop)).
 
-Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6). The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
+Before restoring a table, set Region `eu-west-1` and get Owner approval before changing production tables. This procedure needs `cloudformation:DescribeStackResources`, `dynamodb:DescribeContinuousBackups`, `dynamodb:RestoreTableToPointInTime` on the source table, `dynamodb:DescribeTable`, plus `dynamodb:GetItem` and `dynamodb:PutItem` on `SystemStateTable`. The restore writes the data into the new table with the permissions of the AWS identity that starts it, so that identity also needs `dynamodb:PutItem`, `dynamodb:UpdateItem`, `dynamodb:DeleteItem`, `dynamodb:GetItem`, `dynamodb:Query`, `dynamodb:Scan` and `dynamodb:BatchWriteItem` on the restored table, and must keep them until the restore ends ([AWS docs: Using IAM with DynamoDB backup and restore](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/backuprestore_IAM.html)).
 
 A restored table does not carry over the Time to Live (TTL), DynamoDB Streams or PITR settings of the source table ([AWS docs: Restoring a DynamoDB table to a point in time](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery.Tutorial.html)). On a restored `SystemStateTable` the daily counters no longer expire, and on a restored `FeedbackTable` the 30-day TTL of the verdicts and the stream that `FeedbackNotify` reads are both off until someone sets them again.
 
@@ -691,11 +615,7 @@ We have not run steps 1 to 3 on a deployed stack, so if a step gives a result th
 Some settings of the Knowledge Base and the index can be set only once, so changing them forces replacement and fails a normal deploy with `409 AlreadyExists` on the fixed Knowledge Base name (`AGENTS.md`, "Cannot change in place"). This procedure is for development only.
 
 1. Set each Knowledge Base data source to the data deletion policy `RETAIN`, then delete the vector index, as steps 1 to 3 of [Tear down the dev stacks](#tear-down-the-dev-stacks) show. Do not skip `RETAIN`: each data source has the policy `DELETE`, and after the index is gone the destroy then fails with "Unable to delete data from vector store" and leaves the stack `DELETE_FAILED`. Do not use `delete-vectors`, because it needs an explicit `--keys` list.
-2. Destroy both stacks with the same `CTX` array used at deploy time. `$SUFFIX`, `$INGESTION_STACK` and `$RETRIEVAL_STACK` are the names of your branch copy ([One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)); the `--context deploymentName` option makes CDK build the stacks with those names. `cdk destroy` of the ingestion stack also selects the retrieval stack, which depends on it, so we name both and pass `--force`:
-
-   ```bash
-   pnpm exec cdk destroy $RETRIEVAL_STACK $INGESTION_STACK --force $CTX --context deploymentName=$SUFFIX
-   ```
+2. Destroy both stacks with the command of step 4 of [Tear down the dev stacks](#tear-down-the-dev-stacks).
 
 3. Deploy fresh with `./scripts/deploy-dev.sh --deploy $CTX`.
 4. Confirm `$INGESTION_STACK` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb${SUFFIX:+-$SUFFIX}'].status" --output text` prints `ACTIVE`.
@@ -778,7 +698,7 @@ Leave the `CDKToolkit` stack, because every later deploy to the account needs it
 
 ## Review the Non-answer check
 
-The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 30 days after go-live, the Owner needs a count from the audit log. The [owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) says why the review exists. The count holds numbers only, no question text.
+The Non-answer check is the model call after the Grounding check that tests whether the reply actually answers the question (refusing when the reply only says the documents hold no answer). In order to review the Non-answer check 30 days after go-live, the Owner needs a count from the audit log. The count holds numbers only, no question text.
 
 1. Take the go-live date, the day Users got access, and do the count 30 days after it. The audit log keeps records for 30 days, so do not wait longer than that.
 2. Run this query in CloudWatch Logs Insights on the log group `/rag/audit-retrieval` in eu-west-1, with the time range from the go-live date to now:
@@ -793,7 +713,7 @@ The Non-answer check is the model call after the Grounding check that tests whet
 
 The check runs on every answered record and on every record that it refused, so those 2 together are its calls. A record that it refused has a step of type `non-answer-check` in its steps. An answered record whose check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call, and the query does not count it as a refusal. A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes the counts, so report the range you used.
 
-The query ran in dev on 2026-12-22 over 10 records and returned `checkCalls` 7 and `checkRefusals` 1. If it returns an error or a row of 0, report the exact output and stop.
+If the query returns an error or a row of 0, report the exact output and stop.
 
 ## Weekly report
 

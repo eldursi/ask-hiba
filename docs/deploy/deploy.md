@@ -1,9 +1,9 @@
 # 2. Deploy through GitLab CI
 
 In order to create the 2 stacks in the company AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: review the diff, record approval in writing, and start the deploy.
-We start from the decisions settled in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. When a step gives a result that is not described here, we stop and report, as the [deployment guide](../deployer-guide.md) says. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
+We start from the decisions settled in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
 
-The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. The pipeline also runs validation jobs on every branch. To see what each CI job does, and the rules of the 2 manual jobs, read the [GitLab CI pipeline](../ci-pipeline.md) page.
+The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. The [GitLab CI pipeline](../ci-pipeline.md) page describes every CI job and the rules of the 2 manual jobs.
 
 We deploy in this order: set up the GitLab project, push the repository and merge the filled file, review the diff, record written approval, and then run the deploy.
 
@@ -37,7 +37,7 @@ In order to run the pipeline jobs, GitLab needs a runner that uses the Docker ex
 
 If the company sends npm traffic through its own registry, that registry must answer `pnpm audit`. If the `dependency-audit` job fails with a network or 404 error, stop and report.
 
-No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 6 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to `docker.io`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. They never reach `awscli.amazonaws.com` or `deb.debian.org`, which only the 2 deploy jobs use, so `deployment:review` is the first job that tests those 2 hosts.
+No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`.
 
 ### The project settings
 
@@ -47,7 +47,7 @@ No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, 
 
 | Variable | Value | Settings |
 |---|---|---|
-| `DEPLOYMENT_ENABLED` | `true` | Protected. Without it the 2 deploy jobs do not exist. If it is not protected, the deploy job appears on every branch. |
+| `DEPLOYMENT_ENABLED` | `true` | Protected. If it is not protected, the deploy job appears on every branch. |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN` | Short-lived credentials for the AWS identity below, when the runner has no role of its own. These are the standard names that the AWS CLI and CDK read. | Protected, so that only jobs on protected branches receive them |
 | `EVAL_OBSERVATIONS` | Leave it unset | Optional. When set, `eval-gate` scores that observations file and reports without blocking ([GitLab CI pipeline](../ci-pipeline.md)). |
 
@@ -64,7 +64,7 @@ On an EC2 runner, set the instance metadata hop limit to 2 or more. With a lower
 
 The pipeline file defines no OIDC (`id_tokens`) block. If the company requires one, stop and report.
 
-In order to stop a deploy that breaks a rule, `deployment:review` checks that the model profile points only to EU Regions, that the `project` cost-allocation tag is active and that the vector index is in mode `ENHANCED`, and both jobs verify the grounding guardrail. The identity needs the rights below for these checks and for the deploy itself.
+In order to stop a deploy that breaks a rule, the jobs run the checks that [Run the same checks locally](../ci-pipeline.md#run-the-same-checks-locally) lists. The identity needs the rights below for these checks and for the deploy itself.
 
 In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hnb659fds`, and a bootstrap role is a role that the CDK bootstrap creates in the account.
 
@@ -85,11 +85,7 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 
 The CDK bootstrap image-publishing role is not needed.
 
-Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. Running `deployment:review` in step 4 of [Run the deploy](#run-the-deploy) exercises the rights marked `deployment:review` or `both` in the table above, but a green review does not confirm every right in the table. A missing right that the table says only warns gives a `WARN` line in the log and a green job. Before the first deploy there is no index and no query function, so the index mode and guardrail reads cannot run. `deployment:production` exercises the guardrail read, and the index mode read runs at the next `deployment:review` after the first deploy. We have not run the GitLab CI pipeline in the company account yet, so read every `WARN` line of the review log and fix the missing right before the deploy.
-
-??? note "Placeholder comment in `.gitlab-ci.yml`"
-
-    The header of `.gitlab-ci.yml` has a comment saying the destination project is a placeholder. GitLab ignores comments, so leave it as it is.
+Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. We have not run the GitLab CI pipeline in the company account yet, so read every `WARN` line of the review log and fix the missing right before the deploy.
 
 ## Run the deploy
 

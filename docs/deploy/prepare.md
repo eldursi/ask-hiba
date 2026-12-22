@@ -1,6 +1,6 @@
 # 1. Prepare the deploy
 
-In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and fill the file. Prepare deploys no HIBA stack, though the account checks can perform one-time prerequisites when absent: starting the Claude AWS Marketplace subscription, running `cdk bootstrap` for `CDKToolkit`, or requesting a Lambda concurrency quota increase. Do the steps in order, verify each result, and stop and report any unexpected output as the [deployment guide](../deployer-guide.md) says.
+In order to start the deploy with a filled and valid `deployment/production.json`, settle the configuration decisions below, check the AWS account, prepare the sources and their tokens, and fill the file. Do the steps in order and verify each result, as the [deployment guide](../deployer-guide.md) describes.
 
 ## What you need on your machine
 
@@ -15,17 +15,7 @@ In order to start the deploy with a filled and valid `deployment/production.json
 
 Each `aws` command in this guide needs a signed-in session for the company account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
 
-In order to run the commands in "Check the AWS account", the identity needs the read rights in the table. Each right belongs to the AWS API that 1 command calls. The `cdk bootstrap` command needs AWS admin rights.
-
-| Command | AWS API it calls |
-|---|---|
-| `aws sts get-caller-identity` | `sts:GetCallerIdentity` |
-| `aws bedrock get-foundation-model-availability` | `bedrock:GetFoundationModelAvailability` |
-| `aws bedrock get-inference-profile` | `bedrock:GetInferenceProfile` |
-| `aws cloudformation describe-stacks` (`CDKToolkit`) | `cloudformation:DescribeStacks` |
-| `aws organizations describe-organization` | `organizations:DescribeOrganization` |
-| `aws ce get-anomaly-monitors` | `ce:GetAnomalyMonitors` |
-| `aws lambda get-account-settings` | `lambda:GetAccountSettings` |
+In order to run the commands in "Check the AWS account", the identity needs the read right of each command, named after the command (`aws sts get-caller-identity` needs `sts:GetCallerIdentity`, `aws ce get-anomaly-monitors` needs `ce:GetAnomalyMonitors`). The `cdk bootstrap` command needs AWS admin rights.
 
 <a id="ask-the-owner-the-questions"></a>
 ## Decisions and values to settle
@@ -49,7 +39,6 @@ In order to settle every value that does not follow from a rule, a person confir
    - Which tags the runner has, and whether it accepts untagged jobs.
    - Whether the runner is protected, so that it runs only jobs on protected branches.
    - Whether the AWS credentials are protected CI/CD variables or the runner has its own AWS role (and if they are short-lived credentials, who refreshes them before each run of the 2 deploy jobs).
-   - If the runner is an EC2 machine, whether the instance metadata hop limit is 2 or more.
 10. Confirm who runs the Backstage deployment in every mode. After the deploy, the Backstage owner installs the 2 HIBA plugins in Backstage, sets the API URL in Backstage configuration and provides the demo page URL. In `secret-header` mode, the Backstage owner also configures the shared secret in Backstage.
 11. Confirm which sign-in (for example an IAM Identity Center group) may assume the read-only Owner AWS role created in [3. Verify and go live](hand-over.md#create-the-owners-aws-role).
 
@@ -196,11 +185,8 @@ You edit only one file, `deployment/production.json`, and never put a token in i
 | `expectedAccountId` and `<ACCOUNT_ID>` | Item 7 above, confirmed by the account id check |
 | `modelArn` | The `eu.` profile ARN from the model profile check, or the company's tagged application inference profile ARN |
 | `embeddingModelArn` | Keep the value in the repository file, Titan Text Embeddings V2, unless you choose another model |
-| `dailyCap` | Item 5 above |
 | `allowedOrigins` | Always `[]` |
 | `gitlabProjects`, `gitlabBaseUrl`, `confluenceSpaces`, `confluenceBaseUrl`, `sourceImport` | The step "Prepare the sources and their tokens", or the unused-source values below |
-| `opsAlertEmail` | Item 6 above |
-| `apiProtection` | Item 1 above |
 | `monthlyBudgetUsd` | Item 5 above, but at least the budget rule below |
 | `dailyBudgetUsd` | The budget rule below |
 | `organizationManagementAccount`, `anomalyMonitorArn` | Only as the Cost Anomaly monitor check says |
@@ -238,20 +224,13 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the python packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
-
-??? note "Non-macOS `aws` tool fix text"
-
-    The `aws` fix text suggests `brew install awscli`, which fits macOS only. On Linux or CloudShell, AWS CLI v2 is already installed or comes from the AWS installer.
+This step needs the `node` and `pnpm` lines of the toolchain check to pass, and the `cdk` line after the install. Read only the lines of the tools named here.
 
 The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and once it passes you move on to the full review in [2. Deploy through GitLab CI](deploy.md).
 
 ## What we deploy
 
-In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync and storage, `RagRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)). The production job deploys with `--context env=prod`, which turns on 2 protections:
-
-- Termination protection on both stacks, so an accidental `cdk destroy` fails.
-- `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
+In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync and storage, `RagRetrievalStack` for the `REGIONAL` TLS 1.2/1.3 question API and answering) to `eu-west-1` ([AWS resources](../system/aws-resources.md)).
 
 ??? note "Custom resources and account-wide settings shown in the review"
 

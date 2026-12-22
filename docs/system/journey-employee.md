@@ -1,6 +1,6 @@
 # Ask a question
 
-HIBA (Home of Intelligent Business Answers) answers your questions from the GitLab Markdown and Confluence pages imported into the system. You ask in the chat inside Backstage, and each reply is an answer with cited sources or a Refusal, a reply that says the pages do not support an answer.
+You ask in the chat inside Backstage, and each reply is an answer with cited sources or a Refusal, a reply that says the documentation does not support an answer.
 
 ## Ask and read the answer
 
@@ -19,17 +19,15 @@ A follow-up question uses the latest questions and answers of your conversation.
 
 ## Give feedback
 
-In order to tell the [Owner](../glossary.md#owner) whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
+In order to leave feedback on whether an answer helped, use the thumbs-up or thumbs-down button below an answer or a Refusal.
 
 Thumbs-down opens a short report. Select 1 category and add a comment, both optional, then select "Send report". Feedback does not change the answer. If the submission fails, the chat shows an error.
 
 ## When the chat cannot answer
 
-In order to stop an answer the pages cannot support, HIBA checks every reply. The chat can refuse, show an error (for example when the organisation reaches the [Daily question cap](../glossary.md#daily-question-cap)), or add a warning when the indexed pages can be out of date.
+The chat can refuse, show an error (for example when the organisation reaches the [Daily question cap](../glossary.md#daily-question-cap)), or add a warning when the indexed pages can be out of date.
 
 To see what each message means, what to do and which questions count against the cap, read [Chat messages and when they show](chat-messages.md).
-
-To see where each check sits, open the box below; the diagrams are wide, so scroll horizontally or open each image.
 
 ??? example "Checks and guardrails that can refuse a question"
     <div role="region" aria-label="Each check can refuse the question; otherwise the answer returns with citations. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">

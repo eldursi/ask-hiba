@@ -26,9 +26,9 @@ The service account of each source has the read rights of an ordinary employee, 
 
 We do not copy source permissions, we do not filter documents by user and we do not split retrieval by team. Jira is out of scope.
 
-In order to show that the corpus rule does not depend on network protection, we compare the 2 protection modes of the API. When it runs without protection, anyone who learns the URL can read the corpus. The shared-secret mode, in which the API accepts only requests that carry a shared secret header, keeps out callers who know only the URL. It is one secret for everyone, so it gives no access per user. The corpus rule therefore applies in both modes.
+The corpus rule applies in both API protection modes: without protection anyone who learns the URL can read the corpus, and the shared secret gives no access per user. [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes the modes.
 
-We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the access token that the importer uses decide what is imported. When that token cannot read a configured project, the stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`), which fires when a project or space cannot be listed, already fires.
+We considered a code check of the GitLab project visibility. We did not build it because every project in the company GitLab is private, so a check on private projects would warn for every project on every run. The list of configured projects and the read rights of the access token that the importer uses decide what is imported. When that token cannot read a configured project, the stale-project alarm of that source fires; the [Runbook](../RUNBOOK.md) lists it.
 
 ## Consequences
 

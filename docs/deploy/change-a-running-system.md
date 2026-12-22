@@ -1,6 +1,6 @@
 # Change a running system
 
-In order to change the 2 stacks after the first deploy, we run the review and the deploy again with a changed revision or a changed `deployment/production.json`. A new version, a new source and a new chat model each take that route. When a step gives a result that this guide does not describe, we stop and report, as the [deployment guide](../deployer-guide.md) says. To recover from a failed deploy step, use [When a deploy step fails](when-a-step-fails.md).
+In order to change the 2 stacks after the first deploy, we run the review and the deploy again with a changed revision or a changed `deployment/production.json`. A new version, a new source and a new chat model each take that route. To recover from a failed deploy step, use [When a deploy step fails](when-a-step-fails.md).
 
 ## Deploy a new version to stacks that exist
 

@@ -16,7 +16,7 @@ HIBA answers employees' questions in Backstage, from the GitLab Markdown and Con
 
 ## Journeys
 
-Pick what you are here to do and follow its pages in order. If you want an overview first, the optional [System map](system/system-map.md), [AWS architecture](system/architecture.md) and [Glossary](glossary.md) sit underneath.
+Pick what you are here to do and follow its pages in order.
 
 <div class="hiba-role-cards" markdown>
 

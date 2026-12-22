@@ -9,8 +9,6 @@ In order to say who does what, we name the system and each role around it. One p
 <a id="hiba"></a>
 ??? note "HIBA: the name of the system, as Users see it"
 
-    HIBA is the name of the system, as Users see it.
-
     Employees open the HIBA chat inside Backstage, and each reply is an Answer or a Refusal. Code identifiers and AWS resource names use `rag-system` and `Rag*`, not HIBA.
 
 <a id="user"></a>
@@ -22,8 +20,6 @@ In order to say who does what, we name the system and each role around it. One p
 
 <a id="caller"></a>
 ??? note "Caller: software that sends Questions to the system for a User"
-
-    A Caller is software that sends Questions to the system for a User.
 
     The Callers are the Backstage backend, the Evaluation, the Quick check and the `ask-hiba` agent skill.
 
@@ -75,14 +71,7 @@ In order to control what HIBA can answer from, we name where the documents come 
 <a id="source"></a>
 ??? note "Source: a system that documents come from, GitLab or Confluence"
 
-    A Source is a system that documents come from: GitLab or Confluence.
-
     Every Source runs the same import loop, the Scope run, through its own adapter.
-
-<a id="source-eligibility"></a>
-??? note "Source Eligibility: the rule that a source must be readable by every employee"
-
-    Source Eligibility is the rule that a GitLab project or Confluence space must be readable by every employee before it enters the Corpus.
 
 <a id="allowlist"></a>
 ??? note "Allowlist: the GitLab projects and Confluence spaces configured for import"
@@ -94,7 +83,7 @@ In order to control what HIBA can answer from, we name where the documents come 
 <a id="corpus"></a>
 ??? note "Corpus: all the documents that the system indexes and can answer from"
 
-    The Corpus is all the documents that the system indexes and can answer from. Everyone with access to Backstage can read them.
+    Everyone with access to Backstage can read these documents.
 
     The Corpus is kept in the Corpus bucket.
 
@@ -134,7 +123,7 @@ In order to keep the index in line with the pages, a Sync imports the changed do
 <a id="sync-machine"></a>
 ??? note "Sync machine: one of the 2 workflows that run a Sync"
 
-    A Sync machine is one of the 2 workflows that run a Sync. The import workflow, ImportSource, runs the Import of one Source, and the index workflow, IndexSource, runs one Ingestion job for each Index request.
+    The import workflow, ImportSource, runs the Import of one Source, and the index workflow, IndexSource, runs one Ingestion job for each Index request.
 
     Both are workflows in AWS Step Functions, the AWS service that runs a workflow step by step; each Run is one execution of such a workflow.
 
@@ -298,8 +287,6 @@ In order to tell readers how up to date the answers are, every reply carries the
 <a id="index-age"></a>
 ??? note "Index age: the time since the oldest Last complete sync over all Sources"
 
-    The Index age is the time since the oldest Last complete sync over all Sources.
-
     Every Answer and Refusal shows it.
 
 <a id="page-edit-date"></a>
@@ -312,16 +299,12 @@ In order to tell readers how up to date the answers are, every reply carries the
 <a id="stale"></a>
 ??? note "Stale: the Index age is unknown or over the warning limit"
 
-    Stale means the Index age is unknown or over the warning limit.
-
     The warning limit is configurable, and the [configuration reference](deploy/configuration-reference.md#optional-context-keys) gives its default.
 
     The system still answers, with a warning.
 
 <a id="partial"></a>
 ??? note "Partial: a Source has a held-back document or a project or space it could not read"
-
-    Partial means a Source has a held-back document, or a project or space it could not read.
 
     The Last complete sync of that Source records it.
 
@@ -341,8 +324,6 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 <a id="index"></a>
 ??? note "Index: the searchable store of Chunks that the Knowledge Base fills"
 
-    The Index is the searchable store of Chunks that the Knowledge Base fills.
-
     It is kept in S3 Vectors.
 
 <a id="chunk"></a>
@@ -355,8 +336,6 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 <a id="passage"></a>
 ??? note "Passage: a Chunk that a search returned for one Question"
 
-    A Passage is a Chunk that a search returned for one Question.
-
     It holds the text and the details of its page, so the Answer can cite it.
 
 <a id="hybrid-search"></a>
@@ -365,6 +344,20 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
     Hybrid search is one search that combines a keyword search and a meaning search and merges the 2 rankings.
 
     It finds an Identifier in the page text.
+
+<a id="rerank"></a>
+??? note "Rerank: the step that orders the candidate Passages by how well they fit the Question"
+
+    When the deploy sets a reranker model, retrieval fetches more candidates and Bedrock Rerank in eu-central-1 keeps the best ones for the model.
+
+    A Rerank failure fails the Question as a retrieval error, because Rerank only orders what the search returned.
+
+<a id="follow-up-rewrite"></a>
+??? note "Follow-up rewrite: the model call that turns a follow-up into a standalone Question for the search"
+
+    It runs only for a Question that has earlier answered turns, and only the search uses its result; the Guardrail and the answer prompt get the original Question.
+
+    A failed rewrite searches with the original Question and never turns into an error.
 
 <a id="evidence"></a>
 ??? note "Evidence: the Passages that back one Answer, with the Citations"
@@ -397,8 +390,6 @@ In order to release only answers that the pages support, the model writes a Draf
 <a id="answer"></a>
 ??? note "Answer: a generated reply that the Evidence supports"
 
-    An Answer is a generated reply that the Evidence supports.
-
     The Answer policy releases it.
 
 <a id="citation"></a>
@@ -415,8 +406,6 @@ In order to release only answers that the pages support, the model writes a Draf
 
 <a id="answer-policy"></a>
 ??? note "Answer policy: the one check that every Answer passes before release"
-
-    The Answer policy is the one check that every Answer passes before it is released.
 
     It resolves the Citations, runs the Grounding check and the Non-answer check, and returns an Answer or a Refusal.
 
@@ -459,16 +448,12 @@ In order to let a User ask follow-ups, rate answers and let us look back at what
 <a id="conversation"></a>
 ??? note "Conversation: the Questions and Answers in one chat thread"
 
-    A Conversation is the Questions and Answers in one chat thread.
-
     The system keeps the latest questions and answers of each Conversation in a database table. The number of questions and answers we keep is a setting (`conversationWindowTurns`); see the [configuration reference](deploy/configuration-reference.md).
 
     A follow-up Question can build on earlier questions and answers. The system forgets a Conversation after a short time.
 
 <a id="session-id"></a>
 ??? note "Session id: the id of one Conversation"
-
-    A Session id is the id of one Conversation.
 
     A follow-up Question carries the Session id of its Conversation.
 
@@ -485,8 +470,6 @@ In order to let a User ask follow-ups, rate answers and let us look back at what
 <a id="trace-id"></a>
 ??? note "Trace id: the id of one Audit record"
 
-    A Trace id is the id of one Audit record.
-
     The chat UI sends it with Feedback, so the Feedback links to the Question it is about.
 
 ## Backstage and the chat
@@ -495,8 +478,6 @@ In order to give employees one place to ask, the chat runs inside Backstage as a
 
 <a id="backstage"></a>
 ??? note "Backstage: the company's documentation website"
-
-    Backstage is the company's documentation website.
 
     Employees open the HIBA chat inside it.
 
@@ -510,8 +491,6 @@ In order to give employees one place to ask, the chat runs inside Backstage as a
 <a id="backstage-backend"></a>
 ??? note "Backstage backend: the server part of the Backstage plugin"
 
-    The Backstage backend is the server part of the Backstage plugin.
-
     It forwards each Question and adds the shared secret header when configured.
 
 ## Cost limits
@@ -520,8 +499,6 @@ In order to keep the cost of HIBA within the budget, we limit the questions each
 
 <a id="daily-question-cap"></a>
 ??? note "Daily question cap: the most Questions that the whole organisation can ask in one day"
-
-    The Daily question cap is the most Questions that the whole organisation can ask in one day.
 
     Each Question that the system tries to answer counts once, also a retry, and also when it ends in a Refusal.
 
@@ -564,16 +541,12 @@ In order to know that answers are good enough to release, we check the system af
 <a id="quick-check"></a>
 ??? note "Quick check: a short script that a person runs after a deploy"
 
-    A Quick check is a short script that a person runs after a deploy.
-
     It asks a few real Questions to see that answers and refusals look right.
 
     It does not replace an Evaluation.
 
 <a id="evaluation-set"></a>
 ??? note "Evaluation set: Questions from the real Corpus with known good Answers"
-
-    An Evaluation set is a set of Questions from the real Corpus with known good Answers.
 
     An Evaluation runs it against the system.
 
@@ -591,8 +564,6 @@ In order to know that answers are good enough to release, we check the system af
 
 <a id="eval-judge"></a>
 ??? note "Eval judge: a model that scores an Answer during an Evaluation"
-
-    An Eval judge is a model that scores an Answer during an Evaluation.
 
     An Evaluation uses its scores to measure quality.
 

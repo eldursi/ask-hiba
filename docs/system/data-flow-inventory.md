@@ -42,7 +42,7 @@ EU residency means the data stays in the EU. For each call, the table below give
 Notes on the table:
 
 - A. The production config accepts the reranker settings, but the production model Region check does not resolve the reranker ARN.
-- B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. In the dev account, `GetModelInvocationLoggingConfiguration` in eu-west-1 returned no configuration, and we have not read it in the production account.
+- B. The invocation logging setup creates the log group, which the row "Bedrock model invocation logs" below describes. An account setting can exist outside this repo. We have not read it in the production account.
 
 ## Inventory
 
@@ -85,10 +85,6 @@ An item holds the trace id, the verdict, a timestamp, and an optional category a
 
 Each thumbs-down email copies 4 fields (`traceId`, timestamp, `category` and `comment`) from `FeedbackTable` into the alarm inbox through `FeedbackNotify` and `OpsAlerts`. To see the full flow to the inbox, read [Feedback emails](../RUNBOOK.md#feedback-emails). The email never copies the question text, and there is no SMS. Because the email sits in an external inbox, it outlives the table's 30-day TTL and cannot be edited later. The Pipe reads the DynamoDB stream of `FeedbackTable`, and DynamoDB keeps each stream record, comment included, for 24 hours.
 
-??? note "Dead-letter queue payload detail"
-
-    The pipe error log (level ERROR) holds the error, not the record. A failed record goes to `FeedbackNotifyDlq` (14-day retention), and we have not verified whether the SQS message holds only the stream position or also the record body: the EventBridge Pipes pages on [error handling](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-error-troubleshooting.html) and [DynamoDB stream sources](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-pipes-dynamodb.html) do not say. One forced pipe failure in dev would confirm it.
-
 ### 4. Citation snippets
 
 The audit record stores source URIs, because a snippet would copy document text into a second store.
@@ -114,17 +110,9 @@ We treat the whole audit log group as personal data, because a User can type per
   id, a role ARN or a Knowledge Base id. A separate status-read failure field holds the raw AWS error message when the
   index age cannot be read, and answering continues with an unknown age.
 
-| What | Where it lives |
-|---|---|
-| Audit fields | `retrievedSources`, `steps`, `sessionHash`, `sessionRestarted`, `sessionOwnerMismatch`, `hybridFallback`, `sessionSaveFailed`, `errorKind`, `note`, `errorDetail`, `indexReadError`, `latencyMs`, `contextUsagePercent` |
-
 ### 8. Bedrock calls
 
 Each question makes one call that embeds the question. An optional rerank call follows in eu-central-1, with the question and the passages, and only when a reranker is configured. Then one call generates the answer, and the input-output guardrail runs in that same call. A follow-up adds one more generation call that rewrites the question with the earlier questions and answers. Every answer also goes to the Grounding check, and the Non-answer check sends the question and the answer to a generation call.
-
-| What | Where it lives |
-|---|---|
-| Calls and settings | `InvokeModel`, `Rerank`, `rerankerModelArn`, `Converse`, `ApplyGuardrail` |
 
 ### 9. Invocation log content
 
@@ -143,16 +131,6 @@ The data protection policy masks personal data on read for readers without `logs
 ### 11. Eval judge data
 
 The Eval judge is off by default and CI does not run it. The AWS documentation does not say how long AWS keeps on-demand `Evaluate` inputs, so we do not know that retention period.
-
-??? note "Eval judge spans, Regions and AWS references"
-
-    For each answered Evaluation set case, the scorer sends the question, our answer and the cited passages (the sample corpus) to AgentCore `Evaluate` as 3 hand-built spans and makes 4 calls per case: Faithfulness, Correctness, ResponseRelevance and Refusal. The scorer calls eu-west-1, and the built-in Eval judges run in 6 EU Regions. The scorer prints scores, labels and explanations and writes no file.
-
-    | What | Where it lives |
-    |---|---|
-    | Call | `Evaluate` |
-    | Online results log group | `/aws/bedrock-agentcore/evaluations/results/<online-evaluation-config-id>` |
-    | AWS documentation | [Eval judge Regions](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/evaluations-cross-region-inference.html), [results page](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/results-and-output.html) |
 
 ### 12. Session storage in the browser
 
@@ -190,14 +168,6 @@ State files hold no document text. They hold paths, hashes and sync metadata und
 
     Each state file holds paths, ids, content hashes (SHA-256), S3 ETags, versions, held-back records and reasons, failure records, paused-listing cursors, and the owner mark (which holds the Lambda invocation and expiry for that scope). Only the importer and cleanup Lambdas for that source write it.
 
-### 19. Source lock writers
-
-The source lock item (`lock#<source>` in `SystemStateTable`) holds only operational sync state (owner id, expiry, draining flag and `indexJobId`), never personal or corpus data.
-
-??? note "Which steps write the source lock"
-
-    ImportSource imports a source, and IndexSource starts and follows the Ingestion job. The acceptance Lambda writes the lock when accepting an import and when handing it to IndexSource. ImportSource writes it on `MarkLockDraining` and `ReleaseSourceLock`. IndexSource writes it on `SaveJobIdOnLock`, and `FinaliseResult` deletes it on commit or release. After a timeout, abort or uncertain indexing result, a run leaves the lock for the next schedule.
-
 ### 20. Dead-letter queues
 
 A dead-letter queue is a queue that holds messages that could not be processed. Each of the 3 queues catches one kind of failed message:
@@ -221,15 +191,3 @@ A withdrawn source document leaves the index when the next sync successfully ind
 The urgent removal procedure deletes the source page, removes stored objects when required, starts a sync by hand and checks a new answer. To follow that procedure, read [Withdrawn content](../operations.md#withdrawn-content).
 
 Existing conversations can keep cited passages until they expire.
-
-### Who reads the data
-
-Only the Owner's AWS role reads the audit logs, the feedback table and the corpus bucket. The repository does not define the role: it is created during [3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role).
-
-### Approval of indexed sources
-
-Once a project or space is configured for import, nobody approves it again: no separate approval exists, and it stays indexed while it is configured for import.
-
-### Who can unmask the invocation log
-
-Only the Owner's AWS role holds `logs:Unmask`, for the Bedrock invocation logs. This repository enables the logs only when `invocationLogging=on` (row "Bedrock model invocation logs").

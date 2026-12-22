@@ -30,9 +30,7 @@ The API returns 429 for both causes, a Spend stop block and a cap block. Every a
 
 Each request gets a trace id, which is the API Gateway request id or a generated UUID. The audit record, the entry the system writes for each request, carries the trace id.
 
-The cap is a deployment setting. The value is configurable; the Where it lives table gives its default and where it is set. When we synthesise the stack (build the CloudFormation template), the stack reads the cap from the CDK context, or uses that default when the context is absent, and writes it to the environment of the query Lambda. When the Lambda starts a new instance, it requires that value and fails when it is absent. Only dev uses the default: production must set the cap in its deployment config, and the config parser refuses a production config without it.
-
-The counter update makes 1 SDK attempt. The code retries the update only when DynamoDB throttles it, at most 2 times, each after a random delay (full jitter). We do not retry a 500 or a timeout, because the write may have happened. The Spend stop read uses a separate client with 3 SDK attempts.
+The cap is a deployment setting. The value is configurable; the [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives its default and where it is set. When we synthesise the stack (build the CloudFormation template), the stack reads the cap from the CDK context, or uses that default when the context is absent, and writes it to the environment of the query Lambda. When the Lambda starts a new instance, it requires that value and fails when it is absent. Only dev uses the default: production must set the cap in its deployment config, and the config parser refuses a production config without it.
 
 We accept one gap. The state can change between the read and the update, which are one round trip and a few milliseconds apart. In that gap, at most 1 question per running Lambda passes.
 
@@ -44,13 +42,7 @@ The Spend stop is a switch that blocks every answer. We keep it as a DynamoDB it
 
 The third layer is a set of AWS budgets. AWS Budgets reacts hours later, so the budgets are the last layer and not the real-time limit.
 
-| Budget or monitor | Amount | What happens |
-| --- | --- | --- |
-| Monthly budget | By default a month at the default cap: the cap x 30 x 0.07 USD. Production sets its own. | ACTUAL above 100 % goes to the Budget watcher topic, and the Budget watcher sets the Spend stop. ACTUAL above 50 % and 80 %, and FORECASTED above 100 %, go to the ops alerts topic, the SNS topic that emails the alert address. |
-| Daily budget | A setting with a default | ACTUAL above 100 % alerts the ops alerts topic only. |
-| Cost Anomaly Detection | 1 immediate subscription on a fixed total impact | Alerts the ops alerts topic only. |
-
-You will find the default amounts in the [configuration reference](../deploy/configuration-reference.md#optional-context-keys), and the anomaly amount on the [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) page.
+The monthly budget, the daily budget and a Cost Anomaly Detection subscription make up this layer. Only the monthly budget at 100 % of actual spend sets the Spend stop; the other budget alerts and the anomaly alert only email the ops alerts topic, the SNS topic that emails the alert address. The [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives the amounts and the alert thresholds, and the [configuration reference](../deploy/configuration-reference.md#optional-context-keys) gives the defaults.
 
 When the Budget watcher sets the Spend stop, it logs a Spend stop set event. The Spend stop alarm, a CloudWatch alarm on that log event, publishes to the ops alerts topic, which emails the alert address that the Spend stop is set.
 
@@ -67,19 +59,15 @@ In order to make the budgets measure only this project's spend, we tag every res
 
 The tag filter has a prerequisite that fails silently. The Owner must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
 
-- A new tag key can take up to 24 hours to appear on the Cost allocation tags page. Activation then takes effect at once, and Cost Explorer shows it after up to 24 more hours.
-- A standalone AWS account activates the tag itself. In an AWS Organizations account, only the management account can.
-- Activation does not backfill earlier usage.
+The steps and their delays are in [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag).
 
-The anomaly monitor is the Cost Anomaly Detection monitor that watches spend. AWS allows a tag-based anomaly monitor only in the management account. If the deployment sets the organization management account setting, the monitor watches the project tag. Otherwise, which is the default, it watches AWS services across the whole account, so it also sees the other project's spend.
-
-A deployment can also name an existing anomaly monitor, and then the subscription reuses that monitor and creates none. An account holds at most 1 AWS-services monitor, so an account that already has one needs this. In all cases the subscription only alerts and never sets the Spend stop.
+The anomaly monitor can watch the project tag only in an AWS Organizations management account, so by default it watches AWS services across the whole account and also sees the other project's spend. [AWS resources](../system/aws-resources.md) and the [configuration reference](../deploy/configuration-reference.md) list the settings for the monitor.
 
 The real-time layers, the daily cap and the Spend stop, do not depend on the tag. The tag also does not separate the 2 projects in these areas:
 
-- Bedrock throughput quotas per account and Region.
-- Lambda concurrency. The query Lambda reserves 20, and each importer reserves its configured concurrency. The cleanup, acceptance, finalisation and index consumer Lambdas and the Budget watcher use the unreserved rest.
-- General service quotas and IAM.
+- Bedrock throughput quotas, Lambda concurrency, general service quotas and IAM.
+
+The [shared areas table](../system/aws-resources.md#sharing-the-aws-account) lists each of them.
 
 ### Options we did not choose
 
@@ -110,29 +98,7 @@ The real-time layers, the daily cap and the Spend stop, do not depend on the tag
 | --- | --- |
 | Cost guard and the method that checks each question | `CostGuard`, `DynamoCostGuard.authorizeAnswer()` in `src/implementations/dynamo/dynamo-cost-guard.ts` |
 | Spend stop item and read | `GetItem` with `pk = 'spend-stop'` in SystemStateTable |
-| Spend stop field | `engaged` |
 | Block reasons | `cost/spend-stop`, `cost/over-cap` (both map to 429 in `ERROR_PRESENTATION`, `src/modules/serving/query-handler.ts`) |
 | Counter update condition | `UpdateItem` with `ADD count 1`, `attribute_not_exists(count) OR count < cap` |
-| Counter expiry | attribute `ttl`, 2 days |
-| Transaction that is not used | `TransactWrite`, which fails with `TransactionConflict` |
-| Cap value | context `dailyCap` (default `DEFAULT_DAILY_CAP`), written to env `DAILY_CAP` (`contracts/query-settings.ts`) |
-| Production cap | `dailyCap` in `deployment/production.json`; `parseDeploymentConfig` refuses a production config without it |
-| Spend stop read client | `makeDynamoReadClient`, 3 SDK attempts |
 | Budgets and anomaly detection | `infra/constructs/cost-control-construct.ts` |
-| Monthly budget | context `monthlyBudgetUsd`, default `DEFAULT_MONTHLY_BUDGET_USD`; production `monthlyBudgetUsd` in `deployment/production.json` |
-| Daily budget | context `dailyBudgetUsd`, default `DEFAULT_DAILY_BUDGET_USD` |
-| Anomaly subscription | frequency `IMMEDIATE` |
-| Alerts topic and alarm | `OpsAlerts`; `SpendStopSet` |
-| Tag key, value and filter string | `infra/config.ts`: `COST_TAG_KEY = 'project'`, `COST_TAG_VALUE = 'rag-system'`, `COST_TAG_FILTER = 'user:project$rag-system'` (the AWS Budgets filter grammar `user:<key>$<value>`) |
-| Tag on every resource | `Tags.of(app).add(COST_TAG_KEY, COST_TAG_VALUE)` in `buildApp()`, `infra/app.ts` |
-| Budget filter | `costFilters: { TagKeyValue: ['user:project$rag-system'] }` on the monthly and the daily budget |
-| Tagged spend in Cost Explorer | `project$rag-system` |
-| Anomaly monitor mode | context `organizationManagementAccount=true` watches the project tag |
-| Existing anomaly monitor | context `anomalyMonitorArn`; the subscription reuses it (`infra/constructs/cost-control-construct.ts`) |
-| Tag | `project = rag-system` |
-| Query Lambda concurrency | `QueryFn`, `QUERY_RESERVED_CONCURRENCY` |
-| Tag activation step | [3. Verify and go live](../deploy/hand-over.md#activate-the-cost-tag), "Activate the cost tag" |
-| Shared areas | [AWS resources](../system/aws-resources.md#sharing-the-aws-account), "Sharing the AWS account" |
-| Tests | `src/implementations/dynamo/dynamo-cost-guard.test.ts`, `src/implementations/aws-client-retry-policy.test.ts` |
-| Test: no `dynamodb:TransactWriteItems` grant | `tests/architecture/query-api-iam.architecture.test.ts` |
-| Test: default cap, default budget, tag filter on both budgets | `tests/architecture/cost-controls.architecture.test.ts` |
+| Tag key, value and filter string | `infra/config.ts`: `COST_TAG_KEY`, `COST_TAG_VALUE`, `COST_TAG_FILTER` |

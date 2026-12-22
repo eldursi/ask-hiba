@@ -8,12 +8,7 @@ Before running the collection, make sure you have:
 
 - A deployed `RagRetrievalStack` (dev or production). For a dev branch copy, read `$RETRIEVAL_STACK` of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) wherever this page says `RagRetrievalStack`; set it to `RagRetrievalStack` for production.
 - The [Bruno](https://www.usebruno.com/) desktop app or `@usebruno/cli`.
-- The `QueryApiEndpoint` URL (with its trailing slash), read with `cloudformation:DescribeStacks`:
-
-  ```bash
-  aws cloudformation describe-stacks --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
-    --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text
-  ```
+- The `QueryApiEndpoint` URL (with its trailing slash), which the command in [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) reads with `cloudformation:DescribeStacks`.
 
 - In API protection mode `secret-header` ([API protection modes](system/answering.md#api-protection-modes)), the `ProxySecret` value (set as a secret variable in Bruno; never commit it).
 
@@ -25,13 +20,7 @@ In order to send the requests from the app, follow these steps.
 2. Pick the environment in the top right (`dev` or `template`), and set `baseUrl` to the `QueryApiEndpoint` URL from above, with its trailing slash. `baseUrl` is empty in `dev` because each person sets it locally; do not commit it. For another account, copy `template` and set `baseUrl` the same way.
 3. In mode `secret-header`, set `sharedSecret` as a secret variable in Bruno; in mode `none`, leave `sharedSecret` empty.
 4. Run the requests one by one, or run the whole folder. Run `Query - grounded question` before the 2 feedback requests, because it captures the `traceId` that they send.
-5. Confirm every active request shows green assertions and tests in Bruno's Tests and Assert panel (in mode `none`, 7 requests pass and `Query - wrong shared secret` is skipped). `Feedback - thumbs down` also delivers 1 email to `opsAlertEmail` within about 1 minute (note that `Query - wrong shared secret` and `Feedback - thumbs down` have not yet run live). After any redeploy, read `QueryApiEndpoint` again and check it matches `baseUrl`.
-
-| What | Exact name |
-|---|---|
-| The collection folder | `bruno/rag-system` |
-| The environment files | `environments/dev.bru` and `environments/template.bru` |
-| The API endpoint | stack output `QueryApiEndpoint` |
+5. Confirm every active request shows green assertions and tests in Bruno's Tests and Assert panel (in mode `none`, 7 requests pass and `Query - wrong shared secret` is skipped). `Feedback - thumbs down` also delivers 1 email to `opsAlertEmail` within about 1 minute. After any redeploy, read `QueryApiEndpoint` again and check it matches `baseUrl`.
 
 ## Run the collection with the Bruno CLI
 
@@ -51,10 +40,6 @@ In order to check production, we can run the same collection against it, only wh
 3. Confirm `Query - out of corpus`, `Query - empty text`, `Feedback - thumbs up` and `Query - prompt attack blocked` pass. The run counts 4 questions against the [Daily question cap](deploy/configuration-reference.md), and `Feedback - thumbs down` sends an email to `opsAlertEmail`.
 4. In production, `Query - wrong shared secret` is skipped. `Query - grounded question` and `Query - identifier` ask about the dev sample pages, so they can fail on company pages.
 
-## The shared secret header
-
-The collection sends `x-rag-shared-secret: {{sharedSecret}}` on every request, and `Query - wrong shared secret` overrides it with a wrong value on purpose. In mode `none` (default), leave `sharedSecret` empty; the API ignores the header. In mode `secret-header`, set `sharedSecret` as a secret variable in the Bruno app so Bruno keeps it out of files, and never commit it. To read how both protection modes work, see [API protection modes](system/answering.md#api-protection-modes).
-
 ## What each request checks
 
 In order to see what each request checks and what it costs, read the table below. Each request that passes the [Daily question cap](deploy/configuration-reference.md) spends 1 unit; requests rejected for a wrong secret or an active Spend stop spend none ([Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)).
@@ -70,12 +55,8 @@ In order to see what each request checks and what it costs, read the table below
 | 8 | `Query - prompt attack blocked` | The input guardrail blocks a prompt-attack question: status 200, `refused: true`, no citations, and the sentence "I can't help with this request." | yes |
 | 9 | `Feedback - thumbs down` | `POST /feedback` accepts a thumbs-down with a `category` and a `comment` and answers `ok: true`. It also sends an email to the ops topic within about 1 minute. Check the inbox of the address in `opsAlertEmail` by hand. A second run with the same `traceId` sends another email. | no |
 
-Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on purpose, so it answers 400 and spends none, even if the API is in mode `none`. The `seq` column has no 6.
+Requests 1, 2, 3 and 8 spend 4 questions per run. Request 4 sends empty text on purpose, so it answers 400 and spends none, even if the API is in mode `none`.
 
 ## The session id header
 
-In order to continue a conversation on a follow-up question, send the `sessionId` returned by an earlier reply in `x-rag-session-id` (request 3 sends request 1's `sessionId`). If the API cannot continue that `sessionId`, it starts a new conversation and still returns 200. In mode `secret-header`, the collection sends no `x-rag-user`, so the API signs the token for an empty user and request 3 can reuse it. If request 1 returned no `sessionId` (for example after a 429), Bruno sends request 3 without the header.
-
-## What a refusal can mean
-
-A [Refusal](glossary.md#refusal) returns HTTP 200 with `refused: true` and no citations; the response body withholds the internal cause, so read the `steps` field of the [Audit record](glossary.md#audit-record) to see why it refused. [Stage 8: Answer policy](system/question-path-reference.md#stage-8-answer-policy) lists every refusal cause and the 3 reply texts (missing evidence or grounding failure, Non-answer check refusal, and Guardrail input block), and [Chat messages](system/chat-messages.md) shows how Backstage renders each one.
+In order to continue a conversation on a follow-up question, send the `sessionId` returned by an earlier reply in `x-rag-session-id` (request 3 sends request 1's `sessionId`). If the API cannot continue that `sessionId`, it starts a new conversation and still returns 200.

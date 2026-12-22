@@ -1,6 +1,6 @@
 # Probe recipes
 
-In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14. R8 and R10 are not used, and the ids keep their numbers so that those citations stay valid.
+In order to see how the system behaves before and after a change, a Developer runs the commands below on the dev deployment, and each one shows a failure on purpose. The [failure modes](system/failure-modes.md) page names each failure and cites its probe by an id from R0 to R14.
 
 We run these probes against the dev account only. Every question that passes the Spend stop check counts 1 against the Daily question cap (including Refusals), and a question that reaches the model also costs model tokens. A probe that changes state ends with its restore step.
 
@@ -8,13 +8,10 @@ The sync probes R4 to R7 need a configured source or the dev source mock (contex
 
 ## R0 Setup
 
-We run this once per shell. In a dev branch copy, set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows; the lines below give the fixed names when they are unset. It reads the API address and the resource names from the stacks.
+We run this once per shell. In a dev branch copy, set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows. It reads the API address and the resource names from the stacks.
 
 ```bash
 export AWS_REGION=eu-west-1
-INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
-RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
-AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
 res() { aws cloudformation describe-stack-resources --stack-name "$1" \
   --query "StackResources[?ResourceType=='$2' && starts_with(LogicalResourceId,'$3')].PhysicalResourceId | [0]" --output text; }
 API="$(aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" \
@@ -199,14 +196,7 @@ The ids D4.1, D4.2 and D5.1 in the comments name the failures that each file sho
 
 ## R12 SNS subscription check
 
-In order to check that `OpsAlerts` has a confirmed email subscription, list its subscriptions:
-
-```bash
-aws sns list-subscriptions-by-topic --topic-arn "$OPS_TOPIC" \
-  --query 'Subscriptions[].[Protocol,SubscriptionArn]' --output text
-```
-
-Expect an `email` subscription with a subscription ARN; `PendingConfirmation` means no alarm reaches anyone (failure [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed)).
+In order to check that `OpsAlerts` has a confirmed email subscription, run the command of [FB-2](release-checks.md#fb-2-the-ops-topic-has-a-confirmed-email-subscription). Expect an `email` subscription with a subscription ARN; `PendingConfirmation` means no alarm reaches anyone (failure [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed)).
 
 ## R13 Alarm state
 
@@ -220,13 +210,7 @@ Expect no output on a healthy account (aside from a source freshness alarm befor
 
 ## R14 Account concurrency
 
-In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit:
-
-```bash
-aws lambda get-account-settings --query 'AccountLimit.[ConcurrentExecutions,UnreservedConcurrentExecutions]'
-```
-
-Expect `ConcurrentExecutions`, the account limit, to be at least the minimum in [Check the AWS account](deploy/prepare.md#check-the-aws-account) (20 + each importer's `concurrency` from the [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation. We have not yet run this probe in the production account.
+In order to check that the account allows the reserved concurrency, read its Lambda concurrency limit with the command of [Check the AWS account](deploy/prepare.md#check-the-aws-account), which also gives the minimum (20 + each importer's `concurrency` + 100 unreserved, as the [AWS Lambda concurrency docs](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html) require). Before a first deploy, check `UnreservedConcurrentExecutions` against that minimum so existing reservations from other workloads are accounted for. On an already-deployed account, HIBA's reservations are already deducted from `UnreservedConcurrentExecutions`, so confirm `UnreservedConcurrentExecutions` stays at least 100. An account below the minimum fails stack creation. We have not yet run this probe in the production account.
 
 ## Deploy and cost checks
 
@@ -234,23 +218,9 @@ In order to check the failures that a deploy or the cost setup can meet, run the
 
 | What it shows | Command | Result |
 |---|---|---|
-| A Legacy model stops the deploy | `MODEL_PROFILE_ID=<legacy profile> ./scripts/deploy-dev.sh --checks` | The lifecycle check is a FAIL. The model probe catches a model that Bedrock refuses. |
-| An existing Cost Anomaly monitor | `./scripts/deploy-dev.sh --checks` without `anomalyMonitorArn`, in an account that holds an AWS-services monitor | The anomaly check is a FAIL and prints the fix |
-| A non-EU model ARN stops synth | `MODEL_ARN=<us. profile> ./scripts/deploy-dev.sh` | Synth throws, so the deploy cannot start |
 | The approval prompt with no terminal | `./scripts/deploy-dev.sh --deploy` from a non-interactive shell | The deploy waits at the prompt or stops |
 | No source configured | Deploy without `gitlabProjects`, then `pnpm run quick-check` | Every response says `updatedAt: null` and `stale: true` |
 | A setting that cannot change in place | `./scripts/deploy-dev.sh` (preview) after the change | `cdk diff` shows the replacement |
 | Model invocation logging | `aws bedrock get-model-invocation-logging-configuration` before and after a deploy with `invocationLogging=on` | The deploy replaces the account's configuration |
-| The cost tag | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | `Active`, or the budgets match nothing |
 
 We have not yet run the approval prompt row in a new account.
-
-### Where the checks live
-
-| Check | Where it lives |
-|---|---|
-| The approval prompt | `APPROVAL` in `scripts/deploy-dev.sh` |
-| The model checks and the anomaly check | `pre_deploy_checks` in `deploy-dev.sh`; `AnomalySubscription` in `infra/constructs/cost-control-construct.ts` |
-| The EU model check | `assertEuModelArn` in `infra/config.ts`; `tests/architecture/region.architecture.test.ts`, `infra/model-region-check.test.ts` |
-| Settings that cannot change in place | `AGENTS.md`, "Cannot change in place" |
-| Model invocation logging | `infra/constructs/invocation-logging-construct.ts` |

@@ -1,6 +1,6 @@
 # Importing and indexing
 
-In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. To see the rest of the design, read [Answering](answering.md) for the question path, [AWS architecture](architecture.md) for the AWS stacks, and [Code](code.md) for the shape of the code.
+In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search.
 
 ??? example "Step through a sync"
 
@@ -12,7 +12,7 @@ In order to keep the index in line with the sources, a sync runs twice a day for
 
 After a usable import, ImportSource sends one index request to a queue. Then the index machine, the IndexSource step function, takes over the source lock and runs one Bedrock [Ingestion job](../glossary.md#ingestion-job) for the source. When a clean job follows a complete import, IndexSource records the [Last complete sync](../glossary.md#last-complete-sync) (the time of the last import that was fully indexed) in the same table and releases the lock.
 
-The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import. For each source, the diagram below has its schedule, its ImportSource execution and its IndexSource run, with the queue and the Knowledge Base that both sources share. To look up a state name, a timing or a limit of the sync, read the [Sync reference](sync-reference.md).
+The sync machines and the queue exist only when at least one GitLab project or Confluence space is configured for import. For each source, the diagram below has its schedule, its ImportSource execution and its IndexSource run, with the queue and the Knowledge Base that both sources share.
 
 ??? example "The sync on AWS"
 
@@ -197,11 +197,7 @@ In order to stop 2 runs from importing and indexing the same source at once (rac
 
 In order to make a GitLab Markdown file or Confluence page searchable without re-embedding unchanged bytes, the importer writes only changed bodies and metadata files to S3. The Knowledge Base runs semantic chunking, embeds chunks into S3 Vectors, and marks held-back documents `deprecated: true` so questions skip them ([Answering](answering.md)).
 
-To see each stage, read [Stages 1 to 4 of the RAG pipeline](sync-reference.md#stages-1-to-4-of-the-rag-pipeline), [Stages 5 to 8](question-path-reference.md#stages-5-to-8-of-the-rag-pipeline), [Code tour](code-tour.md#from-a-sample-document-to-a-cited-answer) and [Personal data and retention](data-flow-inventory.md).
-
 ## What Content owners and the Owner see
-
-A Content owner sees edits in answers once a scheduled sync imports and indexes them ([Publish, change or remove a page](journey-content-owner.md)). Every answer and Refusal shows the Index age. Pages marked deprecated are excluded once indexed, and a project or space removed from the configured list leaves the index on the next sync.
 
 In order to report sync failures, failed runs send 1 email (`"RAG sync: import failed"` or `"RAG sync: index failed"`) and CloudWatch alarms cover freshness silence, timeouts, aborts, dead-letter queues, held-back documents, unreadable scopes and failed Ingestion jobs. To look up every alarm id, threshold and action, read [Alarms](../RUNBOOK.md#sync-alarms).
 
@@ -230,10 +226,3 @@ In order to report sync failures, failed runs send 1 email (`"RAG sync: import f
         QDLQ -.-> OPS
         KB -.->|"documents failed<br/>in an ingestion<br/>job"| OPS
     ```
-
-In 2 rare cases a failed sync sends no email, and the freshness alarm of the source still fires later, at the age given on the [alarms page](../RUNBOOK.md#a-source-has-no-recent-complete-sync). To see those cases, read [Limits and trade-offs](sync-reference.md#limits-and-trade-offs) in the Sync reference. To reset one project or space by hand, the Owner follows [Reset a scope or a source](../operations.md#reset-a-scope-or-a-source).
-
-| Alarm | Exact name |
-|---|---|
-| Freshness alarm of GitLab | `IndexSourceSourceFreshnessAlarmgitlab` |
-| Freshness alarm of Confluence | `IndexSourceSourceFreshnessAlarmconfluence` |

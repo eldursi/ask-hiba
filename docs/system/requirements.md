@@ -1,6 +1,6 @@
 # Requirements
 
-On this page we list what HIBA must do and how well it must do it, in plain words and with no code. For each requirement the page gives how we meet it and where it is checked, which is the test that checks it or "not checked yet". Each row describes what the system does. You will find what is outstanding on [Status and risks](status-and-risks.md), where each requirement keeps its id: the requirements we do not meet yet, and the requirements, such as CHAT-9 and SEC-2, that have not yet run in the company account or Backstage host.
+On this page we list what HIBA must do and how well it must do it, in plain words and with no code. For each requirement the page gives how we meet it and where it is checked, which is the test that checks it or "not checked yet". [Status and risks](status-and-risks.md) lists the requirements we do not meet yet and those that have not yet run in the company account or Backstage host.
 
 The [Architecture page](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [Sync reference](sync-reference.md#limits-and-trade-offs).
 
@@ -19,7 +19,7 @@ For each question, HIBA finds passages, writes an answer and decides whether to 
 | ANS-5 | Every citation must point to a passage we retrieved, each source must get 1 number, and the system must refuse when no citation resolves. | [Answering](answering.md) explains how we number and resolve citations. | Test of the answer policy |
 | ANS-6 | A follow-up question must be answered with the earlier questions and answers of the conversation as context. We use a window of the latest questions and answers, and a conversation expires a set time after its last saved question and answer. | A follow-up carries a session id, and we rewrite it into a standalone question for retrieval ([Answering](answering.md)). A stale id starts a new conversation. | Test of the answer path |
 | ANS-7 | When the index is old, never synced or unreadable, the system must still answer and say so. The answer warns when the index is older than a set age. When the index age cannot be read, the answer reports it as unknown. | Every answer and refusal carries the index age and flags for stale and partial. A failed read of the sync status gives an unknown age and an entry in the audit record. | Test of the index age check |
-| ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask 6 types of personal data in an answer. Names, email addresses, phone numbers and usernames are not masked. | A guardrail on the model call blocks prompt attacks and masks address, password, AWS access key, AWS secret key, card number and UK National Insurance number. | Architecture test of the guardrail |
+| ANS-8 | The system must refuse a question that looks like a prompt attack, and must mask personal data in an answer. Names, email addresses, phone numbers and usernames are not masked. | A guardrail on the model call blocks prompt attacks and masks address, password, AWS access key, AWS secret key, card number and UK National Insurance number. | Architecture test of the guardrail |
 | ANS-9 | Retrieval must combine keyword search and vector search. | One query sends a vector part and a keyword part, and we fuse the two rankings ([Answering](answering.md)). | Test of hybrid retrieval |
 | ANS-10 | The Owner must be able to set how many passages retrieval returns, without a code change. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives the default. A wider setting of 20 to 40 is an idea on the [quality roadmap](../quality-roadmap.md). | A deploy setting sets the number, with a default for a cold start. | Architecture test of stack ownership |
 | ANS-11 | Retrieval must leave out documents marked deprecated, unless a setting turns that filter off. | The query filter drops documents whose deprecated attribute is true ([Answering](answering.md)). | Test of hybrid retrieval |
@@ -64,7 +64,7 @@ In order to answer from the GitLab and Confluence pages, we copy them into stora
 | SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | Architecture test of the source record |
 | SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | Not set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | SYNC-16 | Failed run starts must be kept for inspection and retry, in a dead-letter queue. | The schedule and the index request queue each have a dead-letter queue with an alarm. | Architecture test of the sync alarms |
-| SYNC-17 | Every sync call must stop before its time limit. An importer call stops 2 minutes before its 15-minute limit. | Each importer call stops a fixed margin before its timeout, and the cleanup function does the same. | Test of the importer Lambda |
+| SYNC-17 | Every sync call must stop before its time limit. | Each importer call stops a fixed margin before its timeout, and the cleanup function does the same. | Test of the importer Lambda |
 
 ## Indexing
 
@@ -76,7 +76,7 @@ Bedrock parses, chunks and embeds the stored pages, and an S3 Vectors index hold
 | INDEX-2 | Vectors must live in an S3 Vectors index, with 1 data source per source folder. | One Knowledge Base on an S3 Vectors index has 1 data source for each indexed folder. | Architecture test of stack ownership |
 | INDEX-3 | The sync state files must stay outside the indexed folders. | The list of indexed folders leaves out the state folder. | not checked yet |
 | INDEX-4 | The system must start 1 Ingestion job for each index request, so a failed job heals on the next run. Bedrock runs 1 Ingestion job at a time. | The index state machine starts the job for each request, and the importers start none. | Test of the index state machine |
-| INDEX-5 | Starting an Ingestion job must be safe to repeat and must survive throttling. A busy or throttled start retries 3 times, 5 minutes apart. | Each run uses a fixed token derived from the execution name, so a repeated start does not create a second job. | Test of the index state machine |
+| INDEX-5 | Starting an Ingestion job must be safe to repeat and must survive throttling. | Each run uses a fixed token derived from the execution name, so a repeated start does not create a second job. | Test of the index state machine |
 
 ## Cost
 
@@ -105,11 +105,11 @@ In order to measure answer quality, we use an evaluation set and pass marks. An 
 | EVAL-4 | The scorer must compare each category with its pass mark, and fail the run when one falls below it. | The scorer compares each category's accuracy with its pass mark, and the command exits non-zero when one falls below. | Test of the scoring command |
 | EVAL-5 | The pass marks must be calibrated on the company evaluation set. | Placeholders only (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | EVAL-6 | We must be able to run the evaluation set end to end against a deployed system. A reply that cannot be read makes the run inconclusive. | A live runner posts each case's question to the deployed API. A non-refusal case passes only when it is not refused and cites the expected source. | Test of the live evaluation runner |
-| EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. Off by default, and a deploy setting turns it on. Dev only. Each case takes 1 unit of the daily cap. A run has 15 minutes, which fits about 25 cases at the 35-second limit per question; the starter set holds 28. The run sends no shared secret, so the protected mode refuses it. | A schedule rule starts a runner function that runs the bundled set through the live runner and logs the result. | Test of the scheduled evaluation runner |
+| EVAL-7 | The evaluation set must be able to run on a schedule against the deployed system. Off by default, and a deploy setting turns it on. Dev only. Each case takes 1 unit of the daily cap. The run sends no shared secret, so the protected mode refuses it. | A schedule rule starts a runner function that runs the bundled set through the live runner and logs the result. | Test of the scheduled evaluation runner |
 | EVAL-8 | We must score answer quality: faithfulness, relevance, context precision and context recall. | Partial (opt-in Eval judges uncalibrated, no context precision or recall; tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | EVAL-9 | CI must run the evaluation scorer on every change. It scores live results only when a live run's results are supplied. The Evaluation reports and blocks nothing. | A CI job checks that the scorer fails on a fixture below the pass mark, and scores a live run's observations when they are supplied. | not checked yet |
 | EVAL-10 | The system must record feedback on each answer without slowing or changing the answer. No source IP is stored. Feedback expires. | A feedback endpoint writes one row per answer with an expiry of 30 days. | Test of the feedback handler |
-| EVAL-11 | A quick check must test the contract of a deployed system, with 4 cases and 7 checks. | The quick check tests a grounded question, an out-of-corpus question, empty text and a feedback post. | Test of the quick check |
+| EVAL-11 | A quick check must test the contract of a deployed system. | The quick check tests a grounded question, an out-of-corpus question, empty text and a feedback post. | Test of the quick check |
 | EVAL-12 | A live run must meet an overall pass rate. | No overall floor exists (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | EVAL-13 | An out-of-corpus question must be refused on every repeated run. The refusal comes from the check in ANS-4. | The second answer check refuses the question. | not checked yet |
 | EVAL-14 | We must measure how precisely and how completely the system refuses out-of-corpus questions. | Not measured (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
@@ -120,8 +120,8 @@ In order to serve about 25 daily users at the lowest running cost, we run the sy
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
-| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. Our handler ends the request 4 seconds before the Lambda timeout, so it can still return its own error and write the audit record. | The API entry cancels the request before the Lambda times out. If the hard timeout fires first, the caller gets a gateway 504. | Test of the question handler |
-| SPEED-2 | Slow answers must raise an alarm before users see timeouts: when the slowest 5 percent of answers take 20 seconds or more over 5 minutes. | The alarm threshold is 80 percent of the query timeout, so it follows a timeout change. | Architecture test of observability |
+| SPEED-1 | A question must finish within the serving time limit, and past it the caller must get our own timeout error. | The API entry cancels the request before the Lambda times out. If the hard timeout fires first, the caller gets a gateway 504. | Test of the question handler |
+| SPEED-2 | Slow answers must raise an alarm before users see timeouts. | The alarm threshold is 80 percent of the query timeout, so it follows a timeout change. | Architecture test of observability |
 | SPEED-3 | Questions must meet a stated end-to-end time budget. | Response times are measured, no budget set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | SPEED-4 | A new retrieval step must not multiply time and cost unnoticed. | No target set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. The limit is the API Gateway stage throttle. | The stage allows a fixed rate and burst below the reserved Lambda slots. A sudden parallel burst still reaches the Lambda and throttles there. | Architecture test of the question API |
@@ -148,7 +148,7 @@ The Owner needs the following to run the system.
 |---|---|---|---|
 | OPS-1 | The system must audit every question request, including the ones it rejects. An answered request is refused when its audit write fails. A rejected request is logged as far as possible. | Each record holds the time, source IP, question text, outcome and status. A request rejected at the API entry writes a best-effort record. | Test of the question handler |
 | OPS-2 | Every response must lead to its server logs. | The trace id is the API Gateway request id when present, otherwise a new id, and it matches the audit record. | Test of the question handler |
-| OPS-3 | Serving failures must raise alarms: 5 server errors or 5 Lambda errors in 5 minutes, any throttle, and any Budget watcher error. | Alarms on the API, the query Lambda, the answer duration and the Budget watcher. | Architecture test of observability |
+| OPS-3 | Serving failures must raise alarms. | Alarms on the API, the query Lambda, the answer duration and the Budget watcher. | Architecture test of observability |
 | OPS-4 | Sync failures must raise alarms. | Each importer has error and duration alarms, each sync state machine alarms on timed-out and aborted runs, and the dead-letter queues and the Knowledge Base failure count each have an alarm. | Architecture test of the sync alarms |
 | OPS-5 | Every alarm and its recovery must go to 1 shared alert topic. | Both stacks use 1 alert topic with an alarm action and an OK action. | Architecture test of observability |
 | OPS-6 | A person must receive the alerts. | Placeholder address in production template (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
@@ -194,44 +194,36 @@ In order to keep the code testable and the documents correct, we meet the requir
 |---|---|---|---|
 | CODE-1 | Only the AWS code folders may import AWS packages. | A lint rule and an architecture test check the imports. | Architecture test of the AWS import rule |
 | CODE-2 | Every outside service must sit behind 1 interface with 1 production version and 1 fake. | Each interface has 1 production version and 1 fake, and both pass 1 shared suite. | Architecture test of interface fakes |
-| CODE-3 | The architecture rules must run as tests: 19 test suites. | The suites named architecture test hold the rules, and they change only with a new decision. | The architecture tests |
+| CODE-3 | The architecture rules must run as tests. | The suites named architecture test hold the rules, and they change only with a new decision. | The architecture tests |
 | CODE-4 | One checkpoint must check every change: 3 commands, run 1 at a time. | `pnpm run check`, `pnpm run lint:cfn` and the strict documentation build. | not checked yet |
 | CODE-5 | The question path must run end to end with fakes and no AWS. | A test builder wires the whole query path on fakes. | Test of the wiring of the question path |
 | CODE-6 | The sync tests must run with no AWS calls. The live suites are opt-in. | The tests use in-memory fakes, and a live suite skips without its variable. | not checked yet |
 | CODE-7 | A dependency must be added only when it removes more code than it adds or does platform work. | We keep the dependencies to the CDK, the test and build tools, the AWS clients and an HTML parser. | not checked yet |
-| CODE-8 | CI must run the checkpoint on every change. | The CI file defines 6 validate jobs. | not checked yet |
+| CODE-8 | CI must run the checkpoint on every change. | The CI file defines the validate jobs. | not checked yet |
 | CODE-9 | Decisions must be recorded, in line with the documents and the glossary. | Decisions live in the architecture decision records, and a record wins over prose. | not checked yet |
 | CODE-10 | The API response and the source record must each have 1 contract file that both sides test against. | One contract file describes the response and one the source record. | Architecture test of the response contract |
 | CODE-11 | The documents must build with no broken links, state the numbers the code uses and use plain words. | No automatic check covers plain words. | not checked yet |
 
 ## Left out by decision
 
-We left these out on purpose, and adding one starts with a new decision. [Why this design](why-this-design.md) explains the architectural trade-offs behind these boundaries, and the [ADR index](../adr/index.md) lists the long-term decisions.
+We left these out on purpose.
 
-- Streaming answers. The Grounding check needs the complete answer, so a streamed answer would reach the employee before it was checked.
-- A retrieval-score floor that decides whether to answer. In-corpus and out-of-corpus scores overlap, and the second answer check does that job.
-- A guarantee of how fast a deleted document stops being cited. Bedrock controls that speed.
-- An uptime target, a recovery point or a recovery time. Recovery is a manual restore or rebuild in eu-west-1.
+- Streaming answers.
+- A retrieval-score floor that decides whether to answer.
+- A guarantee of how fast a deleted document stops being cited.
+- An uptime target, a recovery point or a recovery time.
 - Per-user sign-in at the API, access control per document, and separate tenants.
 - An agentic loop or multi-step retrieval on the answer path.
 - A Jira source.
-- Webhooks or real-time sync. A webhook adds a public route and a GitLab Premium dependency.
+- Webhooks or real-time sync.
 - Cost per team.
 - An IP allowlist.
 - Models outside the EU.
 
 ## Future work
 
-We plan these after the first release, and each one starts with a new decision.
+We plan these after the first release.
 
-- Attachments. We would index the text of a page's attachments (PDF, Word, Excel) and diagram source files (draw.io). The importer accepts only UTF-8 text, so attachments need their own path for binary files, and each one needs a metadata file that points to its parent page.
-- Images. We exclude images and video, and the parser keeps only an image's alt text.
-
-??? note "Open questions before adding images"
-
-    - The answer has no field for an image, and no signed-in route serves one (public links are not acceptable while the API is open).
-    - Each vision-model call adds cost and run time, with no limit per run.
-    - The page check misses an image that changes while page text stays the same.
-    - Generated image descriptions raise grounding and prompt-injection questions.
-    - EU options are limited (Nova Multimodal Embeddings is US East only, Bedrock Data Automation in the EU is unconfirmed, Titan Multimodal Embeddings caps text at 256 tokens, and a parser change cannot happen in place).
-- A production MCP server, so coding tools can ask the corpus through the Model Context Protocol. We chose to use only our own server, for Cursor and Kiro first, hosted on AgentCore Gateway.
+- Attachments (PDF, Word, Excel) and diagram source files (draw.io).
+- Images and video.
+- A production MCP server for coding tools.

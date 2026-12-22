@@ -28,21 +28,13 @@ In order to refuse unsupported answers, we set a configurable threshold, and it 
 
 The grounding guardrail runs on the Standard tier through the EU cross-Region guardrail profile, with 1 filter, grounding. We do not use the relevance filter until it has its own test. The grounding inputs (question, answer and cited passages) can be processed in eu-central-1, eu-west-1, eu-west-3 or eu-north-1, so the EU-only rule holds.
 
-CloudFormation has no grounding tier property on its guardrail resource. In order to set the tier, a CloudFormation custom resource, which calls the Bedrock API directly, creates, updates and deletes the grounding guardrail, and it is the only writer of that guardrail. The custom resource sends the full policy, tier setting included, on create and on every update: AWS says that an update without it resets the tier to Classic. It also installs the latest AWS SDK in its own runtime, because the SDK that the runtime ships can drop the tier field. The guardrail version that we publish is a native CloudFormation resource, and the guardrail must move to a native resource when CloudFormation has the property.
+CloudFormation has no grounding tier property on its guardrail resource. In order to set the tier, a CloudFormation custom resource that calls the Bedrock API directly is the only writer of the grounding guardrail, and it always sends the full policy, tier setting included, because AWS resets the tier to Classic on an update without it. The guardrail must move to a native resource when CloudFormation has the property.
 
 After grounding passes, the non-answer check asks a model for 1 word, `ANSWERED` or `NO_ANSWER`, through the Bedrock Converse API. The answer policy refuses only on an explicit `NO_ANSWER`. When the non-answer check is unsure, it returns `ANSWERED`, and when it is down, the system returns the grounded answer without the check. An environment setting turns the check off.
 
-In order to show the right text for a refused turn, we apply 5 rules:
+The [Answer policy stage](../system/question-path-reference.md#stage-8-answer-policy) and [Chat messages](../system/chat-messages.md) give the text that a refused turn shows. A refused turn is stored in the conversation with an empty answer and no sources.
 
-- A grounding refusal, or an empty draft (the model's first output, before the answer policy) with no guardrail block, gives the standard refusal text.
-- An explicit `NO_ANSWER` counts as refused in the response, the audit record and the evaluation, with no citations, and the user reads the model's own reply, not the standard refusal text.
-- A reply equal to the guardrail block text becomes the standard refusal text, because the frontend finds a guardrail block by its text.
-- An empty draft marked as a guardrail block gives the guardrail block text.
-- A refused turn is stored in the conversation with an empty answer and no sources.
-
-A second guardrail, the input-output guardrail, runs in the generation call. It has no grounding filter, so the answer policy stays the only grounding check, and it has no topic policy. It blocks prompt attacks and harmful content in the question, and it masks 6 types of personal data in the answer, while names, emails, phones and usernames stay visible. A blocked question is a refusal with the guardrail block text, and the audit record names the input block as its trace event. A deployment setting chooses the tier of the input-output guardrail (see the Where it lives table). The grounding guardrail is always Standard.
-
-A change to the threshold, a message or the profile creates a new version of the grounding guardrail. A change to the personal data list, a filter strength, the tier or either blocked message creates a new version of the input-output guardrail. An architecture test pins both versions.
+A second guardrail, the input-output guardrail, runs in the generation call. It has no grounding filter, so the answer policy stays the only grounding check. It blocks prompt attacks and harmful content in the question and masks personal data in the answer; [AWS resources](../system/aws-resources.md#2-amazon-bedrock-guardrails) lists its filters. A deployment setting chooses its tier (see the Where it lives table), and the grounding guardrail is always Standard. A change to either guardrail's settings creates a new version, and an architecture test pins both versions.
 
 This decision does not cover the index status read, which never stops an answer.
 
@@ -62,26 +54,14 @@ This decision does not cover the index status read, which never stops an answer.
 | What | Where |
 | --- | --- |
 | The grounding check | `AnswerPolicy.finalise`; the only grounding check; [Answer policy](../system/question-path-reference.md#stage-8-answer-policy) |
-| Grounding call | `ApplyGuardrail` |
 | Grounding adapter and input limits | `src/implementations/bedrock/guardrails-grounding.ts` |
-| Refused reply | `refused: true` |
 | Refusal text | `REFUSAL_TEXT`; the texts the reader sees are on [Chat messages](../system/chat-messages.md) |
-| Guardrail block text | `GUARDRAIL_BLOCK_TEXT` |
 | Threshold | `groundingThreshold` row in `contracts/query-settings.ts`, which holds the code default of 0.7; context `groundingThreshold`; dev `--context groundingThreshold`; production in `deployment/production.json` |
 | Guardrail profile and filters | `eu.guardrail.v1:0`; filter `GROUNDING`; `RELEVANCE` not used |
 | Grounding guardrail custom resource | `AwsCustomResource` `GroundingGuardrail` in `infra/constructs/query-guardrails.ts`; guardrail name `rag-grounding-guardrail`; policy carries `tierConfig` |
-| CloudFormation resources | `AWS::Bedrock::Guardrail` (no tier property), `AWS::Bedrock::GuardrailVersion` |
 | Tier setting of the input-output guardrail | context `guardrailTier`, `classic` (default) or `standard` |
 | Non-answer check | `BedrockNonAnswerCheck` |
-| Backend failure on an empty model reply | `generation/backend-unavailable` |
-| Non-answer check switch | `NON_ANSWER_CHECK=off` |
-| Question block text | "I can't help with this request." |
-| Prompt attack filter on the question | `PROMPT_ATTACK` at HIGH |
 | Non-answer model | `nonAnswerCheckModelArn`, else `modelArn` |
-| Content filters on the question | `SEXUAL`, `HATE` at HIGH; `VIOLENCE`, `INSULTS`, `MISCONDUCT` at MEDIUM |
-| Masked personal data types | `ADDRESS`, `PASSWORD`, `AWS_ACCESS_KEY`, `AWS_SECRET_KEY`, `CREDIT_DEBIT_CARD_NUMBER`, `UK_NATIONAL_INSURANCE_NUMBER` |
-| Trace event of a blocked question | `guardrail-intervened/input` |
-| Version fingerprint test | `tests/architecture/guardrail-version.architecture.test.ts`; imports `IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE` from `contracts/runtime-constants.ts` |
 | Calibration needs the real-corpus Evaluation set and pass marks | The Owner runs the Evaluation in [Company evaluation set](../deploy/company-evaluation-set.md) and picks the value (step 6 of that page) |
 | Evaluation rules | `eval/AGENTS.md` |
 | Index status read never stops an answer | [ADR-0027](0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) |

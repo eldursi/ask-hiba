@@ -19,7 +19,6 @@ We keep everything we remember about a project or space in 1 state file, and eve
 
 - The state file holds the change cursor, the Owner mark, what was stored for each document, the held-back and failure records, and the keys of the batch that is writing now. The state file lies outside every indexed prefix. The change cursor marks where the last import stopped: for GitLab the HEAD SHA of the default branch, for Confluence the space id.
 - Every state write is conditional on the ETag of the previous write, and a refused write ends the call. The ETag is the identifier S3 gives each stored version of an object.
-- A state write that fails with `AccessDenied` or `NoSuchBucket` keeps that error name. Other refusals and lost write answers become `ScopeOwned`; every failure ends the call without further writes.
 - Every corpus write is conditional too, and the write order inside a document makes a half-written pair safe to index.
 - After a crash, the next call fetches the unfinished keys from the source again. It deletes nothing and does not block indexing. No bytes are staged outside the corpus.
 - Cleanup of a removed project or space takes the Owner mark before it deletes anything, and deletes the state file last.
@@ -50,10 +49,5 @@ To see the format of the state file, the write order, the version identity of ea
 | --- | --- |
 | State file key | `ingestion-state/<source>/<URL-encoded scope>.json` in the Corpus bucket |
 | Conditional writes | `If-Match` on the previous ETag; `If-None-Match: *` for a new object |
-| Error for a refused state write | `AccessDenied` and `NoSuchBucket` keep their names; other refusals and lost write answers become `ScopeOwned` |
-| Batch and recovery fields | `inFlight`, `refetch` |
-| Recovery log event | `RAG_INGEST_RECOVERED` |
-| State size log field | `stateBytes` |
-| Code term for a project or space | scope |
 | Language of ingestion | [ADR-0025](0025-ingestion-runs-on-nodejs.md) |
 | Workflows | [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md) |

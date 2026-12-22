@@ -1,6 +1,6 @@
 # 3. Verify and go live
 
-In order to turn the 2 created stacks into a verified service you can open to Users, start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the first 4 account setup steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the read-only Owner AWS role, involving an AWS admin or token holder where needed), and then run the checks after them. When a step gives a result that is not described here, stop and report, as the [deployment guide](../deployer-guide.md) says.
+In order to turn the 2 created stacks into a verified service you can open to Users, start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the first 4 account setup steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the read-only Owner AWS role, involving an AWS admin or token holder where needed), and then run the checks after them.
 
 Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and note how many you used.
 
@@ -46,15 +46,13 @@ No configured source can sync until its token is in AWS. The deploy creates 2 se
 | GitLab | `GitlabToken` | `{"token":"<token>"}` |
 | Confluence | `ConfluenceToken` | `{"email":"<service account email>","token":"<token>"}` |
 
-Tokens go only into Secrets Manager. Never put a token in `deployment/production.json`, `cdk.json`, a context value, Git, a CI artifact or shell history.
-
 > Do not pass the token as a command-line argument: `--secret-string '{"token":"glpat-..."}'` writes it
 > into shell history and shows it in `ps` while the call runs. Read it with `read -r` while `stty -echo` hides the input, into a
 > file that `umask 077` makes private, and pass `file://`.
 
 The token holder runs this block in their own shell, with the secret ids that you give them (or have the person with AWS admin rights run the 2 `describe-stack-resources` commands first). Run only the parts for the sources you use.
 
-The block works in both zsh and bash because it uses `stty -echo` and `read -r` instead of `read -p`. The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and run `unset TOKEN` before you try again.
+The shell refuses to overwrite an existing token file. If that happens, stop and inspect the existing file before you remove it and try again. If a command fails or you interrupt it, run `stty echo` to show typed input again, remove the temporary file and run `unset TOKEN` before you try again.
 
 ```bash
 GITLAB_SECRET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack --region eu-west-1 \
@@ -102,7 +100,7 @@ Once the stacks exist, the review job refuses to write the review artifact that 
 aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --query "CostAllocationTags[0].Status" --output text
 ```
 
-The command prints `Active`. The pre-deploy checks show a `WARN` for an inactive tag before the first deploy and a `FAIL` once the stacks exist. `pnpm run deploy:review` uses the same rule, except that a stack in `ROLLBACK_COMPLETE` does not count as existing. If the CI identity cannot read the tag status, the review prints a `WARN` and continues. That is why you always run the command above.
+The command prints `Active`. If the CI identity cannot read the tag status, the review prints a `WARN` and continues, so always run the command above.
 
 ### Create the Owner's AWS role
 
@@ -125,7 +123,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `bedrock:GetIngestionJob`, `bedrock:ListDataSources` | The Knowledge Base | Reading the failure reasons of an ingestion job |
    | `scheduler:ListSchedules`, `scheduler:GetSchedule` | The sync schedules | Reading the state of a schedule |
 
-   The operations procedures also hold actions that change the system: start a sync, set or clear the Spend stop, delete objects, stop the feedback emails and disable a schedule. This read-only role does not hold them. Naming the operational write role that runs those actions and the permanent incident contact remains an explicit outstanding go-live item (rows 5.1 and 5.6 of [Status, risks and owner actions](../system/status-and-risks.md#operations)).
+   The operations procedures also hold actions that change the system: start a sync, set or clear the Spend stop, delete objects, stop the feedback emails and disable a schedule. This read-only role does not hold them.
 
 3. Attach the managed policy `SyncNoRedrive` (created by `RagIngestionStack`) to this role and to every role a person or agent uses that can redrive the sync (including deploy and admin roles). The policy denies `states:RedriveExecution` on both sync step functions because a redrive resets the machine timeout and breaks the fixed lock expiry ([Limits and trade-offs](../system/sync-reference.md#limits-and-trade-offs)). Step Functions has no resource policy, so the deny goes on each role. Find the policy with:
 
@@ -170,7 +168,7 @@ Users reach HIBA only through the 2 HIBA plugins in Backstage, and the later ste
 2. The Backstage owner installs both plugins and sets `rag.apiBaseUrl` to that URL, as sections 1 to 3 of the Backstage plugin guide describe. In mode `secret-header`, the Backstage owner also follows its section "The API's secret-header mode", which gives Backstage the shared secret.
 3. The Backstage owner runs section 4, "Quick check", of that guide.
 
-The Backstage owner reports the result that section 4 describes: an answer with at least 1 citation, or, before the first sync has indexed the page it asks about, the refusal "Couldn't find an answer". Either result shows that sign-in, the backend plugin and the API answered. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
+The Backstage owner reports the result that section 4 of the guide describes. A 502 "Backstage could not reach HIBA" or a 403 "Access refused" has its fix in section 5 of the guide.
 
 ### Check that the model profile has the cost tag
 
@@ -210,24 +208,7 @@ The first sync copies configured pages into the search index and is the only che
       IS->>IS: FinaliseResult writes the last complete sync
     ```
 
-Any failure that a step function handles ends in an email to the ops topic: "RAG sync: import failed" or "RAG sync: index failed". A step function timeout or a manual stop sends no such email. Instead, these alarms notify the ops topic: `ImportSourceTimedOutExecutionsAlarm`, `ImportSourceAbortedExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` and `IndexSourceAbortedExecutionsAlarm`.
-
-1. Start the GitLab sync and read its result. The step functions are named `RagIngestionStack-import-source` and `RagIngestionStack-index-source`.
-
-   ```bash
-   RUN="manual-$(date -u +%Y%m%dT%H%M%SZ)"
-   IMPORT_SM=$(aws stepfunctions list-state-machines --region eu-west-1 \
-     --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
-   INDEX_SM=$(aws stepfunctions list-state-machines --region eu-west-1 \
-     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
-   aws stepfunctions start-execution --region eu-west-1 --state-machine-arn "$IMPORT_SM" \
-     --name "$RUN" --input '{"source":"gitlab"}'
-   # Later: the ImportSource run first, then the IndexSource run named gitlab-$RUN.
-   aws stepfunctions describe-execution --region eu-west-1 --query "[status,output]" --output text \
-     --execution-arn "${IMPORT_SM/:stateMachine:/:execution:}:$RUN"
-   aws stepfunctions describe-execution --region eu-west-1 --query "[status,output]" --output text \
-     --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN"
-   ```
+1. Start the GitLab sync and read its result with the commands of [Full sync via ImportSource](../operations.md#full-sync-via-importsource); in production `$INGESTION_STACK` is `RagIngestionStack`, so the step functions are named `RagIngestionStack-import-source` and `RagIngestionStack-index-source`.
 
    - The IndexSource command prints `SUCCEEDED` and its output holds `"outcome":{"status":"indexed"`. That status means the run wrote the last complete sync of the source.
    - `RUNNING` means wait and ask again. `ExecutionDoesNotExist` for IndexSource while ImportSource runs also means wait.
@@ -245,17 +226,11 @@ Any failure that a step function handles ends in an email to the ops topic: "RAG
 
    A `RAG_INGEST_PROJECT_STALE` line, the email "RAG sync: import failed", or the alarm `GitLabImportStaleProjectAlarm` (for Confluence `ConfluenceImportStaleProjectAlarm`) means that a path, a key, a URL or a token is wrong, or that a GitLab project has an empty repository. [When a deploy step fails](when-a-step-fails.md#after-the-deploy) names the fix.
 3. Repeat steps 1 and 2 with `{"source":"confluence"}`, `confluence-$RUN` and a new run name, if Confluence is a source.
-4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM`. A single completed sync is enough, and the alarm does not wait for the full silence window of about 22 hours. The time from the sync to `OK` is not measured. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
+4. Once CloudWatch evaluates the 2-hour period that contains the completed sync's `LastCompleteSyncUpdated` metric, the freshness alarm of each source leaves `ALARM`. A single completed sync is enough. The alarms are `IndexSourceSourceFreshnessAlarmgitlab` and `IndexSourceSourceFreshnessAlarmconfluence`. To read how the freshness alarm works and what to check when it stays in `ALARM`, see [A source has no recent complete sync](../RUNBOOK.md#a-source-has-no-recent-complete-sync).
 
 ### Turn on the sync schedules
 
 The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
-
-This deploy needs 3 things that can take time:
-
-- The cost tag must be Active, which can take up to 24 hours after the first deploy, as the step "Activate the cost tag" says.
-- Written approval recorded on the new review diff.
-- Fresh CI credentials when they are short-lived, refreshed by the person from item 9 in Prepare as [2. Deploy](deploy.md#the-aws-identity) describes.
 
 You can do the next steps first and come back to this one. The schedules then start the sync of each source at 2 fixed times a day. To see the times, read the [Importing and indexing page](../system/importing-and-indexing.md#how-a-sync-starts).
 
@@ -265,19 +240,9 @@ In order to confirm that the deployed system works, you run the checks below and
 
 ### Ask 1 question and run the quick check
 
-To check that a question gets a cited answer from the indexed pages, ask a question that an indexed page answers:
+To check that a question gets a cited answer from the indexed pages, ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
-```bash
-curl -sS -X POST -H 'Content-Type: application/json' \
-  -d '{"text":"<a question your indexed pages answer>"}' \
-  "${RAG_BASE_URL}query"
-```
-
-If the API runs in mode `none`:
-
-- The reply has `"refused":false`, at least 1 entry in `citations`, and an `index` with `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
-- A reply with `"refused":true` and no citations means that the index does not hold an answer. Try a question copied from an indexed page.
-- Then run the quick check with the question that worked. It also checks that a question outside the pages is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
+If the API runs in mode `none`, run the quick check with the question that worked. It also checks that a question outside the pages is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
   ```bash
   RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
@@ -286,8 +251,6 @@ If the API runs in mode `none`:
   The check exits 0. It prints how many questions of the Daily question cap it used; report its summary.
 
 In mode `none` you can also run the Bruno collection against production, as [Query the API directly](../call-the-api-by-hand.md#against-production) describes. It is optional.
-
-In mode `secret-header`, the `curl` call sends no secret. It returns HTTP 403 with `"kind":"request/forbidden"`. Then a User asks the same question in Backstage, and Backstage shows an answer with at least 1 citation.
 
 ### Check the alarms and the alert email
 
@@ -300,14 +263,14 @@ aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix Rag \
 
 The alert email is confirmed in the step "Confirm the alert email", and no alarm is in `ALARM` except the one case below.
 
-- The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source publishes `LastCompleteSyncUpdated` and CloudWatch evaluates that 2-hour period (exact clear latency is unmeasured). If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+- The freshness alarm of a source (`IndexSourceSourceFreshnessAlarmgitlab`, `IndexSourceSourceFreshnessAlarmconfluence`) stays in `ALARM` until the first completed sync of that source (step 4 of [Run the first sync](#run-the-first-sync)). If it stays in `ALARM` more than 4 hours after the first sync ended, follow [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - For any other alarm in `ALARM`, read its row in the [alarm runbook](../RUNBOOK.md), then stop and report.
 
 ### Send 1 thumbs-down report
 
 A thumbs-down report sends an email to the alert address, and this step checks that path. In Backstage, a User clicks thumbs-down, can pick a category or write a comment, and clicks "Send report". The thumbs-down alone sends nothing.
 
-One email arrives at `opsAlertEmail` within about 1 minute. [Feedback emails](../RUNBOOK.md#feedback-emails) in the runbook describes its subject and body. If no email arrives within 10 minutes, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
+Check that 1 email arrives at `opsAlertEmail`, as [FB-3](../release-checks.md#fb-3-a-thumbs-down-sends-one-email) describes.
 
 <a id="find-the-backstage-page-for-the-owners-demo"></a>
 ### Find the Backstage page for the demo
@@ -318,7 +281,7 @@ In order to test and present the service live, confirm a Backstage page that sho
 2. Ask a question on that page that an indexed page answers.
 3. Confirm who can open the page (sign-in or network) and that you can open it from the laptop used for demos.
 
-The page shows an answer with at least 1 citation link. Each question in a demo spends 1 question of the Daily question cap, so bear the cap value in mind when rehearsing and presenting on the same UTC day.
+The page shows an answer with at least 1 citation link.
 
 ### Run the release checks and the access checklist
 
@@ -341,10 +304,6 @@ In order to decide when to open HIBA to Users, confirm each item below is record
 | Operational write role and permanent incident contact | Create the Owner's AWS role, [Status, risks and owner actions](../system/status-and-risks.md#operations) (rows 5.1 and 5.6) | Assigned and recorded (the documented Owner AWS role is read-only) |
 | The API URL, without the last `/` | Give the API URL to the Backstage owner | Configured in Backstage by the Backstage owner |
 | The URL of the Backstage demo page and who can open it | Find the Backstage page for the demo | Cited answer confirmed in Backstage |
-| The questions of the Daily question cap used during checks, and the cap value | Every step that asks a question | Cap usage noted |
-| Every check that failed or did not give its expected result, with its command and output | Every step | Resolved or recorded as blocking go-live |
 | The output of every release check, and evidence for every point of "Before access opens" (with any point lacking evidence flagged as blocking access) | Run the release checks and the access checklist | Every required point has evidence; access stays closed while any point lacks evidence |
-| Observations for each unmeasured claim checked during setup | Every step | Observations recorded |
 | The candidates file and the per-category lines of the first evaluation run (or the `secret-header` note) | Build the company evaluation set | Evaluation baseline recorded |
 | Who holds each source token, and when it expires, as [The GitLab token](../sources-and-tokens.md#the-gitlab-token) describes | Prepare the sources and their tokens, Put the tokens into their secrets | Expiry tracked |
-| Every command run, with its full output | Every step | Kept as the deploy record |

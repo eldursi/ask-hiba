@@ -28,14 +28,7 @@ A third mode, for example IAM, a private API or Entra ID, needs its own ADR. To 
 
 ### Cost and abuse controls
 
-The API has these cost and abuse controls:
-
-- The query Lambda has a reserved concurrency, which sets aside a fixed number of Lambda slots for it.
-- The API stage throttle, which is the request rate limit of the stage, allows a steady rate and a burst.
-- The daily question limit applies, and so do the AWS budgets. When the actual spend reaches 100 % of the monthly budget, AWS Budgets sends a notification that starts the Budget watcher Lambda, which sets the Spend stop, a DynamoDB item that makes every question be refused. The daily budget only sends email.
-- The Backstage backend plugin limits questions only: questions in flight per user, questions a minute per user, and questions in flight in total. Over a limit, the plugin answers 429 and asks the caller to retry after 5 seconds.
-
-A caller who bypasses Backstage bypasses its limits. Only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately: in a dev test, a burst of parallel requests passed the stage burst. The [Question path reference](../system/question-path-reference.md#limits-on-the-question-path) gives each limit.
+The API has the reserved concurrency of the query Lambda, the stage throttle, the daily question limit with the Spend stop, and the limits of the Backstage backend plugin on questions. A caller who bypasses Backstage bypasses its limits, and then only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately. The [Question path reference](../system/question-path-reference.md#limits-on-the-question-path) gives each limit, and [Cost](../system/cost.md) gives the daily question limit and the Spend stop.
 
 The API has no WAF. A rate-based rule counts requests, not Lambda slots, and so reacts late.
 
@@ -51,15 +44,7 @@ Both kinds of record carry the source IP, the timestamp and the outcome. The rec
 
 ### How the secret header works
 
-The retrieval stack, the CloudFormation stack for answering, creates a secret in Secrets Manager, the AWS service that stores secret values. CDK fills the secret with a random value, and the Owner keeps that value or sets a new one, as described in [Rotate the shared secret](../operations.md#rotate-the-shared-secret).
-
-In this mode the query Lambda gets a variable that names the mode, a variable that holds the ARN of the secret, a read grant on that secret only, and the AWS Parameters and Secrets Lambda Extension. When the Lambda starts a new execution environment, it reads the secret once through the extension and keeps it until that environment ends.
-
-When a request arrives, the query Lambda first compares the header, and only then checks the browser origin and the content type, reads the body, checks the age of the index, and checks the daily question limit and the Spend stop. The comparison compares SHA-256 digests with a constant-time comparison, so timing does not leak the secret.
-
-A request with a missing or wrong header gets 403. On the question route we audit the rejected request, and if the audit write fails, the 403 still returns. The feedback route gets the same check. If the Lambda cannot read the secret, it refuses every request, and the next request reads the secret again.
-
-The Backstage backend plugin sends the header when its shared secret key is set, and its configuration schema marks that key as secret. If the mode name is not one of the 2 allowed modes, the CDK synth that builds the stack fails and lists the allowed modes, and a Lambda that receives an unknown mode value fails when it starts.
+The retrieval stack creates the secret in Secrets Manager, and the query Lambda reads it once per execution environment. A request with a missing or wrong header gets 403, and the Owner rotates the secret as described in [Rotate the shared secret](../operations.md#rotate-the-shared-secret). The mechanism is in the [API protection modes](../system/answering.md#api-protection-modes).
 
 ### Session binding
 
@@ -87,25 +72,7 @@ In this mode we assume that only the backend plugin holds the secret, and the La
 | What | Where |
 | --- | --- |
 | Protection setting and mode registry | context `apiProtection` on `RagRetrievalStack`, registry in `infra/api-protection.ts`; modes `none` (default, no protection) and `secret-header` (shared secret header) |
-| API type and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 |
-| Routes | `POST /query`, `POST /feedback` |
-| Stage throttle (`STAGE_THROTTLE_RATE`, `STAGE_THROTTLE_BURST`) | `infra/constructs/query-api-construct.ts` |
-| Backstage plugin limits | `@internal/plugin-rag-backend`; 429 with `Retry-After: 5` |
-| Block reason over the cap | `cost/over-cap` |
 | Audit policy | `AUDIT_FAILURE_POLICY` in `src/modules/serving/query-handler.ts`; outcome `rejected` for a rejected request |
-| Org-wide daily question limit | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| Secret | logical ID `ProxySecret`; the Owner sets a new value with `put-secret-value` |
-| Header | `x-rag-shared-secret` |
-| Lambda variables | `API_PROTECTION=secret-header`, `API_PROTECTION_SECRET_ARN` |
-| Header check at the edge | `src/implementations/serving/lambda-handler.ts`, digests compared with `timingSafeEqual` |
-| Answer to a wrong or missing header | 403 `request/forbidden` |
-| Plugin key | `rag.sharedSecret`, marked `visibility: secret` in `config.d.ts` |
 | Session binding | `x-rag-user`; `src/modules/serving/session-binding.ts` |
-| Private endpoint option | `execute-api` VPC endpoint |
-| SSO and a third mode | future work, not decided |
 | Risk with `none` | `docs/system/failure-modes.md` |
-| Callers that get 403 | `eval/run_live_eval.mjs`, context `evalSchedule` |
 | Test that pins no resource policy (so no IP allowlist), exactly the modes `none` and `secret-header`, and no `GET` method | `tests/architecture/query-api.architecture.test.ts` |
-| Test of the secret, the variables and the read grant per mode | `infra/api-protection.test.ts` |
-| Test that the composition root accepts the `secret-header` environment | `tests/architecture/env-contract.architecture.test.ts` |
-| Test that pins the stage numbers | `tests/silent-limits.test.ts` |

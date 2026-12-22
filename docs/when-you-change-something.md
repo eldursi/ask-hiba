@@ -10,41 +10,13 @@ In order to let you extend the code without editing its core, the code has 3 pla
 
 `AnswerGeneration` takes the question and conversation history and returns a `Draft` for `AnswerPolicy.finalise` ([Code](system/code.md#interfaces-and-implementations)). `ConverseGeneration` runs hybrid retrieval (`hybridRetriever`), optional Rerank in eu-central-1, `Converse` with the input-output guardrail, and citation marker parsing; `FakeAnswerGeneration` serves tests under the same contract test.
 
-| What | Where it lives |
-|---|---|
-| The method | `AnswerGeneration.generate(question, history)` |
-| The production implementation | `ConverseGeneration` in `src/implementations/bedrock/converse-generation.ts` |
-| The citation parser | `parseCitationMarkers` in the same file |
-| The retriever | `hybridRetriever` in `src/implementations/s3vectors/hybrid-retrieval.ts`; it maps results with `toPassage` in the same file |
-| The retrieval function type | `Retriever` in `src/modules/interfaces/retriever.ts` |
-| The earlier questions and answers of a conversation | `ConversationTable`, behind `ConversationStore` |
-| The test double | `FakeAnswerGeneration` in `src/implementations/fake/fake-answer-generation.ts` |
-| The wiring | `src/compose.ts` |
-| The implementation's test | `src/implementations/bedrock/answer-generation-fake-contract.test.ts` |
-
 ### Query Lambda settings
 
 Every query Lambda setting has one row in `contracts/query-settings.ts` (environment variable, CDK context key, required/optional, parser, default and consumer), so CDK synth and Lambda cold start enforce the same validation ([Query Lambda settings](system/code.md#query-lambda-settings)).
 
-| What | Where it lives |
-|---|---|
-| The settings file | `contracts/query-settings.ts` |
-| The context parser | `parseQueryContext` in `contracts/query-settings.ts`; `infra/retrieval-stack.ts` calls it |
-| The environment writer | `toQueryLambdaEnv` in `contracts/query-settings.ts`; `infra/constructs/query-api-construct.ts` calls it |
-| The settings reader | `readQuerySettings` in `contracts/query-settings.ts`; `src/compose.ts` calls it |
-| The test of both sides | `tests/architecture/env-contract.architecture.test.ts` |
-
 ### The input-output guardrail
 
 The input-output guardrail runs inside `Converse` (filters and masked PII types are listed in [AWS resources](system/aws-resources.md#2-amazon-bedrock-guardrails)). An input block returns an empty Draft with `guardrailBlocked` (`guardrail-intervened/input`), so the Answer policy returns `"I can't help with this request."`. A masked cited answer records `guardrail-intervened/output` and continues to the Grounding check.
-
-| What | Where it lives |
-|---|---|
-| The guardrail declaration | `InputOutputGuardrail` in `infra/constructs/query-guardrails.ts`; its id is passed as `IO_GUARDRAIL_ID` |
-| The masked types | `OUTPUT_PII_ENTITIES` |
-| The block flag | `guardrailBlocked`, set in `toDraft` in `src/implementations/bedrock/converse-generation.ts` |
-| The refusal texts | `GUARDRAIL_BLOCK_TEXT` and `REFUSAL_TEXT`, used in `src/modules/answering/answer-policy.ts` |
-| The audit step values | `guardrail-intervened/input` and `guardrail-intervened/output` |
 
 ### The file and test for each common change
 
@@ -137,17 +109,6 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Production cap 125 and budget 263 USD; conversation window 6; 12 passages; temperature 0.2 and 800 output tokens; 512 tokens per chunk; 4,000 characters; 25 s | [Cost](system/cost.md) (the inputs of the cost calculation). |
 | Budget defaults 84 and 20 USD; conversation window 6 | [1. Prepare](deploy/prepare.md) (when to keep the default, and the follow-up cost rule). |
 | The budget rules: monthly (`dailyCap` × 30 × 0.07 USD, keep 84 if ≤ 84) and daily (`dailyCap` × 0.07 USD, keep 20 if ≤ 20) (home: [Cost](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget)) | [1. Prepare](deploy/prepare.md) (the Owner computes production budgets); [ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) (the reason for the rule). |
-| Rerank sizes 100 and 20 | [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) (the decision names them). |
-| 12 results | [Ideas for answer quality](quality-roadmap.md) (the starting point of a proposal). |
-| Question length 4,000 characters and the 35 s deadline | [Chat messages](system/chat-messages.md) and [Failure modes: question path](system/failure-modes-question-path.md) (the message text quotes them); `skills/ask-hiba/SKILL.md` (the limit the agent must respect); [Requirements](system/requirements.md) and `eval/README.md` (how many cases fit one scheduled run). |
-| The Backstage limits (burst 5, refill 10 a minute, 18 in flight) and the API deadline (home: [Question path reference](system/question-path-reference.md#limits-on-the-question-path)) | [Chat messages](system/chat-messages.md) (when each message shows), [Failure modes](system/failure-modes.md) ("What each failure returns"), [Question path reference](system/question-path-reference.md#request-checks) (the request-check sequence). |
-| Conversation expiry 24 hours and window 6 | `skills/ask-hiba/SKILL.md` (when the agent can reuse a session id). |
-| Retention: feedback 30 days, dead-letter queues 14 days, audit log 1 month | [Alarms](RUNBOOK.md) (how far back to look), [Owner actions](system/status-and-risks.md#the-review-of-the-non-answer-check) (the deadline of the Non-answer check review). |
-| Refusals alarm defaults, 3 in 15 minutes | [Alarms](RUNBOOK.md) (the alarm definition). |
-| The metadata budget and the chunking settings | Root `AGENTS.md` (what cannot change in place); [Failure modes: document path](system/failure-modes-document-path.md) (a probe command). |
-| Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md), [1. Prepare](deploy/prepare.md) (the model the Owner must choose), and [AWS resources](system/aws-resources.md) (`VectorIndex` dimension spec). |
-| The company corpus size | [Requirements](system/requirements.md) (the stated corpus size); the [configuration reference](deploy/configuration-reference.md) (list size examples). |
-| The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Query the API directly](call-the-api-by-hand.md), [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), `skills/ask-hiba/SKILL.md`. |
 
 ### Update the repo explorer and walkthrough players
 
@@ -187,9 +148,7 @@ Finish every change with these steps, in this order.
 
 1. Update the pages that the table above names for your change, and the home page of each fact you changed.
 2. Rebuild the repo explorer with `node scripts/repo-explorer/build.mjs` when you edit `scripts/repo-explorer/code-path-map.json`, `map.json` or `template.html` (player changes in `docs/javascripts/players.js` and `docs/stylesheets/players.css` need no build step).
-3. Run `pnpm run check` and read the test count.
-4. Run `pnpm run lint:cfn` to validate the synthesised CloudFormation templates against `eu-west-1`.
-5. Run `zensical build --strict`. `pnpm run check` does not run it, because the CI job that runs `pnpm run check` uses a Node image with no Python. The CI jobs `cfn-lint` and `documentation` run on Python images, as the [CI pipeline](ci-pipeline.md) describes.
+3. Run the green checkpoint (`pnpm run check`, `pnpm run lint:cfn` and `zensical build --strict`) as the Commands section of the [rules for developers and agents](agent-rules.md#commands) describes, and read the test count. The CI jobs `cfn-lint` and `documentation` run on Python images, as the [CI pipeline](ci-pipeline.md) describes.
 
 ### Where a new page goes
 

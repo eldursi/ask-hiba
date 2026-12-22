@@ -34,14 +34,7 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 - The chunking strategy does not touch the rest of the index. The vector index and the Knowledge Base stay as they are, and the Where it lives table lists the index settings.
 - Deleting a data source deletes its vectors but not the S3 vector bucket (ADR-0016 describes it). In production, a replacement of a data source keeps the replaced data source and its vectors in the index. After such a deploy we delete each replaced data source by hand.
 - Semantic chunking calls a model to find breakpoints, which adds cost. A first full ingestion of the estimated corpus costs about 10 USD in embeddings, an estimate that we have not compared with the bill of a first full ingestion.
-- Adjacent chunks of one document can repeat text. We checked this on the index of our development deployment and found the same sentences and headings in neighbouring chunks of the same page. The table below holds the measurements from that check, and no other file in the repository records them.
-
-| Measurement | Value |
-| --- | --- |
-| Pages checked | 14 pages, stored as 31 vectors |
-| Same-page chunk pairs that share a 60-character run | 8 of 33 |
-| Page 98004 "Auth token lifetimes", 2 chunks | both hold "Refresh tokens live for 30 days and rotate on every use." and the heading "Token types" |
-| Page 98004, 2 other chunks | both hold the title and owner row |
+- Adjacent chunks of one document can repeat text. We checked this on the index of our development deployment and found the same sentences and headings in neighbouring chunks of the same page.
 
 - We revisit this decision if retrieval quality shows that repeated text between chunks hurts answers, because that would make an overlap Lambda worth its cost.
 
@@ -50,12 +43,7 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 | What | Where |
 | --- | --- |
 | Chunking settings | `infra/constructs/s3-vectors-kb-construct.ts`: `SEMANTIC`, `maxTokens: 512`, `bufferSize: 1`, `breakpointPercentileThreshold: 95` |
-| Data source prefixes | `gitlab/`, `confluence/` |
-| Fixed-size strategy | `FIXED_SIZE` |
 | Data source names and suffix | `rag-s3v-kb-s3-gitlab-sem`, `rag-s3v-kb-s3-confluence-sem`; suffix `-sem` |
 | Test that pins the strategy, the 3 values and the names | `tests/architecture/stack-ownership.architecture.test.ts` ("IngestionStack has one single-prefix data source per indexed prefix") |
-| A replacement under the same fixed Knowledge Base name fails with a 409 | `AGENTS.md`, "Cannot change in place" |
 | Deletion behaviour | `dataDeletionPolicy: DELETE`; production `UpdateReplacePolicy: Retain`; manual cleanup with `DeleteDataSource` |
 | Vector index settings (unchanged by chunking) | `EMBEDDING_DIMENSIONS`, cosine, float32, 5 `nonFilterableMetadataKeys` |
-| Index check | `ListVectors` on the dev index |
-| CloudFormation property | `ChunkingConfiguration`, "Update requires: Replacement" |

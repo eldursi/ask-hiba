@@ -1,6 +1,6 @@
 # Failure modes
 
-HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment in eu-west-1. For each alarm and each sync email, the [alarms page](../RUNBOOK.md) explains what to check or do first, and the [operations page](../operations.md) gives the procedures.
+HIBA can fail at many points on the way from a scheduled sync to an answer. For each failure we record what the system does next, what users see and how we probe it on the dev deployment in eu-west-1.
 
 ## Error overview
 
@@ -79,7 +79,7 @@ The query Lambda answers in the order that [the question path](answering.md#the-
 
 ### What each failure returns
 
-To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q10`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind because the response body has no `error` field.
+To find which status and error name a failure returns, look up the stop in this table. Each link opens the failure id (`Q1` to `Q9`) on the [question path failures](failure-modes-question-path.md) page; [Failure ids, table columns and severity](#failure-ids-table-columns-and-severity) explains the id scheme. The column `kind` holds the error name, and "(client)" means the browser client sets that kind because the response body has no `error` field.
 
 | Where it stops (row) | Trigger | HTTP | `kind` |
 |---|---|---|---|
@@ -92,7 +92,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Refusal in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
 | API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
 | API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
-| API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy ([known issue](#known-issues-in-the-error-text)) | 502 `{"message"}` | `busy` (client) |
+| API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy | 502 `{"message"}` | `busy` (client) |
 | API entry ([Q3.0](failure-modes-question-path.md#q3-api-entry)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` |
 | API entry ([Q3.1](failure-modes-question-path.md#q3-api-entry)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` |
 | API entry ([Q3.2](failure-modes-question-path.md#q3-api-entry)) | Content type is not JSON | 415 | `request/unsupported-media-type` |
@@ -116,17 +116,9 @@ To find which status and error name a failure returns, look up the stop in this 
 
 A non-answer shows the model's own reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
-### Known issues in the error text
-
-One mapping in the client reads wrong to a user: a configuration error at cold start reads as "HIBA is busy". The code behaves as described, and no ticket exists to change it.
-
-??? note "Why a cold-start misconfiguration reads as busy"
-
-    A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to the kind `busy`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
-
 ## Failure ids, table columns and severity
 
-In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. A few numbers are not used: a missing number is a removed row, and the other ids keep their numbers so that those citations stay valid. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
+In order to let other pages and tickets point at one failure, each failure has a stable id, such as D3.1 or Q5.2, in its heading. The security (S) and operations (O) failures are on this page. The failures of a deploy are on the deploy pages, and the failures of the cost controls are on the [cost page](cost.md#what-the-limits-do-not-cover).
 
 Each failure is a short paragraph that says what breaks, what the code does next and what users see. A table at the end of each stage (a numbered group of failures, such as Q5) then gives one row for each failure, with these columns:
 
@@ -147,10 +139,6 @@ The severity of a gap is one of 3 levels:
 | High | Happens in the first months, or withholds answers from the whole organisation, or a control fails with no signal. |
 | Medium | Real, but it needs an unusual trigger, or its effect is bounded. |
 | Low | Rare, cosmetic, or an accepted risk with a compensating control. |
-
-## Failures of the sync and of a question
-
-To see how the sync fails, from the schedule to the last complete sync, read the [document path failures](failure-modes-document-path.md) (D1 to D7). To see how a question fails, from the chat client to the response, read the [question path failures](failure-modes-question-path.md) (Q1 to Q10).
 
 ## Security
 
@@ -191,19 +179,19 @@ Any principal with the right to invoke an importer (`lambda:InvokeFunction`) can
 
 ### S8 The audit log keeps question text and source IP
 
-The audit log keeps the question text and the source IP, which is personal data that we retain. Q9.2 on the [question path page](failure-modes-question-path.md#q9-audit) gives the detail.
+The data-flow inventory records it ([Audit fields](data-flow-inventory.md#7-audit-fields)).
 
 ### S9 A confused deputy publishes to the budget topic
 
-A confused deputy is a service that acts for a caller who should not have that right. Conditions on the source account and the source ARN (`aws:SourceAccount` and `aws:SourceArn`) in the policy of the budget topic `BudgetAlarmTopic` prevent it, and so does the message validation of the Budget watcher (the Lambda that sets the Spend stop when the budget alert arrives).
+Conditions on the source account and the source ARN (`aws:SourceAccount` and `aws:SourceArn`) in the policy of the budget topic `BudgetAlarmTopic` prevent it, and so does the message validation of the Budget watcher.
 
 ### S10 In mode `none`, a session id is a bearer key
 
-In mode `none`, anyone who holds an unexpired session id can continue that conversation and read its answers, because `x-rag-user` can be forged. Mode `secret-header` binds each session id to one signed-in User ([Session readers](data-flow-inventory.md#14-session-readers)). The audit log keeps only a hash of the session id.
+Anyone who holds an unexpired session id can continue that conversation in mode `none`. [Session readers](data-flow-inventory.md#14-session-readers) gives the detail.
 
 ### S11 Context `invocationLogging=on` logs unmasked prompts
 
-The invocation log (`/rag/bedrock-invocations`) holds full prompts and answers before the guardrail masks them, and logs every Bedrock workload in the account ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)). Readers with `logs:Unmask` see personal data unmasked for the log retention period.
+The invocation log holds full prompts and answers before the guardrail masks them. [Invocation log content](data-flow-inventory.md#9-invocation-log-content) gives the detail.
 
 | Row | Reported by | Probe | Gap |
 |---|---|---|---|
@@ -216,12 +204,12 @@ The invocation log (`/rag/bedrock-invocations`) holds full prompts and answers b
 | S7 | Nothing | none | Low |
 | S8 | Nothing | `aws logs tail /rag/audit-retrieval` | Design, Low: the data-flow inventory records it |
 | S9 | The Budget watcher declines | R3 with a wrong `TopicArn` | none |
-| S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm (owner checklist row 2.1) |
+| S10 | Nothing | Ask once, then send the returned `sessionId` from a second client | Design, Low: an accepted risk to confirm |
 | S11 | Nothing | Deploy dev with the flag and read 1 record | Design, Medium: off in dev. The Owner names who may hold `logs:Unmask` (data-flow inventory). |
 
 ## Operations
 
-Some failures hide other failures, or leave a control on after its cause is gone. The number O4 is not used.
+Some failures hide other failures, or leave a control on after its cause is gone.
 
 ### O1 The ops email subscription is not confirmed
 
@@ -243,10 +231,6 @@ Answering stays off until a person with DynamoDB write rights clears the Spend s
 
 A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation has no index-mode property, so production review refuses an index that is not `ENHANCED`, and a first deploy only warns because a new vector bucket defaults to `ENHANCED`. The [deploy symptom table](../deploy/when-a-step-fails.md#during-a-deploy) gives the fix.
 
-??? note "AWS CLI and UpdateIndexMode details"
-
-    AWS CLI 2.36.43 hides the `indexMode` field, but raw `GetIndex` and `GetVectorBucket` responses showed the dev index and its bucket default were `ENHANCED`. A bucket defaulting to `CLASSIC` needs `UpdateIndexMode`. The S3 Vectors API reference says that `CLASSIC` can be set only for an index in a vector bucket created before 30 September 2026.
-
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
 A rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value, and open conversations restart (Q7.14). [Rotate the shared secret](../operations.md#rotate-the-shared-secret) gives the steps and explains how long the window lasts.
@@ -264,20 +248,3 @@ The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to t
 | O6 | Every hybrid search fails with a `CLASSIC` index | `pnpm run deploy:review` fails on an index that is not `ENHANCED` | `aws s3vectors get-index` with `--debug` (or the SDK) in a new account, to read the raw body | Low: the new-account check belongs to the production go-live |
 | O7 | 403 `request/forbidden`, and restarted conversations | Nothing | Rotate in dev, then ask through Backstage | Design, Low: plan a rotation as a short outage |
 | O8 | Nothing | `FeedbackNotifyDlqAlarm` on 1 message in 5 min | Give a thumbs-down in dev, then read the Pipe error log and the queue | Low: what to check or do first is in the [alarm table](../RUNBOOK.md#a-thumbs-down-email-is-lost) |
-
-## The failures we expect first
-
-We expect these failures first, in this order. The order is an inference from facts about the deployed system, the daily cap (Q5.1) and the public URL.
-
-| Rank | Failure | What users see | Alarm | Probe | Rows |
-|---|---|---|---|---|---|
-| 1 | The daily allowance runs out. Any caller, or failed retries, use up the org-wide daily cap. Mode `secret-header` reduces it when enabled: anonymous callers then get 403 before the cost guard. | 429 `cost/over-cap` until 00:00 UTC | `ObservabilityCapReachedAlarm` | R2 or R1 | Q5.1, Q5.5, S2 |
-| 2 | Alerts reach nobody. If the ops email subscription waits for confirmation, every alarm on this page is silent. A new account starts unconfirmed. | Nothing until users report | none | R12 | O1 |
-| 3 | The GitLab token is wrong, expired or has the wrong scope. The GitLab import fails and ends in `ImportFailed` with 1 email, and Confluence still syncs. | GitLab answers go stale later | `GitLabImportStaleProjectAlarm` and the email | R4 | D3.1; [after the deploy](../deploy/when-a-step-fails.md#after-the-deploy) |
-| 4 | The model goes Legacy or loses access. | 502 `generation/permanent` on every question | `ObservabilityPermanentFailuresAlarm` on the first one | `./scripts/deploy-dev.sh --checks`, and R13 after 1 failed question | Q7.1, O3 |
-| 5 | One oversized metadata file. A long front-matter title holds the document back, so it is not indexed. | `index.partial: true` | `GitLabImportHeldBackAlarm` | R11 | D5.1 |
-| 6 | The URL leaks. Non-employees read the corpus. Mode `secret-header` reduces it when enabled. | Nothing | none | `curl` from outside without `Origin` | S1 |
-| 7 | Bedrock throttles under the shared account quota, with 1 attempt and no retry. | 502 `generation/backend-unavailable` | `ObservabilityBedrockThrottlesAlarm` | R1 with a raised cap | Q7.2 |
-| 8 | The cost tag is not active, so the monthly budget never sets the Spend stop. | Nothing | Pre-deploy check 8 | `aws ce list-cost-allocation-tags --tag-keys project --region us-east-1` | [Cost gaps](cost.md#what-the-limits-do-not-cover) |
-| 9 | A deploy to a new account fails: the approval prompt with no terminal, or the concurrency floor. | Nothing (deploy time) | none | R14 and a non-interactive `--deploy` | [New dev account](../new-dev-account.md#when-something-goes-wrong), [during a deploy](../deploy/when-a-step-fails.md#during-a-deploy) |
-| 10 | The grounding threshold is wrong for the corpus. Wrong refusals, which the refusals alarm reports once enough happen within its window. | 200 refusals | `ObservabilityRefusalsAlarm` | The Evaluation set through `/query` | Q8.6, O3 |

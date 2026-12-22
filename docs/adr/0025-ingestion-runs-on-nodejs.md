@@ -7,15 +7,7 @@
 
 ## Context
 
-Ingestion copies the configured GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, then asks the Bedrock Knowledge Base, the service that builds the searchable index, to index them. A sync is one such run of copying and then indexing. Ingestion runs as 6 kinds of Lambda:
-
-- The GitLab importer and the Confluence importer copy the pages of their source into the Corpus bucket.
-- The cleanup Lambda removes the documents of removed projects or spaces.
-- The acceptance Lambda accepts a sync request.
-- The finalisation Lambda finishes an index run.
-- The index queue consumer reads each index request (the message that asks for one source to be indexed) from the queue that the importers send to, and starts the IndexSource step function (the AWS workflow that runs the index job), which asks the Knowledge Base to index the source.
-
-The 5 bullets above name 6 kinds, because the first bullet covers both importers. Because the cleanup Lambda exists once for each importer, the 6 kinds make 7 functions. Both importers and their cleanup Lambdas exist whatever sources are configured. The acceptance, finalisation and consumer Lambdas exist when at least 1 source is configured.
+Ingestion copies the configured GitLab and Confluence pages into the Corpus bucket, the S3 bucket that holds the imported documents, then asks the Bedrock Knowledge Base, the service that builds the searchable index, to index them. A sync is one such run of copying and then indexing. Ingestion runs as 6 kinds of Lambda: the GitLab and Confluence importers, the cleanup Lambda, the acceptance Lambda, the finalisation Lambda and the index queue consumer. [AWS resources](../system/aws-resources.md) lists them with their runtime.
 
 TypeScript is the language the team uses most and is most comfortable with, and the query Lambda, the infrastructure code and every other Lambda in the system are already TypeScript on Node.js. Ingestion needs nothing that only another language provides: it calls the GitLab and Confluence REST APIs and a small set of AWS services.
 
@@ -25,16 +17,7 @@ A second language for ingestion would add a second toolchain, a second test runn
 
 In order to keep one language across the system, we run the ingestion Lambdas on Node.js 24, write them in TypeScript, which the team knows best, and bundle them like every other Lambda in the system.
 
-We keep all ingestion code in one top-level folder, `ingestion/`, with 4 parts:
-
-- The core holds the code with no AWS SDK import. It has 4 kinds of code:
-    - The engine is the import loop that both sources share. It lists a source's pages, copies the changed ones and deletes the removed ones.
-    - The source adapters each read one kind of source.
-    - The metadata files code builds the metadata file, the small file next to each document that holds the document's metadata.
-    - The source content code turns a GitLab or Confluence page into a document.
-- The sources part holds the GitLab and Confluence REST clients.
-- The AWS part holds the adapters for S3, DynamoDB, Step Functions, Bedrock, CloudWatch and Secrets Manager.
-- The handlers part holds one entry file for each Lambda. These are the only files that read the process environment.
+We keep all ingestion code in one top-level folder, `ingestion/`. [Code](../system/code.md) lists what each folder owns, and the handlers are the only files that read the process environment.
 
 We considered Python. We did not choose it because the team is less comfortable with it, and it adds a second toolchain and a second copy of every shared definition, such as the shape of an index request.
 
@@ -52,13 +35,7 @@ We also considered putting the code in the query Lambda's folder. We did not cho
 
 | What | Where |
 | --- | --- |
-| Ingestion code (top-level folder `ingestion/`) | `ingestion/core/`, `ingestion/sources/`, `ingestion/aws/`, `ingestion/handlers/` |
-| Only files that read the environment | `process.env`, in `ingestion/handlers/` |
-| Bundling | `NodejsFunction` |
-| Query Lambda folder (not used for ingestion) | `src/` |
 | Tests that fail on a `.py` file | `tests/no-python-ingestion.test.ts`, `tests/no-python-eval.test.ts` |
-| The 5 approved AWS SDK packages | `@aws-sdk/client-s3`, `client-sfn`, `client-bedrock-agent`, `client-cloudwatch`, `client-secrets-manager` |
-| The 2 DynamoDB packages | `@aws-sdk/client-dynamodb`, `@aws-sdk/lib-dynamodb` |
 | Redirect refusal | `redirect: 'error'` in the HTTP client |
 | Evaluation code | `eval/` |
 | Python that stays | `zensical` and `docs/assets/diagrams/` |

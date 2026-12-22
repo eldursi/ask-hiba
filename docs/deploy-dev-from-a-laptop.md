@@ -5,7 +5,7 @@
 
 In order to update a dev AWS account from a laptop, a developer or a coding agent deploys the new code, tests it and, when a deploy goes wrong, recovers the account. You use this after the first deploy, when the account already holds the 2 stacks, the ingestion stack, `RagIngestionStack`, and the answering stack, `RagRetrievalStack`. If the account has no stacks yet, start at [Set up a new dev account](new-dev-account.md), which holds every step of the first deploy.
 
-Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and if a check fails, you stop at that step. If you want the checks run for you, the [wizard](#try-it-with-the-wizard), a script that walks you through a test stage by stage, runs them.
+Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and if a check fails, you stop at that step.
 
 ## Rules that protect the account
 
@@ -99,10 +99,6 @@ CTX=(
 )
 ```
 
-??? note "Mock fault-injection flags"
-
-    To slow down the mock or force retry responses, add `--context sourceMockSlowGitlab=true`, `--context sourceMockLatencyMs=<ms>` (capped at 20000), or `--context sourceMockRetryAfterSeconds=<s>` to `$CTX`. To see what each setting does, read the [configuration reference](deploy/configuration-reference.md).
-
 The real-sources variant uses only projects and spaces that every employee can read. Before you write it, put each token into its secret, as [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret) describes, and do not paste a token in the terminal.
 
 ```bash
@@ -116,9 +112,9 @@ CTX=(
 )
 ```
 
-The no-source variant keeps only the `anomalyMonitorArn` and `groundingThreshold` lines, and the deploy then uploads the sample corpus, the small set of test documents that a no-source deploy uploads. To see what that deploy gives you, read [What a no-source deploy gives you](new-dev-account.md#what-a-no-source-deploy-gives-you).
+The no-source variant keeps only the `anomalyMonitorArn` and `groundingThreshold` lines, and the deploy then uploads the sample corpus, the small set of test documents that a no-source deploy uploads. To see what that deploy gives you, read [What a no-source deploy gives you](new-dev-account.md#what-a-no-source-deploy-gives-you). To go back to no source, deploy with this variant; the deploy then destroys the 2 sync machines.
 
-An account holds 1 AWS-services Cost Anomaly monitor, and the stack subscribes to the existing one through `anomalyMonitorArn`. Without the setting, the pre-deploy checks fail with `the account already holds an AWS-services Cost Anomaly monitor`. A source setting creates the 2 sync machines, and with no source the stack has no sync machines. With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates the GitLab token secret and the Confluence token secret, also for a source with nothing configured. With the mock, it creates only the mock's 2 secrets.
+Without `anomalyMonitorArn`, the pre-deploy checks fail with `the account already holds an AWS-services Cost Anomaly monitor`. A source setting creates the 2 sync machines, and with no source the stack has no sync machines. With a GitLab project set, the deploy does not upload the sample corpus. Without the source mock, the stack creates the GitLab token secret and the Confluence token secret, also for a source with nothing configured. With the mock, it creates only the mock's 2 secrets.
 
 To check the array, run `print -l -- $CTX`: it shows `anomalyMonitorArn=arn:aws:ce::...`, not `None`, and a real-sources array has no `sourceMock` line.
 
@@ -199,22 +195,6 @@ The recovery below is for dev only. In the company account, stop and report, as 
 
    Both stacks show `UPDATE_COMPLETE` or `CREATE_COMPLETE`. The API URL is new, so read it again as in the [quick check](#quick-check), and update the Bruno `baseUrl` and any Backstage `rag.apiBaseUrl`.
 
-## Go back to no source
-
-In order to go back to no source, you deploy with only the anomaly monitor and the grounding threshold in `$CTX`, and the deploy destroys the 2 sync machines.
-
-```bash
-CTX=(
-  --context anomalyMonitorArn=$(aws ce get-anomaly-monitors --region us-east-1 \
-    --query "AnomalyMonitors[?MonitorType=='DIMENSIONAL' && MonitorDimension=='SERVICE'].MonitorArn | [0]" --output text)
-  --context groundingThreshold=0.6
-)
-./scripts/deploy-dev.sh $CTX
-./scripts/deploy-dev.sh --deploy $CTX
-```
-
-Then `aws stepfunctions list-state-machines --query "stateMachines[].name" --output text` lists no ImportSource or IndexSource machine.
-
 ## Roll back a bad deploy
 
 When `/query` behaves badly after a deploy, you redeploy `RagRetrievalStack`, the answering stack, from the last good commit with the laptop script; in production we roll back with a revert commit through GitLab CI instead, and the corpus has no rollback in either account, as "Roll back" in the [operations procedures](operations.md#roll-back) describes.
@@ -269,7 +249,7 @@ In order to confirm that the deployed API answers, refuses and accepts feedback 
    pnpm run quick-check
    ```
 
-   The output ends with the lines below, and the numbers after `citations=` and `latencyMs=` can differ. A repository test checks these lines against the quick check script.
+   The output ends with the lines below, and the numbers after `citations=` and `latencyMs=` can differ.
 
 <!-- EXPECTED-QUICK-CHECK-RESULT -->
 ```text
@@ -305,15 +285,7 @@ Any other result means a real fault, and these are the common ones:
   ```
 
   An `errorKind` that ends in `*/backend-unavailable`, for example `generation/backend-unavailable` with "Bedrock is unable to process your request.", is a temporary AWS fault, so run the check again. For any other value, or the same value again, report the record.
-- A `status=502` with no `traceId` means that the query Lambda did not start. Read its log and report the first error line:
-
-  ```bash
-  QUERY_FN=$(aws lambda list-functions --region eu-west-1 \
-    --query "Functions[?contains(FunctionName,'QueryFn')].FunctionName | [0]" --output text)
-  LOG_GROUP=$(aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY_FN" \
-    --query LoggingConfig.LogGroup --output text)
-  aws logs tail "$LOG_GROUP" --region eu-west-1 --since 30m | grep -i error
-  ```
+- A `status=502` with no `traceId` means that the query Lambda did not start. Read its log, which [IAM-3](release-checks.md#iam-3-the-query-log-has-no-accessdenied-events) shows how to find, and report the first error line.
 
 - For any other `FAIL` lines, report the full output.
 
@@ -378,9 +350,7 @@ Each question the wizard sends uses one unit of the daily question cap that the 
 | 5 | Lists every alarm whose name starts with `Rag`, with its state; this includes the alarms of other copies. | The alarms exist. The table shows which alarms fire (`ALARM`). The [alarm runbook](RUNBOOK.md) says what each alarm means. |
 | 6 | Optional, asks y/N first. Starts 1 ImportSource run for GitLab and checks it every 10 seconds for up to 3 minutes. | ImportSource ended `SUCCEEDED`. The wizard prints the list of states the run went through. On a failure it also prints the error. |
 
-Stage 6 starts the sync that copies the docs into S3. ImportSource then sends an index request, and IndexSource indexes the documents. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end.
-
-Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. The wizard never prints a secret.
+Stages 1 to 5 only read from AWS, apart from the questions they spend and the 1 feedback item that the quick check writes. Stage 6 starts 1 ImportSource run for GitLab, and its index request starts 1 IndexSource run, `gitlab-<run name>`. With the source mock the run ends in time. With a real source the run can still be running when the wizard stops checking, so a FAIL that says the run is still running is expected. Read both runs as in [Run a sync](#run-a-sync) to see how they end. The wizard never prints a secret.
 
 ## Publish the docs site to dev
 
@@ -407,19 +377,3 @@ In order to read the docs site in the dev account, we publish it to a private S3
    ```
 
 To remove the stack, run `pnpm exec cdk destroy RagDocsStack-<suffix> --context docsStack=true --context deploymentName=<suffix>`. Without a suffix, run `pnpm exec cdk destroy RagDocsStack --context docsStack=true`. In dev its bucket empties itself.
-
-## Where it lives
-
-| Topic | Reference |
-|---|---|
-| Employee-readable sources only | ADR-0010 |
-| Sync machines absent with no source | `infra/ingestion-stack.ts` |
-| Query Lambda settings and their context keys | `contracts/query-settings.ts` |
-| Stacks and what each holds | [AWS resources](system/aws-resources.md) |
-| Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
-| Quick check lines test | `tests/deploy-guide.test.ts` |
-| The wizard script | `scripts/try-it.sh` |
-| The evaluation guide | `eval/README.md` |
-| The docs stack | `DocsStack` in `infra/docs-stack.ts` |
-| The flag that creates the docs stack | `docsStack=true` |
-| How CloudFront reads the bucket | CloudFront Origin Access Control |

@@ -78,27 +78,13 @@ In order to give each decision one record with its reasons, we write every ADR f
 
 The system is greenfield, so we write every ADR as if the decision was made from the start. Do not describe what the system did before, a switch from an old design, or a migration. Give the real reason for the choice, such as a company standard, not a comparison with an earlier version.
 
-1. Title: `ADR-NNNN: ` followed by the decision as a rule.
-2. Top fields: Status, Date, Decision and Decided by. The Decision field is 1 sentence in the present tense that states the rule in force, with no reasoning and no references. Decided by names Hiba Eldursi.
-3. Context: walk the reader from the problem to the decision, in this order:
-   1. the current position, or the default
-   2. the case that breaks it, with a concrete example
-   3. the cost of the problem
-4. Decision: the full rule, then where it does not apply. Name each option that was not chosen in 1 or 2 sentences: "We considered X. We did not choose it because Y."
-5. Consequences: every consequence, including the negative ones, and what would make us revisit the decision.
-6. Where it lives: an optional table of the exact names behind the decision. The ADR ends with it.
+The template gives the title, the top fields, the order of the Context and the sections that follow. Name each option that was not chosen in 1 or 2 sentences: "We considered X. We did not choose it because Y." The Decision field is 1 sentence in the present tense with no reasoning and no references, and Decided by names Hiba Eldursi.
+
+The title states the rule as a sentence, and the file name is the number, a hyphen and the title in lower case with hyphens. When the title changes, rename the file, then update the links to it and the entry in the [ADR index](adr/index.md).
+
+The "Where it lives" table comes last and lists names only: settings, files and tests. The Context, Decision and Consequences sections do not carry those names in their sentences.
 
 When a decision changes, we rewrite the ADR, and change the Decision field and the Decision section together. Do not add amendment lines.
-
-### Titles and file names
-
-The title of an ADR states the rule as a sentence, such as "ADR-0014: A library must remove more code than it adds", because a topic label such as "Library policy" does not say what the rule is.
-
-The file name is the number, a hyphen and the title in lower case with hyphens: `0014-a-library-must-remove-more-code-than-it-adds.md`. The file name always matches the title. When the title changes, rename the file, then update the links to it and the entry in the [ADR index](adr/index.md).
-
-### Where it lives
-
-The table "Where it lives" comes after the Consequences section and lists the exact names behind the decision: settings, files and tests. The Context, Decision and Consequences sections do not carry those names in their sentences. The table comes after the argument and lists them. The table lists names and does not add reasoning that the argument lacks.
 
 ### Retiring or merging an ADR
 

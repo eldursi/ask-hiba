@@ -14,18 +14,7 @@ For each question the answer path reads how old the index is, runs the cost guar
 
 Our code calls the answer generation through an interface, a TypeScript type that names the operation and hides which AWS service does it. The production implementation and its test fake both return a Draft, and only the wiring file chooses the implementation. No implementation loops over searches, so the system has no agentic loop, where the model decides by itself to search again before it answers, a choice we made on cost and control. The only second search is a fallback: when the text field of the index is not ready, retrieval runs the same query with vectors only.
 
-| Implementation | When it runs | What it does |
-|---|---|---|
-| `ConverseGeneration` | Always, the 1 production implementation | Hybrid retrieval on the S3 Vectors index, an optional Rerank, then `Converse` with the input-output guardrail. It rewrites a follow-up for retrieval. |
-| `FakeAnswerGeneration` | Tests only | Returns a canned Draft, so the answer path and module tests need no Bedrock. |
-
-| What | Where |
-|---|---|
-| Answer path | `src/modules/answer-path/answer-path.ts` |
-| Interface | `src/modules/interfaces/answer-generation.ts` ([ADR-0012](adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md)) |
-| Wiring file | `src/compose.ts` (AGENTS.md rule 3) |
-| Test of the implementations | `answer-generation-fake-contract.test.ts` |
-| 1 production implementation, no agentic loop | AGENTS.md rule 5 |
+[Code](system/code.md#interfaces-and-implementations) lists the production implementation, its fake and the wiring file.
 
 ## Concepts on the chain
 
@@ -62,12 +51,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 
 | Term | Built by |
 |---|---|
-| Developer, Owner | AGENTS.md "Two roles"; the Owner deploys from the [deployment guide](deployer-guide.md) |
-| Owner | Works from `docs/RUNBOOK.md`; alarms go to context `opsAlertEmail` |
-| Sync machine, Run | Step Functions constructs `ImportSource` and `IndexSource` (`infra/constructs/import-machine.ts`, `index-machine.ts`) |
-| Index request | `indexRequest` in `contracts/sync-protocol.contract.json` ([ADR-0022](adr/0022-each-source-import-ends-with-a-queued-index-request.md)) |
 | Index age, Stale, Partial | The `/query` response field `index: { updatedAt, stale, partial }`; `DynamoFreshnessCheck`; context `indexWarnAfterHours` ([configuration reference](deploy/configuration-reference.md#optional-context-keys)) |
-| Ingestion, Answering | `RagIngestionStack` and `RagRetrievalStack` ([ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)) |
 | Metadata file | `<file>.metadata.json`; `ingestion/core/metadata.ts` |
 | Page edit date | `modified_at` in the metadata file (`ingestion/core/metadata.ts`); shown to the model as "last updated" by `passageHeader` (`src/core/passage-header.ts`) |
 | Allowlist | Context `gitlabProjects` and `confluenceSpaces`, packaged as `allowed-projects.json` and `allowed-spaces.json`; `loadAllowlist` (`ingestion/aws/allowlist.ts`) |
@@ -80,9 +64,7 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Rate limit | `requestsPerMinute` in context `sourceImport.<source>` (`infra/constructs/sync-timing.ts`) |
 | Skip | The state `Skipped` of ImportSource |
 | Importer call | The `CallImporter` state, which runs inside the separate execution that the Map state `ImportProjectsOrSpaces` starts for each project or space |
-| Knowledge Base | `S3VectorsKbConstruct` (`infra/constructs/s3-vectors-kb-construct.ts`), native CloudFormation (AGENTS.md rule 12), semantic chunking ([ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md)) |
 | Hybrid search | `hybridRetriever` (`src/implementations/s3vectors/hybrid-retrieval.ts`); audit field `hybridFallback` |
-| SystemStateTable | CDK id `FreshnessTable`, env `SYSTEM_STATE_TABLE_NAME`; keys `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` ([ADR-0024](adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | Conversation | `Conversation` (`src/modules/conversation/conversation.ts`), `DynamoConversationStore`, `ConversationTable`; setting `conversationWindowTurns` |
 | Session id | `sessionId` in the response, header `x-rag-session-id`; signing in `src/modules/serving/session-binding.ts`; audit field `sessionHash` |
 | Guardrail | `InputOutputGuardrail`, sent in the `Converse` call by `ConverseGeneration` |
@@ -91,8 +73,5 @@ In order to find the code behind a glossary term, look up the term in the table 
 | Feedback | `POST /feedback` (`src/modules/serving/feedback-handler.ts`); the Pipe `FeedbackNotify` |
 | Backstage backend | `frontend/packages/backstage-plugin-rag-backend` ([Chat widget](system/chat-widget.md)) |
 | Chat UI | The answer view-model, `frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts` |
-| Spend stop | The item `pk=spend-stop` in SystemStateTable; error kind `cost/spend-stop` |
 | Budget watcher | `infra/lambdas/budget-watcher/` |
-| Daily question cap | The item `pk=count#<date>`, in `src/implementations/dynamo/dynamo-cost-guard.ts` ([ADR-0007](adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md)) |
-| Non-answer check | `BedrockNonAnswerCheck`; env `NON_ANSWER_CHECK=off` turns it off; model from context `nonAnswerCheckModelArn`, else `modelArn` ([ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md)) |
 | Evaluation | `eval/`; sample set `eval/evaluation_set.json` and `eval/pass_marks.json`; company set in `eval/company/`; scorer `eval/score-cli.ts`; [CI pipeline](ci-pipeline.md) |

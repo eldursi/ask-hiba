@@ -2,8 +2,6 @@
 
 In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. The pipeline runs 6 validation jobs on every push to a branch, and it has 2 manual jobs that review and deploy to production.
 
-The repository remote is GitHub, and the Owner sets up the company GitLab project that runs the pipeline, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
-
 ## Jobs and stages
 
 The pipeline runs 3 stages in order: `validate` (checks code with no AWS credentials), `review` (manual production diff) and `deploy` (manual production deploy after review).
@@ -19,8 +17,6 @@ The pipeline runs 3 stages in order: `validate` (checks code with no AWS credent
 | `deployment:review` | review | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:review`; writes `deployment-review.json`, the review artifact, a file that the deploy job reads | manual, with the production rules (below) |
 | `deployment:production` | deploy | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:production` with the review artifact | manual, with the production rules (below), needs `deployment:review` |
 
-The `eval-gate` job runs `pnpm run eval:score` against `eval/fixtures/evaluation_set.json`, `eval/fixtures/pass_marks.json` and `eval/fixtures/observations-below-pass-mark.json` and expects exit code 1. When `EVAL_OBSERVATIONS` holds a path from the repository root, the job also scores that file without blocking.
-
 ??? note "Reusable setup blocks and version pins"
 
     Two `!reference` blocks install tools safely:
@@ -28,14 +24,7 @@ The `eval-gate` job runs `pnpm run eval:score` against `eval/fixtures/evaluation
     - `.pnpm-setup` activates the pinned pnpm version via Corepack using the exact version and sha512 hash in `package.json` (`packageManager`), with no shell-piped installer.
     - `.awscli-v2-setup` downloads the official AWS CLI v2 zip of the version `AWSCLI_VERSION` (a versioned URL), refuses it unless its SHA-256 equals the pinned value for the runner architecture (`AWSCLI_SHA256_X86_64` or `AWSCLI_SHA256_AARCH64`), and only then unzips and installs it. It then checks offline that `bedrock` and `s3vectors` exist. To change the version, download both zips, hash them with `shasum -a 256`, and edit the 3 variables together. The hashes come from a download of the official URL, not from a published checksum: AWS publishes a PGP signature for each zip, and the repository does not check it.
 
-    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Every Node job uses the same image, `node:24-bookworm`, so the Debian release does not change between jobs. Three tests keep the pins and this page in sync with `.gitlab-ci.yml`:
-
-    | Test | What it pins |
-    |---|---|
-    | `tests/toolchain-pnpm.test.ts`, `tests/toolchain-version.test.ts` | The version pins |
-    | `tests/doc-drift.test.ts` | That this page names every `validate` job |
-    | `tests/ci-dependency-audit.test.ts` | The `dependency-audit` job, the production job rules, one image tag for the Node jobs, and the pinned and verified AWS CLI |
-
+    Image tags follow `.nvmrc` (Node) and `.python-version` (Python; the docs builder accepts Python 3.11+). Every Node job uses the same image, `node:24-bookworm`, so the Debian release does not change between jobs.
 ## Rules for the production jobs
 
 Before a production job can run, each of these rules must pass.
@@ -53,7 +42,7 @@ The pipeline file cannot set the runner, the protected branch, the protected env
 
 ## Run the same checks locally
 
-The `frontend` and `dependency-audit` jobs run the commands in the job table above in the same way on a laptop, in `frontend/` and in the repository root. The `backend` job runs `pnpm run check`, which also runs the ingestion tests, `cfn-lint` runs locally via `pnpm run lint:cfn`, and the `documentation` job runs `zensical build --strict` after `python -m pip install --disable-pip-version-check -r requirements.txt`. To run the toolchain check and these commands on a laptop in the order we run them, see the Commands section of the [rules for developers and agents](agent-rules.md#commands).
+The validation jobs run the commands in the job table above in the same way on a laptop. The Commands section of the [rules for developers and agents](agent-rules.md#commands) lists them in the order we run them.
 
 `deploy:validate` checks `deployment/production.json` and makes no AWS call. No CI job runs it, so run it on your machine before you push. `deploy:review` produces the review artifact, and the job `deployment:review` runs it:
 

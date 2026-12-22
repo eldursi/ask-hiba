@@ -105,7 +105,7 @@ In order to notify the team when the retrieval stack fails, CloudWatch alarms wa
 
 ### The feedback email
 
-In order to tell the team about a negative rating, a Pipe (the AWS service that connects a stream to a target) reads each thumbs-down record from the feedback table and publishes one email to the ops topic. There is no limit on the number of these emails.
+In order to tell the team about a negative rating, a Pipe (the AWS service that connects a stream to a target) reads each thumbs-down record from the feedback table and publishes one email to the ops topic.
 
 ??? example "The feedback email"
 
@@ -195,30 +195,13 @@ In order to score the answers offline, a person can run AgentCore Evaluations (t
 
 ## Deployment and its checks
 
-We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. A dev deploy resolves the model ARN from Bedrock, shows the diff by default, checks the account read-only with `--checks`, and deploys with `--deploy`. A production deploy runs 3 steps, in CI only: validate, review and production deploy. To see the CI stages, jobs and checks, read the [CI pipeline](../ci-pipeline.md). A quick check script and an evaluation script call a deployed API.
+We deploy with scripts. A laptop deploys dev only, and production deploys only through CI, behind a manual approval that shows the CloudFormation diff. To see the CI stages, jobs and checks, read the [CI pipeline](../ci-pipeline.md), and for a dev deploy and the quick check, read [Deploy dev from a laptop](../deploy-dev-from-a-laptop.md).
 
 In order to host the docs site in our own account, Zensical builds `docs/` into `site/` and `RagDocsStack` publishes it to a private S3 bucket behind CloudFront. Mermaid and web fonts are vendored in the repository so the site works offline and behind a firewall.
-
-| Item | Command |
-|---|---|
-| Dev deploy | `./scripts/deploy-dev.sh` |
-| Production deploy | `pnpm run deploy:validate`, `deploy:review` and `deploy:production` |
-| Quick check | `pnpm run quick-check` (needs `RAG_BASE_URL`) |
-| Evaluation against a deployed API | `pnpm run eval:live` |
 
 ### Custom resources and pre-deploy checks
 
 We declare the Knowledge Base and other AWS resources as native CloudFormation resources, using custom resources only where CloudFormation lacks a property. Before deployment, `cdk synth` checks query settings and the `eu.` prefix on system model profiles, and the deploy tools verify EU routing and the vector index mode.
-
-??? note "Custom resources and deploy-time checks"
-
-    Three custom resources exist because CloudFormation cannot configure them natively:
-
-    - `TextSearchConfig` enables full-text search on the S3 Vectors index ([Stage 4: Index](sync-reference.md#stage-4-index)).
-    - `GroundingGuardrail` creates the Standard-tier grounding guardrail.
-    - Optional `invocationLogging=on` configures Bedrock model invocation logging.
-
-    Before a deploy, `cdk synth` validates every query setting against `contracts/query-settings.ts` and refuses non-EU `modelArn` prefixes, while `pnpm run deploy:review` checks that the vector index mode is `ENHANCED` (warning on a first deploy when no index exists yet).
 
 ??? example "The checks before a deploy"
 

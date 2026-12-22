@@ -1,6 +1,6 @@
 # Code
 
-In order to change the code, a developer needs to know how it is organised: the rules of structure that the tests or the lint check, what each top-level folder owns, and how the code depends on itself. To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read the [domain model](../domain-model.md). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
+To follow one question through the code, read the [code tour](code-tour.md), and to go from a glossary term to the code that builds it, read the [domain model](../domain-model.md). The [repo explorer](repo-explorer.html) shows the code in 2 more views: [Files](repo-explorer.html#repo) explains every file, and the [Code path map](repo-explorer.html#code-path-map) draws the question, sync and operations paths through the code.
 
 We cite each file by its path and a symbol (a function, class or constant name), not a line number, because a symbol stays correct after a refactor and grep finds it, and each section ends with the exact names in the repository. Where the prose and the code disagree, the code is right. To understand more about the terms we use, such as the Owner, the Non-answer check and the Eval judge, see the [glossary](../glossary.md). The system is drawn on the [AWS architecture](architecture.md), [Importing and indexing](importing-and-indexing.md) and [Answering](answering.md) pages, and the [repo explorer](repo-explorer.html) describes every file.
 
@@ -75,8 +75,6 @@ The system deploys as 2 application stacks: the ingestion stack owns the corpus,
 
 The retrieval stack never reads the Corpus bucket or the importer internals, and ingestion never depends on retrieval.
 
-A third stack serves this docs site. It exists only when the `docsStack` setting is on, and it needs the built `site/` folder. There is no chat UI stack, and every stack deploys to `eu-west-1` and asserts that Region at synth time.
-
 | What | Exact name |
 |---|---|
 | The 2 stacks | `infra/ingestion-stack.ts` (`RagIngestionStack`), `infra/retrieval-stack.ts` (`RagRetrievalStack`); the 5 values: `RetrievalStackProps` |
@@ -106,23 +104,7 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 | `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
 | `docs/` | This documentation site; its home is the [docs home](../index.md) |
 
-The query Lambda's implementations use 6 AWS SDK v3 packages, out of the 13 that the root `package.json` declares for the whole repository. The application depends on no RAG framework, because none removes more code than it adds for a path of one call, and the implementations share one narrow client shape, which makes them mockable without a mocking library. To see the packages, read [Languages and dependencies](../languages-and-dependencies.md).
-
-In ingestion, only `aws/` and `handlers/` touch the AWS SDK or the environment, and each handler wires dependencies and nothing else. The cleanup entry point deploys once per source, so a setup with 2 sources runs 7 ingestion Lambdas from 6 entry points. The infrastructure builds each of them with esbuild, bundles the AWS SDK into the asset, and keeps the class names, because the error class names reach Step Functions.
-
-The evaluation set has starter cases over the sample corpus, in 4 categories: plain facts, exact identifiers, answers that combine more than one page, and questions the system must refuse. Their keys are `factual`, `exact-identifier`, `multi-hop` and `refusal`. The live runner is the only runner: it sends each case to a deployed `/query` and scores, per category, Citation recall, whether the answer cites the expected source, and Refusal correctness, whether a question outside the corpus is refused. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. To read about each of these parts, read `eval/README.md`, and to read about the company set, read [Company evaluation set](../deploy/company-evaluation-set.md).
-
 In dev, a source mock can stand in for GitLab and Confluence: it is one HTTP API and one Lambda with fixed data, plus 2 fake secrets that the importers read in place of the real tokens. It exists only with its context flag and only in dev, and synth refuses it together with enabled sync schedules.
-
-| What | Exact name |
-|---|---|
-| Lambda export | `src/implementations/serving/entry.ts` `handler` |
-| Client shape | `src/implementations/aws-send-client.ts` (`AwsSendClient.send`) |
-| No RAG framework | AGENTS.md rule 11 |
-| Ingestion bundling | `ingestionFunction` (`infra/constructs/ingestion-function.ts`), `externalModules: []`, `keepNames: true` |
-| Importer entry files | `SOURCE_IMPORTS` (`infra/constructs/importer-lambda.ts`) |
-| Evaluation | `eval/README.md`, `eval/AGENTS.md`; `eval/evaluation_set.json`, `eval/pass_marks.json`, `eval/live-runner.mjs` (`runLiveEval`), `eval/score-cli.ts`, `eval/scoring.ts`, `eval/agentcore-judges.ts` (`pnpm run eval:score --judge agentcore`), `eval/draft-evaluation-set.ts` (env `DRAFT_MODEL_ARN`); scheduled run `infra/lambdas/eval-runner`, context `evalSchedule` |
-| Source mock | `SourceMock` (`infra/constructs/source-mock-construct.ts`, `infra/lambdas/source-mock`), context `sourceMock=true` |
 
 ## How the code depends on itself
 
@@ -308,23 +290,13 @@ graph LR
 
 ## Extension points
 
-The system can change without a redesign at the interfaces, the query Lambda settings, the sync constructs and the parts that are fixed at creation. To find the test that pins each change, read the fuller table in [When you change something](../when-you-change-something.md#where-to-change-the-code).
-
-### Interfaces
-
-A new implementation of an interface attaches through the wiring file, and [Interfaces and implementations](#interfaces-and-implementations) lists each interface with its method.
+The system can change without a redesign at the interfaces (a new implementation attaches through the wiring file, as [Interfaces and implementations](#interfaces-and-implementations) shows), the query Lambda settings, the sync constructs and the parts that are fixed at creation. To find the test that pins each change, read the fuller table in [When you change something](../when-you-change-something.md#where-to-change-the-code).
 
 ### Query Lambda settings
 
 The query Lambda reads every setting through one reader, which lists each variable with its context key, parser and default, and the stack writes them to the Lambda environment from the same list. There are 28 variables: 15 have their own context key, 5 follow from other context, and 8 are fixed by the stack. Missing configuration fails at cold start and the code never guesses it, which is why the model ARN has no default. Every context parser rejects an invalid value and accepts only the documented conversions, such as a number or a boolean given as a string, and an architecture test checks that the Lambda reads no variable that the infrastructure cannot set.
 
-| Kind | Variables (context key) | How to change |
-|---|---|---|
-| Own context key (15) | `DAILY_CAP` (`dailyCap`), `INDEX_WARN_AFTER_HOURS` (`indexWarnAfterHours`), `CONVERSATION_WINDOW_TURNS` (`conversationWindowTurns`), `TRUSTED_ORIGINS` (`allowedOrigins`), `MODEL_ARN` (`modelArn`), `NON_ANSWER_CHECK_MODEL_ARN` (`nonAnswerCheckModelArn`), `NON_ANSWER_CHECK` (`nonAnswerCheck`), `NUMBER_OF_RESULTS` (`numberOfResults`), `SUPPRESS_DEPRECATED` (`suppressDeprecated`), `RERANK_CANDIDATES` (`rerankCandidates`), `PASSAGES_TO_MODEL` (`passagesToModel`), `GENERATION_TEMPERATURE` (`generationTemperature`), `GENERATION_MAX_TOKENS` (`generationMaxTokens`), `RERANKER_MODEL_ARN` (`rerankerModelArn`), `API_PROTECTION` (`apiProtection`) | A deploy with a context value |
-| Follow from other context (5) | `FRESHNESS_REQUIRED_SOURCES` (`gitlabProjects`, `confluenceSpaces`), `GUARDRAIL_VERSION` (`groundingThreshold`), `IO_GUARDRAIL_VERSION` (`guardrailTier`), `API_PROTECTION_SECRET_ARN` (`apiProtection`), `EMBEDDING_MODEL_ARN` (`embeddingModelArn`) | A deploy with a context value |
-| Fixed by the stack (8) | `SYSTEM_STATE_TABLE_NAME`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `GUARDRAIL_ID`, `IO_GUARDRAIL_ID`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `VECTOR_INDEX_ARN` | A code change in `infra/` |
-
-At cold start, 15 variables are required: `SYSTEM_STATE_TABLE_NAME`, `DAILY_CAP`, `INDEX_WARN_AFTER_HOURS`, `CONVERSATION_WINDOW_TURNS`, `GUARDRAIL_ID`, `GUARDRAIL_VERSION`, `IO_GUARDRAIL_ID`, `IO_GUARDRAIL_VERSION`, `AUDIT_LOG_GROUP`, `AUDIT_LOG_STREAM`, `FEEDBACK_TABLE_NAME`, `CONVERSATION_TABLE_NAME`, `VECTOR_INDEX_ARN`, `EMBEDDING_MODEL_ARN` and `MODEL_ARN`. Synth runs without `MODEL_ARN`, but a cold start fails. The other 13 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source, `API_PROTECTION` is `none` by default, and `API_PROTECTION_SECRET_ARN` is required in mode `secret-header`.
+At cold start, 15 variables are required. Synth runs without `MODEL_ARN`, but a cold start fails. The other 13 are optional: an empty `FRESHNESS_REQUIRED_SOURCES` means no source, `API_PROTECTION` is `none` by default, and `API_PROTECTION_SECRET_ARN` is required in mode `secret-header`.
 
 The `groundingThreshold` and `guardrailTier` context keys have no variable of their own: they change a guardrail, and the stack passes the new guardrail version. The embedding model setting also replaces the Knowledge Base, because the embedding model cannot change in place.
 
@@ -340,24 +312,3 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 Each sync machine takes one entry per source: the index machine takes the source name and its data source id, and the import machine takes the source's import and cleanup Lambdas, its projects or spaces and its settings. A source's fixed facts are one entry in a registry, and a list of indexed prefixes drives data source creation, the Knowledge Base role grants and the seed path.
 
 In ingestion, the core code depends only on interfaces, and no source imports another. Therefore a new source is one scope adapter with the 2 operations `list` and `read`, plus a Lambda entry file that calls the import runner, and the new source joins the sync by sending the same index request as the other sources. A third source still needs more than one array entry, and the "Adding a source" checklist in the ingestion `AGENTS.md` lists every step.
-
-| What | Exact name |
-|---|---|
-| Machines | `SyncBranch` in `infra/constructs/sync-steps.ts`; `{source, importFn, cleanupFn, projectsOrSpaces, settings}` in `infra/ingestion-stack.ts` |
-| Registry and prefixes | `SOURCE_IMPORTS`; `INDEXED_PREFIXES = ['gitlab/', 'confluence/']` in `infra/config.ts` |
-| Source isolation | `ingestion/source-isolation.test.ts`; `runImport` |
-| Adapter and entry files | `ScopeAdapter` (`ingestion/core/scope-adapter.ts`); entry files in `ingestion/handlers/` |
-| Index request | `indexRequest` in `contracts/sync-protocol.contract.json` |
-| Checklist | `ingestion/AGENTS.md`, "Adding a source" |
-| Docs site | `StaticSiteConstruct` |
-
-### The answer path and fixed points
-
-The answer path has no extension points: every question takes the same steps. A change to any of these replaces a resource: the chunking settings (the data source), the non-filterable metadata keys (the index) and the embedding model (the Knowledge Base). The Region is `eu-west-1`, asserted per stack.
-
-## Where the exact names live
-
-| Section | Exact names |
-|---|---|
-| How the code depends on itself | `src/modules/interfaces/` holds the 9 interface files. The wiring file is `compose.ts` (AGENTS.md rule 3). It reads its settings only through `readQuerySettings` (`contracts/query-settings.ts`). |
-| Mermaid check | `pnpm run lint:mermaid` (`scripts/lint-mermaid.mjs`) checks every diagram on this page. |

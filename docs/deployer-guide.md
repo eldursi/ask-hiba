@@ -1,9 +1,5 @@
 # Deployment guide: deploy HIBA to the company AWS account
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions in a chat inside Backstage, the company documentation website, from the GitLab and Confluence pages configured for import, with links to those pages.
-
-To understand the terms we use, such as the Owner, a Refusal, the Daily question cap and the Spend stop, see the [glossary][glossary].
-
 The Owner configures HIBA, deploys it to the company AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the company account. Once HIBA is live, the [alarm runbook][runbook] explains each alert, and the [docs home][home] lists every other page.
 
 <a id="prepare-deploy-and-hand-over"></a>
@@ -11,7 +7,7 @@ The Owner configures HIBA, deploys it to the company AWS account and operates it
 
 In order to deploy HIBA, we work through 3 phases, one after the other, and each phase is a numbered procedure with a command and a check for every step. We deploy to the company account only through the company GitLab pipeline, and a laptop deploys to a dev account only.
 
-1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. The first decision is about `apiProtection`. With `none`, anyone who learns the API URL can read every indexed page, and you accept that in writing. The other choice is `secret-header`. [Decisions and values to settle][decisions] shows how to decide. Prepare deploys no HIBA stack, but the account checks can run one-time prerequisites when they are missing: starting the Claude Marketplace subscription, running `cdk bootstrap`, or requesting a Lambda concurrency quota increase.
+1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. [Decisions and values to settle][decisions] lists the decisions, the first of which is `apiProtection`.
 2. [Deploy][deploy]: we go from that file to 2 created stacks through the 2 manual jobs of the company GitLab pipeline. A person clicks `deployment:review`, which shows the diff and writes the review artifact. After a person approves the diff in writing, a person allowed on the `production` environment clicks `deployment:production`.
 3. [Verify and go live][hand-over]: we go from the 2 created stacks to a verified service that you can open to Users.
 
@@ -29,12 +25,6 @@ In order to plan the calendar, start these waits early. Each row says where the 
 | The review artifact | Expires 1 day after the review job ran | [Deploy, Run the deploy][deploy-run], step 4 | Step 7, which runs `deployment:production` |
 | The cost tag | Up to 24 hours | [Verify, Activate the cost tag][cost-tag] | Every later deploy, and before Users get access |
 | The first import of the pages | Hours | [Verify, Run the first sync][first-sync] | Turning on the sync schedules and building the evaluation set |
-
-## The project cost-allocation tag
-
-In order to let the budgets see what HIBA spends, CDK puts the tag `project=rag-system` on every HIBA resource. AWS Budgets and Cost Explorer can filter by a tag only after someone with billing access activates it in the Billing console, and in an AWS Organization that is the management account. Activation takes up to 24 hours and counts only the spend from that point on. Until the tag is active, the budget sees 0 USD and the Spend stop never fires, so the Daily question cap is the only limit.
-
-AWS lists a tag only once tagged resources exist, so we activate it right after the first deploy. From then on the tag matters twice. Once the stacks exist, the review job refuses to write its artifact while it reads the tag as inactive, so every later deploy needs the tag. Users also get access only after the tag is active. The person who can sign in to the management account does the activation, as [Activate the cost tag][cost-tag] shows, so find out early who that person is in the company account.
 
 ## Who does what
 
@@ -80,18 +70,9 @@ When you stop, report the page and the step, the exact command and its full outp
 
 When a step says that we have not measured or checked something in the company account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop.
 
-## Later changes and failed deploys
-
-In order to change HIBA after the first deploy, or to recover from a failed deploy, go to the page that fits the case.
-
-- To deploy a new version, add a source or change the answer model, follow [Change a running system][change].
-- After a failed first deploy, [When a deploy step fails][fails] gives the cleanup and each failure symptom with its fix.
-- After the first sync, [Company evaluation set][evaluation] explains how to build the Evaluation set for the company pages and run it the first time.
-
 [dev-guide]: deploy-dev-from-a-laptop.md
 [runbook]: RUNBOOK.md
 [home]: index.md
-[glossary]: glossary.md
 [prepare]: deploy/prepare.md
 [decisions]: deploy/prepare.md#decisions-and-values-to-settle
 [prepare-account]: deploy/prepare.md#check-the-aws-account
@@ -101,9 +82,6 @@ In order to change HIBA after the first deploy, or to recover from a failed depl
 [hand-over]: deploy/hand-over.md
 [cost-tag]: deploy/hand-over.md#activate-the-cost-tag
 [first-sync]: deploy/hand-over.md#run-the-first-sync
-[change]: deploy/change-a-running-system.md
-[fails]: deploy/when-a-step-fails.md
-[evaluation]: deploy/company-evaluation-set.md
 [config]: deploy/configuration-reference.md
 [sources]: sources-and-tokens.md
 [release-checks]: release-checks.md

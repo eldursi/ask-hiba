@@ -2,32 +2,17 @@
 
 In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Verify and go live](deploy/hand-over.md), and you run them again after a later deploy.
 
-Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence. HIBA then opens to all employees at once, and the Evaluation reports quality without blocking a release.
+Before Users get access we also check each point of the list "Before access opens". HIBA then opens to all employees at once, and the Evaluation reports quality without blocking a release.
 
 ## What the checks cover
 
 The checks cover query role IAM, the API endpoint, feedback emails, the metadata file and regression. Each check has an id, which is the first part of its heading. The checks that must pass are IAM-1, API-2 to API-4, FB-3 and META-1.
 
-| Area | What it checks |
-|---|---|
-| Query role IAM | Foundation models in 6 EU Regions; no DynamoDB `Scan` or `Query`; actions on the system state DynamoDB table (`SystemStateTable`) limited by key |
-| API endpoint and TLS | `REGIONAL` endpoint, TLS 1.2 or 1.3 only, access mode `BASIC` |
-| Feedback emails | A thumbs-down sends one email to `OpsAlerts` |
-| Identifiers in the metadata file | The `STRING_LIST` attribute `identifiers` |
-| Regression | The verification checks and the alarm list |
-
 You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pipeline.md#what-needs-a-real-pipeline-run).
 
 ## Set the names the checks use
 
-In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
-
-```bash
-INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
-RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
-AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
-```
-
+Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [Before you run a command](operations.md#before-you-run-a-command) shows.
 Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
 
 ```bash
@@ -142,11 +127,6 @@ A User asks one question in Backstage.
 Expect an answer with at least 1 citation, and no header-name error in the Backstage backend log. Header case does not matter: the query function reads header names without regard to case, and API Gateway runs no header check of its own.
 
 If the check fails, a `403` in mode `secret-header` points to a secret value that differs between Backstage and `ProxySecret`, not to header case. Stop and report with the backend log.
-
-| What | Exact name |
-|---|---|
-| The case-insensitive header read | `header()` in `src/implementations/serving/lambda-handler.ts` |
-| Header settings in API Gateway | `requestParameters`, which `infra/` does not set |
 
 ## Feedback checks
 
@@ -342,10 +322,6 @@ The Backstage owner, or a person with a Backstage sign-in, does this point, beca
 
 To set up the Backstage host route, the sidebar, the Backstage backend and the authentication settings, follow the Backstage plugin README.
 
-| What | Exact name |
-|---|---|
-| Backstage plugin README | `frontend/packages/backstage-plugin-rag/README.md` |
-
 ### Point 5: a stale or unreadable last complete sync
 
 Read the `index` object in the IAM-1 reply and confirm it holds `updatedAt`, `stale: false`, and `partial`. Forcing a stale or unreadable index in production has no procedure in this repository; record that check as outstanding.
@@ -417,30 +393,10 @@ In order to confirm that the Spend stop refuses questions, engage it by hand, as
 
 This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `dynamodb:GetItem` and `dynamodb:DeleteItem` on `SystemStateTable` (role assignment is open in [Status and risks](system/status-and-risks.md#operations), row 5.6).
 
-1. Look up `SystemStateTable`, engage the Spend stop, and read it back:
-
-   ```bash
-   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name "$INGESTION_STACK" \
-     --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
-   aws dynamodb put-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
-     --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"release-check"}}'
-   aws dynamodb get-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
-     --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
-   ```
-
-   Expect `true`.
+1. Look up `SystemStateTable`, engage the Spend stop with `engagedBy` set to `release-check`, and read it back, with the commands of [Spend stop](operations.md#spend-stop). Expect `true`.
 
 2. Ask 1 question as in IAM-1. Expect HTTP 429 with `"kind":"cost/spend-stop"`.
-3. Reset the Spend stop and confirm answering resumes:
-
-   ```bash
-   aws dynamodb delete-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
-     --key '{"pk":{"S":"spend-stop"}}'
-   aws dynamodb get-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
-     --key '{"pk":{"S":"spend-stop"}}' --consistent-read --query 'Item.engaged.BOOL'
-   ```
-
-   Expect `get-item` to print `null` (or `None` with text output), and the next question to return HTTP 200.
+3. Reset the Spend stop with the `delete-item` command of [Spend stop](operations.md#spend-stop) and read it back with `get-item`. Expect `get-item` to print `null` (or `None` with text output), and the next question to return HTTP 200.
 
 Triggering the Budget watcher live at 100 % monthly spend has no procedure in production (Point 10 checks that the budget sees tagged spend); record the Budget watcher itself as outstanding (if an agent runs the checks, report it as outstanding).
 
@@ -463,5 +419,3 @@ The checks run in this order on each release:
       C --> D[4. Record the output]
       D --> E[5. Production through CI]
     ```
-
-If you deploy directly to the company account without a dev account, skip steps 1 to 4. Instead, read API-1 and FB-1 in the `deployment:review` job log before the production run, then run the other checks and the points of "Before access opens" after it.

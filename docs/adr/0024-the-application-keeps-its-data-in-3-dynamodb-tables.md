@@ -27,7 +27,7 @@ The conversation table keeps the latest turns of a session. The session expires 
 
 The feedback table has a DynamoDB stream that starts the feedback notification, and an item expires through a TTL. The Lambda that writes feedback has permission only to add items, and it stores no source IP. The feedback notification email has no daily cap.
 
-An answered turn also stores the passages it cited: key, title, source URI, edit date and text, with no score. The caps are 5 passages per turn, the last 3 answered turns, 60,000 bytes for all sources and 300,000 bytes for the whole item. The expiry counts from the latest turn, so an active conversation can keep a cited passage longer.
+An answered turn also stores the passages it cited: key, title, source URI, edit date and text, with no score. The code caps the passages per turn, the turns kept and the size of the item. The expiry counts from the latest turn, so an active conversation can keep a cited passage longer.
 
 The sync lock, the per-source freshness record and the daily question counter are separate components, and IAM, the AWS permissions system, restricts each to the keys it needs. Saving a source's freshness and releasing the sync lock only when this run still holds it are each a single atomic write.
 
@@ -48,10 +48,5 @@ We considered a fourth table that finds a document by its identifier and shows d
 | What | Where |
 | --- | --- |
 | The 3 tables | SystemStateTable (operational), ConversationTable, FeedbackTable |
-| Feedback writer permission | `PutItem` only |
-| SystemStateTable construct identity | `FreshnessTable` |
-| SystemStateTable key and TTL attribute | `pk`; `ttl` |
-| SystemStateTable key families | `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>` |
 | Conversation window setting | `conversationWindowTurns`, default set in `contracts/query-settings.ts` |
-| Passage caps | `src/modules/conversation/turn-caps.ts` |
 

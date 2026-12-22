@@ -2,10 +2,6 @@
 
 In order to show what a reader sees when a question fails and how we test it, we describe each failure, stage by stage, from the chat client to the response: what breaks, what the code does next, the status and error `kind` the reader gets (the name of the error in the response body, such as `cost/over-cap`), and how we probe it on the dev deployment.
 
-Each failure has a stable id in its heading, which other pages and tickets cite. The stages are numbered Q1 to Q5 and Q7 to Q10, and the number Q6 is not used. Item numbers inside a stage are fixed ids, so they are not always consecutive (Q7.14 follows Q7.18).
-
-A table at the end of each stage lists each failure with what users see, what reports it, its probe and any gap. To see what each column holds and how a gap is rated, read [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity). To see every status and kind in one table, read [What each failure returns](failure-modes.md#what-each-failure-returns).
-
 ## Q1. Client
 
 These failures happen in the chat client, before a request reaches the server. To follow a question when nothing fails, read the [Answering page](answering.md#the-question-path-end-to-end).
@@ -25,18 +21,11 @@ A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `e
 
 ## Q2. Limits in front of the Lambda
 
-The query Lambda is the Lambda function that answers a question. Before a question reaches it, the 4 limits in the table below can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
-
-| Layer | Limit | Status | `kind` |
-|---|---|---|---|
-| Backstage backend | Questions in flight per user; questions a minute per user; questions in flight in total, per backend process | 429, `Retry-After: 5` | `request/rate-limited` |
-| Backstage backend | A second gateway 500 after 1 retry | 503, `Retry-After: 5` | `request/rate-limited` |
-| API Gateway stage | The stage rate and burst | 429, `Retry-After: 5` | `request/rate-limited` |
-| Lambda reserved concurrency | The reserved slots | 500 `{"message": "Internal server error"}` | none; the client sets `unknown_error` |
+The query Lambda is the Lambda function that answers a question. Before a question reaches it, 4 limits can refuse it, and none of them writes an audit record. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the 3 layers and the value of each limit.
 
 ### Q2.1 The stage throttle rejects the excess
 
-The stage throttle, the request limit that API Gateway applies to the whole API stage, rejects the excess before the Lambda. The throttle is best effort, so a parallel burst can pass it and reach a Lambda throttle (Q2.2). [Status and risks](status-and-risks.md#answering) records the dev burst test.
+The stage throttle, the request limit that API Gateway applies to the whole API stage, rejects the excess before the Lambda. The throttle is best effort, so a parallel burst can pass it and reach a Lambda throttle (Q2.2).
 
 The caller gets 429 with `Retry-After: 5` and a contract body with the kind `request/rate-limited`. The response has no CORS headers, so a browser that calls the API directly sees a CORS error instead. That route needs `allowedOrigins`, which is empty in dev and production. No audit record is written, and `/feedback` requests count against the same stage limit. Only the API 4xx graph on the dashboard shows the throttle.
 
@@ -44,19 +33,14 @@ The caller gets 429 with `Retry-After: 5` and a contract body with the kind `req
 
 When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel burst can pass the stage burst. This happens less through Backstage, because it limits the questions in flight. Excess callers get the untyped HTTP 500 `{"message": "Internal server error"}` from API Gateway. The Backstage backend retries that 500 once, then returns 503 with `Retry-After: 5` and the kind `request/rate-limited`. No audit record is written.
 
-### Q2.3 Anyone with the URL reaches the Lambda
-
-The API has no resource policy and no authoriser. In the default protection mode `none`, anyone with the URL can therefore read the indexed corpus through answers (S1) and use up the daily question cap for everyone (S2).
-
 ### Q2.4 The Backstage backend refuses a question
 
-When any of the 3 Backstage backend limits in the table above trips, the user gets 429 with `Retry-After: 5` and `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the numbers. A closed question frees its user at once, but keeps its place in the total of 18 for 30 s because the Lambda keeps running until its timeout. The Backstage log records each rate-limited request with the hashed user and status 429.
+When any of the 3 Backstage backend limits trips, the user gets 429 with `Retry-After: 5` and `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the numbers. A closed question frees its user at once, but keeps its place in the total of 18 for 30 s because the Lambda keeps running until its timeout. The Backstage log records each rate-limited request with the hashed user and status 429.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q2.1 | 429 `request/rate-limited`, or a CORS error in a browser that calls the API directly | Nothing; only the API 4xx graph on the dashboard | R1 (100-question burst) | Alarm missing, Low. The rate assumes about 6 s per answer, which we have not checked; the p95 of `QueryFn` `Duration` after real use in production settles it. |
 | Q2.2 | 503 through Backstage; 500 for a direct caller | `QueryApiQueryFnThrottlesAlarm` | R1 | none |
-| Q2.3 | Nothing | Nothing | `curl` from any network without an `Origin` header | See S1 |
 | Q2.4 | 429 `request/rate-limited` | The Backstage log line `rag request limited` | Open 2 tabs and ask in both at once | none |
 
 ## Q3. API entry
@@ -89,7 +73,7 @@ This write is best effort, so the 400 stays a 400. The API entry logs `audit-del
 
 ### Q3.7 Configuration is wrong at cold start
 
-When a required variable is missing, for example `MODEL_ARN`, the Lambda's start-up code throws. Every request then gets an API Gateway 502 with no `kind` and no audit record, and the chat UI reads it as busy ([known issue](failure-modes.md#known-issues-in-the-error-text)). A deploy with no source is allowed and is not this case.
+When a required variable is missing, for example `MODEL_ARN`, the Lambda's start-up code throws. Every request then gets an API Gateway 502 with no `kind` and no audit record, and the chat UI reads it as busy. A deploy with no source is allowed and is not this case.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -153,11 +137,11 @@ The Spend stop read fails after 3 SDK attempts. The counter update makes 1 SDK a
 
 ### Q5.4 A repeated request is not deduplicated
 
-Each request takes a new allowance and writes its own audit record, so a user retry after a 502 or 504 costs 1 more of the deployed `dailyCap` (Q5.1). The [cost-control ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) records that every attempt counts against the cap, including a retry.
+Each request takes a new allowance, so a user retry after a 502 or 504 costs 1 more of the `dailyCap`. [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
 
 ### Q5.5 The allowance is spent before work that can still fail
 
-Generation, grounding, the timeout and the audit write all run after the increment, so 3 failed retries use 3 of the day's allowance (inferred).
+The increment runs before generation, grounding, the timeout and the audit write. [What the limits do not cover](cost.md#what-the-limits-do-not-cover) gives the detail.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -205,25 +189,13 @@ The guardrail id or version (`IO_GUARDRAIL_ID` or `IO_GUARDRAIL_VERSION`) is mis
 
 The citation check gives an empty Draft (`converse-unknown-marker` or `no-evidence`), and users get 200 `refused: true`.
 
-??? note "Marker parsing rules"
-
-    Code, inline or fenced, holds no marker. A bracketed number glued to a word that names no passage (`rows[0]`) stays text, while a glued valid marker (`Friday[1]`) still counts as a marker.
-
 ### Q7.9 Rerank fails (with a reranker only)
 
 When Rerank, the Bedrock call that reorders the passages, in eu-central-1 fails or returns nothing, the generation step returns an error for the question at the rerank step instead of skipping Rerank without a signal. An empty rerank result gives 502 `retrieval/backend-unavailable`. A thrown error goes through the same mapping: access errors give 502 `retrieval/permanent`, a validation error gives 502 `retrieval/invalid-input`, and an SDK timeout gives 502 `retrieval/backend-unavailable`.
 
-### Q7.10 Generation runs the input-output guardrail
-
-The generation step sends the guardrail in the Converse call, with the trace on. Only the question is guard content, and the passages are not. An input block is the same refusal as Q7.6, and a masked answer goes on to grounding.
-
 ### Q7.15 The full-text field is not `ACTIVE` yet
 
 While the full-text field is building, the retriever falls back to vector search alone, so exact identifiers rank lower.
-
-??? note "Why the fallback runs"
-
-    The retriever runs a hybrid search through S3 Vectors [`QueryVectors`](https://docs.aws.amazon.com/AmazonS3/latest/API/API_S3VectorBuckets_QueryVectors.html) ([Stage 5: Retrieval](question-path-reference.md#stage-5-retrieval)). After the full-text field is added, it stays `BUILDING` for a time and rejects the keyword part, so the retriever falls back to vector-only search and records `hybridFallback: true`.
 
 ### Q7.16 The embedding or the vector query fails
 
@@ -258,7 +230,6 @@ This applies in mode `secret-header` only. A session id signed for another user,
 | Q7.7 | Every request fails | `QueryApiQueryFnErrorsAlarm` and `QueryApiApi5xxAlarm` | No trigger, because the construct always writes them | none |
 | Q7.8 | 200 `refused: true` | `ObservabilityRefusalsAlarm` can go into alarm | Ask a question in dev | none |
 | Q7.9 | 502 `retrieval/*` | `QueryApiApi5xxAlarm` | No safe trigger | none |
-| Q7.10 | As Q7.6 | As Q7.6 | As Q7.6 | none |
 | Q7.15 | Answers from vector search only | The audit field `hybridFallback: true`; no alarm | Read the index with the S3 Vectors `GetIndex` call while the field builds | Test missing, Low: we do not know the exact S3 Vectors error message. The `QueryVectors` API reference lists no error for this case (only generic `ValidationException` and others), so it needs a query on a deployed index while a field builds. `TEXT_FIELD_NOT_READY` matches it narrowly until that query confirms the message. |
 | Q7.16 | 502 `retrieval/*` | `QueryApiApi5xxAlarm`, and `ObservabilityPermanentFailuresAlarm` on a permanent error | No safe trigger | Code, Medium: if the `s3vectors:QueryVectors` grant depends on the `rerankerModelArn` check, every hybrid question gets 502 `retrieval/permanent` (AccessDenied). A wiring test pins the grant on the default path. See [Status and risks](status-and-risks.md). |
 | Q7.17 | The answer; a later follow-up can lack a question and answer | The audit field `sessionSaveFailed: true`; no alarm | No safe trigger | Low: by design |
@@ -310,32 +281,6 @@ These failures happen when the audit record is written.
 
 When the write fails or is rejected, the answer is withheld, and users get 502 `audit/backend-unavailable` after paid work. The API entry logs the failed write as `audit-delivery-failed`.
 
-### Q9.2 The audit record keeps personal data
-
-The record in the log group `/rag/audit-retrieval` stores the full question and the source IP, and personal data in a question stays for the retention time that the [data-flow inventory](data-flow-inventory.md) gives.
-
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
 | Q9.1 | 502 `audit/backend-unavailable` | `ObservabilityAuditDeliveryFailedAlarm` and `QueryApiApi5xxAlarm` | Unit tests cover it. A probe on a deployment needs an IAM change. | none |
-| Q9.2 | Nothing | Nothing | `aws logs tail /rag/audit-retrieval --since 10m` | See S8 |
-
-## Q10. Response
-
-These failures concern the response that the reader gets.
-
-### Q10.1 The error text is fixed per kind
-
-The error text never repeats the detail, and an unknown kind becomes `unknown_error` in the client, so users see a fixed text, and the detail is only in the audit field `errorDetail`.
-
-### Q10.2 The index status read fails
-
-The answer still carries an index status, because every answer carries one. A failed read reports `updatedAt: null, stale: true`, and the UI shows a stale warning. An error from a run that timed out or threw has no index status.
-
-### The API entry rejections show raw strings
-
-API entry rejections pass raw strings to the UI, except `forbidden`, which the chat UI replaces with its own sentence. The [chat messages page](chat-messages.md#errors) lists the raw strings. The error text of the answer path covers only its own error kinds, not the API entry rejections.
-
-| Row | Users see | Reported by | Probe | Gap |
-|---|---|---|---|---|
-| Q10.1 | A fixed error text | Nothing | Any error probe. Compare the body and the audit record. | none |
-| Q10.2 | A stale warning | Nothing | R7 | none |

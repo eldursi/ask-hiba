@@ -15,11 +15,9 @@ We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts an
 
 TypeScript lets 1 language hold the contracts, the infrastructure and the layering rules, so the compiler and the tests check them together.
 
-- The API reply, the errors and the interfaces are TypeScript types. An error is a value of a closed union, so the compiler finds every place that must handle a new error kind.
-- The infrastructure and the Lambda share 1 settings file: CDK writes the variables and the Lambda reads them.
-- A lint rule blocks AWS SDK imports in the core and the modules, and an architecture test blocks the modules from importing implementations. Both checks need the code and the rule in 1 language.
-- CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesise the stacks in the same run as the Lambda tests.
-- Backstage is built with TypeScript and React, so its plugins are TypeScript.
+- The API reply, the errors and the interfaces are TypeScript types, and the infrastructure and the Lambda share 1 settings file: CDK writes the variables and the Lambda reads them.
+- A lint rule and an architecture test enforce the layering, and both need the code and the rule in 1 language (AGENTS.md rule 3).
+- CDK and Backstage are TypeScript first, and the CDK tests synthesise the stacks in the same run as the Lambda tests.
 
 Python stays only because Zensical (which builds this site) and `cfn-lint` (which validates synthesized CloudFormation templates) are Python packages, so we keep 2 toolchains, and 1 script (`./scripts/toolchain-check.sh`) checks both and prints the fix for each failure.
 
@@ -41,12 +39,6 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
       F --> BB["backstage-plugin-rag-backend<br/>backend plugin"]
     ```
 
-| Root | Manifest and lock file | What it builds |
-|---|---|---|
-| Backend and infra | `package.json`, `pnpm-lock.yaml` | The query Lambda, ingestion, infrastructure, evaluation and scripts code |
-| Frontend | `frontend/package.json`, `frontend/pnpm-workspace.yaml`, `frontend/pnpm-lock.yaml` | Both Backstage plugins |
-| Python tools | `requirements.txt` (pip, no lock file) | The Zensical docs site and `cfn-lint` template validation for synthesised CDK stacks |
-
 | Concern | Choice | Declared in |
 |---|---|---|
 | Release age | `minimumReleaseAge: 10080` (10080 minutes, 7 days) | `pnpm-workspace.yaml`, `frontend/pnpm-workspace.yaml` |
@@ -64,61 +56,33 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 
 The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Node Lambda bundles its own copy of these packages instead of the runtime's built-in SDK, so the SDK version we pin is the version that runs.
 
-| Package | Why we use it |
-|---|---|
-| `@aws-sdk/client-bedrock` | `GetGuardrail` in the grounding guardrail check, which reads the guardrail |
-| `@aws-sdk/client-bedrock-agentcore` | `Evaluate` for the Eval judges (Amazon Bedrock AgentCore evaluators) |
-| `@aws-sdk/client-bedrock-agent` | `GetIngestionJob` and `ListIngestionJobs` |
-| `@aws-sdk/client-bedrock-agent-runtime` | `Rerank` |
-| `@aws-sdk/client-bedrock-runtime` | `ApplyGuardrail`, `Converse` (the answer, the question rewrite and the check that finds non-answers) and `InvokeModel` (the question embedding) |
-| `@aws-sdk/client-cloudwatch` | `PutMetricData` for the metric that reports the age of the index |
-| `@aws-sdk/client-cloudwatch-logs` | The audit log |
-| `@aws-sdk/client-dynamodb` | Base client for the Daily question cap, Spend stop, index age read, feedback and conversations |
-| `@aws-sdk/lib-dynamodb` | Document client, so the code never touches a raw `AttributeValue` |
-| `@aws-sdk/client-s3` | Corpus objects, state files and conditional writes |
-| `@aws-sdk/client-secrets-manager` | `GetSecretValue` for the source tokens |
-| `@aws-sdk/client-sfn` | `DescribeExecution` and `StartExecution` |
-| `@aws-sdk/client-s3vectors` | `QueryVectors` for hybrid search, which ranks by the meaning of the question and by its exact words; `GetIndex` for the index mode check of the deploy review |
-| `htmlparser2` | HTML parsing in the script that drafts candidate evaluation questions from the Confluence pages, stored as HTML |
+The other development dependencies are the CDK (`aws-cdk-lib`, `constructs`, `aws-cdk`), `esbuild`, `tsx`, Vitest and Biome; `package.json` lists them. These 3 are held back on purpose:
 
-The development dependencies build, test and lint the code.
-
-| Package | Why we use it |
+| Package | Why we hold it |
 |---|---|
-| `aws-cdk-lib`, `constructs` | All infrastructure constructs; to see the AWS services they create, read [AWS resources](system/aws-resources.md) |
-| `aws-cdk` | The `cdk` command line (`pnpm run synth`, the deploy scripts) |
-| `esbuild` | Bundles each Node Lambda at synth |
-| `typescript` | `pnpm run typecheck`. Held at version 6 for compatibility with the project toolchain; version 7 is not yet evaluated |
-| `tsx` | Runs the CDK app directly |
-| `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
-| `@biomejs/biome` | Formatting and linting (`pnpm run format`, `pnpm run format:check`, `pnpm run lint`) |
-| `jsonata` | Evaluates the JSONata expressions of the sync step functions in the test simulator that runs those step functions locally. Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
-| `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`). Held at version 24 to match that runtime |
+| `typescript` | Version 6, for compatibility with the project toolchain; version 7 is not yet evaluated |
+| `jsonata` | Version 1: version 2 makes `evaluate` async, which needs a rewrite of the test simulator that runs the sync step functions locally |
+| `@types/node` | Version 24, to match the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
+
+`htmlparser2` is the only runtime dependency that is not an AWS SDK package. It parses the Confluence HTML in the script that drafts candidate evaluation questions.
 
 ## Frontend packages
 
 The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScript, Vitest and Biome for formatting, linting (React hooks and accessibility) and tests. To see what each plugin does, read the [chat widget](system/chat-widget.md) page.
 
-| Package | Plugin | Why we use it |
-|---|---|---|
-| `@backstage/core-plugin-api` | frontend | Plugin and API registration |
-| `@material-ui/core`, `@material-ui/icons` | frontend | The Material UI v4 components and icons that the Backstage host uses |
-| `react-markdown` (exact pin) | frontend | Renders the model's Markdown answer |
-| `react`, `react-dom`, `react-router-dom` (peers) | frontend | Provided by the host |
-| `@testing-library/react`, `@testing-library/jest-dom`, `@testing-library/user-event` (dev) | frontend | Component tests |
-| `jsdom` (dev) | frontend | Vitest DOM environment, held at version 25 |
-| `@backstage/backend-plugin-api` | backend | Backend plugin registration and the sign-in check |
-| `express` (exact pin) | backend | The Backstage backend router |
+The packages with a reason to note:
+
+| Package | Why |
+|---|---|
+| `@material-ui/core`, `@material-ui/icons` | The Material UI v4 components and icons that the Backstage host uses |
+| `react-markdown` (exact pin) | Renders the model's Markdown answer |
+| `jsdom` (dev) | Vitest DOM environment, held at version 25 |
+| `express` (exact pin) | The Backstage backend router |
 
 <a id="python-package"></a>
 ## Python packages
 
-The Python tooling uses 1 pip requirements file (`requirements.txt`) with no lock file; each line pins an exact version with `==`.
-
-| Package | Pin | Why we use it |
-|---|---|---|
-| `zensical` | `==0.1.7` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements.txt` in the `documentation` job |
-| `cfn-lint` | `==1.64.0` | Validates synthesised CloudFormation templates against `eu-west-1` (`.cfnlintrc.yaml`). CI installs it from `requirements.txt` in the `cfn-lint` job |
+The Python tooling is `zensical` (builds `docs/` into `site/`) and `cfn-lint` (validates the synthesised CloudFormation templates against `eu-west-1`). `requirements.txt` pins each with `==` and has no lock file.
 
 ## Code we store in the repository
 
@@ -144,14 +108,6 @@ The chat renders answers with `react-markdown`, which escapes raw HTML unless a 
 ### Material UI v4 in the Backstage plugin (medium)
 
 The plugin uses the legacy v4 line of Material UI, because the targeted Backstage version forces it, so that part of the frontend uses an unmaintained UI toolkit. We replace it when the Backstage host moves to its new UI library.
-
-### Node 24 for build and run (low)
-
-CI, the frontend and every Node Lambda all pin Node 24 so a bundled Node API never fails at Lambda cold start after passing `pnpm run check`.
-
-### Held-back upgrades (low)
-
-Four packages are held below their latest major release (`typescript` 6, `@types/node` 24, `jsonata` 1 and `jsdom` 25) for the reasons noted in the package tables above.
 
 ### Security audit of dependencies (low)
 

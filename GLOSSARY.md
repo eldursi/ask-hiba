@@ -12,7 +12,6 @@ Agents use the canonical term below for hard domain terms (especially `Refusal`,
 - **Ingestion**. _Avoid_: source sync plane, document processing plane, target stack
 - **Answering**. _Avoid_: query pipeline, retrieval strategy, serving plane, target stack, planes, layers, lanes
 - **Source**
-- **Source Eligibility**
 - **Allowlist**. _Avoid_: whitelist, scope list
 - **Corpus**. _Avoid_: knowledge (for the Corpus), content (for the Corpus), data set, evidence
 - **Corpus bucket**. _Avoid_: spine, S3 evidence spine, corpus spine, S3 spine, bucket dump
@@ -48,6 +47,8 @@ Agents use the canonical term below for hard domain terms (especially `Refusal`,
 - **Chunk**. _Avoid_: segment, batch
 - **Passage**. _Avoid_: result, hit, chunk (when you mean a returned one)
 - **Hybrid search**. _Avoid_: keyword mode, BM25 mode
+- **Rerank**
+- **Follow-up rewrite**. _Avoid_: query rewriting, reformulation
 - **Evidence**. _Avoid_: context, chunks, results (plain "cited sources" is fine in user prose; do not confuse `Evidence` with `Source`, meaning GitLab or Confluence)
 - **Identifier**. _Avoid_: exact index, exact match, related link
 - **Question**. _Avoid_: query (for a User's Question; technical names such as `POST /query`, `query Lambda` and `query decomposition` are fine), request (for the Question; an HTTP request is fine), prompt (for the Question; the model prompt is fine), tier, lane, route (for the path a Question takes; an API route is fine)

@@ -4,7 +4,7 @@ In order to improve retrieval and answer quality, we keep a backlog of proposals
 
 ## The current design and its measurements
 
-HIBA runs a customer-managed Bedrock Knowledge Base backed by an S3 Vectors index in `eu-west-1` (Titan V2 embeddings, semantic chunking, hybrid search via `QueryVectors`), followed by Bedrock `Converse`, the [Grounding](glossary.md#answers-and-refusals) check and the [Non-answer check](glossary.md#answers-and-refusals). Follow-ups rewrite into a standalone question using `ConversationTable` (`conversationWindowTurns`). For full mechanics, read [Answering](system/answering.md#the-question-path-end-to-end).
+[Answering](system/answering.md#the-question-path-end-to-end) describes the current design.
 
 ### Why a score threshold cannot refuse a question
 
@@ -16,11 +16,7 @@ A top-1 retrieval-score floor cannot separate answerable from out-of-corpus ques
 
 ### Ideas that do not fit our design
 
-Of common retrieval-quality ideas, 3 do not fit our design:
-
-- Bedrock's native query decomposition is only available on `RetrieveAndGenerate`, which HIBA does not use.
-- No Bedrock reranking model runs in `eu-west-1`, so optional Rerank calls `eu-central-1`.
-- Hierarchical chunking is advised against by AWS on S3 Vectors ([How content chunking works](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html)).
+Bedrock's native query decomposition does not fit our design: it is only available on `RetrieveAndGenerate`, which HIBA does not use. [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md) covers the reranker Region and [ADR-0021](adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) covers hierarchical chunking.
 
 ## Small effort
 
@@ -63,11 +59,3 @@ Have Haiku read the question, Evidence and generated answer and return `supporte
 ??? note "S3 Vectors filter operators in AWS docs"
 
     Supported operators: `$eq`, `$ne`, `$gt`, `$gte`, `$lt`, `$lte`, `$in`, `$nin`, `$exists`, `$and`, `$or`, `$startsWith` (prefix match).
-
-### R6. Cost and latency (ongoing)
-
-Use Haiku for decomposition and self-checks, and cap passages passed to the model after wide retrieval. Together, decomposition, self-check and wide retrieval can add 3 to 5 model calls.
-
-## Where to start
-
-R1 is small and fits S3 Vectors (no ticket measures R1 or R2, and we chose the reranker settings without a measurement). R3 provides the calibration that the Non-answer check depends on.

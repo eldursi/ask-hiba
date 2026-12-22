@@ -5,15 +5,9 @@
 
 If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
 
-In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. A coding agent or a person can follow the steps from top to bottom, and together they cover the whole first deploy. Some steps link to [Update the dev account](deploy-dev-from-a-laptop.md) for the detail of a command, and that guide also holds the rules that protect the account, which apply here too. After the first deploy, each later deploy follows Update the dev account alone.
+In order to deploy HIBA to a new dev AWS account from a fresh clone, we do a one-time setup: we prepare the machine and the account first, then deploy, and last we index the sample corpus and check that the deploy answers. Some steps link to [Update the dev account](deploy-dev-from-a-laptop.md) for the detail of a command, and that guide also holds the rules that protect the account, which apply here too. After the first deploy, each later deploy follows Update the dev account alone.
 
 Run every command from the repo root, in one zsh terminal. Every step gives a result that a command can check, and a step marked HUMAN ONLY needs a person with AWS admin rights. Report any point where you had to guess, ask or read code.
-
-## Who does what
-
-A Developer implements tickets, runs measurements, pushes the code and deploys to a dev account. An Owner (or an agent running a config-only setup) follows these steps to configure and deploy to a dev account from a fresh clone, without editing code, tests, infrastructure, scripts or docs. The company account starts at the [deployment guide](deployer-guide.md).
-
-Stop and report when a step fails and the fix needs a code change, or when the steps leave you to guess, ask or read code. The report holds the step number, the command and its full output, and the Developer then makes the fix.
 
 ## Settings you set
 
@@ -23,9 +17,6 @@ This setup edits no file in the repository, setting the values below as environm
 |---|---|---|---|
 | `expectedAccountId` | `EXPECTED_ACCOUNT_ID`, or `--context expectedAccountId=...` | The 12-digit id of the new account. | The person with AWS admin rights. |
 | `opsAlertEmail` | `OPS_ALERT_EMAIL`, or `--context opsAlertEmail=...` | The address that receives alarms. | The person with AWS admin rights. |
-| Model profile id | `MODEL_PROFILE_ID` | Leave unset. The script default is the `eu.` profile of Claude Haiku 4.5. | Do not change it unless the Developer says so. |
-| Embedding model ARN | `EMBEDDING_MODEL_ARN` | Leave unset. Dev takes `embeddingModelArn` from `cdk.json` (Titan Text Embeddings V2). A different value replaces the Knowledge Base. | Nothing to do. |
-| Model ARN | `MODEL_ARN` | Leave unset. The script reads the `eu.` profile ARN from Bedrock; CDK makes the tagged copy. | Nothing to do (verified in Step 11). |
 | `dailyCap` | `--context dailyCap=N` | Daily question cap; every question counts. Unset, the code default applies ([configuration reference](deploy/configuration-reference.md#required-context-keys)). | Leave unset unless the person with AWS admin rights gives a number. |
 | AWS profile | `AWS_PROFILE` | The profile for the new account. | The person with AWS admin rights. |
 | `anomalyMonitorArn` (optional) | `--context anomalyMonitorArn=...` | The ARN of the account's existing AWS-services Cost Anomaly monitor. | Only when the pre-deploy checks in Step 8 FAIL on the anomaly check; its `fix:` line prints the value. The stack subscribes `OpsAlerts` to that monitor and creates none. |
@@ -33,17 +24,6 @@ This setup edits no file in the repository, setting the values below as environm
 The first deploy of a new account sets no source (`gitlabProjects`, `confluenceSpaces`) and sets only `groundingThreshold=0.6`, as Step 8 shows. We run production deploys only in GitLab CI, so this setup never sets `env=prod`. The setting `apiProtection` stays at its default `none` during this setup, because the quick check sends no secret header.
 
 Do not set `invocationLogging=on` before you check that no other workload in the dev account uses model invocation logging. An account and Region hold only 1 model invocation logging configuration, so the deploy replaces any existing one and overwrites the logging setting of another workload in the account, and nothing reports it. The setting also logs prompts and answers unmasked.
-
-??? note "Optional settings (after the first deploy)"
-
-    Set these only when the person with AWS admin rights asks ([configuration reference](deploy/configuration-reference.md)):
-
-    - `apiProtection=secret-header`: refuse requests without the shared secret header ([Once the dev account works](#once-the-dev-account-works)).
-    - `conversationWindowTurns=N`: how many recent questions and answers a follow-up conversation keeps.
-    - `--context refusalAlarmCount=N` and `--context refusalAlarmMinutes=N`: refusals alarm threshold and window.
-    - `evalSchedule=<EventBridge schedule expression>`: scheduled Evaluation run (can use the whole Daily question cap).
-    - `rerankerModelArn=<foundation-model ARN in eu-central-1>`: adds Rerank in eu-central-1.
-    - `guardrailTier=standard`: Standard tier for the input-output guardrail.
 
 ??? note "Dev account conventions (`DEPLOYER-FILL`)"
 
@@ -61,38 +41,19 @@ Because no sync has run, every answer reports the index age as unknown (`updated
 
 ## Part 1: Prepare the machine
 
-Before touching AWS, clone the repo, check the toolchain and run the local green checkpoint ([Developer getting started](developer-getting-started.md#set-up-the-machine) explains each tool).
+Before touching AWS, we clone the repo, check the toolchain and run the local checks, all as [Developer getting started](developer-getting-started.md#set-up-the-machine) describes.
 
 ### Step 1: Clone the default branch
 
-```bash
-git clone <REPO-URL>
-cd rag-system
-```
-
-`<REPO-URL>` comes from the person with AWS admin rights. Check: `ls scripts/deploy-dev.sh scripts/toolchain-check.sh` lists both files.
+Clone the repo and go into it, as in [Set up the machine](developer-getting-started.md#set-up-the-machine). `<REPO-URL>` comes from the person with AWS admin rights. Check: `ls scripts/deploy-dev.sh scripts/toolchain-check.sh` lists both files.
 
 ### Step 2: Check the toolchain
 
-```bash
-./scripts/toolchain-check.sh
-```
-
-Each `FAIL` line prints its fix (`cdk` and the python packages fail on a fresh clone until Step 3). After Step 3, re-run `./scripts/toolchain-check.sh` and confirm 0 `FAIL` lines.
+Run `./scripts/toolchain-check.sh`, as in [Set up the machine](developer-getting-started.md#set-up-the-machine). The `cdk` and python packages lines fail on a fresh clone until Step 3. After Step 3, re-run it and confirm 0 `FAIL` lines.
 
 ### Step 3: Run the checks
 
-Install Node and Python dependencies, then run the checks one at a time (no AWS calls):
-
-```bash
-pnpm install --frozen-lockfile
-python3 -m pip install -r requirements.txt
-pnpm run check
-pnpm run lint:cfn
-zensical build --strict
-```
-
-All 5 commands exit 0. Record the test count that `pnpm run check` prints.
+Install the Node and Python dependencies and run the 5 commands of [Set up the machine](developer-getting-started.md#set-up-the-machine) and [Run the green checkpoint](developer-getting-started.md#run-the-green-checkpoint), one at a time (no AWS calls). All 5 exit 0. Record the test count that `pnpm run check` prints.
 
 ## Part 2: Prepare the account
 
@@ -121,26 +82,7 @@ Use the same values in every later command. The script reads these variables whe
 
 ### Step 6: HUMAN ONLY: Bedrock model access and the Anthropic use case
 
-The person with AWS admin rights does this in the AWS console; an agent cannot.
-
-1. Sign in to the new account, and select the Region **Europe (Ireland) eu-west-1**.
-2. Open **Amazon Bedrock**, then **Model catalog**.
-3. Submit the Anthropic use case form once for the account (Model catalog, Anthropic), unless the organisation already submitted it.
-4. Open **Claude Haiku 4.5** in the playground and send one message. Serverless models need no access request, but the first call starts the model's AWS Marketplace subscription for the account. Titan Text Embeddings V2 is an Amazon model and needs neither step.
-5. Wait until both models are available. The subscription can take up to 15 minutes.
-
-Without both models, the Knowledge Base cannot be created and every answer fails.
-
-This command prints `AUTHORIZED AVAILABLE AVAILABLE` for each of the 2 model ids:
-
-```bash
-aws bedrock get-foundation-model-availability --region eu-west-1 --model-id anthropic.claude-haiku-4-5-20251001-v1:0 \
-  --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
-aws bedrock get-foundation-model-availability --region eu-west-1 --model-id amazon.titan-embed-text-v2:0 \
-  --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
-```
-
-The pre-deploy checks in Step 8 check the use case too.
+The person with AWS admin rights does this in the AWS console; an agent cannot. They submit the Anthropic use case form, make the first Claude Haiku 4.5 call in the playground and check that both models are available, as item 2 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes. Without both models, the Knowledge Base cannot be created and every answer fails. The pre-deploy checks in Step 8 check the use case too.
 
 ### Step 7: Bootstrap the CDK
 
@@ -148,26 +90,13 @@ The pre-deploy checks in Step 8 check the use case too.
 pnpm exec cdk bootstrap aws://$EXPECTED_ACCOUNT_ID/eu-west-1
 ```
 
-Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. If the account conventions above name a bootstrap qualifier, apply it.
-
-This command prints `CREATE_COMPLETE` or `UPDATE_COMPLETE`:
-
-```bash
-aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --query "Stacks[0].StackStatus" --output text
-```
+Bootstrap creates IAM roles in the account, so it needs AWS admin rights. It runs once per account and Region. If the account conventions above name a bootstrap qualifier, apply it. Check the result as item 4 of [Check the AWS account](deploy/prepare.md#check-the-aws-account) describes: the stack status is `CREATE_COMPLETE` or `UPDATE_COMPLETE`.
 
 ## Part 3: Deploy
 
 We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack` ([AWS resources](system/aws-resources.md)).
 
-Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `RagIngestionStack-<suffix>` and `RagRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set these variables in the terminal before the commands below; they are the commands of that section:
-
-```bash
-SUFFIX=$(pnpm exec tsx infra/deployment-name.ts "${DEPLOYMENT_NAME:-$(git branch --show-current)}")
-[ "${DEPLOYMENT_NAME:-}" = none ] && SUFFIX=
-INGESTION_STACK=RagIngestionStack${SUFFIX:+-$SUFFIX}
-RETRIEVAL_STACK=RagRetrievalStack${SUFFIX:+-$SUFFIX}
-```
+Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `RagIngestionStack-<suffix>` and `RagRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set `SUFFIX`, `INGESTION_STACK` and `RETRIEVAL_STACK` in the terminal with the commands of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) before the commands below.
 
 Another copy in the same account changes Step 8: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
 
@@ -183,11 +112,8 @@ CTX=(
 
 Then run `./scripts/deploy-dev.sh --checks $CTX`, as in [Run the pre-deploy checks](deploy-dev-from-a-laptop.md#run-the-pre-deploy-checks). The script reads the inputs from Step 5 and prints one `PASS`, `FAIL` or `WARN` line per check, with a `fix:` line under each FAIL. All checks are reads except one model probe per model:
 
-- The lifecycle check reads `aws bedrock get-foundation-model` for each base model. A `LEGACY` model is a FAIL: Bedrock can refuse it even when its availability says `AVAILABLE`. The fix is to choose an ACTIVE model and deploy with `MODEL_PROFILE_ID=eu.<model>`.
-- The probe sends one `aws bedrock-runtime converse` call with `maxTokens` 1 to the inference profile, which costs about 1 output token. A refused call is a FAIL that shows the Bedrock message.
+- A `LEGACY` model is a FAIL: choose an ACTIVE model and deploy with `MODEL_PROFILE_ID=eu.<model>`.
 - If the account forbids model calls, set `CHECKS_SKIP_MODEL_PROBE=1`, and the probe line is then a `WARN`.
-- The anomaly check reads `aws ce get-anomaly-monitors`. An account holds only 1 AWS-services Cost Anomaly monitor. If one exists and neither `anomalyMonitorArn` nor `organizationManagementAccount=true` is set, the check is a FAIL, and its fix line prints the flag to use. If the role cannot call Cost Explorer, the line is a `WARN`.
-- The alert check finds the `OpsAlerts` topic. Before the first deploy it is a `PASS` ("first deploy"). After it, the line is a `WARN` until the person with AWS admin rights confirms the email (Step 12).
 
 The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and each model shows a `lifecycle ACTIVE` line and a `probe of ... answered` line. One `WARN` for the cost-allocation tag is expected before the first deploy, and after the first deploy the same line is a `FAIL` until Step 14 is done. The anomaly line is a `PASS`, or a `WARN` when Cost Explorer is denied, and it is a `FAIL` only when the account already holds a monitor and none is configured.
 
@@ -233,7 +159,7 @@ aws sns list-subscriptions --region eu-west-1 --query "Subscriptions[?Endpoint==
 
 ## Part 4: Index the sample corpus and check the answers
 
-We index the sample corpus, ask questions against it and record the result.
+We index the sample corpus and ask questions against it.
 
 ### Step 13: Index the sample corpus, then run the quick check
 
@@ -268,21 +194,7 @@ The budget filters on the `project` tag. Until the tag is active, the budget mat
 1. Open **Billing and Cost Management**, then **Cost allocation tags**, then **User-defined**.
 2. Select `project`, then **Activate**.
 
-The CLI does the same: `aws ce update-cost-allocation-tags-status --region us-east-1 --cost-allocation-tags-status TagKey=project,Status=Active`.
-
-If it answers "Tag keys not found: project", the tag key has not reached Billing yet, which takes up to 24 hours after the first tagged resource exists. Try again the next day. After activation, allow up to 24 hours more before tagged spend appears.
-
-This command prints `Active` (run it after the delay):
-
-```bash
-aws ce list-cost-allocation-tags --tag-keys project --region us-east-1 --query "CostAllocationTags[0].Status" --output text
-```
-
-### Step 15: Record the result
-
-Report to the Developer, for each of Steps 1 to 14, the date, the command and its output. List every point where you had to guess, ask a question or read code, and write "none" if there was no such point.
-
-The report has an entry for every step and the guess list.
+The CLI command, the "Tag keys not found" answer and the check that prints `Active` are in [Activate the cost tag](deploy/hand-over.md#activate-the-cost-tag).
 
 ---
 
@@ -305,33 +217,9 @@ In order to recover from a failed first deploy, find what you see in the table b
 
 If the account, the Region, the stack list or the diff is not what you expect, stop before you run `--deploy`.
 
-## Cost guards in a dev account
-
-Each copy costs money on its own, and every copy's budgets see all spend tagged `project=rag-system` in the account ([One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). A dev account has the same monthly budget, Spend stop and daily question cap as production, but until Step 14 activates the cost-allocation tag, the budget matches no spend and never sets the Spend stop. To see how these limits work together, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget), and to set the Spend stop by hand, follow the [operations procedures](operations.md#spend-stop).
-
-## Tear down
-
-In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks), which sets each data source to keep its data, deletes the S3 Vectors index, destroys the 2 stacks and then deletes the 2 log groups that come back. Use the names of your copy, as [Delete a copy](deploy-dev-from-a-laptop.md#delete-a-copy) says, and never destroy the stacks of another branch or a stack that holds real data.
-
 ## Once the dev account works
 
 - Install the 2 Backstage plugins by following the plugin README, and give Backstage the API address that the retrieval stack prints. The README is `frontend/packages/backstage-plugin-rag/README.md`, and the setting is `rag.apiBaseUrl`, which takes the `QueryApiEndpoint` output. To check the plugins first, run `pnpm install --frozen-lockfile` in `frontend/`, then `pnpm run test && pnpm run pack:check`.
 - Add the secret header only when the person with AWS admin rights asks for it. The steps, the way the quick check returns HTTP 403 once the header is required, and the rotation of the secret are under "Rotate the shared secret" in the [operations procedures](operations.md#rotate-the-shared-secret).
 - The Owner chooses which employee-readable sources to connect. Tokens go into Secrets Manager only, through a file, never as a command argument, as [Sources and tokens](sources-and-tokens.md#put-a-token-into-its-secret) describes, and [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings) has the deploy settings.
-- With real sources the 2 sync step functions, which import the sources on a schedule, exist, and a GitLab project also turns the sample corpus off.
-- The schedules of the sync step functions stay off until `--context syncSchedulesEnabled=true`, which you set only after a manual sync with real tokens completes.
-- To deploy production, follow the [deployment guide](deployer-guide.md).
 - Opening access is a separate decision. To see the checks that come before access opens, read the [release checks](release-checks.md).
-
-## Where it lives
-
-| Topic | Reference |
-|---|---|
-| Unauthenticated API and no IP allowlist | ADR-0020 |
-| Secret header protection | ADR-0020 |
-| Cost-allocation tag and budget | ADR-0007 |
-| Conversation window | `conversationWindowTurns` in `contracts/query-settings.ts` |
-| Guardrail tier | context `guardrailTier` |
-| Sync step functions absent with no source | `infra/ingestion-stack.ts` |
-| Stacks and what each holds | [AWS resources](system/aws-resources.md) |
-| The guide test | `tests/deploy-guide.test.ts` |

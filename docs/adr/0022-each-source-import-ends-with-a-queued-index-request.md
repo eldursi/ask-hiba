@@ -67,10 +67,8 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 ## Consequences
 
 - Each source has one lock and the system has no global lock. Bedrock enforces its own limit of 1 job. Because the importer writes a document and then its metadata file, no job may read a source while it imports, and the lock stays in place from the start of the import until the index run records the last complete sync or releases the lock.
-- An expired lock does not show that a Bedrock job stopped, so recovery inspects Bedrock before it takes over. A busy Knowledge Base refuses a second job, and the same client token (the value that makes a retried start request count once) started a new job after the first completed, so the client token cannot find an earlier job.
 - A late or lost request costs 1 schedule, because SQS delivery within 30 minutes is not guaranteed and the next schedule imports again.
 - An earlier Bedrock job can overlap later import writes after a takeover, and a failed sync can send no email in the 2 cases above. The freshness alarm is the last limit, after about 22 hours.
-- A very large cleanup can reach the 25,000-event limit. Saved progress survives, and the next schedule resumes it.
 - The queue adds 2 alarms and 2 resources to operate: the queue and the dead-letter queue.
 - We revisit this decision if a source needs per-document indexing, if Bedrock allows parallel jobs for each Knowledge Base, or if the 25,000-event limit is reached in normal operation.
 - To see the workflow states, the lock expiries, the recovery steps, the failure paths and the event budgets, read the [Sync reference](../system/sync-reference.md).
@@ -80,13 +78,3 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 | What | Where |
 | --- | --- |
 | Import workflow and index workflow | Step Functions `ImportSource` and `IndexSource` |
-| Scheduled lock check | `AcquireSourceLock`; a skip ends in `Skipped` |
-| Lock record of a source | `lock#<source>`; recorded Bedrock job id `indexJobId` |
-| Index request message | `indexRequest` in `contracts/sync-protocol.contract.json` |
-| Queue alarms | `IndexSourceQueueAgeAlarm` (request waits over 1 hour), `IndexSourceDlqAlarm` (request fails 5 times) |
-| Bedrock calls | `StartIngestionJob` (a second job while 1 runs answers `ConflictException`), `GetIngestionJob`, `ListIngestionJobs`; `clientToken` |
-| Direct start option | `StartExecution` from `ImportSource` |
-| Pipe option | `PipeTargetStateMachineParameters` cannot set the execution name |
-| Failure notification step | `NotifyImportFailed` |
-| Quota | [Step Functions service quotas](https://docs.aws.amazon.com/step-functions/latest/dg/service-quotas.html) |
-| Tests that check the names | architecture tests `alarm-names`, `sync-alarms`, `sync-machines`, `source-record`, `stack-ownership`, `sync-cadence` |

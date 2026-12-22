@@ -1,57 +1,26 @@
 # Failure modes: document path
 
-In order to keep the index in line with the pages, the sync copies the configured pages into the corpus and indexes them, and it can fail anywhere from the schedule to the last complete sync. On this page we list each of those failures, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment. Each failure has a stable id in its heading, which other pages and tickets cite.
+In order to keep the index in line with the pages, the sync copies the configured pages into the corpus and indexes them, and it can fail anywhere from the schedule to the last complete sync. On this page we list each of those failures, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment.
 
-Under each stage, a table gives for each failure what users see, what reports it, its probe and any gap, where a gap is a risk that nothing covers yet. The gap types and the severity levels are explained in [how to read the failure pages](failure-modes.md#failure-ids-table-columns-and-severity).
-
-Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see why we put a queue between the 2 step functions, read the [ADR on the queued index request](../adr/0022-each-source-import-ends-with-a-queued-index-request.md). To see how the sync works when nothing fails, read the [Importing and indexing page](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date), and to see the states of each step function, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
+Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see how the sync works when nothing fails, read the [Importing and indexing page](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date), and to see the states of each step function, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
 
 ## How a source run ends
 
 A source run ends in one of several ways, and each ending decides what happens to the source lock, the item in SystemStateTable that says which run owns a source. To see the lock itself, its fixed expiry and its recovery, read [the source lock and recovery](sync-reference.md#the-source-lock-and-its-recovery) in the Sync reference.
 
-ImportSource first takes the source lock for its run (below, "the machine" means the ImportSource step function), and then imports each project or space in its own child execution, which calls the importer Lambda, the code that copies documents from the source into S3. A failed import ends in one of 3 ways. Each way sends one email, "RAG sync: import failed", and ends in the state `ImportFailed`.
-
-- When an importer call can still run, the machine waits, then releases: it marks the lock as draining, waits 960 s and then deletes it. The wait of 960 s is the 900 s importer Lambda timeout plus 60 s. The machine waits in 4 cases:
-    - a child execution returned `unsafe` (an importer Lambda error or timeout);
-    - cleanup skipped a removed project or space that another call still holds (`CleanupDeferred`);
-    - the Map state that runs the child executions failed;
-    - the cleanup failed.
-- When no importer call can still run, the machine releases at once and deletes the lock with no wait. It releases at once in 4 cases:
-    - taking the lock failed;
-    - every project or space was unreadable (`ListingUnavailable`);
-    - the result was malformed (`InvalidImportResult`);
-    - sending the index request failed after 3 retries (4 attempts).
-
-    An `unsafe` answer of a child execution carries the same error name, `InvalidImportResult`, but it waits and then releases, as in the first bullet.
-- When marking the lock as draining fails, the machine keeps the lock: it neither waits nor releases, and its email names the original error and says that this step failed. The lock stays held until its expiry plus 960 s.
+A failed import ends in `ImportFailed` and sends one email, "RAG sync: import failed". Whether the machine waits 960 s before it releases the lock, releases at once or keeps it depends on the error, and [Sync failure emails](../RUNBOOK.md#sync-failure-emails) gives the lock state for each `error`.
 
 A usable import ends in `RequestSent` and keeps the source lock for IndexSource. To see these endings state by state, see [ImportSource, state by state](sync-reference.md#importsource).
 
 When IndexSource fails, it sends one email, "RAG sync: index failed", and ends in the state `IndexFailed` (error `IndexFailed`). To see these endings, see [IndexSource, state by state](sync-reference.md#indexsource), and for the lock and the email of each outcome of FinaliseResult, the step that records the result, see [the outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult).
 
-The states that the AWS console shows are listed below:
-
-| Step function | States |
-|---|---|
-| ImportSource | `AcquireSourceLock`, `MarkLockDraining`, `WaitForDrain`, `ReleaseSourceLock`, `SendIndexRequest`, `NotifyImportFailed`, `RequestSent` |
-| IndexSource | `AcceptIndexRequest`, `SaveJobIdOnLock`, `FinaliseResult`, `NotifyIndexFailed`, `IndexFailed` |
-
 A machine that reaches its timeout stops in any state, and no email goes out. The diagrams do not show this case. For ImportSource, the lock stays until its fixed expiry (45,000 s) plus the 960 s drain wait (about 12 h 46 min from the ImportSource start). For IndexSource, the lock carries an 86,400 s fixed expiry, but the next schedule recovers it once the timed-out execution has ended and no ingestion job of that data source is active.
 
 ## When the next import can run
 
-After a failed run, the state of the source lock decides when a later ImportSource run can take the source again. The lock ends in one of 3 states:
-
-- The lock is released, at once or after the wait, and the next schedule imports.
-- The import lock is kept, because marking the lock as draining failed, the 12 h timeout passed, or a person stopped the run. The next import runs only after the expiry plus 960 s, which is about 12 h 46 min after the failed run started. The schedules run at 03:00 and 12:00 UTC, so the sync usually resumes with the 03:00 UTC run of the next day.
-- The index lock is kept, because the outcome is unknown (`uncertainStart`, `unreadableStatus`, `activeJob` or `inspectionFailed`, D6.2a), recording the job failed, the run timed out or a person stopped it. The next schedule reads Bedrock once and takes the source when no ingestion job of that data source is active.
+After a failed run, the state of the source lock decides when a later ImportSource run can take the source again. [The source lock and its recovery](sync-reference.md#the-source-lock-and-its-recovery) gives the rules.
 
 A run that finds the lock held ends in `Skipped` and sends no email. To see what to check or do first for each email, read [Sync failure emails](../RUNBOOK.md#sync-failure-emails) on the alarms page.
-
-## Why an unread document keeps the last complete sync from moving
-
-One unreadable document, in one project or space, makes the index request of the whole source say that the import is incomplete (D4.3). The job still runs and indexes the new content, but the last complete sync of that source does not move, run after run, until the file reads again. No email goes out, and only the freshness alarm of the source (`IndexSourceSourceFreshnessAlarm<source>`) shows it.
 
 ## Index age and sync results
 
@@ -60,12 +29,8 @@ What a source run leaves behind decides what the answers say about the index. A 
 How a source run ends decides its last complete sync, and only some endings count as verified:
 
 - The run records a last complete sync, which counts as verified, only when the ingestion job it started reached `COMPLETE` with 0 document failures and the importer reported a complete import.
-- When a listed file cannot be read, the run indexes what it could read, releases the source lock and leaves the last complete sync alone, and it sends no email. This repeats for at most 2 runs. In the 3rd failed run, the importer holds the file back, and the import then counts as complete with `partial: true`, as the held-back case below describes. The source freshness alarm goes into alarm first, and after `indexWarnAfterHours`, the index reports `stale: true`.
 - When the run fails, through a failed import, a failed or partly failed job, a rejected start or a kept lock, it moves nothing and sends one email. You will find these emails in [Sync failure emails](../RUNBOOK.md#sync-failure-emails).
-- When a project or space cannot be listed at all, for example after a 404, a 403, or a revoked token for that one project, that project or space is marked unreadable and keeps every document. The run completes, and the last complete sync advances with `partial: true`. Its old text keeps answering with `stale: false`, and only `index.partial` and the stale-project metric of the source show the problem.
-- When no project or space of the source can be listed, the run fails with `ListingUnavailable` and sends one email, and the last complete sync does not advance. After `indexWarnAfterHours`, the answers report a stale index.
-- When a document is held back, the run completes, and the last complete sync advances with `partial: true`. Retrieval drops that document, as the table under [Withdrawn content](../operations.md#withdrawn-content) shows. `partial` stays true until the document is fixed at the source, and the held-back metric shows which source. To see the causes, and when the importer reads each held-back document again, read [Failures and held-back documents](sync-reference.md#failures-and-held-back-documents).
-- When a call finds the keys of a batch that was writing when an earlier call died, it fetches those keys again and writes them. It deletes nothing and does not block indexing. There is no alarm and no action, and the recovery log line shows that a crash happened.
+- An unreadable file, an unreadable project or space and a held-back document are described under D3.2, D4.3 and D4.4 below.
 
 ??? example "How each ending moves the last complete sync"
 
@@ -85,48 +50,6 @@ How a source run ends decides its last complete sync, and only some endings coun
       VerifiedPartial --> [*]
       Stale --> [*]
     ```
-
-| What | Where it lives |
-|---|---|
-| The response fields | `index: { updatedAt, stale, partial }`; `indexReadError` in the audit record |
-| The metrics | `StaleProjects-<source>`, `HeldBackDocuments-<source>` |
-| The recovery line | `RAG_INGEST_RECOVERED`, which names the scope and the keys |
-
-## The summary log line of a scope run
-
-Each scope run, the import of one project or space, ends with one summary log line. It holds paths, ids and counts, and never document text. It records the result of the run, the number of calls and 429 answers, the rate left, how much state was kept, and how many documents were written, removed, unread or held back.
-
-| What it records | Fields of `RAG_INGEST_SCOPE_DONE` |
-|---|---|
-| The scope | `source`, `projectOrSpace` |
-| The result | `status`, plus `partial`, `retryAfterSeconds` or `error` |
-| The calls | `calls`, `http429`, `rateRemaining` |
-| The state | `stateBytes` |
-| The documents | `written`, `removed`, `unread`, `heldBack` |
-
-## Which error fails a source
-
-The sync machines have no failed-run alarm, so the email is the signal, and its `error` says what failed. To see the source lock state, email subject and first check for every `error`, read [Sync failure emails](../RUNBOOK.md#sync-failure-emails) and [The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult). The table below maps each failure row on this page to its machine endings and alarm.
-
-| Error (row) | ImportSource end | IndexSource end | Alarm |
-|---|---|---|---|
-| Another owner holds the source (D2.1) | `Skipped` | Not started | Freshness alarm if it repeats |
-| Every project or space unreadable, for example a rejected token (D3.1) | `ImportFailed`, `ListingUnavailable` | Not run | `<Source>ImportStaleProjectAlarm` |
-| Importer Lambda error or timeout (D2.4, D3.8, D5.2) | `ImportFailed` | Not run | `<Source>ImportErrorsAlarm` |
-| Cleanup error or deferred cleanup (D3.5) | `ImportFailed` | Not run | none |
-| `AcquireSourceLock` error (D2.3) | `ImportFailed` | Not run | none |
-| `SendIndexRequest` failed (D2.6) | `ImportFailed` | Not run | none |
-| `MarkLockDraining` failed (D2.5) | `ImportFailed` | Not run | none |
-| One project or space unreadable, others fine (D3.2) | `RequestSent`, `partial: true` | Commits | `<Source>ImportStaleProjectAlarm` |
-| A source asks for a wait over 1 hour while it lists (D3.11) | `RequestSent`, `partial: true`; `ImportFailed` with `ListingUnavailable` when every project or space does the same | Commits, or not run | `<Source>ImportStaleProjectAlarm` |
-| A source asks for a wait over 1 hour while it is read (D3.11) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
-| One file cannot be read (D4.3) | `RequestSent`, `importComplete: false` | Job runs, no commit | Freshness alarm after about 22 h |
-| Start rejected, no active job (D6.1) | - | `IndexFailed` (`IndexFailed`), `startRejected` | none |
-| Job `FAILED` or `STOPPED`, or failed documents (D6.2) | - | `IndexFailed` (`IndexFailed`) | `S3VectorsKbKbIngestionFailureAlarm` for failed documents |
-| Outcome unknown (D6.2a) | - | `IndexFailed` (`IndexFailed`) | none |
-| `SaveJobIdOnLock` failed (D6.2b) | - | `IndexFailed` (`IndexFailed`) | none |
-| A newer import is already recorded (D7.5) | - | `Done` | none |
-| 12 h or 24 h machine timeout (D1.2) | Timed out | Timed out | `ImportSourceTimedOutExecutionsAlarm`, `IndexSourceTimedOutExecutionsAlarm` |
 
 ## D1. Schedule (EventBridge Scheduler and Step Functions)
 
@@ -215,17 +138,9 @@ A 404, a 403 for that project only, or a GitLab project with no default branch (
 
 Old citations stay until the allowlist is updated to the new path; if another project claims the old path, a 404 makes the project unreadable (D3.2) until the allowlist changes.
 
-??? note "How GitLab redirects affect a moved project"
-
-    Object keys hold the project path. GitLab redirects requests on the old path, API requests included, while no other group, user or project claims that path ([GitLab docs: Repository path changes](https://docs.gitlab.com/user/project/repository/#repository-path-changes)). The importer uses Node.js `fetch`, which follows GET redirects by default, so it keeps importing under the old keys (no rename has run on a deployed system). Once the allowlist changes, the importer fetches the new path in full and the old keys get removal markers (inferred).
-
 ### D3.4 GitLab `compare` fails
 
 When `compare` fails, times out (`compare_timeout`), sees a force-pushed SHA, or reports more than 500 paths, the adapter falls back to a full tree walk. Users see nothing; GitLab receives more calls and a warning log records the fallback.
-
-??? note "Which files the fallback tree walk fetches"
-
-    The fallback fetches files whose blob id changed, files named for a fresh read, and held-back files whose blob id differs from the held-back record.
 
 ### D3.5 A large project or space needs many importer calls
 
@@ -250,10 +165,6 @@ A state file does not parse, has an unknown shape, or names another scope. The s
 ### D3.9 A Confluence page carries more than 50 labels
 
 A `deprecated` label beyond a page's first 50 labels still excludes the page once indexed, because the importer reads deprecated pages from the space-label listing rather than the capped embedded list.
-
-??? note "How the space-label listing works"
-
-    The adapter reads the deprecated flag from the complete space-label listing and carries it through the page token into the stored metadata. An unchanged next import skips the page with the correct flag stored.
 
 ### D3.10 A first GitLab import at company size is long
 
@@ -295,17 +206,13 @@ The read fails for good. The scope run holds the document back with the reason `
 
 ### D4.3 One file still fails after retries
 
-A read error persists after the retries, or a response has no valid base64 content. The read returns `unread`, the document is kept, and the state file counts the failure per document. The call returns `failed` with the error `DocumentReadFailed`, and the index request goes out with the import marked incomplete. The job runs, and FinaliseResult releases the lock with the reason `importIncomplete`. The last complete sync does not move, and later the whole source shows the stale warning, as [Why an unread document keeps the last complete sync from moving](#why-an-unread-document-keeps-the-last-complete-sync-from-moving) describes. No email goes out.
+A read error persists after the retries, or a response has no valid base64 content. The read returns `unread`, the document is kept, and the state file counts the failure per document. The call returns `failed` with the error `DocumentReadFailed`, and the index request goes out with the import marked incomplete. The job runs, and FinaliseResult releases the lock with the reason `importIncomplete`. The last complete sync does not move, and later the whole source shows the stale warning. No email goes out.
 
 A document that fails to read in 3 runs is held back with the reason `unread-3-runs`. The import is then complete with `partial: true`, and every later import reads the document again.
 
 ### D4.4 A held-back document is logged once
 
 The held-back log line and alarm fire once per held-back document version, so an unfixed document produces no further alarm on later runs.
-
-??? note "Retry rules by held-back reason"
-
-    The state file keeps a held-back record per document with its version identity. The scope run retries a document held back as `unread-3-runs` on every import without logging a new line on failure. A version held back for a fixed reason (`not-utf8`, malformed metadata or metadata over budget) is not read again until its version identity changes.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -330,15 +237,7 @@ A timeout or a crash stops a batch in the middle. Before the first corpus write,
 
 A crash mid-document leaves a torn pair (only body or metadata written), and the write order makes every torn pair safe to index ([ADR-0026](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md)).
 
-??? note "Write order and retrieval behaviour for torn pairs"
-
-    | Case | Order | What a crash leaves | What retrieval does |
-    |---|---|---|---|
-    | Ordinary write | body, then metadata file | a new body with the old metadata file (an old title or date, the same `deprecated` as before), or a new live document with no metadata file | The old metadata still holds. A document with no metadata file is indexed with no filter keys until the next call writes it |
-    | The new version is deprecated | metadata file, then body | the old body with a metadata file that says `deprecated: true` | Retrieval hides it |
-    | Removal | body, then metadata file | a metadata file with no body | Nothing to cite |
-
-    No Knowledge Base job runs while an import holds the source lock, so a torn pair can be indexed only after a crash and before the next call fixes it. The next call never blocks indexing for it, and an index request is never held back for a possible torn pair.
+[The state file of a scope](sync-reference.md#the-state-file-of-a-scope) gives the write order (Writes, item 5) and [why a half-written pair is safe to index](sync-reference.md#why-a-half-written-pair-is-safe-to-index).
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -382,10 +281,6 @@ The sync then fails when it starts the job. The query path maps the error to `re
 ### D6.5 A retried job start relies on untested `ClientToken` behaviour
 
 IndexSource relies on Bedrock ignoring a retried `StartIngestionJob` with the same `ClientToken` while a job is running; that behaviour comes from AWS docs only ([StartIngestionJob](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_agent_StartIngestionJob.html); inferred).
-
-??? note "ClientToken format"
-
-    The token is the 64-character SHA-256 of the execution name (AWS accepts 33 to 256 characters).
 
 ### D6.6 The job cannot index some documents but ends `COMPLETE`
 

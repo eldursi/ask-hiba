@@ -2,8 +2,6 @@
 
 In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company pages and run it after the first deploy. The Evaluation set is a list of questions from the company pages, each with a known good answer that a person approved. We build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
 
-We first build the set and score a first run, and then run the full Evaluation with the AgentCore Eval judges, which score faithfulness, correctness and relevance.
-
 Both runs call the live API through the `eval:live` command, which works only when the API protection mode is `none`. In the other mode, `secret-header`, `eval:live` sends no secret and gets HTTP 403. In that case do steps 1 to 4 of "Build the set and score a first run", skip steps 5 to 7 and the full Evaluation, and report the live runs as outstanding.
 
 Each case asks 1 question of the Daily question cap, which the Evaluation shares with the Users, so check the remaining allowance before a run. The production cap is `dailyCap` in `deployment/production.json`, and the default is set in the [configuration reference](configuration-reference.md). If the set exceeds the remaining allowance, plan several UTC days or get an approved cap change before the run.
@@ -77,10 +75,10 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
    pnpm run eval:score --observations run.json
    ```
 
-   Both commands print 1 line per case and 1 line per category. Exit code 2 (`INCONCLUSIVE`) names what was not measured, for example the Daily question cap. Exit code 1 is a score below a pass mark: record it. Review the per-category lines to set the pass marks from this first run (if an agent ran the commands, present the per-category lines so a person sets the pass marks).
-6. Set the pass marks. The copied `eval/company/pass_marks.json` holds placeholder numbers. Write the approved numbers into it (a person decides these values, not an agent), 1 number from 0 to 1 for each of the 4 category keys, and keep the key `note` as it is. Commit the file on a new branch and merge it, as in step 4.
+   Both commands print 1 line per case and 1 line per category. Exit code 2 (`INCONCLUSIVE`) names what was not measured, for example the Daily question cap. Exit code 1 is a score below a pass mark: record it. Review the per-category lines to set the pass marks from this first run.
+6. Set the pass marks. The copied `eval/company/pass_marks.json` holds placeholder numbers. Write the approved numbers into it, 1 number from 0 to 1 for each of the 4 category keys, and keep the key `note` as it is. Commit the file on a new branch and merge it, as in step 4.
 7. Calibrate the grounding threshold. `groundingThreshold` in `deployment/production.json` holds a starting value, and an answer whose grounding score is below it is refused.
-   1. Review the Refusal correctness lines, every approved case that was refused and every case that was answered with a wrong fact, and pick the threshold value. If an agent ran the evaluation, it presents those lines so that a person picks the value.
+   1. Review the Refusal correctness lines, every approved case that was refused and every case that was answered with a wrong fact, and pick the threshold value.
    2. Change `groundingThreshold` in `deployment/production.json`, and deploy it as [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
    3. Run step 5 again.
 
@@ -102,7 +100,7 @@ Each answered case makes 4 `Evaluate` calls to AgentCore, and the question, the 
 
 2. Read the result of `eval:score` from its exit code. The command prints 1 line per case and 1 line per category, with the Eval judge scores. It exits with 0 when every category with a pass mark meets it, and with 1 when a category is below its pass mark, which you record. Exit code 2 means the run is inconclusive: a case has no answer or no Eval judge verdict, a file cannot be read, or the command had a usage error, and the output names what was not measured. Do not re-run without a person's decision, because a run spends the cap again.
 
-3. Review and record the full output, the per-category scores and the exit code of `eval:score` (if an agent ran the commands, present them to a person). The scores are these 5 measures:
+3. Review and record the full output, the per-category scores and the exit code of `eval:score`. The scores are these 5 measures:
 
    - Faithfulness, an Eval judge score.
    - Correctness, an Eval judge score.

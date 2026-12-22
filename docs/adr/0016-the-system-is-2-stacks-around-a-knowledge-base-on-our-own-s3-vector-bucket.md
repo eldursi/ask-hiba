@@ -37,13 +37,11 @@ We own the S3 vector bucket. This gives us 3 things:
 
 In order to answer a question with hybrid search, the query Lambda queries S3 Vectors itself, because the Knowledge Base APIs offer no hybrid search on S3 Vectors. Hybrid search combines full-text and semantic retrieval, and there is no separate semantic-only retrieval option.
 
-The query Lambda then makes 1 call to Converse, the Bedrock API that answers the question, with the input-output guardrail, the Bedrock Guardrail on input and output, and runs the answer policy, the single check before release, on the result. A follow-up question and the non-answer check, the check that asks a model whether the answer addresses the question, each add 1 more call. A follow-up question reads its context from the conversation table, the DynamoDB table that keeps the earlier turns.
-
-Every question takes this path and none uses the Knowledge Base retrieve-and-generate API.
+The [answer path](../system/answering.md) and the [question path reference](../system/question-path-reference.md) describe what the query Lambda does with the passages. Every question takes this path, and none uses the Knowledge Base retrieve-and-generate API.
 
 Hybrid search alone finds identifiers, exact strings such as error codes, and the chat, the Backstage widget where people ask questions, shows no "Related pages" links.
 
-We can add a reranker, a model that reorders retrieved passages by relevance. When a deploy sets a reranker model, the query Lambda fetches the best matching passages from S3 Vectors, sends them to Rerank, the Bedrock API that reorders passages, and passes the most relevant ones, most relevant first, to Converse. The number of passages fetched and the number kept are configurable; the settings and defaults are in the table at the end of this page. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
+We can add a reranker, a model that reorders retrieved passages by relevance. When a deploy sets a reranker model, the query Lambda sends the best matching passages from S3 Vectors to Rerank, the Bedrock API that reorders passages, and passes the most relevant ones to Converse. The [configuration reference](../deploy/configuration-reference.md) lists the settings and defaults for the counts. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
 
 The counts follow Anthropic's contextual retrieval write-up; we use its reranking step and do not use its contextual embeddings. We use these counts without our own measurement.
 
@@ -53,31 +51,9 @@ Without a reranker model, retrieval returns a fixed number of passages and no Re
 
 In order to deploy ingestion and answering separately, we build 2 stacks, ingestion and retrieval, with a one-way dependency from retrieval to ingestion. The optional docs stack, which holds the documentation site, is built only when the CDK context asks for it.
 
-The ingestion stack builds the index. It holds:
+The ingestion stack builds the index: the corpus bucket, the system state table, the S3 vector bucket and index, the Knowledge Base with 1 data source per indexed prefix, the importers and the 2 Step Functions state machines, `ImportSource` and `IndexSource`. The retrieval stack serves questions: the REST API, the query Lambda with its Bedrock guardrails, the conversation, feedback and audit stores, the budgets, the Budget watcher and the alarms. [AWS resources](../system/aws-resources.md) lists every resource with its stack, and [System map](../system/system-map.md) shows how a sync runs.
 
-- the corpus bucket
-- the ops topic, the SNS topic for operational alerts
-- the system state table, a DynamoDB table that stores the sync lock for each source, which names the one run that works on a source, the freshness of each source, the Spend stop, which is the flag that stops answering when the budget is spent, and the daily question counters
-- the S3 vector bucket and index
-- 1 classic Knowledge Base with 1 data source per indexed prefix, `gitlab/` and `confluence/`
-- the GitLab and Confluence importers and the secrets that hold their access tokens
-- the Step Functions state machines `ImportSource` and `IndexSource`, both of the Standard type, created only when at least 1 source is configured
-
-The retrieval stack serves questions. It holds:
-
-- the REST API, which has no resource policy, an AWS access rule attached to the API
-- the query Lambda with its Bedrock guardrails
-- the conversation table, the feedback table, the DynamoDB table that stores answer ratings, and the audit log group, the CloudWatch log group that records each `/query` request
-- AWS Budgets that track cost
-- the Budget watcher, the Lambda that sets the Spend stop
-- an EventBridge Pipe, the AWS service that forwards each new record of the feedback table stream to the ops topic as the thumbs-down email
-- the alarms that watch the system
-
-The ImportSource state machine, the Step Functions workflow that imports one source, starts on a schedule, once per source, when the CDK context setting `syncSchedulesEnabled` turns the schedules on. Without that setting the schedules are off. When it has imported every project or space, it sends an index request to an SQS queue, the AWS message queue service. A consumer Lambda reads the request and starts the IndexSource state machine, the workflow that asks the Knowledge Base to index. The Knowledge Base runs 1 job at a time.
-
-The retrieval stack reads the ingestion stack's identifiers across stacks: the tables, the list of configured sources, the topic, the vector index ARN and the embedding model ARN, where an ARN (Amazon Resource Name) is the AWS identifier of a resource. The retrieval stack does not receive the Knowledge Base id.
-
-The system state table lives in the ingestion stack, and the retrieval stack reads its name and ARN. The query Lambda and the Budget watcher each get access only to their own DynamoDB item keys in that table. The EventBridge Pipe that sends the thumbs-down email reads no item key in it.
+The retrieval stack reads the ingestion stack's identifiers across stacks. It does not receive the Knowledge Base id.
 
 In order to let an ingestion job run longer than 5 minutes, the sync workflows use the Standard type of Step Functions, which has no 5-minute limit. The Express type stops after 5 minutes.
 
@@ -111,24 +87,6 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 | Retrieval stack | `infra/retrieval-stack.ts` |
 | Docs stack switch | `RagDocsStack` needs `--context docsStack=true` |
 | Knowledge Base type and storage | `VECTOR`, `S3_VECTORS` |
-| Hybrid retrieval call | S3 Vectors `QueryVectors` |
-| Knowledge Base APIs without hybrid search on S3 Vectors | `Retrieve`, `RetrieveAndGenerate` |
-| Answer call | Bedrock `Converse` |
-| Answer policy | `AnswerPolicy`, [ADR-0008](0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md) |
-| Conversation table | `ConversationTable` |
-| Reranker model setting | context `rerankerModelArn` |
-| Rerank candidates, default 100 | `rerankCandidates` |
-| Passages kept by Rerank, default 20 | `passagesToModel` |
-| Passages without Rerank, default 12 | `numberOfResults` |
-| Semantic chunking | [ADR-0021](0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 | Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts`; AGENTS.md rule 12 |
 | The one custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | Metadata limits | AGENTS.md, "Cannot change in place" |
-| Ops topic | `OpsAlerts` |
-| System state table | SystemStateTable (CDK id `FreshnessTable`), [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |
-| State machines and the consumer Lambda | `ImportSource`, `IndexSource`; [ADR-0022](0022-each-source-import-ends-with-a-queued-index-request.md) |
-| Schedule switch | context `syncSchedulesEnabled` |
-| Parallel job error | `StartIngestionJob` returns `ConflictException` |
-| API without resource policy | [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| Budget watcher | [ADR-0007](0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
-| AWS pages | [Create a managed knowledge base](https://docs.aws.amazon.com/bedrock/latest/userguide/kb-managed-create.html), [Vector database options](https://docs.aws.amazon.com/prescriptive-guidance/latest/choosing-an-aws-vector-database-for-rag-use-cases/vector-db-options.html) |

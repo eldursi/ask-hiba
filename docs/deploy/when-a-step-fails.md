@@ -1,8 +1,6 @@
 # When a deploy step fails
 
-In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from. If the fix is not a value in `deployment/production.json`, a token or an AWS action named here, stop and report.
-
-CloudFormation builds each real alarm name from the stack name, the alarm name and a random suffix, so the alarm names below omit the stack name and the suffix.
+In order to recover from a deploy step that does not give its expected result, find the symptom in the tables below, apply the fix it names, and go back to the step you came from.
 
 ## A first deploy fails
 
@@ -42,10 +40,7 @@ Otherwise:
 
 In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them:
 
-| Stack | Resources kept in production |
-|---|---|
-| `RagIngestionStack` | `CorpusBucket`, SystemStateTable (logical id `FreshnessTable`), the S3 Vectors `VectorBucket` and `VectorIndex`, the Knowledge Base role, the Knowledge Base `rag-s3v-kb` and its data sources, `GitlabToken`, `ConfluenceToken` |
-| `RagRetrievalStack` | `FeedbackTable`, `ConversationTable` (it holds question text), the log group `/rag/audit-retrieval` |
+The resources that each stack keeps are listed in [Delete the production stacks](../operations.md#delete-the-production-stacks).
 
 A second deploy fails while the Knowledge Base, its data sources and the audit log group exist, because their names are fixed. `ImportSource` and `IndexSource` also have fixed names, but the stack deletes them with itself, so they do not block a second deploy. The other kept resources get generated names, so a second deploy creates new ones beside the old ones. The fixed names are:
 
