@@ -66,8 +66,8 @@ export class RagClient {
     this.fetchImpl = options.fetchImpl;
   }
 
-  private async resolveBaseUrl(signal?: AbortSignal): Promise<string> {
-    return normalizeBaseUrl(await raceAbort(Promise.resolve(this.apiBaseUrl()), signal));
+  private async resolveBaseUrl(): Promise<string> {
+    return normalizeBaseUrl(await this.apiBaseUrl());
   }
 
   /** POST `/query` with `{ text }`. Resolves to `{ok:true, answer}` or `{ok:false, status, error}` - never rejects. */
@@ -83,7 +83,7 @@ export class RagClient {
 
     let baseUrl: string;
     try {
-      baseUrl = await this.resolveBaseUrl(signal);
+      baseUrl = await this.resolveBaseUrl();
     } catch (err) {
       // A host that cannot tell us where the API is cannot be asked a question. Reported as a
       // normal error result, because this method's contract is that it never rejects.
@@ -145,7 +145,7 @@ export class RagClient {
     const signal = opts?.signal;
     if (signal?.aborted) return { ok: false };
     try {
-      const baseUrl = await this.resolveBaseUrl(signal);
+      const baseUrl = await this.resolveBaseUrl();
       if (signal?.aborted) return { ok: false };
       const response = await this.fetchImpl(`${baseUrl}/feedback`, {
         method: 'POST',
@@ -161,34 +161,6 @@ export class RagClient {
     }
   }
 }
-
-/**
- * Settles with `promise`, or rejects with the signal's reason the moment the signal aborts. The
- * abort listener is removed once `promise` settles, and a rejection of `promise` after an abort
- * is swallowed here, so it is not reported as unhandled.
- */
-const raceAbort = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
-  if (!signal) return promise;
-  return new Promise<T>((resolve, reject) => {
-    if (signal.aborted) {
-      promise.catch(() => {});
-      reject(signal.reason);
-      return;
-    }
-    const onAbort = (): void => reject(signal.reason);
-    signal.addEventListener('abort', onAbort, { once: true });
-    promise.then(
-      (value) => {
-        signal.removeEventListener('abort', onAbort);
-        resolve(value);
-      },
-      (err: unknown) => {
-        signal.removeEventListener('abort', onAbort);
-        reject(err);
-      },
-    );
-  });
-};
 
 const normalizeBaseUrl = (apiBaseUrl: string): string => {
   return apiBaseUrl.replace(/\/+$/, '');
@@ -256,10 +228,12 @@ const toRagCitations = (value: unknown): RagCitation[] => {
 // A kind this build does not recognise narrows to 'unknown_error', which `errorTone` treats as
 // 'broken'. The backend may ship a new kind before the client is redeployed; that must become broken,
 // not throw.
+const isBackendErrorKind = (value: unknown): value is (typeof RAG_BACKEND_ERROR_KINDS)[number] => {
+  return RAG_BACKEND_ERROR_KINDS.some((kind) => kind === value);
+};
+
 const toRagErrorKind = (value: unknown): RagErrorKind => {
-  if (typeof value !== 'string') return 'unknown_error';
-  if ((RAG_BACKEND_ERROR_KINDS as readonly string[]).includes(value)) return value as RagErrorKind;
-  return 'unknown_error';
+  return isBackendErrorKind(value) ? value : 'unknown_error';
 };
 
 const toRagError = (body: unknown, status: number, retryAfter: string | null): RagError => {
@@ -274,10 +248,11 @@ const toRagError = (body: unknown, status: number, retryAfter: string | null): R
   // Reached only when the response carried no `{error}` to relay.
   if (isBackendRefusal(status)) return toNotAllowedError(status);
   if (isBusy(status)) {
+    const retryAfterSeconds = parseRetryAfterSeconds(retryAfter);
     return {
       error: `busy (HTTP ${status})`,
-      kind: 'request/rate-limited',
-      retryAfterSeconds: parseRetryAfterSeconds(retryAfter),
+      kind: RAG_ERROR_KIND.busy,
+      ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }),
     };
   }
   return { error: `Request failed with status ${status}`, kind: 'unknown_error' };
@@ -295,15 +270,14 @@ const isBusy = (status: number): boolean => {
 };
 
 /**
- * Positive integer seconds from `Retry-After`, or null when the header is missing, an HTTP date,
- * hidden by CORS, or non-positive. `ragErrorMessage` turns this into the user-facing sentence.
+ * Positive whole seconds from `Retry-After`, or undefined when the header is missing, an HTTP date,
+ * hidden by CORS, or not positive. `ragErrorMessage` turns it into the sentence a user reads.
  */
-const parseRetryAfterSeconds = (retryAfter: string | null): number | null => {
-  if (retryAfter === null) return null;
-  const trimmed = retryAfter.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
+const parseRetryAfterSeconds = (retryAfter: string | null): number | undefined => {
+  const trimmed = retryAfter?.trim() ?? '';
+  if (!/^\d+$/.test(trimmed)) return undefined;
   const seconds = Number(trimmed);
-  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : undefined;
 };
 
 /**

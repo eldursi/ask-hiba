@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { RagClient } from '../../src/chat/client.js';
 import { ragErrorMessage } from '../../src/chat/answer-view-model.js';
+import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import type { RagAnswer } from '../../src/chat/types.js';
 
 interface RecordedCall {
@@ -319,7 +320,7 @@ describe('a bodiless 401 or 403 from a proxy tells the reader what to do about i
 // `{"message": ...}`, which has no `error` field. A busy service is temporary: say so, and say
 // when to retry.
 describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
-  it.each([429, 502, 503, 504])('HTTP %i with a gateway body maps to request/rate-limited', async (status) => {
+  it.each([429, 502, 503, 504])('HTTP %i with a gateway body maps to the client kind busy', async (status) => {
     const { fetchImpl } = fakeFetch(() => jsonResponse(status, { message: 'Too Many Requests' }));
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
 
@@ -328,7 +329,7 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.status).toBe(status);
-      expect(result.error.kind).toBe('request/rate-limited');
+      expect(result.error.kind).toBe(RAG_ERROR_KIND.busy);
     }
   });
 
@@ -353,11 +354,11 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
 
   it.each([
     ['1', 1, 'HIBA is busy. Try again in 1 second.'],
-    [null, null, 'HIBA is busy. Try again in a few seconds.'],
-    ['Wed, 21 Oct 2026 07:28:00 GMT', null, 'HIBA is busy. Try again in a few seconds.'],
-    ['0', null, 'HIBA is busy. Try again in a few seconds.'],
+    [null, undefined, 'HIBA is busy. Try again in a few seconds.'],
+    ['Wed, 21 Oct 2026 07:28:00 GMT', undefined, 'HIBA is busy. Try again in a few seconds.'],
+    ['0', undefined, 'HIBA is busy. Try again in a few seconds.'],
   ])(
-    'populates retryAfterSeconds for bodiless 429 with Retry-After %s and formats via ragErrorMessage',
+    'reads Retry-After %s on a bodiless 429 as the wait, when it is a positive number of seconds',
     async (header, expectedSeconds, expectedMessage) => {
       const headers: Record<string, string> = { 'content-type': 'application/json' };
       if (header !== null) headers['retry-after'] = header;
@@ -372,8 +373,8 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
       if (!result.ok) {
         expect(result.error).toEqual({
           error: 'busy (HTTP 429)',
-          kind: 'request/rate-limited',
-          retryAfterSeconds: expectedSeconds,
+          kind: RAG_ERROR_KIND.busy,
+          ...(expectedSeconds === undefined ? {} : { retryAfterSeconds: expectedSeconds }),
         });
         expect(ragErrorMessage(result.error)).toBe(expectedMessage);
       }
@@ -390,7 +391,7 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     expect(result).toEqual({ ok: false, status: 429, error: body });
   });
 
-  it('keeps retryAfterSeconds undefined and preserves the backend message on a contract 429 with Retry-After', async () => {
+  it('keeps the backend sentence and sets no wait on a contract 429 with Retry-After', async () => {
     const body = { error: 'You already have a question in progress.', kind: 'request/rate-limited' };
     const { fetchImpl } = fakeFetch(
       () =>

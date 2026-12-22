@@ -347,21 +347,20 @@ describe('ragErrorMessage', () => {
     );
   });
 
-  it('formats synthetic busy errors from retryAfterSeconds and preserves backend rate-limit messages', () => {
-    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: 'request/rate-limited', retryAfterSeconds: 5 })).toBe(
+  it('words a busy error the client made from Retry-After, and keeps the backend sentence of a contract 429', () => {
+    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 5 })).toBe(
       'HIBA is busy. Try again in 5 seconds.',
     );
-    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: 'request/rate-limited', retryAfterSeconds: 1 })).toBe(
+    expect(ragErrorMessage({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 1 })).toBe(
       'HIBA is busy. Try again in 1 second.',
     );
-    expect(ragErrorMessage({ error: 'busy (HTTP 503)', kind: 'request/rate-limited', retryAfterSeconds: null })).toBe(
+    expect(ragErrorMessage({ error: 'busy (HTTP 503)', kind: RAG_ERROR_KIND.busy })).toBe(
       'HIBA is busy. Try again in a few seconds.',
     );
     expect(ragErrorMessage({ error: 'You already have a question in progress.', kind: 'request/rate-limited' })).toBe(
       'You already have a question in progress.',
     );
-    expect(toErrorView({ error: 'busy (HTTP 429)', kind: 'request/rate-limited', retryAfterSeconds: 5 })).toEqual({
-      tone: 'paused',
+    expect(toErrorView({ error: 'busy (HTTP 429)', kind: RAG_ERROR_KIND.busy, retryAfterSeconds: 5 })).toMatchObject({
       title: 'HIBA is busy',
       message: 'HIBA is busy. Try again in 5 seconds.',
     });

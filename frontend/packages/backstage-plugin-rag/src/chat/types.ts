@@ -20,10 +20,11 @@ export interface RagCitation {
  * - `stale`: true when `updatedAt` is null or older than the backend's threshold (default 48 hours).
  * - `partial`: true when a source recorded content it could not update.
  */
-export const RAG_INDEX_FIELDS = ['updatedAt', 'stale', 'partial'] as const;
-export type RagIndexStatus = {
-  [Field in (typeof RAG_INDEX_FIELDS)[number]]: Field extends 'updatedAt' ? string | null : boolean;
-};
+export interface RagIndexStatus {
+  updatedAt: string | null;
+  stale: boolean;
+  partial: boolean;
+}
 
 /** A successful `/query` response. */
 export interface RagAnswer {
@@ -79,11 +80,8 @@ export interface RagError {
   traceId?: string;
   /** Present after the index read, including unknown age on a failed read. */
   index?: RagIndexStatus;
-  /**
-   * Set only on a client-synthesised busy error (429/502/503/504 with no contract body):
-   * positive seconds from `Retry-After`, or null when the header is missing or not a positive integer.
-   */
-  retryAfterSeconds?: number | null;
+  /** Only on kind `busy`: the wait from `Retry-After` in whole seconds, when it named one. */
+  retryAfterSeconds?: number;
 }
 
 /** Discriminated result of a `RagClient.query()` call. Never thrown, always returned. */

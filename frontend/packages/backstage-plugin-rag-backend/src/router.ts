@@ -88,6 +88,11 @@ const THROTTLE_RETRY_MIN_MS = 1_000;
 const THROTTLE_RETRY_JITTER_MS = 1_000;
 const STILL_BUSY = busy(503, BUSY_TEXT);
 
+/** True for a JSON object (not null, not an array): the only shape whose fields the router reads. */
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
 const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
   return new Promise((resolve) => {
     // An `abort` event does not fire again for a signal that is already aborted.
@@ -260,19 +265,16 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       const text = await response.text();
       // A non-JSON body (for example an HTML gateway page) is not the contract: JSON.parse throws.
       const parsed: unknown = JSON.parse(text);
-      const traceId = (parsed as { traceId?: unknown } | null)?.traceId;
+      const fields = isRecord(parsed) ? parsed : {};
       // Only API Gateway's exact body: an object whose single field is that message.
       const gatewayThrottle =
         response.status === 500 &&
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        !Array.isArray(parsed) &&
-        Object.keys(parsed).length === 1 &&
-        (parsed as { message?: unknown }).message === GATEWAY_THROTTLE_BODY;
+        Object.keys(fields).length === 1 &&
+        fields.message === GATEWAY_THROTTLE_BODY;
       return {
         status: response.status,
         body: text,
-        traceId: typeof traceId === 'string' ? traceId : undefined,
+        traceId: typeof fields.traceId === 'string' ? fields.traceId : undefined,
         ...(gatewayThrottle ? { gatewayThrottle } : {}),
       };
     } catch (err) {
@@ -280,7 +282,8 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       // question, the secret or an error message, which can carry a URL.
       if (clientGone.aborted) return UNREACHABLE;
       const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
-      const code = (err as { cause?: { code?: unknown } }).cause?.code;
+      const cause = isRecord(err) && isRecord(err.cause) ? err.cause : {};
+      const code = cause.code;
       logger.warn('rag upstream call failed', {
         user: headers[USER_HEADER],
         route,

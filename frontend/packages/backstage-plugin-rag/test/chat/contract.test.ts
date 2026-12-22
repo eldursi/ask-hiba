@@ -13,7 +13,7 @@ import {
   FEEDBACK_CATEGORIES,
   GUARDRAIL_BLOCK_TEXT,
   RAG_BACKEND_ERROR_KINDS,
-  RAG_INDEX_FIELDS,
+  type RagIndexStatus,
 } from '../../src/chat/types.js';
 import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
 
@@ -52,8 +52,10 @@ describe('guardrail block text contract (client side)', () => {
 
 // Every answer and Refusal carries `index: { updatedAt, stale, partial }`.
 describe('/query index contract (client side)', () => {
-  it('RAG_INDEX_FIELDS is exactly the contract index field set', () => {
-    expect([...RAG_INDEX_FIELDS].sort()).toEqual([...contract.indexFields].sort());
+  it('RagIndexStatus has exactly the contract index fields', () => {
+    // The type checker rejects a missing or an extra key, so this object lists the interface's fields.
+    const fields: Record<keyof RagIndexStatus, true> = { updatedAt: true, stale: true, partial: true };
+    expect(Object.keys(fields).sort()).toEqual([...contract.indexFields].sort());
   });
 });
 

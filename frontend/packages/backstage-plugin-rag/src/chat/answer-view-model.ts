@@ -324,6 +324,7 @@ const errorClassification = (kind: RagErrorKind): { tone: RagErrorTone; title: s
     // throttle, or a 429/502/503/504 without a contract body. Same tone as a pause, but the
     // reader must not think answering was switched off. It passes in seconds.
     case 'request/rate-limited':
+    case 'busy':
       return { tone: 'paused', title: BUSY_TITLE };
     // The request itself could not be answered as asked - rephrasing or a different question is
     // the next move, which is not the same advice as "try again later".
@@ -414,14 +415,10 @@ export const ragErrorMessage = (error: RagError): string => {
     case RAG_ERROR_KIND.notAllowed:
     case 'request/forbidden':
       return 'HIBA refused this request. If you use Backstage, sign in again.';
-    // Synthesised busy error (bodiless 429/502/503/504): retryAfterSeconds is set to positive
-    // seconds or null. Contract 429s leave retryAfterSeconds undefined so their message passes through.
-    case 'request/rate-limited': {
-      if (error.retryAfterSeconds === undefined) return error.error;
-      const wait =
-        error.retryAfterSeconds !== null && error.retryAfterSeconds > 0
-          ? `${error.retryAfterSeconds} second${error.retryAfterSeconds === 1 ? '' : 's'}`
-          : 'a few seconds';
+    // API Gateway's own busy answer has no sentence to relay; a contract 429 keeps its own.
+    case RAG_ERROR_KIND.busy: {
+      const seconds = error.retryAfterSeconds;
+      const wait = seconds === undefined ? 'a few seconds' : `${seconds} second${seconds === 1 ? '' : 's'}`;
       return `${BUSY_TITLE}. Try again in ${wait}.`;
     }
     default:
