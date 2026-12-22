@@ -111,7 +111,7 @@ The query Lambda's implementations use 6 AWS SDK v3 packages, out of the 13 that
 
 In ingestion, only `aws/` and `handlers/` touch the AWS SDK or the environment, and each handler wires dependencies and nothing else. The cleanup entry point deploys once per source, so a setup with 2 sources runs 7 ingestion Lambdas from 6 entry points. The infrastructure builds each of them with esbuild, bundles the AWS SDK into the asset, and keeps the class names, because the error class names reach Step Functions.
 
-The evaluation set has starter cases over the sample corpus, in 4 categories: plain facts, exact identifiers, answers that combine more than one page, and questions the system must refuse. Their keys are `factual`, `exact-identifier`, `multi-hop` and `refusal`. The live runner is the only runner: it sends each case to a deployed `/query` and scores, per category, Citation recall, whether the answer cites the expected source, and Refusal correctness, whether a question outside the corpus is refused. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. To read about each of these parts, see the evaluation `AGENTS.md` file, and to read about the company set, see [Company evaluation set](../deploy/company-evaluation-set.md).
+The evaluation set has starter cases over the sample corpus, in 4 categories: plain facts, exact identifiers, answers that combine more than one page, and questions the system must refuse. Their keys are `factual`, `exact-identifier`, `multi-hop` and `refusal`. The live runner is the only runner: it sends each case to a deployed `/query` and scores, per category, Citation recall, whether the answer cites the expected source, and Refusal correctness, whether a question outside the corpus is refused. The offline scorer has no AWS code, and the CI `eval-gate` job runs it. To read about each of these parts, read `eval/README.md`, and to read about the company set, read [Company evaluation set](../deploy/company-evaluation-set.md).
 
 In dev, a source mock can stand in for GitLab and Confluence: it is one HTTP API and one Lambda with fixed data, plus 2 fake secrets that the importers read in place of the real tokens. It exists only with its context flag and only in dev, and synth refuses it together with enabled sync schedules.
 
@@ -122,7 +122,7 @@ In dev, a source mock can stand in for GitLab and Confluence: it is one HTTP API
 | No RAG framework | AGENTS.md rule 11 |
 | Ingestion bundling | `ingestionFunction` (`infra/constructs/ingestion-function.ts`), `externalModules: []`, `keepNames: true` |
 | Importer entry files | `SOURCE_IMPORTS` (`infra/constructs/importer-lambda.ts`) |
-| Evaluation | `eval/AGENTS.md`; `eval/evaluation_set.json`, `eval/pass_marks.json`, `eval/live-runner.mjs` (`runLiveEval`), `eval/score-cli.ts`, `eval/scoring.ts`, `eval/agentcore-judges.ts` (`pnpm run eval:score --judge agentcore`), `eval/draft-evaluation-set.ts` (env `DRAFT_MODEL_ARN`); scheduled run `infra/lambdas/eval-runner`, context `evalSchedule` |
+| Evaluation | `eval/README.md`, `eval/AGENTS.md`; `eval/evaluation_set.json`, `eval/pass_marks.json`, `eval/live-runner.mjs` (`runLiveEval`), `eval/score-cli.ts`, `eval/scoring.ts`, `eval/agentcore-judges.ts` (`pnpm run eval:score --judge agentcore`), `eval/draft-evaluation-set.ts` (env `DRAFT_MODEL_ARN`); scheduled run `infra/lambdas/eval-runner`, context `evalSchedule` |
 | Source mock | `SourceMock` (`infra/constructs/source-mock-construct.ts`, `infra/lambdas/source-mock`), context `sourceMock=true` |
 
 ## How the code depends on itself

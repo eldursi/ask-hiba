@@ -347,7 +347,7 @@ In order to score the deployed system, the Evaluation asks every case of the eva
 
    The exit code is 0 at the pass marks, 1 below a pass mark and 2 when the run is inconclusive.
 
-The sample cases and pass marks are placeholders. To see how to change the cases and pass marks, and to turn on the optional Eval judges, read `eval/AGENTS.md`.
+The sample cases and pass marks are placeholders. To see how to change the cases and pass marks, and to turn on the optional Eval judges, read `eval/README.md`.
 
 ## Try it with the wizard
 
@@ -421,7 +421,7 @@ To remove the stack, run `pnpm exec cdk destroy RagDocsStack-<suffix> --context 
 | Sync flow and real-source details | [sources-and-tokens.md](sources-and-tokens.md) |
 | Quick check lines test | `tests/deploy-guide.test.ts` |
 | The wizard script | `scripts/try-it.sh` |
-| The evaluation guide | `eval/AGENTS.md` |
+| The evaluation guide | `eval/README.md` |
 | The docs stack | `DocsStack` in `infra/docs-stack.ts` |
 | The flag that creates the docs stack | `docsStack=true` |
 | How CloudFront reads the bucket | CloudFront Origin Access Control |
