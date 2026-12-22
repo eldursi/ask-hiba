@@ -12,12 +12,13 @@ site/
 __pycache__/
 *.pyc
 
-# Agent worktrees sit inside the repo; committing them creates embedded repositories.
-.claude/worktrees/
+# Claude Code files stay local: settings, worktrees and the CLAUDE.md files that include AGENTS.md.
+# The shared agent rules live in the AGENTS.md files.
+.claude/
+CLAUDE.md
 
-# Machine-local agent settings and scratch scripts. The shared rules live in .claude/settings.json.
-.claude/settings.local.json
-.claude/scratch/
+# The design review deck stays local.
+/presentation/
 
 # Files that can hold live credentials: docs/deploy/hand-over.md writes gl.json and cf.json
 # and deletes them only if its put-secret-value succeeds, so a failed run can leave one on disk.

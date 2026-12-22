@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse hook for Bash (wired in .claude/settings.json).
+# PreToolUse hook for Bash (wired in the local, untracked .claude/settings.json).
 # Blocks a typed command that deploys by any route except ./scripts/deploy-dev.sh, and commands
 # that set up a production run (GITLAB_CI=..., env=prod). Exit 2 blocks the call and shows stderr
 # to the agent; exit 0 allows it.

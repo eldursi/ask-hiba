@@ -8,7 +8,7 @@ export const REPO = fileURLToPath(new URL('../..', import.meta.url));
 /** Resolve a repo-relative path. */
 export const repoPath = (rel: string): string => join(REPO, rel);
 
-const SKIP = new Set(['node_modules', 'cdk.out', 'dist', 'build', 'site', '__pycache__']);
+const SKIP = new Set(['node_modules', 'cdk.out', 'dist', 'build', 'site', '__pycache__', 'presentation']);
 
 /**
  * Every file under `dir` whose name passes `keep`. Skips dependencies, build output, dot-directories

@@ -16,4 +16,4 @@ export const readDoc = (rel: string): string => readFileSync(join(REPO, rel), 'u
 
 /** Top-level repository folders recognized as repo paths in doc checks. */
 export const TOP_FOLDERS =
-  /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;
+  /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;

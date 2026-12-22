@@ -104,7 +104,6 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 | `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
 | `bruno/` | The Bruno collection that calls the deployed API by hand ([Query the API directly](../call-the-api-by-hand.md)) |
 | `sample-corpus/`, `sample-confluence/` | Invented sample pages for dev and the evaluation cases: a dev deploy copies `sample-corpus/` into the Corpus bucket, and `sample-confluence/` is loaded by hand |
-| `presentation/` | The conference talk (a Slidev deck, presented from its HTML) and the Q&A preparation |
 | `docs/` | This documentation site; its home is the [docs home](../index.md) |
 
 The query Lambda's implementations use 6 AWS SDK v3 packages, out of the 13 that the root `package.json` declares for the whole repository. The application depends on no RAG framework, because none removes more code than it adds for a path of one call, and the implementations share one narrow client shape, which makes them mockable without a mocking library. To see the packages, read [Languages and dependencies](../languages-and-dependencies.md).

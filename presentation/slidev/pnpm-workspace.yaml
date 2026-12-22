@@ -1,9 +1,0 @@
-# The talk deck is its own pnpm root with its own lock file, like frontend/ (see the root
-# pnpm-workspace.yaml). Without this file pnpm would treat the deck as part of the CDK project.
-#
-# Under the default `strictDepBuilds`, an install fails for any dependency build script that has
-# no decision. Each entry below is a decision.
-allowBuilds:
-  # @slidev/cli pulls this in as an optional dependency (for its PDF export). Its install script
-  # downloads a headless Chromium. The deck exports no PDF, so the script does not run.
-  playwright-chromium: false

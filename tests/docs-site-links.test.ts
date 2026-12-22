@@ -125,11 +125,7 @@ const headingSlugs = (filePath: string): Set<string> => {
 describe('non-docs Markdown files have no broken relative links', () => {
   // Zensical checks links inside docs/; this covers root and per-area Markdown files outside docs/.
   const nonDocsMarkdown = LIVE_DOCS.filter(
-    (rel) =>
-      !rel.startsWith('docs/') &&
-      !rel.startsWith('sample-corpus/') &&
-      !rel.startsWith('sample-confluence/') &&
-      !rel.startsWith('presentation/'),
+    (rel) => !rel.startsWith('docs/') && !rel.startsWith('sample-corpus/') && !rel.startsWith('sample-confluence/'),
   );
 
   it('finds root and per-area Markdown files to check', () => {

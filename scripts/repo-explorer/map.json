@@ -107,13 +107,6 @@
     "key": []
   },
   {
-    "path": "src/CLAUDE.md",
-    "type": "file",
-    "summary": "Points Claude Code at src/AGENTS.md.",
-    "details": "The file holds one line that imports AGENTS.md, so Claude Code reads the same instructions as other agents.",
-    "key": []
-  },
-  {
     "path": "src/compose.test.ts",
     "type": "file",
     "summary": "Tests production wiring and the test-support fake query wiring.",
@@ -812,13 +805,6 @@
     "key": ["signSession", "openSession", "sessionHash", "SessionBinding"]
   },
   {
-    "path": ".claude/settings.json",
-    "type": "file",
-    "summary": "Claude Code project settings: which commands the coding agent may run, ask about or never run, plus a hook that blocks risky deploys.",
-    "details": "Lets safe commands such as the checks, synth and tests run without a prompt. It denies raw CDK deploys and production deploy commands, and asks before a dev deploy. A hook runs scripts/block-non-dev-deploy.sh before every shell command.",
-    "key": []
-  },
-  {
     "path": ".gitignore",
     "type": "file",
     "summary": "Lists files Git must not track: dependencies, build output, local settings and files that can hold credentials.",
@@ -850,14 +836,7 @@
     "path": "AGENTS.md",
     "type": "file",
     "summary": "The main rules file for developers and coding agents: roles, rules, commands and where to look.",
-    "details": "Describes the 2 roles (developer and owner), how to pick a ticket, 12 rules such as EU only and 1 answer check, and the check commands. Claude Code and Codex both read it, and CLAUDE.md includes it.",
-    "key": []
-  },
-  {
-    "path": "CLAUDE.md",
-    "type": "file",
-    "summary": "Entry file for Claude Code that includes AGENTS.md and adds one Claude-only note.",
-    "details": "It holds a single include of AGENTS.md. The extra note says subagent worktrees cannot run git, so the main agent commits.",
+    "details": "Describes the 2 roles (developer and owner), how to pick a ticket, 12 rules such as EU only and 1 answer check, and the check commands. Claude Code and Codex both read it.",
     "key": []
   },
   {
@@ -928,13 +907,6 @@
     "type": "file",
     "summary": "Test runner (vitest) configuration: where tests live and the time limit.",
     "details": "Finds tests next to code in src/, contracts/, infra/ and ingestion/, and in tests/ and eval/. Each test may run 20 seconds, because tests that build a CDK stack are slow under load.",
-    "key": []
-  },
-  {
-    "path": ".claude/",
-    "type": "folder",
-    "summary": "Claude Code project folder with the shared agent settings.",
-    "details": "Holds settings.json with the allow, ask and deny rules for the coding agent. Local settings and agent worktrees in this folder are ignored by Git.",
     "key": []
   },
   {
@@ -1089,13 +1061,6 @@
     "type": "file",
     "summary": "Rules and gotchas for working on the CDK code: what lives where, links between stacks and how alarms are named.",
     "details": "Developers read it before changing infrastructure. It explains the sync machines, the importer Lambdas, guardrail settings, throttle limits and the tests that pin each rule.",
-    "key": []
-  },
-  {
-    "path": "infra/CLAUDE.md",
-    "type": "file",
-    "summary": "One-line file that makes Claude Code read infra/AGENTS.md.",
-    "details": "It includes AGENTS.md for this folder only.",
     "key": []
   },
   {
@@ -1629,7 +1594,7 @@
     "path": "scripts/block-non-dev-deploy.sh",
     "type": "file",
     "summary": "Claude Code hook that blocks deploy commands other than the dev deploy script.",
-    "details": "Runs before each shell command (wired in .claude/settings.json), reads the command from JSON on stdin and exits 2 to block it. It also blocks commands that set up a production run. Real production protection stays in CI and IAM.",
+    "details": "Runs before each shell command (wired in the local, untracked .claude/settings.json), reads the command from JSON on stdin and exits 2 to block it. It also blocks commands that set up a production run. Real production protection stays in CI and IAM.",
     "key": []
   },
   {
@@ -2147,13 +2112,6 @@
     "key": []
   },
   {
-    "path": "ingestion/CLAUDE.md",
-    "type": "file",
-    "summary": "A 1-line file that points Claude Code to AGENTS.md in this folder.",
-    "details": "It holds only an include of AGENTS.md so that Claude Code loads the same instructions as other coding agents.",
-    "key": []
-  },
-  {
     "path": "ingestion/README.md",
     "type": "file",
     "summary": "A short introduction to the importers and a list of where to start reading.",
@@ -2629,13 +2587,6 @@
     "type": "file",
     "summary": "Instructions for coding agents working in the frontend.",
     "details": "Lists the entry points, the shared contract file, the tests that pin the rules, short working rules and gotchas, such as why a test stub must send the field error, not message. Developers and agents read it before changing the chat.",
-    "key": []
-  },
-  {
-    "path": "frontend/CLAUDE.md",
-    "type": "file",
-    "summary": "Points Claude Code at AGENTS.md.",
-    "details": "Holds one line that imports the AGENTS.md file in this folder.",
     "key": []
   },
   {
@@ -3241,13 +3192,6 @@
     "key": []
   },
   {
-    "path": "eval/CLAUDE.md",
-    "type": "file",
-    "summary": "One-line pointer that makes Claude Code read eval/AGENTS.md.",
-    "details": "The file only imports AGENTS.md, so every agent tool sees the same instructions.",
-    "key": []
-  },
-  {
     "path": "eval/agentcore-judges.test.ts",
     "type": "file",
     "summary": "Tests the judge span builder and scoring with a fake client and no AWS call.",
@@ -3401,13 +3345,6 @@
     "type": "file",
     "summary": "Guide to the tests folder: what each group protects, the helpers and which test pins which rule.",
     "details": "It lists the shared helpers and maps each project rule to its test files. It also holds the rules for adding a new test. Agents read it before they change tests.",
-    "key": []
-  },
-  {
-    "path": "tests/CLAUDE.md",
-    "type": "file",
-    "summary": "One-line pointer that makes Claude Code read tests/AGENTS.md.",
-    "details": "The file only imports AGENTS.md, so every agent tool sees the same instructions.",
     "key": []
   },
   {
@@ -4374,112 +4311,112 @@
     "path": "docs/assets/diagrams/aws-icons/AWSCloudlogo.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: AWSCloudlogo.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AWSLambda.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: AWSLambda.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AWSSecretsManager.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: AWSSecrets Manager.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AWSStepFunctions.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: AWSStep Functions.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonAPIGateway.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon APIGateway.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonBedrock.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Bedrock.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonBedrockGuardrails.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Bedrock Guardrails.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonCloudWatch.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Cloud Watch.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonCloudWatchLogs.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Cloud Watch Logs.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonDynamoDB.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Dynamo DB.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonEventBridgeScheduler.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Event Bridge Scheduler.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonSimpleNotificationService.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Simple Notification Service.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonSimpleQueueService.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Simple Queue Service.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonSimpleQueueServiceQueue.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Simple Queue Service Queue.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonSimpleStorageServiceBucketWithObjects.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Simple Storage Service Bucket With Objects.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
     "path": "docs/assets/diagrams/aws-icons/AmazonSimpleStorageServiceS3Vectors.svg",
     "type": "file",
     "summary": "Official AWS architecture icon: Amazon Simple Storage Service S3Vectors.",
-    "details": "Used by the diagram build scripts and copied to the deck. A copy also sits in presentation/slidev/public/aws-icons/.",
+    "details": "Used by the diagram build scripts and copied to the deck.",
     "key": []
   },
   {
@@ -4549,14 +4486,14 @@
     "path": "docs/assets/slides/access-routes.png",
     "type": "file",
     "summary": "Slide picture of the access routes into the query API, with the Query Lambda and its checks (pause, spend stop, cap) highlighted.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
     "path": "docs/assets/slides/architecture-full.png",
     "type": "file",
     "summary": "Slide picture of the full architecture map.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4570,7 +4507,7 @@
     "path": "docs/assets/slides/cost-timeline.png",
     "type": "file",
     "summary": "Slide picture of the cost timeline.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4584,7 +4521,7 @@
     "path": "docs/assets/slides/feedback-flow.png",
     "type": "file",
     "summary": "Slide picture of the feedback path from the thumbs buttons to storage and notification.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4598,7 +4535,7 @@
     "path": "docs/assets/slides/guardrails.png",
     "type": "file",
     "summary": "Slide picture of the Bedrock guardrails enabled, with the Backstage chat showing 2 refusal texts.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4612,7 +4549,7 @@
     "path": "docs/assets/slides/no-agent-loop.png",
     "type": "file",
     "summary": "Slide picture showing that no answer path runs an agent loop.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4626,7 +4563,7 @@
     "path": "docs/assets/slides/phases.png",
     "type": "file",
     "summary": "Slide picture of RAG in 4 stages: indexing ahead of time, then retrieval, augmented prompt and generation.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4640,7 +4577,7 @@
     "path": "docs/assets/slides/question-path.png",
     "type": "file",
     "summary": "Slide picture of the path a question takes through the system.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4654,7 +4591,7 @@
     "path": "docs/assets/slides/refusal.png",
     "type": "file",
     "summary": "Slide picture of when and how a question is refused: the guardrail on the question, the citation check, the guardrail grounding check and the non-answer check, with the text each refusal shows.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -4668,14 +4605,14 @@
     "path": "docs/assets/slides/sync-path-2.png",
     "type": "file",
     "summary": "Slide picture of the sync path for a changed document.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
     "path": "docs/assets/slides/ui-answer.png",
     "type": "file",
     "summary": "Screenshot of the chat UI showing an answer with citations.",
-    "details": "Captured from the deck in presentation/slidev. Docs pages use it as an illustration.",
+    "details": "Captured from the design review deck. Docs pages use it as an illustration.",
     "key": []
   },
   {
@@ -5027,769 +4964,6 @@
     "summary": "Writing rules for ADRs and docs pages: sentences, flow, page layout and how to rewrite a page.",
     "details": "The archive, research notes and agent rule files keep their own form.",
     "key": ["Sentences", "Pages", "ADRs"]
-  },
-  {
-    "path": "presentation/README.md",
-    "type": "file",
-    "summary": "Overview of the design review talk: 8 sections, then 4 decisions asked for the MVP.",
-    "details": "Lists the deck, the speaker notes and the Q&A reference and says how to present and keep a built backup.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/.gitignore",
-    "type": "file",
-    "summary": "Ignore rules for the deck project (build output and dependencies).",
-    "details": "Developers only.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/README.md",
-    "type": "file",
-    "summary": "How to run, edit and present the Slidev deck, with the slide list and the live demo checklist.",
-    "details": "Slidev is a tool that turns Markdown into slides.",
-    "key": ["Run it", "The slides", "The live demo"]
-  },
-  {
-    "path": "presentation/slidev/components/anim/ACount.vue",
-    "type": "file",
-    "summary": "Slide component: counter that counts up to a number at a given step.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/AEdge.vue",
-    "type": "file",
-    "summary": "Slide component: arrow that draws itself along a path (solid for data, dashed for control).",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ANode.vue",
-    "type": "file",
-    "summary": "Slide component: box that shows, highlights and dims by step.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/AStateNode.vue",
-    "type": "file",
-    "summary": "Slide component: Step Functions state box with the official service icon.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/AToken.vue",
-    "type": "file",
-    "summary": "Slide component: labelled chip that travels along a path.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ATrace.vue",
-    "type": "file",
-    "summary": "Slide component: ordered trace through a diagram, hop by hop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/AnimStage.vue",
-    "type": "file",
-    "summary": "Slide component: canvas that every animated walkthrough draws on and that passes the step count to its children.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ChunkCompare.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of the Knowledge Base chunking options and the same page split 3 ways.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/CoreMap.vue",
-    "type": "file",
-    "summary": "Slide component: core architecture map in AWS icon style.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/EmbeddingSameModel.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough showing chunks and the question need the same embedding model.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/EmbeddingTable.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of what an embedding model does, as a table of words against features.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/FeedbackWalk.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of giving feedback through Backstage.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ImportEndings.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of the failure endings of one import workflow run.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ImportWalk.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of an edited Confluence page being imported.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/IndexWalk.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of indexing one source.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/NGlyph.vue",
-    "type": "file",
-    "summary": "Slide component: plain line glyph for a non-AWS product on the next-steps slides.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/NextAskFrom.vue",
-    "type": "file",
-    "summary": "Slide component: next-steps slide: ways in to the same API, such as MCP through AgentCore Gateway.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/NextKnowledgeIn.vue",
-    "type": "file",
-    "summary": "Slide component: next-steps slide: more knowledge sources through the same pipeline.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/NextProveChange.vue",
-    "type": "file",
-    "summary": "Slide component: next-steps slide: proving each change helps, as one loop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/OwnershipHandoff.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of how each source syncs independently.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ProblemMap.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of the problem: docs exist across repositories and spaces.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/PromptBuild.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough from question to prompt, one picture per click.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/QuestionTimeFlow.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of RAG at question time as one loop.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/QuestionsEnd.vue",
-    "type": "file",
-    "summary": "Slide component: last slide: chat bubbles merging into \"Any questions?\".",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/RagDefinition.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of what retrieval-augmented generation means, word by word.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/RagFlow.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of RAG in 4 stages.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/RankMerge.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of hybrid search that ranks by meaning and by keywords.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/SyncChoice.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of why a twice-daily scheduled sync was chosen over webhooks.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ThreeWays.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of 3 ways to give internal information to an LLM.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/TrustBoundary.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of how only configured projects and spaces enter.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/ValidationFlow.vue",
-    "type": "file",
-    "summary": "Slide component: walkthrough of when a question is refused, in code order.",
-    "details": "A Vue component (a reusable piece of a web page) used in the deck.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/step.ts",
-    "type": "file",
-    "summary": "Shared step state for the animated walkthroughs.",
-    "details": "Maps step kinds to the deck colour meanings.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/useAutoStep.ts",
-    "type": "file",
-    "summary": "Helper that plays a walkthrough on its own, 1 step per interval, only while its slide is current.",
-    "details": "",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/global-bottom.vue",
-    "type": "file",
-    "summary": "Shared SVG definitions (arrowheads, hatching) that the animated walkthroughs use.",
-    "details": "They live once in an always-shown layer so every slide resolves them.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/owner-feedback.md",
-    "type": "file",
-    "summary": "The standing list of everything the Owner asked for on the deck: rules, narrative order and feedback by slide.",
-    "details": "Read it before any slide change and append new feedback.",
-    "key": ["Standing rules", "The talk narrative, in order", "Feedback by slide"]
-  },
-  {
-    "path": "presentation/slidev/package.json",
-    "type": "file",
-    "summary": "Package file of the deck project (name rag-system-talk) with its scripts and dependencies.",
-    "details": "The deck is its own pnpm project, separate from the CDK project.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/pnpm-lock.yaml",
-    "type": "file",
-    "summary": "Lock file that pins the deck dependency versions.",
-    "details": "Generated by pnpm; do not edit.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/pnpm-workspace.yaml",
-    "type": "file",
-    "summary": "pnpm workspace settings for the deck project.",
-    "details": "Keeps the deck separate from the root project.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AWSCloudlogo.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: AWSCloudlogo.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AWSLambda.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: AWSLambda.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AWSSecretsManager.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: AWSSecrets Manager.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AWSStepFunctions.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: AWSStep Functions.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonAPIGateway.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon APIGateway.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonBedrock.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Bedrock.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonBedrockGuardrails.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Bedrock Guardrails.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonCloudWatch.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Cloud Watch.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonDynamoDB.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Dynamo DB.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonDynamoDBStream.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Dynamo DBStream.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonEventBridge.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Event Bridge.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonEventBridgeScheduler.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Event Bridge Scheduler.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonSimpleNotificationService.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Simple Notification Service.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonSimpleQueueService.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Simple Queue Service.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonSimpleStorageService.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Simple Storage Service.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/AmazonSimpleStorageServiceS3Vectors.svg",
-    "type": "file",
-    "summary": "Official AWS architecture icon: Amazon Simple Storage Service S3Vectors.",
-    "details": "Copy for the deck components. The same icon family sits in docs/assets/diagrams/aws-icons/.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/screenshots/audit-record.png",
-    "type": "file",
-    "summary": "Deck image: screenshot of an audit record.",
-    "details": "Used on a slide as evidence from the real system.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/screenshots/plugin-refusal.png",
-    "type": "file",
-    "summary": "Deck image: screenshot of the Backstage plugin showing a refusal.",
-    "details": "Used on a slide as evidence from the real system.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/screenshots/s3-vectors-vector.png",
-    "type": "file",
-    "summary": "Deck image: screenshot of a stored vector in S3 Vectors.",
-    "details": "Used on a slide as evidence from the real system.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/screenshots/skill-md.png",
-    "type": "file",
-    "summary": "Deck image: screenshot of the SKILL.md file of the ask-hiba skill.",
-    "details": "Used on a slide as evidence from the real system.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/ui-answer.png",
-    "type": "file",
-    "summary": "Deck image: the chat UI answering with citations.",
-    "details": "Same picture as docs/assets/slides/ui-answer.png; used on a slide and in the employee journey page.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/qa-reference.md",
-    "type": "file",
-    "summary": "Presenter Q&A: likely questions from 5 audience groups with a short answer, evidence and status.",
-    "details": "Groups: architecture, engineers new to RAG, principal engineers, platform engineers.",
-    "key": ["Architecture additions", "Engineers new to RAG", "Platform engineers"]
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/aws-style-reference-sync.png",
-    "type": "file",
-    "summary": "Owner reference picture: AWS poster-style reference for the sync diagram.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/chunking-5-strategies.png",
-    "type": "file",
-    "summary": "Owner reference picture: chunking with 5 strategies.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/chunking-7-strategies-to-vector-db.png",
-    "type": "file",
-    "summary": "Owner reference picture: 7 chunking strategies feeding a vector database.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/chunking-9-strategies.png",
-    "type": "file",
-    "summary": "Owner reference picture: 9 chunking strategies.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/chunking-strategies-simple-advanced.png",
-    "type": "file",
-    "summary": "Owner reference picture: simple against advanced chunking strategies.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/chunking-what-is-it.png",
-    "type": "file",
-    "summary": "Owner reference picture: what chunking is.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/dont-want-empty-option-question-mark.png",
-    "type": "file",
-    "summary": "Owner reference picture: a slide where the Owner did not want an empty option.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/embedding-documents-to-vector-space-nearest.png",
-    "type": "file",
-    "summary": "Owner reference picture: documents mapped to vector space with nearest neighbours.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/embedding-model-vectors-distance.png",
-    "type": "file",
-    "summary": "Owner reference picture: embedding vectors and distance.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/embedding-table-features-to-2d.png",
-    "type": "file",
-    "summary": "Owner reference picture: table of word features turned into 2D points.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/embedding-transform-to-vector-space.png",
-    "type": "file",
-    "summary": "Owner reference picture: text transformed into vector space.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/query-embeddings-vector-store-llm.png",
-    "type": "file",
-    "summary": "Owner reference picture: query embedding, vector store and LLM.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/question-time-laptop-llm-loop.png",
-    "type": "file",
-    "summary": "Owner reference picture: question time as a laptop and LLM loop.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/rag-indexing-and-query-flow.png",
-    "type": "file",
-    "summary": "Owner reference picture: RAG indexing and query flow.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/rag-numbered-7-steps-a.png",
-    "type": "file",
-    "summary": "Owner reference picture: RAG in 7 numbered steps (version a).",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/rag-numbered-7-steps-b.png",
-    "type": "file",
-    "summary": "Owner reference picture: RAG in 7 numbered steps (version b).",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/rag-vertical-retrieval-augmented-generation.png",
-    "type": "file",
-    "summary": "Owner reference picture: vertical RAG picture.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-35.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 35.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-39.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 39.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-40.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 40.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-41.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 41.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-42.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 42.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-43.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 43.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-44.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 44.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/round3-45.png",
-    "type": "file",
-    "summary": "Owner marked-up screenshot of a deck slide, round 3, number 45.",
-    "details": "Records feedback on a slide; owner-feedback.md refers to these as R3 items.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/vector-space-not-clear.png",
-    "type": "file",
-    "summary": "Owner reference picture: a vector space picture the Owner found unclear.",
-    "details": "A third-party picture the Owner sent as a style reference. Not shown on a slide.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/scripts/docs-images.mjs",
-    "type": "file",
-    "summary": "Script that captures deck slides as the PNG and GIF files in docs/assets/slides.",
-    "details": "Uses Playwright (a browser automation tool).",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/scripts/europe-map.py",
-    "type": "file",
-    "summary": "Python script that builds a Europe map data file from public-domain country outlines.",
-    "details": "It builds the data for a map component that the deck does not have.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/scripts/speaker-notes.py",
-    "type": "file",
-    "summary": "Python script that writes speaker-notes.md from the slide comments.",
-    "details": "Run it from the deck folder after a slide changes.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/01-problem.md",
-    "type": "file",
-    "summary": "Section 1: the docs exist but finding them is the problem.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/02-why-rag.md",
-    "type": "file",
-    "summary": "Section 2: how AI can help, and 3 ways to give internal information to an LLM (large language model).",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/03-how-rag-works.md",
-    "type": "file",
-    "summary": "Section 3: what retrieval-augmented generation is, step by step, with embeddings and chunking.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/04-core-architecture.md",
-    "type": "file",
-    "summary": "Section 4: the core architecture map of the system.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/05-import.md",
-    "type": "file",
-    "summary": "Section 5: phase 1, importing documents into S3, with the sync choice and trust boundary.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/06-indexing.md",
-    "type": "file",
-    "summary": "Section 6: phase 2, indexing documents for search.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/07-answering.md",
-    "type": "file",
-    "summary": "Section 7: phase 3, answering a question: retrieval, prompt, guardrails and refusal.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/08-feedback-observability.md",
-    "type": "file",
-    "summary": "Section 8: phase 4, gathering feedback, plus observability.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/09-evaluation.md",
-    "type": "file",
-    "summary": "Section 9: the full architecture slide. The file name is `09-evaluation.md`.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/10-demo.md",
-    "type": "file",
-    "summary": "Section 10: live demo placeholder slide.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/11-next-steps.md",
-    "type": "file",
-    "summary": "Section 11: what is next, such as MCP through AgentCore Gateway, more knowledge in and proving each change.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/appendix.md",
-    "type": "file",
-    "summary": "Technical appendix slides for questions after the talk.",
-    "details": "Slides for one section of the deck, with speaker notes in comments.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/setup/shortcuts.ts",
-    "type": "file",
-    "summary": "Adds 2 keys to Slidev defaults: p for the presenter view and f for fullscreen.",
-    "details": "Deck presenters use the keys.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/slides.md",
-    "type": "file",
-    "summary": "Main Slidev file: deck settings, the cover slide and the list of section files.",
-    "details": "Each section file holds its slides.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/speaker-notes.md",
-    "type": "file",
-    "summary": "Every speaker note in slide order, generated from the slide comments.",
-    "details": "Do not edit by hand; edit the slide and run the notes script.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/style.css",
-    "type": "file",
-    "summary": "Design system CSS for the deck: canvas size, type sizes and colour meanings.",
-    "details": "Green means indexing, blue answering, amber risk, slate shared parts; no grey backgrounds.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/talk-script.md",
-    "type": "file",
-    "summary": "The Owner's own outline of the talk, then its breakdown into sections.",
-    "details": "It sets the order the slides follow.",
-    "key": ["The outline, in the owner words", "The outline, broken into the talk"]
   },
   {
     "path": "sample-confluence/README.md",
@@ -6265,90 +5439,6 @@
     "type": "file",
     "summary": "Reference for the sync: the states of ImportSource and IndexSource, the source lock, the state file of a scope, the limits and RAG pipeline stages 1 to 4.",
     "details": "The explanation of the sync is on Importing and indexing.",
-    "key": []
-  },
-  {
-    "path": "presentation/",
-    "type": "folder",
-    "summary": "The design review talk: deck, notes and Q&A.",
-    "details": "",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/",
-    "type": "folder",
-    "summary": "The Slidev deck project with its own dependencies.",
-    "details": "Run it with pnpm.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/",
-    "type": "folder",
-    "summary": "Vue components for the deck.",
-    "details": "Deck authors edit them.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/components/anim/",
-    "type": "folder",
-    "summary": "Animated walkthrough components and their helpers.",
-    "details": "Deck authors edit them.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/",
-    "type": "folder",
-    "summary": "Static files the deck serves: icons, screenshots and the answer picture.",
-    "details": "Deck authors add files here.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/aws-icons/",
-    "type": "folder",
-    "summary": "AWS icons for the deck components.",
-    "details": "Copy of the docs icon set.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/public/screenshots/",
-    "type": "folder",
-    "summary": "Screenshots used as evidence on slides.",
-    "details": "Deck authors add files here.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/",
-    "type": "folder",
-    "summary": "Reference material for the deck.",
-    "details": "Holds the Owner's pictures.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/reference/owner-images/",
-    "type": "folder",
-    "summary": "Third-party style references and marked-up slide screenshots from the Owner.",
-    "details": "Not shown on slides.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/scripts/",
-    "type": "folder",
-    "summary": "Helper scripts for the deck: image capture, map data and speaker notes.",
-    "details": "Deck authors run them.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/sections/",
-    "type": "folder",
-    "summary": "One Markdown file per talk section, plus the appendix.",
-    "details": "Deck authors edit them.",
-    "key": []
-  },
-  {
-    "path": "presentation/slidev/setup/",
-    "type": "folder",
-    "summary": "Slidev setup code, such as keyboard shortcuts.",
-    "details": "",
     "key": []
   },
   {

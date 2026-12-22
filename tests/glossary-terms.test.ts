@@ -64,13 +64,7 @@ describe('live docs use the glossary words', () => {
   });
 
   it('checks the docs that hold the most terms', () => {
-    for (const doc of [
-      'AGENTS.md',
-      'docs/RUNBOOK.md',
-      'docs/system/architecture.md',
-      'docs/glossary.md',
-      'presentation/slidev/slides.md',
-    ])
+    for (const doc of ['AGENTS.md', 'docs/RUNBOOK.md', 'docs/system/architecture.md', 'docs/glossary.md'])
       expect(LIVE_DOCS).toContain(doc);
   });
 
