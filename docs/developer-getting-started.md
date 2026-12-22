@@ -30,6 +30,8 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
 
     Run the toolchain check again. It must print no FAIL line.
 
+`pnpm install` also turns on the pre-commit hook: its `prepare` script sets `core.hooksPath` to `scripts/git-hooks`. Before each commit the hook rebuilds the repo explorer and blocks the commit when the explorer's file map or the code tour is stale; [When you change something](when-you-change-something.md#update-the-repo-explorer-and-walkthrough-players) says how to fix that.
+
 ## Run the green checkpoint
 
 In order to know that a change is complete, we run 3 commands, one at a time, because the suite is not safe to run in parallel. None of them needs AWS credentials.
@@ -41,6 +43,8 @@ zensical build --strict
 ```
 
 `pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `protected-eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
+
+For a change to `ingestion/`, `pnpm run test:coverage:ingestion` prints a line and branch coverage table. The target is 90 %; the config only reports coverage and enforces no threshold.
 
 A change to the frontend also runs this line (or run `pnpm run check:all` from the repository root once `frontend/` is installed to run all checks in sequence):
 

@@ -52,6 +52,10 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 | Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements.txt` |
 | CI | GitLab CI: 6 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
 
+### Update a dependency
+
+In order to update a dependency, we run `pnpm update <package>` in the install root that declares it (the repository root, or `frontend/`), and commit the changed lock file. pnpm applies the 7-day release age, so it picks the newest release that is at least 7 days old. A new package needs the Owner's approval. Then we run the green checkpoint (plus the frontend checks for a frontend package, see [Developer getting started](developer-getting-started.md#run-the-green-checkpoint)) and `pnpm audit --prod --audit-level=high` in the changed root, the same command that the `dependency-audit` CI job runs in both roots.
+
 ## Backend and infrastructure packages
 
 The runtime dependencies are 13 AWS SDK v3 packages and 1 HTML parser. Every Node Lambda bundles its own copy of these packages instead of the runtime's built-in SDK, so the SDK version we pin is the version that runs.
