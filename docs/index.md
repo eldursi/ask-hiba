@@ -16,7 +16,7 @@ HIBA answers employees' questions in Backstage, from the GitLab Markdown and Con
 
 ## Journeys
 
-Pick what you are here to do and follow its pages in order. If you want an overview first, the optional [System map](system/system-map.md) and [Glossary](glossary.md) sit underneath.
+Pick what you are here to do and follow its pages in order. If you want an overview first, the optional [System map](system/system-map.md), [AWS architecture](system/architecture.md) and [Glossary](glossary.md) sit underneath.
 
 <div class="hiba-role-cards" markdown>
 
@@ -35,11 +35,11 @@ Pick what you are here to do and follow its pages in order. If you want an overv
 
 <div class="hiba-tile hiba-tile--start" markdown>
 
-<span class="hiba-eyebrow">Optional orientation · 2 pages, no AWS access needed</span>
+<span class="hiba-eyebrow">Optional orientation · 3 pages, no AWS access needed</span>
 
 ## How the 2 stacks fit together
 
-The [System map](system/system-map.md) explains where each part runs and who can call the API, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
+The [System map](system/system-map.md) explains where each part runs and who can call the API, the [AWS architecture](system/architecture.md) draws every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
 
 <div class="hiba-mini-arch">
   <div class="hiba-arch-box"><strong>RagIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
@@ -51,6 +51,7 @@ The [System map](system/system-map.md) explains where each part runs and who can
 
 <div class="hiba-actions" markdown>
 [Read System map](system/system-map.md)
+[See AWS architecture](system/architecture.md)
 [Open Glossary](glossary.md)
 </div>
 
@@ -100,9 +101,9 @@ In order to find a page that is not in your journey, use the menu, search, or th
 
 ??? note "Every page, by menu section"
 
-    - Start here: [System map](system/system-map.md), [Glossary](glossary.md)
+    - Start here: [System map](system/system-map.md), [AWS architecture](system/architecture.md), [Glossary](glossary.md)
     - Use HIBA: [Ask a question](system/journey-employee.md), [Chat messages and when they show](system/chat-messages.md), [Publish, change or remove a page](system/journey-content-owner.md), [Query the API directly](call-the-api-by-hand.md)
-    - How it works: [Importing and indexing](system/importing-and-indexing.md), [Answering](system/answering.md), [Architecture](system/architecture.md), [Cost](system/cost.md), [Chat widget](system/chat-widget.md), [AWS resources](system/aws-resources.md), [Sync reference](system/sync-reference.md), [Question path reference](system/question-path-reference.md)
+    - How it works: [Importing and indexing](system/importing-and-indexing.md), [Answering](system/answering.md), [Cost](system/cost.md), [Chat widget](system/chat-widget.md), [AWS resources](system/aws-resources.md), [Sync reference](system/sync-reference.md), [Question path reference](system/question-path-reference.md)
     - Deploy: [Deployment guide](deployer-guide.md), [1. Prepare the deploy](deploy/prepare.md), [2. Deploy through GitLab CI](deploy/deploy.md), [3. Verify and go live](deploy/hand-over.md), [Change a running system](deploy/change-a-running-system.md), [When a deploy step fails](deploy/when-a-step-fails.md), [Configuration reference](deploy/configuration-reference.md), [Configure sources and tokens](sources-and-tokens.md), [Release checks](release-checks.md), [Build the company evaluation set](deploy/company-evaluation-set.md), [GitLab CI pipeline](ci-pipeline.md)
     - Develop: [Developer getting started](developer-getting-started.md), [Code tour](system/code-tour.md), [Repo explorer](system/repo-explorer.html), [Code](system/code.md), [Domain model](domain-model.md), [Languages and dependencies](languages-and-dependencies.md), [Set up a new dev account](new-dev-account.md), [Update the dev account](deploy-dev-from-a-laptop.md), [When you change something](when-you-change-something.md), [Probe recipes](probe-recipes.md), [Rules for developers and agents](agent-rules.md), [Writing style](writing-style.md), [ADR template](adr/template.md)
     - Operate: [Alarms](RUNBOOK.md), [Operations](operations.md), [Failure modes](system/failure-modes.md), [Failure modes: document path](system/failure-modes-document-path.md), [Failure modes: question path](system/failure-modes-question-path.md), [Personal data and retention](system/data-flow-inventory.md)

@@ -69,6 +69,7 @@ nav:
   - Home: index.md
   - Start here:
       - System map: system/system-map.md
+      - AWS architecture: system/architecture.md
       - Glossary: glossary.md
   - Use HIBA:
       - Ask a question: system/journey-employee.md
@@ -78,7 +79,6 @@ nav:
   - How it works:
       - Importing and indexing: system/importing-and-indexing.md
       - Answering: system/answering.md
-      - Architecture: system/architecture.md
       - Cost: system/cost.md
       - Chat widget: system/chat-widget.md
       - Reference:

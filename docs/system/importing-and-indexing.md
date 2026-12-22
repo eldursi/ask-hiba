@@ -1,6 +1,6 @@
 # Importing and indexing
 
-In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. To see the rest of the design, read [Answering](answering.md) for the question path, [Architecture](architecture.md) for the AWS stacks, and [Code](code.md) for the shape of the code.
+In order to keep the index in line with the sources, a [Sync](../glossary.md#sync) copies each source's changed documents into the [Corpus bucket](../glossary.md#corpus-bucket) in S3. A Bedrock Knowledge Base then indexes those files into the vector index that questions search. To see the rest of the design, read [Answering](answering.md) for the question path, [AWS architecture](architecture.md) for the AWS stacks, and [Code](code.md) for the shape of the code.
 
 ??? example "Step through a sync"
 

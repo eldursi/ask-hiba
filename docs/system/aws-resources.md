@@ -1,6 +1,6 @@
 # AWS resources
 
-In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [Architecture](architecture.md) overview, and to see what each stack owns, read the [system map](system-map.md#the-cloudformation-stacks).
+In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [AWS architecture](architecture.md) overview, and to see what each stack owns, read the [system map](system-map.md#the-cloudformation-stacks).
 
 The regional stacks deploy to Ireland (eu-west-1). Model calls can leave that Region for other EU Regions through EU inference profiles, and the optional reranker runs in Frankfurt (eu-central-1). CloudFront and AWS Budgets are global services that the stacks use.
 

@@ -1,4 +1,4 @@
-# Architecture
+# AWS architecture
 
 In order to answer questions from the configured GitLab and Confluence pages, HIBA runs on AWS as 2 application stacks in eu-west-1: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. We draw the system here from the CDK code, the 2 application stacks and the optional docs stack. For a walk through what each part does and how a question, a sync and an alarm move through it, read the [system map](system-map.md).
 

@@ -1,6 +1,6 @@
 # System map
 
-HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`.
+HIBA (Home of Intelligent Business Answers) answers employees' questions from the GitLab Markdown and Confluence pages imported into the system. Employees ask in the chat inside [Backstage](https://backstage.dunqa.io), and each reply is either an answer with cited sources or a Refusal (a reply saying the pages do not support an answer). The whole system runs serverless on AWS in `eu-west-1`, and the [AWS architecture](architecture.md) page draws every AWS service it uses.
 
 To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is still open before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [Why this design](why-this-design.md).
 
@@ -107,7 +107,7 @@ We deploy HIBA on AWS as 2 CloudFormation stacks in `eu-west-1`: `RagIngestionSt
 | Both stacks | Controls | Alarms, budgets, Spend stop, Evaluation, audit and source configuration. | `infra/constructs/` |
 | Docs (`RagDocsStack`) | Documentation site | Optional CloudFront and S3 site (`--context docsStack=true`). | `infra/docs-stack.ts` |
 
-To see every AWS resource and its console name, read [AWS resources](aws-resources.md). To see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
+To see the stacks drawn with their AWS services, read [AWS architecture](architecture.md). To see every AWS resource and its console name, read [AWS resources](aws-resources.md). To see all settings and defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
 ## Why we built it this way
 
