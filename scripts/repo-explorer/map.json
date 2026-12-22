@@ -842,7 +842,7 @@
   {
     "path": "DEPLOYER.md",
     "type": "file",
-    "summary": "Pointer to the deployment guide for the Owner who installs the system in the company AWS account.",
+    "summary": "Pointer to the deployment guide for the Owner who installs the system in the production AWS account.",
     "details": "Holds one sentence and the link to docs/deployer-guide.md, where the guide starts.",
     "key": []
   },
@@ -1053,7 +1053,7 @@
     "path": "deployment/production.json",
     "type": "file",
     "summary": "The reviewed production configuration: account, region, stacks and CDK context values.",
-    "details": "Holds placeholders until the company account is known: model ARN, daily cap 125, monthly budget, GitLab projects, Confluence spaces, grounding threshold 0.6, the embedding model ARN and the ops alert email. infra/deployment-config.ts parses it and scripts/deploy-production.ts uses it. It holds no secrets.",
+    "details": "Holds placeholders until the production account is known: model ARN, daily cap 125, monthly budget, GitLab projects, Confluence spaces, grounding threshold 0.6, the embedding model ARN and the ops alert email. infra/deployment-config.ts parses it and scripts/deploy-production.ts uses it. It holds no secrets.",
     "key": []
   },
   {
@@ -4682,7 +4682,7 @@
   {
     "path": "docs/deployer-guide.md",
     "type": "file",
-    "summary": "The start page for deploying the company account.",
+    "summary": "The start page for deploying the production account.",
     "details": "Gives the 3 phases, what takes waiting time, who does what, what the Owner may change and when to stop and report, with links to the phase pages in docs/deploy/.",
     "key": []
   },
@@ -4766,14 +4766,14 @@
   {
     "path": "docs/deploy/hand-over.md",
     "type": "file",
-    "summary": "Phase 3 of a company deploy: the steps from 2 created stacks to a service the Owner can open.",
+    "summary": "Phase 3 of a production deploy: the steps from 2 created stacks to a service the Owner can open.",
     "details": "Covers the alert email, the tokens, the cost tag, the Owner role, the first sync, the schedules, the first question, the alarms, the thumbs-down email and the report to the Owner.",
     "key": []
   },
   {
     "path": "docs/deploy/deploy.md",
     "type": "file",
-    "summary": "Phase 2 of a company deploy: the GitLab project setup and the deploy until both stacks exist.",
+    "summary": "Phase 2 of a production deploy: the GitLab project setup and the deploy until both stacks exist.",
     "details": "Covers the runner, the project settings, the CI variables, the AWS identity and its rights, the deploy steps until both stacks exist.",
     "key": []
   },
@@ -4785,17 +4785,24 @@
     "key": []
   },
   {
+    "path": "docs/deploy/todo.md",
+    "type": "file",
+    "summary": "The Owner's list of what has not been done in the production account yet.",
+    "details": "Lists the decisions before the deploy, the values to record while preparing and deploying, the live tests before access opens and the cost and alarm checks after the first month.",
+    "key": []
+  },
+  {
     "path": "docs/deploy/prepare.md",
     "type": "file",
-    "summary": "Phase 1 of a company deploy: from the Owner's answers to a valid deployment file.",
+    "summary": "Phase 1 of a production deploy: from the Owner's answers to a valid deployment file.",
     "details": "Covers what we deploy, the questions for the Owner, the account checks, the sources and tokens, and filling and checking deployment/production.json. Nothing here changes the AWS account.",
     "key": []
   },
   {
     "path": "docs/deploy/",
     "type": "folder",
-    "summary": "The phase pages of a deploy to the company account.",
-    "details": "Prepare, deploy and hand over, in that order, plus the failure lookup, the company evaluation set and the configuration reference. docs/deployer-guide.md is the start page.",
+    "summary": "The phase pages of a deploy to the production account.",
+    "details": "Prepare, deploy and hand over, in that order, plus the failure lookup, the to-do list for the production account, the company evaluation set and the configuration reference. docs/deployer-guide.md is the start page.",
     "key": []
   },
   {

@@ -8,7 +8,7 @@ In order to show where HIBA stands, we record what runs where, open Owner decisi
 
 Production is not deployed, and the GitLab CI pipeline has not run. `deployment/production.json` holds placeholder values and configures no GitLab project or Confluence space.
 
-The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as the source, both sync schedules disabled (SYNC-12 has not run in the company account) and the API in mode `none`. 3 log groups of earlier, deleted dev stacks also remain (row 4.4 tracks their removal).
+The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as the source, both sync schedules disabled (SYNC-12 has not run in the production account) and the API in mode `none`. 3 log groups of earlier, deleted dev stacks also remain (row 4.4 tracks their removal).
 
 ## Owner decisions and actions
 
@@ -25,7 +25,7 @@ The Owner decides who can call HIBA and who holds its secrets.
 | 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | A gitlab.com token expires, and the sync then fails until someone rotates the token. You will find the limit under [The GitLab token](../sources-and-tokens.md#the-gitlab-token) |
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions |
 | 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README explains how the secret reaches Backstage |
-| 2.5 | Service accounts for GitLab and Confluence, and a company AWS account for the system, in place of the Owner's personal tokens and dev account | Tokens that belong to a person's account stop working when that account closes. The platform team can create the service accounts |
+| 2.5 | Service accounts for GitLab and Confluence, and a production AWS account for the system, in place of the Owner's personal tokens and dev account | Tokens that belong to a person's account stop working when that account closes. The platform team can create the service accounts |
 | 2.6 | The Owner's AWS role, which reads the audit logs, the feedback table and the corpus bucket, and can unmask masked log data | Only this role reads that data, as [personal data and retention](data-flow-inventory.md) describes. It is created during [3. Verify and go live](../deploy/hand-over.md#create-the-owners-aws-role), and the Owner names the people who can assume it |
 
 ### Privacy and data
@@ -42,8 +42,8 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 
 | # | Decision or action | Why it matters |
 |---|---|---|
-| 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes |
-| 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) |
+| 4.1 | The daily question cap and the monthly budget for the production account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes |
+| 4.2 | Who activates the `project` cost-allocation tag in the production account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) |
 | 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 13 KB in total. The Owner runs the delete commands, and first excludes the log group of the current dev stack, because its name starts with the same prefix |
 
 ### Operations
@@ -52,7 +52,7 @@ The Owner decides who receives alerts and who acts on them.
 
 | # | Decision or action | Why it matters |
 |---|---|---|
-| 5.1 | Alert address for the company account (a team address or channel, not a person) and a named Owner for the alarms | Dev alerts go to the Owner's personal email. The [runbook](../RUNBOOK.md) says what to do, not who does it |
+| 5.1 | Alert address for the production account (a team address or channel, not a person) and a named Owner for the alarms | Dev alerts go to the Owner's personal email. The [runbook](../RUNBOOK.md) says what to do, not who does it |
 | 5.2 | Who reads the feedback (thumbs-down reports) and the refusals alarm | Without a reader, nobody sees when answers get worse. Each new thumbs-down sends 1 email to the alert address |
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes |
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | When deployed with the source mock, `GitlabToken` holds a placeholder, so syncing a real GitLab with it fails with HTTP 401 and triggers alerts. To update it, follow [Put a token into its secret](../sources-and-tokens.md#put-a-token-into-its-secret) |
@@ -85,28 +85,15 @@ Run [Review the Non-answer check](../operations.md#review-the-non-answer-check) 
 
 In order to know what remains before production, we list the tests that have not run yet.
 
-- Nothing has run in the company account. No production deploy has run there, and the CI pipeline has not run in GitLab. GitHub, which holds the repository, does not run it. (OPS-15, OPS-19, EVAL-9, CODE-8)
-- The GitLab importer has not run against the company GitLab, and the Confluence importer has not run against real Confluence pages. The import must run against the selected real GitLab projects and Confluence spaces. (SYNC-1)
-- The 2 Backstage plugins are not installed in a real Backstage host, and no test has sent a signed-in and a signed-out request through a real host. (CHAT-5, CHAT-9)
-- Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. The Owner kept mode `none` for the company account, so this matters only if the API ever switches to `secret-header`. (SEC-2)
-- No test has run a completed real sync followed by a gap longer than the age after which the chat warns that the index is stale, so the stale-index warning has not appeared on a real index.
+- Nothing has run in the production account. [To do in the production account](../deploy/todo.md) lists the tests and measurements that need it: the first deploy and pipeline run, the first real syncs, the plugins in the company Backstage, the company evaluation set, the spot check, the follow-up test, the removal drill, the Spend stop drill and the first bill. (OPS-15, OPS-19, EVAL-9, CODE-8, SYNC-1, CHAT-5, CHAT-9, COST-4, COST-5, EVAL-13, SEC-3)
+- Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. The Owner kept mode `none` for the production account, so this matters only if the API ever switches to `secret-header`. (SEC-2)
 - Personal data masking in answers has not run live.
-- No budget value has been checked against a real bill, and a real budget notification has not reached the Budget watcher, the Lambda that sets the Spend stop. Tagged spend has not reached the budgets yet. No Spend stop drill has run in production. Rows 4.1 and 4.2 hold the Owner's budget and tag actions. (COST-4, COST-5)
 - In the Bruno collection, the thumbs-down request has not run live. The wrong-shared-secret request has not run either; it matters only if the API ever switches to `secret-header`.
 - No failed Map run and no timed-out task of the sync has been observed live. The importer duration alarm is read from the code and not yet seen live. The probe for an expired source lock (R6) has not run on the current sync design.
-- The urgent removal procedure needs a live drill in the destination account for each source.
 - The metadata limit is not measured against a real corpus, and throughput is not measured. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second.
-- For answer quality on the real corpus, the Evaluation set has only starter cases over the sample corpus, and no company-corpus evaluation run is recorded. The Owner builds the real-corpus Evaluation set after the first sync and sets the pass marks. (EVAL-13)
-- The Owner's spot check of about 30 real questions has not run. Row 5.3 holds a related action: the baseline of retrieval quality on a small real corpus.
 - We did not compare the Bedrock Knowledge Base with another retrieval product, such as a Managed Knowledge Base.
-- Retrieval after updates and deletions against a real source needs a live test.
 - A live DynamoDB throttle could not be forced in the sync acceptance test, so that scenario is untested.
 - A lost response to the call that starts a Bedrock ingestion job cannot be forced in dev, so only the tests, which run the sync step functions in a local simulator, cover it.
-- A follow-up can be refused when the question is vague. In a dev test, "Who should I contact first in that process?" was refused by the Non-answer check (`NO_ANSWER`), although the runbook names the escalation path, while "What is its escalation path?" answered in context. Before production, a person asks a question, then asks a follow-up with the first answer's session id in the `x-rag-session-id` header. The test passes when the second answer is in context and has at least 1 citation.
-- We have not measured how long a first GitLab sync at company size takes.
-- Confluence spaces, permissions and delete behaviour, and a first GitLab import at company size through ImportSource and IndexSource, have run only on the source mock. The number of documents the company holds is not given yet, and row 6.1 collects the corpus numbers.
-- The live Knowledge Base lifecycle must run again in the destination account.
-- A review of what the service accounts can read is outstanding. (SEC-3)
 
 ## Outstanding requirements
 
@@ -137,13 +124,13 @@ In order to show what we have not built or set yet, we list each requirement the
 
 ## Risks and what we do about them
 
-In order to manage risk before access opens in the company account, the Owner works through the risks below, and the [release checks](../release-checks.md#before-access-opens) list the points that must be checked first. The table gives what we do about each risk, or what closes it, and where it is decided. A risk with no level has not been rated, and a blank cell means the page records nothing for it.
+In order to manage risk before access opens in the production account, the Owner works through the risks below, and the [release checks](../release-checks.md#before-access-opens) list the points that must be checked first. The table gives what we do about each risk, or what closes it, and where it is decided. A risk with no level has not been rated, and a blank cell means the page records nothing for it.
 
 | Level | Risk | What we do about it, or what closes it | Where it is decided |
 |---|---|---|---|
 | High | A successful CDK deploy shows that the infrastructure exists. It does not show that the imported content is correct, that the shared-secret check works, that the index is fresh or that the answers are good. | Run the checks before access opens. | [Release checks](../release-checks.md#before-access-opens) |
 | High | The API runs in the default mode `none`, with no authentication and no IP allowlist, and the Backstage plugin checks the sign-in, not access to each page. | Index only employee-readable content. | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
-| High | The cost tag and the budget can be inactive at first. The `project` cost tag is active in dev, and whether it is active in the company account is not known. Model token rates are estimates until the first real bill. | Activate the tag and verify it, and keep the daily cap and the Spend stop. Cost Explorer evidence of tagged model spend in the company account closes the estimate. Rows 4.1 and 4.2 hold the Owner's actions. | [Cost](cost.md) |
+| High | The cost tag and the budget can be inactive at first. The `project` cost tag is active in dev, and whether it is active in the production account is not known. Model token rates are estimates until the first real bill. | Activate the tag and verify it, and keep the daily cap and the Spend stop. Cost Explorer evidence of tagged model spend in the production account closes the estimate. Rows 4.1 and 4.2 hold the Owner's actions. | [Cost](cost.md) |
 | Medium | Source onboarding can bring stale, withdrawn or mis-scoped content. | Start with few sources, and exercise a pause, a deletion and a re-index. | |
 | Medium | The Backstage plugin has not run in the company Backstage. | Install the exact tarball, test that a signed-out request is denied, test the backend, and record the egress. | |
 | Deferred | There are no attachments and no per-document access control. | Do not index content that needs them. | |
@@ -172,7 +159,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Cost estimates
 
-- Tagged model spend in the company account has not been checked ([What the limits do not cover](cost.md#what-the-limits-do-not-cover)). A look at Cost Explorer in the company account after its first month settles it.
+- Tagged model spend in the production account has not been checked ([What the limits do not cover](cost.md#what-the-limits-do-not-cover)). A look at Cost Explorer in the production account after its first month settles it.
 - The Knowledge Base counts the 512-token passage size with the embedding tokenizer, not the Claude one ([Token and text sizes](cost.md#token-and-text-sizes)). The AWS docs name no tokenizer for `maxTokens`, so a token count of a stored chunk settles it.
 - Personal-data masking stays within 5 text units, which holds only at 6.25 characters per output token or less ([Token and text sizes](cost.md#token-and-text-sizes)). A measure of the characters per output token settles it.
 - How the factor of 0.07 USD a question in the budget rule was chosen is not recorded ([Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). A statement from the Owner settles it.
@@ -223,7 +210,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Status and risks
 
-- The Lambda concurrency limit of the company account. Dev reads 400 (378 unreserved) on 2026-12-22. The Service Quotas page of the company account settles it.
+- The Lambda concurrency limit of the production account. Dev reads 400 (378 unreserved) on 2026-12-22. The Service Quotas page of the production account settles it.
 - The runs behind the Non-answer check refusing 3 of 3 times and the refusal category passing 2 of 2 in dev are not recorded in the repo. A new `eval:live` run records them.
 - The Map Run executions that ImportSource starts for each project run under the trust policy that accepts Step Functions for one named state machine only ([Outstanding live tests](#outstanding-live-tests)). A dev deploy that starts both machines settles it.
 
@@ -265,8 +252,8 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### 1. Prepare
 
-- The Marketplace subscription after the first model call takes up to 15 minutes; not measured in the company account ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Timing it in the company account settles it.
-- The agreement status of Titan Text Embeddings V2 in the company account has not been read ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). In dev the command prints `AUTHORIZED AVAILABLE AVAILABLE` (2026-12-22). Checking the command output during Prepare settles it.
+- The Marketplace subscription after the first model call takes up to 15 minutes; not measured in the production account ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Timing it in the production account settles it.
+- The agreement status of Titan Text Embeddings V2 in the production account has not been read ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). In dev the command prints `AUTHORIZED AVAILABLE AVAILABLE` (2026-12-22). Checking the command output during Prepare settles it.
 
 ### 2. Deploy
 

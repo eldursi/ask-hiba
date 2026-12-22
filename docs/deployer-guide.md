@@ -1,11 +1,11 @@
-# Deployment guide: deploy HIBA to the company AWS account
+# Deployment guide: deploy HIBA to the production AWS account
 
-The Owner configures HIBA, deploys it to the company AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the company account. Once HIBA is live, the [alarm runbook][runbook] explains each alert, and the [docs home][home] lists every other page.
+The Owner configures HIBA, deploys it to the production AWS account and operates it there without changing any code, and an agent can assist the Owner. A Developer with a dev account follows [Update the dev account][dev-guide] instead, and never uses it for the production account. Once HIBA is live, the [alarm runbook][runbook] explains each alert, and the [docs home][home] lists every other page.
 
 <a id="prepare-deploy-and-hand-over"></a>
 ## Prepare, deploy and verify
 
-In order to deploy HIBA, we work through 3 phases, one after the other, and each phase is a numbered procedure with a command and a check for every step. We deploy to the company account only through the company GitLab pipeline, and a laptop deploys to a dev account only.
+In order to deploy HIBA, we work through 3 phases, one after the other, and each phase is a numbered procedure with a command and a check for every step. We deploy to the production account only through the company GitLab pipeline, and a laptop deploys to a dev account only.
 
 1. [Prepare][prepare]: we settle the decisions, check the AWS account and produce a checked `deployment/production.json`. [Decisions and values to settle][decisions] lists the decisions, the first of which is `apiProtection`.
 2. [Deploy][deploy]: we go from that file to 2 created stacks through the 2 manual jobs of the company GitLab pipeline. A person clicks `deployment:review`, which shows the diff and writes the review artifact. After a person approves the diff in writing, a person allowed on the `production` environment clicks `deployment:production`.
@@ -15,7 +15,7 @@ To look up a value or a rule behind these phases, use the [configuration referen
 
 ## What takes waiting time
 
-In order to plan the calendar, start these waits early. Each row says where the wait starts and where you need it. We have not measured any duration in the company account, except that the review artifact expires after 1 day.
+In order to plan the calendar, start these waits early. Each row says where the wait starts and where you need it. We have not measured any duration in the production account, except that the review artifact expires after 1 day, so record each one as [To do in the production account][todo] lists.
 
 | What you wait for | How long | Started at | Needed at |
 |---|---|---|---|
@@ -68,9 +68,10 @@ A permissions boundary is an IAM limit on what a role can do. A bootstrap qualif
 
 When you stop, report the page and the step, the exact command and its full output. Do not guess, and do not work around a check that refuses.
 
-When a step says that we have not measured or checked something in the company account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop.
+When a step says that we have not measured or checked something in the production account yet, such as a duration, you continue with the step and report what you observed, because that is not a reason to stop. [To do in the production account][todo] lists every such item, with the tests that have not run there yet.
 
 [dev-guide]: deploy-dev-from-a-laptop.md
+[todo]: deploy/todo.md
 [runbook]: RUNBOOK.md
 [home]: index.md
 [prepare]: deploy/prepare.md

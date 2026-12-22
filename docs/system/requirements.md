@@ -1,6 +1,6 @@
 # Requirements
 
-On this page we list what HIBA must do and how well it must do it, in plain words and with no code. For each requirement the page gives how we meet it and where it is checked, which is the test that checks it or "not checked yet". [Status and risks](status-and-risks.md) lists the requirements we do not meet yet and those that have not yet run in the company account or Backstage host.
+On this page we list what HIBA must do and how well it must do it, in plain words and with no code. For each requirement the page gives how we meet it and where it is checked, which is the test that checks it or "not checked yet". [Status and risks](status-and-risks.md) lists the requirements we do not meet yet and those that have not yet run in the production account or Backstage host.
 
 The [Architecture page](architecture.md) explains the design, and you will find the values of the limits and settings in the [configuration reference](../deploy/configuration-reference.md) and in the limits section of the [Sync reference](sync-reference.md#limits-and-trade-offs).
 
@@ -164,7 +164,7 @@ The Owner needs the following to run the system.
 | OPS-16 | Production stacks must resist accidental deletion. | A production deploy sets the retain removal policy and termination protection. | not checked yet |
 | OPS-17 | Every deploy must name the model, and a deploy without it must fail. | The retrieval stack deploy takes the model as a required setting. | Test of the model Region check |
 | OPS-18 | Answers must come from a model the Owner approved, set as configuration and inside the EU. | Production model not yet chosen (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
-| OPS-19 | A person or agent new to the repo must be able to deploy to the company account from the deployment guide. | The deployment guide and its phase pages mark the steps that need AWS admin rights. | Test of the deploy guide |
+| OPS-19 | A person or agent new to the repo must be able to deploy to the production account from the deployment guide. | The deployment guide and its phase pages mark the steps that need AWS admin rights. | Test of the deploy guide |
 
 ## Security and data
 

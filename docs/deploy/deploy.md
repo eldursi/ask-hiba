@@ -1,6 +1,6 @@
 # 2. Deploy through GitLab CI
 
-In order to create the 2 stacks in the company AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: review the diff, record approval in writing, and start the deploy.
+In order to create the 2 stacks in the production AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: review the diff, record approval in writing, and start the deploy.
 We start from the decisions settled in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
 
 The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. The [GitLab CI pipeline](../ci-pipeline.md) page describes every CI job and the rules of the 2 manual jobs.
@@ -85,7 +85,7 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 
 The CDK bootstrap image-publishing role is not needed.
 
-Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. We have not run the GitLab CI pipeline in the company account yet, so read every `WARN` line of the review log and fix the missing right before the deploy.
+Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. We have not run the GitLab CI pipeline in the production account yet, so read every `WARN` line of the review log and fix the missing right before the deploy.
 
 ## Run the deploy
 

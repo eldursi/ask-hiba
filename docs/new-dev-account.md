@@ -1,7 +1,7 @@
 # Set up a new dev account
 
 !!! warning "Dev accounts only"
-    These steps set up a new dev AWS account. Never use them for the company account, which is deployed from the [deployment guide](deployer-guide.md).
+    These steps set up a new dev AWS account. Never use them for the production account, which is deployed from the [deployment guide](deployer-guide.md).
 
 If you are new to the code, read [Developer getting started](developer-getting-started.md) first: it covers the clone, the toolchain and the checks.
 

@@ -4,7 +4,7 @@ In order to keep the deployed system running in dev and in production, we follow
 
 Each deployment has 2 stacks. A stack is a CloudFormation stack, the set of AWS resources that CloudFormation creates and deletes together. One stack holds the sync, and the other answers questions. Users ask their questions in the chat that Backstage shows, and the stacks below serve that chat. To see what each stack owns, read the [AWS architecture](system/architecture.md#the-ingestion-and-retrieval-stacks).
 
-The company account is deployed through the [deployment guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
+The production account is deployed through the [deployment guide](deployer-guide.md), and to delete it, follow [Delete the production stacks](#delete-the-production-stacks).
 
 ## Before you run a command
 

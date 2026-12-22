@@ -159,7 +159,7 @@ A new page goes in the menu section whose readers ask its question. The docs bui
 | Start here | every new reader; this section holds 2 pages, and a new page goes here only when it replaces one of them |
 | Use HIBA | an employee, a content owner or a person who calls the API |
 | How it works | a developer or Owner who wants to know how a part works or what it costs |
-| Deploy | the Owner, who configures and deploys the company account |
+| Deploy | the Owner, who configures and deploys the production account |
 | Develop | a developer who changes the code or the dev account |
 | Operate | the Owner when an alarm fires or a procedure is needed |
 | Decide | the Owner, who decides scope, cost and risk |

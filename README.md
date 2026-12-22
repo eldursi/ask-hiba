@@ -53,7 +53,7 @@ To follow the full machine setup step by step, read [Developer getting started](
 
 ## Deploy and operate
 
-- [Deployment guide](DEPLOYER.md) for the company account. Production deploys run only in GitLab CI, behind a manual approval.
+- [Deployment guide](DEPLOYER.md) for the production account. Production deploys run only in GitLab CI, behind a manual approval.
 - A dev account: the first time, [set up a new dev account](docs/new-dev-account.md); after that, [update the dev account](docs/deploy-dev-from-a-laptop.md). `./scripts/deploy-dev.sh` is the only laptop deploy path.
 - [Release checks](docs/release-checks.md), with the points that must be checked before Users get access.
 - [Alarms](docs/RUNBOOK.md) for what each alarm means, and [operations procedures](docs/operations.md) for the Spend stop, a sync by hand, rollback and teardown.

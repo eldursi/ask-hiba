@@ -26,7 +26,7 @@ In order to say who does what, we name the system and each role around it. One p
 <a id="owner"></a>
 ??? note "Owner: the role that decides, configures, deploys and operates HIBA"
 
-    The Owner decides scope, cost limits, accepted risks and terms, configures and deploys HIBA in the company account, reads the alarm emails, and runs the operational procedures (for example when to clear the Spend stop).
+    The Owner decides scope, cost limits, accepted risks and terms, configures and deploys HIBA in the production account, reads the alarm emails, and runs the operational procedures (for example when to clear the Spend stop).
 
     Separate people named in Prepare handle steps that need rights the Owner does not hold (such as AWS admin actions, source tokens or Backstage setup).
 

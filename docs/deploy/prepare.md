@@ -13,7 +13,7 @@ In order to start the deploy with a filled and valid `deployment/production.json
 
 ## Where the AWS commands run
 
-Each `aws` command in this guide needs a signed-in session for the company account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
+Each `aws` command in this guide needs a signed-in session for the production account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
 
 In order to run the commands in "Check the AWS account", the identity needs the read right of each command, named after the command (`aws sts get-caller-identity` needs `sts:GetCallerIdentity`, `aws ce get-anomaly-monitors` needs `ce:GetAnomalyMonitors`). The `cdk bootstrap` command needs AWS admin rights.
 
@@ -58,7 +58,7 @@ In order to confirm that the account can take the deploy, do each of these check
 
 2. Confirm Bedrock model access. Serverless models are available by default, so no model needs to be turned on. Claude Haiku 4.5 still needs 2 things in this account, and the person with AWS admin rights does both:
    1. Submit the Anthropic use case form once, unless the organisation already submitted it. The form is in the Bedrock console, Region eu-west-1, page Model catalog, on the page of Claude Haiku 4.5.
-   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes, a figure that we have not measured in the company account.
+   2. Make the first call. In the Bedrock console, Region eu-west-1, page Model catalog, open Claude Haiku 4.5 in the playground and send one message. The first call starts the model's AWS Marketplace subscription for the account. It needs Marketplace rights, which the stack's roles do not have. The subscription can take up to 15 minutes, a figure that we have not measured in the production account.
 
    Titan Text Embeddings V2 is an Amazon model and needs neither step. Then run:
 
@@ -69,7 +69,7 @@ In order to confirm that the account can take the deploy, do each of these check
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. Report the 3 values that the Titan Text Embeddings V2 command prints in the company account. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. Report the 3 values that the Titan Text Embeddings V2 command prints in the production account. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 

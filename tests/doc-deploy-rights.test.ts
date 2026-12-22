@@ -1,5 +1,5 @@
 // The rights table in "The AWS identity" (docs/deploy/deploy.md) must list exactly the AWS actions that the
-// review and production jobs use, so a new AWS call in the scripts cannot reach the company account without a row.
+// review and production jobs use, so a new AWS call in the scripts cannot reach the production account without a row.
 //
 // The code side is read from the 4 files that run in the 2 jobs:
 //   scripts/deploy-production.ts, scripts/deploy-checks.ts, scripts/grounding-guardrail-check.ts and infra/model-region-check.ts.

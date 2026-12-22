@@ -1,6 +1,6 @@
 # HIBA for Backstage
 
-> Start page for the company account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `docs/deploy/hand-over.md`, "Give the API URL to the Backstage owner", says when to use it.
+> Start page for the production account: `DEPLOYER.md` (repo root). This page is for the Backstage install of both plugins. `docs/deploy/hand-over.md`, "Give the API URL to the Backstage owner", says when to use it.
 
 This guide is for the person who installs "HIBA" in Backstage, the company's documentation website. "HIBA" lets people ask a question and get an answer with sources from the company documents.
 
