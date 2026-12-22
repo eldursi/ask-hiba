@@ -69,6 +69,7 @@ extra_javascript:
 nav:
   - Home: index.md
   - Start here:
+      - Developer getting started: developer-getting-started.md
       - AWS architecture: system/architecture.md
       - Glossary: glossary.md
   - Use HIBA:
