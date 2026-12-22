@@ -445,6 +445,53 @@ describe('a throttled Lambda behind API Gateway', () => {
     expect(api.seen).toHaveLength(1);
   });
 
+  // The client can close while the gateway 500 is being read. Over HTTP the close lands in the
+  // middle of that read only if the read is slow, so the test replaces the upstream fetch with 1
+  // whose body arrives after the client has gone.
+  it('a client already gone when the retry wait would start: no wait and no second call', async () => {
+    const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
+    const realFetch = globalThis.fetch;
+    let apiCalls = 0;
+    let releaseBody: () => void = () => undefined;
+    const bodyReleased = new Promise<void>((resolve) => (releaseBody = resolve));
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      if (!String(input).startsWith(api.baseUrl)) return realFetch(input, init);
+      apiCalls += 1;
+      return {
+        status: 500,
+        text: async () => {
+          await bodyReleased;
+          return GATEWAY_500;
+        },
+      } as unknown as Response;
+    });
+    const waits: number[] = [];
+    const realSetTimeout = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((handler: () => void, ms?: number) => {
+      waits.push(ms ?? 0);
+      return realSetTimeout(handler, ms);
+    }) as typeof setTimeout);
+    cleanups.push(async () => {
+      vi.restoreAllMocks();
+    });
+
+    const client = startHanging(host, USER_REF);
+    await until(() => apiCalls === 1);
+    client.abort();
+    await new Promise((r) => realSetTimeout(r, 100)); // the host sees the close
+    releaseBody();
+    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+
+    expect(waits.filter((ms) => ms >= 1_000 && ms < 2_000)).toEqual([]); // no retry wait (1 to 2 s) was started
+    expect(apiCalls).toBe(1);
+    expect(host.logs).toContainEqual(
+      expect.objectContaining({
+        message: 'rag request forwarded',
+        meta: expect.objectContaining({ clientClosed: true }),
+      }),
+    );
+  });
+
   it('a gateway 502 (the Lambda ran and crashed) is not retried', async () => {
     const { api, host } = await withApi(() => ({ status: 502, body: GATEWAY_500 }));
 

@@ -220,22 +220,38 @@ describe('whitespace rules', () => {
 // The trailing strip runs in linear time. An end-anchored regex such as `[ws]+$` tries every start in a
 // long run inside a line, so 1 line `'a' + 80,000 spaces + 'b'` took seconds. The leading `a` keeps the leading strip from
 // removing the run first.
+// The test does not compare against a fixed time, which depends on machine load. It runs each function on a
+// run of 250,000 and on a run 4 times as long, in the same process, and takes the fastest of 5 runs of each. Linear
+// code takes about 4 times as long on the longer run and quadratic code about 16 times; the limit is 10 times.
+// The baseline has a 2 ms floor, so a function that returns at once cannot fail on timer noise.
 describe('Linear-time trailing strip', () => {
-  const inputs = { spaces: `a${' '.repeat(1_000_000)}b`, newlines: `a${'\n'.repeat(1_000_000)}b` };
-  const elapsedMs = (run: () => unknown): number => {
-    const start = performance.now();
-    run();
-    return performance.now() - start;
+  const SHORT = 250_000;
+  const GROWTH = 4;
+  const MAX_RATIO = 10;
+  const BASELINE_FLOOR_MS = 2;
+  const fastestMs = (run: () => unknown): number => {
+    let best = Infinity;
+    for (let i = 0; i < 5; i += 1) {
+      const start = performance.now();
+      run();
+      best = Math.min(best, performance.now() - start);
+    }
+    return best;
   };
-  for (const [name, text] of Object.entries(inputs)) {
-    it(`normalize finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
-      expect(elapsedMs(() => normalize(text))).toBeLessThan(200);
-    });
-    it(`trimText finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
-      expect(elapsedMs(() => trimText(text))).toBeLessThan(200);
-    });
-    it(`trimTextEnd finishes under 200 ms on 1 million ${name} between 2 letters`, () => {
-      expect(elapsedMs(() => trimTextEnd(text))).toBeLessThan(200);
-    });
+  const runs = { spaces: ' ', newlines: '\n' };
+  const functions = { normalize, trimText, trimTextEnd };
+  for (const [name, unit] of Object.entries(runs)) {
+    for (const [fn, f] of Object.entries(functions)) {
+      it(`${fn} takes time in proportion to the length of ${name} between 2 letters`, () => {
+        const input = (n: number): string => `a${unit.repeat(n)}b`;
+        const short = input(SHORT);
+        const long = input(SHORT * GROWTH);
+        const base = Math.max(
+          fastestMs(() => f(short)),
+          BASELINE_FLOOR_MS,
+        );
+        expect(fastestMs(() => f(long))).toBeLessThan(base * MAX_RATIO);
+      });
+    }
   }
 });
