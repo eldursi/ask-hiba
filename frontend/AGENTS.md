@@ -1,17 +1,17 @@
 # frontend/ - Backstage plugins rules
 
-Own pnpm workspace (`pnpm-workspace.yaml`) with the 2 Backstage plugins. Follow root `AGENTS.md`. For package overview and commands, read `README.md`; for chat design and copy, read `../docs/system/chat-widget.md` and `../docs/system/chat-messages.md`; for host installation, read `packages/backstage-plugin-rag/README.md`.
+Own pnpm workspace (`pnpm-workspace.yaml`) holding the 2 Backstage plugins. Package overview and commands → `README.md`. Chat design and copy → `../docs/system/chat-widget.md`, `../docs/system/chat-messages.md`. Host install → `packages/backstage-plugin-rag/README.md`.
 
 ## Rules
 
-- **Display decisions belong in the view model:** Components only render; wording and tones come from `packages/backstage-plugin-rag/src/chat/answer-view-model.ts` (`toAnswerView`, `toErrorView`).
-- **Wire field filtering:** `RagClient` (`packages/backstage-plugin-rag/src/chat/client.ts`) never rejects and keeps only wire fields the chat draws or sends back (`toRagAnswer`).
-- **Shared wire contract:** `../contracts/query-response.contract.json` is shared with `../src/`. Change it only together with `../tests/architecture/query-response-contract.architecture.test.ts` (requires an ADR per root `AGENTS.md` rule 9).
-- **Typecheck includes tests:** Package `typecheck` checks tests too (`tsconfig.test.json`).
-- **Copy constraints:** Name no Jira source and no IP allowlist in UI copy or comments.
+- **View-model boundary:** Keep components render-only; put every wording and tone decision in `packages/backstage-plugin-rag/src/chat/answer-view-model.ts` (`toAnswerView`, `toErrorView`).
+- **Wire field filtering:** Keep `RagClient` (`packages/backstage-plugin-rag/src/chat/client.ts`) non-rejecting and filter responses in `toRagAnswer` to only the fields the chat renders or sends back.
+- **Shared wire contract:** Update `../contracts/query-response.contract.json` only together with `../tests/architecture/query-response-contract.architecture.test.ts` (requires an ADR per root rule 9).
+- **Test typechecking:** Package `typecheck` checks tests via `tsconfig.test.json`.
+- **Copy scope:** Keep UI copy and comments scoped to GitLab, Confluence and the supported API access modes (omit Jira and IP allowlists).
 
 ## Gotchas
 
-- **Error stub shape:** Test stubs must send `{ error, kind }`, never `{ message, kind }`. `toRagError` reads `kind` only when `body.error` is a string; otherwise it falls back to generic status messages and masks bugs.
-- **Portability check:** Always run `pnpm run pack:check` (`scripts/verify-plugin-portability.mjs`) after frontend changes so both plugin tarballs stay self-contained.
-- **MUI v4 peer warnings:** `pnpm peers check` reports unmet React 16/17 peers for Material UI v4; Backstage hosts on MUI v4 run on React 18 the same way.
+- **Error stub shape:** Send `{ error, kind }` in test stubs, never `{ message, kind }`; `toRagError` reads `kind` only when `body.error` is a string, otherwise falling back to generic status messages and masking failures.
+- **Tarball portability:** Run `pnpm run pack:check` (`scripts/verify-plugin-portability.mjs`) after changes to confirm both plugin tarballs install standalone.
+- **MUI v4 peers:** `pnpm peers check` warns on React 16/17 peers for Material UI v4; Backstage hosts run it on React 18 the same way.
