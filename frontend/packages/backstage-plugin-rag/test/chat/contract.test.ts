@@ -15,7 +15,7 @@ import {
   RAG_BACKEND_ERROR_KINDS,
   type RagIndexStatus,
 } from '../../src/chat/types.js';
-import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
+import { errorSeverity, errorTitle, feedbackCategoryLabel } from '../../src/chat/answer-view-model.js';
 
 const contract = JSON.parse(
   // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.
@@ -66,18 +66,18 @@ describe('/query error-kind contract (client side)', () => {
 
   // The compiler checks exhaustiveness only for kinds it knows about. This catches a kind added
   // to the contract and to the union, then given no thought beyond satisfying the switch.
-  it('every contract kind has a tone and a heading', () => {
+  it('every contract kind has a severity and a heading', () => {
     for (const kind of contract.errorKinds) {
       const k = kind as (typeof RAG_BACKEND_ERROR_KINDS)[number];
-      expect(errorTone(k), `no tone for "${kind}"`).toBeTruthy();
+      expect(errorSeverity(k), `no severity for "${kind}"`).toBeTruthy();
       expect(errorTitle(k), `no heading for "${kind}"`).toBeTruthy();
     }
   });
 
-  // An unrecognised kind must become 'broken', not throw: the backend may ship a new kind
+  // An unrecognised kind must become an error, not throw: the backend may ship a new kind
   // before this client is redeployed.
   it('an unrecognised kind degrades instead of throwing', () => {
     expect(contract.errorKinds).not.toContain('unknown_error');
-    expect(errorTone('unknown_error')).toBe('broken');
+    expect(errorSeverity('unknown_error')).toBe('error');
   });
 });

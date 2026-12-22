@@ -47,10 +47,13 @@ export interface RagChatProps {
   onNewConversationChange?: (reset: (() => void) | null) => void;
 }
 
-/** Draws an `ErrorView`; the title, tone and sentence are decided in `answer-view-model.ts`. */
+/** Draws an `ErrorView`; the title, severity and sentence are decided in `answer-view-model.ts`. */
 const ErrorBox = ({ error }: { error: ErrorView }): React.JSX.Element => {
   return (
-    <div className="rag-chat__error" role="alert">
+    <div
+      className={error.severity === 'warning' ? 'rag-chat__error rag-chat__error--warning' : 'rag-chat__error'}
+      role="alert"
+    >
       <p className="rag-chat__error-title">{error.title}</p>
       <p>{error.message}</p>
       <IndexNotice index={error.index} />
@@ -121,10 +124,8 @@ const scrollTurnToTop = (thread: HTMLElement, turn: HTMLElement): void => {
 /** The chat: question box, loading state and one turn per question. */
 export const RagChat = (props: RagChatProps): React.JSX.Element => {
   const { client, onNewConversationChange } = props;
-  const { ask, cancel, reset, loading, conversation } = useRagConversation(client);
+  const { ask, cancel, reset, loading, conversation, pendingQuestion } = useRagConversation(client);
   const [text, setText] = useState('');
-  // The question in flight, drawn as a bubble until its turn joins the thread.
-  const [pending, setPending] = useState<string | null>(null);
   const inputId = useId();
   const hintId = useId();
   const threadRef = useRef<HTMLDivElement>(null);
@@ -136,15 +137,9 @@ export const RagChat = (props: RagChatProps): React.JSX.Element => {
   // Empty while loading, so the same line twice in a row ("Answer ready") is read again.
   const announcement = newestTurn && !loading ? turnAnnouncement(newestTurn.result) : '';
 
-  // "New conversation" also drops the pending question: its answer is dropped and never clears it.
-  const newConversation = useCallback(() => {
-    setPending(null);
-    reset();
-  }, [reset]);
-
   useEffect(() => {
-    onNewConversationChange?.(hasTurns ? newConversation : null);
-  }, [hasTurns, newConversation, onNewConversationChange]);
+    onNewConversationChange?.(hasTurns ? reset : null);
+  }, [hasTurns, reset, onNewConversationChange]);
 
   // While a question is in flight, keep its pending bubble, at the bottom, in view.
   useEffect(() => {
@@ -168,18 +163,14 @@ export const RagChat = (props: RagChatProps): React.JSX.Element => {
   const submit = useCallback(() => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
-    setPending(trimmed);
     // The field empties at once (the question shows as the pending bubble); after an error, a
     // timeout or a Stop the question comes back, so the reader can send it again with one press.
     setText('');
     // Send and Stop replace each other, so a focused send button unmounts: keep focus in the box.
     inputRef.current?.focus();
     void ask(trimmed).then((result) => {
-      // Null means this question was dropped (a reset, or a newer question): the pending bubble
-      // may already be a newer question's, so only a question that got its turn clears it.
-      if (!result) return;
-      setPending(null);
-      if (!result.ok) setText(trimmed);
+      // Null means this question was dropped (a reset, or a newer question): nothing to restore.
+      if (result && !result.ok) setText(trimmed);
     });
   }, [ask, loading, text]);
 
@@ -238,7 +229,7 @@ export const RagChat = (props: RagChatProps): React.JSX.Element => {
         ))}
         {loading && (
           <div className="rag-chat__turn">
-            {pending && <QuestionBubble text={pending} />}
+            {pendingQuestion && <QuestionBubble text={pendingQuestion} />}
             <div className="rag-chat__status" role="status">
               <span className="rag-chat__dots" aria-hidden="true">
                 <i />

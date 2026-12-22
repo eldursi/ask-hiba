@@ -188,9 +188,9 @@ describe('toAnswerView: guardrail block', () => {
 describe('toErrorView', () => {
   const err = (kind: RagError['kind'], message = 'backend text'): RagError => ({ error: message, kind });
 
-  it('a spent daily cap reads as a budget limit and keeps the backend sentence', () => {
+  it('a spent daily cap is a warning, not a fault, and keeps the backend sentence', () => {
     expect(toErrorView(err('cost/over-cap', 'Limit hit.'))).toEqual({
-      tone: 'budget',
+      severity: 'warning',
       title: 'Daily limit reached',
       message: 'Limit hit.',
     });
@@ -198,15 +198,15 @@ describe('toErrorView', () => {
 
   it('the Spend stop has its own title, not the daily-limit one', () => {
     expect(toErrorView(err('cost/spend-stop', 'Paused by an operator.'))).toEqual({
-      tone: 'paused',
+      severity: 'warning',
       title: 'Paused: spending limit',
       message: 'Paused by an operator.',
     });
   });
 
-  it('client abort kinds get purpose-written copy', () => {
+  it('a Stop or the deadline is a warning with purpose-written copy', () => {
     expect(toErrorView(err('cancelled'))).toEqual({
-      tone: 'stopped',
+      severity: 'warning',
       title: 'Request stopped',
       message: 'Request cancelled.',
     });
@@ -215,29 +215,33 @@ describe('toErrorView', () => {
 
   it('a busy service reads as temporary and keeps the backend sentence', () => {
     expect(toErrorView(err('request/rate-limited', 'HIBA is busy. Try again in a few seconds.'))).toEqual({
-      tone: 'paused',
+      severity: 'warning',
       title: 'HIBA is busy',
       message: 'HIBA is busy. Try again in a few seconds.',
     });
   });
 
   it('a request refused before the API reads as refused access, not as a fault', () => {
-    expect(toErrorView(err('not_allowed'))).toMatchObject({ tone: 'blocked', title: 'Access refused' });
+    expect(toErrorView(err('not_allowed'))).toMatchObject({ severity: 'error', title: 'Access refused' });
   });
 
   // The owner-approved text, for both a bodiless 401/403 and the API's shared-secret 403.
   it('a refused request says what to do, without naming a proxy', () => {
     for (const kind of ['not_allowed', 'request/forbidden'] as const) {
       expect(toErrorView(err(kind))).toMatchObject({
-        tone: 'blocked',
+        severity: 'error',
         title: 'Access refused',
         message: 'HIBA refused this request. If you use Backstage, sign in again.',
       });
     }
   });
 
+  it('a request the API could not take as asked is an error', () => {
+    expect(toErrorView(err('request/malformed'))).toMatchObject({ severity: 'error', title: "Couldn't answer that" });
+  });
+
   it('an unexpected backend error reads as something went wrong', () => {
-    expect(toErrorView(err('serving/unexpected'))).toMatchObject({ tone: 'broken', title: 'Something went wrong' });
+    expect(toErrorView(err('serving/unexpected'))).toMatchObject({ severity: 'error', title: 'Something went wrong' });
   });
 });
 

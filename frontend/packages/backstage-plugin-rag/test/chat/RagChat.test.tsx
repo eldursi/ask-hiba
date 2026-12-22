@@ -908,6 +908,25 @@ describe('<RagChat> index age', () => {
   });
 });
 
+describe('<RagChat> error severity', () => {
+  it('draws a limit as a warning and a fault without the warning modifier, both as alerts', async () => {
+    const cases = [
+      { status: 429, kind: 'cost/over-cap', text: 'Daily limit hit.', warning: true },
+      { status: 500, kind: 'serving/unexpected', text: 'Something broke.', warning: false },
+    ];
+    for (const { status, kind, text, warning } of cases) {
+      const { client } = makeClient(() => jsonResponse(status, { error: text, kind }));
+      const { unmount } = render(<RagChat client={client} />);
+      await askQuestion('why is the sky blue?');
+      const alert = (await screen.findByText(text)).closest('[role="alert"]');
+      expect(alert).toHaveClass('rag-chat__error');
+      if (warning) expect(alert).toHaveClass('rag-chat__error--warning');
+      else expect(alert).not.toHaveClass('rag-chat__error--warning');
+      unmount();
+    }
+  });
+});
+
 // Continuing a conversation. The thread keeps every turn; a follow-up sends
 // back the session. "New conversation" is in the widget header: `test/RagChatWidget.test.tsx`.
 describe('<RagChat> conversation thread', () => {

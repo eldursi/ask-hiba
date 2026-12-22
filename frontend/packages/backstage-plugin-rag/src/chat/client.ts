@@ -253,9 +253,9 @@ const toRagCitations = (value: unknown): RagCitation[] => {
   return citations;
 };
 
-// A kind this build does not recognise narrows to 'unknown_error', which `errorTone` treats as
-// 'broken'. The backend may ship a new kind before the client is redeployed; that must become broken,
-// not throw.
+// A kind this build does not recognise narrows to 'unknown_error', which `errorSeverity` treats
+// as an error. The backend may ship a new kind before the client is redeployed; that must become an
+// error, not throw.
 const isBackendErrorKind = (value: unknown): value is (typeof RAG_BACKEND_ERROR_KINDS)[number] => {
   return RAG_BACKEND_ERROR_KINDS.some((kind) => kind === value);
 };

@@ -470,6 +470,13 @@ a.rag-chat__citation-title:hover {
   border-radius: 0 var(--rag-chat-radius) var(--rag-chat-radius) 0;
 }
 
+/* A limit the reader can wait out, or a Stop they pressed: not a fault, so not red. */
+.rag-chat__error--warning {
+  color: var(--rag-chat-refusal-fg);
+  background: var(--rag-chat-refusal-bg);
+  border-left-color: var(--rag-chat-refusal-border);
+}
+
 .rag-chat__error p {
   margin: 0;
   line-height: 1.45;
