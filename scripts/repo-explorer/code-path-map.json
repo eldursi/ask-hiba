@@ -519,7 +519,7 @@
         },
         {
           "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
-          "anchor": "res.status(outcome.status).type('application/json').send(outcome.body);",
+          "anchor": "res.status(reply.status).type('application/json').send(reply.body);",
           "role": "response"
         }
       ]

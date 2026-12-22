@@ -29,30 +29,61 @@ type Route = '/query' | '/feedback';
 
 /**
  * The default of `rag.timeoutMs`: the only home of this number in the backend plugin. The chat
- * client has the same 35 s deadline and starts first, so the client's deadline wins. `TIMED_OUT`
+ * client has the same 35 s deadline and starts first, so the client's deadline wins. `timed-out`
  * serves only a host that sets `rag.timeoutMs` lower.
  */
 const DEFAULT_TIMEOUT_MS = 35_000;
 /** The largest `rag.timeoutMs` a timer holds (2^31 - 1 ms, about 24.8 days). */
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
-interface Outcome {
-  status: number;
-  body: string;
-  traceId?: string;
-  /** Set when the API Gateway answered for a throttled Lambda (see `isGatewayThrottle`). */
-  gatewayThrottle?: boolean;
+// Uses `type` (not `kind`) as the discriminant so `kind` properties in this file stay exclusive to
+// contract error kinds (contracts/query-response.contract.json).
+type CallOutcome =
+  | {
+      readonly type: 'response';
+      readonly status: number;
+      readonly body: string;
+      readonly traceId?: string;
+      /** Set when the API Gateway answered for a throttled Lambda (see `callApi`). */
+      readonly gatewayThrottle?: boolean;
+    }
+  | { readonly type: 'timed-out' }
+  | { readonly type: 'unreachable' }
+  | { readonly type: 'aborted' }
+  | { readonly type: 'still-busy' };
+
+interface HttpReply {
+  readonly status: number;
+  readonly body: string;
+  readonly retryAfter?: string;
+  readonly traceId?: string;
 }
 
+/** A 429 refusal returned by {@link createQueryLimiter} when a limit is exceeded. */
+export interface LimitOutcome {
+  readonly status: number;
+  readonly body: string;
+}
+
+/** An admitted `/query` slot whose release callbacks are both idempotent. */
+export interface QueryLease {
+  readonly allowed: true;
+  readonly releaseUserOnce: () => void;
+  readonly finishTotal: (keepSlotMs?: number) => void;
+}
+
+/** Result of {@link createQueryLimiter}'s `admit`: either a refusal or an idempotent lease. */
+export type AdmitResult = { readonly allowed: false; readonly outcome: LimitOutcome } | QueryLease;
+
 // The plugin's own failures reuse contract error kinds (contracts/query-response.contract.json).
-const UNREACHABLE: Outcome = {
+const UNREACHABLE_REPLY: HttpReply = {
   status: 502,
   body: JSON.stringify({
     error: 'Backstage could not reach HIBA. Try again in a few minutes.',
     kind: 'serving/unexpected',
   }),
 };
-const TIMED_OUT: Outcome = {
+const TIMED_OUT_REPLY: HttpReply = {
   status: 504,
   body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'answering/timeout' }),
 };
@@ -71,7 +102,7 @@ const LAMBDA_MAY_RUN_MS = 30_000;
 
 // "Busy, try again in a few seconds": the client titles it "HIBA is busy".
 const BUSY_KIND = 'request/rate-limited';
-const busy = (status: number, error: string): Outcome => {
+const busy = (status: number, error: string): LimitOutcome => {
   return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
 };
 const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
@@ -86,7 +117,20 @@ const ALL_BUSY = busy(429, BUSY_TEXT);
 const GATEWAY_THROTTLE_BODY = 'Internal server error';
 const THROTTLE_RETRY_MIN_MS = 1_000;
 const THROTTLE_RETRY_JITTER_MS = 1_000;
-const STILL_BUSY = busy(503, BUSY_TEXT);
+const STILL_BUSY_REPLY: HttpReply = { ...busy(503, BUSY_TEXT), retryAfter: RETRY_AFTER_SECONDS };
+
+const toHttpReply = (outcome: Exclude<CallOutcome, { readonly type: 'aborted' }>): HttpReply => {
+  switch (outcome.type) {
+    case 'response':
+      return { status: outcome.status, body: outcome.body, traceId: outcome.traceId };
+    case 'timed-out':
+      return TIMED_OUT_REPLY;
+    case 'unreachable':
+      return UNREACHABLE_REPLY;
+    case 'still-busy':
+      return STILL_BUSY_REPLY;
+  }
+};
 
 const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
   return new Promise((resolve) => {
@@ -109,7 +153,7 @@ const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
  * own counts, so the real limits are the numbers above times the replica count. The maps hold only
  * the users with a question in flight or a bucket that is not full, so they stay small.
  */
-const createQueryLimiter = () => {
+export const createQueryLimiter = () => {
   const inFlight = new Map<string, number>();
   const buckets = new Map<string, { tokens: number; at: number }>();
   let total = 0;
@@ -119,29 +163,48 @@ const createQueryLimiter = () => {
     return b ? Math.min(BUCKET_BURST, b.tokens + (now - b.at) * BUCKET_REFILL_PER_MS) : BUCKET_BURST;
   };
 
+  const releaseUser = (user: string): void => {
+    const n = (inFlight.get(user) ?? 1) - 1;
+    if (n > 0) inFlight.set(user, n);
+    else inFlight.delete(user);
+  };
+
   return {
-    /** Takes a slot and a token, or returns the 429 outcome. Call `releaseUser` and `releaseTotal` once each after an admit. */
-    admit(user: string): Outcome | undefined {
-      if (total >= MAX_IN_FLIGHT_TOTAL) return ALL_BUSY;
-      if ((inFlight.get(user) ?? 0) >= MAX_IN_FLIGHT_PER_USER) return USER_BUSY;
+    /** Takes a slot and a token, or returns the 429 outcome. Both lease callbacks are idempotent. */
+    admit(user: string): AdmitResult {
+      if (total >= MAX_IN_FLIGHT_TOTAL) return { allowed: false, outcome: ALL_BUSY };
+      if ((inFlight.get(user) ?? 0) >= MAX_IN_FLIGHT_PER_USER) return { allowed: false, outcome: USER_BUSY };
       const now = Date.now();
       for (const u of buckets.keys()) {
         if (tokensNow(u, now) >= BUCKET_BURST) buckets.delete(u); // a full bucket is the same as none
       }
       const tokens = tokensNow(user, now);
-      if (tokens < 1) return USER_RATE;
+      if (tokens < 1) return { allowed: false, outcome: USER_RATE };
       buckets.set(user, { tokens: tokens - 1, at: now });
       inFlight.set(user, (inFlight.get(user) ?? 0) + 1);
       total += 1;
-      return undefined;
-    },
-    releaseUser(user: string): void {
-      const n = (inFlight.get(user) ?? 1) - 1;
-      if (n > 0) inFlight.set(user, n);
-      else inFlight.delete(user);
-    },
-    releaseTotal(): void {
-      total -= 1;
+
+      let userReleased = false;
+      let totalFinished = false;
+      return {
+        allowed: true,
+        releaseUserOnce: () => {
+          if (userReleased) return;
+          userReleased = true;
+          releaseUser(user);
+        },
+        finishTotal: (keepSlotMs = 0) => {
+          if (totalFinished) return;
+          totalFinished = true;
+          if (keepSlotMs > 0) {
+            setTimeout(() => {
+              total -= 1;
+            }, keepSlotMs).unref();
+          } else {
+            total -= 1;
+          }
+        },
+      };
     },
   };
 };
@@ -170,16 +233,12 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     // running, so that Lambda still holds a slot and still spends Bedrock cost.
     // `res` closes after every response; only a close before the end is the client's.
     const clientGone = new AbortController();
-    let user = '';
-    let userHeld = false; // this request's place in its user's in-flight count
+    let lease: QueryLease | undefined;
     res.on('close', () => {
       if (res.writableFinished) return;
       clientGone.abort();
       // Free the user at once: the chat client aborts the old question when the user asks a new one.
-      if (userHeld) {
-        limiter.releaseUser(user);
-        userHeld = false;
-      }
+      lease?.releaseUserOnce();
     });
 
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
@@ -187,7 +246,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
 
     // A fresh header set: the caller's Origin, Cookie and Authorization are never forwarded.
     // The hash keeps names out of API logs.
-    user = createHash('sha256').update(userEntityRef).digest('hex');
+    const user = createHash('sha256').update(userEntityRef).digest('hex');
     const headers: Record<string, string> = { 'content-type': 'application/json', [USER_HEADER]: user };
     if (route === '/query') {
       const sessionId = req.header(SESSION_HEADER);
@@ -198,46 +257,66 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     // Closed during the sign-in check: nothing was sent, so take no slot.
     if (clientGone.signal.aborted) return;
     if (route === '/query') {
-      const refused = limiter.admit(user);
-      if (refused) {
-        logger.info('rag request limited', { user, route, status: refused.status });
-        res.status(refused.status).set('Retry-After', RETRY_AFTER_SECONDS).type('application/json').send(refused.body);
+      const admitted = limiter.admit(user);
+      if (!admitted.allowed) {
+        logger.info('rag request limited', { user, route, status: admitted.outcome.status });
+        res
+          .status(admitted.outcome.status)
+          .set('Retry-After', RETRY_AFTER_SECONDS)
+          .type('application/json')
+          .send(admitted.outcome.body);
         return;
       }
-      userHeld = true;
+      lease = admitted;
     }
 
-    let outcome: Outcome | undefined;
+    let outcome: CallOutcome | undefined;
     try {
-      outcome = await callApi(route, headers, req.body, clientGone.signal);
-      if (outcome.gatewayThrottle) {
-        await waitOrAbort(THROTTLE_RETRY_MIN_MS + Math.random() * THROTTLE_RETRY_JITTER_MS, clientGone.signal);
-        if (!clientGone.signal.aborted) outcome = await callApi(route, headers, req.body, clientGone.signal);
-        if (outcome.gatewayThrottle) outcome = STILL_BUSY;
-      }
+      outcome = await callWithRetry(route, headers, req.body, clientGone.signal);
     } finally {
-      if (route === '/query') {
-        if (userHeld) {
-          limiter.releaseUser(user);
-          userHeld = false;
-        }
+      if (lease) {
+        lease.releaseUserOnce();
         // Closed or timed out: the Lambda may still run, so keep its place in the total.
-        if (clientGone.signal.aborted || outcome === TIMED_OUT)
-          setTimeout(() => limiter.releaseTotal(), LAMBDA_MAY_RUN_MS).unref();
-        else limiter.releaseTotal();
+        const keepSlotMs = clientGone.signal.aborted || outcome?.type === 'timed-out' ? LAMBDA_MAY_RUN_MS : 0;
+        lease.finishTotal(keepSlotMs);
       }
     }
     // Never the question text and never the entity ref in clear.
+    if (outcome.type === 'aborted' || clientGone.signal.aborted) {
+      // A closed client got no answer, so there is no status to log.
+      logger.info('rag request forwarded', {
+        user,
+        route,
+        clientClosed: true,
+        ...(outcome.type === 'response' && outcome.traceId ? { traceId: outcome.traceId } : {}),
+      });
+      return;
+    }
+    const reply = toHttpReply(outcome);
     logger.info('rag request forwarded', {
       user,
       route,
-      // A closed client got no answer, so there is no status to log.
-      ...(clientGone.signal.aborted ? { clientClosed: true } : { status: outcome.status }),
-      ...(outcome.traceId ? { traceId: outcome.traceId } : {}),
+      status: reply.status,
+      ...(reply.traceId ? { traceId: reply.traceId } : {}),
     });
-    if (clientGone.signal.aborted) return;
-    if (outcome === STILL_BUSY) res.set('Retry-After', RETRY_AFTER_SECONDS);
-    res.status(outcome.status).type('application/json').send(outcome.body);
+    if (reply.retryAfter) res.set('Retry-After', reply.retryAfter);
+    res.status(reply.status).type('application/json').send(reply.body);
+  };
+
+  /** Retries a single API Gateway throttle 500 once after jitter; maps a second throttle to `still-busy`. */
+  const callWithRetry = async (
+    route: Route,
+    headers: Record<string, string>,
+    body: unknown,
+    clientGone: AbortSignal,
+  ): Promise<CallOutcome> => {
+    const first = await callApi(route, headers, body, clientGone);
+    if (first.type !== 'response' || !first.gatewayThrottle) return first;
+    await waitOrAbort(THROTTLE_RETRY_MIN_MS + Math.random() * THROTTLE_RETRY_JITTER_MS, clientGone);
+    if (clientGone.aborted) return { type: 'aborted' };
+    const second = await callApi(route, headers, body, clientGone);
+    if (second.type === 'response' && second.gatewayThrottle) return { type: 'still-busy' };
+    return second;
   };
 
   /** Calls the RAG API. Its status and JSON body pass through unchanged; failures map to contract kinds. */
@@ -246,7 +325,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     headers: Record<string, string>,
     body: unknown,
     clientGone: AbortSignal,
-  ): Promise<Outcome> => {
+  ): Promise<CallOutcome> => {
     // One deadline covers the whole exchange, including reading the body.
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([deadline, clientGone]);
@@ -270,6 +349,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
         Object.keys(parsed).length === 1 &&
         (parsed as { message?: unknown }).message === GATEWAY_THROTTLE_BODY;
       return {
+        type: 'response',
         status: response.status,
         body: text,
         traceId: typeof traceId === 'string' ? traceId : undefined,
@@ -278,7 +358,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
     } catch (err) {
       // A client abort is not an upstream failure. Only names and codes are logged: never the
       // question, the secret or an error message, which can carry a URL.
-      if (clientGone.aborted) return UNREACHABLE;
+      if (clientGone.aborted) return { type: 'aborted' };
       const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
       const code = (err as { cause?: { code?: unknown } }).cause?.code;
       logger.warn('rag upstream call failed', {
@@ -288,7 +368,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
         error: err instanceof Error ? err.name : typeof err,
         ...(typeof code === 'string' ? { code } : {}),
       });
-      return deadline.aborted ? TIMED_OUT : UNREACHABLE;
+      return deadline.aborted ? { type: 'timed-out' } : { type: 'unreachable' };
     }
   };
 

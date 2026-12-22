@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { join } from 'node:path';
 import express from 'express';
 import type { ErrorRequestHandler } from 'express';
 import type {
@@ -10,7 +12,7 @@ import type {
   UserInfoService,
 } from '@backstage/backend-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRouter, type RagRouterConfig } from '../src/router';
+import { createQueryLimiter, createRouter, type RagRouterConfig } from '../src/router';
 
 // --- A fake RAG API: a real HTTP server on port 0, under the `/prod` stage path. ---------------
 
@@ -492,6 +494,30 @@ describe('a throttled Lambda behind API Gateway', () => {
     );
   });
 
+  it('a client that disconnects during the retry wait skips the second call and logs clientClosed without a warning', async () => {
+    let calls = 0;
+    const { api, host } = await withApi((seen) => {
+      calls += 1;
+      if (calls === 1) return { status: 500, body: GATEWAY_500 };
+      return replyOrHang(seen);
+    });
+
+    const startedAt = performance.now();
+    const client = startHanging(host, USER_REF);
+    await until(() => api.seen.length === 1);
+    client.abort();
+    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+
+    expect(performance.now() - startedAt).toBeLessThan(900); // aborted the 1-2 s retry wait
+    expect(api.seen).toHaveLength(1);
+    expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
+    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    expect(forwarded?.meta).toMatchObject({ clientClosed: true });
+    expect(forwarded?.meta).not.toHaveProperty('status');
+    // User slot freed at once while total slot stays held for LAMBDA_MAY_RUN_MS.
+    expect((await ask(host, USER_REF)).status).toBe(200);
+  });
+
   it('a gateway 502 (the Lambda ran and crashed) is not retried', async () => {
     const { api, host } = await withApi(() => ({ status: 502, body: GATEWAY_500 }));
 
@@ -646,6 +672,27 @@ describe('upstream failure logging', () => {
     expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
     const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
     expect(forwarded!.meta).toMatchObject({ clientClosed: true });
+    expect(forwarded!.meta).not.toHaveProperty('status');
+  });
+
+  it('does not log a client abort on /feedback as status 502 or as an upstream failure', async () => {
+    const { api, host } = await withApi(() => 'hang', { 'rag.timeoutMs': 30_000 });
+    const controller = new AbortController();
+    fetch(`${host.url}/feedback`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-test-principal': `user:${USER_REF}` },
+      body: JSON.stringify({ traceId: 't-1', verdict: 'up' }),
+      signal: controller.signal,
+    }).catch(() => undefined);
+
+    await until(() => api.seen.length === 1);
+    controller.abort();
+    await until(() => api.closedEarly() === 1, 2_000);
+    await until(() => host.logs.some((l) => l.message === 'rag request forwarded'));
+
+    expect(host.logs.some((l) => l.level === 'warn')).toBe(false);
+    const forwarded = host.logs.find((l) => l.message === 'rag request forwarded');
+    expect(forwarded!.meta).toMatchObject({ route: '/feedback', clientClosed: true });
     expect(forwarded!.meta).not.toHaveProperty('status');
   });
 });
@@ -840,5 +887,84 @@ describe('limits on /query', () => {
       expect(res.status).toBe(202);
     }
     expect(api.seen).toHaveLength(7);
+  });
+});
+
+describe('createQueryLimiter lease idempotency', () => {
+  it('returns an idempotent lease where calling releaseUserOnce twice decrements the user slot at most once', () => {
+    const limiter = createQueryLimiter();
+    const first = limiter.admit('u1');
+    expect(first.allowed).toBe(true);
+    if (!first.allowed) throw new Error('expected first admit to succeed');
+
+    const concurrent = limiter.admit('u1');
+    expect(concurrent.allowed).toBe(false);
+    if (concurrent.allowed) throw new Error('expected second concurrent admit to be refused');
+    expect(concurrent.outcome.status).toBe(429);
+
+    first.releaseUserOnce();
+    const second = limiter.admit('u1');
+    expect(second.allowed).toBe(true);
+    if (!second.allowed) throw new Error('expected admit after releaseUserOnce to succeed');
+
+    // Calling releaseUserOnce again on the first lease must not release the second lease's user slot.
+    first.releaseUserOnce();
+    const third = limiter.admit('u1');
+    expect(third.allowed).toBe(false);
+
+    second.releaseUserOnce();
+    first.finishTotal();
+    second.finishTotal();
+  });
+
+  it('calling finishTotal multiple times (immediate or delayed) decrements the total slot at most once', () => {
+    vi.useFakeTimers();
+    try {
+      const limiter = createQueryLimiter();
+      const probe = limiter.admit('probe');
+      if (!probe.allowed) throw new Error('expected probe admit to succeed');
+      probe.releaseUserOnce();
+      probe.finishTotal(0);
+      probe.finishTotal(0);
+
+      // Fill all 18 total slots; a 19th must still be refused (total was not decremented below 0).
+      const leases = Array.from({ length: 18 }, (_, i) => {
+        const res = limiter.admit(`u${i}`);
+        if (!res.allowed) throw new Error(`expected u${i} to be admitted`);
+        return res;
+      });
+      expect(limiter.admit('u18').allowed).toBe(false);
+
+      // Delayed finishTotal called repeatedly only frees 1 slot after keepSlotMs, not multiple.
+      const first = leases[0]!;
+      first.releaseUserOnce();
+      first.finishTotal(30_000);
+      first.finishTotal(30_000);
+      first.finishTotal(0);
+
+      vi.advanceTimersByTime(29_999);
+      expect(limiter.admit('u18').allowed).toBe(false);
+
+      vi.advanceTimersByTime(1);
+      const next = limiter.admit('u18');
+      expect(next.allowed).toBe(true);
+      expect(limiter.admit('u19').allowed).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+// No runtime seam distinguishes pointer-identity checks or local closure booleans from a
+// discriminated union + idempotent lease when HTTP behaviour is preserved, so verify the source.
+describe('router internals use discriminated CallOutcome and lease (no sentinel pointer checks)', () => {
+  const source = readFileSync(join(__dirname, '../src/router.ts'), 'utf8');
+
+  it('has no sentinel pointer-equality checks (=== TIMED_OUT / STILL_BUSY / UNREACHABLE)', () => {
+    expect(source).not.toMatch(/[!=]==?\s*(TIMED_OUT|STILL_BUSY|UNREACHABLE)\b/);
+  });
+
+  it('has no manual userHeld closure boolean', () => {
+    expect(source).not.toMatch(/\buserHeld\b/);
   });
 });
