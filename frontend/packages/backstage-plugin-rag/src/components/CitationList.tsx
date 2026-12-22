@@ -24,12 +24,19 @@ const useStyles = makeStyles(
       listStyle: 'none',
     },
     // A long title wraps instead of being cut: the reader needs the whole name of a source.
-    chip: { height: 'auto', minHeight: 32, maxWidth: '100%' },
-    label: { whiteSpace: 'normal', overflowWrap: 'anywhere', paddingTop: 4, paddingBottom: 4 },
-    number: {
-      color: citationNumberColors(theme).text,
-      backgroundColor: citationNumberColors(theme).background,
+    // `.chip.chip .number` has 3 classes. Material UI's `.MuiChip-root .MuiChip-avatar` colour has
+    // 2, so ours wins whatever order the sheets are injected in.
+    chip: {
+      height: 'auto',
+      minHeight: 32,
+      maxWidth: '100%',
+      '&& $number': {
+        color: citationNumberColors(theme).text,
+        backgroundColor: citationNumberColors(theme).background,
+      },
     },
+    label: { whiteSpace: 'normal', overflowWrap: 'anywhere', paddingTop: 4, paddingBottom: 4 },
+    number: {},
     date: { marginLeft: theme.spacing(0.75), color: theme.palette.text.secondary },
   }),
   { name: 'RagCitationList' },
