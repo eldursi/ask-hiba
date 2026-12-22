@@ -1,6 +1,6 @@
 # Developer getting started
 
-We run every command from the repository root, in one zsh terminal.
+We run every command from the repository root, in one zsh terminal, except the docs site, which runs in a second one.
 
 ## Set up the machine
 
@@ -13,19 +13,25 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
     cd rag-system
     ```
 
-2. Check the toolchain.
+2. Start the docs site, so that you can read these pages in a browser while you set up the rest. It needs only Python 3.11 or newer. `zensical serve` keeps running, so run it in a second terminal and open http://127.0.0.1:8000.
+
+    ```bash
+    python3 -m pip install -r requirements.txt
+    zensical serve
+    ```
+
+3. Check the toolchain.
 
     ```bash
     ./scripts/toolchain-check.sh
     ```
 
-    On a fresh clone the `cdk` and python packages lines fail until the next step installs them.
+    On a fresh clone the `cdk` line fails until the next step installs it.
 
-3. Install the packages.
+4. Install the packages.
 
     ```bash
     pnpm install --frozen-lockfile
-    python3 -m pip install -r requirements.txt
     ```
 
     Run the toolchain check again. It must print no FAIL line.

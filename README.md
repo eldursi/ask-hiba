@@ -4,7 +4,14 @@ HIBA answers employees' questions in Backstage, with citations from the GitLab M
 
 ## Start here
 
-Start at the [docs home](docs/index.md). It lists the main journeys, the 2 pages every new reader reads first, and every page by menu section. To read the docs as a site, with the repo explorer, install the docs tools first, as [Documentation](#documentation) below shows. To run the code, follow [Developer setup](#developer-setup).
+Start the docs site first. It needs only Python 3.11 or newer, so it runs before any other install:
+
+```bash
+python3 -m pip install -r requirements.txt
+zensical serve                                    # then open http://127.0.0.1:8000
+```
+
+The site opens at the docs home, which lists the main journeys, the pages every new reader reads first, and every page by menu section. Without the site, start at [docs/index.md](docs/index.md). To run the code, follow [Developer setup](#developer-setup).
 
 The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 
