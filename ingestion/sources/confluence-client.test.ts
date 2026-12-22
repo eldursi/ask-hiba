@@ -9,9 +9,11 @@ import type { PageSummary } from '../core/confluence-source.js';
 import {
   fakeWaits,
   fakeFetch,
+  fetchFailed,
   jsonResponse,
   noWaitRetry,
   settled,
+  timeoutError,
   type FakeFetch,
   type Route,
 } from '../tests/support/fake-http.js';
@@ -307,5 +309,39 @@ describe('Confluence client failures', () => {
       WaitRequired,
     );
     await expect(sourceFor('https://a.atlassian.net', api, retry).spaceId('ENG')).rejects.toBeInstanceOf(WaitRequired);
+  });
+
+  it('propagates programming errors uncaught while still classifying fetch failures as read errors', async () => {
+    for (const bug of [
+      new ReferenceError('missingVar is not defined'),
+      new TypeError("Cannot read properties of undefined (reading 'x')"),
+    ]) {
+      vi.stubGlobal('fetch', (async () => {
+        throw bug;
+      }) as typeof fetch);
+      const source = new ConfluenceHttpSource({
+        baseUrl: 'https://a.atlassian.net',
+        email: 'e',
+        apiToken: 't',
+        retry: noWaitRetry(),
+      });
+      await expect(source.spaceId('ENG')).rejects.toBe(bug);
+      await expect(source.listSpacePage('ENG', '99', null)).rejects.toBe(bug);
+      await expect(source.readPage(summary('1'))).rejects.toBe(bug);
+    }
+
+    for (const err of [timeoutError(), fetchFailed('ENOTFOUND'), new Error('confluence down')]) {
+      vi.stubGlobal('fetch', (async () => {
+        throw err;
+      }) as typeof fetch);
+      const source = new ConfluenceHttpSource({
+        baseUrl: 'https://a.atlassian.net',
+        email: 'e',
+        apiToken: 't',
+        retry: noWaitRetry(),
+      });
+      await expect(source.spaceId('ENG')).rejects.toBeInstanceOf(ListingUnavailable);
+      expect(await source.readPage(summary('1'))).toBeNull();
+    }
   });
 });

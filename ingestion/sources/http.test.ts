@@ -1,8 +1,25 @@
 // `validatedHttpsBase`, `getJson`, `quote` and `urlencode` (ingestion/sources/http.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HttpError } from '../core/retry.js';
-import { getJson, InvalidSettingError, quote, urlencode, validatedHttpsBase } from './http.js';
-import { fakeFetch, jsonResponse, noWaitRetry } from '../tests/support/fake-http.js';
+import { HttpError, WaitRequired } from '../core/retry.js';
+import {
+  getJson,
+  InvalidSettingError,
+  isReadError,
+  MalformedResponse,
+  quote,
+  TransportError,
+  urlencode,
+  validatedHttpsBase,
+} from './http.js';
+import {
+  fakeFetch,
+  fetchFailed,
+  jsonResponse,
+  noWaitRetry,
+  parserError,
+  terminated,
+  timeoutError,
+} from '../tests/support/fake-http.js';
 
 describe('validated https base', () => {
   it('accepts a plain https url with a host and a path', () => {
@@ -79,12 +96,72 @@ describe('get json', () => {
     expect(down.urls).toHaveLength(4);
   });
 
-  it('an answer that is not utf-8 or not json fails and is not retried', async () => {
-    for (const body of [new Uint8Array([0x7b, 0xff, 0x7d]), 'not json']) {
+  it('an answer that is not utf-8 or not json fails as MalformedResponse and is not retried', async () => {
+    for (const body of [new Uint8Array([0x7b, 0xff, 0x7d]), 'not json secret-body-text']) {
       const api = fakeFetch(() => new Response(body, { status: 200 }));
       vi.stubGlobal('fetch', api.fetch);
-      await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toThrow();
+      const err = await getJson('https://h/x', {}, noWaitRetry()).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(MalformedResponse);
+      expect((err as Error).message).not.toContain('secret-body-text');
       expect(api.urls).toHaveLength(1);
+    }
+  });
+
+  it('wraps a plain Error from fetch in TransportError while propagating programming errors unwrapped', async () => {
+    const plain = new Error('network down');
+    vi.stubGlobal('fetch', (async () => {
+      throw plain;
+    }) as typeof fetch);
+    const wrapped = await getJson('https://h/x', {}, noWaitRetry()).catch((e: unknown) => e);
+    expect(wrapped).toBeInstanceOf(TransportError);
+    expect((wrapped as TransportError).message).toBe('network down');
+    expect((wrapped as TransportError).cause).toBe(plain);
+
+    for (const bug of [
+      new ReferenceError('x is not defined'),
+      new TypeError("Cannot read properties of undefined (reading 'foo')"),
+    ]) {
+      vi.stubGlobal('fetch', (async () => {
+        throw bug;
+      }) as typeof fetch);
+      await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toBe(bug);
+    }
+  });
+});
+
+describe('isReadError', () => {
+  it('returns true for expected HTTP, transport, timeout, decode and response-shape errors', () => {
+    const cases: unknown[] = [
+      new HttpError(500, 'https://h/x'),
+      new MalformedResponse('bad shape'),
+      new TransportError('socket closed'),
+      new SyntaxError('Unexpected token'),
+      timeoutError(),
+      new DOMException('The operation was aborted', 'AbortError'),
+      fetchFailed('ECONNRESET'),
+      fetchFailed(undefined),
+      new TypeError('fetch failed'),
+      terminated(),
+      parserError(),
+    ];
+    for (const err of cases) {
+      expect(isReadError(err), String(err)).toBe(true);
+    }
+  });
+
+  it('returns false for WaitRequired, settings errors, programming bugs and non-errors', () => {
+    const cases: unknown[] = [
+      new WaitRequired(30),
+      new InvalidSettingError('bad url'),
+      new ReferenceError('x is not defined'),
+      new RangeError('Maximum call stack size exceeded'),
+      new TypeError("Cannot read properties of undefined (reading 'x')"),
+      new Error('bug'),
+      null,
+      'boom',
+    ];
+    for (const err of cases) {
+      expect(isReadError(err), String(err)).toBe(false);
     }
   });
 });

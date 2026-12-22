@@ -415,4 +415,23 @@ describe('GitLab client edges', () => {
     await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBeInstanceOf(WaitRequired);
     await expect(source.listTreePage(PROJECT, head, '1')).rejects.toBeInstanceOf(WaitRequired);
   });
+
+  it('propagates programming errors uncaught instead of swallowing them as ListingUnavailable or null', async () => {
+    const head = { branch: 'main', sha: 's', webUrl: '' };
+    for (const bug of [
+      new ReferenceError('missingVar is not defined'),
+      new TypeError("Cannot read properties of undefined (reading 'x')"),
+    ]) {
+      vi.stubGlobal('fetch', (async () => {
+        throw bug;
+      }) as typeof fetch);
+      const source = new GitLabHttpSource({ baseUrl: 'https://gitlab.example.com', token: 't', retry: noWaitRetry() });
+      await expect(source.head(PROJECT)).rejects.toBe(bug);
+      await expect(source.projectWebUrl(PROJECT)).rejects.toBe(bug);
+      await expect(source.compare(PROJECT, 'a', 'b')).rejects.toBe(bug);
+      await expect(source.listTreePage(PROJECT, head, '1')).rejects.toBe(bug);
+      await expect(source.commitDate(PROJECT, 'c1')).rejects.toBe(bug);
+      await expect(source.readFile(file)).rejects.toBe(bug);
+    }
+  });
 });

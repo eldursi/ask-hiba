@@ -1,7 +1,7 @@
 // The one fetch-based JSON GET for every source client (ADR-0014). A client validates its base URL once
-// with `validatedHttpsBase`, then calls `getJson`. After the retries, a client turns any failure except
-// `WaitRequired` into an unreadable project or space (a listing) or an unread document.
-import { HttpError, type RetryPolicy, WaitRequired } from '../core/retry.js';
+// with `validatedHttpsBase`, then calls `getJson`. After the retries, a client turns expected read
+// failures (`isReadError`) into an unreadable project or space (a listing) or an unread document.
+import { HttpError, type RetryPolicy } from '../core/retry.js';
 
 /** A request that has not answered in 30 s is a timeout, which the retry policy retries. */
 const TIMEOUT_MS = 30_000;
@@ -22,8 +22,32 @@ export class MalformedResponse extends Error {
   }
 }
 
-/** True for every failure a client treats as a read failure; `WaitRequired` is not 1, it goes to the worker. */
-export const isReadError = (e: unknown): boolean => !(e instanceof WaitRequired);
+/** A transport failure from `fetch` after retries that is not a more specific error type. */
+export class TransportError extends Error {
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
+    this.name = 'TransportError';
+  }
+}
+
+/**
+ * True for expected HTTP, transport, timeout, decode or response-shape failures that a client turns into
+ * `ListingUnavailable` or an unread document (`null`). `WaitRequired` and unexpected errors (such as
+ * programming bugs) return `false` and propagate.
+ */
+export const isReadError = (e: unknown): boolean => {
+  if (
+    e instanceof HttpError ||
+    e instanceof MalformedResponse ||
+    e instanceof TransportError ||
+    e instanceof SyntaxError
+  ) {
+    return true;
+  }
+  if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError')) return true;
+  if (e instanceof TypeError && (e.message === 'fetch failed' || e.message === 'terminated')) return true;
+  return false;
+};
 
 /** Refuse anything but a plain https URL with a host and no credentials, query or fragment. */
 export const validatedHttpsBase = (baseUrl: string, setting: string): URL => {
@@ -66,9 +90,30 @@ export const getJson = async (
       await res.body?.cancel();
       throw new HttpError(res.status, url, res.headers);
     }
-    return { body: JSON.parse(UTF8.decode(await res.arrayBuffer())) as unknown, headers: res.headers };
+    const bytes = await res.arrayBuffer();
+    let text: string;
+    try {
+      text = UTF8.decode(bytes);
+    } catch {
+      throw new MalformedResponse(`response from ${url} is not valid UTF-8`);
+    }
+    let body: unknown;
+    try {
+      body = JSON.parse(text) as unknown;
+    } catch {
+      throw new MalformedResponse(`response from ${url} is not valid JSON`);
+    }
+    return { body, headers: res.headers };
   };
-  const reply = await retry.call(once);
+  let reply: JsonReply;
+  try {
+    reply = await retry.call(once);
+  } catch (e) {
+    if (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype) {
+      throw new TransportError(e.message, { cause: e });
+    }
+    throw e;
+  }
   // The remaining-request headers go to RAG_INGEST_SCOPE_DONE, for later rate tuning.
   retry.rateRemaining = reply.headers.get('RateLimit-Remaining') || reply.headers.get('X-RateLimit-Remaining') || null;
   return reply;
