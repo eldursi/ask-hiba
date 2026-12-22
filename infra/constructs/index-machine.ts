@@ -74,7 +74,7 @@ export interface IndexSourceProps {
   /** Every configured source and its data source. */
   readonly sources: readonly { readonly name: string; readonly dataSourceId: string }[];
   /** The control table: ownership records and last complete syncs. */
-  readonly controlTable: ITable;
+  readonly systemStateTable: ITable;
   readonly opsTopic: ITopic;
 }
 
@@ -91,7 +91,7 @@ export class IndexSource extends Construct {
     super(scope, id);
     // Another dev copy in the same account publishes the same metric name; its own namespace keeps the alarms apart.
     const syncNamespace = scopedName(this, SYNC_METRIC_NAMESPACE);
-    const { sources, opsTopic: topic, knowledgeBaseId: kbId, controlTable } = props;
+    const { sources, opsTopic: topic, knowledgeBaseId: kbId, systemStateTable } = props;
     if (sources.length === 0) throw new Error('IndexSource needs at least one configured source');
     const kbArn = Stack.of(this).formatArn({ service: 'bedrock', resource: 'knowledge-base', resourceName: kbId });
     const dataSources = JSON.stringify(Object.fromEntries(sources.map((s) => [s.name, s.dataSourceId])));
@@ -106,7 +106,7 @@ export class IndexSource extends Construct {
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
         [INGESTION_ENV.DATA_SOURCES]: dataSources,
-        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: systemStateTable.tableName,
         [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
         [INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS]: String(IMPORT_LOCK.toSeconds()),
         [INGESTION_ENV.INDEX_OWNERSHIP_SECONDS]: String(INDEX_LOCK.toSeconds()),
@@ -121,7 +121,7 @@ export class IndexSource extends Construct {
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
         [INGESTION_ENV.DATA_SOURCES]: dataSources,
-        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: systemStateTable.tableName,
         [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
         [INGESTION_ENV.METRIC_NAMESPACE]: syncNamespace,
         [INGESTION_ENV.METRIC_NAME]: LAST_COMPLETE_SYNC_METRIC_NAME,
@@ -131,7 +131,7 @@ export class IndexSource extends Construct {
     acceptFn.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
-        resources: [controlTable.tableArn],
+        resources: [systemStateTable.tableArn],
         conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
       }),
     );
@@ -141,7 +141,7 @@ export class IndexSource extends Construct {
     finaliseFn.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'],
-        resources: [controlTable.tableArn],
+        resources: [systemStateTable.tableArn],
         conditions: leadingKeysCondition(
           sources.flatMap((s) => [`${LOCK_PK_PREFIX}${s.name}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${s.name}`]),
         ),
@@ -244,7 +244,7 @@ export class IndexSource extends Construct {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
-        TableName: controlTable.tableName,
+        TableName: systemStateTable.tableName,
         Key: { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.request.source %}` } },
         UpdateExpression: 'SET indexJobId = :job',
         ConditionExpression: sourceRecord.lock.conditions.release,
@@ -288,7 +288,7 @@ export class IndexSource extends Construct {
     this.stateMachine.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:UpdateItem'],
-        resources: [controlTable.tableArn],
+        resources: [systemStateTable.tableArn],
         conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
       }),
     );

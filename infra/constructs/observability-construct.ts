@@ -17,13 +17,7 @@ import type { AppError } from '../../src/core/errors/errors.js';
 
 export const QUERY_METRICS_NAMESPACE = 'RagSystem/Query';
 
-// Refused questions within a window before ops is paged, however many were answered. CDK context
-// `refusalAlarmCount` and `refusalAlarmMinutes`; a CloudWatch alarm period of 1 minute or more must be
-// a multiple of 60 seconds and, at 1 evaluation period, at most 1 day.
-export const REFUSAL_ALARM_SETTINGS = {
-  refusalAlarmCount: { fallback: 3, min: 1, max: 100 },
-  refusalAlarmMinutes: { fallback: 15, min: 1, max: 1440 },
-} as const;
+export { REFUSAL_ALARM_SETTINGS, parseRefusalAlarmSetting } from '../config.js';
 // Bedrock throttles per 5-minute period before ops is paged. Not calibrated: [VERIFY] after the
 // first weeks of real traffic.
 const BEDROCK_THROTTLE_ALARM_THRESHOLD = 5;
@@ -49,21 +43,6 @@ export interface ObservabilityConstructProps {
   readonly guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }>;
   readonly refusalAlarm: { readonly count: number; readonly minutes: number };
 }
-
-// 1 refusal alarm setting: unset gives the default; a value outside the range is refused, naming the key.
-export const parseRefusalAlarmSetting = (
-  key: keyof typeof REFUSAL_ALARM_SETTINGS,
-  value: unknown,
-  name: string = key,
-): number => {
-  const { fallback, min, max } = REFUSAL_ALARM_SETTINGS[key];
-  if (value === undefined || value === null || value === '') return fallback;
-  const n = typeof value === 'number' ? value : Number(String(value).trim());
-  if (!Number.isInteger(n) || n < min || n > max) {
-    throw new Error(`${name} must be a whole number from ${min} to ${max} (got ${JSON.stringify(value)})`);
-  }
-  return n;
-};
 
 export class ObservabilityConstruct extends Construct {
   constructor(scope: Construct, id: string, props: ObservabilityConstructProps) {

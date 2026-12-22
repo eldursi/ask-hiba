@@ -24,7 +24,7 @@ const stack = new Stack(testApp(), 'ImportErrorRoutes', { env: { account: '11111
 new ImportSource(stack, 'ImportSource', {
   topic: new Topic(stack, 'Ops'),
   requestQueue: new Queue(stack, 'Requests'),
-  controlTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
+  systemStateTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   acceptFn: LambdaFunction.fromFunctionArn(stack, 'Accept', ACCEPT),
   sources: [
     {

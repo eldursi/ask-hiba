@@ -13,8 +13,11 @@
 import type { SendClient } from '../../../ingestion/aws/send-client.js';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient, PutCommand } from '@aws-sdk/lib-dynamodb';
-import { BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT, SPEND_STOP_SET_LOG_EVENT } from '../../config.js';
-import { SPEND_STOP_KEY } from '../../../contracts/runtime-constants.js';
+import {
+  BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT,
+  SPEND_STOP_SET_LOG_EVENT,
+  SPEND_STOP_KEY,
+} from '../../../contracts/runtime-constants.js';
 
 export interface SpendStopConfig {
   readonly tableName: string;

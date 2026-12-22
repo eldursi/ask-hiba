@@ -112,7 +112,7 @@ export class RetrievalStack extends Stack {
       },
       // The role must invoke the source profiles too (bedrock:InvokeModel on an application
       // profile also checks its source).
-      modelSourceArns: [generationProfile, nonAnswerCheckProfile].flatMap((p) => (p ? [p.source] : [])),
+      modelSourceArns: [...new Set([generationProfile, nonAnswerCheckProfile].flatMap((p) => (p ? [p.source] : [])))],
       feedbackTable,
       conversationTable,
       systemStateTable: props.systemStateTable,
@@ -212,7 +212,13 @@ const modelCosts = (
   for (const m of present) {
     const key = priceKeyOf(m.sourceArn);
     const price = key ? prices[key] : undefined;
-    if (!m.profile || !price) {
+    if (!m.profile) {
+      Annotations.of(scope).addWarning(
+        `Application inference profile supplied directly (${m.sourceArn}): its source model price is unknown; the dashboard has no model cost widgets.`,
+      );
+      return [];
+    }
+    if (!price) {
       Annotations.of(scope).addWarning(
         `No unit price for model ${key ?? m.sourceArn} in deployment/unit-prices.json: the dashboard has no model cost widgets.`,
       );

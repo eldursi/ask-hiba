@@ -3,13 +3,13 @@
 // context key is 1 row in CONTEXT_KEYS: the row drives the key check, the parse and the argument.
 // The file must not contain secrets (`assertNoSecretKeys`); only scripts/deploy-production.ts
 // reaches AWS with it.
-import { sourceImportSettings } from './constructs/sync-timing.js';
-import { parseRefusalAlarmSetting } from './constructs/observability-construct.js';
+import { sourceImportSettings } from './source-import-settings.js';
 import { SYNC_SOURCES, type SyncSource } from '../contracts/runtime-constants.js';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   ACCOUNT_ID,
+  parseRefusalAlarmSetting,
   ENV,
   assertEuModelArn,
   parseEmbeddingModelArn,
@@ -311,6 +311,18 @@ export const readDeploymentConfig = (path: string): { config: DeploymentConfig; 
   return { config: parseDeploymentConfig(parsed), sha256: createHash('sha256').update(bytes).digest('hex') };
 };
 
+const sourceState = (
+  scopes: readonly string[],
+  url: string,
+  placeholder: string,
+): 'configured' | 'unset' | 'incomplete' => {
+  const listed = scopes.length > 0;
+  const realUrl = !url.includes(placeholder);
+  if (listed && realUrl) return 'configured';
+  if (!listed && !realUrl) return 'unset';
+  return 'incomplete';
+};
+
 // Structural validation deliberately permits this checked-in template. The commands that can reach
 // AWS call this separately, so placeholder data can never become a target by accident.
 export const assertDeployableProductionConfig = (config: DeploymentConfig): void => {
@@ -323,17 +335,17 @@ export const assertDeployableProductionConfig = (config: DeploymentConfig): void
   // At least 1 text source. A source is configured (list and real URL), unset (empty list and
   // placeholder URL) or half-configured. Half-configured is always an error; with no configured
   // source, both are reported.
-  const gitlabListed = config.context.gitlabProjects.length > 0;
-  const gitlabRealUrl = !config.context.gitlabBaseUrl.includes('example.invalid');
-  const confluenceListed = config.context.confluenceSpaces.length > 0;
-  const confluenceRealUrl = !config.context.confluenceBaseUrl.includes('example.atlassian.net');
-  const gitlabConfigured = gitlabListed && gitlabRealUrl;
-  const confluenceConfigured = confluenceListed && confluenceRealUrl;
-  const noSource = !gitlabConfigured && !confluenceConfigured;
-  if (!gitlabConfigured && (noSource || gitlabListed || gitlabRealUrl)) {
+  const gitlab = sourceState(config.context.gitlabProjects, config.context.gitlabBaseUrl, 'example.invalid');
+  const confluence = sourceState(
+    config.context.confluenceSpaces,
+    config.context.confluenceBaseUrl,
+    'example.atlassian.net',
+  );
+  const noSource = gitlab !== 'configured' && confluence !== 'configured';
+  if (gitlab === 'incomplete' || (noSource && gitlab === 'unset')) {
     problems.push('GitLab text-source scope is not configured');
   }
-  if (!confluenceConfigured && (noSource || confluenceListed || confluenceRealUrl)) {
+  if (confluence === 'incomplete' || (noSource && confluence === 'unset')) {
     problems.push('Confluence text-source scope is not configured');
   }
   if (config.context.opsAlertEmail.endsWith('.invalid') || config.context.opsAlertEmail.includes('replace-me')) {

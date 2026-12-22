@@ -1,5 +1,5 @@
 // Shared context parsers and constants, so both stacks and the production config validate a value
-// the same way. Must not import aws-cdk-lib: the Budget watcher Lambda bundles this file.
+// the same way. Must not import aws-cdk-lib or deploy CLI tools.
 import { CONFLUENCE_PREFIX, GITLAB_PREFIX, RERANK_REGION } from '../contracts/runtime-constants.js';
 import unitPricesFile from '../deployment/unit-prices.json' with { type: 'json' };
 
@@ -42,15 +42,7 @@ export const DEFAULT_MONTHLY_BUDGET_USD = 84;
 // The alert-only daily budget without context `dailyBudgetUsd`.
 export const DEFAULT_DAILY_BUDGET_USD = 20;
 
-// Term the Budget watcher Lambda logs when it ENGAGES the Spend stop, and the term the
-// CloudWatch metric filter in CostControlConstruct greps its log group for. Shared here so both
-// sides are compile-time coupled - a rename cannot silently unhook the alert from the event.
-export const SPEND_STOP_SET_LOG_EVENT = 'RAG_SPEND_STOP_SET';
-
-// Logged by the Budget watcher when a delivery is not a recognisable Budgets notification, so the
-// Spend stop did not engage and nothing errored. A metric filter in CostControlConstruct alarms on
-// it; both sides import this constant.
-export const BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT = 'RAG_BUDGET_WATCHER_UNRECOGNISED';
+export { SPEND_STOP_SET_LOG_EVENT, BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT } from '../contracts/runtime-constants.js';
 
 // Cost-allocation tag stamped on every resource in this app (see buildApp) and used to scope both
 // budgets to this project's own spend. An unfiltered budget counts every project in the account, so
@@ -147,4 +139,51 @@ export const parseOnOff = (value: unknown, name: string): boolean | undefined =>
   if (value === 'on') return true;
   if (value === 'off') return false;
   throw new Error(`${name} context must be on or off (got ${JSON.stringify(value)})`);
+};
+
+// The EU cross-Region guardrail profile. The Standard tier needs one. The guardrail
+// construct and the deploy check both build its ARN from this constant, so they cannot drift.
+export const EU_GUARDRAIL_PROFILE_ID = 'eu.guardrail.v1:0';
+
+export const guardrailProfileArn = (region: string, account: string): string => {
+  return `arn:aws:bedrock:${region}:${account}:guardrail-profile/${EU_GUARDRAIL_PROFILE_ID}`;
+};
+
+// GetInferenceProfile cannot resolve a guardrail profile, so its destinations come from the
+// documented table, keyed by source region (the lists differ per source):
+// https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region-support.html
+const GUARDRAIL_PROFILE_DESTINATIONS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  [EU_GUARDRAIL_PROFILE_ID]: { 'eu-west-1': ['eu-central-1', 'eu-west-1', 'eu-west-3', 'eu-north-1'] },
+};
+
+// The documented destination regions of the EU guardrail profile from one source region. The query
+// role needs bedrock:ApplyGuardrail on the profile ARN in each of them (guardrail-profiles-permissions).
+export const guardrailProfileDestinations = (sourceRegion: string): readonly string[] => {
+  const documented = GUARDRAIL_PROFILE_DESTINATIONS[EU_GUARDRAIL_PROFILE_ID][sourceRegion];
+  if (!documented)
+    throw new Error(`no documented destinations for guardrail profile ${EU_GUARDRAIL_PROFILE_ID} from ${sourceRegion}`);
+  return documented;
+};
+
+// Refused questions within a window before ops is paged, however many were answered. CDK context
+// `refusalAlarmCount` and `refusalAlarmMinutes`; a CloudWatch alarm period of 1 minute or more must be
+// a multiple of 60 seconds and, at 1 evaluation period, at most 1 day.
+export const REFUSAL_ALARM_SETTINGS = {
+  refusalAlarmCount: { fallback: 3, min: 1, max: 100 },
+  refusalAlarmMinutes: { fallback: 15, min: 1, max: 1440 },
+} as const;
+
+// 1 refusal alarm setting: unset gives the default; a value outside the range is refused, naming the key.
+export const parseRefusalAlarmSetting = (
+  key: keyof typeof REFUSAL_ALARM_SETTINGS,
+  value: unknown,
+  name: string = key,
+): number => {
+  const { fallback, min, max } = REFUSAL_ALARM_SETTINGS[key];
+  if (value === undefined || value === null || value === '') return fallback;
+  const n = typeof value === 'number' ? value : Number(String(value).trim());
+  if (!Number.isInteger(n) || n < min || n > max) {
+    throw new Error(`${name} must be a whole number from ${min} to ${max} (got ${JSON.stringify(value)})`);
+  }
+  return n;
 };

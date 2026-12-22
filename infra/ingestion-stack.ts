@@ -207,7 +207,7 @@ export class IngestionStack extends Stack {
     const importerBase = {
       corpusBucket,
       opsTopic: this.opsTopic,
-      controlTable: this.systemStateTable,
+      systemStateTable: this.systemStateTable,
     };
     const sourceImportContext = this.node.tryGetContext('sourceImport');
     const settings = {
@@ -256,7 +256,7 @@ export class IngestionStack extends Stack {
       const indexSource = new IndexSource(this, 'IndexSource', {
         knowledgeBaseId: kb.knowledgeBaseId,
         sources: branches,
-        controlTable: this.systemStateTable,
+        systemStateTable: this.systemStateTable,
         opsTopic: this.opsTopic,
       });
       // The schedules stay off until the deployer turns them on with real credentials, and always with
@@ -295,7 +295,7 @@ export class IngestionStack extends Stack {
         ],
         topic: this.opsTopic,
         requestQueue: indexSource.queue,
-        controlTable: this.systemStateTable,
+        systemStateTable: this.systemStateTable,
         acceptFn: indexSource.acceptFn,
         schedulesEnabled,
       });

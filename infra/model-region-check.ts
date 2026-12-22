@@ -5,31 +5,15 @@
 // outside EU_INFERENCE_REGIONS (infra/config.ts). CDK synth never calls this: it stays AWS-free.
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { ENV, EU_INFERENCE_REGIONS, parseRerankerModelArn } from './config.js';
+import {
+  ENV,
+  EU_INFERENCE_REGIONS,
+  EU_GUARDRAIL_PROFILE_ID,
+  guardrailProfileDestinations,
+  parseRerankerModelArn,
+} from './config.js';
 
-// The EU cross-Region guardrail profile. The Standard tier needs one. The guardrail
-// construct and the deploy check both build its ARN from this constant, so they cannot drift.
-export const EU_GUARDRAIL_PROFILE_ID = 'eu.guardrail.v1:0';
-
-export const guardrailProfileArn = (region: string, account: string): string => {
-  return `arn:aws:bedrock:${region}:${account}:guardrail-profile/${EU_GUARDRAIL_PROFILE_ID}`;
-};
-
-// GetInferenceProfile cannot resolve a guardrail profile, so its destinations come from the
-// documented table, keyed by source region (the lists differ per source):
-// https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-cross-region-support.html
-const GUARDRAIL_PROFILE_DESTINATIONS: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
-  [EU_GUARDRAIL_PROFILE_ID]: { 'eu-west-1': ['eu-central-1', 'eu-west-1', 'eu-west-3', 'eu-north-1'] },
-};
-
-// The documented destination regions of the EU guardrail profile from one source region. The query
-// role needs bedrock:ApplyGuardrail on the profile ARN in each of them (guardrail-profiles-permissions).
-export const guardrailProfileDestinations = (sourceRegion: string): readonly string[] => {
-  const documented = GUARDRAIL_PROFILE_DESTINATIONS[EU_GUARDRAIL_PROFILE_ID][sourceRegion];
-  if (!documented)
-    throw new Error(`no documented destinations for guardrail profile ${EU_GUARDRAIL_PROFILE_ID} from ${sourceRegion}`);
-  return documented;
-};
+export { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from './config.js';
 
 // Resolver interface. Contract: GetInferenceProfile returns `models[].modelArn`; the
 // destination regions are the region segments of those model ARNs.
@@ -76,7 +60,7 @@ const destinationsOf = (
       throw new Error(`a foundation-model ARN must be in ${ENV.region}, in-region with the data (got ${region})`);
     }
   } else if (kind === 'guardrail-profile') {
-    const documented = GUARDRAIL_PROFILE_DESTINATIONS[id]?.[region];
+    const documented = id === EU_GUARDRAIL_PROFILE_ID ? guardrailProfileDestinations(region) : undefined;
     if (!documented) throw new Error(`no documented EU destinations for guardrail profile ${id} from ${region}`);
     destinations = [...documented];
   } else if (kind === 'inference-profile' || kind === 'application-inference-profile') {

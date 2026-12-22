@@ -78,7 +78,7 @@ export interface ImporterLambdaProps {
   readonly opsTopic: ITopic;
   // Holds the ownership record. ImportSource acquires it before the first importer call; the importer only
   // reads it, before its first write and at every checkpoint (`LockLost`).
-  readonly controlTable: ITable;
+  readonly systemStateTable: ITable;
   // Rate and concurrency settings.
   readonly settings: SourceImportSettings;
 }
@@ -98,7 +98,7 @@ export class ImporterLambda extends Construct {
         [INGESTION_ENV.S3_BUCKET]: props.corpusBucket.bucketName,
         ...props.environment,
         [INGESTION_ENV.SOURCE_NAME]: props.source,
-        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.controlTable.tableName,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: props.systemStateTable.tableName,
         [INGESTION_ENV.REQUESTS_PER_MINUTE]: String(props.settings.requestsPerMinute),
         [INGESTION_ENV.CONCURRENCY]: String(props.settings.concurrency),
       },
@@ -112,7 +112,7 @@ export class ImporterLambda extends Construct {
       source: props.source,
       allowlist: props.allowlist,
       corpusBucket: props.corpusBucket,
-      controlTable: props.controlTable,
+      systemStateTable: props.systemStateTable,
     }).fn;
 
     // Only the S3 actions the importer calls: GetObject and HeadObject (s3:GetObject), PutObject and DeleteObject.
@@ -126,7 +126,7 @@ export class ImporterLambda extends Construct {
       }),
     );
     props.secret.grantRead(fn);
-    grantSourceLock(fn, props.controlTable, props.source);
+    grantSourceLock(fn, props.systemStateTable, props.source);
     addImporterLogAlarms(this, fn, props.opsTopic, props.source);
   }
 }
@@ -213,11 +213,11 @@ const addImporterLogAlarms = (scope: Construct, fn: LambdaFunction, opsTopic: IT
 // each write; the acceptance Lambda and ImportSource write it), and its own last complete sync, `source#<source>`.
 // It cannot write the last complete sync: only FinaliseResult commits. Never a `lock#*` wildcard, never the whole control
 // table: it also holds the Spend stop and the other source's record.
-const grantSourceLock = (fn: LambdaFunction, controlTable: ITable, source: SyncSource): void => {
+const grantSourceLock = (fn: LambdaFunction, systemStateTable: ITable, source: SyncSource): void => {
   fn.addToRolePolicy(
     new PolicyStatement({
       actions: ['dynamodb:GetItem'],
-      resources: [controlTable.tableArn],
+      resources: [systemStateTable.tableArn],
       conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${source}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`]),
     }),
   );

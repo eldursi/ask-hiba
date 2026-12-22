@@ -73,3 +73,13 @@ export const TRANSIENT_ERROR_NAME = 'TransientAwsError';
 // The input message of the input-output guardrail. The Converse client reads it as the signal that the guardrail
 // blocked the question when the trace is missing, and the guardrail resource sets it.
 export const IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE = 'This request cannot be processed.';
+
+// Term the Budget watcher Lambda logs when it ENGAGES the Spend stop, and the term the
+// CloudWatch metric filter in CostControlConstruct greps its log group for. Shared here so both
+// sides are compile-time coupled - a rename cannot silently unhook the alert from the event.
+export const SPEND_STOP_SET_LOG_EVENT = 'RAG_SPEND_STOP_SET';
+
+// Logged by the Budget watcher when a delivery is not a recognisable Budgets notification, so the
+// Spend stop did not engage and nothing errored. A metric filter in CostControlConstruct alarms on
+// it; both sides import this constant.
+export const BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT = 'RAG_BUDGET_WATCHER_UNRECOGNISED';

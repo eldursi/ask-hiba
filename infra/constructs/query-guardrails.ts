@@ -17,7 +17,7 @@ import type { Construct } from 'constructs';
 import { COST_TAG_KEY, COST_TAG_VALUE, ENV } from '../config.js';
 import { scopedName } from '../deployment-name.js';
 import { opsLogGroup } from './log-retention.js';
-import { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from '../model-region-check.js';
+import { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from '../config.js';
 import type { GuardrailTier, QueryContext } from '../../contracts/query-settings.js';
 import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-constants.js';
 

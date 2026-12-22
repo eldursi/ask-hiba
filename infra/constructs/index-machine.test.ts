@@ -31,7 +31,7 @@ const stack = new Stack(testApp(), 'IndexSourceTest', { env: { account: '1111111
 new IndexSource(stack, 'IndexSource', {
   knowledgeBaseId: 'KB12345678',
   opsTopic: new Topic(stack, 'Ops'),
-  controlTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
+  systemStateTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   sources: [
     { name: 'gitlab', dataSourceId: 'DS-gitlab' },
     { name: 'confluence', dataSourceId: 'DS-confluence' },

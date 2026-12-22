@@ -1125,10 +1125,17 @@
     "key": ["buildApp"]
   },
   {
+    "path": "infra/config-boundaries.test.ts",
+    "type": "file",
+    "summary": "Checks runtime dependencies of deployment validation and the Budget watcher.",
+    "details": "Bundles each entry with esbuild and inspects its transitive inputs. Deployment validation loads no CDK; the Budget watcher loads no infra config or model-check CLI.",
+    "key": []
+  },
+  {
     "path": "infra/config.ts",
     "type": "file",
     "summary": "Shared context parsers and constants used by the stacks and the production config.",
-    "details": "Holds the region, the default budgets, the unit price reader, the account id pattern, the boolean and number context parsers and assertEuModelArn, which refuses non-EU model ARNs. parseEmbeddingModelArn requires the embedding model ARN, a foundation model in eu-west-1, and has no default. It imports no CDK library, because the Budget watcher Lambda bundles it.",
+    "details": "Holds the region, the default budgets, the unit price reader, the account id pattern, the boolean and number context parsers and assertEuModelArn, which refuses non-EU model ARNs. parseEmbeddingModelArn requires the embedding model ARN, a foundation model in eu-west-1, and has no default. It also owns the refusal alarm parser and EU guardrail profile helpers. It imports no CDK library or deploy CLI tools.",
     "key": ["ENV", "unitPrices", "priceKeyOf", "assertEuModelArn", "parseEmbeddingModelArn"]
   },
   {
@@ -1179,8 +1186,15 @@
     "path": "infra/model-region-check.ts",
     "type": "file",
     "summary": "Deploy-time check that every Bedrock model routes only to EU regions.",
-    "details": "Resolves each model ARN to its real destinations and refuses any outside the EU list. It also builds the EU guardrail profile ARN. Synth never calls it, because the deploy scripts run it.",
-    "key": ["checkModelRegion", "guardrailProfileArn", "EU_GUARDRAIL_PROFILE_ID", "modelRegionReport"]
+    "details": "Resolves each model ARN to its real destinations and refuses any outside the EU list. It reads the EU guardrail profile destinations from infra/config.ts. Synth never calls it, because the deploy scripts run it.",
+    "key": ["checkModelRegion", "modelRegionReport", "awsCliInferenceProfileResolver"]
+  },
+  {
+    "path": "infra/source-import-settings.ts",
+    "type": "file",
+    "summary": "Pure source import defaults and validation.",
+    "details": "Checks request rates, concurrency and the time an importer step takes against the alarm headroom. Deployment configuration and sync constructs use the same parser without importing CDK.",
+    "key": ["sourceImportSettings", "SOURCE_IMPORT_DEFAULTS", "IMPORT_STEP_HEADROOM_SECONDS", "importStepSeconds"]
   },
   {
     "path": "infra/production-deploy-guard.test.ts",

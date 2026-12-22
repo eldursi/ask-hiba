@@ -50,6 +50,17 @@ describe('cost widget', () => {
     expect(body).not.toContain('Model cost per day (USD)');
   });
 
+  it('explains that a supplied application profile has no source model price', () => {
+    const { retrieval, body } = build({
+      modelArn: 'arn:aws:bedrock:eu-west-1:123456789012:application-inference-profile/existing',
+    });
+    expect(body).not.toContain('Model cost per day (USD)');
+    Annotations.fromStack(retrieval).hasWarning(
+      '*',
+      Match.stringLikeRegexp('Application inference profile supplied directly.*source model price is unknown'),
+    );
+  });
+
   it('shows the text units of both guardrails, as counts', () => {
     const { body } = build({ modelArn: PRICED });
     expect(body).toContain('Guardrail text units per day');

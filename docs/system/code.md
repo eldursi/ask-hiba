@@ -332,7 +332,7 @@ The `groundingThreshold` and `guardrailTier` context keys have no variable of th
 | What | Exact name |
 |---|---|
 | Settings list | `contracts/query-settings.ts`; `readQuerySettings`, `toQueryLambdaEnv` |
-| Context parsers | `parseQueryContext` in `contracts/query-settings.ts`, called by `infra/retrieval-stack.ts`; the shared value parsers (`parseCsv`, `parseBoolean`, `parseOnOff`, `parseOptionalPositiveInteger`, `parseEmbeddingModelArn`) in `infra/config.ts` |
+| Context parsers | `parseQueryContext` in `contracts/query-settings.ts`, called by `infra/retrieval-stack.ts`; the shared value parsers (`parseCsv`, `parseBoolean`, `parseOnOff`, `parseOptionalPositiveInteger`, `parseEmbeddingModelArn`, `parseRefusalAlarmSetting`) in `infra/config.ts`; source import validation in `infra/source-import-settings.ts` |
 | Env test | `tests/architecture/env-contract.architecture.test.ts` |
 | Deploy values | [Configuration reference](../deploy/configuration-reference.md) |
 

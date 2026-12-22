@@ -84,7 +84,7 @@ export interface ImportSourceProps {
   /** IndexSource's request queue. */
   readonly requestQueue: IQueue;
   /** Holds the `lock#<source>` ownership records. */
-  readonly controlTable: ITable;
+  readonly systemStateTable: ITable;
   /** IndexSource's acceptance Lambda: its `acquireImport` action is the scheduled ownership check. */
   readonly acceptFn: IFunction;
   /** Off while dev uses the source mock or the credentials are not real (context `syncSchedulesEnabled`). */
@@ -113,7 +113,7 @@ export class ImportSource extends Construct {
 
   constructor(scope: Construct, id: string, props: ImportSourceProps) {
     super(scope, id);
-    const { sources, topic, requestQueue, controlTable, acceptFn } = props;
+    const { sources, topic, requestQueue, systemStateTable, acceptFn } = props;
 
     // Ends and the 1 failure email.
     const importFailed = Fail.jsonata(this, 'ImportFailed', { error: 'ImportFailed' });
@@ -133,7 +133,7 @@ export class ImportSource extends Construct {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:deleteItem',
       Arguments: {
-        TableName: controlTable.tableName,
+        TableName: systemStateTable.tableName,
         Key: LOCK_KEY,
         ConditionExpression: RELEASE_CONDITION,
         ExpressionAttributeValues: { ':me': { S: IMPORT_OWNER } },
@@ -160,7 +160,7 @@ export class ImportSource extends Construct {
       Type: 'Task',
       Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
-        TableName: controlTable.tableName,
+        TableName: systemStateTable.tableName,
         Key: LOCK_KEY,
         UpdateExpression: 'SET draining = :true, drainUntil = :until',
         ConditionExpression: RELEASE_CONDITION,
@@ -338,7 +338,7 @@ export class ImportSource extends Construct {
     this.stateMachine.addToRolePolicy(
       new PolicyStatement({
         actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
-        resources: [controlTable.tableArn],
+        resources: [systemStateTable.tableArn],
         conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.source}`)),
       }),
     );
