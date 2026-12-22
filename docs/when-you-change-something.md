@@ -79,7 +79,7 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 
 | The change | Pages to update | The check that fails if you forget |
 |---|---|---|
-| Add a source file | The `AGENTS.md` of its folder when the file is a new kind of thing there; optionally add an entry in `scripts/repo-explorer/map.json` and rebuild the repo explorer. | No check: you must remember. |
+| Add a source file | The `AGENTS.md` of its folder when the file is a new kind of thing there; add an entry in `scripts/repo-explorer/map.json`; the pre-commit hook rebuilds the repo explorer. | `tests/repo-explorer-drift.test.ts` and the pre-commit hook fail on a tracked file with no entry. |
 | Rename or move a source file | Every citation of it in `scripts/repo-explorer/code-path-map.json` (then rebuild) and every page that cites the old path. | `tests/repo-explorer.test.ts` (code path citations and `docs/javascripts/players.js`); `tests/doc-cited-paths.test.ts` checks all live docs, READMEs and `AGENTS.md` files. |
 | Delete a source file | As for a rename, and remove the sentences that describe it. | As for a rename |
 | Add a folder | The folder list in the [Code page](system/code.md#what-each-folder-owns) for a top-level folder; root `AGENTS.md`, "Where to look", for a new area with its own `AGENTS.md`. | No check: you must remember. |
@@ -152,6 +152,8 @@ The facts in the table below are written on more than one page on purpose: a pro
 ### Update the repo explorer and walkthrough players
 
 In order to keep the offline [Repo explorer](system/repo-explorer.html) and the interactive walkthroughs in line with the codebase, edit the source file for the part you want to change and verify it with the explorer test.
+
+The pre-commit hook (`scripts/git-hooks/pre-commit`, installed by `pnpm install`) rebuilds `docs/system/repo-explorer.html` and stages it. It blocks the commit when a tracked file has no entry in `map.json`, when an entry names a path that git does not track, or when a symbol that the [Code tour](system/code-tour.md) cites no longer exists in its file. You write the missing entry or fix the tour, and commit again.
 
 | What you want to change | File to edit | Rebuild needed |
 |---|---|---|

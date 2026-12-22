@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Pre-commit hook (installed by `pnpm install` through the "prepare" script, which sets core.hooksPath).
+# 1. Rebuilds docs/system/repo-explorer.html and stages it when it changed.
+# 2. Blocks the commit when the explorer file map or the code tour has drifted from the code.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+node scripts/repo-explorer/build.mjs >/dev/null
+if ! git diff --quiet -- docs/system/repo-explorer.html; then
+  git add docs/system/repo-explorer.html
+  echo "pre-commit: rebuilt and staged docs/system/repo-explorer.html"
+fi
+
+node scripts/repo-explorer/check.mjs

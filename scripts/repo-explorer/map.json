@@ -1647,6 +1647,27 @@
     "key": ["buildExplorer", "buildCodePathData", "anchorLines"]
   },
   {
+    "path": "scripts/repo-explorer/check.mjs",
+    "type": "file",
+    "summary": "Checks that the file map and the code tour still match the code.",
+    "details": "Fails when a tracked file has no map.json entry, when an entry names a path git does not track, or when a symbol that docs/system/code-tour.md pairs with a file no longer occurs in it. Lockfiles and the built explorer page need no entry. The pre-commit hook and tests/repo-explorer-drift.test.ts run it.",
+    "key": ["mapProblems", "tourProblems", "NO_ENTRY"]
+  },
+  {
+    "path": "scripts/git-hooks/",
+    "type": "folder",
+    "summary": "Git hooks that this repository installs for every developer.",
+    "details": "The root prepare script points core.hooksPath here, so pnpm install activates the hooks.",
+    "key": []
+  },
+  {
+    "path": "scripts/git-hooks/pre-commit",
+    "type": "file",
+    "summary": "Pre-commit hook: rebuilds the repo explorer and blocks drift in the file map and code tour.",
+    "details": "Runs scripts/repo-explorer/build.mjs and stages docs/system/repo-explorer.html when it changed, then runs scripts/repo-explorer/check.mjs, which blocks the commit with a message per problem.",
+    "key": []
+  },
+  {
     "path": "scripts/repo-explorer/code-path-map.json",
     "type": "file",
     "summary": "The 27 parts and 36 connections of the Code path map tab, with the code each one cites.",
@@ -3897,6 +3918,13 @@
     "key": []
   },
   {
+    "path": "tests/repo-explorer-drift.test.ts",
+    "type": "file",
+    "summary": "Checks that map.json lists every tracked file and that the code tour cites only symbols that exist.",
+    "details": "Runs the checks of scripts/repo-explorer/check.mjs, the same ones the pre-commit hook runs. A failure names each missing entry or symbol.",
+    "key": []
+  },
+  {
     "path": "tests/docs-site-css.test.ts",
     "type": "file",
     "summary": "Checks that docs CSS matches the home role-card markup, allows inline code to wrap and references every vendored web font.",
@@ -3908,6 +3936,20 @@
     "type": "file",
     "summary": "Checks docs menu, home links, orphan pages and non-docs Markdown links.",
     "details": "Ensures every docs/ page appears in mkdocs.yml nav, on docs/index.md and has an inbound link, and that relative links and heading anchors in root and per-area Markdown resolve.",
+    "key": []
+  },
+  {
+    "path": "tests/doc-deploy-rights.test.ts",
+    "type": "file",
+    "summary": "Checks that the rights table of the CI identity lists the AWS actions that the review and production jobs use.",
+    "details": "Derives the AWS actions from the CLI and SDK calls in the deploy scripts and compares them with the table in docs/deploy/deploy.md.",
+    "key": []
+  },
+  {
+    "path": "tests/doc-printed-messages.test.ts",
+    "type": "file",
+    "summary": "Checks that each text the deployment pages quote as printed occurs in the code that prints it.",
+    "details": "An Owner searches the job log for the quoted text, so the test finds each backticked message in docs/deploy and requires it in a string literal of a production file.",
     "key": []
   },
   {
