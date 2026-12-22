@@ -78,6 +78,11 @@ export interface QueryResponse {
   readonly body: AnswerBody | ErrorBody | RejectedBody;
 }
 
+const INTERNAL_ERROR_PRESENTATION = {
+  status: 502,
+  message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+} as const;
+
 // Every error kind has one caller-safe status and message. Internal detail stays in the audit record.
 const ERROR_PRESENTATION = {
   'cost/over-cap': { status: 429, message: 'HIBA has reached its daily question limit. It resets tomorrow.' },
@@ -85,38 +90,14 @@ const ERROR_PRESENTATION = {
   'answering/timeout': { status: 504, message: 'The answer took too long and was stopped. Try again.' },
   'retrieval/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
   'generation/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
-  'generation/permanent': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'generation/backend-unavailable': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'retrieval/permanent': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'retrieval/backend-unavailable': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'cost/backend-unavailable': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'grounding/backend-unavailable': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'audit/backend-unavailable': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
-  'serving/unexpected': {
-    status: 502,
-    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
-  },
+  'generation/permanent': INTERNAL_ERROR_PRESENTATION,
+  'generation/backend-unavailable': INTERNAL_ERROR_PRESENTATION,
+  'retrieval/permanent': INTERNAL_ERROR_PRESENTATION,
+  'retrieval/backend-unavailable': INTERNAL_ERROR_PRESENTATION,
+  'cost/backend-unavailable': INTERNAL_ERROR_PRESENTATION,
+  'grounding/backend-unavailable': INTERNAL_ERROR_PRESENTATION,
+  'audit/backend-unavailable': INTERNAL_ERROR_PRESENTATION,
+  'serving/unexpected': INTERNAL_ERROR_PRESENTATION,
 } satisfies Record<AppError['kind'], { status: number; message: string }>;
 
 // Keep the internal reason or error message in the audit record. Do not include it in the response.

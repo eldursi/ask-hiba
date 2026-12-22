@@ -225,6 +225,36 @@ describe('ConverseGeneration: the request', () => {
     expect(of(ConverseCommand)).toHaveLength(0);
   });
 
+  it('deduplicates repeated Rerank indices, keeping first-seen order in the prompt and retrievedSources', async () => {
+    const { generation, of } = implementation('Alpha. [2]', { rerankOrder: [1, 1, 0] });
+    const res = await generation.generate({ text: 'q' }, []);
+    const prompt = of(ConverseCommand)[0]!.input.messages![0]!.content![0]!.text!;
+    expect(prompt).toMatch(/\[1\]\nBeta text[\s\S]*\[2\]\nAlpha text/);
+    expect(prompt).not.toContain('[3]');
+    expect(res.ok && res.value.evidence.passages.map((p) => p.key)).toEqual(['a.md']);
+    expect(res.ok && res.value.retrievedSources).toEqual([
+      { key: 'b.md', score: 0.7, cited: false },
+      { key: 'a.md', score: 0.9, cited: true },
+    ]);
+  });
+
+  it('ignores non-integer and out-of-range Rerank indices', async () => {
+    const { generation, of } = implementation('Beta. [1]', { rerankOrder: [0.5, -1, 99, 1] });
+    const res = await generation.generate({ text: 'q' }, []);
+    const prompt = of(ConverseCommand)[0]!.input.messages![0]!.content![0]!.text!;
+    expect(prompt).toContain('[1]\nBeta text');
+    expect(prompt).not.toContain('[2]');
+    expect(res.ok && res.value.evidence.passages.map((p) => p.key)).toEqual(['b.md']);
+    expect(res.ok && res.value.retrievedSources).toEqual([{ key: 'b.md', score: 0.7, cited: true }]);
+  });
+
+  it('treats Rerank returning only invalid indices as a backend failure with no Converse call', async () => {
+    const { generation, of } = implementation('Alpha. [1]', { rerankOrder: [0.5, -1] });
+    const res = await generation.generate({ text: 'q' }, []);
+    expect(!res.ok && res.error.kind).toBe('retrieval/backend-unavailable');
+    expect(of(ConverseCommand)).toHaveLength(0);
+  });
+
   it('maps a Converse failure after a good retrieval to a typed error', async () => {
     const client = {
       async send(): Promise<unknown> {
@@ -695,6 +725,24 @@ describe('ConverseGeneration: earlier cited passages', () => {
     );
     expect(out.ok && out.value.evidence.passages.map((p) => p.key)).toEqual(['z.md']);
     expect(out.ok && out.value.retrievedSources.map((s) => s.key)).toEqual(['c.md', 'a.md', 'b.md']);
+  });
+
+  it('combined reranked this-turn and earlier-turn citations preserve citation order and mark only the cited this-turn passage', async () => {
+    const t = run({ answer: 'Alpha. [2] Zed. [4][2]', rerankOrder: [2, 0, 1], history: [turnWith(1, [zed])] });
+    const out = await t.generation();
+    if (!out.ok) throw new Error('expected a Draft');
+    expect(out.value.text).toBe('Alpha. Zed.');
+    expect(out.value.evidence.passages.map((p) => p.key)).toEqual(['a.md', 'z.md']);
+    expect(out.value.evidence.citations).toEqual([
+      { endIndex: 6, passageRef: 0 },
+      { endIndex: 11, passageRef: 1 },
+      { endIndex: 11, passageRef: 0 },
+    ]);
+    expect(out.value.retrievedSources.map((s) => [s.key, s.cited])).toEqual([
+      ['c.md', false],
+      ['a.md', true],
+      ['b.md', false],
+    ]);
   });
 
   it('a citation beyond this turn plus earlier passages is an unknown marker', async () => {
