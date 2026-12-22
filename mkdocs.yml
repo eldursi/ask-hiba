@@ -90,6 +90,7 @@ nav:
       - 1. Prepare the deploy: deploy/prepare.md
       - 2. Deploy through GitLab CI: deploy/deploy.md
       - 3. Verify and go live: deploy/hand-over.md
+      - Change a running system: deploy/change-a-running-system.md
       - When a deploy step fails: deploy/when-a-step-fails.md
       - Deploy reference:
           - Configuration reference: deploy/configuration-reference.md

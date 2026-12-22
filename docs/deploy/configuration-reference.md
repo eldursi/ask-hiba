@@ -8,11 +8,6 @@ Look up the range and default of every key of `deployment/production.json`, ever
 
 Never put a credential in the file. The structure check refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. It also refuses an unknown key, a missing required key and a value outside its range, with an error that names the key.
 
-| What | Name |
-|---|---|
-| Structure check | `deploy:validate` |
-| Review | `deploy:review` |
-| Deploy | `deploy:production` |
 ### Top-level keys
 
 All 6 are required, and each has one allowed value or form.
@@ -95,13 +90,7 @@ The reasoning behind the 2 modes and the risk of mode `none` are in the [decisio
 
 The Backstage plugins read the API address and, in mode `secret-header`, the shared secret from the Backstage configuration. The backend plugin checks the Backstage sign-in and forwards `/query` and `/feedback` to the API. The plugin README is the install guide.
 
-| Setting or name | What it is |
-|---|---|
-| `app-config.yaml` | The Backstage configuration file |
-| `rag.apiBaseUrl` | Required. The `QueryApiEndpoint` output |
-| `rag.sharedSecret` | A Backstage secret, sent as `x-rag-shared-secret` in mode `secret-header` |
-| `@internal/plugin-rag-backend` | The backend plugin |
-| `frontend/packages/backstage-plugin-rag/README.md` | The install guide |
+The settings are `rag.apiBaseUrl` (required, the `QueryApiEndpoint` output) and `rag.sharedSecret` (sent as `x-rag-shared-secret` in mode `secret-header`). The plugin README, `frontend/packages/backstage-plugin-rag/README.md`, holds the settings and the install steps.
 
 ### Import rate and concurrency
 
@@ -238,6 +227,6 @@ Each importer reads its source settings from the environment, and the 2 rate set
 
 A person sets 3 account-level settings by hand, because no stack can create them. [1. Prepare](prepare.md) and [3. Verify and go live](hand-over.md) give the steps for production.
 
-1. Bedrock model access in eu-west-1, for the embedding model that `embeddingModelArn` names and for the Claude model behind the `eu.` inference profile.
-2. `cdk bootstrap` for the account and Region.
-3. The activation of the `project` cost-allocation tag in the Billing console. Without it, the tag-scoped budgets match no spend and never fire.
+1. Bedrock model access in eu-west-1, as [Check the AWS account](prepare.md#check-the-aws-account) shows.
+2. `cdk bootstrap` for the account and Region, in the same step.
+3. The activation of the `project` cost-allocation tag in the Billing console, as [Activate the cost tag](hand-over.md#activate-the-cost-tag) shows.

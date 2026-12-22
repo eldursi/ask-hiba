@@ -249,7 +249,7 @@ Any failure that a step function handles ends in an email to the ops topic: "RAG
 
 ### Turn on the sync schedules
 
-The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as "Deploy a new version to stacks that exist" in [2. Deploy](deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
+The schedules stay off until a manual sync with the real tokens has completed. When every configured source has synced, set `"syncSchedulesEnabled": true` in `deployment/production.json` and deploy again, as [Deploy a new version to stacks that exist](change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
 
 This deploy needs 3 things that can take time:
 
@@ -277,7 +277,7 @@ If the API runs in mode `none`:
 
 - The reply has `"refused":false`, at least 1 entry in `citations`, and an `index` with `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 - A reply with `"refused":true` and no citations means that the index does not hold an answer. Try a question copied from an indexed page.
-- Then run the quick check with the question that worked. It also checks that a question outside the pages is refused and that a request with empty text is rejected.
+- Then run the quick check with the question that worked. It also checks that a question outside the pages is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
   ```bash
   RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check
@@ -322,7 +322,7 @@ The page shows an answer with at least 1 citation link. Each question in a demo 
 
 ### Run the release checks and the access checklist
 
-The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points to verify before Users get access. Run every release check in the order given in [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release) for a first production deploy, and record each command and its full output. Then work through the list "Before access opens". Some points of that list involve another person (such as the Backstage owner). Point 11 has no procedure in the repository, and parts of Points 5, 9 and 12 have none either; note each point that still needs a check.
+The [release checks](../release-checks.md) cover the security and protection details, such as the TLS policy, the query role and the feedback stream, and they hold the list of points to verify before Users get access. If you have no dev account, skip the dev steps of [The order of the checks on each release](../release-checks.md#the-order-of-the-checks-on-each-release). Read API-1 and FB-1 in the `deployment:review` job log of the deploy, then run the other release checks now, and record each command and its full output. Then work through the list "Before access opens". Some points of that list involve another person, such as the Backstage owner. Point 11 has no procedure in the repository, and parts of points 5, 9 and 12 have none either. Note each point that still needs a check.
 
 ### Build the company evaluation set
 

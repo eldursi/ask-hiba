@@ -863,8 +863,8 @@
   {
     "path": "DEPLOYER.md",
     "type": "file",
-    "summary": "Start page for the Owner who installs the system in the company AWS account.",
-    "details": "Says what the Owner may change when deploying without code changes, when to stop and report, and the order of the phase pages in docs/deploy/: prepare, deploy and verify and go live, with the failure lookup, the company evaluation set and the configuration reference.",
+    "summary": "Pointer to the deployment guide for the Owner who installs the system in the company AWS account.",
+    "details": "Holds one sentence and the link to docs/deployer-guide.md, where the guide starts.",
     "key": []
   },
   {
@@ -4702,8 +4702,8 @@
   {
     "path": "docs/deployer-guide.md",
     "type": "file",
-    "summary": "Docs-site copy of DEPLOYER.md, the start page for deploying the company account.",
-    "details": "Contains no text of its own; the site pulls in the root file and redefines its links.",
+    "summary": "The start page for deploying the company account.",
+    "details": "Gives the 3 phases, what takes waiting time, who does what, what the Owner may change and when to stop and report, with links to the phase pages in docs/deploy/.",
     "key": []
   },
   {
@@ -4801,7 +4801,14 @@
     "path": "docs/deploy/deploy.md",
     "type": "file",
     "summary": "Phase 2 of a company deploy: the GitLab project setup and the deploy until both stacks exist.",
-    "details": "Covers the runner, the project settings, the CI variables, the AWS identity and its rights, the deploy steps and a later deploy to stacks that exist.",
+    "details": "Covers the runner, the project settings, the CI variables, the AWS identity and its rights, the deploy steps until both stacks exist.",
+    "key": []
+  },
+  {
+    "path": "docs/deploy/change-a-running-system.md",
+    "type": "file",
+    "summary": "Changes to the 2 stacks after the first deploy: a new version, a new source and a new chat model.",
+    "details": "Repeats the review and the deploy for stacks that exist, then adds a GitLab project or a Confluence space, and changes modelArn.",
     "key": []
   },
   {
@@ -4815,7 +4822,7 @@
     "path": "docs/deploy/",
     "type": "folder",
     "summary": "The phase pages of a deploy to the company account.",
-    "details": "Prepare, deploy and hand over, in that order, plus the failure lookup, the company evaluation set and the configuration reference. DEPLOYER.md is the start page.",
+    "details": "Prepare, deploy and hand over, in that order, plus the failure lookup, the company evaluation set and the configuration reference. docs/deployer-guide.md is the start page.",
     "key": []
   },
   {

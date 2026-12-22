@@ -1,6 +1,6 @@
 # Configure sources and tokens
 
-We import 2 kinds of source, GitLab repositories as Markdown files and Confluence spaces as pages, and there is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and a Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change. The [deployment guide](deployer-guide.md) gives the production steps, including [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space).
+We import 2 kinds of source, GitLab repositories as Markdown files and Confluence spaces as pages, and there is no Jira source. Each source needs non-secret settings, which we keep as CDK context values, and a Secrets Manager secret that holds its token. To add or remove a project or space, we change the setting and deploy again, with no code change. The [deployment guide](deployer-guide.md) gives the production steps, including [Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space).
 
 We index only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed. Every source is closed by default: an unset list means that the source does not run.
 
@@ -14,7 +14,7 @@ In order to answer from our GitLab repositories, we import the projects on the G
 
 ### Add or remove repositories
 
-To import a repository, we put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`, and [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space) gives the steps, including the token check.
+To import a repository, we put its full path in the GitLab list and deploy. In production the list is `gitlabProjects` in `deployment/production.json`, and [Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space) gives the steps, including the token check.
 
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
@@ -64,7 +64,7 @@ In order to answer from our Confluence spaces, we import the spaces on the Confl
 
 ### Add or remove spaces
 
-To import a space, we put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`, and [Add a project or a space](deploy/deploy.md#add-a-project-or-a-space) gives the steps. For the token, see [Put a token into its secret](#put-a-token-into-its-secret).
+To import a space, we put its key in the Confluence list and deploy. In production the list is `confluenceSpaces` in `deployment/production.json`, and [Add a project or a space](deploy/change-a-running-system.md#add-a-project-or-a-space) gives the steps. To put the space's token into its secret, follow [Put a token into its secret](#put-a-token-into-its-secret).
 
 - `confluenceSpaces` holds space keys, the short key in a space URL such as `ENG`, not the space names. Empty means Confluence import is off. It does not change whether the dev deploy uploads the sample corpus.
 - To remove a space, take it out of the list and deploy. The next sync deletes its pages from S3. As for GitLab, removing the last space of the source is not supported.

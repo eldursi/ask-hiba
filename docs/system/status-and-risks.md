@@ -449,7 +449,7 @@ Each item names the claim, the page it is on and what would settle it.
 ### 2. Deploy
 
 - The first production deploy takes 15 to 30 minutes, an estimate ([2. Deploy](../deploy/deploy.md#run-the-deploy)). The first production deploy settles it.
-- Only Claude Haiku 4.5 has been used, so whether another model answers well is unknown ([2. Deploy](../deploy/deploy.md#change-the-chat-model)). An Evaluation run with another model settles it.
+- Only Claude Haiku 4.5 has been used, so whether another model answers well is unknown ([Change a running system](../deploy/change-a-running-system.md#change-the-chat-model)). An Evaluation run with another model settles it.
 
 ### 3. Verify and go live
 
@@ -457,7 +457,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### GitLab CI pipeline
 
-- The template hash in CI matches the hash computed locally ([GitLab CI pipeline](../ci-pipeline.md#how-to-check-that-the-deploy-job-passes-the-hash-check)). A real pipeline run settles it.
+- The template hash in CI matches the hash computed locally ([GitLab CI pipeline](../ci-pipeline.md#how-to-check-the-template-hash)). A real pipeline run settles it.
 - The pinned AWS CLI zip passes `sha256sum -c` on the runner, and the runner architecture is `x86_64` or `aarch64` ([GitLab CI pipeline](../ci-pipeline.md)). The hashes come from a download of the official URL: nothing checked AWS's PGP signature. A real pipeline run settles the first part.
 - `cdk diff --app cdk.out` and the CDK deploy with `--app cdk.out` act on the synthesized folder with the reviewed context, and the 2 jobs wait for each other in `resource_group: production` ([GitLab CI pipeline](../ci-pipeline.md#rules-for-the-production-jobs)). Only a real pipeline run settles it: a local check shows that `--app <folder>` skips the synth and that stack selection works, and no check there reaches a diff or a deploy.
 

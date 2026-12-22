@@ -622,7 +622,7 @@ The CI jobs deploy both stacks at the reviewed revision, so in production we rol
    ```
 
 2. Open a merge request. The Owner reviews it and merges it to the protected branch.
-3. On the protected-branch pipeline, run `deployment:review`, read the diff, record written approval, then run `deployment:production`, as [Deploy a new version to stacks that exist](deploy/deploy.md#deploy-a-new-version-to-stacks-that-exist) describes.
+3. On the protected-branch pipeline, run `deployment:review`, read the diff, record written approval, then run `deployment:production`, as [Deploy a new version to stacks that exist](deploy/change-a-running-system.md#deploy-a-new-version-to-stacks-that-exist) describes.
 4. Ask one question that an indexed page answers, as the last steps of the same section describe.
 
 No old API endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.

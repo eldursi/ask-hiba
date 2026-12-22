@@ -8,4 +8,4 @@
 
 Never put a credential in this directory: the parser refuses any key whose name contains `secret`, `token`, `password`, `credential` or `private key`. The parser is `parseDeploymentConfig` in `infra/deployment-config.ts`.
 
-Every key, with its range and default, is in the configuration reference, `docs/deploy/configuration-reference.md`. The steps that fill the file start at the [deployment guide](../DEPLOYER.md). The CI jobs and their rules are in `docs/ci-pipeline.md`.
+Every key, with its range and default, is in the configuration reference, `docs/deploy/configuration-reference.md`. The steps that fill the file start at the [deployment guide](../docs/deployer-guide.md). The CI jobs and their rules are in `docs/ci-pipeline.md`.

@@ -15,6 +15,18 @@ In order to start the deploy with a filled and valid `deployment/production.json
 
 Each `aws` command in this guide needs a signed-in session for the company account. If you have none, give the command to the person with AWS admin rights. That person runs it in AWS CloudShell, the terminal inside the AWS console, in the Region eu-west-1, and pastes back the full output.
 
+In order to run the commands in "Check the AWS account", the identity needs the read rights in the table. Each right belongs to the AWS API that 1 command calls. The `cdk bootstrap` command needs AWS admin rights.
+
+| Command | AWS API it calls |
+|---|---|
+| `aws sts get-caller-identity` | `sts:GetCallerIdentity` |
+| `aws bedrock get-foundation-model-availability` | `bedrock:GetFoundationModelAvailability` |
+| `aws bedrock get-inference-profile` | `bedrock:GetInferenceProfile` |
+| `aws cloudformation describe-stacks` (`CDKToolkit`) | `cloudformation:DescribeStacks` |
+| `aws organizations describe-organization` | `organizations:DescribeOrganization` |
+| `aws ce get-anomaly-monitors` | `ce:GetAnomalyMonitors` |
+| `aws lambda get-account-settings` | `lambda:GetAccountSettings` |
+
 <a id="ask-the-owner-the-questions"></a>
 ## Decisions and values to settle
 
@@ -68,7 +80,7 @@ In order to confirm that the account can take the deploy, do each of these check
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. In the dev account the Titan Text Embeddings V2 command prints `AUTHORIZED AVAILABLE AVAILABLE` (read on 2026-12-22); it is not yet read in the company account, so report the 3 values that its command prints. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. Report the 3 values that the Titan Text Embeddings V2 command prints in the company account. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 
@@ -130,7 +142,7 @@ In order to confirm that the account can take the deploy, do each of these check
 
 ## Prepare the sources and their tokens
 
-In order to settle what each source imports and make sure its token exists, do these steps for each configured source. Production needs at least one source: GitLab projects, Confluence spaces or both. If neither list is set in items 2 and 3 above, stop and report. A source you do not use keeps its empty list and its placeholder URL, and the AWS secret that holds its token keeps its placeholder value. The placeholder URLs are the values in the repository file: `https://gitlab.example.invalid/replace-me` for GitLab and `https://example.atlassian.net` for Confluence.
+In order to settle what each source imports and make sure its token exists, do these steps for each configured source. Production needs at least 1 source: GitLab projects, Confluence spaces or both. If neither list is set in items 2 and 3 above, stop and report. A source you do not use keeps its empty list and its placeholder URL. The AWS secret that holds its token keeps its placeholder value.
 
 1. Set the lists. List only projects and spaces that every employee can already read, because everyone with access to Backstage can read what is indexed.
    - `gitlabProjects` is a JSON list of full project paths from item 2 above, as they appear in the project's web address after the host, for example `["acme/platform/handbook", "acme/team-x/runbooks"]`. A group path is not enough.
@@ -138,7 +150,7 @@ In order to settle what each source imports and make sure its token exists, do t
    - Lists of hundreds of entries need no other step. If synth later refuses a list as too large, stop and report. The size limits are in the [configuration reference](configuration-reference.md#long-project-and-space-lists).
 2. Set the base URLs. A list and its URL go together: a list with the placeholder URL, or a real URL with an empty list, fails the review.
    - `gitlabBaseUrl` is the root address of the GitLab that holds the projects. Take a project's web address and cut everything after the host. Do not add `/api/v4`, because the code adds it. On gitlab.com it is `https://gitlab.com`.
-   - `confluenceBaseUrl` depends on the token type from item 4 above, and the wrong form gives HTTP 401 in every sync. For a scoped API token, the default, run `curl -s https://<site>.atlassian.net/_edge/tenant_info`. It prints `{"cloudId":"<uuid>"}`, and you set `https://api.atlassian.com/ex/confluence/<uuid>`. If it prints no JSON, stop and report, and do not guess an id. For a classic API token, set `https://<site>.atlassian.net`.
+   - `confluenceBaseUrl` depends on the token type from item 4 above, and the wrong form gives HTTP 401 in every sync. [Add or remove spaces](../sources-and-tokens.md#add-or-remove-spaces) gives the form for each token type and the command that reads the cloud id of a scoped token. If that command prints no JSON, stop and report, and do not guess an id.
 3. Create and verify the tokens. The person named in item 4 above creates them and keeps them out of files, Git and shell history until they go into AWS Secrets Manager after the deploy. If you are an agent, do not read, print or store a token yourself.
    - For GitLab, create and test the token described in [The GitLab token](../sources-and-tokens.md#the-gitlab-token).
    - For Confluence, create and test the token described in [The Confluence token](../sources-and-tokens.md#the-confluence-token), and note the service account's email.
@@ -218,7 +230,7 @@ The following rules decide the values that need more than a lookup.
 
 ## Check the file on your machine
 
-In order to check that the file has the right shape before anyone reviews it, run these commands on your machine. They make no AWS call.
+In order to check that the file has the right shape before anyone reviews it, run these commands on your machine.
 
 ```bash
 ./scripts/toolchain-check.sh
@@ -240,8 +252,6 @@ In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync a
 
 - Termination protection on both stacks, so an accidental `cdk destroy` fails.
 - `RETAIN` on the data stores, secrets, Knowledge Base resources and audit log group (`/rag/audit-retrieval`), so a stack replacement keeps them. `RETAIN` is not a backup. [Clear a failed stack](when-a-step-fails.md#clear-a-failed-stack) holds the full list of retained resources.
-
-The API runs in access mode `none` by default, with no authentication, and item 1 above decides whether to accept that or choose `secret-header` ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)).
 
 ??? note "Custom resources and account-wide settings shown in the review"
 

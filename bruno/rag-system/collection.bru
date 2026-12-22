@@ -12,7 +12,7 @@ docs {
      request must send x-rag-shared-secret. The collection sends it from the environment variable sharedSecret
      (empty by default, so mode none ignores it). Never commit the real value; set it in the Bruno
      environment as a secret variable.
-  4. Each answered query spends 1 question of the org-wide daily cap (see DEPLOYER.md for its value).
+  4. Each answered query spends 1 question of the org-wide daily cap (see docs/deploy/configuration-reference.md for its default and the production value).
   5. Status codes: 200 answer or refusal, 400 request/malformed, 403 disallowed browser origin or
      (mode secret-header) a missing or wrong secret (request/forbidden),
      415 wrong content type, 429 cost/over-cap or cost/spend-stop,

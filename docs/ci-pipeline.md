@@ -1,6 +1,6 @@
 # GitLab CI pipeline
 
-In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. Six validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
+In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. The pipeline runs 6 validation jobs on every push to a branch, and it has 2 manual jobs that review and deploy to production.
 
 The repository remote is GitHub, and the Owner sets up the company GitLab project that runs the pipeline, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
 
@@ -64,9 +64,15 @@ pnpm run deploy:review --config deployment/production.json --review-output deplo
 
 In the review job, `deploy:review` works in this order:
 
-1. It asks AWS STS (the AWS service that tells which account the credentials belong to) which account it is using.
-2. It runs `cdk diff`, which compares the templates with the deployed stacks.
-3. It records the revision, the configuration hash and a hash of the synthesised templates.
+1. It refuses the placeholders that the review does not accept, which are the destination account and a half-configured source.
+2. It asks AWS STS, which is the AWS service that tells which account the credentials belong to, which account it is using, and refuses when it is not `expectedAccountId`.
+3. It checks the `project` cost-allocation tag. Before the first deploy an inactive tag only warns. Once the stacks exist, an inactive tag fails the job. When the job cannot read the tag status from Billing, or cannot tell whether the stacks exist, it only warns.
+4. It reads the vector index mode, which must be `ENHANCED` once the index exists.
+5. It reads the grounding guardrail of the live stack and reports it, and only warns when it is wrong.
+6. It runs the model Region check, which refuses any model that routes outside the EU.
+7. It synthesises the stacks into `cdk.out` and hashes the templates.
+8. It runs `cdk diff`, which compares those templates with the deployed stacks.
+9. It writes the review artifact with the revision, the configuration hash, the account, the stacks and the template hash.
 
 The deploy command accepts only that same revision, hash, account and the same 2 stacks.
 
@@ -86,7 +92,7 @@ In order to confirm the production path, which no laptop can run, we make these 
 
 The deploy jobs run only in GitLab CI, so nothing detects a fault in the production path before its first run. We track this as a high-severity design gap that the first run must close before go-live, and [Status and risks](system/status-and-risks.md) lists what is outstanding.
 
-To confirm the first real run, we make the 3 checks below in the log and the artifacts of the pipeline run in the company project.
+To confirm the first real run, we make the 2 checks below in the log and the artifacts of the pipeline run in the company project.
 
 ### How to check that the pipeline installs pnpm through Corepack
 
@@ -97,17 +103,10 @@ Corepack checks the sha512 hash of the `packageManager` pin, so no downloaded sc
 
 If a Corepack hash error appears, the pinned hash does not match, so stop and report, because `package.json` would need a change.
 
-### How to check that the review job writes the template hash
+### How to check the template hash
 
-1. Open the review job artifact `deployment-review.json`.
-2. Check that it has the key `templatesSha256` with 64 hex characters.
-
-If the key is missing, the job ran an old revision, so run `deployment:review` again.
-
-### How to check that the deploy job passes the hash check
-
-1. Run the deploy job after the review job, on the same revision.
-2. Check that the job does not print "the synthesized templates differ from the reviewed templates".
+1. Open the review job artifact `deployment-review.json` and check that it has the key `templatesSha256` with 64 hex characters. If the key is missing, the job ran an old revision, so run `deployment:review` again.
+2. Run the deploy job after the review job, on the same revision, and check that the job does not print "the synthesized templates differ from the reviewed templates".
 
 The hash in CI must match the hash computed locally, and we have not yet compared the 2 in a CI run.
 
