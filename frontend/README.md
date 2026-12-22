@@ -6,7 +6,7 @@ The rules and entry points for developers are in `frontend/AGENTS.md`. How the c
 `docs/system/chat-widget.md`.
 
 - `packages/backstage-plugin-rag` (`@internal/plugin-rag`) - the Backstage frontend plugin (Material UI v4): the floating widget `RagChatWidget`.
-  The components are in `src/components/`, one folder each, styled with `makeStyles` from the host theme. `RagChatWidget` owns the conversation and draws `Thread` and `Composer`.
+  The components are in `src/components/`, one file each, styled with `makeStyles` from the host theme. `RagChatWidget` owns the conversation and draws `Thread` and `Composer`.
   The code that draws nothing is in `src/chat/`: the API client (`client.ts`), the wire types (`types.ts`), the answer view-model
   (`answer-view-model.ts`), the React hooks (`hooks.ts`) and the conversation model (`conversation.ts`).
   The view-model turns an API answer into the text the chat shows.

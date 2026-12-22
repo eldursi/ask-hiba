@@ -21,7 +21,7 @@ export const RagChatWidget = ragPlugin.provide(
   createComponentExtension({
     name: 'RagChatWidget',
     component: {
-      lazy: () => import('./components/RagChatWidget/RagChatWidget.js').then((m) => m.RagChatWidget),
+      lazy: () => import('./components/RagChatWidget.js').then((m) => m.RagChatWidget),
     },
   }),
 );

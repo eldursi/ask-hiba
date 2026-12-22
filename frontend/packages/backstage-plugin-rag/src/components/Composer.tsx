@@ -3,10 +3,10 @@
 import { useId, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { IconButton, InputBase, Typography, makeStyles } from '@material-ui/core';
 import { Send as SendIcon, Stop as StopIcon } from '@material-ui/icons';
-import { COMPOSER, COMPOSER_HINT } from '../../chat/answer-view-model.js';
-import type { RagResult } from '../../chat/types.js';
-import { isSubmitKey } from '../../chat/submit-key.js';
-import { visuallyHidden } from '../visuallyHidden.js';
+import { COMPOSER, COMPOSER_HINT } from '../chat/answer-view-model.js';
+import type { RagResult } from '../chat/types.js';
+import { isSubmitKey } from '../chat/submit-key.js';
+import { visuallyHidden } from './visuallyHidden.js';
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -18,7 +18,7 @@ const useStyles = makeStyles(
     hidden: visuallyHidden,
     box: {
       display: 'flex',
-      alignItems: 'flex-end',
+      alignItems: 'center',
       gap: theme.spacing(0.5),
       padding: theme.spacing(0.25, 0.5, 0.25, 1.5),
       border: `1px solid ${theme.palette.divider}`,
@@ -28,6 +28,8 @@ const useStyles = makeStyles(
         boxShadow: `0 0 0 1px ${theme.palette.primary.main}`,
       },
     },
+    // The button stays at the bottom edge when the box grows to several rows.
+    button: { alignSelf: 'flex-end' },
     input: { flex: 1, minWidth: 0, padding: theme.spacing(0.75, 0) },
     hint: {
       display: 'flex',
@@ -124,11 +126,18 @@ export const Composer = ({ onAsk, onStop, loading, hasTurns, inputRef }: Compose
         />
         {/* 1 button: Ask, or Stop while a request is in flight, the only time Stop can do something. */}
         {loading ? (
-          <IconButton key="stop" onClick={stop} aria-label={COMPOSER.stop}>
+          <IconButton key="stop" className={classes.button} onClick={stop} aria-label={COMPOSER.stop}>
             <StopIcon />
           </IconButton>
         ) : (
-          <IconButton key="send" type="submit" color="primary" disabled={!text.trim()} aria-label={COMPOSER.send}>
+          <IconButton
+            key="send"
+            className={classes.button}
+            type="submit"
+            color="primary"
+            disabled={!text.trim()}
+            aria-label={COMPOSER.send}
+          >
             <SendIcon />
           </IconButton>
         )}

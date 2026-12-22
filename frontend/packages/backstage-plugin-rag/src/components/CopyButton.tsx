@@ -6,8 +6,8 @@ import {
   FileCopyOutlined as CopyIcon,
   ReportProblemOutlined as FailedIcon,
 } from '@material-ui/icons';
-import { COPY_BUTTON } from '../../chat/answer-view-model.js';
-import { visuallyHidden } from '../visuallyHidden.js';
+import { COPY_BUTTON } from '../chat/answer-view-model.js';
+import { visuallyHidden } from './visuallyHidden.js';
 
 /** How long the button says "Copied" or "Copy failed" before it goes back to "Copy answer". */
 const COPY_RESULT_MS = 2000;

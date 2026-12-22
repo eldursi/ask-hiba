@@ -4,7 +4,7 @@
 import { createTheme } from '@material-ui/core';
 import { getContrastRatio } from '@material-ui/core/styles';
 import { describe, expect, it } from 'vitest';
-import { noticeColors, type NoticeSeverity } from '../src/components/Notice/Notice.js';
+import { noticeColors, type NoticeSeverity } from '../src/components/Notice.js';
 
 const SEVERITIES: NoticeSeverity[] = ['warning', 'error'];
 

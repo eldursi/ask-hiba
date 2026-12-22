@@ -5,7 +5,7 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { DISCOVERY_ORIGIN, json, setUpBackstage } from './backstage-fakes.js';
-import { useRagClient } from '../src/hooks/useRagClient.js';
+import { useRagClient } from '../src/backstage/useRagClient.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');

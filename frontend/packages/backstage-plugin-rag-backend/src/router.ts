@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import express from 'express';
 import type { HttpAuthService, LoggerService, RootConfigService, UserInfoService } from '@backstage/backend-plugin-api';
+import { BUSY_TEXT, busy, createQueryLimiter } from './limiter.js';
 
 // The outgoing headers. Every change to what the plugin sends the API happens in this file.
 /** Sent with the value of `rag.sharedSecret` when it is set: the API's `secret-header` mode checks it. */
@@ -57,27 +58,11 @@ const TIMED_OUT: Outcome = {
   body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'answering/timeout' }),
 };
 
-// Limits on /query (owner decision). The API's Lambda holds 20 answers at once; without
-// these, 1 user with many tabs could take every slot.
-const MAX_IN_FLIGHT_PER_USER = 1;
-const MAX_IN_FLIGHT_TOTAL = 18; // leaves 2 of the 20 Lambda slots for other callers
-const BUCKET_BURST = 5;
-const BUCKET_REFILL_PER_MS = 10 / 60_000; // 10 questions per minute
 const RETRY_AFTER_SECONDS = '5';
 // A question that ended without its answer (tab closed, or this plugin's deadline) may still run in
 // the Lambda: API Gateway does not stop it. The query Lambda times out after 25 s, so its place in
 // the total comes back after 30 s.
 const LAMBDA_MAY_RUN_MS = 30_000;
-
-// "Busy, try again in a few seconds": the client titles it "HIBA is busy".
-const BUSY_KIND = 'request/rate-limited';
-const busy = (status: number, error: string): Outcome => {
-  return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
-};
-const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
-const USER_BUSY = busy(429, 'You already have a question in progress. Wait for its answer, then ask again.');
-const USER_RATE = busy(429, 'You asked many questions in a short time. Wait a few seconds, then ask again.');
-const ALL_BUSY = busy(429, BUSY_TEXT);
 
 // When the Lambda's reserved concurrency is full, API Gateway answers for it with HTTP 500 and its
 // own body `{"message": "Internal server error"}` (AWS Knowledge Center, api-gateway-internal-server-error).
@@ -86,7 +71,7 @@ const ALL_BUSY = busy(429, BUSY_TEXT);
 const GATEWAY_THROTTLE_BODY = 'Internal server error';
 const THROTTLE_RETRY_MIN_MS = 1_000;
 const THROTTLE_RETRY_JITTER_MS = 1_000;
-const STILL_BUSY = busy(503, BUSY_TEXT);
+const STILL_BUSY: Outcome = busy(503, BUSY_TEXT);
 
 /** True for a JSON object (not null, not an array): the only shape whose fields the router reads. */
 const isRecord = (value: unknown): value is Record<string, unknown> => {
@@ -107,48 +92,6 @@ const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
     }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
   });
-};
-
-/**
- * In-memory limits for 1 backend process. With several Backstage replicas, each replica keeps its
- * own counts, so the real limits are the numbers above times the replica count. The maps hold only
- * the users with a question in flight or a bucket that is not full, so they stay small.
- */
-const createQueryLimiter = () => {
-  const inFlight = new Map<string, number>();
-  const buckets = new Map<string, { tokens: number; at: number }>();
-  let total = 0;
-
-  const tokensNow = (user: string, now: number): number => {
-    const b = buckets.get(user);
-    return b ? Math.min(BUCKET_BURST, b.tokens + (now - b.at) * BUCKET_REFILL_PER_MS) : BUCKET_BURST;
-  };
-
-  return {
-    /** Takes a slot and a token, or returns the 429 outcome. Call `releaseUser` and `releaseTotal` once each after an admit. */
-    admit(user: string): Outcome | undefined {
-      if (total >= MAX_IN_FLIGHT_TOTAL) return ALL_BUSY;
-      if ((inFlight.get(user) ?? 0) >= MAX_IN_FLIGHT_PER_USER) return USER_BUSY;
-      const now = Date.now();
-      for (const u of buckets.keys()) {
-        if (tokensNow(u, now) >= BUCKET_BURST) buckets.delete(u); // a full bucket is the same as none
-      }
-      const tokens = tokensNow(user, now);
-      if (tokens < 1) return USER_RATE;
-      buckets.set(user, { tokens: tokens - 1, at: now });
-      inFlight.set(user, (inFlight.get(user) ?? 0) + 1);
-      total += 1;
-      return undefined;
-    },
-    releaseUser(user: string): void {
-      const n = (inFlight.get(user) ?? 1) - 1;
-      if (n > 0) inFlight.set(user, n);
-      else inFlight.delete(user);
-    },
-    releaseTotal(): void {
-      total -= 1;
-    },
-  };
 };
 
 /**

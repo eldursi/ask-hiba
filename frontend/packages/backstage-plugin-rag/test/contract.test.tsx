@@ -10,7 +10,7 @@ import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage } from './backstage-fakes.js';
-import { RagChatWidget } from '../src/components/RagChatWidget/RagChatWidget.js';
+import { RagChatWidget } from '../src/components/RagChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');

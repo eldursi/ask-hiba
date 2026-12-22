@@ -1,7 +1,17 @@
 // Draws the numbered sources under an answer from `CitationView`s.
 // Must not decide the label or link; that is `answer-view-model.ts`.
-import { Avatar, Chip, Link, makeStyles } from '@material-ui/core';
-import { CITATIONS_LABEL, type CitationView } from '../../chat/answer-view-model.js';
+import { Avatar, Chip, Link, makeStyles, type Theme } from '@material-ui/core';
+import { CITATIONS_LABEL, type CitationView } from '../chat/answer-view-model.js';
+
+/**
+ * The colours of the citation number: the theme's text colour on its paper colour. The default
+ * Avatar (grey on grey) was 3.30:1 in the light theme; this pair is above 4.5:1 in both
+ * default themes, which `test/CitationList.test.tsx` checks.
+ */
+export const citationNumberColors = (theme: Theme): { text: string; background: string } => ({
+  text: theme.palette.background.paper,
+  background: theme.palette.text.primary,
+});
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -16,6 +26,10 @@ const useStyles = makeStyles(
     // A long title wraps instead of being cut: the reader needs the whole name of a source.
     chip: { height: 'auto', minHeight: 32, maxWidth: '100%' },
     label: { whiteSpace: 'normal', overflowWrap: 'anywhere', paddingTop: 4, paddingBottom: 4 },
+    number: {
+      color: citationNumberColors(theme).text,
+      backgroundColor: citationNumberColors(theme).background,
+    },
     date: { marginLeft: theme.spacing(0.75), color: theme.palette.text.secondary },
   }),
   { name: 'RagCitationList' },
@@ -36,7 +50,7 @@ export const CitationList = ({ citations }: { citations: CitationView[] }): Reac
           <Chip
             variant="outlined"
             classes={{ root: classes.chip, label: classes.label }}
-            avatar={<Avatar>{citation.index}</Avatar>}
+            avatar={<Avatar className={classes.number}>{citation.index}</Avatar>}
             label={
               <>
                 {citation.href ? (

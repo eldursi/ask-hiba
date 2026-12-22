@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ragErrorMessage, toErrorView } from '../../src/chat/answer-view-model.js';
 import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import type { RagAnswer } from '../../src/chat/types.js';
-import { AnswerView } from '../../src/components/AnswerView/AnswerView.js';
+import { AnswerView } from '../../src/components/AnswerView.js';
 import { json, renderInTheme, setUpBackstage } from '../backstage-fakes.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {

@@ -2,13 +2,14 @@
 // Must not decide wording; that is `answer-view-model.ts`.
 import ReactMarkdown, { type Components } from 'react-markdown';
 import { Link, Typography, alpha, makeStyles } from '@material-ui/core';
-import { MARKER_ATTRIBUTE, citationLinker, isWebLink, toAnswerView } from '../../chat/answer-view-model.js';
-import type { RagAnswer } from '../../chat/types.js';
-import { CitationList } from '../CitationList/CitationList.js';
-import { CopyButton } from '../CopyButton/CopyButton.js';
-import { FeedbackControl } from '../FeedbackControl/FeedbackControl.js';
-import { IndexAge, IndexWarnings } from '../IndexStatus/IndexStatus.js';
-import { Notice, NoticeTitle } from '../Notice/Notice.js';
+import { isWebLink, toAnswerView } from '../chat/answer-view-model.js';
+import { MARKER_ATTRIBUTE, citationLinker } from '../chat/citation-linker.js';
+import type { RagAnswer } from '../chat/types.js';
+import { CitationList } from './CitationList.js';
+import { CopyButton } from './CopyButton.js';
+import { FeedbackControl } from './FeedbackControl.js';
+import { IndexAge, IndexWarnings } from './IndexStatus.js';
+import { Notice, NoticeTitle } from './Notice.js';
 
 const useStyles = makeStyles(
   (theme) => {

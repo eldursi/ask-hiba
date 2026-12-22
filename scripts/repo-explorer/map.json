@@ -2695,6 +2695,13 @@
     "key": ["createRouter", "RagRouterOptions", "RagRouterConfig"]
   },
   {
+    "path": "frontend/packages/backstage-plugin-rag-backend/src/limiter.ts",
+    "type": "file",
+    "summary": "The limits on /query: 1 in flight per user, 18 in total and a rate with burst.",
+    "details": "In-memory for 1 backend process. The router admits a question here before it calls the API and releases the user and the total place separately.",
+    "key": ["createQueryLimiter"]
+  },
+  {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/",
     "type": "folder",
     "summary": "Tests of the server plugin.",
@@ -2706,6 +2713,13 @@
     "type": "file",
     "summary": "Starts a Backstage test backend with the plugin and checks sign-in on both routes.",
     "details": "On /query and /feedback a user credential gets 200, no credential gets 401 and a service credential gets 403.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag-backend/test/limiter.test.ts",
+    "type": "file",
+    "summary": "Tests the limiter directly.",
+    "details": "Checks 1 in flight per user, the total of 18, the burst of 5 with refill, and that the total place stays held after the user is released.",
     "key": []
   },
   {
@@ -2768,7 +2782,7 @@
     "path": "frontend/packages/backstage-plugin-rag/src/",
     "type": "folder",
     "summary": "Source code of the browser plugin.",
-    "details": "Holds the plugin entry, the widget components, a hook that builds the API client and the chat code.",
+    "details": "Holds the plugin entry, the widget components, the code that builds the API client from Backstage services and the chat code.",
     "key": []
   },
   {
@@ -2782,17 +2796,8 @@
     "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts",
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
-    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
-    "key": [
-      "toAnswerView",
-      "toErrorView",
-      "toIndexView",
-      "citationLinker",
-      "COMPOSER",
-      "errorSeverity",
-      "errorTitle",
-      "ragErrorMessage"
-    ]
+    "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link.",
+    "key": ["toAnswerView", "toErrorView", "toIndexView", "COMPOSER", "errorSeverity", "errorTitle", "ragErrorMessage"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
@@ -2800,6 +2805,13 @@
     "summary": "The API client: sends questions and feedback and never throws.",
     "details": "It posts /query and /feedback, checks the response shape, keeps only the fields the chat uses and turns network failures, aborts, 401 and 403, and busy statuses into error values.",
     "key": ["RagClient", "RagClientOptions", "RagQueryOptions"]
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/src/chat/citation-linker.ts",
+    "type": "file",
+    "summary": "Links [n] markers in an answer to their sources.",
+    "details": "A remark plugin that works on the parsed Markdown tree, so code and existing links keep their [n]. A marker links only when its source has a web link.",
+    "key": ["citationLinker", "MARKER_ATTRIBUTE"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/conversation.ts",
@@ -2840,130 +2852,67 @@
     "path": "frontend/packages/backstage-plugin-rag/src/components/",
     "type": "folder",
     "summary": "The chat components, built on Material UI v4 and the host theme.",
-    "details": "Each component has its own folder. Colours, spacing and fonts come from the Backstage theme through makeStyles. These folders hold the only code that imports Material UI.",
+    "details": "Each component is 1 file. Colours, spacing and fonts come from the Backstage theme through makeStyles. These files hold the only code that imports Material UI.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget/",
-    "type": "folder",
-    "summary": "The floating button and side panel.",
-    "details": "Holds the one component the host mounts at the app root.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget/RagChatWidget.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/RagChatWidget.tsx",
     "type": "file",
     "summary": "The floating HIBA button and the right-hand panel.",
     "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button, the thread and the question box. It owns the conversation hook and the API client. The panel stays mounted when closed.",
     "key": ["RagChatWidget"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView/",
-    "type": "folder",
-    "summary": "Draws one answer or refusal.",
-    "details": "An answer shows Markdown with numbered source links, the source list, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows a warning box instead, with the feedback buttons.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView/AnswerView.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/AnswerView.tsx",
     "type": "file",
     "summary": "Draws one answer or refusal.",
     "details": "An answer shows Markdown with numbered source links, the source list, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows a warning box instead, with the feedback buttons.",
     "key": ["AnswerView"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList/",
-    "type": "folder",
-    "summary": "Draws the numbered source chips of an answer.",
-    "details": "Each chip shows the source number in a circle and the title as a link when the address is a web link, then the updated date.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList/CitationList.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CitationList.tsx",
     "type": "file",
     "summary": "Draws the numbered source chips of an answer.",
     "details": "Each chip shows the source number in a circle and the title as a link when the address is a web link, then the updated date.",
-    "key": ["CitationList"]
+    "key": ["CitationList", "citationNumberColors"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer/",
-    "type": "folder",
-    "summary": "The question box with the Ask and Stop button.",
-    "details": "The box grows up to 6 rows. While a request runs it is read-only and Stop replaces Ask. A failed question returns to the box. Enter sends and Shift+Enter adds a line.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer/Composer.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Composer.tsx",
     "type": "file",
     "summary": "The question box with the Ask and Stop button.",
     "details": "The box grows up to 6 rows. While a request runs it is read-only and Stop replaces Ask. A failed question returns to the box. Enter sends and Shift+Enter adds a line.",
     "key": ["Composer"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton/",
-    "type": "folder",
-    "summary": "The copy answer button.",
-    "details": "Copies the answer text, shows Copied or Copy failed and announces the result to screen readers.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton/CopyButton.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/CopyButton.tsx",
     "type": "file",
     "summary": "The copy answer button.",
     "details": "Copies the answer text, shows Copied or Copy failed and announces the result to screen readers.",
     "key": ["CopyButton"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl/",
-    "type": "folder",
-    "summary": "Thumbs-up and report-a-problem buttons under an answer.",
-    "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a labelled comment box, then shows Thanks or an error. It gets the API client itself and manages keyboard focus.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl/FeedbackControl.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/FeedbackControl.tsx",
     "type": "file",
     "summary": "Thumbs-up and report-a-problem buttons under an answer.",
     "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a labelled comment box, then shows Thanks or an error. It gets the API client itself and manages keyboard focus.",
     "key": ["FeedbackControl"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus/",
-    "type": "folder",
-    "summary": "The index age line and the index warnings.",
-    "details": "The age line shows a dot that is amber when the index is stale or partial. Each warning is a warning box that screen readers read as a status.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus/IndexStatus.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/IndexStatus.tsx",
     "type": "file",
     "summary": "The index age line and the index warnings.",
     "details": "The age line shows a dot that is amber when the index is stale or partial. Each warning is a warning box that screen readers read as a status.",
     "key": ["IndexAge", "IndexWarnings"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice/",
-    "type": "folder",
-    "summary": "The coloured box for a refusal, a warning or an error.",
-    "details": "Takes the severity warning or error and colours the box from the host theme with the formula of Material UI v4's Alert. A test checks the text at 4.5:1 in the default light and dark themes.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice/Notice.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Notice.tsx",
     "type": "file",
     "summary": "The coloured box for a refusal, a warning or an error.",
     "details": "Takes the severity warning or error and colours the box from the host theme with the formula of Material UI v4's Alert. A test checks the text at 4.5:1 in the default light and dark themes.",
     "key": ["Notice", "noticeColors"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread/",
-    "type": "folder",
-    "summary": "The thread of questions and answers.",
-    "details": "Shows the empty state, each turn, the pending question with a spinner and Thinking text, and a hidden status line that announces each new turn. It scrolls to the bottom while a request runs and to the top of the new turn when the answer arrives.",
-    "key": []
-  },
-  {
-    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread/Thread.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/src/components/Thread.tsx",
     "type": "file",
     "summary": "The thread of questions and answers.",
     "details": "Shows the empty state, each turn, the pending question with a spinner and Thinking text, and a hidden status line that announces each new turn. It scrolls to the bottom while a request runs and to the top of the new turn when the answer arrives.",
@@ -2977,14 +2926,14 @@
     "key": ["visuallyHidden"]
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/hooks/",
+    "path": "frontend/packages/backstage-plugin-rag/src/backstage/",
     "type": "folder",
-    "summary": "React hooks of the browser plugin.",
-    "details": "Holds the hook that builds the API client from Backstage services.",
+    "summary": "Code that uses Backstage services.",
+    "details": "Holds the hook that builds the API client from Backstage services, the only code that touches Backstage utility APIs.",
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/src/hooks/useRagClient.ts",
+    "path": "frontend/packages/backstage-plugin-rag/src/backstage/useRagClient.ts",
     "type": "file",
     "summary": "Builds the API client from Backstage services.",
     "details": "The base URL comes from discoveryApi for the rag plugin. Requests use fetchApi, which carries the user's sign-in token.",
@@ -3026,10 +2975,59 @@
     "key": []
   },
   {
-    "path": "frontend/packages/backstage-plugin-rag/test/RagChatBehaviour.test.tsx",
+    "path": "frontend/packages/backstage-plugin-rag/test/CitationList.test.tsx",
     "type": "file",
-    "summary": "Tests the chat end to end: answers, refusals, feedback, Stop, keyboard and layout.",
-    "details": "The largest test file. Names cover grounded answers, guardrail titles, feedback payloads, timeouts, Stop, focus rules, markers, copy, empty state, announcements and index age.",
+    "summary": "Tests the citation number colours.",
+    "details": "Checks the number text is at least 4.5:1 on its disc in the default light and dark themes.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/",
+    "type": "folder",
+    "summary": "Tests the chat end to end, one file per feature.",
+    "details": "Files cover answers and citations, errors and warnings, the question box and keyboard, feedback, and the conversation (announcements, copy, scrolling, follow-ups, New conversation). helpers.tsx holds the shared mount and canned answers.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/answers-and-citations.test.tsx",
+    "type": "file",
+    "summary": "Tests answers, refusals, marker links and sources.",
+    "details": "Tests answers, refusals, marker links and sources.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/errors-and-warnings.test.tsx",
+    "type": "file",
+    "summary": "Tests timeouts, Stop, index age and error severity.",
+    "details": "Tests timeouts, Stop, index age and error severity.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/composer-and-keyboard.test.tsx",
+    "type": "file",
+    "summary": "Tests the question box and its keyboard and focus rules.",
+    "details": "Tests the question box and its keyboard and focus rules.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/feedback.test.tsx",
+    "type": "file",
+    "summary": "Tests thumbs-up and the report form.",
+    "details": "Tests thumbs-up and the report form.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/conversation.test.tsx",
+    "type": "file",
+    "summary": "Tests announcements, copy, scrolling, follow-ups and New conversation.",
+    "details": "Tests announcements, copy, scrolling, follow-ups and New conversation.",
+    "key": []
+  },
+  {
+    "path": "frontend/packages/backstage-plugin-rag/test/chat-ui/helpers.tsx",
+    "type": "file",
+    "summary": "Shared helpers for the chat UI tests.",
+    "details": "Mounts the widget with fake Backstage APIs and holds the canned answers and request helpers.",
     "key": []
   },
   {

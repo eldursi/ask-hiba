@@ -16,7 +16,7 @@ The chat code lives in the frontend plugin and needs no extra package, so no fur
 | What | Where |
 |---|---|
 | Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); components in `src/components/`, code that draws nothing in `src/chat/` |
-| Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); all of it in `src/router.ts` |
+| Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); the routes in `src/router.ts`, the limits in `src/limiter.ts` |
 | Pack check | `pnpm run pack:check` (`frontend/scripts/verify-plugin-portability.mjs`) |
 | Install guide, including the copy step | `frontend/packages/backstage-plugin-rag/README.md`, section 2b |
 
@@ -37,7 +37,7 @@ When the API requires a shared secret (mode `secret-header`), the plugin does 2 
 | What | Where |
 |---|---|
 | Sign-in check | `httpAuth.credentials(req, { allow: ['user'] })` in `router.ts` |
-| Limits (the values are in the [Question path reference](question-path-reference.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `RETRY_AFTER_SECONDS`, `createQueryLimiter` |
+| Limits (the values are in the [Question path reference](question-path-reference.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `createQueryLimiter` (all in `limiter.ts`), `RETRY_AFTER_SECONDS` (`router.ts`) |
 | Slot kept after a closed tab or timeout | `LAMBDA_MAY_RUN_MS` (30 s) |
 | Throttle retry | `GATEWAY_THROTTLE_BODY`, `THROTTLE_RETRY_MIN_MS`, `THROTTLE_RETRY_JITTER_MS` |
 | Deadline | `rag.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |
@@ -84,7 +84,7 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 
 | What | Where |
 |---|---|
-| Widget | `RagChatWidget` in `src/components/RagChatWidget/`; it owns the conversation and draws `Thread` and `Composer` |
+| Widget | `RagChatWidget` in `src/components/RagChatWidget.tsx`; it owns the conversation and draws `Thread` and `Composer` |
 | Host mount | `packages/app/src/App.tsx` in the Backstage host |
 
 ## Light and dark theme
@@ -93,7 +93,7 @@ In order to follow light and dark mode with no extra setup, the chat takes its c
 
 | What | Where |
 |---|---|
-| Colours of the warning and error boxes | `noticeColors` in `src/components/Notice/Notice.tsx` |
+| Colours of the warning and error boxes | `noticeColors` in `src/components/Notice.tsx` |
 | Every other colour | `makeStyles` in each component, from `theme.palette`, `theme.shape` and `theme.spacing` |
 
 ## How the chat behaves
@@ -138,11 +138,11 @@ When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBri
 | What | Where |
 |---|---|
 | View-model | `src/chat/answer-view-model.ts`: `toAnswerView`, `toErrorView`, `toIndexView`, `errorSeverity`, the wording constants `EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET` |
-| Marker links | remark plugin `citationLinker` in `answer-view-model.ts` |
-| Thread, pending question and scrolling | `Thread` in `src/components/Thread/` |
-| Question box and its growth | `Composer` in `src/components/Composer/`: `InputBase` with `multiline` and `maxRows={6}` |
+| Marker links | remark plugin `citationLinker` in `src/chat/citation-linker.ts` |
+| Thread, pending question and scrolling | `Thread` in `src/components/Thread.tsx` |
+| Question box and its growth | `Composer` in `src/components/Composer.tsx`: `InputBase` with `multiline` and `maxRows={6}` |
 | Answer, source chips, copy button | `AnswerView`, `CitationList`, `CopyButton` in `src/components/` |
-| Feedback buttons and form | `FeedbackControl` in `src/components/FeedbackControl/`, which gets the API client itself |
+| Feedback buttons and form | `FeedbackControl` in `src/components/FeedbackControl.tsx`, which gets the API client itself |
 | Loading state | `useRagConversation().loading`, built on `useRagQuery` (`src/chat/hooks.ts`) |
 | Questions and answers | `useRagConversation().conversation.turns`; the question in flight is `pendingQuestion` |
 

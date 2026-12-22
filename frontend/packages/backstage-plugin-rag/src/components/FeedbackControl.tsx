@@ -2,10 +2,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Chip, IconButton, TextField, Tooltip, Typography, makeStyles } from '@material-ui/core';
 import { ThumbDownOutlined as ThumbDownIcon, ThumbUpOutlined as ThumbUpIcon } from '@material-ui/icons';
-import { FEEDBACK, feedbackCategoryLabel } from '../../chat/answer-view-model.js';
-import { useRagFeedback } from '../../chat/hooks.js';
-import { FEEDBACK_CATEGORIES, type FeedbackCategory } from '../../chat/types.js';
-import { useRagClient } from '../../hooks/useRagClient.js';
+import { FEEDBACK, feedbackCategoryLabel } from '../chat/answer-view-model.js';
+import { useRagFeedback } from '../chat/hooks.js';
+import { FEEDBACK_CATEGORIES, type FeedbackCategory } from '../chat/types.js';
+import { useRagClient } from '../backstage/useRagClient.js';
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -134,7 +134,7 @@ export const FeedbackControl = ({ traceId }: { traceId: string }): React.JSX.Ele
       </Tooltip>
       {reportOpen && (
         <form className={classes.report} ref={reportFormRef} onSubmit={handleReportSubmit}>
-          <Typography variant="subtitle2" id={categoryLabelId}>
+          <Typography variant="subtitle2" component="span" id={categoryLabelId}>
             {FEEDBACK.categoryHeading}
           </Typography>
           {/* biome-ignore lint/a11y/useSemanticElements: styled flex chip group with aria-labelledby */}
@@ -166,7 +166,6 @@ export const FeedbackControl = ({ traceId }: { traceId: string }): React.JSX.Ele
             variant="outlined"
             size="small"
             label={FEEDBACK.commentLabel}
-            placeholder={FEEDBACK.commentPlaceholder}
             InputLabelProps={{ shrink: true }}
             inputProps={{ readOnly: sending }}
             value={comment}

@@ -4,12 +4,12 @@
 import { useEffect, useRef, type Ref } from 'react';
 import { CircularProgress, Typography, alpha, makeStyles } from '@material-ui/core';
 import { ChatBubbleOutline as EmptyIcon } from '@material-ui/icons';
-import { EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from '../../chat/answer-view-model.js';
-import type { RagConversation, RagTurn } from '../../chat/conversation.js';
-import { AnswerView } from '../AnswerView/AnswerView.js';
-import { IndexAge, IndexWarnings } from '../IndexStatus/IndexStatus.js';
-import { Notice, NoticeTitle } from '../Notice/Notice.js';
-import { visuallyHidden } from '../visuallyHidden.js';
+import { EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from '../chat/answer-view-model.js';
+import type { RagConversation, RagTurn } from '../chat/conversation.js';
+import { AnswerView } from './AnswerView.js';
+import { IndexAge, IndexWarnings } from './IndexStatus.js';
+import { Notice, NoticeTitle } from './Notice.js';
+import { visuallyHidden } from './visuallyHidden.js';
 
 const useStyles = makeStyles(
   (theme) => ({

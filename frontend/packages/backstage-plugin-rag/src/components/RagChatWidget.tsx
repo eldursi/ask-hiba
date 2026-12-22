@@ -4,11 +4,11 @@
 import { useId, useRef, useState } from 'react';
 import { Drawer, Fab, IconButton, Tooltip, Typography, makeStyles } from '@material-ui/core';
 import { AddBox as NewConversationIcon, Close as CloseIcon, QuestionAnswer as AskIcon } from '@material-ui/icons';
-import { WIDGET } from '../../chat/answer-view-model.js';
-import { useRagConversation } from '../../chat/hooks.js';
-import { useRagClient } from '../../hooks/useRagClient.js';
-import { Composer } from '../Composer/Composer.js';
-import { Thread } from '../Thread/Thread.js';
+import { WIDGET } from '../chat/answer-view-model.js';
+import { useRagConversation } from '../chat/hooks.js';
+import { useRagClient } from '../backstage/useRagClient.js';
+import { Composer } from './Composer.js';
+import { Thread } from './Thread.js';
 
 const useStyles = makeStyles(
   (theme) => ({

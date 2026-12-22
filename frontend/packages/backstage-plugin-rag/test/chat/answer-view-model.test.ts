@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
+import { citationLinker } from '../../src/chat/citation-linker.js';
 import {
-  citationLinker,
   ragErrorMessage,
   toAnswerView,
   toCitationView,

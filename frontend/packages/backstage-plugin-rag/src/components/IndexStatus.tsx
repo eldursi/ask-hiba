@@ -2,8 +2,8 @@
 // Must not decide wording; that is `answer-view-model.ts`.
 import { Typography, makeStyles } from '@material-ui/core';
 import { ReportProblemOutlined as WarningIcon } from '@material-ui/icons';
-import type { IndexView } from '../../chat/answer-view-model.js';
-import { Notice } from '../Notice/Notice.js';
+import type { IndexView } from '../chat/answer-view-model.js';
+import { Notice } from './Notice.js';
 
 const useStyles = makeStyles(
   (theme) => {
