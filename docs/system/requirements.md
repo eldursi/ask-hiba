@@ -206,7 +206,7 @@ In order to keep the code testable and the documents correct, we meet the requir
 
 ## Left out by decision
 
-We left these out on purpose, and adding one starts with a new decision. [Why this design](why-this-design.md) explains the architectural trade-offs behind these boundaries, and [Current decisions](../current-decisions.md) lists each active decision with its ADR.
+We left these out on purpose, and adding one starts with a new decision. [Why this design](why-this-design.md) explains the architectural trade-offs behind these boundaries, and the [ADR index](../adr/index.md) lists the long-term decisions.
 
 - Streaming answers. The Grounding check needs the complete answer, so a streamed answer would reach the employee before it was checked.
 - A retrieval-score floor that decides whether to answer. In-corpus and out-of-corpus scores overlap, and the second answer check does that job.

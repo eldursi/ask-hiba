@@ -111,4 +111,4 @@ To see the stacks drawn with their AWS services, read [AWS architecture](archite
 
 ## Why we built it this way
 
-To understand the reasoning behind the design, the [Current decisions](../current-decisions.md) page gives each current choice in one row, and the [ADR index](../adr/index.md) groups the longer decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose. Once you are ready to act, pick your task from [Journeys](../index.md#journeys) on the docs home.
+To understand the reasoning behind the design, the [ADR index](../adr/index.md) groups the decision records by theme. If you want to know why we did not use a managed product such as Amazon Q Business, [Why this design](why-this-design.md) compares the options we rejected with the design we chose. Once you are ready to act, pick your task from [Journeys](../index.md#journeys) on the docs home.

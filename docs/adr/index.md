@@ -23,13 +23,11 @@ The numbers have gaps because a number is never reused: when we merge or retire 
 
 ## Infrastructure and access
 
-- [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md): the system is 2 CloudFormation stacks, ingestion and retrieval, around a classic Bedrock Knowledge Base on an S3 vector bucket that we own. A CloudFormation stack is a group of AWS resources deployed together.
+- [ADR-0016](0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md): the system is 2 CloudFormation stacks, ingestion and retrieval, around a classic Bedrock Knowledge Base on an S3 vector bucket that we own, declared as native CloudFormation resources. A CloudFormation stack is a group of AWS resources deployed together.
 - [ADR-0020](0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md): the API is public unless a shared secret header protects it.
 - [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md): the application keeps its data in 3 DynamoDB tables.
-- [ADR-0028](0028-every-knowledge-base-is-a-native-cloudformation-resource.md): every Knowledge Base is a native CloudFormation resource.
 
 ## Code rules
 
-- [ADR-0011](0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md): an AWS claim needs live evidence before code relies on it.
 - [ADR-0012](0012-a-port-is-a-real-seam-only-with-2-production-adapters.md): a port, an interface that hides an outside system, has 1 production adapter (the code that connects it to that system) and 1 test fake, and it is a real seam, a place where one implementation can replace another, only with 2 production adapters.
 - [ADR-0014](0014-a-library-must-remove-more-code-than-it-adds.md): a library must remove more code than it adds, and only the Result type, which carries either a value or an error, is hand-written.

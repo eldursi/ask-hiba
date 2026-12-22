@@ -11,7 +11,7 @@ In order to say who does what, we name the system and each role around it. One p
 
     HIBA is the name of the system, as Users see it.
 
-    Employees open the HIBA chat inside Backstage, and each reply is an Answer or a Refusal.
+    Employees open the HIBA chat inside Backstage, and each reply is an Answer or a Refusal. Code identifiers and AWS resource names use `rag-system` and `Rag*`, not HIBA.
 
 <a id="user"></a>
 ??? note "User: an employee who asks Questions"

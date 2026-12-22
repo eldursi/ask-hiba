@@ -257,4 +257,6 @@ In order to run HIBA, GitLab CI deploys 2 stacks (`RagIngestionStack` for sync a
 
     The system answers with hybrid search, which searches the vector index with keywords and vectors together, so the index must be in mode `ENHANCED`. A new vector bucket starts in that mode, and `deployment:review` refuses any other mode once the index exists. CloudFormation cannot yet turn on keyword search for the index or set the grounding guardrail to the Standard tier. Therefore `deployment:review` shows 2 custom resources (`TextSearchConfig` and `GroundingGuardrail`), each with its own Lambda function.
 
+    The stacks add no `CDKMetadata` resource, and every resource and IAM grant has an active caller. The account-wide security services (CloudTrail, GuardDuty, Security Hub and IAM Access Analyzer) protect the whole AWS account, so whoever runs the account decides on them.
+
     The stacks change no account-wide setting: `cloudWatchRole: false` leaves the API Gateway CloudWatch logging role untouched, and Bedrock model invocation logging stays off (the dev-only context `invocationLogging=on` has no key in `deployment/production.json`). When the account already has a Cost Anomaly monitor for AWS services, passing its `anomalyMonitorArn` subscribes to it without creating a second monitor.

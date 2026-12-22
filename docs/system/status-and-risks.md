@@ -126,7 +126,7 @@ Tests cover these facts, but each one needs a deployed system to check it. For e
 
 ### The review of the Non-answer check
 
-In order to decide whether to keep the [Non-answer check](../current-decisions.md#answering), run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check). Count how often the check runs and how often it refuses over the time range, then judge those 2 numbers and decide whether to reopen the decision to keep the check.
+In order to decide whether to keep the Non-answer check, run the audit-log count no later than 1 month after go-live (before the 30-day audit log expires) using [Review the Non-answer check](../operations.md#review-the-non-answer-check). Count how often the check runs and how often it refuses over the time range, then judge those 2 numbers and decide whether to reopen the decision to keep the check.
 
 ## Results of the dev tests
 
@@ -443,9 +443,9 @@ Each item names the claim, the page it is on and what would settle it.
 - The account concurrency check has not run in the production account ([Probe recipes](../probe-recipes.md#r14-account-concurrency)). Running R14 there settles it.
 - The approval prompt row (deploy script with no terminal) has not run in a new account ([Probe recipes](../probe-recipes.md#deploy-and-cost-checks)). Running it in a new account settles it.
 
-### Current decisions
+### Non-answer check cost
 
-- The Non-answer check costs about 0.1 US cent a question, an estimate ([Current decisions](../current-decisions.md#answering)). The bill or Cost Explorer after the first month settles it.
+- The Non-answer check costs about 0.1 US cent a question, an estimate. The bill or Cost Explorer after the first month settles it.
 
 ### Configuration reference
 

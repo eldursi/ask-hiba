@@ -11,7 +11,7 @@ Internal question-answering over configured GitLab Markdown and Confluence pages
 
 - **Orientation & code map** → `docs/system/system-map.md` (architecture overview), `docs/system/code.md` (modules and symbols).
 - **Changing code or docs** → `docs/when-you-change-something.md` (required doc and test updates), `docs/writing-style.md` (prose rules for `docs/`).
-- **Terms & decisions** → `GLOSSARY.md` (use canonical terms; respect _Avoid_ lists), `docs/current-decisions.md` (active rules and legacy `D-` lookup), `docs/adr/` (ADRs override prose; create from `docs/adr/template.md`).
+- **Terms & decisions** → `GLOSSARY.md` (use canonical terms; respect _Avoid_ lists), `docs/adr/` (active decisions; ADRs override prose; create from `docs/adr/template.md`).
 - **Deploying** → `DEPLOYER.md` (company account), `docs/deploy-dev-from-a-laptop.md` and `docs/new-dev-account.md` (dev account).
 - **CI, alarms & operations** → `docs/ci-pipeline.md` (CI jobs), `docs/RUNBOOK.md` (alarms), `docs/operations.md` (manual sync, rollback, teardown), `docs/system/status-and-risks.md` (open risks and unverified claims).
 - **Editing a specific area** → read its `AGENTS.md` first: `src/AGENTS.md`, `infra/AGENTS.md`, `ingestion/AGENTS.md`, `frontend/AGENTS.md`, `tests/AGENTS.md`, `eval/AGENTS.md`.
@@ -29,7 +29,7 @@ Internal question-answering over configured GitLab Markdown and Confluence pages
 9. **Tests are author-owned.** Make code meet the tests. Update `*.architecture.test.ts` assertions only with an ADR (edits touching only imports or comments while preserving the asserted rule need no ADR).
 10. **Fact-check.** Ground every claim in command output, an ADR or official docs; record unverified claims in `docs/system/status-and-risks.md`. On an empty grep, verify the pattern and file set before concluding absence.
 11. **Libraries.** Add a dependency only when it removes more code than it adds and the Owner approves (ADR-0014).
-12. **Native Knowledge Base.** Declare every Bedrock Knowledge Base as native `AWS::Bedrock::KnowledgeBase` (ADR-0028).
+12. **Native Knowledge Base.** Declare every Bedrock Knowledge Base as native `AWS::Bedrock::KnowledgeBase` (ADR-0016).
 
 ## Cannot change in place
 

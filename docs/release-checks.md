@@ -2,7 +2,7 @@
 
 In order to confirm that each deploy works as designed, we run these checks on each deploy, first in the dev account and then in production, following [The order of the checks on each release](#the-order-of-the-checks-on-each-release). In production you run the checks at the end of [3. Verify and go live](deploy/hand-over.md), and you run them again after a later deploy.
 
-Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence.
+Before Users get access we also check each point of the list "Before access opens". A successful CloudFormation deploy is not a decision to release: the Owner opens access only when every point of "Before access opens" has its evidence. HIBA then opens to all employees at once, and the Evaluation reports quality without blocking a release.
 
 ## What the checks cover
 

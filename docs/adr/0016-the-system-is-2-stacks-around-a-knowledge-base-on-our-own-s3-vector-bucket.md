@@ -23,6 +23,8 @@ A sync also has a time limit to respect. An ingestion job is the Knowledge Base'
 
 The engine is a classic vector Bedrock Knowledge Base on S3 Vectors, with Titan Text Embeddings V2. We own the S3 vector bucket and index, and we declare the engine as native CloudFormation in 2 stacks. Owning the index decides the choice.
 
+We declare every Knowledge Base and every data source of it as a native CloudFormation resource (`AWS::Bedrock::KnowledgeBase`), never as a custom resource. CloudFormation then manages the whole lifecycle, and we write, test and patch no Lambda for it. The rule does not cover the S3 vector index: 1 custom resource, `TextSearchConfig`, makes the text field of the index full-text searchable, because the CloudFormation update handler for that property fails. We move it to the native property once that handler succeeds.
+
 Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build or keep a second, self-managed pipeline (chunking, embeddings, index) as a contingency. That work is a second product.
 
 We own the S3 vector bucket. This gives us 3 things:
@@ -97,6 +99,7 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 - Each stack has its own deployment scope: a change to the importers deploys without the API.
 - The retrieval stack depends on the ingestion stack, so the ingestion stack deploys first and cannot be removed while retrieval exists. A change to an exported identifier in ingestion affects retrieval.
 - Standard workflows have no 5-minute limit, so an ingestion job can run longer, within the timeout of the index workflow.
+- A Knowledge Base setting that the native type lacks cannot be set until CloudFormation adds the property.
 - We revisit the choice of a Managed Knowledge Base if we drop the requirement to own the index, and the stack split if a third data stack becomes necessary.
 
 ## Where it lives
@@ -118,7 +121,8 @@ In order to let an ingestion job run longer than 5 minutes, the sync workflows u
 | Passages kept by Rerank, default 20 | `passagesToModel` |
 | Passages without Rerank, default 12 | `numberOfResults` |
 | Semantic chunking | [ADR-0021](0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
-| Native CloudFormation for every Knowledge Base | [ADR-0028](0028-every-knowledge-base-is-a-native-cloudformation-resource.md) |
+| Native Knowledge Base and data sources | `CfnKnowledgeBase`, `CfnDataSource` in `infra/constructs/s3-vectors-kb-construct.ts`; AGENTS.md rule 12 |
+| The one custom resource next to them | `TextSearchConfig` in `infra/constructs/s3-vectors-kb-construct.ts` |
 | Metadata limits | AGENTS.md, "Cannot change in place" |
 | Ops topic | `OpsAlerts` |
 | System state table | SystemStateTable (CDK id `FreshnessTable`), [ADR-0024](0024-the-application-keeps-its-data-in-3-dynamodb-tables.md) |

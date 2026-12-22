@@ -4257,13 +4257,6 @@
     "key": ["Decision", "Context", "Consequences"]
   },
   {
-    "path": "docs/adr/0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md",
-    "type": "file",
-    "summary": "ADR-0011: An AWS claim needs live evidence before code relies on it.",
-    "details": "An AWS claim needs live evidence from the target account or the bill before code relies on it; documentation and research notes are only a starting point.",
-    "key": ["Decision", "Context", "Consequences"]
-  },
-  {
     "path": "docs/adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md",
     "type": "file",
     "summary": "ADR-0012: A port is a real seam only with 2 production adapters.",
@@ -4331,13 +4324,6 @@
     "type": "file",
     "summary": "ADR-0027: A stale or unreadable index still answers and says so.",
     "details": "The index status read never stops an answer. Every answer and refusal carries the age of the index, and a failed status read reports an unknown age.",
-    "key": ["Decision", "Context", "Consequences"]
-  },
-  {
-    "path": "docs/adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md",
-    "type": "file",
-    "summary": "ADR-0028: Every Knowledge Base is a native CloudFormation resource.",
-    "details": "Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource.",
     "key": ["Decision", "Context", "Consequences"]
   },
   {
@@ -4682,13 +4668,6 @@
     "summary": "Reference for the GitLab CI pipeline: each job, the checks on production jobs and the CI variables.",
     "details": "CI (continuous integration) means checks that run automatically on every change. The Owner reads it to set variables and the developer to run the same checks locally.",
     "key": ["Job graph", "Rules for the production jobs", "The project and its variables"]
-  },
-  {
-    "path": "docs/current-decisions.md",
-    "type": "file",
-    "summary": "Current decisions: the current choice for each topic in 1 row, with a link to the ADR when one records it.",
-    "details": "",
-    "key": []
   },
   {
     "path": "docs/deploy-dev-from-a-laptop.md",

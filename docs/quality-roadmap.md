@@ -4,11 +4,11 @@ In order to improve retrieval and answer quality, we keep a backlog of proposals
 
 ## The current design and its measurements
 
-HIBA runs a customer-managed Bedrock Knowledge Base backed by an S3 Vectors index in `eu-west-1` (Titan V2 embeddings, semantic chunking, hybrid search via `QueryVectors`), followed by Bedrock `Converse`, the [Grounding](glossary.md#answers-and-refusals) check and the [Non-answer check](glossary.md#answers-and-refusals). Follow-ups rewrite into a standalone question using `ConversationTable` (`conversationWindowTurns`). For full mechanics, read [Answering](system/answering.md#the-question-path-end-to-end) and [Current decisions](current-decisions.md#answering).
+HIBA runs a customer-managed Bedrock Knowledge Base backed by an S3 Vectors index in `eu-west-1` (Titan V2 embeddings, semantic chunking, hybrid search via `QueryVectors`), followed by Bedrock `Converse`, the [Grounding](glossary.md#answers-and-refusals) check and the [Non-answer check](glossary.md#answers-and-refusals). Follow-ups rewrite into a standalone question using `ConversationTable` (`conversationWindowTurns`). For full mechanics, read [Answering](system/answering.md#the-question-path-end-to-end).
 
 ### Why a score threshold cannot refuse a question
 
-A top-1 retrieval-score floor cannot separate answerable from out-of-corpus questions on this corpus because the score ranges overlap. Therefore we use the Non-answer check (`BedrockNonAnswerCheck`, toggled with `NON_ANSWER_CHECK=off`), which runs after the Grounding check and refuses only explicit non-answers ([Current decisions](current-decisions.md#answering)).
+A top-1 retrieval-score floor cannot separate answerable from out-of-corpus questions on this corpus because the score ranges overlap. Therefore we use the Non-answer check (`BedrockNonAnswerCheck`, toggled with `NON_ANSWER_CHECK=off`), which runs after the Grounding check and refuses only explicit non-answers.
 
 ??? note "Dev retrieval score overlap measurements"
 
