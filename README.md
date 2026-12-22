@@ -79,6 +79,6 @@ To update the **repo explorer** (`docs/system/repo-explorer.html`), edit the sou
 node scripts/repo-explorer/build.mjs
 ```
 
-To update the step-by-step walkthrough players, edit `docs/javascripts/players.js` and `docs/stylesheets/players.css` directly (no build step is needed). To update the **system map** (`docs/system/system-map.md`), edit that Markdown page directly. For the full list of pages and checks tied to each kind of change, read [When you change something](docs/when-you-change-something.md).
+To update the step-by-step walkthrough players, edit `docs/javascripts/players.js` and `docs/stylesheets/players.css` directly (no build step is needed). For the step-by-step procedure to update the repo explorer or add walkthrough scenarios, read [Update the repo explorer and walkthrough players](docs/when-you-change-something.md#update-the-repo-explorer-and-walkthrough-players). To update the **system map** (`docs/system/system-map.md`), edit that Markdown page directly.
 
 To publish the docs site to the dev account, follow [Publish the docs site to dev](docs/deploy-dev-from-a-laptop.md#publish-the-docs-site-to-dev).

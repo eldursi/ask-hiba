@@ -129,7 +129,7 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Fact | Also stated on, and why |
 |---|---|
 | The sync schedule hours | [System map](system/system-map.md), [Publish a page](system/journey-content-owner.md) (the wait for an answer), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (when the sync resumes), [Importing and indexing](system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) (the schedule labels). `tests/doc-drift.test.ts` fails on a wrong hour in any page. |
-| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (how long a source stays locked), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
+| Sync timing | [Alarms](RUNBOOK.md) (what each alarm means and when the lock frees), [Operations](operations.md) and [Failure modes: document path](system/failure-modes-document-path.md) (how long a source stays locked), [Code tour](system/code-tour.md) (the 960 s drain wait on a worker failure), [Sync reference](system/sync-reference.md#sync-machines-state-by-state) (the state and resource labels). The [configuration reference](deploy/configuration-reference.md#import-rate-and-concurrency) uses the batch size and the 60 s headroom in its concurrency rule. |
 | The stale age (`indexWarnAfterHours`) | 2 headings in [Failure modes: document path](system/failure-modes-document-path.md), whose anchors other pages link; [ADR-0027](adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md) (historical decision). |
 | Import rates and the highest concurrency | [1. Prepare](deploy/prepare.md) (what the defaults mean when the Owner gives numbers); [Failure modes: document path](system/failure-modes-document-path.md) (the rule per source). |
 | Daily cap code default 40 | [Update the dev account](deploy-dev-from-a-laptop.md) (the quick check output) and `scripts/quick-check.mjs`, which prints it. |
@@ -148,6 +148,36 @@ The facts in the table below are written on more than one page on purpose: a pro
 | Embedding dimensions 1024 | [Configuration reference](deploy/configuration-reference.md), [1. Prepare](deploy/prepare.md) (the model the Owner must choose), and [AWS resources](system/aws-resources.md) (`VectorIndex` dimension spec). |
 | The company corpus size | [Requirements](system/requirements.md) (the stated corpus size); the [configuration reference](deploy/configuration-reference.md) (list size examples). |
 | The wording of chat messages | [Glossary](glossary.md) (the refusal text), [Query the API directly](call-the-api-by-hand.md), [ADR-0008](adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md), `skills/ask-hiba/SKILL.md`. |
+
+### Update the repo explorer and walkthrough players
+
+In order to keep the offline [Repo explorer](system/repo-explorer.html) and the interactive walkthroughs in line with the codebase, edit the source file for the part you want to change and verify it with the explorer test.
+
+| What you want to change | File to edit | Rebuild needed |
+|---|---|---|
+| Files tab entries and descriptions | `scripts/repo-explorer/map.json` | Yes |
+| Code path map nodes, edges or single-line code anchors | `scripts/repo-explorer/code-path-map.json` | Yes |
+| Explorer tabs, layout or overview links | `scripts/repo-explorer/template.html` | Yes |
+| Interactive walkthrough scenarios and steps (`question`, `sync`, `ops`) | `docs/javascripts/players.js` | No |
+| Walkthrough player styling and colour tokens | `docs/stylesheets/players.css` | No |
+
+1. Edit the source file from the table above. In `scripts/repo-explorer/code-path-map.json`, each citation `anchor` must match exactly 1 line in its target file. To embed a player slice from `docs/javascripts/players.js` on a docs page, add a `div` with `class="hiba-player"`, `data-player` set to `question`, `sync` or `ops`, and an optional comma-separated `data-steps` list (for example `data-steps="lock,child"`).
+2. If you edited `map.json`, `code-path-map.json` or `template.html`, format JSON and rebuild `docs/system/repo-explorer.html`:
+
+   ```bash
+   pnpm run format
+   node scripts/repo-explorer/build.mjs
+   ```
+
+   The command prints `wrote .../docs/system/repo-explorer.html`.
+3. Verify the citations, player embeds, player paths and site links:
+
+   ```bash
+   pnpm exec vitest run tests/repo-explorer.test.ts tests/docs-site-links.test.ts tests/docs-site-css.test.ts
+   zensical build --strict
+   ```
+
+   All tests pass and `zensical build --strict` reports no issues. To inspect the result in a browser, run `zensical serve` and open the Repo explorer from the site menu.
 
 ### Finish a change
 

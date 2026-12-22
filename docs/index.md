@@ -116,7 +116,8 @@ In order to read the pages that are not on the site, open them in your clone or 
 |---|---|
 | `frontend/packages/backstage-plugin-rag/README.md` | How to install the chat widget and its backend plugin in Backstage |
 | `frontend/README.md` | Which packages the frontend has and how to build them |
-| `ingestion/README.md` | What the importers do, and where their rules and environment are described |
+| `ingestion/README.md` | What the importers do, the front-matter contract, allowlists, how to add a source and tests |
+| `eval/README.md` | What the Evaluation scores, how to run `eval:live`, `eval:score` and `eval:draft`, and required IAM rights |
 | `contracts/README.md` | Which values and file formats the query Lambda, the infrastructure, the ingestion code and the chat plugins share, and who reads each |
 | `skills/ask-hiba/SKILL.md` | The agent skill that sends a question to HIBA and returns the cited answer |
 | `sample-corpus/README.md` | The invented Meridian handbook. A dev deploy with no GitLab project configured copies it into the Corpus bucket |
