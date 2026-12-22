@@ -92,7 +92,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Refusal in front of the API ([Q1.2](failure-modes-question-path.md#q1-client)) | 401 or 403 without a JSON `error` | 401, 403 | `not_allowed` (client) |
 | API Gateway ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)) | Stage throttle | 429 | `request/rate-limited` |
 | API Gateway ([Q2.2](failure-modes-question-path.md#q22-all-reserved-lambda-slots-are-busy)) | Lambda throttled, called directly, not through Backstage | 500 `{"message"}` | `unknown_error` (client) |
-| API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy ([known issue](#known-issues-in-the-error-text)) | 502 `{"message"}` | `request/rate-limited` (client) |
+| API Gateway ([Q3.7](failure-modes-question-path.md#q3-api-entry)) | A setting is wrong at cold start, which reads as busy ([known issue](#known-issues-in-the-error-text)) | 502 `{"message"}` | `busy` (client) |
 | API entry ([Q3.0](failure-modes-question-path.md#q3-api-entry)) | Mode `secret-header`: missing or wrong `x-rag-shared-secret` | 403 | `request/forbidden` |
 | API entry ([Q3.1](failure-modes-question-path.md#q3-api-entry)) | Untrusted browser `Origin` | 403 | `request/disallowed-origin` |
 | API entry ([Q3.2](failure-modes-question-path.md#q3-api-entry)) | Content type is not JSON | 415 | `request/unsupported-media-type` |
@@ -110,7 +110,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Serving | An unexpected exception | 502 | `serving/unexpected` |
 | Client ([Q1.1](failure-modes-question-path.md#q1-client)) | No response before the client deadline | none | `timeout` |
 | Client ([Q1.1](failure-modes-question-path.md#q1-client)) | Network or CORS failure | none | `network_error` |
-| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with no JSON `error`: the API Gateway request limit, or a gateway error or timeout | 429, 502, 503, 504 | `request/rate-limited` (client) |
+| Client ([Q1.2](failure-modes-question-path.md#q1-client)) | A 429, 502, 503 or 504 with no JSON `error`: the API Gateway request limit, or a gateway error or timeout | 429, 502, 503, 504 | `busy` (client) |
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
@@ -122,7 +122,7 @@ One mapping in the client reads wrong to a user: a configuration error at cold s
 
 ??? note "Why a cold-start misconfiguration reads as busy"
 
-    A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to `request/rate-limited`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
+    A failure at cold start gives an API Gateway 502 whose body has no `error` field, and the client maps a 429, 502, 503 or 504 without `error` to the kind `busy`. Therefore a permanent misconfiguration (Q3.7) shows "HIBA is busy" to a direct caller. The Backstage route shows the same text, because the Backstage backend passes a JSON body and its status through unchanged, so the gateway's `{"message": ...}` 502 reaches the client, which maps it to "busy". On the Backstage route, only a non-JSON body becomes `serving/unexpected`, because the backend plugin cannot parse it and answers with its own 502. A direct caller gets `network_error` for a non-JSON body (Q1.2).
 
 ## Failure ids, table columns and severity
 

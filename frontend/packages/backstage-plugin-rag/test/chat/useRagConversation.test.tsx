@@ -5,7 +5,7 @@ import { useRagConversation } from '../../src/chat/hooks.js';
 import type { RagAnswer, RagResult } from '../../src/chat/types.js';
 
 /**
- * `useRagConversation`: the thread `<RagChat>` shows. Each question sends back
+ * `useRagConversation`: the thread the chat shows. Each question sends back
  * the session the last answer ended in; "New conversation" forgets the turns and the session.
  * Timeout, cancel and unmount come from `useRagQuery`, pinned in `useRagQuery.test.tsx`.
  */
@@ -114,5 +114,126 @@ describe('useRagConversation', () => {
     expect(await first).toBeNull();
     expect(result.current.conversation.turns.map((t) => t.question)).toEqual(['new']);
     expect(result.current.loading).toBe(false);
+  });
+  describe('pendingQuestion', () => {
+    // Every fetch parks until the test releases it, in call order.
+    const setup = () => {
+      const releases: Array<(r: Response) => void> = [];
+      const fetchImpl = (() =>
+        new Promise<Response>((resolve) => {
+          releases.push(resolve);
+        })) as typeof fetch;
+      const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+      const ok = (id: string) =>
+        new Response(JSON.stringify(answer(id, `s-${id}`)), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      const flush = () =>
+        act(async () => {
+          for (let i = 0; i < 10; i += 1) await Promise.resolve();
+        });
+      return { releases, ok, flush, hook: renderHook(() => useRagConversation(client)) };
+    };
+
+    it('a normal answer clears pendingQuestion and adds the turn', async () => {
+      const { releases, ok, flush, hook } = setup();
+      const { result } = hook;
+      expect(result.current.pendingQuestion).toBeNull();
+
+      let asked: Promise<RagResult | null> = Promise.resolve(null);
+      act(() => {
+        asked = result.current.ask('why?');
+      });
+      await flush();
+      expect(result.current.pendingQuestion).toBe('why?');
+
+      await act(async () => {
+        releases[0]?.(ok('a'));
+        await asked;
+      });
+
+      expect(result.current.pendingQuestion).toBeNull();
+      expect(result.current.conversation.turns.map((t) => t.question)).toEqual(['why?']);
+    });
+
+    it('a superseded question settling first does not clear the newer pending question', async () => {
+      const { releases, ok, flush, hook } = setup();
+      const { result } = hook;
+
+      let a: Promise<RagResult | null> = Promise.resolve(null);
+      act(() => {
+        a = result.current.ask('A');
+      });
+      await flush();
+      act(() => {
+        void result.current.ask('B');
+      });
+      await flush();
+      await act(async () => {
+        releases[0]?.(ok('a'));
+        await a;
+      });
+
+      expect(await a).toBeNull();
+      expect(result.current.pendingQuestion).toBe('B');
+      expect(result.current.conversation.turns).toEqual([]);
+    });
+
+    it('a question dropped by a reset does not clear the pending question asked after the reset', async () => {
+      const { releases, ok, flush, hook } = setup();
+      const { result } = hook;
+
+      let a: Promise<RagResult | null> = Promise.resolve(null);
+      act(() => {
+        a = result.current.ask('A');
+      });
+      await flush();
+      act(() => {
+        result.current.reset();
+      });
+      expect(result.current.pendingQuestion).toBeNull();
+      act(() => {
+        void result.current.ask('B');
+      });
+      await flush();
+      await act(async () => {
+        releases[0]?.(ok('a'));
+        await a;
+      });
+
+      expect(await a).toBeNull();
+      expect(result.current.pendingQuestion).toBe('B');
+      expect(result.current.conversation.turns).toEqual([]);
+    });
+
+    it('the same text asked twice is tracked by request, not by text', async () => {
+      const { releases, ok, flush, hook } = setup();
+      const { result } = hook;
+
+      let first: Promise<RagResult | null> = Promise.resolve(null);
+      let second: Promise<RagResult | null> = Promise.resolve(null);
+      act(() => {
+        first = result.current.ask('same');
+      });
+      await flush();
+      act(() => {
+        second = result.current.ask('same');
+      });
+      await flush();
+      await act(async () => {
+        releases[0]?.(ok('first'));
+        await first;
+      });
+      expect(await first).toBeNull();
+      expect(result.current.pendingQuestion).toBe('same');
+
+      await act(async () => {
+        releases[1]?.(ok('second'));
+        await second;
+      });
+      expect(result.current.pendingQuestion).toBeNull();
+      expect(result.current.conversation.turns.map((t) => t.question)).toEqual(['same']);
+    });
   });
 });

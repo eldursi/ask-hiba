@@ -1,13 +1,13 @@
-// The floating "HIBA" widget: a Fab that opens a right-hand panel with `<RagChat>`.
-// Everything below the Backstage API fakes is real: the widget, the theme bridge, `useRagClient`,
-// `RagClient` and `<RagChat>`. Chat behaviour (answers, refusals, errors, the thread) is pinned
-// once, in `test/chat/RagChat.test.tsx`; this file pins what the plugin adds.
+// The floating "HIBA" widget: a Fab that opens a right-hand panel with the chat.
+// Everything below the Backstage API fakes is real: the widget, `useRagClient`, `RagClient`,
+// `Thread` and `Composer`. Chat behaviour (answers, refusals, errors, the thread) is pinned
+// once, in `test/chat-ui/`; this file pins what the panel adds.
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage, type FetchCall } from './backstage-fakes.js';
-import { RagChatWidget } from '../src/components/RagChatWidget/RagChatWidget.js';
+import { RagChatWidget } from '../src/components/RagChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');
@@ -83,10 +83,10 @@ describe('RagChatWidget: open and close', () => {
   it('focuses the question input, not an open feedback textarea, when reopened', async () => {
     const { user, panel } = await ask(() => json(200, fixture));
     await user.click(within(panel).getByRole('button', { name: 'Report a problem with this answer' }));
-    const feedbackField = within(panel).getByRole('textbox', { name: 'What went wrong?' });
+    const feedbackField = within(panel).getByRole('textbox', { name: 'What went wrong? (optional)' });
     const questionField = within(panel).getByRole('textbox', { name: /ask a question/i });
     expect(feedbackField.tagName).toBe('TEXTAREA');
-    expect(questionField.classList.contains('rag-chat__input')).toBe(true);
+    expect(questionField).not.toBe(feedbackField);
 
     await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -134,12 +134,11 @@ describe('RagChatWidget: New conversation', () => {
     const close = within(panel).getByRole('button', { name: 'Close HIBA' });
     expect(newConversation!.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(newConversation!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(panel.querySelector('.rag-chat')?.contains(newConversation!)).toBe(false);
 
     await user.click(newConversation!);
 
     expect(within(panel).queryByText('Release runbook')).toBeNull();
-    expect(panel.querySelector('.rag-chat__question')).toBeNull();
+    expect(within(panel).queryByText('how do I roll back?')).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'New conversation' })).toBeNull();
     // The button is gone, so focus goes back to the question box.
     expect(document.activeElement).toBe(field);

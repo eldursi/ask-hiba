@@ -531,7 +531,7 @@ content-type: application/json
       title: 'The Backstage backend adds identity and limits',
       what: 'The backend plugin forwards the question. It adds a SHA-256 hash of the user (a one-way fingerprint, so the user name never leaves Backstage) and the session id on a follow-up. It also applies limits: each user can have 1 unanswered question at a time and send a burst of 5, then 10 per minute, and the backend handles at most 18 unanswered questions in total.',
       data: REQ,
-      code: '`frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`, `createQueryLimiter`',
+      code: '`frontend/packages/backstage-plugin-rag-backend/src/router.ts` `createRouter`; `frontend/packages/backstage-plugin-rag-backend/src/limiter.ts` `createQueryLimiter`',
       stops: 'Over a limit: 429. API unreachable: 502. No answer in 35 seconds: 504.',
     },
     apigw: {

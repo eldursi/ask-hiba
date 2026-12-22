@@ -6,7 +6,7 @@
 // This check packs the real tarball, unpacks it somewhere outside the repository, and inspects
 // what a host would actually receive: no unresolvable dependency specifiers, no import of a package
 // the manifest does not declare, and no relative import of a file the tarball does not carry
-// (such as the chat stylesheet). It is deliberately offline and dependency-free.
+// (such as a non-code asset). It is deliberately offline and dependency-free.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -6,9 +6,9 @@ The rules and entry points for developers are in `frontend/AGENTS.md`. How the c
 `docs/system/chat-widget.md`.
 
 - `packages/backstage-plugin-rag` (`@internal/plugin-rag`) - the Backstage frontend plugin (Material UI v4): the floating widget `RagChatWidget`.
-  It renders `<RagChat>` through `ThemedRagChat`, which copies the host theme into the chat.
-  The chat code is in `src/chat/`: the API client (`client.ts`), the wire types (`types.ts`), the answer view-model
-  (`answer-view-model.ts`), the React hooks (`hooks.ts`) and the `<RagChat>` component with its scoped CSS (`styles.css`).
+  The components are in `src/components/`, one file each, styled with `makeStyles` from the host theme. `RagChatWidget` owns the conversation and draws `Thread` and `Composer`.
+  The code that draws nothing is in `src/chat/`: the API client (`client.ts`), the wire types (`types.ts`), the answer view-model
+  (`answer-view-model.ts`), the React hooks (`hooks.ts`) and the conversation model (`conversation.ts`).
   The view-model turns an API answer into the text the chat shows.
 - `packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`) - the Backstage backend plugin. It checks the Backstage sign-in and forwards `/query` and `/feedback` to the API. The install guide for both plugins is `packages/backstage-plugin-rag/README.md`.
 

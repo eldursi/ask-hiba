@@ -9,14 +9,14 @@ Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js 
 - The frontend plugin is the chat itself. It holds the HTTP client, the view-model (the code that turns an API reply into the text the reader sees) and the React components. The view-model tests need no browser.
 - The backend plugin runs inside the Backstage backend. The browser calls it, and it calls the HIBA API.
 
-We do not use UI kits such as shadcn inside Backstage. Backstage renders plugins in its Material UI theme, and shadcn (Tailwind and Radix) would conflict with the host's styling and build.
+We do not use UI kits such as shadcn inside Backstage. Backstage renders plugins in its Material UI v4 theme, so the chat is built from Material UI v4 components and styled with `makeStyles`. shadcn (Tailwind and Radix) would conflict with the host's styling and build.
 
 The chat code lives in the frontend plugin and needs no extra package, so no further package has to be copied into the plugin's tarball (the .tgz file that npm installs). While the API still changes, the source stays in this repository. The pack check (`pnpm run pack:check`) packs both plugins as tarballs and installs each one alone into a Backstage host. Copying them into the Backstage repository is a documented install step. When the API is stable, we move them there once, or publish them to the company npm registry.
 
 | What | Where |
 |---|---|
-| Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); chat code in `src/chat/` |
-| Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); all of it in `src/router.ts` |
+| Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); components in `src/components/`, code that draws nothing in `src/chat/` |
+| Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); the routes in `src/router.ts`, the limits in `src/limiter.ts` |
 | Pack check | `pnpm run pack:check` (`frontend/scripts/verify-plugin-portability.mjs`) |
 | Install guide, including the copy step | `frontend/packages/backstage-plugin-rag/README.md`, section 2b |
 
@@ -37,7 +37,7 @@ When the API requires a shared secret (mode `secret-header`), the plugin does 2 
 | What | Where |
 |---|---|
 | Sign-in check | `httpAuth.credentials(req, { allow: ['user'] })` in `router.ts` |
-| Limits (the values are in the [Question path reference](question-path-reference.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `RETRY_AFTER_SECONDS`, `createQueryLimiter` |
+| Limits (the values are in the [Question path reference](question-path-reference.md#limits-on-the-question-path)) | `MAX_IN_FLIGHT_PER_USER`, `BUCKET_BURST`, `BUCKET_REFILL_PER_MS`, `MAX_IN_FLIGHT_TOTAL`, `createQueryLimiter` (all in `limiter.ts`), `RETRY_AFTER_SECONDS` (`router.ts`) |
 | Slot kept after a closed tab or timeout | `LAMBDA_MAY_RUN_MS` (30 s) |
 | Throttle retry | `GATEWAY_THROTTLE_BODY`, `THROTTLE_RETRY_MIN_MS`, `THROTTLE_RETRY_JITTER_MS` |
 | Deadline | `rag.timeoutMs`, default `DEFAULT_TIMEOUT_MS` |
@@ -51,6 +51,7 @@ The chat appears as a global widget on every Backstage page: a floating button t
 - The host mounts the widget in its app file, right after `<SignalsDisplay />`.
 - A Material UI v4 floating action button ("Fab") sits at the bottom right, 24 px from both edges.
 - The drawer header holds the title "HIBA", a "New conversation" button once the conversation has a turn, and a close button; the conversation body scrolls while the question box stays at the bottom.
+- The icon buttons for New conversation, copy and the feedback buttons show their name in a Material UI tooltip.
 - The drawer stays mounted when closed so the conversation and any running request stay intact. No global keyboard shortcut opens the panel.
 
 On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; below 600 px (`sm`), it fills the screen. Backstage alerts and snackbars stack above the drawer (a bottom-right snackbar can briefly cover the button; this is an accepted risk).
@@ -83,31 +84,17 @@ On a screen 600 px or wider, the panel is 420 px wide over a dimmed backdrop; be
 
 | What | Where |
 |---|---|
-| Widget | `RagChatWidget`, rendering `<RagChat>` |
+| Widget | `RagChatWidget` in `src/components/RagChatWidget.tsx`; it owns the conversation and draws `Thread` and `Composer` |
 | Host mount | `packages/app/src/App.tsx` in the Backstage host |
 
 ## Light and dark theme
 
-The chat takes its colours from the Backstage Material UI v4 theme via `ThemedRagChat`, matching both light and dark modes. Text pairs target WCAG AA (4.5:1) and focus rings/borders target 3:1 (WCAG 1.4.11); a unit test (`test/ThemedRagChat.test.tsx`) checks only the refusal and error text at 4.5:1 in the default light and dark themes, and the other pairs and the 3:1 rule have no test.
+In order to follow light and dark mode with no extra setup, the chat takes its colours, spacing and fonts from the Backstage Material UI v4 theme through `makeStyles`. The warning and error boxes (`Notice`) take their colours from the theme's warning and error palettes with the formula of the Material UI v4 Alert, which differs between light and dark mode. The test `test/Notice.test.tsx` checks the text of both boxes at 4.5:1 (the WCAG AA text contrast) in the default light and dark themes. The other colour pairs, and the 3:1 contrast of focus rings and borders (WCAG 1.4.11), have no test.
 
-??? note "CSS custom properties and contrast pairs"
-
-    | `--rag-chat-*` property | Material UI v4 theme value |
-    |---|---|
-    | `bg` | `palette.background.paper` |
-    | `fg` | `palette.text.primary` |
-    | `muted` | `palette.text.secondary` |
-    | `border` | `palette.divider` |
-    | `surface` | `palette.background.default` |
-    | `accent` | `palette.primary.main` |
-    | `accent-fg` | `palette.primary.contrastText` |
-    | `refusal-bg`, `refusal-border`, `refusal-fg` | `palette.warning.main` via Material UI v4 Alert formula |
-    | `error-bg`, `error-border`, `error-fg` | `palette.error.main` via Material UI v4 Alert formula |
-    | `focus-ring` | `palette.primary.main` |
-    | `radius` | `shape.borderRadius` in px |
-    | `font` | `typography.fontFamily` |
-
-    Text contrast pairs the design targets: `fg` on `bg` and `surface`, `muted` and `accent` on `bg`, `accent-fg` on `accent`, `refusal-fg` on `refusal-bg`, and `error-fg` on `error-bg`. Only the last 2 pairs have a test.
+| What | Where |
+|---|---|
+| Colours of the warning and error boxes | `noticeColors` in `src/components/Notice.tsx` |
+| Every other colour | `makeStyles` in each component, from `theme.palette`, `theme.shape` and `theme.spacing` |
 
 ## How the chat behaves
 
@@ -115,11 +102,11 @@ The chat shows a thread of questions, each with its answer, then the pending que
 
 ### Before a question
 
-An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first question. It starts 1 row high and grows with the text up to 9rem. The "Ask" button stays disabled while the box is empty or holds only spaces. Under the box, a hint says "Answers can be wrong: check the source."
+An empty thread shows a heading, "Ask a question about the internal docs", and a line on what the docs cover, with no example questions. The question box has the hidden label "Ask a question" and the placeholder "Ask about the internal docs", which becomes "Ask a follow-up" after the first question. It starts 1 row high and grows with the text up to 6 rows. The "Ask" button stays disabled while the box is empty or holds only spaces. Under the box, a hint says "Answers can be wrong: check the source."
 
 ### While a question runs
 
-When the reader sends a question, the box clears and the question shows as a bubble with a "Thinking…" indicator. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new question scrolls to the top of the thread. If the request fails, the question goes back in the box.
+When the reader sends a question, the box clears and the question shows as a bubble, with a small spinner and the text "Thinking…" under it. While the request runs, the box is read-only, not disabled, so focus stays in it, "Stop" replaces "Ask", and the thread scrolls to the bottom. When the answer arrives, the top of the new question scrolls to the top of the thread. If the request fails, the question goes back in the box.
 
 ### An answer
 
@@ -127,21 +114,21 @@ From top to bottom, an answer has these parts:
 
 - The answer body renders as Markdown with no box around it.
 - Each `[n]` marker becomes a small numbered link to source n. The linking runs on parsed text only, never inside code or inside an existing link, and only for a source with an http(s) URL. Only these links get the marker style; a link the answer text writes itself is drawn as a normal link, and a link that is not http(s) is drawn as plain text.
-- Below the body, an ordered list labelled "Citations" shows a small chip for each source, with its number and its title, which links to the page in a new tab. When the source has a date, the chip also shows "updated" and the date in the reader's locale.
+- Below the body, an ordered list labelled "Citations" shows a chip for each source, with its number in a circle and its title, which links to the page in a new tab. When the source has a date, the chip shows "updated" and the date in the reader's locale after the title.
 - An action row then holds "Copy answer", which changes to "Copied" or "Copy failed", the 2 feedback buttons and the index age line, which shows how old the indexed docs are. When the index is stale or partial, the age line shows an amber dot.
 
 Each question stays above its answer, so the panel shows the whole conversation. "New conversation" stops a request in flight, clears the conversation and moves focus to the box.
 
 ### A Refusal, a warning or an error
 
-A Refusal, the reply HIBA gives when it has no grounded answer, shows in a box with the refusal colours and a left border, and it has no citations. It still shows the feedback buttons and the age line. Each index warning (a stale or partial index) is a notice in the refusal colours under the age line, and the answer above it still shows. An error replaces the reply with a single shared error box in the error colours, with a bold title chosen by the kind of error. [Chat messages](chat-messages.md) lists every title, sentence and cause.
+A Refusal, the reply HIBA gives when it has no grounded answer, shows in a box in the warning (amber) colours with a left border, and it has no citations. It still shows the feedback buttons and the age line. Each index warning (a stale or partial index) is a box in the same colours under the answer, and the answer above it still shows. An error replaces the reply with a single box with a bold title chosen by the kind of error. The box is amber for the daily question cap, the Spend stop, a busy service, Stop and the client deadline, and red for every other error. [Chat messages](chat-messages.md) lists every title, sentence and cause.
 
 ### Feedback
 
 The reader can rate an answer with 2 buttons. "This answer was helpful" sends a thumbs-up at once. "Report a problem with this answer" opens a form, which scrolls into view and holds these parts:
 
 - an optional category, as 4 toggle chips: "Not factually correct", "Outdated", "Missing source" and "Other". A second click clears a chip.
-- an optional comment box;
+- an optional comment box with a visible label;
 - the buttons "Send report" and "Cancel".
 
 Clicking the report button again closes the form and keeps its draft for reopening. On success the chat shows "Thanks, reported." and moves focus to it once, and Cancel returns focus to the report button. On failure, focus stays on "Send report" for a retry. While a report sends, the buttons are marked disabled for assistive technology but keep focus and ignore clicks, and the comment box is read-only. A failed send allows edits again.
@@ -150,11 +137,14 @@ When a reader sends a thumbs-down, the `FeedbackNotify` Pipe (an Amazon EventBri
 
 | What | Where |
 |---|---|
-| View-model | `src/chat/answer-view-model.ts`: `toAnswerView`, `toErrorView`, `toIndexView`, `errorTone`, the wording constants `EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET` |
-| Marker links | remark plugin `citationLinker` in `answer-view-model.ts` |
+| View-model | `src/chat/answer-view-model.ts`: `toAnswerView`, `toErrorView`, `toIndexView`, `errorSeverity`, the wording constants `EMPTY_STATE`, `COMPOSER`, `FEEDBACK`, `COPY_BUTTON`, `WIDGET` |
+| Marker links | remark plugin `citationLinker` in `src/chat/citation-linker.ts` |
+| Thread, pending question and scrolling | `Thread` in `src/components/Thread.tsx` |
+| Question box and its growth | `Composer` in `src/components/Composer.tsx`: `InputBase` with `multiline` and `maxRows={6}` |
+| Answer, source chips, copy button | `AnswerView`, `CitationList`, `CopyButton` in `src/components/` |
+| Feedback buttons and form | `FeedbackControl` in `src/components/FeedbackControl.tsx`, which gets the API client itself |
 | Loading state | `useRagConversation().loading`, built on `useRagQuery` (`src/chat/hooks.ts`) |
-| Questions and answers | `useRagConversation().conversation.turns` |
-| Box growth | CSS `field-sizing: content`, with a `scrollHeight` fallback |
+| Questions and answers | `useRagConversation().conversation.turns`; the question in flight is `pendingQuestion` |
 
 ## Keyboard and screen reader
 
@@ -202,8 +192,7 @@ In mode `secret-header`, the API binds each conversation to the signed-in user; 
 The chat has these outstanding checks and limits:
 
 1. Backstage themes other than the Material UI v4 defaults are not checked for contrast in a host.
-2. The daily question cap and the Spend stop (a DynamoDB item that closes `/query` until a person clears it) are not faults, but they use the red error box.
-3. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the reader usually sees "Request stopped" and not the plugin's timeout sentence.
-4. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
-5. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
-6. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.
+2. The client stops waiting at its own deadline and the backend plugin at `rag.timeoutMs`. Both default to the same value, so the reader usually sees "Request stopped" and not the plugin's timeout sentence.
+3. "Thanks, reported." also shows after a thumbs-up, which reports nothing.
+4. The z-order, `SignalsDisplay`, and a bottom navigation bar below 600 px are not checked in a host. The 24 px inset can put the button on such a bar.
+5. The chat is checked in Chromium only (light, dark, 420 and 360 px). Firefox, WebKit and a screen reader are not checked.

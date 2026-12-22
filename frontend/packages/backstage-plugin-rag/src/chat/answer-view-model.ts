@@ -1,6 +1,6 @@
 /**
- * The answer view-model: every display decision for a `/query` result, made once. `<RagChat>`
- * only draws what this returns, so a new display field is added here, in `toAnswerView`, not in
+ * The answer view-model: every display decision for a `/query` result, made once. The components
+ * only draw what this returns, so a new display field is added here, in `toAnswerView`, not in
  * the components. Pure and framework-free.
  */
 import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from './errors.js';
@@ -61,7 +61,7 @@ type AnswerViewModel = RefusalView | GroundedAnswerView;
 
 /** What the chat draws for a failed request: a cap, a pause, a fault, a timeout or a Stop. */
 export interface ErrorView {
-  tone: RagErrorTone;
+  severity: RagErrorSeverity;
   title: string;
   message: string;
   /** Set only when the backend sent `index` with the error (the freshness check read it). */
@@ -149,91 +149,14 @@ export const FEEDBACK = {
   reportName: 'Report a problem with this answer',
   reportTitle: 'Report a problem',
   categoryHeading: 'Category (optional)',
-  commentLabel: 'What went wrong?',
-  commentPlaceholder: 'What went wrong? (optional)',
+  commentLabel: 'What went wrong? (optional)',
   send: 'Send report',
   cancel: 'Cancel',
   sent: 'Thanks, reported.',
   failed: "Couldn't submit feedback. Please try again.",
 } as const;
 
-/** The link title of a `[n]` marker, which is also its screen-reader name: "Source n". */
-const markerTitle = (sourceNumber: number | string): string => {
-  return `Source ${sourceNumber}`;
-};
-
-/** The attribute `citationLinker` puts on each link it makes: text written in an answer cannot set it. */
-export const MARKER_ATTRIBUTE = 'data-rag-marker';
-
 const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
-
-/**
- * The few fields of a Markdown syntax tree node (mdast, the tree react-markdown parses into) that
- * the citation linker reads and writes.
- */
-interface MarkdownNode {
-  type: string;
-  value?: string;
-  url?: string;
-  title?: string | null;
-  data?: { hProperties: Record<string, string> };
-  children?: MarkdownNode[];
-}
-
-/**
- * Nodes whose text is never a marker: a link or link reference already (its text is link text),
- * a link definition, code and raw HTML.
- */
-const NO_MARKERS_INSIDE = new Set(['link', 'linkReference', 'definition', 'code', 'inlineCode', 'html']);
-
-/**
- * Splits one text into text and link nodes: each `[n]` whose source n has a web link becomes a
- * link to it, titled `markerTitle(n)`. Other text, and a marker with no link, stays text.
- */
-const splitMarkers = (text: string, hrefFor: (sourceNumber: number) => string | null): MarkdownNode[] => {
-  const nodes: MarkdownNode[] = [];
-  let textStart = 0;
-  for (const match of text.matchAll(/\[(\d+)\]/g)) {
-    const [marker, sourceNumber = ''] = match;
-    const href = hrefFor(Number(sourceNumber));
-    if (!href) continue;
-    if (match.index > textStart) nodes.push({ type: 'text', value: text.slice(textStart, match.index) });
-    nodes.push({
-      type: 'link',
-      url: href,
-      title: markerTitle(sourceNumber),
-      data: { hProperties: { [MARKER_ATTRIBUTE]: 'true' } },
-      children: [{ type: 'text', value: sourceNumber }],
-    });
-    textStart = match.index + marker.length;
-  }
-  if (textStart < text.length) nodes.push({ type: 'text', value: text.slice(textStart) });
-  return nodes;
-};
-
-/** Replaces each text node under `node` with its `splitMarkers` pieces, skipping `NO_MARKERS_INSIDE`. */
-const linkMarkersUnder = (node: MarkdownNode, hrefFor: (sourceNumber: number) => string | null): void => {
-  if (!node.children || NO_MARKERS_INSIDE.has(node.type)) return;
-  node.children = node.children.flatMap((child) => {
-    if (child.type === 'text') return splitMarkers(child.value ?? '', hrefFor);
-    linkMarkersUnder(child, hrefFor);
-    return [child];
-  });
-};
-
-/**
- * A remark plugin (for react-markdown's `remarkPlugins`) that links each `[n]` marker in the
- * answer to source n, when that source has a web link. It works on the parsed tree, so code,
- * existing links, reference links and their definitions keep their `[n]` as written. The URL is
- * normalised by `new URL`, which percent-encodes a space or a quote.
- */
-export const citationLinker = (citations: CitationView[]): (() => (tree: MarkdownNode) => void) => {
-  const hrefFor = (sourceNumber: number): string | null => {
-    const href = citations[sourceNumber - 1]?.href;
-    return href ? new URL(href).href : null;
-  };
-  return () => (tree) => linkMarkersUnder(tree, hrefFor);
-};
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -299,32 +222,35 @@ export const toAnswerView = (answer: RagAnswer, now: number = Date.now()): Answe
 };
 
 /**
- * What kind of problem this is, from the reader's point of view. Exhaustive on purpose: a new
- * kind is a compile error here, so someone decides what a user reads for it.
+ * How the chat draws an error: `warning` for a limit the reader can wait out or a Stop they
+ * pressed, which is not a fault and uses the warning colours; `error` when something broke or the
+ * request was refused, which is red.
  */
-type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
+type RagErrorSeverity = 'warning' | 'error';
 
 /** The heading of a busy service, shared between `errorTitle` and `ragErrorMessage`. */
 const BUSY_TITLE = 'HIBA is busy';
 
 /**
- * The tone and heading for each error kind, decided together so every kind has both and no tone
- * branch is unreachable. Exhaustive on purpose: a new kind is a compile error here.
+ * The severity and heading for each error kind, decided together so every kind has both and no
+ * branch is unreachable. Exhaustive on purpose: a new kind is a compile error here, so someone
+ * decides what a user reads for it.
  */
-const errorClassification = (kind: RagErrorKind): { tone: RagErrorTone; title: string } => {
+const errorClassification = (kind: RagErrorKind): { severity: RagErrorSeverity; title: string } => {
   switch (kind) {
     // A budget, not a fault. The user needs to know it resets, not that something failed.
     case 'cost/over-cap':
-      return { tone: 'budget', title: 'Daily limit reached' };
+      return { severity: 'warning', title: 'Daily limit reached' };
     // Temporary and deliberate. The Spend stop is an Owner stop: it does not reset by itself,
     // so it is a pause, not a daily allowance.
     case 'cost/spend-stop':
-      return { tone: 'paused', title: 'Paused: spending limit' };
+      return { severity: 'warning', title: 'Paused: spending limit' };
     // Busy: a rate limit or a full service, from the Backstage backend, the API Gateway stage
-    // throttle, or a 429/502/503/504 without a contract body. Same tone as a pause, but the
+    // throttle, or a 429/502/503/504 without a contract body. Same severity as a pause, but the
     // reader must not think answering was switched off. It passes in seconds.
     case 'request/rate-limited':
-      return { tone: 'paused', title: BUSY_TITLE };
+    case 'busy':
+      return { severity: 'warning', title: BUSY_TITLE };
     // The request itself could not be answered as asked - rephrasing or a different question is
     // the next move, which is not the same advice as "try again later".
     case 'retrieval/invalid-input':
@@ -334,18 +260,18 @@ const errorClassification = (kind: RagErrorKind): { tone: RagErrorTone; title: s
     case 'request/malformed':
     case 'request/unsupported-media-type':
     case 'request/disallowed-origin':
-      return { tone: 'rejected', title: "Couldn't answer that" };
+      return { severity: 'error', title: "Couldn't answer that" };
     // The caller stopped it, or the client's own deadline did. Not a failure to report.
     case 'timeout':
     case 'cancelled':
-      return { tone: 'stopped', title: 'Request stopped' };
+      return { severity: 'warning', title: 'Request stopped' };
     // A proxy in front of the API refused the request. The next move is to sign in again or ask
     // the proxy's admins: not "try again later" and not "rephrase".
     case 'not_allowed':
     // The API's own 403 in secret-header mode: the caller did not come through the Backstage
     // backend plugin that holds the secret, or the plugin holds a stale one. Same next move as above.
     case 'request/forbidden':
-      return { tone: 'blocked', title: 'Access refused' };
+      return { severity: 'error', title: 'Access refused' };
     // Everything else is ours to fix, and the user can only be told that it is being seen.
     case 'retrieval/backend-unavailable':
     case 'retrieval/permanent':
@@ -358,12 +284,12 @@ const errorClassification = (kind: RagErrorKind): { tone: RagErrorTone; title: s
     case 'serving/unexpected':
     case 'network_error':
     case 'unknown_error':
-      return { tone: 'broken', title: 'Something went wrong' };
+      return { severity: 'error', title: 'Something went wrong' };
   }
 };
 
-/** The tone of an error kind: what sort of problem the reader sees. */
-export const errorTone = (kind: RagErrorKind): RagErrorTone => errorClassification(kind).tone;
+/** The severity of an error kind: whether the reader sees a warning or an error. */
+export const errorSeverity = (kind: RagErrorKind): RagErrorSeverity => errorClassification(kind).severity;
 
 /**
  * The heading a user reads above the message: it says which kind of problem this is before
@@ -414,14 +340,10 @@ export const ragErrorMessage = (error: RagError): string => {
     case RAG_ERROR_KIND.notAllowed:
     case 'request/forbidden':
       return 'HIBA refused this request. If you use Backstage, sign in again.';
-    // Synthesised busy error (bodiless 429/502/503/504): retryAfterSeconds is set to positive
-    // seconds or null. Contract 429s leave retryAfterSeconds undefined so their message passes through.
-    case 'request/rate-limited': {
-      if (error.retryAfterSeconds === undefined) return error.error;
-      const wait =
-        error.retryAfterSeconds !== null && error.retryAfterSeconds > 0
-          ? `${error.retryAfterSeconds} second${error.retryAfterSeconds === 1 ? '' : 's'}`
-          : 'a few seconds';
+    // API Gateway's own busy answer has no sentence to relay; a contract 429 keeps its own.
+    case RAG_ERROR_KIND.busy: {
+      const seconds = error.retryAfterSeconds;
+      const wait = seconds === undefined ? 'a few seconds' : `${seconds} second${seconds === 1 ? '' : 's'}`;
       return `${BUSY_TITLE}. Try again in ${wait}.`;
     }
     default:
@@ -432,7 +354,7 @@ export const ragErrorMessage = (error: RagError): string => {
 /** Cap, pause, broken backend, client abort and an access refusal all come through here. */
 export const toErrorView = (error: RagError, now: number = Date.now()): ErrorView => {
   return {
-    tone: errorTone(error.kind),
+    severity: errorSeverity(error.kind),
     title: errorTitle(error.kind),
     message: ragErrorMessage(error),
     ...indexField(error.index, now),

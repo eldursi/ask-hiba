@@ -6,7 +6,7 @@ import { useRagFeedback, useRagQuery } from '../../src/chat/hooks.js';
 import type { RagAnswer, RagResult } from '../../src/chat/types.js';
 
 /**
- * `useRagQuery` is the single loading-state owner for `<RagChat>`, so its abort behaviour is
+ * `useRagQuery` is the single loading-state owner for the chat, so its abort behaviour is
  * pinned once, here.
  */
 

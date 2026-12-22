@@ -1,5 +1,5 @@
 // Plain stand-ins for the 2 Backstage APIs the plugin reads (discovery, fetch), so the
-// tests run the real `useRagClient`, the real `RagClient` and the real `<RagChat>` without a
+// tests run the real `useRagClient`, the real `RagClient` and the real chat without a
 // Backstage app. Each test file wires `fakeUseApi` in with `vi.mock('@backstage/core-plugin-api')`.
 //
 // Plain fakes, so the tests need no `@backstage/test-utils`.

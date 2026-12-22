@@ -8,6 +8,8 @@ The chat shows 3 kinds of message:
 - A warning under a reply says how old the indexed docs are and warns when they can be out of date or incomplete. The reply above it still shows.
 - An error replaces the reply with a box that holds a bold title and a sentence. After an error, your question returns to the input box so you can send it again.
 
+A Refusal, a warning and the errors that are not faults draw in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error draws in red.
+
 ## Replies
 
 Each reply (an answer, a Refusal or a Guardrail block) carries the feedback buttons and the age line underneath.

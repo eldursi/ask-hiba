@@ -12,7 +12,8 @@ import type {
   UserInfoService,
 } from '@backstage/backend-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQueryLimiter, createRouter, type RagRouterConfig } from '../src/router';
+import { createQueryLimiter } from '../src/limiter';
+import { createRouter, type RagRouterConfig } from '../src/router';
 
 // --- A fake RAG API: a real HTTP server on port 0, under the `/prod` stage path. ---------------
 

@@ -25,6 +25,11 @@ export const RAG_ERROR_KIND = {
    * API. The API's own 403s carry a body, so this kind cannot shadow them.
    */
   notAllowed: 'not_allowed',
+  /**
+   * A 429, 502, 503 or 504 with no backend error body: API Gateway's own throttle or gateway
+   * failure. `retryAfterSeconds` holds the wait when the response named one.
+   */
+  busy: 'busy',
 } as const;
 
 /** An error kind the client makes itself, not the backend. */

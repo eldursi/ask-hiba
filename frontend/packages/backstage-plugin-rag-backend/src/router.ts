@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import express from 'express';
 import type { HttpAuthService, LoggerService, RootConfigService, UserInfoService } from '@backstage/backend-plugin-api';
+import { BUSY_TEXT, busy, createQueryLimiter, type QueryLease } from './limiter.js';
 
 // The outgoing headers. Every change to what the plugin sends the API happens in this file.
 /** Sent with the value of `rag.sharedSecret` when it is set: the API's `secret-header` mode checks it. */
@@ -59,22 +60,6 @@ interface HttpReply {
   readonly traceId?: string;
 }
 
-/** A 429 refusal returned by {@link createQueryLimiter} when a limit is exceeded. */
-export interface LimitOutcome {
-  readonly status: number;
-  readonly body: string;
-}
-
-/** An admitted `/query` slot whose release callbacks are both idempotent. */
-export interface QueryLease {
-  readonly allowed: true;
-  readonly releaseUserOnce: () => void;
-  readonly finishTotal: (keepSlotMs?: number) => void;
-}
-
-/** Result of {@link createQueryLimiter}'s `admit`: either a refusal or an idempotent lease. */
-export type AdmitResult = { readonly allowed: false; readonly outcome: LimitOutcome } | QueryLease;
-
 // The plugin's own failures reuse contract error kinds (contracts/query-response.contract.json).
 const UNREACHABLE_REPLY: HttpReply = {
   status: 502,
@@ -88,27 +73,11 @@ const TIMED_OUT_REPLY: HttpReply = {
   body: JSON.stringify({ error: 'HIBA did not answer in time. Try again.', kind: 'answering/timeout' }),
 };
 
-// Limits on /query (owner decision). The API's Lambda holds 20 answers at once; without
-// these, 1 user with many tabs could take every slot.
-const MAX_IN_FLIGHT_PER_USER = 1;
-const MAX_IN_FLIGHT_TOTAL = 18; // leaves 2 of the 20 Lambda slots for other callers
-const BUCKET_BURST = 5;
-const BUCKET_REFILL_PER_MS = 10 / 60_000; // 10 questions per minute
 const RETRY_AFTER_SECONDS = '5';
 // A question that ended without its answer (tab closed, or this plugin's deadline) may still run in
 // the Lambda: API Gateway does not stop it. The query Lambda times out after 25 s, so its place in
 // the total comes back after 30 s.
 const LAMBDA_MAY_RUN_MS = 30_000;
-
-// "Busy, try again in a few seconds": the client titles it "HIBA is busy".
-const BUSY_KIND = 'request/rate-limited';
-const busy = (status: number, error: string): LimitOutcome => {
-  return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
-};
-const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
-const USER_BUSY = busy(429, 'You already have a question in progress. Wait for its answer, then ask again.');
-const USER_RATE = busy(429, 'You asked many questions in a short time. Wait a few seconds, then ask again.');
-const ALL_BUSY = busy(429, BUSY_TEXT);
 
 // When the Lambda's reserved concurrency is full, API Gateway answers for it with HTTP 500 and its
 // own body `{"message": "Internal server error"}` (AWS Knowledge Center, api-gateway-internal-server-error).
@@ -132,6 +101,11 @@ const toHttpReply = (outcome: Exclude<CallOutcome, { readonly type: 'aborted' }>
   }
 };
 
+/** True for a JSON object (not null, not an array): the only shape whose fields the router reads. */
+const isRecord = (value: unknown): value is Record<string, unknown> => {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+};
+
 const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
   return new Promise((resolve) => {
     // An `abort` event does not fire again for a signal that is already aborted.
@@ -146,67 +120,6 @@ const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
     }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
   });
-};
-
-/**
- * In-memory limits for 1 backend process. With several Backstage replicas, each replica keeps its
- * own counts, so the real limits are the numbers above times the replica count. The maps hold only
- * the users with a question in flight or a bucket that is not full, so they stay small.
- */
-export const createQueryLimiter = () => {
-  const inFlight = new Map<string, number>();
-  const buckets = new Map<string, { tokens: number; at: number }>();
-  let total = 0;
-
-  const tokensNow = (user: string, now: number): number => {
-    const b = buckets.get(user);
-    return b ? Math.min(BUCKET_BURST, b.tokens + (now - b.at) * BUCKET_REFILL_PER_MS) : BUCKET_BURST;
-  };
-
-  const releaseUser = (user: string): void => {
-    const n = (inFlight.get(user) ?? 1) - 1;
-    if (n > 0) inFlight.set(user, n);
-    else inFlight.delete(user);
-  };
-
-  return {
-    /** Takes a slot and a token, or returns the 429 outcome. Both lease callbacks are idempotent. */
-    admit(user: string): AdmitResult {
-      if (total >= MAX_IN_FLIGHT_TOTAL) return { allowed: false, outcome: ALL_BUSY };
-      if ((inFlight.get(user) ?? 0) >= MAX_IN_FLIGHT_PER_USER) return { allowed: false, outcome: USER_BUSY };
-      const now = Date.now();
-      for (const u of buckets.keys()) {
-        if (tokensNow(u, now) >= BUCKET_BURST) buckets.delete(u); // a full bucket is the same as none
-      }
-      const tokens = tokensNow(user, now);
-      if (tokens < 1) return { allowed: false, outcome: USER_RATE };
-      buckets.set(user, { tokens: tokens - 1, at: now });
-      inFlight.set(user, (inFlight.get(user) ?? 0) + 1);
-      total += 1;
-
-      let userReleased = false;
-      let totalFinished = false;
-      return {
-        allowed: true,
-        releaseUserOnce: () => {
-          if (userReleased) return;
-          userReleased = true;
-          releaseUser(user);
-        },
-        finishTotal: (keepSlotMs = 0) => {
-          if (totalFinished) return;
-          totalFinished = true;
-          if (keepSlotMs > 0) {
-            setTimeout(() => {
-              total -= 1;
-            }, keepSlotMs).unref();
-          } else {
-            total -= 1;
-          }
-        },
-      };
-    },
-  };
 };
 
 /**
@@ -339,20 +252,15 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       const text = await response.text();
       // A non-JSON body (for example an HTML gateway page) is not the contract: JSON.parse throws.
       const parsed: unknown = JSON.parse(text);
-      const traceId = (parsed as { traceId?: unknown } | null)?.traceId;
+      const fields = isRecord(parsed) ? parsed : {};
       // Only API Gateway's exact body: an object whose single field is that message.
       const gatewayThrottle =
-        response.status === 500 &&
-        typeof parsed === 'object' &&
-        parsed !== null &&
-        !Array.isArray(parsed) &&
-        Object.keys(parsed).length === 1 &&
-        (parsed as { message?: unknown }).message === GATEWAY_THROTTLE_BODY;
+        response.status === 500 && Object.keys(fields).length === 1 && fields.message === GATEWAY_THROTTLE_BODY;
       return {
         type: 'response',
         status: response.status,
         body: text,
-        traceId: typeof traceId === 'string' ? traceId : undefined,
+        traceId: typeof fields.traceId === 'string' ? fields.traceId : undefined,
         ...(gatewayThrottle ? { gatewayThrottle } : {}),
       };
     } catch (err) {
@@ -360,7 +268,8 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       // question, the secret or an error message, which can carry a URL.
       if (clientGone.aborted) return { type: 'aborted' };
       const failure = deadline.aborted ? 'timeout' : err instanceof SyntaxError ? 'invalid-body' : 'unreachable';
-      const code = (err as { cause?: { code?: unknown } }).cause?.code;
+      const cause = isRecord(err) && isRecord(err.cause) ? err.cause : {};
+      const code = cause.code;
       logger.warn('rag upstream call failed', {
         user: headers[USER_HEADER],
         route,

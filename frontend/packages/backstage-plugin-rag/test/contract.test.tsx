@@ -5,12 +5,12 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import fixture from './fixtures/query-response.json' with { type: 'json' };
 import { json, renderInTheme, setUpBackstage } from './backstage-fakes.js';
-import { RagChatWidget } from '../src/components/RagChatWidget/RagChatWidget.js';
+import { RagChatWidget } from '../src/components/RagChatWidget.js';
 
 vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   const { fakeUseApi } = await import('./backstage-fakes.js');
@@ -38,7 +38,7 @@ const renderAnswer = async (body: unknown): Promise<HTMLElement> => {
   const panel = await screen.findByRole('dialog', { name: 'HIBA' });
   await user.type(within(panel).getByRole('textbox', { name: /ask a question/i }), 'q');
   await user.keyboard('{Enter}');
-  await waitFor(() => expect(panel.querySelector('.rag-chat__answer')).not.toBeNull());
+  await within(panel).findByRole('link', { name: 'Release runbook' });
   return panel;
 };
 

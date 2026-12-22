@@ -10,6 +10,7 @@ import { repoPath } from './support/repo.js';
 import { queryLambda, synthRetrieval } from './support/synth.js';
 
 const router = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/router.ts'), 'utf8');
+const limiter = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/limiter.ts'), 'utf8');
 const client = readFileSync(repoPath('frontend/packages/backstage-plugin-rag/src/chat/client.ts'), 'utf8');
 
 const literalOf = (src: string, name: string): string | undefined =>
@@ -32,7 +33,7 @@ describe('the Backstage plugins use the header names of contracts/http-headers.t
 describe('the error kinds the backend plugin emits are in contracts/query-response.contract.json', () => {
   const emitted = [
     ...[...router.matchAll(/kind:\s*'([^']+)'/g)].map((m) => m[1]!),
-    literalOf(router, 'BUSY_KIND'),
+    literalOf(limiter, 'BUSY_KIND'),
   ].filter((kind): kind is string => kind !== undefined);
 
   it('the scan finds the 3 kinds it emits', () => {
@@ -47,10 +48,10 @@ describe('the error kinds the backend plugin emits are in contracts/query-respon
 // The backend plugin cannot import infra (its workspace must stay self-contained), so it holds its own copies of
 // 2 numbers that derive from the query Lambda: how many questions may be in flight (the reserved concurrency
 // minus 2 slots left for other callers) and how long a lost question may still run (the Lambda timeout plus 5 s).
-// There is no runtime link, so this reads router.ts as text and compares the numbers with the synthesized Lambda.
+// There is no runtime link, so this reads router.ts and limiter.ts as text and compares the numbers with the synthesized Lambda.
 describe('the backend plugin limits follow the query Lambda', () => {
   const numberOf = (name: string): number =>
-    Number(new RegExp(`const ${name}\\s*=\\s*([0-9_]+)`).exec(router)?.[1]?.replaceAll('_', ''));
+    Number(new RegExp(`const ${name}\\s*=\\s*([0-9_]+)`).exec(router + limiter)?.[1]?.replaceAll('_', ''));
   const lambda = queryLambda(synthRetrieval({ opsAlertEmail: 'ops@example.test' })).Properties as unknown as {
     ReservedConcurrentExecutions: number;
     Timeout: number;

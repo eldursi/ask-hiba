@@ -16,7 +16,7 @@ The chat client waits longer than API Gateway, the service that fronts the API, 
 
 ### Q1.2 A status without a JSON `error`
 
-A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `error`. When the body parses as JSON, a 429, 502, 503 or 504 without a string `error` becomes `request/rate-limited`, and a body that is not JSON becomes `network_error`. This mapping is correct for the Backstage backend plugin, which calls the API for the chat, and for the gateway.
+A 401 or 403 maps to `not_allowed` when the body is not JSON or has no string `error`. When the body parses as JSON, a 429, 502, 503 or 504 without a string `error` becomes the client kind `busy`, which carries the `Retry-After` wait in seconds when the response named one, and a body that is not JSON becomes `network_error`. This mapping is correct for the Backstage backend plugin, which calls the API for the chat, and for the gateway.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|

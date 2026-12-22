@@ -25,7 +25,7 @@ interface UseRagQueryResult {
 /**
  * Drives a single `RagClient.query()` call and tracks its loading state.
  *
- * This hook is the only loading-state owner for `<RagChat>`, so the
+ * This hook is the only loading-state owner for the chat, so the
  * three things that can go wrong with an in-flight request are handled once, here:
  *
  * 1. **It never comes back.** Every call carries the `RAG_QUERY_TIMEOUT_MS` deadline, after which the request
@@ -116,15 +116,21 @@ interface UseRagConversationResult {
   reset: () => void;
   loading: boolean;
   conversation: RagConversation;
+  /** The question in flight, drawn as a bubble until its turn joins the thread; else null. */
+  pendingQuestion: string | null;
 }
 
 /**
- * The thread `<RagChat>` shows, on top of `useRagQuery`, which keeps the deadline, cancel and
+ * The thread the chat shows, on top of `useRagQuery`, which keeps the deadline, cancel and
  * unmount rules. The backend keeps the conversation's memory; this hook keeps the session id and
  * the turns, in memory only (`conversation.ts` says why).
  *
  * A reset bumps a generation counter, so an answer still in flight when the reader starts a new
  * conversation is dropped instead of landing in the new, empty thread.
+ *
+ * The pending question is tracked by request id, never by its text: the same text can be asked
+ * twice. Only the request that still owns the pending question clears it, so a dropped result
+ * (overtaken or reset) never clears a newer question's bubble.
  */
 export const useRagConversation = (client: RagClient): UseRagConversationResult => {
   const { ask: askOnce, cancel, dropInFlight, loading } = useRagQuery(client);
@@ -132,15 +138,21 @@ export const useRagConversation = (client: RagClient): UseRagConversationResult 
   /** The latest conversation, read at ask time: a quick second question still sees the newest session. */
   const latest = useRef<RagConversation>(NEW_CONVERSATION);
   const generation = useRef(0);
+  const [pending, setPending] = useState<{ id: number; text: string } | null>(null);
+  const lastPendingId = useRef(0);
 
   const ask = useCallback(
     async (text: string) => {
       const started = generation.current;
       const { sessionId } = latest.current;
+      lastPendingId.current += 1;
+      const id = lastPendingId.current;
+      setPending({ id, text });
       const next = await askOnce(text, sessionId);
       if (!next || started !== generation.current) return null;
       latest.current = addTurn(latest.current, text, next);
       setConversation(latest.current);
+      setPending((current) => (current?.id === id ? null : current));
       return next;
     },
     [askOnce],
@@ -151,9 +163,10 @@ export const useRagConversation = (client: RagClient): UseRagConversationResult 
     latest.current = NEW_CONVERSATION;
     dropInFlight();
     setConversation(NEW_CONVERSATION);
+    setPending(null);
   }, [dropInFlight]);
 
-  return { ask, cancel, reset, loading, conversation };
+  return { ask, cancel, reset, loading, conversation, pendingQuestion: pending?.text ?? null };
 };
 
 /** Where a feedback post is: not sent, in flight, sent or failed. */
