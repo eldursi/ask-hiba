@@ -47,6 +47,8 @@ We answer each question with one retrieval pass and a fixed set of calls, not an
 
 In order to release only answers that the passages support, the Answer policy first resolves citations (refusing if nothing resolves), then runs the [Grounding](../glossary.md#grounding) check and, when enabled, the [Non-answer check](../glossary.md#non-answer-check). Any failed check returns a [Refusal](../glossary.md#refusal) (HTTP 200, not an error). To see each check and the 3 refusal texts, read [Stage 8: Answer policy](question-path-reference.md#stage-8-answer-policy).
 
+3 parts of this path are deployment settings in the [configuration reference](../deploy/configuration-reference.md): the grounding threshold (`groundingThreshold`, 0.6 in production), whether the Non-answer check runs (`nonAnswerCheck`) and the answer model (`modelArn`). The citation check, the screening of the question and the masking of personal data are fixed in the code.
+
 ??? example "Each check can end the request with a refusal"
 
     <div role="region" aria-label="Each check can end the request with a refusal. Scroll horizontally to read the diagram." tabindex="0" style="overflow-x: auto;">

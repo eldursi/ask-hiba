@@ -30,9 +30,9 @@ The chat refuses with `"I couldn't find an answer to this in the docs."` when on
 2. The [Grounding](../glossary.md#answers-and-refusals) check found that the passages do not support the answer.
 3. The generated answer was longer than 5,000 characters, which exceeds the grounding check's input limit, so the system refuses rather than returning an unchecked answer.
 
-When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's own reply says it could not find the answer, the chat shows the model's own sentence under the same title ("Couldn't find an answer") and hint ("Try other words, or name the project or space."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
+When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's reply says it could not find the answer, the chat shows that reply under the same title ("Couldn't find an answer") and hint ("Try other words, or name the project or space."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
 
-Ask again with other words, or name the GitLab project or Confluence space. If you know the page exists, check that its project or space is configured for import and tell the Owner with "Report a problem".
+Ask again with different phrasing, or name the GitLab project or Confluence space. If you know the page exists, check that its project or space is configured for import and tell the Owner with "Report a problem".
 
 <a id="guardrail-block-outside-what-i-can-answer"></a>
 
@@ -40,7 +40,7 @@ Ask again with other words, or name the GitLab project or Confluence space. If y
 
 The [Guardrail](../glossary.md#answers-and-refusals) blocks harmful questions or answers and masks personal data in answers. When the Guardrail blocks a question, the chat shows the title "Outside what I can answer" and the sentence "I can't help with this request." It has no hint and no sources.
 
-Ask a question about the internal docs instead. Other words for the same request get the same result.
+Ask a question about the internal docs instead. Rephrasing the same request does not help: the Guardrail blocks it again.
 
 <a id="feedback"></a>
 
@@ -103,7 +103,7 @@ An error box replaces the reply: its title names the problem and the message und
 | Something went wrong | "HIBA did not answer in time. Try again." | The plugin timeout (`rag.timeoutMs`) is lower than the browser's 35-second wait and the API took longer. | Try again. | Plugin | Yes: the API keeps running. | The Owner or Backstage owner (raise `rag.timeoutMs`). |
 | Something went wrong | "Couldn't connect to HIBA. Check your connection and try again." | The browser lost the connection, or could not read the reply. | Check your connection and try again. | Browser | Unknown | The Owner, if it repeats. |
 | Something went wrong | "Request failed with status N" | The browser received an unexpected status with no message (such as HTTP 500). | Try again shortly. | Browser | Unknown | The Owner, if it repeats. |
-| Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask with other words. | API | Yes | The Developer, if normal questions get it. |
+| Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask again with different phrasing. | API | Yes | The Developer, if normal questions get it. |
 | Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4,000 characters. The chat box sets no limit, so you learn this only after you send. | Shorten the question. | API | No | Nobody. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or origin (points to a changed setup when seen in Backstage). | Report it. | API | No | The Developer or the Owner. |
 | Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended, or the API requires a shared secret that Backstage did not send or has an old value for. | Sign in to Backstage again. Report it if it stays. | Plugin or Backstage, or API | No | The Owner or Backstage owner (`rag.sharedSecret`). |
