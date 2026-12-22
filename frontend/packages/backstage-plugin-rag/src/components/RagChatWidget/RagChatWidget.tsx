@@ -1,11 +1,14 @@
-// The floating "HIBA" widget: a Fab fixed bottom-right that opens a right-hand,
-// modal panel with the themed `<RagChat>`. The host mounts it once at the app root, next to
-// `<SignalsDisplay />`, so it is on every page.
-import { useCallback, useId, useRef, useState } from 'react';
-import { Drawer, Fab, IconButton, Typography, makeStyles } from '@material-ui/core';
+// The floating "HIBA" widget: a Fab fixed bottom-right that opens a right-hand, modal panel with
+// the chat. The host mounts it once at the app root, next to `<SignalsDisplay />`, so it is on
+// every page. The widget owns the client and the conversation; `Thread` and `Composer` draw them.
+import { useId, useRef, useState } from 'react';
+import { Drawer, Fab, IconButton, Tooltip, Typography, makeStyles } from '@material-ui/core';
 import { AddBox as NewConversationIcon, Close as CloseIcon, QuestionAnswer as AskIcon } from '@material-ui/icons';
 import { WIDGET } from '../../chat/answer-view-model.js';
-import { ThemedRagChat } from '../ThemedRagChat/ThemedRagChat.js';
+import { useRagConversation } from '../../chat/hooks.js';
+import { useRagClient } from '../../hooks/useRagClient.js';
+import { Composer } from '../Composer/Composer.js';
+import { Thread } from '../Thread/Thread.js';
 
 const useStyles = makeStyles(
   (theme) => ({
@@ -15,6 +18,7 @@ const useStyles = makeStyles(
       bottom: 24,
       zIndex: theme.zIndex.speedDial,
     },
+    // The thread scrolls and the question box stays at the bottom of the panel.
     paper: {
       width: 420,
       maxWidth: '100vw',
@@ -32,12 +36,6 @@ const useStyles = makeStyles(
       padding: theme.spacing(1, 1, 1, 2),
       borderBottom: `1px solid ${theme.palette.divider}`,
     },
-    // The chat fills the panel: its thread scrolls and its question box stays at the bottom.
-    body: {
-      flex: 1,
-      minHeight: 0,
-      overflow: 'hidden',
-    },
   }),
   { name: 'RagChatWidget' },
 );
@@ -50,20 +48,16 @@ const useStyles = makeStyles(
  */
 export const RagChatWidget = (): React.JSX.Element => {
   const classes = useStyles();
+  const client = useRagClient();
+  const { ask, cancel, reset, loading, conversation, pendingQuestion } = useRagConversation(client);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const titleId = useId();
-  const paperRef = useRef<HTMLDivElement>(null);
-  // `<RagChat>` hands over its `reset` once there is a turn (a callback, not a remount, so the
-  // chat core keeps its own reset and stays free of Material UI); null hides the button.
-  const [newConversation, setNewConversation] = useState<(() => void) | null>(null);
-  const offerNewConversation = useCallback((reset: (() => void) | null) => setNewConversation(() => reset), []);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const hasTurns = conversation.turns.length > 0;
 
-  const close = useCallback(() => setOpen(false), []);
   // The question field, not the panel, gets focus: asking is the only thing to do here.
-  const focusQuestion = useCallback(() => {
-    paperRef.current?.querySelector<HTMLTextAreaElement>('textarea.rag-chat__input')?.focus();
-  }, []);
+  const focusQuestion = (): void => inputRef.current?.focus();
 
   return (
     <>
@@ -81,12 +75,11 @@ export const RagChatWidget = (): React.JSX.Element => {
         anchor="right"
         variant="temporary"
         open={open}
-        onClose={close}
+        onClose={() => setOpen(false)}
         ModalProps={{ keepMounted: true }}
         SlideProps={{ onEntered: focusQuestion }}
         PaperProps={{
           id: panelId,
-          ref: paperRef,
           role: 'dialog',
           'aria-modal': true,
           'aria-labelledby': titleId,
@@ -98,27 +91,27 @@ export const RagChatWidget = (): React.JSX.Element => {
             {WIDGET.title}
           </Typography>
           <div>
-            {newConversation && (
-              <IconButton
-                aria-label={WIDGET.newConversation}
-                title={WIDGET.newConversation}
-                onClick={() => {
-                  newConversation();
-                  // The button disappears with the thread: focus goes to the question box.
-                  focusQuestion();
-                }}
-              >
-                <NewConversationIcon />
-              </IconButton>
+            {hasTurns && (
+              <Tooltip title={WIDGET.newConversation}>
+                <IconButton
+                  aria-label={WIDGET.newConversation}
+                  onClick={() => {
+                    reset();
+                    // The button disappears with the thread: focus goes to the question box.
+                    focusQuestion();
+                  }}
+                >
+                  <NewConversationIcon />
+                </IconButton>
+              </Tooltip>
             )}
-            <IconButton aria-label={WIDGET.close} onClick={close}>
+            <IconButton aria-label={WIDGET.close} onClick={() => setOpen(false)}>
               <CloseIcon />
             </IconButton>
           </div>
         </div>
-        <div className={classes.body}>
-          <ThemedRagChat onNewConversationChange={offerNewConversation} />
-        </div>
+        <Thread conversation={conversation} loading={loading} pendingQuestion={pendingQuestion} />
+        <Composer onAsk={ask} onStop={cancel} loading={loading} hasTurns={hasTurns} inputRef={inputRef} />
       </Drawer>
     </>
   );

@@ -5,7 +5,7 @@ import { useRagConversation } from '../../src/chat/hooks.js';
 import type { RagAnswer, RagResult } from '../../src/chat/types.js';
 
 /**
- * `useRagConversation`: the thread `<RagChat>` shows. Each question sends back
+ * `useRagConversation`: the thread the chat shows. Each question sends back
  * the session the last answer ended in; "New conversation" forgets the turns and the session.
  * Timeout, cancel and unmount come from `useRagQuery`, pinned in `useRagQuery.test.tsx`.
  */

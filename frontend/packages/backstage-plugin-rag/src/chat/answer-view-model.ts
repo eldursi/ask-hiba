@@ -1,6 +1,6 @@
 /**
- * The answer view-model: every display decision for a `/query` result, made once. `<RagChat>`
- * only draws what this returns, so a new display field is added here, in `toAnswerView`, not in
+ * The answer view-model: every display decision for a `/query` result, made once. The components
+ * only draw what this returns, so a new display field is added here, in `toAnswerView`, not in
  * the components. Pure and framework-free.
  */
 import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from './errors.js';

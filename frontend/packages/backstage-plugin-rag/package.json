@@ -2,7 +2,7 @@
   "name": "@internal/plugin-rag",
   "version": "0.1.0",
   "private": true,
-  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Renders <RagChat> (src/chat/) in the host's Material-UI theme and calls the RAG API through the rag backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
+  "description": "Backstage frontend plugin: the 'HIBA' floating widget. Draws the chat with Material UI in the host's theme and calls the RAG API through the rag backend plugin (Backstage sign-in; the intended route, not an enforced boundary).",
   "backstage": {
     "role": "frontend-plugin"
   },
@@ -20,11 +20,9 @@
     "dist",
     "app-config.rag.example.yaml"
   ],
-  "sideEffects": [
-    "*.css"
-  ],
+  "sideEffects": false,
   "scripts": {
-    "build": "tsc -p tsconfig.json && cp src/chat/styles.css dist/chat/styles.css",
+    "build": "tsc -p tsconfig.json",
     "pack:check": "pnpm pack --dry-run",
     "prepack": "pnpm run build",
     "test": "vitest run",

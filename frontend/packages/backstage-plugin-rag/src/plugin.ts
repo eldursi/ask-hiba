@@ -2,8 +2,8 @@
 import { createComponentExtension, createPlugin } from '@backstage/core-plugin-api';
 
 /**
- * The RAG Backstage frontend plugin. The widget renders `<RagChat>` (`src/chat/`) through a
- * Material-UI theme bridge, and calls the rag backend plugin through `discoveryApi`/`fetchApi`.
+ * The RAG Backstage frontend plugin. The widget draws the chat with Material UI in the host's theme
+ * (`src/components/`) and calls the rag backend plugin through `discoveryApi`/`fetchApi`.
  */
 export const ragPlugin = createPlugin({ id: 'rag' });
 

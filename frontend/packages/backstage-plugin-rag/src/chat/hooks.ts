@@ -25,7 +25,7 @@ interface UseRagQueryResult {
 /**
  * Drives a single `RagClient.query()` call and tracks its loading state.
  *
- * This hook is the only loading-state owner for `<RagChat>`, so the
+ * This hook is the only loading-state owner for the chat, so the
  * three things that can go wrong with an in-flight request are handled once, here:
  *
  * 1. **It never comes back.** Every call carries the `RAG_QUERY_TIMEOUT_MS` deadline, after which the request
@@ -121,7 +121,7 @@ interface UseRagConversationResult {
 }
 
 /**
- * The thread `<RagChat>` shows, on top of `useRagQuery`, which keeps the deadline, cancel and
+ * The thread the chat shows, on top of `useRagQuery`, which keeps the deadline, cancel and
  * unmount rules. The backend keeps the conversation's memory; this hook keeps the session id and
  * the turns, in memory only (`conversation.ts` says why).
  *

@@ -1,7 +1,7 @@
-// The floating "HIBA" widget: a Fab that opens a right-hand panel with `<RagChat>`.
-// Everything below the Backstage API fakes is real: the widget, the theme bridge, `useRagClient`,
-// `RagClient` and `<RagChat>`. Chat behaviour (answers, refusals, errors, the thread) is pinned
-// once, in `test/chat/RagChat.test.tsx`; this file pins what the plugin adds.
+// The floating "HIBA" widget: a Fab that opens a right-hand panel with the chat.
+// Everything below the Backstage API fakes is real: the widget, `useRagClient`, `RagClient`,
+// `Thread` and `Composer`. Chat behaviour (answers, refusals, errors, the thread) is pinned
+// once, in `RagChatBehaviour.test.tsx`; this file pins what the panel adds.
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -86,7 +86,7 @@ describe('RagChatWidget: open and close', () => {
     const feedbackField = within(panel).getByRole('textbox', { name: 'What went wrong?' });
     const questionField = within(panel).getByRole('textbox', { name: /ask a question/i });
     expect(feedbackField.tagName).toBe('TEXTAREA');
-    expect(questionField.classList.contains('rag-chat__input')).toBe(true);
+    expect(questionField).not.toBe(feedbackField);
 
     await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -134,12 +134,11 @@ describe('RagChatWidget: New conversation', () => {
     const close = within(panel).getByRole('button', { name: 'Close HIBA' });
     expect(newConversation!.compareDocumentPosition(close) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(newConversation!.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(panel.querySelector('.rag-chat')?.contains(newConversation!)).toBe(false);
 
     await user.click(newConversation!);
 
     expect(within(panel).queryByText('Release runbook')).toBeNull();
-    expect(panel.querySelector('.rag-chat__question')).toBeNull();
+    expect(within(panel).queryByText('how do I roll back?')).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'New conversation' })).toBeNull();
     // The button is gone, so focus goes back to the question box.
     expect(document.activeElement).toBe(field);

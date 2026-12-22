@@ -1,4 +1,4 @@
-// The keyboard rule for the question box, written once. `<RagChat>` calls it. Must not touch the
+// The keyboard rule for the question box, written once. `Composer` calls it. Must not touch the
 // DOM or React.
 
 /** The fields of a keydown event the rule reads. A React or DOM `KeyboardEvent` fits. */

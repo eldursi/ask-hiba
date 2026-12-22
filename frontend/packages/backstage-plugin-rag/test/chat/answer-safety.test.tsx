@@ -1,28 +1,33 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnswerView } from '../../src/chat/AnswerView.js';
 import { ragErrorMessage, toErrorView } from '../../src/chat/answer-view-model.js';
-import { RagClient } from '../../src/chat/client.js';
 import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import type { RagAnswer } from '../../src/chat/types.js';
+import { AnswerView } from '../../src/components/AnswerView/AnswerView.js';
+import { json, renderInTheme, setUpBackstage } from '../backstage-fakes.js';
+
+vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
+  const { fakeUseApi } = await import('../backstage-fakes.js');
+  return { ...(await importOriginal<object>()), useApi: fakeUseApi };
+});
 
 /**
  * Text in an answer must not pass for a citation marker, a link must be a web link, and an
  * internal error text must not reach the reader.
  */
 
-const client = new RagClient({
-  apiBaseUrl: () => 'https://api.example.com',
-  fetchImpl: (async () => new Response('{}')) as typeof fetch,
-});
-
-const answerWith = (text: string): RagAnswer => {
+const answerWith = (text: string, sourceUri = 'https://docs.example.com/sky'): RagAnswer => {
   return {
     answer: text,
-    citations: [{ title: 'Sky FAQ', sourceUri: 'https://docs.example.com/sky' }],
+    citations: [{ title: 'Sky FAQ', sourceUri }],
     refused: false,
     traceId: 't-1',
   };
+};
+
+const renderAnswer = (answer: RagAnswer) => {
+  setUpBackstage({ respond: () => json(200, { ok: true }) });
+  return renderInTheme(<AnswerView answer={answer} />);
 };
 
 afterEach(() => {
@@ -31,27 +36,54 @@ afterEach(() => {
 });
 
 describe('AnswerView links', () => {
-  it('does not style a written link titled "Source 1" as a citation marker', () => {
-    render(<AnswerView answer={answerWith('See [1](https://evil.example "Source 1") now.')} client={client} />);
+  it('does not mark a written link titled "Source 1" as a citation marker', () => {
+    renderAnswer(answerWith('See [1](https://evil.example "Source 1") now.'));
     const spoof = screen.getByRole('link', { name: '1' });
     expect(spoof).toHaveAttribute('href', 'https://evil.example');
-    expect(spoof).not.toHaveClass('rag-chat__marker');
+    expect(spoof).not.toHaveAttribute('data-rag-marker');
     expect(spoof).not.toHaveAttribute('aria-label');
   });
 
-  it('still styles the real marker for source 1', () => {
-    render(<AnswerView answer={answerWith('Blue [1].')} client={client} />);
-    expect(screen.getByRole('link', { name: 'Source 1' })).toHaveClass('rag-chat__marker');
+  it('still marks the real marker for source 1', () => {
+    renderAnswer(answerWith('Blue [1].'));
+    const marker = screen.getByRole('link', { name: 'Source 1' });
+    expect(marker).toHaveAttribute('data-rag-marker', 'true');
+    expect(marker).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it.each(['javascript:alert(1)', 'mailto:a@example.com', 'data:text/html,x', 'ftp://example.com/x'])(
     'draws a %s link as plain text, not a link',
     (url) => {
-      render(<AnswerView answer={answerWith(`Click [here](${url}) please.`)} client={client} />);
+      renderAnswer(answerWith(`Click [here](${url}) please.`));
       expect(screen.queryByRole('link', { name: 'here' })).not.toBeInTheDocument();
       expect(screen.getByText('here')).toBeInTheDocument();
     },
   );
+});
+
+describe('AnswerView citations', () => {
+  it.each(['https://docs.example.com/sky', 'http://docs.example.com/sky'])(
+    'draws a source with a %s address as a link that opens in a new tab',
+    (sourceUri) => {
+      renderAnswer(answerWith('Blue.', sourceUri));
+      const link = screen.getByRole('link', { name: 'Sky FAQ' });
+      expect(link).toHaveAttribute('href', sourceUri);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    },
+  );
+
+  it('draws a source with an s3:// address as text, not a link', () => {
+    renderAnswer(answerWith('Blue.', 's3://bucket/docs/sky.md'));
+    expect(screen.getByText('Sky FAQ')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Sky FAQ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('keeps the number of a source without a link readable', () => {
+    renderAnswer(answerWith('Blue.', 's3://bucket/docs/sky.md'));
+    expect(screen.getByRole('listitem')).toHaveTextContent('1Sky FAQ');
+  });
 });
 
 describe('ragErrorMessage for a network failure', () => {
@@ -78,7 +110,7 @@ describe('Copy answer button', () => {
           }),
       },
     });
-    const { unmount } = render(<AnswerView answer={answerWith('Blue.')} client={client} />);
+    const { unmount } = renderAnswer(answerWith('Blue.'));
     act(() => {
       screen.getByRole('button', { name: 'Copy answer' }).click();
     });
@@ -87,6 +119,23 @@ describe('Copy answer button', () => {
       finish();
       await Promise.resolve();
     });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('clears the "Copied" timer when the answer unmounts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
+    const { unmount } = renderAnswer(answerWith('Blue.'));
+    act(() => {
+      screen.getByRole('button', { name: 'Copy answer' }).click();
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(1);
+
+    unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
 });
