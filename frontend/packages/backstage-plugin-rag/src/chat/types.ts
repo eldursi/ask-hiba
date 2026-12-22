@@ -79,6 +79,11 @@ export interface RagError {
   traceId?: string;
   /** Present after the index read, including unknown age on a failed read. */
   index?: RagIndexStatus;
+  /**
+   * Set only on a client-synthesised busy error (429/502/503/504 with no contract body):
+   * positive seconds from `Retry-After`, or null when the header is missing or not a positive integer.
+   */
+  retryAfterSeconds?: number | null;
 }
 
 /** Discriminated result of a `RagClient.query()` call. Never thrown, always returned. */

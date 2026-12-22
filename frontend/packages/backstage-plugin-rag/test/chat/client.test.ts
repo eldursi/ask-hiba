@@ -345,8 +345,40 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     const result = await client.query('hello');
 
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(ragErrorMessage(result.error)).toBe('HIBA is busy. Try again in 5 seconds.');
+    if (!result.ok) {
+      expect(result.error.retryAfterSeconds).toBe(5);
+      expect(ragErrorMessage(result.error)).toBe('HIBA is busy. Try again in 5 seconds.');
+    }
   });
+
+  it.each([
+    ['1', 1, 'HIBA is busy. Try again in 1 second.'],
+    [null, null, 'HIBA is busy. Try again in a few seconds.'],
+    ['Wed, 21 Oct 2026 07:28:00 GMT', null, 'HIBA is busy. Try again in a few seconds.'],
+    ['0', null, 'HIBA is busy. Try again in a few seconds.'],
+  ])(
+    'populates retryAfterSeconds for bodiless 429 with Retry-After %s and formats via ragErrorMessage',
+    async (header, expectedSeconds, expectedMessage) => {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (header !== null) headers['retry-after'] = header;
+      const { fetchImpl } = fakeFetch(
+        () => new Response(JSON.stringify({ message: 'Too Many Requests' }), { status: 429, headers }),
+      );
+      const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+
+      const result = await client.query('hello');
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toEqual({
+          error: 'busy (HTTP 429)',
+          kind: 'request/rate-limited',
+          retryAfterSeconds: expectedSeconds,
+        });
+        expect(ragErrorMessage(result.error)).toBe(expectedMessage);
+      }
+    },
+  );
 
   it('keeps the backend sentence when the body has a contract error', async () => {
     const body = { error: 'You already have a question in progress.', kind: 'request/rate-limited' };
@@ -356,6 +388,26 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
     const result = await client.query('hello');
 
     expect(result).toEqual({ ok: false, status: 429, error: body });
+  });
+
+  it('keeps retryAfterSeconds undefined and preserves the backend message on a contract 429 with Retry-After', async () => {
+    const body = { error: 'You already have a question in progress.', kind: 'request/rate-limited' };
+    const { fetchImpl } = fakeFetch(
+      () =>
+        new Response(JSON.stringify(body), {
+          status: 429,
+          headers: { 'content-type': 'application/json', 'retry-after': '5' },
+        }),
+    );
+    const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
+
+    const result = await client.query('hello');
+
+    expect(result).toEqual({ ok: false, status: 429, error: body });
+    if (!result.ok) {
+      expect(result.error.retryAfterSeconds).toBeUndefined();
+      expect(ragErrorMessage(result.error)).toBe('You already have a question in progress.');
+    }
   });
 
   it('a 500 without an error field is still unknown, not busy', async () => {

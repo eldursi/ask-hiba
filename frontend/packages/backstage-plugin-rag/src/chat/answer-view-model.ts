@@ -72,12 +72,12 @@ const formatDate = (epochSeconds: number): string => {
   return new Date(epochSeconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
 };
 
-/** True for an http(s) URL. Anything else - an s3:// URI, a bare path, junk - is not a link. */
-const isHttpUrl = (value: string | undefined): value is string => {
-  if (!value) return false;
+/** True for an `http:` or `https:` URL: anything else (an s3:// URI, a bare path, junk) is not a link. */
+export const isWebLink = (href: string | undefined): href is string => {
+  if (!href) return false;
   try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
+    const { protocol } = new URL(href);
+    return protocol === 'http:' || protocol === 'https:';
   } catch {
     return false;
   }
@@ -88,7 +88,7 @@ export const toCitationView = (citation: RagCitation, index: number): CitationVi
   return {
     index,
     label: citation.title?.trim() || citation.sourceUri || `Source ${index}`,
-    href: isHttpUrl(citation.sourceUri) ? citation.sourceUri : null,
+    href: isWebLink(citation.sourceUri) ? citation.sourceUri : null,
     ...(citation.modifiedAt === undefined ? {} : { updated: `updated ${formatDate(citation.modifiedAt)}` }),
   };
 };
@@ -164,17 +164,6 @@ const markerTitle = (sourceNumber: number | string): string => {
 
 /** The attribute `citationLinker` puts on each link it makes: text written in an answer cannot set it. */
 export const MARKER_ATTRIBUTE = 'data-rag-marker';
-
-/** True for an `http:` or `https:` URL: the only links an answer may draw as links. */
-export const isWebLink = (href: string | undefined): boolean => {
-  if (!href) return false;
-  try {
-    const { protocol } = new URL(href);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
-  }
-};
 
 const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
 
@@ -315,19 +304,27 @@ export const toAnswerView = (answer: RagAnswer, now: number = Date.now()): Answe
  */
 type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
 
-/** The tone of an error kind: what sort of problem the reader sees. */
-export const errorTone = (kind: RagErrorKind): RagErrorTone => {
+/** The heading of a busy service, shared between `errorTitle` and `ragErrorMessage`. */
+const BUSY_TITLE = 'HIBA is busy';
+
+/**
+ * The tone and heading for each error kind, decided together so every kind has both and no tone
+ * branch is unreachable. Exhaustive on purpose: a new kind is a compile error here.
+ */
+const errorClassification = (kind: RagErrorKind): { tone: RagErrorTone; title: string } => {
   switch (kind) {
     // A budget, not a fault. The user needs to know it resets, not that something failed.
     case 'cost/over-cap':
-      return 'budget';
+      return { tone: 'budget', title: 'Daily limit reached' };
     // Temporary and deliberate. The Spend stop is an Owner stop: it does not reset by itself,
     // so it is a pause, not a daily allowance.
     case 'cost/spend-stop':
+      return { tone: 'paused', title: 'Paused: spending limit' };
     // Busy: a rate limit or a full service, from the Backstage backend, the API Gateway stage
-    // throttle, or a 429/502/503/504 without a contract body. It passes in seconds.
+    // throttle, or a 429/502/503/504 without a contract body. Same tone as a pause, but the
+    // reader must not think answering was switched off. It passes in seconds.
     case 'request/rate-limited':
-      return 'paused';
+      return { tone: 'paused', title: BUSY_TITLE };
     // The request itself could not be answered as asked - rephrasing or a different question is
     // the next move, which is not the same advice as "try again later".
     case 'retrieval/invalid-input':
@@ -337,18 +334,18 @@ export const errorTone = (kind: RagErrorKind): RagErrorTone => {
     case 'request/malformed':
     case 'request/unsupported-media-type':
     case 'request/disallowed-origin':
-      return 'rejected';
+      return { tone: 'rejected', title: "Couldn't answer that" };
     // The caller stopped it, or the client's own deadline did. Not a failure to report.
     case 'timeout':
     case 'cancelled':
-      return 'stopped';
+      return { tone: 'stopped', title: 'Request stopped' };
     // A proxy in front of the API refused the request. The next move is to sign in again or ask
     // the proxy's admins: not "try again later" and not "rephrase".
     case 'not_allowed':
     // The API's own 403 in secret-header mode: the caller did not come through the Backstage
     // backend plugin that holds the secret, or the plugin holds a stale one. Same next move as above.
     case 'request/forbidden':
-      return 'blocked';
+      return { tone: 'blocked', title: 'Access refused' };
     // Everything else is ours to fix, and the user can only be told that it is being seen.
     case 'retrieval/backend-unavailable':
     case 'retrieval/permanent':
@@ -361,37 +358,18 @@ export const errorTone = (kind: RagErrorKind): RagErrorTone => {
     case 'serving/unexpected':
     case 'network_error':
     case 'unknown_error':
-      return 'broken';
+      return { tone: 'broken', title: 'Something went wrong' };
   }
 };
 
-/** The heading of a busy service; `client.ts` builds its fallback sentence from it. */
-export const BUSY_TITLE = 'HIBA is busy';
+/** The tone of an error kind: what sort of problem the reader sees. */
+export const errorTone = (kind: RagErrorKind): RagErrorTone => errorClassification(kind).tone;
 
 /**
  * The heading a user reads above the message: it says which kind of problem this is before
  * they read the backend's own sentence.
  */
-export const errorTitle = (kind: RagErrorKind): string => {
-  // Same tone as a pause, but the reader must not think answering was switched off.
-  if (kind === 'request/rate-limited') return BUSY_TITLE;
-  // The Spend stop stays on until an Owner resets it (it is not the daily cap).
-  if (kind === 'cost/spend-stop') return 'Paused: spending limit';
-  switch (errorTone(kind)) {
-    case 'budget':
-      return 'Daily limit reached';
-    case 'paused':
-      return 'Answering is paused';
-    case 'rejected':
-      return "Couldn't answer that";
-    case 'stopped':
-      return 'Request stopped';
-    case 'blocked':
-      return 'Access refused';
-    case 'broken':
-      return 'Something went wrong';
-  }
-};
+export const errorTitle = (kind: RagErrorKind): string => errorClassification(kind).title;
 
 /** What the category picker shows for a wire key. */
 export const feedbackCategoryLabel = (category: FeedbackCategory): string => {
@@ -436,6 +414,16 @@ export const ragErrorMessage = (error: RagError): string => {
     case RAG_ERROR_KIND.notAllowed:
     case 'request/forbidden':
       return 'HIBA refused this request. If you use Backstage, sign in again.';
+    // Synthesised busy error (bodiless 429/502/503/504): retryAfterSeconds is set to positive
+    // seconds or null. Contract 429s leave retryAfterSeconds undefined so their message passes through.
+    case 'request/rate-limited': {
+      if (error.retryAfterSeconds === undefined) return error.error;
+      const wait =
+        error.retryAfterSeconds !== null && error.retryAfterSeconds > 0
+          ? `${error.retryAfterSeconds} second${error.retryAfterSeconds === 1 ? '' : 's'}`
+          : 'a few seconds';
+      return `${BUSY_TITLE}. Try again in ${wait}.`;
+    }
     default:
       return error.error;
   }

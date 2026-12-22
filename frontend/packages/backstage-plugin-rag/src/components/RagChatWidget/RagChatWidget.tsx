@@ -62,7 +62,7 @@ export const RagChatWidget = (): React.JSX.Element => {
   const close = useCallback(() => setOpen(false), []);
   // The question field, not the panel, gets focus: asking is the only thing to do here.
   const focusQuestion = useCallback(() => {
-    paperRef.current?.querySelector('textarea')?.focus();
+    paperRef.current?.querySelector<HTMLTextAreaElement>('textarea.rag-chat__input')?.focus();
   }, []);
 
   return (

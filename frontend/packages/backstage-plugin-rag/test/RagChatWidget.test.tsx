@@ -79,6 +79,22 @@ describe('RagChatWidget: open and close', () => {
     const reopened = (await openPanel()).panel;
     expect(within(reopened).getByText('Release runbook')).toBeTruthy();
   });
+
+  it('focuses the question input, not an open feedback textarea, when reopened', async () => {
+    const { user, panel } = await ask(() => json(200, fixture));
+    await user.click(within(panel).getByRole('button', { name: 'Report a problem with this answer' }));
+    const feedbackField = within(panel).getByRole('textbox', { name: 'What went wrong?' });
+    const questionField = within(panel).getByRole('textbox', { name: /ask a question/i });
+    expect(feedbackField.tagName).toBe('TEXTAREA');
+    expect(questionField.classList.contains('rag-chat__input')).toBe(true);
+
+    await user.click(within(panel).getByRole('button', { name: 'Close HIBA' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    const reopened = (await openPanel()).panel;
+    const reopenedQuestionField = within(reopened).getByRole('textbox', { name: /ask a question/i });
+    await waitFor(() => expect(document.activeElement).toBe(reopenedQuestionField));
+  });
 });
 
 describe('RagChatWidget: Backstage refusals', () => {

@@ -2,7 +2,6 @@
 // It never rejects, and it validates the wire shape here so the Chat UI renders without guards.
 // Pinned against the backend by `contracts/query-response.contract.json`.
 import { RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON, type RagClientErrorKind } from './errors.js';
-import { BUSY_TITLE } from './answer-view-model.js';
 import { RAG_BACKEND_ERROR_KINDS } from './types.js';
 import type {
   RagAnswer,
@@ -274,7 +273,13 @@ const toRagError = (body: unknown, status: number, retryAfter: string | null): R
   }
   // Reached only when the response carried no `{error}` to relay.
   if (isBackendRefusal(status)) return toNotAllowedError(status);
-  if (isBusy(status)) return { error: busyMessage(retryAfter), kind: 'request/rate-limited' };
+  if (isBusy(status)) {
+    return {
+      error: `busy (HTTP ${status})`,
+      kind: 'request/rate-limited',
+      retryAfterSeconds: parseRetryAfterSeconds(retryAfter),
+    };
+  }
   return { error: `Request failed with status ${status}`, kind: 'unknown_error' };
 };
 
@@ -290,13 +295,15 @@ const isBusy = (status: number): boolean => {
 };
 
 /**
- * The sentence for a busy service. `Retry-After` in seconds names the wait; an HTTP date, or a
- * header a cross-origin response hides, falls back to "a few seconds".
+ * Positive integer seconds from `Retry-After`, or null when the header is missing, an HTTP date,
+ * hidden by CORS, or non-positive. `ragErrorMessage` turns this into the user-facing sentence.
  */
-const busyMessage = (retryAfter: string | null): string => {
-  const seconds = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : 0;
-  const wait = seconds > 0 ? `${seconds} second${seconds === 1 ? '' : 's'}` : 'a few seconds';
-  return `${BUSY_TITLE}. Try again in ${wait}.`;
+const parseRetryAfterSeconds = (retryAfter: string | null): number | null => {
+  if (retryAfter === null) return null;
+  const trimmed = retryAfter.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const seconds = Number(trimmed);
+  return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
 };
 
 /**
