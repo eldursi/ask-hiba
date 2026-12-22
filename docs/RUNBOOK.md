@@ -45,6 +45,8 @@ Most alarms fire on the first event, which is a count of 1 or more in 5 minutes.
 
 Every alarm goes to the shared `OpsAlerts` topic in `RagIngestionStack`, which sends alert emails through SNS. Production configuration requires `opsAlertEmail`, and AWS still requires the recipient to confirm the email subscription. Until then no alarm reaches anyone, as [O1](system/failure-modes.md#o1-the-ops-email-subscription-is-not-confirmed) describes. A failed Run sends its own email instead of an alarm, as [Sync failure emails](#sync-failure-emails) describes.
 
+The names below are the production names. In a dev branch copy, every fixed name carries the suffix of the branch after its base name (`RagIngestionStack-<suffix>-import-source`, `/rag/audit-retrieval-<suffix>`); [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) sets the variables `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` for it, and the commands of the [operations procedures](operations.md#before-you-run-a-command) use them.
+
 In order to find a component in the AWS console, we use the names below. The step functions have fixed names, and the other console names contain the CDK ids plus generated parts:
 
 | Plain name | What the console shows |

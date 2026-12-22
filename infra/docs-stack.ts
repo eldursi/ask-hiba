@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { StaticSiteConstruct } from './constructs/static-site-construct.js';
 import { ENV } from './config.js';
 import { assertEuWest1 } from './region.js';
+import { scopedName } from './deployment-name.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const DOCS_SITE_PATH = join(HERE, '..', 'site'); // zensical build output (`zensical build`)
@@ -31,7 +32,7 @@ class DocsStack extends Stack {
 
 // Publish the documentation site (multi-page HTML). Build it first: `zensical build`.
 export const buildDocsStack = (app: App, isProd: boolean): DocsStack => {
-  return new DocsStack(app, 'RagDocsStack', {
+  return new DocsStack(app, scopedName(app, 'RagDocsStack'), {
     env: ENV,
     terminationProtection: isProd,
     sourcePath: DOCS_SITE_PATH,

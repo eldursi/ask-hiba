@@ -2,6 +2,7 @@
 # try-it.sh: try the deployed rag-system in the dev AWS account, step by step.
 # Dev account only: do not point it at production.
 # Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]
+# It tries the copy of the current git branch; DEPLOYMENT_NAME=<name> picks another copy, DEPLOYMENT_NAME=none the unsuffixed one.
 #   --yes  do not wait for Enter, use the suggested questions, and skip the optional sync step.
 # Stage 8 starts a sync behind a y/N question. Stage 6 writes feedback.
 # Plain-words guide: docs/deploy-dev-from-a-laptop.md, "Try it with the wizard".
@@ -42,9 +43,14 @@ warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
 EXPECTED_ACCOUNT="${EXPECTED_ACCOUNT_ID:-}"
 REGION="eu-west-1"
-INGESTION_STACK="RagIngestionStack"
-RETRIEVAL_STACK="RagRetrievalStack"
-AUDIT_LOG_GROUP="/rag/audit-retrieval"
+# The copy of the current git branch (DEPLOYMENT_NAME overrides it, "none" is the unsuffixed copy): scripts/deployment-name.sh.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# shellcheck source=scripts/deployment-name.sh
+source "$ROOT/scripts/deployment-name.sh"
+resolve_deployment_suffix "$ROOT" || exit 1
+INGESTION_STACK="$(stack_name RagIngestionStack)"
+RETRIEVAL_STACK="$(stack_name RagRetrievalStack)"
+AUDIT_LOG_GROUP="/rag/audit-retrieval${DEPLOYMENT_SUFFIX:+-$DEPLOYMENT_SUFFIX}"
 DAILY_CAP="?" # read from the query Lambda in stage 1
 DEFAULT_QUESTION="How do I request access to the handbook repository?"
 OUT_OF_CORPUS_QUESTION="What is the capital of France?"

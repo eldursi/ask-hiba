@@ -26,6 +26,11 @@
 # in --checks, --deploy and the preview, and then on to CDK; any other Region stops the script.
 # After a --deploy that includes RagRetrievalStack, the script reads the grounding guardrail back
 # (Standard tier, READY version) and exits 1 when it cannot confirm it.
+# Each git branch deploys its own copy: the stack names carry a suffix made from the branch name
+# (RagIngestionStack-<suffix>, RagRetrievalStack-<suffix>, and every fixed resource name; infra/deployment-name.ts).
+#   DEPLOYMENT_NAME=<name>  use this name instead of the git branch
+#   DEPLOYMENT_NAME=none    the copy without a suffix (RagIngestionStack, RagRetrievalStack)
+# DEPLOY_STACKS lists base names (for example RagRetrievalStack); the script adds the suffix.
 # Override auto-detection with env vars if you need to:
 #   MODEL_ARN=<arn>         skip the live Bedrock lookup: the eu. system profile ARN. An application
 #                           inference profile ARN also works; the stack then uses it as it is and
@@ -41,10 +46,17 @@ REGION="${REGION:-eu-west-1}"
 # DEPLOY_STACKS picks the stacks to deploy, for example 1 stack only:
 # DEPLOY_STACKS=RagRetrievalStack ... --exclusively.
 # Split once into an array, so no later use expands a name as a glob.
-read -r -a STACKS <<<"${DEPLOY_STACKS:-RagIngestionStack RagRetrievalStack}"
+read -r -a BASE_STACKS <<<"${DEPLOY_STACKS:-RagIngestionStack RagRetrievalStack}"
 # The dev default generation profile: the 1 typed model id, an accepted exception to rule 2.
 DEFAULT_MODEL_PROFILE_ID="eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 cd "$(dirname "$0")/.."
+# shellcheck source=scripts/deployment-name.sh
+source scripts/deployment-name.sh
+resolve_deployment_suffix "$PWD" || exit 1
+INGESTION_STACK="$(stack_name RagIngestionStack)"
+RETRIEVAL_STACK="$(stack_name RagRetrievalStack)"
+STACKS=()
+for base_stack in "${BASE_STACKS[@]}"; do STACKS+=("$(stack_name "$base_stack")"); done
 
 # Model Region check: resolve every model ARN through GetInferenceProfile and refuse any
 # destination region outside the allowed European set (infra/model-region-check.ts). Prints each
@@ -190,13 +202,13 @@ pre_deploy_checks() {
   #     it model spend is untagged and the budget cannot see it. WARN only; the next deploy creates it.
   if [[ "${MODEL_ARN:-}" == *:application-inference-profile/* ]]; then
     pf_pass "modelArn is an application inference profile; the stack uses it as it is (no stack profile)"
-  elif ! out="$(aws cloudformation describe-stack-resources --stack-name RagRetrievalStack --region "$REGION" --output json 2>/dev/null)"; then
-    pf_pass "no RagRetrievalStack yet (first deploy): CDK creates the tagged application inference profile"
+  elif ! out="$(aws cloudformation describe-stack-resources --stack-name "$RETRIEVAL_STACK" --region "$REGION" --output json 2>/dev/null)"; then
+    pf_pass "no $RETRIEVAL_STACK yet (first deploy): CDK creates the tagged application inference profile"
   else
     local stack_profile
     stack_profile="$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const r=(JSON.parse(s).StackResources??[]).find(x=>x.ResourceType==="AWS::Bedrock::ApplicationInferenceProfile");if(r)console.log(r.PhysicalResourceId)}catch{}})' <<<"$out")"
-    if [[ -n "$stack_profile" ]]; then pf_pass "RagRetrievalStack holds its tagged application inference profile $stack_profile"
-    else pf_warn "RagRetrievalStack has no application inference profile: model spend is untagged" "deploy again with --deploy; CDK creates the profile from modelArn"; fi
+    if [[ -n "$stack_profile" ]]; then pf_pass "$RETRIEVAL_STACK holds its tagged application inference profile $stack_profile"
+    else pf_warn "$RETRIEVAL_STACK has no application inference profile: model spend is untagged" "deploy again with --deploy; CDK creates the profile from modelArn"; fi
   fi
 
   # 5) Anthropic use case (one-time per account, for Anthropic models).
@@ -231,7 +243,7 @@ pre_deploy_checks() {
   if ! out="$(aws sns list-topics --region "$REGION" --output json 2>/dev/null)"; then
     pf_warn "cannot list SNS topics (aws sns list-topics denied)" "needs sns:ListTopics; check that the ops alert email subscription is confirmed in the SNS console"
   else
-    topic="$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const t=(JSON.parse(s).Topics??[]).find(x=>/:RagIngestionStack-OpsAlerts/.test(x.TopicArn));if(t)console.log(t.TopicArn)}catch{}})' <<<"$out")"
+    topic="$(node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const t=(JSON.parse(s).Topics??[]).find(x=>x.TopicArn.includes(":"+process.argv[1]+"-OpsAlerts"));if(t)console.log(t.TopicArn)}catch{}})' "$INGESTION_STACK" <<<"$out")"
     if [[ -z "$topic" ]]; then pf_pass "no OpsAlerts topic yet (first deploy)"
     elif ! subs="$(aws sns list-subscriptions-by-topic --topic-arn "$topic" --region "$REGION" --output json 2>/dev/null)"; then
       pf_warn "cannot list subscriptions of ${topic##*:} (aws sns list-subscriptions-by-topic denied)" "needs sns:ListSubscriptionsByTopic; check that the ops alert email subscription is confirmed in the SNS console"
@@ -248,9 +260,9 @@ pre_deploy_checks() {
   #    deploy (none of our stacks exists) an inactive tag is a WARN: activate it after the deploy. Once a
   #    stack exists the tag is listable, and an inactive tag is a FAIL: both budgets match no spend and the
   #    monthly stop cannot fire. In an Organization only the management account can activate it.
-  local stacks_exist=0 stack_name
-  for stack_name in RagIngestionStack RagRetrievalStack; do
-    if stack_deployed "$stack_name"; then stacks_exist=1; fi
+  local stacks_exist=0 deployed_name
+  for deployed_name in "$INGESTION_STACK" "$RETRIEVAL_STACK"; do
+    if stack_deployed "$deployed_name"; then stacks_exist=1; fi
   done
   # A failed read (for example a member account that may not read Billing data) proves nothing: WARN.
   local tag_status
@@ -334,6 +346,7 @@ fi
 echo "Region:       $REGION"
 echo "Model ARN:    $MODEL_ARN"
 echo "Stacks:       ${STACKS[*]}"
+echo "Copy:         ${DEPLOYMENT_SUFFIX:-none (unsuffixed names)}"
 echo
 
 echo ">> Model Region check"
@@ -341,6 +354,8 @@ check_model_region "modelArn=$MODEL_ARN" ${NON_ANSWER_CHECK_MODEL_ARN:+"nonAnswe
 echo
 
 CTX=(--context env=dev --context "modelArn=$MODEL_ARN")
+# The suffix reaches CDK as context deploymentName: every fixed resource name of this copy carries it.
+[[ -n "$DEPLOYMENT_SUFFIX" ]] && CTX+=(--context "deploymentName=$DEPLOYMENT_SUFFIX")
 # The dev embedding model is cdk.json context; EMBEDDING_MODEL_ARN overrides it.
 [[ -n "${EMBEDDING_MODEL_ARN:-}" ]] && CTX+=(--context "embeddingModelArn=$EMBEDDING_MODEL_ARN")
 if [[ -n "${OPS_ALERT_EMAIL:-}" && -z "$ctx_email" ]]; then
@@ -366,16 +381,16 @@ if [[ "$MODE" == "deploy" ]]; then
   # CloudFormation cannot see the grounding guardrail tier: read the published version back, as the production
   # step does (scripts/grounding-guardrail-check.ts). The threshold is context groundingThreshold, else the default.
   # Only a run that deploys RagRetrievalStack has a guardrail to read.
-  if [[ " ${STACKS[*]} " == *" RagRetrievalStack "* ]]; then
+  if [[ " ${STACKS[*]} " == *" $RETRIEVAL_STACK "* ]]; then
     echo ">> Grounding guardrail read-back"
-    pnpm exec tsx -e 'import { assertGroundingGuardrail } from "./scripts/grounding-guardrail-check.ts"; import { QUERY_SETTINGS, parseQuerySetting } from "./contracts/query-settings.ts"; const raw = process.argv[2]; const threshold = raw ? parseQuerySetting("groundingThreshold", raw, "groundingThreshold") : QUERY_SETTINGS.groundingThreshold.default; assertGroundingGuardrail(process.argv[1], threshold).catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exitCode = 1; });' "$REGION" "$(pf_context groundingThreshold "" "$@")"
+    pnpm exec tsx -e 'import { assertGroundingGuardrail } from "./scripts/grounding-guardrail-check.ts"; import { QUERY_SETTINGS, parseQuerySetting } from "./contracts/query-settings.ts"; const raw = process.argv[2]; const threshold = raw ? parseQuerySetting("groundingThreshold", raw, "groundingThreshold") : QUERY_SETTINGS.groundingThreshold.default; assertGroundingGuardrail(process.argv[1], threshold, process.argv[3]).catch((e) => { console.error(e instanceof Error ? e.message : String(e)); process.exitCode = 1; });' "$REGION" "$(pf_context groundingThreshold "" "$@")" "$RETRIEVAL_STACK"
     echo
   fi
   echo ">> Quick check the deployed endpoint:"
   # Match the output by prefix, not the full generated key: CDK appends a path-derived hash
   # (QueryApiEndpoint0403CC38) that changes if the construct is renamed or moved.
   echo '   RAG_BASE_URL="$(aws cloudformation describe-stacks --region '"$REGION"' \'
-  echo '     --stack-name RagRetrievalStack \'
+  echo '     --stack-name '"$RETRIEVAL_STACK"' \'
   echo '     --query "Stacks[0].Outputs[?starts_with(OutputKey,'"'"'QueryApiEndpoint'"'"')].OutputValue | [0]" --output text)" pnpm run quick-check'
 else
   echo ">> cdk diff ${STACKS[*]} (pass --deploy to actually deploy)"

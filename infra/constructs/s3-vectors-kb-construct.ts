@@ -22,6 +22,7 @@ import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { opsLogGroup } from './log-retention.js';
 import { INGESTION_METRIC_NAMESPACE, opsAlarm } from './ops-alarm.js';
+import { scopedName } from '../deployment-name.js';
 import { parseEmbeddingModelArn } from '../config.js';
 import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constants.js';
 
@@ -252,7 +253,7 @@ export class S3VectorsKbConstruct extends Construct {
       // `event.resource_statistics.number_of_resources_failed`. Alarm when it is above 0: this catches a
       // job that completes while some documents failed to embed, which the job status alone hides.
       filterPattern: FilterPattern.numberValue('$.event.resource_statistics.number_of_resources_failed', '>', 0),
-      metricNamespace: INGESTION_METRIC_NAMESPACE,
+      metricNamespace: scopedName(this, INGESTION_METRIC_NAMESPACE),
       metricName: 'KbDocumentIngestionFailures',
       metricValue: '$.event.resource_statistics.number_of_resources_failed',
     });

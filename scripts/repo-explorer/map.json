@@ -1208,6 +1208,13 @@
     "key": ["isProductionContext"]
   },
   {
+    "path": "infra/deployment-name.ts",
+    "type": "file",
+    "summary": "The name of a dev branch copy and the suffix it puts on every fixed resource name.",
+    "details": "Context deploymentName holds the branch name. parseDeploymentName turns it into a suffix of at most 20 characters and adds a hash when it changed the name, and scopedName adds the suffix to a fixed name. Without the context every name stays as production has it. Run as a script, it prints the suffix for the dev scripts.",
+    "key": ["parseDeploymentName", "scopedName"]
+  },
+  {
     "path": "infra/region.ts",
     "type": "file",
     "summary": "One check that a stack is in eu-west-1.",
@@ -1701,6 +1708,13 @@
     "summary": "The explorer page without its data: layout, styles, the 7 views and the scripts.",
     "details": "Holds the 2-row header with the site logo, the light and dark toggle that follows the docs site and the view tabs, the Overview, the Ask a question view (a mockup of the Backstage chat that plays the question player), the Sync and Ops and alarms views, which draw their players from players.js, People and journeys, the code that draws the Files tree, and the isometric drawing code and written walk through the 3 paths of the Code path map tab (its styles are scoped to that tab). The build fills in the file map, the code path data and the counts at marked places.",
     "key": []
+  },
+  {
+    "path": "scripts/deployment-name.sh",
+    "type": "file",
+    "summary": "Gives deploy-dev.sh and try-it.sh the stack names of the copy of the current git branch.",
+    "details": "resolve_deployment_suffix reads DEPLOYMENT_NAME or the git branch and asks infra/deployment-name.ts for the suffix. DEPLOYMENT_NAME=none gives the names without a suffix. stack_name adds the suffix to a base name.",
+    "key": ["resolve_deployment_suffix", "stack_name"]
   },
   {
     "path": "scripts/toolchain-check.sh",
@@ -3948,6 +3962,16 @@
     "summary": "Requires every synthesized stack name to start with Rag.",
     "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass.",
     "key": ["gives every stack the Rag prefix"]
+  },
+  {
+    "path": "tests/deployment-name.test.ts",
+    "type": "file",
+    "summary": "Checks the suffix of a dev branch copy on every fixed physical name.",
+    "details": "Without deploymentName the fixed names equal the names production has. With it every fixed name carries the suffix and fits its AWS length limit, and 2 branch names share no fixed name.",
+    "key": [
+      "without deploymentName every fixed name is the name production has today",
+      "two branch names share no fixed physical name"
+    ]
   },
   {
     "path": "tests/static-stacks.test.ts",

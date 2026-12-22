@@ -78,20 +78,22 @@ cd rag-system
 ./scripts/toolchain-check.sh
 ```
 
-Each `FAIL` line prints its fix (`cdk` and the documentation packages fail on a fresh clone until Step 3). After Step 3, re-run `./scripts/toolchain-check.sh` and confirm 0 `FAIL` lines.
+Each `FAIL` line prints its fix (`cdk`, the documentation packages and the `cfn-lint` packages fail on a fresh clone until Step 3). After Step 3, re-run `./scripts/toolchain-check.sh` and confirm 0 `FAIL` lines.
 
 ### Step 3: Run the checks
 
-Install Node and documentation dependencies, then run the checks one at a time (no AWS calls):
+Install Node, documentation and CloudFormation linter dependencies, then run the checks one at a time (no AWS calls):
 
 ```bash
 pnpm install --frozen-lockfile
 python3 -m pip install -r requirements-docs.txt
+python3 -m pip install -r requirements-cfn.txt
 pnpm run check
+pnpm run lint:cfn
 zensical build --strict
 ```
 
-All 4 commands exit 0. Record the test count that `pnpm run check` prints.
+All 6 commands exit 0. Record the test count that `pnpm run check` prints.
 
 ## Part 2: Prepare the account
 
@@ -159,6 +161,17 @@ aws cloudformation describe-stacks --stack-name CDKToolkit --region eu-west-1 --
 
 We check the inputs, preview the change and deploy the 2 stacks, `RagIngestionStack` and `RagRetrievalStack` ([AWS resources](system/aws-resources.md)).
 
+Each git branch deploys its own copy, so the 2 stack names carry a suffix made from your branch name: `RagIngestionStack-<suffix>` and `RagRetrievalStack-<suffix>` (the suffix, the overrides and the cost of a copy are in [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). The preview prints the names on its `Stacks:` line. Set these variables in the terminal before the commands below; they are the commands of that section:
+
+```bash
+SUFFIX=$(pnpm exec tsx infra/deployment-name.ts "${DEPLOYMENT_NAME:-$(git branch --show-current)}")
+[ "${DEPLOYMENT_NAME:-}" = none ] && SUFFIX=
+INGESTION_STACK=RagIngestionStack${SUFFIX:+-$SUFFIX}
+RETRIEVAL_STACK=RagRetrievalStack${SUFFIX:+-$SUFFIX}
+```
+
+Another copy in the same account changes Step 8: the account then already holds the AWS-services Cost Anomaly monitor, so pass its ARN as `anomalyMonitorArn` in `CTX`.
+
 ### Step 8: Run the pre-deploy checks
 
 First set `CTX` with the no-source variant of [Write your settings](deploy-dev-from-a-laptop.md#write-your-settings). In a new account that holds no AWS-services Cost Anomaly monitor, the `anomalyMonitorArn` line resolves to `None`. Leave that line out, because the stack would pass `None` on as the monitor ARN:
@@ -183,7 +196,7 @@ The last line is `pre-deploy checks: all checks passed`, the exit code is 0, and
 
 Run the preview, `./scripts/deploy-dev.sh $CTX`, as in [Preview](deploy-dev-from-a-laptop.md#preview). With no flag, the script runs `cdk diff` and creates nothing. If Step 8 told you to pass an existing monitor, add it to every `deploy-dev.sh` command through `CTX`.
 
-The command prints the model Region check, then a list of resources to create. Stop if the list shows a stack other than `RagIngestionStack` or `RagRetrievalStack`, or any resource it replaces or destroys. In a new account there is nothing to replace.
+The command prints the model Region check, then a list of resources to create. Stop if the list shows a stack other than `$INGESTION_STACK` or `$RETRIEVAL_STACK`, or any resource it replaces or destroys. In a new account there is nothing to replace.
 
 ### Step 10: HUMAN ONLY: deploy and approve the security prompt
 
@@ -194,17 +207,17 @@ The deploy takes 15 to 30 minutes. If it fails, read the first error and check b
 Both commands print `CREATE_COMPLETE`:
 
 ```bash
-aws cloudformation describe-stacks --stack-name RagIngestionStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
-aws cloudformation describe-stacks --stack-name RagRetrievalStack --region eu-west-1 --query "Stacks[0].StackStatus" --output text
+aws cloudformation describe-stacks --stack-name "$INGESTION_STACK" --region eu-west-1 --query "Stacks[0].StackStatus" --output text
+aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" --region eu-west-1 --query "Stacks[0].StackStatus" --output text
 ```
 
 ### Step 11: Check the tagged model profile
 
-Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`RagRetrievalStack-generation-<hash>`) with `project=rag-system`. Do not create a profile by hand; verify the deployed copy:
+Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=rag-system`. Do not create a profile by hand; verify the deployed copy:
 
 ```bash
 aws bedrock list-inference-profiles --region eu-west-1 --type-equals APPLICATION
-aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <the RagRetrievalStack-generation-... ARN> --query "tags[?key=='project'].value" --output text
+aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <the ARN of the $RETRIEVAL_STACK-generation-... profile> --query "tags[?key=='project'].value" --output text
 ```
 
 The second command prints `rag-system`.
@@ -228,7 +241,7 @@ We index the sample corpus, ask questions against it and record the result.
 First, start one Knowledge Base ingestion job for the sample corpus and wait until it completes (1 to 3 minutes):
 
 ```bash
-aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+aws cloudformation list-stack-resources --region eu-west-1 --stack-name "$INGESTION_STACK" \
   --query "StackResourceSummaries[?ResourceType=='AWS::Bedrock::KnowledgeBase'].[LogicalResourceId,PhysicalResourceId]" --output table
 ```
 
@@ -295,11 +308,11 @@ If the account, the Region, the stack list or the diff is not what you expect, s
 
 ## Cost guards in a dev account
 
-A dev account has the same monthly budget, Spend stop and daily question cap as production, but until Step 14 activates the cost-allocation tag, the budget matches no spend and never sets the Spend stop. To see how these limits work together, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget), and to set the Spend stop by hand, follow the [operations procedures](operations.md#spend-stop).
+Each copy costs money on its own, and every copy's budgets see all spend tagged `project=rag-system` in the account ([One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)). A dev account has the same monthly budget, Spend stop and daily question cap as production, but until Step 14 activates the cost-allocation tag, the budget matches no spend and never sets the Spend stop. To see how these limits work together, read the [cost page](system/cost.md#daily-question-cap-spend-stop-and-monthly-budget), and to set the Spend stop by hand, follow the [operations procedures](operations.md#spend-stop).
 
 ## Tear down
 
-In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks), which sets each data source to keep its data, deletes the S3 Vectors index, destroys the 2 stacks and then deletes the 2 log groups that come back. Never destroy a stack that holds real data.
+In order to remove HIBA from a dev account, follow "Tear down the dev stacks" in the [operations procedures](operations.md#tear-down-the-dev-stacks), which sets each data source to keep its data, deletes the S3 Vectors index, destroys the 2 stacks and then deletes the 2 log groups that come back. Use the names of your copy, as [Delete a copy](deploy-dev-from-a-laptop.md#delete-a-copy) says, and never destroy the stacks of another branch or a stack that holds real data.
 
 ## Once the dev account works
 

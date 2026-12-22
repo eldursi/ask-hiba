@@ -20,6 +20,14 @@ export AWS_PROFILE=<your rag-system profile>   # deploy only Rag* stacks
 export AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 ```
 
+In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
+
+```bash
+INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
+RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
+AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
+```
+
 A dev account can also hold another project's stacks. The rule for that case is in [Update the dev account](deploy-dev-from-a-laptop.md#rules-that-protect-the-account).
 
 ## Diagnose a user report
@@ -39,7 +47,7 @@ The API entry ignores an audit failure on purpose, so that a flood of malformed 
 
 ### Audit record queries
 
-Run these CloudWatch Logs Insights queries against `/rag/audit-retrieval` in `eu-west-1` (`logs:StartQuery`, `logs:GetQueryResults`; the Owner's AWS role holds both):
+Run these CloudWatch Logs Insights queries against the audit log group (`$AUDIT_LOG_GROUP`, `/rag/audit-retrieval` in production) in `eu-west-1` (`logs:StartQuery`, `logs:GetQueryResults`; the Owner's AWS role holds both):
 
 - Find top senders by `sourceIp` (cap or throttle alarms):
 
@@ -56,16 +64,16 @@ Run these CloudWatch Logs Insights queries against `/rag/audit-retrieval` in `eu
 - Read refused questions and their `steps`:
 
   ```text
-  filter outcome = 'refused' | fields @timestamp, traceId, steps, queryText | sort @timestamp desc | limit 50
+  filter outcome = 'refused' | fields @timestamp, traceId, steps.0.type, steps.1.type, queryText | sort @timestamp desc | limit 50
   ```
 
 - Look up a single report by `traceId`:
 
   ```text
-  filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps, citedUris, contextUsagePercent
+  filter traceId = '<traceId>' | fields @timestamp, outcome, status, errorKind, errorDetail, steps.0.type, steps.1.type, citedUris.0, contextUsagePercent
   ```
 
-The field names match the audit record that the query Lambda writes, but we have not yet run these 4 queries against a deployed log group. If a query returns an error, report the exact output.
+All 4 queries ran on `/rag/audit-retrieval` in dev on 2026-12-22 over 10 records. Logs Insights flattens a list into indexed fields, so `steps` and `citedUris` return no column; use `steps.0.type`, `steps.1.type` and `citedUris.0`, one field for each position you need, or `@message` to read the whole record. The fields `errorKind` and `errorDetail` appear only in a record that has an error, and no such record was read, so a missing column there is normal. If a query returns an error, report the exact output.
 
 ### A thumbs-down report
 
@@ -152,7 +160,7 @@ On every question the cost guard reads the DynamoDB item with `pk=spend-stop`. T
 
 ```bash
 # SystemStateTable keeps the CDK id FreshnessTable, so the lookup matches that id.
-SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
 # ENGAGE (stops /query spend - NOT ingestion, see below):
 aws dynamodb put-item --table-name "$SYSTEM_STATE_TABLE" \
@@ -215,7 +223,7 @@ for NAME in $(aws scheduler list-schedules \
 done
 
 # A run already in flight is not stopped by disabling its schedule:
-for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
+for M in $INGESTION_STACK-import-source $INGESTION_STACK-index-source; do
   SM=$(aws stepfunctions list-state-machines \
     --query "stateMachines[?name=='$M'].stateMachineArn" --output text)
   aws stepfunctions list-executions --state-machine-arn "$SM" --status-filter RUNNING
@@ -292,7 +300,7 @@ We use this procedure when a project, a space or a file must leave the answers b
 2. If the removal cannot wait, delete the objects under the corpus bucket. GitLab keys look like `gitlab/<group>/<project>/<path>`, and Confluence keys look like `confluence/<SPACE>/...`. Each document body has a `<key>.metadata.json` metadata file, and we delete both.
 
    ```bash
-   CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+   CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::S3::Bucket' && contains(LogicalResourceId,'CorpusBucket')].PhysicalResourceId" --output text)
    aws s3 ls "s3://$CORPUS_BUCKET/gitlab/<group>/<project>/" --recursive   # check the list first
    aws s3 rm "s3://$CORPUS_BUCKET/gitlab/<group>/<project>/" --recursive
@@ -324,7 +332,7 @@ We reset a scope after a `StateCorruptError` or a repeated `CorpusWriteRefused` 
 4. Resume the schedule, then [start ImportSource](#start-a-sync-by-hand) for the source once. Confirm `ImportSource` and `IndexSource` both end `SUCCEEDED` with `"finalised":{"status":"indexed"` and `source#<source>` shows a new `indexedAt`.
 
 ```bash
-CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::S3::Bucket' && contains(LogicalResourceId,'CorpusBucket')].PhysicalResourceId" --output text)
 aws s3 ls "s3://$CORPUS_BUCKET/ingestion-state/<source>/"                      # find the state file first
 aws s3 rm "s3://$CORPUS_BUCKET/<source>/<scope>/" --recursive --dryrun         # list exactly what goes
@@ -351,9 +359,9 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
 
    ```bash
    IMPORT_SM=$(aws stepfunctions list-state-machines \
-     --query "stateMachines[?name=='RagIngestionStack-import-source'].stateMachineArn" --output text)
+     --query "stateMachines[?name=='$INGESTION_STACK-import-source'].stateMachineArn" --output text)
    INDEX_SM=$(aws stepfunctions list-state-machines \
-     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
+     --query "stateMachines[?name=='$INGESTION_STACK-index-source'].stateMachineArn" --output text)
    RUN="manual-gitlab-$(date -u +%Y%m%dT%H%M%SZ)"
    aws stepfunctions start-execution --state-machine-arn "$IMPORT_SM" \
      --name "$RUN" --input '{"source":"gitlab"}'
@@ -375,7 +383,7 @@ Before starting a sync, set Region `eu-west-1` ([Before you run a command](#befo
    ```bash
    aws stepfunctions describe-execution --execution-arn "${INDEX_SM/:stateMachine:/:execution:}:gitlab-$RUN" \
      --query '[status,output]' --output text
-   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
    aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
      --key '{"pk":{"S":"source#gitlab"}}' --consistent-read --query 'Item.indexedAt.S' --output text
@@ -421,10 +429,10 @@ Before replaying, set Region `eu-west-1`, make sure `jq` is installed, and fix t
 1. Look up the dead-letter queue URL and the `IndexSource` state machine ARN:
 
    ```bash
-   DLQ_URL=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+   DLQ_URL=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::SQS::Queue' && contains(LogicalResourceId,'IndexSourceDlq')].PhysicalResourceId" --output text)
    SM=$(aws stepfunctions list-state-machines \
-     --query "stateMachines[?name=='RagIngestionStack-index-source'].stateMachineArn" --output text)
+     --query "stateMachines[?name=='$INGESTION_STACK-index-source'].stateMachineArn" --output text)
    ```
 
 2. Read 1 message from `IndexSourceDlq`. The queue hides a received message for 30 seconds by default, so the command hides it for 5 minutes while you start the run. This lowers the chance that a second person receives and replays the same message, but a standard queue can still deliver a message twice, so agree on one person who replays:
@@ -480,7 +488,7 @@ Before any manual ingestion, we check the source lock, because it decides whethe
 ImportSource starts twice a day for each source, at 03:00 and 12:00 UTC, when the schedules are on. A manual run at any time is safe, because the ownership check decides. This command shows what runs now:
 
 ```bash
-for M in RagIngestionStack-import-source RagIngestionStack-index-source; do
+for M in $INGESTION_STACK-import-source $INGESTION_STACK-index-source; do
   SM=$(aws stepfunctions list-state-machines \
     --query "stateMachines[?name=='$M'].stateMachineArn" --output text)
   aws stepfunctions list-executions --state-machine-arn "$SM" --status-filter RUNNING
@@ -499,7 +507,7 @@ A run that ended without its release leaves its record, for example after a time
 
 ```bash
 # Sets SYSTEM_STATE_TABLE if it is empty, so this block runs on its own.
-SYSTEM_STATE_TABLE="${SYSTEM_STATE_TABLE:-$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+SYSTEM_STATE_TABLE="${SYSTEM_STATE_TABLE:-$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)}"
 
 aws dynamodb get-item --table-name "$SYSTEM_STATE_TABLE" \
@@ -522,7 +530,7 @@ Before rotating the secret, confirm mode `secret-header` is deployed, set Region
 1. Look up `ProxySecret`, generate a new bare secret (no JSON wrapper, no trailing newline) in a private temporary file outside the repository, and upload it:
 
    ```bash
-   SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name RagRetrievalStack \
+   SECRET_ARN=$(aws cloudformation describe-stack-resources --stack-name "$RETRIEVAL_STACK" \
      --query "StackResources[?ResourceType=='AWS::SecretsManager::Secret' && contains(LogicalResourceId,'ProxySecret')].PhysicalResourceId" --output text)
    umask 077
    SECRET_FILE=$(mktemp "${TMPDIR:-/tmp}/rag-shared-secret.XXXXXXXX")
@@ -648,7 +656,7 @@ We have not run steps 1 to 3 on a deployed stack, so if a step gives a result th
 1. Confirm PITR is enabled and inspect its restorable window:
 
    ```bash
-   TABLE_NAME=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+   TABLE_NAME=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
    aws dynamodb describe-continuous-backups --table-name "$TABLE_NAME" \
      --query 'ContinuousBackupsDescription.PointInTimeRecoveryDescription.[PointInTimeRecoveryStatus,EarliestRestorableDateTime,LatestRestorableDateTime]'
@@ -683,14 +691,14 @@ We have not run steps 1 to 3 on a deployed stack, so if a step gives a result th
 Some settings of the Knowledge Base and the index can be set only once, so changing them forces replacement and fails a normal deploy with `409 AlreadyExists` on the fixed Knowledge Base name (`AGENTS.md`, "Cannot change in place"). This procedure is for development only.
 
 1. Set each Knowledge Base data source to the data deletion policy `RETAIN`, then delete the vector index, as steps 1 to 3 of [Tear down the dev stacks](#tear-down-the-dev-stacks) show. Do not skip `RETAIN`: each data source has the policy `DELETE`, and after the index is gone the destroy then fails with "Unable to delete data from vector store" and leaves the stack `DELETE_FAILED`. Do not use `delete-vectors`, because it needs an explicit `--keys` list.
-2. Destroy both stacks with the same `CTX` array used at deploy time. `cdk destroy RagIngestionStack` also selects `RagRetrievalStack`, which depends on it, so we name both and pass `--force`:
+2. Destroy both stacks with the same `CTX` array used at deploy time. `$SUFFIX`, `$INGESTION_STACK` and `$RETRIEVAL_STACK` are the names of your branch copy ([One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch)); the `--context deploymentName` option makes CDK build the stacks with those names. `cdk destroy` of the ingestion stack also selects the retrieval stack, which depends on it, so we name both and pass `--force`:
 
    ```bash
-   pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
+   pnpm exec cdk destroy $RETRIEVAL_STACK $INGESTION_STACK --force $CTX --context deploymentName=$SUFFIX
    ```
 
 3. Deploy fresh with `./scripts/deploy-dev.sh --deploy $CTX`.
-4. Confirm `RagIngestionStack` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].status" --output text` prints `ACTIVE`.
+4. Confirm `$INGESTION_STACK` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb${SUFFIX:+-$SUFFIX}'].status" --output text` prints `ACTIVE`.
 
 ### Replace the Knowledge Base in production
 
@@ -785,7 +793,7 @@ The Non-answer check is the model call after the Grounding check that tests whet
 
 The check runs on every answered record and on every record that it refused, so those 2 together are its calls. A record that it refused has a step of type `non-answer-check` in its steps. An answered record whose check failed carries the step type `non-answer-check/backend-unavailable` and still counts as a call, and the query does not count it as a refusal. A time range that starts before the first record, or a go-live date that is not the first day of traffic, changes the counts, so report the range you used.
 
-We have not yet run the query against a deployed log group, so if it returns an error or a row of 0, report the exact output and stop.
+The query ran in dev on 2026-12-22 over 10 records and returned `checkCalls` 7 and `checkRefusals` 1. If it returns an error or a row of 0, report the exact output and stop.
 
 ## Weekly report
 
@@ -806,12 +814,12 @@ The result shows question text, so we read it in the console only and do not cop
 
 ## Tear down the dev stacks
 
-In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the vector bucket, set each Knowledge Base data source to `RETAIN`, delete the vector index, destroy both stacks, and delete the leftover custom-resource log groups. For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `Rag`, never destroy a stack that holds real data, and leave `CDKToolkit`.
+In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the vector bucket, set each Knowledge Base data source to `RETAIN`, delete the vector index, destroy both stacks, and delete the leftover custom-resource log groups. For a branch copy, set `$SUFFIX`, `$INGESTION_STACK` and `$RETRIEVAL_STACK` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows, and delete only names that end in your suffix. For production, use [Delete the production stacks](#delete-the-production-stacks). Never destroy a stack whose name does not start with `Rag`, never destroy a stack that holds real data, and leave `CDKToolkit`.
 
 1. Look up the Knowledge Base, its data sources, the vector bucket and its index:
 
    ```bash
-   KB=$(aws cloudformation describe-stack-resources --stack-name RagIngestionStack \
+   KB=$(aws cloudformation describe-stack-resources --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::Bedrock::KnowledgeBase'].PhysicalResourceId | [0]" --output text)
    aws bedrock-agent list-data-sources --knowledge-base-id "$KB" --query "dataSourceSummaries[].dataSourceId" --output text
    aws s3vectors list-vector-buckets
@@ -836,20 +844,22 @@ In order to remove the dev stacks cleanly without hitting `DELETE_FAILED` on the
    aws s3vectors delete-index --vector-bucket-name <BUCKET_NAME> --index-name <INDEX_NAME>
    ```
 
-4. Destroy `RagRetrievalStack` first (it depends on `RagIngestionStack`), passing the same `CTX` array used at deploy time:
+4. Destroy the retrieval stack first (it depends on the ingestion stack), passing the same `CTX` array used at deploy time and the suffix of your copy:
 
    ```bash
-   pnpm exec cdk destroy RagRetrievalStack RagIngestionStack --force $CTX
+   pnpm exec cdk destroy $RETRIEVAL_STACK $INGESTION_STACK --force $CTX --context deploymentName=$SUFFIX
    ```
 
 5. List and delete the leftover custom-resource log groups (2 by default, 3 with `invocationLogging=on`):
 
    ```bash
-   aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text
+   for PREFIX in $INGESTION_STACK $RETRIEVAL_STACK; do
+     aws logs describe-log-groups --log-group-name-prefix "$PREFIX" --query "logGroups[].logGroupName" --output text
+   done
    aws logs delete-log-group --log-group-name <NAME>
    ```
 
-6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')]"` prints `[]`, `aws s3vectors list-vector-buckets` prints an empty `vectorBuckets` list, and `aws logs describe-log-groups --log-group-name-prefix Rag --query "logGroups[].logGroupName" --output text` prints nothing.
+6. Confirm the teardown is complete: `aws cloudformation describe-stacks --query "Stacks[?starts_with(StackName,'Rag')].StackName"` lists no stack of your copy, `aws s3vectors list-vector-buckets` prints an empty `vectorBuckets` list, and the loop of step 5 prints only log groups of other copies, or nothing.
 
 ??? note "Why the vector index must be deleted before cdk destroy"
 

@@ -15,6 +15,7 @@ import {
 } from 'aws-cdk-lib/custom-resources';
 import type { Construct } from 'constructs';
 import { COST_TAG_KEY, COST_TAG_VALUE, ENV } from '../config.js';
+import { scopedName } from '../deployment-name.js';
 import { opsLogGroup } from './log-retention.js';
 import { EU_GUARDRAIL_PROFILE_ID, guardrailProfileArn, guardrailProfileDestinations } from '../model-region-check.js';
 import type { GuardrailTier, QueryContext } from '../../contracts/query-settings.js';
@@ -118,7 +119,7 @@ export const createQueryGuardrails = (
   const blockedInputMessaging = 'This request cannot be processed.';
   const blockedOutputsMessaging = "I couldn't find a grounded answer in the docs.";
   const groundingPolicy = {
-    name: 'rag-grounding-guardrail',
+    name: scopedName(scope, 'rag-grounding-guardrail'),
     blockedInputMessaging,
     blockedOutputsMessaging,
     contextualGroundingPolicyConfig: {
@@ -205,7 +206,7 @@ export const createQueryGuardrails = (
   // stays the single check in the Answer policy. Versioned like the grounding guardrail.
   const ioGuardrail = new CfnGuardrail(scope, 'InputOutputGuardrail', {
     ...crossRegionConfig,
-    name: 'rag-input-output-guardrail',
+    name: scopedName(scope, 'rag-input-output-guardrail'),
     blockedInputMessaging: IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
     blockedOutputsMessaging: ioBlockedOutputMessage,
     contentPolicyConfig: {

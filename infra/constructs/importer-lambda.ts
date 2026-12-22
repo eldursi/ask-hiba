@@ -32,6 +32,7 @@ import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './ingestion-function.js';
 import { opsLogGroup } from './log-retention.js';
 import { INGESTION_METRIC_NAMESPACE, logEventAlarm, opsAlarm } from './ops-alarm.js';
+import { scopedName } from '../deployment-name.js';
 import { leadingKeysCondition } from './leading-keys.js';
 import { IMPORT_DURATION_ALARM, SYNC_TIMING, type SourceImportSettings } from './sync-timing.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
@@ -191,7 +192,7 @@ const addImporterLogAlarms = (scope: Construct, fn: LambdaFunction, opsTopic: IT
   const common = {
     topic: opsTopic,
     logGroup: fn.logGroup,
-    metricNamespace: INGESTION_METRIC_NAMESPACE,
+    metricNamespace: scopedName(scope, INGESTION_METRIC_NAMESPACE),
     period: Duration.minutes(5),
   };
   logEventAlarm(scope, 'HeldBack', {

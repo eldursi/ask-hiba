@@ -12,6 +12,7 @@ import { Construct } from 'constructs';
 import { logEventAlarm, opsAlarm } from './ops-alarm.js';
 import { AUDIT_DELIVERY_FAILED } from '../../contracts/runtime-constants.js';
 import type { QueryAuditEvent, QueryAuditOutcome } from '../../src/modules/interfaces/audit-log.js';
+import { scopedName } from '../deployment-name.js';
 import type { AppError } from '../../src/core/errors/errors.js';
 
 export const QUERY_METRICS_NAMESPACE = 'RagSystem/Query';
@@ -75,7 +76,7 @@ export class ObservabilityConstruct extends Construct {
     ) => {
       const filter = new MetricFilter(this, `${metricName}Filter`, {
         logGroup: props.auditLogGroup,
-        metricNamespace: QUERY_METRICS_NAMESPACE,
+        metricNamespace: scopedName(this, QUERY_METRICS_NAMESPACE),
         metricName,
         filterPattern,
         metricValue,
@@ -87,7 +88,7 @@ export class ObservabilityConstruct extends Construct {
     // "7 days" and the person who runs it picks that range. Console only: it shows question text, so
     // no widget, export or email.
     new QueryDefinition(this, 'UnansweredQuestionsQuery', {
-      queryDefinitionName: 'RAG unanswered questions (run for 7 days)',
+      queryDefinitionName: scopedName(this, 'RAG unanswered questions (run for 7 days)', ' - '),
       queryString: new QueryString({
         filterStatements: [
           "outcome = 'refused'",
@@ -133,7 +134,7 @@ export class ObservabilityConstruct extends Construct {
       topic: props.opsTopic,
       logGroup: props.queryFn.logGroup,
       event: AUDIT_DELIVERY_FAILED,
-      metricNamespace: QUERY_METRICS_NAMESPACE,
+      metricNamespace: scopedName(this, QUERY_METRICS_NAMESPACE),
       metricName: 'AuditDeliveryFailed',
       period,
       alarmDescription:

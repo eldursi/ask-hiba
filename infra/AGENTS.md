@@ -28,6 +28,7 @@ Rules: see the root AGENTS.md.
 - `api-protection.ts` - the `apiProtection` registry: `none` (default, ADR-0020) and `secret-header`
   (a `ProxySecret` secret and the `x-rag-shared-secret` check, ADR-0020). An unknown mode fails synth.
 - `region.ts` - `assertEuWest1`, the one region check for every stack.
+- `deployment-name.ts` - context `deploymentName`, the dev branch copy: `scopedName(scope, base)` puts the suffix on a fixed physical name (stack, Knowledge Base, audit log group, API, guardrails, anomaly monitor, metric namespace). A new fixed name must go through it; `../tests/deployment-name.test.ts` fails otherwise. Names that CloudFormation generates need nothing. `../scripts/deployment-name.sh` gives the dev scripts the same suffix.
 - `model-region-check.ts` - the deploy-time model region check. Synth makes no AWS call.
 - `../scripts/`:
   - `toolchain-check.sh` - the toolchain check.

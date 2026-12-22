@@ -33,6 +33,7 @@ import {
 } from './config.js';
 import { parseQueryContext } from '../contracts/query-settings.js';
 import { assertEuWest1 } from './region.js';
+import { scopedName } from './deployment-name.js';
 import type { IngestionStack } from './ingestion-stack.js';
 
 export interface RetrievalStackProps extends StackProps {
@@ -98,7 +99,7 @@ export class RetrievalStack extends Stack {
 
     // Audit log of every /query. Renaming it would replace the log group.
     const auditLogGroup = new LogGroup(this, 'AuditLogGroup', {
-      logGroupName: '/rag/audit-retrieval',
+      logGroupName: scopedName(this, '/rag/audit-retrieval'),
       retention: RetentionDays.ONE_MONTH,
       removalPolicy,
     });
@@ -225,7 +226,7 @@ const modelCosts = (
 // Kept separate from buildApp() so tests can build the pair cheaply.
 export const buildRetrievalStack = (app: App, ingestion: IngestionStack, isProd: boolean): RetrievalStack => {
   // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
-  return new RetrievalStack(app, 'RagRetrievalStack', {
+  return new RetrievalStack(app, scopedName(app, 'RagRetrievalStack'), {
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,

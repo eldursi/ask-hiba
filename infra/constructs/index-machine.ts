@@ -37,6 +37,7 @@ import { Construct } from 'constructs';
 import { ingestionFunction } from './ingestion-function.js';
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
+import { scopedName } from '../deployment-name.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
@@ -88,6 +89,8 @@ export class IndexSource extends Construct {
 
   constructor(scope: Construct, id: string, props: IndexSourceProps) {
     super(scope, id);
+    // Another dev copy in the same account publishes the same metric name; its own namespace keeps the alarms apart.
+    const syncNamespace = scopedName(this, SYNC_METRIC_NAMESPACE);
     const { sources, opsTopic: topic, knowledgeBaseId: kbId, controlTable } = props;
     if (sources.length === 0) throw new Error('IndexSource needs at least one configured source');
     const kbArn = Stack.of(this).formatArn({ service: 'bedrock', resource: 'knowledge-base', resourceName: kbId });
@@ -120,7 +123,7 @@ export class IndexSource extends Construct {
         [INGESTION_ENV.DATA_SOURCES]: dataSources,
         [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
         [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
-        [INGESTION_ENV.METRIC_NAMESPACE]: SYNC_METRIC_NAMESPACE,
+        [INGESTION_ENV.METRIC_NAMESPACE]: syncNamespace,
         [INGESTION_ENV.METRIC_NAME]: LAST_COMPLETE_SYNC_METRIC_NAME,
       },
       logGroup: opsLogGroup(this, 'FinaliseLogs'),
@@ -149,7 +152,7 @@ export class IndexSource extends Construct {
       new PolicyStatement({
         actions: ['cloudwatch:PutMetricData'],
         resources: ['*'],
-        conditions: { StringEquals: { 'cloudwatch:namespace': SYNC_METRIC_NAMESPACE } },
+        conditions: { StringEquals: { 'cloudwatch:namespace': syncNamespace } },
       }),
     );
 
@@ -332,7 +335,7 @@ export class IndexSource extends Construct {
       opsAlarm(this, `SourceFreshnessAlarm-${name}`, {
         topic,
         metric: new Metric({
-          namespace: SYNC_METRIC_NAMESPACE,
+          namespace: syncNamespace,
           metricName: LAST_COMPLETE_SYNC_METRIC_NAME,
           dimensionsMap: { Source: name },
           statistic: 'Sum',

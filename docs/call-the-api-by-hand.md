@@ -6,12 +6,12 @@ In order to check a deploy, or to read the raw response to a question or to feed
 
 Before running the collection, make sure you have:
 
-- A deployed `RagRetrievalStack` (dev or production).
+- A deployed `RagRetrievalStack` (dev or production). For a dev branch copy, read `$RETRIEVAL_STACK` of [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) wherever this page says `RagRetrievalStack`; set it to `RagRetrievalStack` for production.
 - The [Bruno](https://www.usebruno.com/) desktop app or `@usebruno/cli`.
 - The `QueryApiEndpoint` URL (with its trailing slash), read with `cloudformation:DescribeStacks`:
 
   ```bash
-  aws cloudformation describe-stacks --region eu-west-1 --stack-name RagRetrievalStack \
+  aws cloudformation describe-stacks --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
     --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text
   ```
 

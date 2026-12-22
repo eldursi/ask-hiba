@@ -26,6 +26,7 @@ import { opsLogGroup } from './log-retention.js';
 import { opsAlarm } from './ops-alarm.js';
 import { apiProtection } from '../api-protection.js';
 import { EU_INFERENCE_REGIONS } from '../config.js';
+import { scopedName } from '../deployment-name.js';
 import { createQueryGuardrails } from './query-guardrails.js';
 import { toQueryLambdaEnv, type QueryContext } from '../../contracts/query-settings.js';
 import { leadingKeysCondition } from './leading-keys.js';
@@ -225,7 +226,7 @@ export class QueryApiConstruct extends Construct {
     // admits every request.
     const api = new RestApi(this, 'QueryApi', {
       // CloudWatch keys API metrics on ApiName, so the name stays: a rename changes its metrics.
-      restApiName: 'rag-query-api',
+      restApiName: scopedName(this, 'rag-query-api'),
       // REGIONAL ends the caller's TLS in eu-west-1, inside the EU. The security policy is set
       // below on the L1 resource.
       endpointTypes: [EndpointType.REGIONAL],

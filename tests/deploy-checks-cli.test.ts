@@ -98,6 +98,7 @@ const runChecks = async (args: string[], env: Record<string, string> = {}) => {
         NON_ANSWER_CHECK_MODEL_ARN: '',
         MODEL_PROFILE_ID: '',
         OPS_ALERT_EMAIL: '',
+        DEPLOYMENT_NAME: 'none', // the unsuffixed stack names; a branch copy has its own tests below
         ...env,
       },
     });
@@ -404,6 +405,7 @@ exec "${REAL_PNPM}" "$@"
           NON_ANSWER_CHECK_MODEL_ARN: '',
           MODEL_PROFILE_ID: '',
           OPS_ALERT_EMAIL: '',
+          DEPLOYMENT_NAME: 'none',
           ...env,
         },
       });
@@ -538,5 +540,28 @@ exec "${REAL_PNPM}" "$@"
     expect(code).not.toBe(0);
     expect(stderr).toContain('differ');
     expect(calls).toBe('');
+  });
+
+  // A dev branch copy: the stack names and the context carry the suffix from infra/deployment-name.ts.
+  it('deploys the copy of a named branch: suffixed stack names, deploymentName context, guardrail read-back on that stack', async () => {
+    const { cdk, calls } = await diff(
+      ['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'],
+      { DEPLOYMENT_NAME: 'feat/x' },
+    );
+    const suffix = execFileSync('pnpm', ['exec', 'tsx', 'infra/deployment-name.ts', 'feat/x'], { cwd: REPO })
+      .toString()
+      .trim();
+    expect(suffix).toMatch(/^feat-x-[0-9a-f]{6}$/);
+    expect(cdk).toMatch(new RegExp(`^deploy RagIngestionStack-${suffix} RagRetrievalStack-${suffix} `));
+    expect(cdk).toContain(`--context deploymentName=${suffix}`);
+    expect(calls).toContain(`cloudformation list-stack-resources --stack-name RagRetrievalStack-${suffix}`);
+  });
+
+  it('adds the suffix to the names in DEPLOY_STACKS, and passes no deploymentName for the unsuffixed copy', async () => {
+    const named = await diff([], { DEPLOYMENT_NAME: 'dev1', DEPLOY_STACKS: 'RagRetrievalStack' });
+    expect(named.cdk).toMatch(/^diff RagRetrievalStack-dev1 --context env=dev /);
+    expect(named.cdk).toContain('--context deploymentName=dev1');
+    const plain = await diff([]);
+    expect(plain.cdk).not.toContain('deploymentName');
   });
 });

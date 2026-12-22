@@ -59,14 +59,17 @@ const aws = (args: string[]): string =>
   execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** GUARDRAIL_ID and GUARDRAIL_VERSION of the query Lambda (the function with CONVERSATION_TABLE_NAME)
- * in RagRetrievalStack, found through the stack's resources. */
-export const queryLambdaGuardrail = (region: string): { id: string; version: string } => {
+ * in the retrieval stack (default RagRetrievalStack; a dev branch copy passes its own name), found through the stack's resources. */
+export const queryLambdaGuardrail = (
+  region: string,
+  stackName = 'RagRetrievalStack',
+): { id: string; version: string } => {
   const names = JSON.parse(
     aws([
       'cloudformation',
       'list-stack-resources',
       '--stack-name',
-      'RagRetrievalStack',
+      stackName,
       '--region',
       region,
       '--query',
@@ -91,13 +94,17 @@ export const queryLambdaGuardrail = (region: string): { id: string; version: str
       throw new Error('the query Lambda has no GUARDRAIL_ID or GUARDRAIL_VERSION');
     return { id: env.GUARDRAIL_ID, version: env.GUARDRAIL_VERSION };
   }
-  throw new Error('no query Lambda (a function with CONVERSATION_TABLE_NAME) found in RagRetrievalStack');
+  throw new Error(`no query Lambda (a function with CONVERSATION_TABLE_NAME) found in ${stackName}`);
 };
 
 /** Reads the live guardrail the query Lambda calls. It reads the version explicitly: without one, GetGuardrail returns DRAFT. */
-export const liveGuardrailProblems = (region: string, expectedThreshold: number): Promise<string[]> => {
+export const liveGuardrailProblems = (
+  region: string,
+  expectedThreshold: number,
+  stackName = 'RagRetrievalStack',
+): Promise<string[]> => {
   return readBackProblems(async () => {
-    const { id, version } = queryLambdaGuardrail(region);
+    const { id, version } = queryLambdaGuardrail(region, stackName);
     return new BedrockClient({ region }).send(
       new GetGuardrailCommand({ guardrailIdentifier: id, guardrailVersion: version }),
     );
@@ -105,8 +112,12 @@ export const liveGuardrailProblems = (region: string, expectedThreshold: number)
 };
 
 /** Throws one message that lists every problem. */
-export const assertGroundingGuardrail = async (region: string, expectedThreshold: number): Promise<void> => {
-  const problems = await liveGuardrailProblems(region, expectedThreshold);
+export const assertGroundingGuardrail = async (
+  region: string,
+  expectedThreshold: number,
+  stackName = 'RagRetrievalStack',
+): Promise<void> => {
+  const problems = await liveGuardrailProblems(region, expectedThreshold, stackName);
   if (problems.length > 0) {
     throw new Error(`grounding guardrail read-back failed (D-291): ${problems.join('; ')}`);
   }

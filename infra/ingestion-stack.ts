@@ -26,6 +26,7 @@ import type { SyncBranch } from './constructs/sync-steps.js';
 import { sourceImportSettings } from './constructs/sync-timing.js';
 import { SourceMock } from './constructs/source-mock-construct.js';
 import { CONFLUENCE_PREFIX, GITLAB_PREFIX } from '../contracts/runtime-constants.js';
+import { scopedName } from './deployment-name.js';
 import { ENV, INDEXED_PREFIXES, parseBoolean, parseCsv, parseOptionalPositiveInteger } from './config.js';
 import { INGESTION_ENV } from '../contracts/ingestion-env.js';
 import { assertEuWest1 } from './region.js';
@@ -140,7 +141,7 @@ export class IngestionStack extends Stack {
     });
 
     const kb = new S3VectorsKbConstruct(this, 'S3VectorsKb', {
-      knowledgeBaseName: 'rag-s3v-kb',
+      knowledgeBaseName: scopedName(this, 'rag-s3v-kb'),
       corpusBucket,
       inclusionPrefixes: [...INDEXED_PREFIXES],
       removalPolicy,
@@ -335,7 +336,7 @@ const denyRedrive = (stack: Stack, machines: readonly StateMachine[]): void => {
 // Kept separate from buildApp() so tests can build ONLY this stack cheaply.
 export const buildIngestionStack = (app: App, isProd: boolean): IngestionStack => {
   // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
-  return new IngestionStack(app, 'RagIngestionStack', {
+  return new IngestionStack(app, scopedName(app, 'RagIngestionStack'), {
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,

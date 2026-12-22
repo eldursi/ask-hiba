@@ -8,26 +8,29 @@ The sync probes R4 to R7 need a configured source or the dev source mock (contex
 
 ## R0 Setup
 
-We run this once per shell. It reads the API address and the resource names from the stacks.
+We run this once per shell. In a dev branch copy, set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows; the lines below give the fixed names when they are unset. It reads the API address and the resource names from the stacks.
 
 ```bash
 export AWS_REGION=eu-west-1
+INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
+RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
+AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
 res() { aws cloudformation describe-stack-resources --stack-name "$1" \
   --query "StackResources[?ResourceType=='$2' && starts_with(LogicalResourceId,'$3')].PhysicalResourceId | [0]" --output text; }
-API="$(aws cloudformation describe-stacks --stack-name RagRetrievalStack \
+API="$(aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" \
   --query "Stacks[0].Outputs[?starts_with(OutputKey,'QueryApiEndpoint')].OutputValue | [0]" --output text)"
-STATE="$(res RagIngestionStack AWS::DynamoDB::Table FreshnessTable)"   # SystemStateTable; the CDK id stays FreshnessTable
-GITLAB_SECRET="$(res RagIngestionStack AWS::SecretsManager::Secret GitlabToken)"
-SYNC_SM="$(res RagIngestionStack AWS::StepFunctions::StateMachine ImportSourceMachine)"   # input {"source":"gitlab"}; its index request starts IndexSource
-OPS_TOPIC="$(res RagIngestionStack AWS::SNS::Topic OpsAlerts)"
-WATCHER_FN="$(res RagRetrievalStack AWS::Lambda::Function CostControlBudgetWatcher)"
-BUDGET_TOPIC="$(res RagRetrievalStack AWS::SNS::Topic CostControlBudgetAlarmTopic)"
+STATE="$(res "$INGESTION_STACK" AWS::DynamoDB::Table FreshnessTable)"   # SystemStateTable; the CDK id stays FreshnessTable
+GITLAB_SECRET="$(res "$INGESTION_STACK" AWS::SecretsManager::Secret GitlabToken)"
+SYNC_SM="$(res "$INGESTION_STACK" AWS::StepFunctions::StateMachine ImportSourceMachine)"   # input {"source":"gitlab"}; its index request starts IndexSource
+OPS_TOPIC="$(res "$INGESTION_STACK" AWS::SNS::Topic OpsAlerts)"
+WATCHER_FN="$(res "$RETRIEVAL_STACK" AWS::Lambda::Function CostControlBudgetWatcher)"
+BUDGET_TOPIC="$(res "$RETRIEVAL_STACK" AWS::SNS::Topic CostControlBudgetAlarmTopic)"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 TODAY="$(date -u +%F)"
 # One question: $1 is the JSON body, the rest goes to curl.
 q() { local body="$1"; shift; curl -sS -w ' HTTP %{http_code}\n' -X POST "${API}query" \
   -H 'content-type: application/json' -d "$body" "$@"; }
-audit() { aws logs tail /rag/audit-retrieval --since 10m --format short; }
+audit() { aws logs tail $AUDIT_LOG_GROUP --since 10m --format short; }
 ```
 
 ## R1 100-question burst

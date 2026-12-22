@@ -4,6 +4,8 @@ In order to show what the system runs on and what each name in the AWS console i
 
 The regional stacks deploy to Ireland (eu-west-1). Model calls can leave that Region for other EU Regions through EU inference profiles, and the optional reranker runs in Frankfurt (eu-central-1). CloudFront and AWS Budgets are global services that the stacks use.
 
+The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `RagIngestionStack-<suffix>`, `rag-s3v-kb-<suffix>`, `rag-query-api-<suffix>` and `/rag/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+
 ImportSource and IndexSource are the 2 state machines that import a source and index it; the [Step Functions section](#aws-step-functions) describes them.
 
 ## Amazon Bedrock Knowledge Bases

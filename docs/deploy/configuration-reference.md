@@ -203,6 +203,7 @@ A deploy re-supplies each context key with `--context key=value`, because CDK do
 | `evalSchedule` | An EventBridge schedule expression, for example `rate(1 day)`, for a scheduled Evaluation run through `/query`. Each run asks every evaluation case, so it can spend the whole Daily question cap. Unset means no schedule. In mode `secret-header` its requests get 403. |
 | `invocationLogging` | `on` or `off`: Bedrock model invocation logging. Only a dev deploy sets it. |
 | `docsStack` | `true` adds the optional docs site stack, `RagDocsStack`. |
+| `deploymentName` | A dev branch copy. A suffix of at most 20 characters (lower case letters, digits, single hyphens; a hash is added when the name changes) that every fixed physical name gets: the stack names, the Knowledge Base, the audit log group, the query API, the guardrails, the sync machines, the metric namespaces and the cost anomaly names. `./scripts/deploy-dev.sh` sets it from the git branch. Unset, every name stays as it is. The production deploy never sets it, and the production templates do not change. See [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch). |
 | `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`, `sourceMockSlowGitlab` | The dev source mock. |
 
 To find where the code reads the query keys and the other keys, read the [Code page](../system/code.md#query-lambda-settings).
@@ -226,7 +227,7 @@ The query function reads 28 environment variables. The retrieval stack takes the
 | Index acceptance and finalisation functions | `DATA_SOURCES`, `SYSTEM_STATE_TABLE_NAME`, `KNOWLEDGE_BASE_ID`, `IMPORT_OWNERSHIP_SECONDS`, `INDEX_OWNERSHIP_SECONDS`, `DRAIN_SECONDS`, `METRIC_NAMESPACE`, `METRIC_NAME` |
 | Queue consumer | `STATE_MACHINE_ARN` |
 | Scheduled evaluation runner | `RAG_BASE_URL`, `AUDIT_LOG_GROUP` |
-| `scripts/deploy-dev.sh` | `AWS_PROFILE`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS` |
+| `scripts/deploy-dev.sh` | `AWS_PROFILE`, `AWS_REGION`, `AWS_DEFAULT_REGION`, `REGION`, `MODEL_ARN`, `MODEL_PROFILE_ID`, `EMBEDDING_MODEL_ARN`, `NON_ANSWER_CHECK_MODEL_ARN`, `EXPECTED_ACCOUNT_ID`, `OPS_ALERT_EMAIL`, `ANOMALY_MONITOR_ARN`, `ORGANIZATION_MANAGEMENT_ACCOUNT`, `CHECKS_SKIP_MODEL_PROBE`, `DEPLOY_STACKS`, `DEPLOYMENT_NAME` |
 | `scripts/quick-check.mjs` | `RAG_BASE_URL`, `RAG_QUICK_CHECK_GROUNDED_Q`, `RAG_QUICK_CHECK_OUT_OF_CORPUS_Q` |
 | `pnpm run eval:draft` | `DRAFT_MODEL_ARN` |
 | `pnpm run eval:live` | `RAG_BASE_URL`, `RAG_AUDIT_LOG_GROUP`, `EVAL_OBSERVATIONS_OUT` |

@@ -31,6 +31,7 @@ import { SPEND_STOP_KEY } from '../../contracts/runtime-constants.js';
 import { opsLogGroup } from './log-retention.js';
 import { logEventAlarm, opsAlarm } from './ops-alarm.js';
 import { leadingKeysCondition } from './leading-keys.js';
+import { scopedName } from '../deployment-name.js';
 
 const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', 'lambdas', 'budget-watcher', 'index.ts');
 
@@ -131,7 +132,7 @@ export class CostControlConstruct extends Construct {
     const watcherEvent = {
       topic: props.opsTopic,
       logGroup: watcherLogs,
-      metricNamespace: 'RagCostControl',
+      metricNamespace: scopedName(this, 'RagCostControl'),
       period: Duration.minutes(1),
       defaultValue: 0,
     };
@@ -205,18 +206,18 @@ export class CostControlConstruct extends Construct {
       props.anomalyMonitorArn ??
       (props.organizationManagementAccount
         ? new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
-            monitorName: `${COST_TAG_KEY}-${COST_TAG_VALUE}`,
+            monitorName: scopedName(this, `${COST_TAG_KEY}-${COST_TAG_VALUE}`),
             monitorType: 'CUSTOM',
             monitorSpecification: JSON.stringify({ Tags: { Key: COST_TAG_KEY, Values: [COST_TAG_VALUE] } }),
           })
         : new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
-            monitorName: `${COST_TAG_VALUE}-aws-services`,
+            monitorName: scopedName(this, `${COST_TAG_VALUE}-aws-services`),
             monitorType: 'DIMENSIONAL',
             monitorDimension: 'SERVICE',
           })
       ).attrMonitorArn;
     new CfnAnomalySubscription(this, 'AnomalySubscription', {
-      subscriptionName: `${COST_TAG_VALUE}-anomalies`,
+      subscriptionName: scopedName(this, `${COST_TAG_VALUE}-anomalies`),
       monitorArnList: [monitorArn],
       frequency: 'IMMEDIATE', // the only frequency that delivers to SNS
       // `Threshold` is deprecated; GREATER_THAN_OR_EQUAL is the only match option AWS accepts.

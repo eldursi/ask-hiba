@@ -20,6 +20,14 @@ You will find the CI checks of the pipeline itself on [GitLab CI pipeline](ci-pi
 
 ## Set the names the checks use
 
+In a dev branch copy the stacks and the audit log group carry the suffix of the branch. Set `$INGESTION_STACK`, `$RETRIEVAL_STACK` and `$AUDIT_LOG_GROUP` first, as [One copy per branch](deploy-dev-from-a-laptop.md#one-copy-per-branch) shows. In production and in a copy without a suffix, these lines give the fixed names:
+
+```bash
+INGESTION_STACK=${INGESTION_STACK:-RagIngestionStack}
+RETRIEVAL_STACK=${RETRIEVAL_STACK:-RagRetrievalStack}
+AUDIT_LOG_GROUP=${AUDIT_LOG_GROUP:-/rag/audit-retrieval}
+```
+
 Set `RAG_BASE_URL` and `QUERY_FN` with the commands of [Set the names that the checks use](deploy/hand-over.md#set-the-names-that-the-checks-use) in 3. Verify and go live. `QUERY_FN` must hold exactly 1 name, and if it holds none or several, stop and report. Then derive the API host and id:
 
 ```bash
@@ -75,7 +83,7 @@ In order to confirm that the API keeps its address, its TLS settings and the Bac
 
 ### API-1: the diff does not replace the REST API
 
-Run this check before the deploy. In dev, run `pnpm exec cdk diff RagRetrievalStack`. In production, read the diff in the `deployment:review` job log.
+Run this check before the deploy. In dev, run `pnpm exec cdk diff $RETRIEVAL_STACK --context deploymentName=$SUFFIX`, with the context values of your deploy. In production, read the diff in the `deployment:review` job log.
 
 Expect that `RestApi` is not shown as `[-/+]` or "replace". A change to `EndpointConfiguration`, `SecurityPolicy` or `EndpointAccessMode` shows as `[~]`, an update.
 
@@ -146,7 +154,7 @@ In order to confirm that the feedback table survives the deploy and that a thumb
 
 ### FB-1: the diff keeps the feedback table and its stream
 
-Run this check before the deploy. In dev, run `pnpm exec cdk diff RagIngestionStack RagRetrievalStack`. In production, read the diff in the `deployment:review` job log. Find `FeedbackTable`, which is in `RagRetrievalStack`.
+Run this check before the deploy. In dev, run `pnpm exec cdk diff $INGESTION_STACK $RETRIEVAL_STACK --context deploymentName=$SUFFIX`, with the context values of your deploy. In production, read the diff in the `deployment:review` job log. Find `FeedbackTable`, which is in `RagRetrievalStack`.
 
 Expect that `FeedbackTable` is not `[-/+]` and has a `StreamSpecification`.
 
@@ -193,9 +201,9 @@ If the check fails, read the state of the Pipe and the dead-letter queue (DLQ) t
 ### FB-5: the feedback alarm and queue are clear
 
 ```bash
-aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagRetrievalStack-FeedbackNotify \
+aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $RETRIEVAL_STACK-FeedbackNotify \
   --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
-DLQ_URL=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+DLQ_URL=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
   --query "StackResources[?ResourceType=='AWS::SQS::Queue' && contains(LogicalResourceId,'FeedbackNotifyDlq')].PhysicalResourceId" --output text)
 aws sqs get-queue-attributes --region eu-west-1 --queue-url "$DLQ_URL" --attribute-names ApproximateNumberOfMessages
 ```
@@ -213,7 +221,7 @@ In order to confirm that the Knowledge Base indexed every document with its meta
 After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name `rag-s3v-kb` is fixed, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
 
 ```bash
-aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix RagIngestionStack-S3VectorsKbKbIngestionFailureAlarm \
+aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $INGESTION_STACK-S3VectorsKbKbIngestionFailureAlarm \
   --query 'MetricAlarms[].StateValue' --output text
 KB_ID=$(aws bedrock-agent list-knowledge-bases --region eu-west-1 \
   --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
@@ -232,7 +240,7 @@ If `KbIngestionFailure` is in `ALARM` or failed documents are above 0, see [When
 ### META-2: the vector index has the expected mode
 
 ```bash
-INDEX_ARN=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+INDEX_ARN=$(aws cloudformation list-stack-resources --region eu-west-1 --stack-name "$INGESTION_STACK" \
   --query "StackResourceSummaries[?ResourceType=='AWS::S3Vectors::Index'].PhysicalResourceId" --output text)
 aws s3vectors get-index --region eu-west-1 --index-arn "$INDEX_ARN" --debug 2>&1 | grep -o '"indexMode":"[A-Z]*"'
 ```
@@ -241,14 +249,14 @@ Expect `"indexMode":"ENHANCED"`. If the index has any other mode, or a changed d
 
 ??? note "Why `--debug` is needed and how index mode changes"
 
-    AWS CLI 2.36.43 omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before the `ENHANCED` default took effect).
+    AWS CLI 2.36.43 omits `indexMode` from normal output, so the command reads the raw reply with `--debug`. The mode changes in place via the S3 Vectors `UpdateIndexMode` API (`s3vectors:UpdateIndexMode`), which can set `ENHANCED` on any index (`CLASSIC` only in buckets created before 30 September 2026).
 
 ### META-3: the metadata file holds the identifiers
 
 Pick one GitLab document that declares identifiers. The metadata file sits next to the document as `<file>.md.metadata.json`, so list the prefix first to find a path, then read it:
 
 ```bash
-CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+CORPUS_BUCKET=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name "$INGESTION_STACK" \
   --query "StackResources[?ResourceType=='AWS::S3::Bucket' && contains(LogicalResourceId,'CorpusBucket')].PhysicalResourceId" --output text)
 aws s3 ls "s3://$CORPUS_BUCKET/gitlab/" --recursive | grep '.metadata.json' | head
 aws s3 cp "s3://$CORPUS_BUCKET/gitlab/<path>.metadata.json" -
@@ -348,7 +356,7 @@ Every alarm publishes to `OpsAlerts` when it enters `ALARM` and again when it re
 
 ```bash
 REFUSALS_ALARM=$(aws cloudwatch describe-alarms --region eu-west-1 \
-  --alarm-name-prefix RagRetrievalStack-ObservabilityRefusalsAlarm --query 'MetricAlarms[0].AlarmName' --output text)
+  --alarm-name-prefix $RETRIEVAL_STACK-ObservabilityRefusalsAlarm --query 'MetricAlarms[0].AlarmName' --output text)
 aws cloudwatch set-alarm-state --region eu-west-1 --alarm-name "$REFUSALS_ALARM" \
   --state-value ALARM --state-reason "release check: test alarm"
 ```
@@ -360,7 +368,7 @@ Expect 1 email for the alarm at `opsAlertEmail` within a few minutes. At its nex
 The command lists the log groups whose names start with a stack name or with `/rag/`. The `/rag/` prefix holds the audit log `/rag/audit-retrieval` and, when invocation logging is on, `/rag/bedrock-invocations`:
 
 ```bash
-for PREFIX in RagIngestionStack RagRetrievalStack /rag/; do
+for PREFIX in $INGESTION_STACK $RETRIEVAL_STACK /rag/; do
   aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix "$PREFIX" \
     --query 'logGroups[].[logGroupName,retentionInDays]' --output text
 done
@@ -373,7 +381,7 @@ Expect `30` on every row. A row with `None` has no retention: stop and report it
 This check requires `cloudformation:DescribeStackResources`, `dynamodb:DescribeTimeToLive` and `dynamodb:GetItem` on `FeedbackTable`. The query function writes each feedback item with a `ttl` 30 days after the write, and DynamoDB deletes expired items asynchronously after that time.
 
 ```bash
-FEEDBACK_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagRetrievalStack \
+FEEDBACK_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name "$RETRIEVAL_STACK" \
   --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FeedbackTable')].PhysicalResourceId" --output text)
 aws dynamodb describe-time-to-live --region eu-west-1 --table-name "$FEEDBACK_TABLE"
 aws dynamodb get-item --region eu-west-1 --table-name "$FEEDBACK_TABLE" \
@@ -412,7 +420,7 @@ This check needs `cloudformation:DescribeStackResources`, `dynamodb:PutItem`, `d
 1. Look up `SystemStateTable`, engage the Spend stop, and read it back:
 
    ```bash
-   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name RagIngestionStack \
+   SYSTEM_STATE_TABLE=$(aws cloudformation describe-stack-resources --region eu-west-1 --stack-name "$INGESTION_STACK" \
      --query "StackResources[?ResourceType=='AWS::DynamoDB::Table' && contains(LogicalResourceId,'FreshnessTable')].PhysicalResourceId" --output text)
    aws dynamodb put-item --region eu-west-1 --table-name "$SYSTEM_STATE_TABLE" \
      --item '{"pk":{"S":"spend-stop"},"engaged":{"BOOL":true},"engagedBy":{"S":"release-check"}}'
