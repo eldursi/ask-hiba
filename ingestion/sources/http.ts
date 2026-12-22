@@ -22,7 +22,7 @@ export class MalformedResponse extends Error {
   }
 }
 
-/** A transport failure from `fetch` after retries that is not a more specific error type. */
+/** A transport failure from `fetch` that is not a more specific error type. */
 export class TransportError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -81,11 +81,19 @@ export const getJson = async (
   retry: RetryPolicy,
 ): Promise<JsonReply> => {
   const once = async (): Promise<JsonReply> => {
-    const res = await fetch(url, {
-      headers: { ...headers, Accept: 'application/json' },
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
+    let res: Response;
+    try {
+      res = await fetch(url, {
+        headers: { ...headers, Accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+    } catch (e) {
+      if (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype) {
+        throw new TransportError(e.message, { cause: e });
+      }
+      throw e;
+    }
     if (!res.ok) {
       await res.body?.cancel();
       throw new HttpError(res.status, url, res.headers);
@@ -105,15 +113,7 @@ export const getJson = async (
     }
     return { body, headers: res.headers };
   };
-  let reply: JsonReply;
-  try {
-    reply = await retry.call(once);
-  } catch (e) {
-    if (e instanceof Error && Object.getPrototypeOf(e) === Error.prototype) {
-      throw new TransportError(e.message, { cause: e });
-    }
-    throw e;
-  }
+  const reply = await retry.call(once);
   // The remaining-request headers go to RAG_INGEST_SCOPE_DONE, for later rate tuning.
   retry.rateRemaining = reply.headers.get('RateLimit-Remaining') || reply.headers.get('X-RateLimit-Remaining') || null;
   return reply;
