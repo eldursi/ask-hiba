@@ -10,7 +10,11 @@ const KB_METADATA_CAP_BYTES = 1024;
 export const METADATA_MAX_BYTES = Math.floor((KB_METADATA_CAP_BYTES * 9) / 10); // 921: 10% margin
 
 /** Why a metadata file is held back (stored in the sync state and logged in `RAG_INGEST_HELD_BACK`). */
-type BudgetReason = 'metadata-malformed' | 'metadata-over-budget';
+export type BudgetReason = 'metadata-malformed' | 'metadata-over-budget';
+
+/** The result of inspecting a metadata file in a single JSON parse. */
+export type MetadataInspection =
+  { readonly ok: true; readonly deprecated: boolean } | { readonly ok: false; readonly reason: BudgetReason };
 
 /** An attribute value before typing. `null` and `undefined` mean "absent". */
 type AttributeValue = string | number | boolean | readonly string[] | null | undefined;
@@ -76,28 +80,43 @@ export const serializeMetadata = (attributes: Attributes): string => {
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+/** Whether `text` fits inside the UTF-8 byte budget without parsing JSON (for trimming loops over `serializeMetadata`). */
+export const fitsBudget = (text: string): boolean => Buffer.byteLength(text, 'utf8') <= METADATA_MAX_BYTES;
+
+/**
+ * Validate a metadata file's JSON shape, UTF-8 byte budget and `deprecated` flag in a single parse.
+ * A file that is not a JSON object, or whose `metadataAttributes` is not an object of typed values,
+ * is `metadata-malformed`.
+ */
+export const inspectMetadata = (text: string): MetadataInspection => {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'metadata-malformed' };
+  }
+  if (!isObject(raw)) return { ok: false, reason: 'metadata-malformed' };
+  const attributes = raw.metadataAttributes;
+  if (
+    !isObject(attributes) ||
+    !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)
+  ) {
+    return { ok: false, reason: 'metadata-malformed' }; // not the typed shape `serializeMetadata` writes
+  }
+  if (!fitsBudget(text)) return { ok: false, reason: 'metadata-over-budget' };
+  const dep = attributes.deprecated;
+  const deprecated = isObject(dep) && isObject(dep.value) && dep.value.booleanValue === true;
+  return { ok: true, deprecated };
+};
+
 /**
  * The hold-back reason for a metadata file, or null when it fits. Bytes are the UTF-8 bytes of the
  * exact text written. A file that is not a JSON object, or whose `metadataAttributes` is not an object
  * of typed values, is `metadata-malformed`.
  */
 export const checkBudget = (text: string): BudgetReason | null => {
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return 'metadata-malformed';
-  }
-  if (!isObject(raw)) return 'metadata-malformed';
-  const attributes = raw.metadataAttributes;
-  if (
-    !isObject(attributes) ||
-    !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)
-  ) {
-    return 'metadata-malformed'; // not the typed shape `serializeMetadata` writes
-  }
-  if (Buffer.byteLength(text, 'utf8') > METADATA_MAX_BYTES) return 'metadata-over-budget';
-  return null;
+  const inspected = inspectMetadata(text);
+  return inspected.ok ? null : inspected.reason;
 };
 
 /**
@@ -110,7 +129,7 @@ export const fit = (attributes: Attributes, listKey: string): string => {
   const items = Array.isArray(list) ? [...(list as readonly string[])] : [];
   for (;;) {
     const text = serializeMetadata({ ...attributes, [listKey]: items.length > 0 ? items : null });
-    if (items.length === 0 || checkBudget(text) === null) return text;
+    if (items.length === 0 || fitsBudget(text)) return text;
     items.pop();
   }
 };

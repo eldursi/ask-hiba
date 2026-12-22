@@ -13,7 +13,7 @@ import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient } from '../a
 import { publishFreshness } from '../aws/freshness-metric.js';
 import { ENDED_JOB_STATUSES, bedrockHasActiveJob } from '../aws/inspection.js';
 import type { SendClient } from '../aws/send-client.js';
-import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
+import { DynamoSourceLock } from '../aws/source-lock.js';
 import { retryableAsTransient } from '../aws/transient.js';
 import { parseIndexRequest } from '../core/index-request.js';
 import {
@@ -135,11 +135,7 @@ export const handleFinalise = async (
 ): Promise<FinaliseResult> => {
   const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
   const knowledgeBaseId = required(INGESTION_ENV.KNOWLEDGE_BASE_ID, env);
-  const lock = new DynamoSourceLock(
-    clients.dynamo,
-    required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env),
-    NO_ACQUIRE_TIMES,
-  );
+  const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env));
   const metric = {
     namespace: required(INGESTION_ENV.METRIC_NAMESPACE, env),
     name: required(INGESTION_ENV.METRIC_NAME, env),

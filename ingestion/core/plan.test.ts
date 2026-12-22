@@ -8,8 +8,11 @@ import {
   finish,
   operationsFor,
   plan,
+  planReadResult,
   recordChange,
+  removeKeys,
   retryHeldBack,
+  settleReadResult,
   type ReadOutcome,
   type Run,
 } from './plan.js';
@@ -586,5 +589,70 @@ describe('a listing as the port returns it', () => {
     const p = plan(state(), { done: listing }, RUN_A);
     expect(p.refs).toEqual(listing.refs);
     expect(p.target).toBe(TARGET);
+  });
+});
+
+describe('removeKeys and explicit batch settlement helpers', () => {
+  it('removeKeys removes specified keys from docs, heldBack, failures and refetch only', () => {
+    const before = state({
+      docs: { 'a.md': stored('blob-a'), 'b.md': stored('blob-b') },
+      heldBack: { 'a.md': held('blob-a2', 'not-utf8'), 'b.md': held('blob-b2', 'not-utf8') },
+      failures: { 'a.md': failure('blob-a2', 1, RUN_A.id), 'b.md': failure('blob-b2', 1, RUN_A.id) },
+      refetch: ['a.md', 'b.md'],
+    });
+    const after = removeKeys(before, ['a.md']);
+    expect(Object.keys(after.docs)).toEqual(['b.md']);
+    expect(Object.keys(after.heldBack)).toEqual(['b.md']);
+    expect(Object.keys(after.failures)).toEqual(['b.md']);
+    expect(after.refetch).toEqual(['b.md']);
+    expect(removeKeys(before, [])).toBe(before);
+  });
+
+  it('run-3 unread on a stored doc plans withdraw-unread with deprecate op and settles once', () => {
+    const before = state({
+      docs: { 'x.md': stored('blob-1') },
+      failures: { 'x.md': failure('commit:c1', 2, RUN_B.id) },
+    });
+    const item = planReadResult(before, 'x.md', { kind: 'unread', v: 'commit:c2', reason: 'HTTP 503' }, RUN_C);
+    expect(item).toEqual({
+      kind: 'withdraw-unread',
+      key: 'x.md',
+      v: 'commit:c2',
+      ops: [{ action: 'deprecate', object: 'meta' }],
+    });
+    const deprecatedMeta = { sha: contentSha(meta({ title: 'T', deprecated: true })), etag: 'e-dep' };
+    const settled = settleReadResult(before, item, RUN_C, { meta: deprecatedMeta });
+    expect(settled.heldBackReason).toBe('unread-3-runs');
+    expect(settled.state.failures).toEqual({});
+    expect(settled.state.docs['x.md']).toEqual({ ...stored('blob-1'), meta: deprecatedMeta });
+    expect(settled.state.heldBack['x.md']).toEqual({
+      v: 'commit:c2',
+      reason: 'unread-3-runs',
+      at: RUN_C.at,
+      run: RUN_C.id,
+    });
+  });
+
+  it('held-back refetch key with no stored doc plans clean-held-refetch and clears refetch on settle', () => {
+    const before = state({ refetch: ['a.md', 'keep.md'] });
+    const item = planReadResult(before, 'a.md', { kind: 'permanent', v: 'blob-2', reason: 'not-utf8' }, RUN_B);
+    expect(item).toEqual({
+      kind: 'clean-held-refetch',
+      key: 'a.md',
+      change: { kind: 'hold', key: 'a.md', v: 'blob-2', reason: 'not-utf8' },
+      ops: [
+        { action: 'delete', object: 'body' },
+        { action: 'delete', object: 'meta' },
+      ],
+    });
+    const settled = settleReadResult(before, item, RUN_B, {});
+    expect(settled.heldBackReason).toBe('not-utf8');
+    expect(settled.state.refetch).toEqual(['keep.md']);
+    expect(settled.state.heldBack['a.md']).toEqual({
+      v: 'blob-2',
+      reason: 'not-utf8',
+      at: RUN_B.at,
+      run: RUN_B.id,
+    });
   });
 });

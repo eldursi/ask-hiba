@@ -58,9 +58,6 @@ interface LockTimes {
   readonly drainSeconds: number;
 }
 
-/** The times of a caller that never calls `acquireImport` or `takeOver`: the importer, the cleanup and the finalisation. */
-export const NO_ACQUIRE_TIMES: LockTimes = { importSeconds: 0, indexSeconds: 0, drainSeconds: 0 };
-
 type Awaitable<T> = T | Promise<T>;
 type Values = Record<string, unknown>;
 
@@ -109,18 +106,22 @@ const readHeld = (source: string, held: Record<string, unknown>): LockItem => {
 
 /** The ownership record of each source on the control table (`lock#<source>`). */
 export class DynamoSourceLock {
-  private readonly importSeconds: number;
-  private readonly indexSeconds: number;
-  private readonly drainSeconds: number;
+  private readonly times?: LockTimes;
 
   constructor(
     private readonly client: SendClient,
     private readonly tableName: string,
-    times: LockTimes,
+    times?: LockTimes,
   ) {
-    this.importSeconds = times.importSeconds;
-    this.indexSeconds = times.indexSeconds;
-    this.drainSeconds = times.drainSeconds;
+    this.times = times;
+  }
+
+  private requirePositiveSeconds(field: keyof LockTimes): number {
+    const value = this.times?.[field];
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`DynamoSourceLock requires positive ${field} (got ${String(value)})`);
+    }
+    return value;
   }
 
   /**
@@ -140,6 +141,7 @@ export class DynamoSourceLock {
     indexJobActive: (jobId: string | undefined) => Awaitable<boolean>,
     now: Date = new Date(),
   ): Promise<boolean> {
+    const importSeconds = this.requirePositiveSeconds('importSeconds');
     const owner = `${IMPORT_PREFIX}${execution.Name}`;
     const heldRaw = await this.holder(source);
     let condition = 'attribute_not_exists(pk)';
@@ -168,7 +170,7 @@ export class DynamoSourceLock {
       pk: `${LOCK_PK_PREFIX}${source}`,
       [OWNER_ATTR]: owner,
       [EXECUTION_ATTR]: execution.Id,
-      [EXPIRES_ATTR]: utcIso(addSeconds(started, this.importSeconds)),
+      [EXPIRES_ATTR]: utcIso(addSeconds(started, importSeconds)),
       acquiredAt: utcIso(started),
     };
     try {
@@ -202,12 +204,13 @@ export class DynamoSourceLock {
   ): Promise<boolean> {
     const prior = held.lockOwner;
     try {
-      let status = await previousExecution(held.executionArn);
+      const status = await previousExecution(held.executionArn);
       // DescribeExecution is eventually consistent, so a missing execution may have just started. Every
       // execution ends by the record's expiry (its timeout), and one deleted 90 days after it closed is past
       // it: https://docs.aws.amazon.com/step-functions/latest/apireference/API_DescribeExecution.html
-      if (status === EXECUTION_MISSING && moment >= parseMoment(held.lockExpiresAt)) status = 'ABORTED';
-      if (!ENDED.has(status)) {
+      const executionEnded =
+        ENDED.has(status) || (status === EXECUTION_MISSING && moment >= parseMoment(held.lockExpiresAt));
+      if (!executionEnded) {
         console.info(`${prior} is still ${status}; skipping ${source} this schedule`);
         return false;
       }
@@ -224,7 +227,7 @@ export class DynamoSourceLock {
     if (prior.startsWith(IMPORT_PREFIX)) {
       const safeAfter = held.draining
         ? parseMoment(held.drainUntil as string)
-        : addSeconds(parseMoment(held.lockExpiresAt), this.drainSeconds);
+        : addSeconds(parseMoment(held.lockExpiresAt), this.requirePositiveSeconds('drainSeconds'));
       if (moment < safeAfter) {
         console.info(`${prior} may still have importer calls until ${utcIso(safeAfter)}; skipping ${source}`);
         return false;
@@ -240,10 +243,11 @@ export class DynamoSourceLock {
    * the same item. Returns the expiry. `now` is only logged: no clock decides ownership here.
    */
   async takeOver(source: string, importId: string, execution: Execution, now: Date = new Date()): Promise<string> {
+    const indexSeconds = this.requirePositiveSeconds('indexSeconds');
     const owner = `${INDEX_PREFIX}${execution.Name}`;
     const importOwner = `${IMPORT_PREFIX}${importId}`;
     const started = parseMoment(execution.StartTime);
-    const expiresAt = utcIso(addSeconds(started, this.indexSeconds));
+    const expiresAt = utcIso(addSeconds(started, indexSeconds));
     try {
       await this.put(
         {

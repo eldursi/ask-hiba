@@ -6,7 +6,7 @@
 // id is not in the token.
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ConfluenceScopeAdapter, pageToken } from './confluence-scope-adapter.js';
+import { ConfluenceScopeAdapter, pageToken, parsePageToken } from './confluence-scope-adapter.js';
 import { ListingUnavailable } from './errors.js';
 import { plan } from './plan.js';
 import { RetryPolicy } from './retry.js';
@@ -88,6 +88,25 @@ describe('the change token', () => {
   it('changes with the version, the label flag and the title, and has no parent id', () => {
     const base = pageToken(1, false, 'A');
     expect(new Set([base, pageToken(2, false, 'A'), pageToken(1, true, 'A'), pageToken(1, false, 'B')]).size).toBe(4);
+  });
+
+  it('parsePageToken decodes valid tokens and rejects malformed ones', () => {
+    expect(parsePageToken(pageToken(1, false, 'Alpha'))).toEqual({ version: 1, deprecated: false });
+    expect(parsePageToken(pageToken(42, true, 'Grüße – ok'))).toEqual({ version: 42, deprecated: true });
+    for (const bad of [
+      '',
+      '1',
+      '1:0',
+      '1:2:abcdef01',
+      '-1:0:abcdef01',
+      'abc:0:abcdef01',
+      '1:0:ABCDEF01',
+      '1:0:abcd',
+      '1:0:abcdef01:extra',
+      '99999999999999999999:0:abcdef01',
+    ]) {
+      expect(() => parsePageToken(bad), bad).toThrow(RangeError);
+    }
   });
 });
 

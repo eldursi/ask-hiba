@@ -129,13 +129,13 @@ interface Work {
 
 /**
  * What `startScope` returns: the call's result, or work for `runScope` (scope-run.ts) under the owner mark this call
- * holds. `planned` is the state with the plan applied (removed keys gone, `unreadable` cleared). It is not
- * written yet: `file.state` is what the state file holds. Write `planned` only with or after the in-flight
- * write of the removals, or a crash forgets what to remove.
+ * holds. `file.state` is the state currently persisted in S3 (still holding any removals so a crash remembers them);
+ * `postRemovalState` is the state after removals finish (`unreadable` cleared, removed keys gone, fresh `ownerMark`).
+ * Write `postRemovalState` only after `removeBatch` finishes all removals.
  */
 export type Started =
   | { readonly result: ScopeRunResult; readonly stateBytes: number }
-  | { readonly work: Work; readonly planned: ScopeState; readonly file: ScopeFile; readonly run: Run };
+  | { readonly work: Work; readonly postRemovalState: ScopeState; readonly file: ScopeFile; readonly run: Run };
 
 /** The call event: the scope and the import owner string (`import#<run id>`, the run id). */
 export interface ScopeRequest {
@@ -308,7 +308,7 @@ export const startScope = async (deps: ScopeRunDeps, request: ScopeRequest): Pro
     if (!file.holdsOwnerMark) await takeOwnerMark(deps, file);
     return {
       work: { kind: saved.kind, target: saved.target, removals: [], pending: saved.pending },
-      planned: file.state,
+      postRemovalState: file.state,
       file,
       run,
     };
@@ -339,17 +339,20 @@ export const startScope = async (deps: ScopeRunDeps, request: ScopeRequest): Pro
   const planned = plan(file.state, outcome, run);
   const target = outcome.done.target;
   const pending = [...planned.refs, ...planned.retries.map((key) => deps.adapter.retryRef(key))];
-  const state: ScopeState = { ...planned.state, unreadable: null };
   if (planned.removals.length > 0 || pending.length > 0) {
+    // Persist pre-removal `file.state` with the owner mark before constructing `postRemovalState`, so a crash
+    // during removals keeps `docs`/`refetch` entries while `postRemovalState.ownerMark` stays current.
     if (!file.holdsOwnerMark) await takeOwnerMark(deps, file);
+    const postRemovalState: ScopeState = { ...planned.state, ownerMark: file.state.ownerMark, unreadable: null };
     return {
       work: { kind: outcome.done.kind, target, removals: planned.removals, pending },
-      planned: state,
+      postRemovalState,
       file,
       run,
     };
   }
-  const finished = finish(state, target, []);
+  const nextState: ScopeState = { ...planned.state, unreadable: null };
+  const finished = finish(nextState, target, []);
   if (!file.holdsOwnerMark && stableJson(finished.state) === stableJson(file.state)) {
     return { result: { status: 'complete', partial: finished.partial }, stateBytes: file.bytes };
   }

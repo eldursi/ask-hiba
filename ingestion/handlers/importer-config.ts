@@ -1,5 +1,5 @@
 // The importers' configuration, read from the environment the handler passes in. A missing required
-// variable or allowlist file fails at cold start, not mid-run. The SDK clients (`../aws/clients.ts`) pin the Region to eu-west-1.
+// variable or allowlist file fails at invocation start, not mid-run. The SDK clients (`../aws/clients.ts`) pin the Region to eu-west-1.
 import { loadAllowlist } from '../aws/allowlist.js';
 import { required, type Env } from '../core/env.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';

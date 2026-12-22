@@ -6,12 +6,11 @@ import { CorpusWriteRefused, PreconditionRefused } from './errors.js';
 import { contentSha, singlePutEtag } from './formats.js';
 import { markDeprecated } from './metadata.js';
 import {
-  classify,
-  countFailure,
   finish,
   operationsFor,
-  recordChange,
-  type DocChange,
+  planReadResult,
+  removeKeys,
+  settleReadResult,
   type ObjectName,
   type Operation,
   type Run,
@@ -59,6 +58,7 @@ const WAIT_TOO_LONG_LOG = 'RAG_INGEST_WAIT_TOO_LONG';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 type Written = { body?: StoredObject; meta?: StoredObject };
+type FetchingState = ScopeState & { readonly listing: FetchingStage };
 
 /** The object key of 1 object of a document. */
 const objectKey = (deps: RunScopeDeps, scope: string, key: string, object: ObjectName): string => {
@@ -175,64 +175,39 @@ const removeBatch = async (deps: RunScopeDeps, file: ScopeFile, keys: readonly s
       before.refetch.includes(key),
     );
   }
-  const gone = (key: string): boolean => keys.includes(key);
-  const keep = <T>(map: Readonly<Record<string, T>>): Record<string, T> =>
-    Object.fromEntries(Object.entries(map).filter(([key]) => !gone(key)));
-  await saveState(deps, file, {
-    ...before,
-    docs: keep(before.docs),
-    heldBack: keep(before.heldBack),
-    failures: keep(before.failures),
-    refetch: before.refetch.filter((key) => !gone(key)),
-    inFlight: [],
-  });
+  await saveState(deps, file, { ...removeKeys(before, keys), inFlight: [] });
 };
 
 /**
- * Settle 1 batch of read results: classify, the in-flight write (when any object
- * changes), the operations in write order, then the state with the results and the refs popped.
+ * Settle 1 batch of read results: plan each item, write `inFlight` on the pre-batch state (when any object
+ * changes), run the corpus operations in write order, then write the settled state with the refs popped.
  */
 const writeBatch = async (
   deps: RunScopeDeps,
   file: ScopeFile,
-  state: ScopeState,
+  state: FetchingState,
   results: readonly (readonly [Ref, ReadResult])[],
   run: Run,
-): Promise<ScopeState> => {
-  let next = state;
-  const changes: { change: DocChange; ops: Operation[]; leftovers: boolean }[] = [];
-  for (const [ref, result] of results) {
-    if (result.kind === 'unread') {
-      const settled = countFailure(next, ref.key, result.v, run);
-      next = settled.state;
-      file.counts.unread += 1;
-      if (settled.heldBack) heldBackLine(deps, file, ref.key, 'unread-3-runs');
-      // Held back now: a stored old version stops being cited (rule 7, a metadata-only write).
-      if (settled.heldBack && next.docs[ref.key]) {
-        const change: DocChange = { kind: 'withdraw', key: ref.key, v: result.v, reason: 'unread-3-runs' };
-        changes.push({ change, ops: operationsFor(change), leftovers: false });
-      }
-      continue;
-    }
-    const change = classify(ref.key, result, next);
-    // A refetch key now held back with nothing stored may hold what a crash left. Remove it.
-    const leftovers = change.kind === 'hold' && next.refetch.includes(ref.key);
-    changes.push({ change, ops: operationsFor(leftovers ? { kind: 'remove', key: ref.key } : change), leftovers });
-  }
-  const inFlight = changes.filter((c) => c.ops.length > 0).map((c) => c.change.key);
+): Promise<FetchingState> => {
+  const planned = results.map(([ref, result]) => planReadResult(state, ref.key, result, run));
+  const inFlight = planned.filter((item) => item.ops.length > 0).map((item) => item.key);
   if (inFlight.length > 0) await saveState(deps, file, { ...state, inFlight }); // after assertOwner
-  for (const { change, ops, leftovers } of changes) {
-    const { key } = change;
-    const written = await apply(deps, file.scope, key, ops, state.docs[key], state.refetch.includes(key));
-    const settled = recordChange(next, change, run, written);
-    next = leftovers ? { ...settled.state, refetch: settled.state.refetch.filter((k) => k !== key) } : settled.state;
-    if (change.kind === 'write' && ops.length > 0) file.counts.written += 1;
-    if (settled.heldBack && change.kind !== 'write') heldBackLine(deps, file, key, change.reason);
+  let next: ScopeState = state;
+  for (const item of planned) {
+    const written =
+      item.ops.length > 0
+        ? await apply(deps, file.scope, item.key, item.ops, state.docs[item.key], state.refetch.includes(item.key))
+        : {};
+    const settled = settleReadResult(next, item, run, written);
+    next = settled.state;
+    if (item.kind === 'unread' || item.kind === 'withdraw-unread') file.counts.unread += 1;
+    if (item.kind === 'change' && item.change.kind === 'write' && item.ops.length > 0) file.counts.written += 1;
+    if (settled.heldBackReason !== null) heldBackLine(deps, file, item.key, settled.heldBackReason);
   }
-  const listing = state.listing as FetchingStage;
-  next = { ...next, inFlight: [], listing: { ...listing, pending: listing.pending.slice(results.length) } };
-  await saveState(deps, file, next);
-  return next;
+  const listing: FetchingStage = { ...state.listing, pending: state.listing.pending.slice(results.length) };
+  const settledState: FetchingState = { ...next, inFlight: [], listing };
+  await saveState(deps, file, settledState);
+  return settledState;
 };
 
 /** Log the 1 `RAG_INGEST_SCOPE_DONE` line of the call (with `stateBytes`) and return the result. */
@@ -266,14 +241,14 @@ export const runScope = async (deps: RunScopeDeps, request: ScopeRequest): Promi
     if (i > 0 && deps.shouldStop()) return stop({ status: 'more' }, file.state);
     await removeBatch(deps, file, work.removals.slice(i, i + BATCH_SIZE));
   }
-  // The planned state and the fetching stage are written with the first ref batch, or by the last write.
+  // The post-removal state and the fetching stage are written with the first ref batch, or by the last write.
   // `plan` already took the removals out of `refetch`.
-  let state: ScopeState = {
-    ...started.planned,
+  let state: FetchingState = {
+    ...started.postRemovalState,
     listing: { stage: 'fetching', kind: work.kind, target: work.target, pending: work.pending },
   };
   for (;;) {
-    const pending = (state.listing as FetchingStage).pending;
+    const { pending } = state.listing;
     if (pending.length === 0) break;
     const results: (readonly [Ref, ReadResult])[] = [];
     let paused: ScopeRunResult | null = null;

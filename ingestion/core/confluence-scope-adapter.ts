@@ -35,9 +35,21 @@ import type {
 /** The saved listing of a Confluence space, in the phase it is in. */
 type Stage = ConfluencePagesListing | ConfluenceLabelListing | ConfluenceLabelPagesListing;
 
+const PAGE_TOKEN = /^(\d+):([01]):[0-9a-f]{8}$/;
+
 /** `<version>:<0|1 for the deprecated label>:<first 8 hex of the SHA-256 of the title>`. No parent id. */
 export const pageToken = (version: number, deprecated: boolean, title: string): string =>
   `${version}:${deprecated ? 1 : 0}:${contentSha(title).slice(0, 8)}`;
+
+/** Decode `<version>:<0|1>:<8 hex>` built by `pageToken`. Throws `RangeError` on a malformed token. */
+export const parsePageToken = (token: string): { readonly version: number; readonly deprecated: boolean } => {
+  const match = PAGE_TOKEN.exec(token);
+  const version = match ? Number(match[1]) : Number.NaN;
+  if (!match || !Number.isSafeInteger(version)) {
+    throw new RangeError(`malformed Confluence page token: ${JSON.stringify(token)}`);
+  }
+  return { version, deprecated: match[2] === '1' };
+};
 
 /** The key of a page relative to the scope prefix `confluence/<space>/`. */
 const keyOf = (pageId: string): string => `${pageId}.html`;
@@ -154,14 +166,10 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     const v = ref.v;
     if (v === null) throw new RangeError(`${ref.key}: a Confluence ref carries the token of its listing`);
     const { pageId, title } = ref as ConfluenceRef;
-    // The client takes the version and title of the listing only as fallbacks for a missing field of the answer.
-    const summary: PageSummary = {
-      space: this.space,
-      pageId,
-      version: Number.parseInt(v, 10),
-      title,
-      deprecated: v.split(':')[1] === '1',
-    };
+    const { version, deprecated } = parsePageToken(v);
+    // `version` and `title` are fallbacks when the single-page response omits them; `deprecated` is authoritative
+    // from the listing's label phases because `readPage` does not fetch labels.
+    const summary: PageSummary = { space: this.space, pageId, version, title, deprecated };
     const page = await this.source.readPage(summary);
     if (page === null) return { kind: 'unread', v, reason: 'page read failed after retries' };
     return { kind: 'read', doc: { body: pageText(page), metadata: buildPageMetadata(page) }, v };

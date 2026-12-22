@@ -1,7 +1,7 @@
 // Wire 1 source's cleanup by prefix to its state files, corpus and source lock. The Lambda event
 // is `{source, owner}`; the source name and the bucket come from the environment. The answer is
 // `{status: "done" | "more", deferred}` (ImportSource reads it).
-import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
+import { DynamoSourceLock } from '../aws/source-lock.js';
 import { dynamoDocumentClient, s3Client } from '../aws/clients.js';
 import { bundleDir, loadAllowlist } from '../aws/allowlist.js';
 import { CorpusStore } from '../aws/corpus-store.js';
@@ -37,11 +37,7 @@ const run = async (event: CleanupEvent, context: LambdaCall, env: Env) => {
   const clock = (): Date => new Date();
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const s3 = s3Client();
-  const lock = new DynamoSourceLock(
-    dynamoDocumentClient(),
-    required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env),
-    NO_ACQUIRE_TIMES,
-  );
+  const lock = new DynamoSourceLock(dynamoDocumentClient(), required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env));
 
   const ownerCheck = (): Promise<void> => assertOwner(lock, source, owner, clock);
 

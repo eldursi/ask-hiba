@@ -26,7 +26,7 @@
 //    `unread-3-runs` does not block it.
 // 11. `partial` is true when `heldBack` is not empty.
 import { contentSha } from './formats.js';
-import { checkBudget } from './metadata.js';
+import { inspectMetadata } from './metadata.js';
 import type { ListOutcome, ReadResult, Ref } from './scope-adapter.js';
 import type { Cursor, HeldBackReason, HeldBackRecord, ScopeState, StoredObject } from './state.js';
 
@@ -98,6 +98,53 @@ interface Settled {
   readonly heldBack: boolean;
 }
 
+/**
+ * 1 read result planned for a batch: its corpus operations and how to settle it once they succeed.
+ * Represents 3-failure withdrawal and held-back `refetch` leftover cleanup explicitly so the runner never
+ * synthesizes changes or relies on silent deduplication.
+ */
+export type BatchPlan =
+  | {
+      /** Transient read failure (count 1 or 2, already held back, or run 3 with no stored doc). */
+      readonly kind: 'unread';
+      readonly key: string;
+      readonly v: string;
+      readonly ops: readonly [];
+    }
+  | {
+      /** Run-3 unread failure on a stored doc: deprecate stored metadata (rule 7) and hold back once as `unread-3-runs`. */
+      readonly kind: 'withdraw-unread';
+      readonly key: string;
+      readonly v: string;
+      readonly ops: readonly Operation[];
+    }
+  | {
+      /** Held-back key with no stored doc that was in `refetch`: delete crash leftovers and clear `refetch`. */
+      readonly kind: 'clean-held-refetch';
+      readonly key: string;
+      readonly change: Extract<DocChange, { readonly kind: 'hold' }>;
+      readonly ops: readonly Operation[];
+    }
+  | {
+      /** Normal classified change (`write`, `withdraw`, or `hold` with no `refetch` leftovers). */
+      readonly kind: 'change';
+      readonly key: string;
+      readonly change: DocChange;
+      readonly ops: readonly Operation[];
+    };
+
+/** The state after settling 1 `BatchPlan` item. `heldBackReason` is non-null only when it became held back now. */
+export interface BatchSettled {
+  readonly state: ScopeState;
+  readonly heldBackReason: HeldBackReason | null;
+}
+
+const DELETE_PAIR: readonly Operation[] = [
+  { action: 'delete', object: 'body' },
+  { action: 'delete', object: 'meta' },
+];
+const DEPRECATE_META: readonly Operation[] = [{ action: 'deprecate', object: 'meta' }];
+
 /** Every record holds a real version identity. A result with none is a bug in the adapter. */
 const checkVersion = (v: string): void => {
   if (v === '' || v === 'commit:') throw new RangeError(`not a version identity: ${JSON.stringify(v)}`);
@@ -109,6 +156,20 @@ const sameVersion = (record: string, listed: string | null): boolean =>
 
 const without = <T>(map: Readonly<Record<string, T>>, drop: (key: string) => boolean): Record<string, T> => {
   return Object.fromEntries(Object.entries(map).filter(([key]) => !drop(key)));
+};
+
+/** Remove `keys` from every per-document record (`docs`, `heldBack`, `failures` and `refetch`). */
+export const removeKeys = (state: ScopeState, keys: Iterable<string>): ScopeState => {
+  const gone = keys instanceof Set ? keys : new Set(keys);
+  if (gone.size === 0) return state;
+  const drop = (key: string): boolean => gone.has(key);
+  return {
+    ...state,
+    docs: without(state.docs, drop),
+    heldBack: without(state.heldBack, drop),
+    failures: without(state.failures, drop),
+    refetch: state.refetch.filter((key) => !drop(key)),
+  };
 };
 
 /** Rule 9: the `unread-3-runs` keys not yet tried in this run. */
@@ -148,14 +209,13 @@ export const plan = (state: ScopeState, outcome: ListOutcome, run: Run): Plan =>
   const plannedRefKeys = new Set(refs.map((r) => r.key));
   // An inventory that does not plan a failed key lists it at its stored version, or at a held-back version it
   // skips, so the failed change is gone (a revert) and the record clears. Else a stale record blocks every later import.
-  const dropFailure = (key: string): boolean => drop(key) || (kind === 'inventory' && !plannedRefKeys.has(key));
+  const afterRemoval = removeKeys(state, removed);
+  const dropFailure = (key: string): boolean => unreported(key) || (kind === 'inventory' && !plannedRefKeys.has(key));
   return {
     state: {
-      ...state,
-      docs: without(state.docs, (key) => removed.has(key)),
-      heldBack: without(state.heldBack, drop),
-      failures: without(state.failures, dropFailure),
-      refetch: state.refetch.filter((key) => !removed.has(key)),
+      ...afterRemoval,
+      heldBack: without(afterRemoval.heldBack, unreported),
+      failures: without(afterRemoval.failures, dropFailure),
     },
     removals,
     refs,
@@ -191,14 +251,9 @@ export const countFailure = (state: ScopeState, key: string, v: string, run: Run
   };
 };
 
-const isDeprecated = (metadata: string): boolean => {
-  const parsed = JSON.parse(metadata) as { metadataAttributes?: Record<string, { value: { booleanValue?: unknown } }> };
-  return parsed.metadataAttributes?.deprecated?.value.booleanValue === true;
-};
-
 /**
  * Rules 5, 6 and 7 for 1 read or permanent result. Held back: not UTF-8 (the reader's result), metadata
- * malformed or over the budget (`checkBudget`). Otherwise each object is written when it has no stored SHA,
+ * malformed or over the budget (`inspectMetadata`). Otherwise each object is written when it has no stored SHA,
  * a different SHA, or the key is in `refetch`.
  */
 export const classify = (key: string, result: ReadOutcome, state: ScopeState): DocChange => {
@@ -207,8 +262,8 @@ export const classify = (key: string, result: ReadOutcome, state: ScopeState): D
   const hold = (reason: HoldReason): DocChange => ({ kind: record ? 'withdraw' : 'hold', key, v: result.v, reason });
   if (result.kind === 'permanent') return hold(result.reason);
   const { body, metadata } = result.doc;
-  const reason = checkBudget(metadata);
-  if (reason !== null) return hold(reason);
+  const inspected = inspectMetadata(metadata);
+  if (!inspected.ok) return hold(inspected.reason);
   const refetch = state.refetch.includes(key);
   const gate = (text: string, stored: StoredObject | undefined): ObjectWrite | null => {
     const sha = contentSha(text);
@@ -218,7 +273,7 @@ export const classify = (key: string, result: ReadOutcome, state: ScopeState): D
     kind: 'write',
     key,
     v: result.v,
-    deprecated: isDeprecated(metadata),
+    deprecated: inspected.deprecated,
     body: gate(body, record?.body),
     meta: gate(metadata, record?.meta),
   };
@@ -228,19 +283,73 @@ export const classify = (key: string, result: ReadOutcome, state: ScopeState): D
 export const operationsFor = (change: Change): Operation[] => {
   switch (change.kind) {
     case 'remove':
-      return [
-        { action: 'delete', object: 'body' },
-        { action: 'delete', object: 'meta' },
-      ];
+      return [...DELETE_PAIR];
     case 'hold':
       return [];
     case 'withdraw':
-      return [{ action: 'deprecate', object: 'meta' }];
+      return [...DEPRECATE_META];
     case 'write': {
       const put = (object: ObjectName, w: ObjectWrite | null): Operation[] =>
         w ? [{ action: 'put', object, text: w.text, sha: w.sha }] : [];
       const [first, second] = change.deprecated ? (['meta', 'body'] as const) : (['body', 'meta'] as const);
       return [...put(first, change[first]), ...put(second, change[second])];
+    }
+  }
+};
+
+/** Plan 1 read result (including `unread`) into its explicit batch item and S3 operations. */
+export const planReadResult = (state: ScopeState, key: string, result: ReadResult, run: Run): BatchPlan => {
+  if (result.kind === 'unread') {
+    const counted = countFailure(state, key, result.v, run);
+    if (counted.heldBack && state.docs[key]) {
+      return { kind: 'withdraw-unread', key, v: result.v, ops: [...DEPRECATE_META] };
+    }
+    return { kind: 'unread', key, v: result.v, ops: [] };
+  }
+  const change = classify(key, result, state);
+  if (change.kind === 'hold' && state.refetch.includes(key)) {
+    return { kind: 'clean-held-refetch', key, change, ops: [...DELETE_PAIR] };
+  }
+  return { kind: 'change', key, change, ops: operationsFor(change) };
+};
+
+/** Settle 1 planned batch item into state after its corpus operations succeed. */
+export const settleReadResult = (
+  state: ScopeState,
+  item: BatchPlan,
+  run: Run,
+  written: { readonly body?: StoredObject; readonly meta?: StoredObject },
+): BatchSettled => {
+  switch (item.kind) {
+    case 'unread': {
+      const counted = countFailure(state, item.key, item.v, run);
+      return { state: counted.state, heldBackReason: counted.heldBack ? 'unread-3-runs' : null };
+    }
+    case 'withdraw-unread': {
+      const counted = countFailure(state, item.key, item.v, run);
+      const record = counted.state.docs[item.key];
+      const docs =
+        record && written.meta
+          ? { ...counted.state.docs, [item.key]: { ...record, meta: written.meta } }
+          : counted.state.docs;
+      return {
+        state: { ...counted.state, docs },
+        heldBackReason: counted.heldBack ? 'unread-3-runs' : null,
+      };
+    }
+    case 'clean-held-refetch': {
+      const settled = recordChange(state, item.change, run, written);
+      return {
+        state: { ...settled.state, refetch: settled.state.refetch.filter((k) => k !== item.key) },
+        heldBackReason: settled.heldBack ? item.change.reason : null,
+      };
+    }
+    case 'change': {
+      const settled = recordChange(state, item.change, run, written);
+      return {
+        state: settled.state,
+        heldBackReason: settled.heldBack && item.change.kind !== 'write' ? item.change.reason : null,
+      };
     }
   }
 };

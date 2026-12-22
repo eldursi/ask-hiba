@@ -1,4 +1,5 @@
-// The AWS SDK v3 clients of the control path, built once per Lambda container. Every client is pinned to
+// AWS SDK v3 client factories for ingestion Lambdas. Control handlers cache clients per container while
+// importer and cleanup handlers construct them per invocation. Every client is pinned to
 // eu-west-1 (AGENTS.md rule 1) and has a connection timeout and a request timeout that abort the request.
 //
 // `throwOnRequestTimeout: true` is required: without it the SDK's HTTP handler only logs a warning when

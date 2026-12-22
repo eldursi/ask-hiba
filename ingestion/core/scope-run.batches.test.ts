@@ -845,6 +845,31 @@ describe('unread documents and the cursor', () => {
     expect(stored(s3)).toMatchObject({ heldBack: {}, failures: {}, docs: { 'x.md': { v: 'blob-x' } } });
   });
 
+  it('stored doc hitting unread-3-runs on run 3 deprecates stored metadata and logs RAG_INGEST_HELD_BACK exactly once', async () => {
+    const s3 = new FakeS3();
+    const record = await storeDoc(s3, 'x.md', 'blob-1', '# old', meta('X'));
+    seed(s3, base({ docs: { 'x.md': record }, failures: { 'x.md': { v: 'commit:c1', count: 2, run: 'import#B' } } }));
+    const c = call(
+      s3,
+      new FakeAdapter(
+        () => delta([ref('x.md')]),
+        () => unread('commit:c2'),
+      ),
+    );
+    expect(await go(c, 'import#C')).toEqual({ status: 'complete', partial: true });
+    expect(corpusPuts(s3).map((p) => [p.Key, p.IfMatch])).toEqual([[metaKey('x.md'), record.meta.etag]]);
+    expect(text(s3, metaKey('x.md'))).toBe(meta('X', true));
+    expect(text(s3, bodyKey('x.md'))).toBe('# old');
+    expect(heldBackLines(c)).toHaveLength(1);
+    expect(doneLine(c)).toMatchObject({ unread: 1, heldBack: 1 });
+    expect(stored(s3)).toMatchObject({
+      cursor: TARGET,
+      failures: {},
+      heldBack: { 'x.md': { v: 'commit:c2', reason: 'unread-3-runs', run: 'import#C' } },
+      docs: { 'x.md': { v: 'blob-1', meta: { etag: md5Etag(encode(meta('X', true))) } } },
+    });
+  });
+
   it('combined case (a): a held-back key that a compare names and that is due for retry is read once; a failure keeps it held, no alarm, complete', async () => {
     const s3 = new FakeS3();
     seed(

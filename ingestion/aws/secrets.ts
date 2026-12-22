@@ -1,4 +1,4 @@
-// The source credentials in Secrets Manager. The secret is read at cold start and never logged.
+// The source credentials in Secrets Manager. Importer handlers read the secret per invocation and never log it.
 import { GetSecretValueCommand, type SecretsManagerClient } from '@aws-sdk/client-secrets-manager';
 
 export type SecretsSender = Pick<SecretsManagerClient, 'send'>;

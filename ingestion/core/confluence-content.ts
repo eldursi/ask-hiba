@@ -3,7 +3,7 @@
 // stored as is and parsed by the Bedrock default parser; nothing is converted (D-126). Identical input
 // gives identical text, because the content SHA gates rewrites.
 import { trimTextStart } from './formats.js';
-import { checkBudget, parseEpoch, serializeMetadata, type Attributes } from './metadata.js';
+import { fitsBudget, parseEpoch, serializeMetadata, type Attributes } from './metadata.js';
 
 /** 1 page as the client reads it: the rendered body plus what the metadata file needs. */
 export interface ConfluencePage {
@@ -59,15 +59,15 @@ export const buildPageMetadata = (page: ConfluencePage): string => {
     modified_at: page.updatedAt ? parseEpoch(page.updatedAt) : null,
   });
   const own = serializeMetadata(attributes(page.url, page.title));
-  if (checkBudget(own) !== 'metadata-over-budget' || page.shortUrl === undefined) return own;
+  if (fitsBudget(own) || page.shortUrl === undefined) return own;
   const url = page.shortUrl;
   const whole = serializeMetadata(attributes(url, page.title));
-  if (checkBudget(whole) !== 'metadata-over-budget') return whole;
+  if (fitsBudget(whole)) return whole;
   const characters = [...page.title];
   while (characters.length > 0) {
     characters.pop();
     const text = serializeMetadata(attributes(url, `${characters.join('')}…`));
-    if (checkBudget(text) !== 'metadata-over-budget') return text;
+    if (fitsBudget(text)) return text;
   }
   return whole; // still over without a title: checkBudget holds the page back
 };

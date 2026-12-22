@@ -4,7 +4,7 @@
 // This file reads no `process.env`: the handler file passes the environment in.
 import { dynamoDocumentClient, s3Client, secretsClient } from '../aws/clients.js';
 import { CorpusStore } from '../aws/corpus-store.js';
-import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
+import { DynamoSourceLock } from '../aws/source-lock.js';
 import type { SecretsSender } from '../aws/secrets.js';
 import { StateStore } from '../aws/state-store.js';
 import { required, requiredInt, type Env } from '../core/env.js';
@@ -54,7 +54,7 @@ export const runImport = async (
     source: source as SyncSource,
     allowlist: wiring.allowlist,
     adapterFor: wiring.adapterFor,
-    lock: new DynamoSourceLock(dynamo, table, NO_ACQUIRE_TIMES),
+    lock: new DynamoSourceLock(dynamo, table),
     states: new StateStore(s3, bucket),
     corpus: new CorpusStore(s3, bucket),
     stats: () => ({ calls: retry.calls, http429: retry.http429, rateRemaining: retry.rateRemaining }),

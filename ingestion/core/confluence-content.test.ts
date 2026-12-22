@@ -2,7 +2,7 @@
 // rendered body, and the page metadata file.
 import { describe, expect, it } from 'vitest';
 import { buildPageMetadata, pageText } from './confluence-content.js';
-import { checkBudget } from './metadata.js';
+import { METADATA_MAX_BYTES, checkBudget, serializeMetadata } from './metadata.js';
 import { confluencePage } from '../tests/support/docs.js';
 
 describe('page text', () => {
@@ -94,6 +94,35 @@ describe('page metadata budget', () => {
     expect(stored.endsWith('…')).toBe(true);
     expect(title.startsWith(stored.slice(0, -1))).toBe(true);
     expect(stored).not.toContain('\uFFFD');
+  });
+
+  it('trimmed title with 4-byte emoji is the exact longest code-point prefix + ellipsis within METADATA_MAX_BYTES', () => {
+    const title = '😀'.repeat(300); // 1200 UTF-8 bytes, 600 UTF-16 code units
+    const shortUrl = 'https://x.atlassian.net/wiki/pages/viewpage.action?pageId=7';
+    const page = { ...confluencePage(7, { title }), shortUrl };
+    const text = buildPageMetadata(page);
+    expect(checkBudget(text)).toBeNull();
+    expect(Buffer.byteLength(text, 'utf8')).toBeLessThanOrEqual(METADATA_MAX_BYTES);
+
+    const stored = attributes(text).title.value.stringValue as string;
+    expect(stored.endsWith('…')).toBe(true);
+    expect(stored).not.toContain('\uFFFD');
+    const kept = [...stored.slice(0, -1)];
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((c) => c === '😀')).toBe(true);
+
+    // One additional 4-byte emoji before '…' must exceed METADATA_MAX_BYTES.
+    const oneMore = serializeMetadata({
+      source: 'confluence',
+      space: page.space,
+      page_id: page.pageId,
+      version: String(page.version),
+      url: shortUrl,
+      title: `${[...title].slice(0, kept.length + 1).join('')}…`,
+      deprecated: false,
+      modified_at: null,
+    });
+    expect(Buffer.byteLength(oneMore, 'utf8')).toBeGreaterThan(METADATA_MAX_BYTES);
   });
 
   it('the same page always gives the same text', () => {

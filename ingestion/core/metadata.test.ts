@@ -2,7 +2,15 @@
 // its `deprecated` mark and the trimming of a list attribute until the file fits (D-163).
 import { describe, expect, it } from 'vitest';
 import { stableJson } from './formats.js';
-import { METADATA_MAX_BYTES, checkBudget, fit, markDeprecated, serializeMetadata } from './metadata.js';
+import {
+  METADATA_MAX_BYTES,
+  checkBudget,
+  fit,
+  fitsBudget,
+  inspectMetadata,
+  markDeprecated,
+  serializeMetadata,
+} from './metadata.js';
 
 type Attrs = Record<string, { value: Record<string, unknown> }>;
 const attributesOf = (text: string): Attrs => (JSON.parse(text) as { metadataAttributes: Attrs }).metadataAttributes;
@@ -69,6 +77,35 @@ describe('Budget boundary', () => {
     const text = fileOf(922, '😀');
     expect(text.length).toBeLessThan(922); // UTF-16 code units: fewer than the bytes
     expect(checkBudget(text)).toBe('metadata-over-budget');
+  });
+
+  it('fitsBudget checks exact UTF-8 byte boundary (921 fits, 922 does not)', () => {
+    expect(fitsBudget(fileOf(921, '😀'))).toBe(true);
+    expect(fitsBudget(fileOf(922, '😀'))).toBe(false);
+    expect(fitsBudget('a'.repeat(METADATA_MAX_BYTES))).toBe(true);
+    expect(fitsBudget('a'.repeat(METADATA_MAX_BYTES + 1))).toBe(false);
+  });
+
+  it('inspectMetadata validates shape, byte budget and deprecated flag in one parse', () => {
+    expect(inspectMetadata(serializeMetadata({ title: 'T', deprecated: true }))).toEqual({
+      ok: true,
+      deprecated: true,
+    });
+    expect(inspectMetadata(serializeMetadata({ title: 'T', deprecated: false }))).toEqual({
+      ok: true,
+      deprecated: false,
+    });
+    expect(inspectMetadata(serializeMetadata({ title: 'T' }))).toEqual({
+      ok: true,
+      deprecated: false,
+    });
+    expect(inspectMetadata(fileOf(921, 'é'))).toEqual({ ok: true, deprecated: false });
+    expect(inspectMetadata(fileOf(922, 'é'))).toEqual({ ok: false, reason: 'metadata-over-budget' });
+    expect(inspectMetadata('{"metadataAttributes": ')).toEqual({ ok: false, reason: 'metadata-malformed' });
+    expect(inspectMetadata('{"metadataAttributes":{"title":"flat"}}')).toEqual({
+      ok: false,
+      reason: 'metadata-malformed',
+    });
   });
 });
 
