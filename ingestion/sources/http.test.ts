@@ -1,6 +1,6 @@
 // `validatedHttpsBase`, `getJson`, `quote` and `urlencode` (ingestion/sources/http.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HttpError, WaitRequired } from '../core/retry.js';
+import { HttpError, RetryPolicy, WaitRequired } from '../core/retry.js';
 import {
   getJson,
   InvalidSettingError,
@@ -126,6 +126,20 @@ describe('get json', () => {
       }) as typeof fetch);
       await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toBe(bug);
     }
+  });
+
+  it('propagates an unexpected error from retry handling without classifying it as a read failure', async () => {
+    const bug = new Error('unexpected sleepBudget failure');
+    const retry = new RetryPolicy({
+      sleepBudget: () => {
+        throw bug;
+      },
+    });
+    vi.stubGlobal('fetch', fakeFetch(() => new Response('', { status: 429, headers: { 'Retry-After': '1' } })).fetch);
+
+    const error = await getJson('https://h/x', {}, retry).catch((e: unknown) => e);
+    expect(error).toBe(bug);
+    expect(isReadError(error)).toBe(false);
   });
 });
 
