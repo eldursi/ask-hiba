@@ -16,7 +16,7 @@ The AWS decision guide recommends trying Amazon Q Business first, then Bedrock K
 
 In order of AWS's recommendation, each managed option breaks at least one requirement:
 
-- Amazon Q Business has no GitLab connector, does not let us pin the model, and costs 402 USD/month flat for 100 users. Closed.
+- Amazon Q Business has no GitLab connector, does not let us pin the model, and costs about 400 USD a month for 100 users. Closed.
 - Managed Knowledge Base (where Bedrock runs its own index) cannot use our S3 Vectors bucket and does not document EU-only model processing for its managed models. Closed.
 - Customer-managed Knowledge Base on OpenSearch Serverless carries standing OCU compute cost for low traffic (whether a 0-OCU collection group works with a Bedrock Knowledge Base is unverified), and its Confluence connector is closed to new customer-managed Knowledge Bases.
 - AWS reference samples (`aws-samples/bedrock-chat`, Generative AI Application Builder, archived `aws-genai-llm-chatbot`) lack cite-or-refuse grounding and a hard daily cap, default to `us-east-1`, and add more code than they remove.
@@ -24,12 +24,12 @@ In order of AWS's recommendation, each managed option breaks at least one requir
 
 ??? note "Cost and SKU detail for rejected options"
 
-    Prices come from the AWS Price List API for `eu-west-1` and AWS pricing pages (fetch date unrecorded).
+    Prices come from the AWS Price List API for `eu-west-1` and AWS pricing pages, read on 2026-12-22 (the Price List was published on 2026-12-10).
 
     | Option | Price or SKU | Source |
     |---|---|---|
-    | Amazon Q Business | 402 USD a month, flat at 100 users | AWS pricing page |
-    | Managed Knowledge Base | about 4 USD per 1,000 agentic calls plus 5 USD per GB-month | AWS pricing page |
+    | Amazon Q Business | about 400 USD a month for 100 Business Lite users plus 1 Starter Index unit: 100 × 3 USD + 0.140 USD × 24 × 30 = 400.80 USD (the Pro plan, 20 USD a user, costs more) | AWS pricing page |
+    | Managed Knowledge Base | about 4 USD per 1,000 agentic calls plus 1 USD per 1,000 underlying Retrieve calls plus 5 USD per GB-month | AWS pricing page |
     | OpenSearch Serverless OCU | 0.251 USD an hour; SKU `2YZ5SY9HGB8A5FTN` (search), `DBZRWXD8CUQAHNXK` (indexing) | Price List API, `eu-west-1` |
     | OpenSearch Serverless collection group minimum | 0 OCUs for indexing and search (Bedrock Knowledge Base compatibility unverified) | [Managing capacity limits for Amazon OpenSearch Serverless](https://docs.aws.amazon.com/opensearch-service/latest/developerguide/serverless-scaling.html) |
 

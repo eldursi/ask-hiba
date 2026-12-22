@@ -58,7 +58,7 @@ Have Haiku read the question, Evidence and generated answer and return `supporte
 
 ### R5. Metadata filter hardening (effort S)
 
-`hybrid-retrieval.ts` currently filters only `deprecated != true` (`$ne`) and reads `modified_at` without filtering on it. Prefix matching (`$startsWith`) requires an `ENHANCED` index (enforced by deploy review), and we have not yet checked whether it works with `queryMode` unset. Bedrock implicit metadata filtering is another option.
+`hybrid-retrieval.ts` currently filters only `deprecated != true` (`$ne`) and reads `modified_at` without filtering on it. Prefix matching (`$startsWith`) requires an `ENHANCED` index (enforced by deploy review), and it works with `queryMode` unset on an `ENHANCED` index: per the AWS docs, an unset `queryMode` uses the index mode, and the dev index reads `ENHANCED`. No live query has run. Bedrock implicit metadata filtering is another option.
 
 ??? note "S3 Vectors filter operators in AWS docs"
 

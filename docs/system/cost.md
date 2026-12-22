@@ -30,7 +30,7 @@ In order to check the cap before each question reaches the model, the query Lamb
 
 The Spend stop is set by the Budget watcher, the Lambda that AWS Budgets notifies, when the monthly budget is used up, or by a person. Setting it by hand always works. While it is set, every question returns 429 `cost/spend-stop`, and a blocked question does not increase the day's counter. It has no expiry, so it stays across the month boundary until a person clears it. To set or clear it by hand, follow the [operations procedure for the Spend stop](../operations.md#spend-stop).
 
-In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. It lies between the upper bound of about 3 US cents for a first question and about 10 US cents for a follow-up, and the repository does not record how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
+In order to stop spending when the monthly budget is used up, we set a monthly AWS budget filtered on the `project` tag. It alerts at 50 % and 80 % of actual spend and at 100 % of forecast spend, and at 100 % actual spend AWS Budgets notifies the Budget watcher Lambda to set the Spend stop. Set the monthly budget to at least `dailyCap × 30 × 0.07` USD, and keep the 84 USD default when that result is 84 USD or less. The factor 0.07 is the cost in USD that the rule assumes for one question. It lies between the upper bound of about 4 US cents for a first question and about 18 US cents for a follow-up, and the repository does not record how the figure was chosen. When the monthly budget is lower than the rule gives, the actual spend can reach 100 % of it before the daily question cap is reached. AWS Budgets then notifies the Budget watcher, which sets the Spend stop, so the Spend stop closes `/query` before the cap does.
 
 Two more alerts email `OpsAlerts`: a daily budget (`dailyBudgetUsd`) and a Cost Anomaly alert at 10 USD or more. Set `dailyBudgetUsd` to at least `dailyCap × 0.07` USD, and keep the 20 USD default when that result is 20 USD or less. To see all budget defaults, read the [configuration reference](../deploy/configuration-reference.md).
 
@@ -79,7 +79,7 @@ In order to show where the cost limits fall short, we list each gap and what we 
 
 ## What a question costs
 
-A first question costs at most about 3 US cents and a follow-up at most about 10 US cents (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
+A first question costs at most about 4 US cents and a follow-up at most about 18 US cents (see [A month at the production cap](#a-month-at-the-production-cap) for monthly totals).
 
 The production monthly budget is 263 USD. The first-question upper bound stays below it, but the follow-up upper bound at the window of 6 questions and answers does not. If real follow-ups came near this bound, the Spend stop would stop answers at 100 % of the budget. The real cost is lower, because real questions and answers are far shorter than the maximum: the recorded dev answers were 142 to 641 characters. A measured typical cost needs the token counts that Bedrock reports per call, and nobody has measured it yet.
 
@@ -108,16 +108,16 @@ CloudWatch holds measured token counts for each Haiku call. In a 14-day dev wind
 
 | Input | Upper bound | Derivation |
 |---|---:|---|
-| Question | 4,000 tokens | The question limit of 4,000 characters, at most 1 token a character for non-Latin text, an estimate that we have not measured |
+| Question | 8,500 tokens | The question limit of 4,000 characters. `CountTokens` on the Claude Haiku 4.5 foundation model (the `eu.` profile id is refused) read 729 tokens for 4,000 characters of English, about 1,646 for Russian, 2,424 to 2,570 for Arabic, about 3,225 for Japanese, 4,024 to 4,178 for ordinary Chinese, about 8,465 for rare CJK characters and about 10,800 for emoji. The handler counts UTF-16 units, so 4,000 units hold at most 2,000 emoji of 2 units each, about 5,400 tokens. The bound is the 8,465 of rare CJK characters, rounded up. Read on 2026-12-22 |
 | Passages | 6,144 tokens | 12 passages (`numberOfResults`, `deployment/production.json`) × 512 tokens (`maxTokens`). We assume that the Knowledge Base counts with the embedding tokenizer, not the Claude one, because the AWS docs name no tokenizer for `maxTokens`. The code also sends passage titles (`[n] title` before each passage), and this count excludes them |
 | Answer system prompt | 1,048 tokens | 1,048 characters |
 | Answer output | 800 tokens | `generationMaxTokens` default |
 | Earlier passages (follow-up) | 2,560 tokens | 5 earlier passages × 512 tokens, counted like the passages above, so without their headers |
-| Answer call input | 11,192 tokens | 1,048 + 6,144 + 4,000 |
-| Earlier questions and answers (follow-up) | 28,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (4,000 + 800) |
-| Follow-up answer call input | 42,552 tokens | 11,192 + 2,560 + 28,800 |
-| Rewrite call | 33,021 in, 200 out | 221-character prompt + 28,800 + 4,000; the rewrite call asks for at most 200 output tokens |
-| Non-answer check | 5,250 in, 8 out | 408-character prompt + 4,000 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
+| Answer call input | 15,692 tokens | 1,048 + 6,144 + 8,500 |
+| Earlier questions and answers (follow-up) | 55,800 tokens | 6 questions and answers (`conversationWindowTurns` default) × (8,500 + 800) |
+| Follow-up answer call input | 74,052 tokens | 15,692 + 2,560 + 55,800 |
+| Rewrite call | 64,521 in, 200 out | 221-character prompt + 55,800 + 8,500; the rewrite call asks for at most 200 output tokens |
+| Non-answer check | 9,750 in, 8 out | 408-character prompt + 8,500 + 800 + labels, rounded up; the check asks for at most 8 output tokens |
 | Grounding check | 56 text units | Before the call, the query Lambda cuts each input to its limit: source 50 + query 1 + answer 5. AWS bills all 3: it counts "all the characters in the source, query, and model response" ([Amazon Bedrock pricing](https://aws.amazon.com/bedrock/pricing/)) |
 | Input-output Guardrail (content and prompt attack) | 4 text units | 4,000 characters; 1 text unit = 1,000 characters |
 | Personal-data masking | 5 text units | Masking runs in the Converse call on the whole answer, before grounding. So the 5,000-character grounding clamp does not bound it. The bound is 800 output tokens × characters per token / 1,000: 5 units holds only at 6.25 characters a token or less, and we have not measured the characters per output token |
@@ -128,27 +128,27 @@ We multiply the sizes above by the prices at the end of the page, in USD.
 
 | Item | Arithmetic | First question | Follow-up |
 |---|---|---:|---:|
-| Embedding | 4,000 / 1,000 × 0.000026004 | 0.000104 | 0.000104 |
-| Rewrite | 33,021 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.037423 |
-| Answer | 11,192 (follow-up: 42,552) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.016711 | 0.051207 |
+| Embedding | 8,500 / 1,000 × 0.000026004 | 0.000221 | 0.000221 |
+| Rewrite | 64,521 × 1.10 / 1 M + 200 × 5.50 / 1 M | 0 | 0.072073 |
+| Answer | 15,692 (follow-up: 74,052) × 1.10 / 1 M + 800 × 5.50 / 1 M | 0.021661 | 0.085857 |
 | Input-output Guardrail (content and prompt attack) | 4 × 0.15 / 1,000 | 0.000600 | 0.000600 |
 | Personal-data masking | 5 × 0.10 / 1,000 | 0.000500 | 0.000500 |
 | Grounding check | 56 × 0.10 / 1,000 | 0.005600 | 0.005600 |
-| Non-answer check | 5,250 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.005819 | 0.005819 |
+| Non-answer check | 9,750 × 1.10 / 1 M + 8 × 5.50 / 1 M | 0.010769 | 0.010769 |
 | `QueryVectors` | 1 × 0.0025 / 1,000 | 0.000003 | 0.000003 |
 | Lambda | 0.5 GB × 25 s (timeout) × 0.0000166667 + 1 request | 0.000209 | 0.000209 |
 | API Gateway | 1 × 3.50 / 1 M | 0.000004 | 0.000004 |
 | DynamoDB, cost guard | 1 read unit + 1 write unit | 0.000001 | 0.000001 |
 | Audit record | 1,764 bytes (the audit record of a refusal) × 0.57 / GB | 0.000001 | 0.000001 |
-| Total | | 0.0296 | 0.1015 |
+| Total | | 0.0396 | 0.1758 |
 
-The Haiku calls make 76 % (first question) to 93 % (follow-up) of the total, and the guardrail checks make most of the rest. The measured Lambda time is lower than the 25 s timeout in the table: the longest recorded answer took 3.2 s (a recorded `latencyMs` of 3,196), which costs 0.000027 USD.
+The Haiku calls make 82 % (first question) to 96 % (follow-up) of the total, and the guardrail checks make most of the rest. The measured Lambda time is lower than the 25 s timeout in the table: the longest recorded answer took 3.2 s (a recorded `latencyMs` of 3,196), which costs 0.000027 USD.
 
 Some items are not in the total:
 
-- DynamoDB calls other than the cost guard (source records, conversation). Each extra write unit a question adds 0.0026 USD a month at the cap. We have not measured the number of units a question uses.
-- S3 Vectors bytes processed and returned. Processed bytes depend on the index size, which we have not measured.
-- Lambda log lines. In dev, the query Lambda logged 36,510 bytes for 81 invocations in a time window that is not recorded, about 450 bytes a question, which costs under 0.000001 USD. The time window differs from the one on [status and risks](status-and-risks.md). The figures come from `IncomingBytes` in `AWS/Logs` for the query Lambda log group and `Invocations` in `AWS/Lambda`.
+- DynamoDB calls other than the cost guard (source records, conversation). Each extra write unit a question adds 0.0026 USD a month at the cap. In dev on 2026-12-21 (10 questions in the audit log), the system state table and the conversation table together consumed at most 5.6 read units and 5.0 write units a question. This is an upper bound, because the sync ran in the same minutes and the figure includes its traffic; a clean number needs a run with the importers idle.
+- S3 Vectors bytes processed and returned. Processed bytes depend on the index size. The dev index read on 2026-12-22 holds 4 vectors of 1,024 dimensions, about 16 KB of vectors; the size at company scale is still an estimate.
+- Lambda log lines. In dev, from 2026-12-21 00:00 to 2026-12-22 00:00 UTC, the query Lambda logged 5,501 bytes for 11 invocations, about 500 bytes a question, which costs under 0.000001 USD. The window covers one short session after a deploy. The figures come from `IncomingBytes` in `AWS/Logs` for the query Lambda log group and `Invocations` in `AWS/Lambda`.
 - Audit records. In dev, answered records were at most 1,664 bytes (23 records) and refused records at most 1,449 bytes (25 records), out of 62 records in `/rag/audit-retrieval`. So the 1,764-byte refusal above is larger than every dev record, and an answered record is not larger than it.
 - Bedrock model invocation logging. It is off unless context `invocationLogging=on`, and it is off in dev.
 
@@ -158,8 +158,8 @@ At the cap of 125 questions a day (`dailyCap`, `deployment/production.json`), a 
 
 | Mix | Arithmetic | USD a month |
 |---|---|---:|
-| Every question a first question, every size at its maximum | 3,750 × 0.029552 | 110.82 |
-| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.101471 | 380.52 |
+| Every question a first question, every size at its maximum | 3,750 × 0.039569 | 148.38 |
+| Every question a follow-up with 6 full earlier questions and answers | 3,750 × 0.175838 | 659.39 |
 
 The production budget that these totals compare with is `monthlyBudgetUsd`.
 
@@ -174,7 +174,7 @@ These costs do not depend on questions. Nobody has measured them, because they d
 
 ## Prices
 
-The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (fetch date unrecorded). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live on [Why this design](why-this-design.md).
+The arithmetic above uses `eu-west-1` list prices from the AWS Price List API (`GetProducts`) and AWS pricing pages (read on 2026-12-22; the Price List was published on 2026-12-10). The `eu.` profile bills at the "Regional" usage type (~10 % above the Global profile). Prices of rejected options live on [Why this design](why-this-design.md).
 
 ??? note "AWS list prices and SKUs (eu-west-1)"
 

@@ -68,7 +68,7 @@ In order to confirm that the account can take the deploy, do each of these check
      --query '[authorizationStatus,entitlementAvailability,agreementAvailability.status]' --output text
    ```
 
-   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. We have not seen the agreement status of Titan Text Embeddings V2, so report the 3 values that its command prints. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
+   Each command prints `AUTHORIZED AVAILABLE AVAILABLE`. In the dev account the Titan Text Embeddings V2 command prints `AUTHORIZED AVAILABLE AVAILABLE` (read on 2026-12-22); it is not yet read in the company account, so report the 3 values that its command prints. If the Haiku line does not print `AUTHORIZED AVAILABLE AVAILABLE` after 15 minutes, stop and report.
 
 3. Confirm the answer model profile. We use the `eu.` system inference profile of Claude Haiku 4.5, which sends model calls only to EU Regions. CDK makes a tagged copy of it, so that the budgets see the model spend. Its ARN, with your account id, is the value of `modelArn`:
 
@@ -226,7 +226,7 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
+The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages, the `cfn-lint` packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
 
 ??? note "Non-macOS `aws` tool fix text"
 

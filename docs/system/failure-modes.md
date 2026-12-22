@@ -245,7 +245,7 @@ A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation 
 
 ??? note "AWS CLI and UpdateIndexMode details"
 
-    AWS CLI 2.36.43 hides the `indexMode` field, but raw `GetIndex` and `GetVectorBucket` responses showed the dev index and its bucket default were `ENHANCED`. A bucket defaulting to `CLASSIC` needs `UpdateIndexMode`; whether that API accepts `CLASSIC` only on older buckets has not been verified against the S3 Vectors API reference.
+    AWS CLI 2.36.43 hides the `indexMode` field, but raw `GetIndex` and `GetVectorBucket` responses showed the dev index and its bucket default were `ENHANCED`. A bucket defaulting to `CLASSIC` needs `UpdateIndexMode`. The S3 Vectors API reference says that `CLASSIC` can be set only for an index in a vector bucket created before 30 September 2026.
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 

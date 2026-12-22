@@ -14,8 +14,8 @@ The dev account holds both HIBA stacks in `eu-west-1`, with the source mock as t
 
 Some account facts were read live in dev and are unknown for the company account:
 
-- The dev account has a Lambda concurrency limit of 400 (378 were unreserved while the dev stacks were deployed).
-- Bedrock model invocation logging had no configuration when read in dev.
+- The dev account has a Lambda concurrency limit of 400 (378 were unreserved; read on 2026-12-22).
+- Bedrock model invocation logging had no configuration when read in dev on 2026-12-22 (`GetModelInvocationLoggingConfiguration` returned an empty result); the production account is not read.
 - The CDK CloudFormation execution role has `AdministratorAccess` in dev.
 
 The dev deploys tested for the results below had this shape:
@@ -44,7 +44,7 @@ The Owner decides who can call HIBA and who holds its secrets.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 2.1 | API protection for the company account: keep `none` or require `secret-header` | Mode `none` has no authentication; mode `secret-header` requires Backstage's shared secret ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)) | | |
+| 2.1 | API protection for the company account: keep `none` or require `secret-header` | Mode `none` has no authentication; mode `secret-header` requires Backstage's shared secret ([ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md)) | 2026-12-22 | Keep `none` in the company account |
 | 2.2 | Token custody: who rotates the GitLab and Confluence tokens, and where the expiry dates are tracked | A gitlab.com token expires, and the sync then fails until someone rotates the token. You will find the limit under [The GitLab token](../sources-and-tokens.md#the-gitlab-token) | | |
 | 2.3 | Keep Bedrock model invocation logging off | Prompts carry document text, so logging them stores document text and questions | | |
 | 2.4 | Who receives the Backstage shared secret | Needed only when the API requires the shared secret. The plugin README explains how the secret reaches Backstage | | |
@@ -63,7 +63,7 @@ The Owner decides where model calls are allowed to run in the company account.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
-| 3.1 | In the company account, model calls route within the EU geography (6 Regions through the `eu.` profile), not only in eu-west-1 | We accepted this for the dev account. The company account needs the same acceptance in writing | | |
+| 3.1 | In the company account, model calls route within the EU geography (6 Regions through the `eu.` profile), not only in eu-west-1 | We accepted this for the dev account. The company account needs the same acceptance in writing | 2026-12-22 | Accepted. Model calls can route within the EU geography through the `eu.` profile |
 
 ### Cost decisions
 
@@ -73,7 +73,7 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 |---|---|---|---|---|
 | 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes | | |
 | 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) | | |
-| 4.3 | Does the dev account stay deployed after production goes live? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | | |
+| 4.3 | Does the dev account stay deployed after production goes live? | The dev stacks have an unmeasured monthly cost, and the monthly budget stops answering at its limit | 2026-12-22 | Yes, the dev account stays deployed. Each branch deploys its own dev copy, with the branch name in the stack name |
 | 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 13 KB in total. The Owner runs the delete commands, and first leaves out the log group of the current dev stack, because its name starts with the same prefix | | |
 
 | What | Exact name |
@@ -93,7 +93,7 @@ The Owner decides who receives alerts and who acts on them.
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | When deployed with the source mock, `GitlabToken` holds a placeholder, so syncing a real GitLab with it fails with HTTP 401 and triggers alerts. To update it, follow [Put a token into its secret](../sources-and-tokens.md#put-a-token-into-its-secret) | | |
 | 5.5 | Review the Non-answer check 1 month after go-live | The Owner counts its calls and refusals before the 30-day audit log expires and decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) | | |
 | 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Verify and go live](../deploy/hand-over.md) note | | |
-| 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | | |
+| 5.7 | Whether the person with AWS admin rights deletes production by hand, or the pipeline gets a deletion job | [Delete the production stacks](../operations.md#delete-the-production-stacks) gives both paths | 2026-12-22 | No deletion job in the pipeline. The person with AWS admin rights deletes production by hand. Redeploys run in the pipeline |
 | 5.8 | Before the next dev deploy, check whether `SyncNoRedrive` is attached to any dev IAM role and detach it first if so | Its managed policy description changed when Owner and Deployer were unified into one Owner role, so CloudFormation replaces `SyncNoRedrive` on the next dev deploy (`aws iam list-policies --scope Local --query "Policies[?contains(PolicyName,'SyncNoRedrive')].[PolicyName,Arn,AttachmentCount]"`) | | |
 
 | What | Exact name |
@@ -153,9 +153,9 @@ In a dev test with `dailyCap` set to 10, the cap returned HTTP 429.
 
 Throttling has 2 limits: the API Gateway stage burst limit, which caps how many requests the API accepts in a short burst, and the Lambda throttle, which caps how many query Lambda invocations run at once. In a throttle test, 40 parallel requests passed the stage burst, and 17 of them got HTTP 500, while other dev tests showed the Lambda throttle at 20 and at 10 parallel requests.
 
-Over 81 test invocations, the query Lambda took 1.38 s at p50, 4.37 s at p95 and 5.3 s at p99. The time window and the latency figures are not recorded.
+From 2026-12-21 00:00 to 2026-12-22 00:00 UTC, the query Lambda ran 11 invocations in 1 short session after a deploy. `Duration` was 2.42 s at p50, 3.07 s at p95 and 3.17 s at maximum (read on 2026-12-22). 11 samples are too few to settle the assumption of about 6 s per answer.
 
-A dev test with the Bruno collection, the 8 requests for calling the API by hand, ran 6 of them. The 2 requests that did not run, the wrong-shared-secret request and the thumbs-down request, are listed under [Outstanding live tests](#outstanding-live-tests).
+A dev test with the Bruno collection, the 8 requests for calling the API by hand, ran 6 of them. The 2 requests that did not run, the wrong-shared-secret request and the thumbs-down request (the first matters only in mode `secret-header`), are listed under [Outstanding live tests](#outstanding-live-tests).
 
 ### Alerts and feedback
 
@@ -224,7 +224,7 @@ These deploy failures happened in dev, and the [failure modes](failure-modes.md)
 
 ### Cost
 
-The `project` cost-allocation tag is active in the dev account. Cost Explorer showed spend under the tag `project` = `rag-system`, split by service, and the split included a Bedrock model line (Claude Haiku 4.5). The tagged spend was 1.17 USD over a 30-day window and 0.13 USD over the next 2 days, figures that are not recorded in the repo, while dev held the sample pages and answered few questions.
+The `project` cost-allocation tag is active in the dev account. Cost Explorer showed spend under the tag `project` = `rag-system`, split by service, and the split included a Bedrock model line (Claude Haiku 4.5). The tagged spend was 2.63 USD for 2026-11-22 to 2026-12-21 and 1.41 USD for 2026-12-01 to 2026-12-22, read on 2026-12-22 while dev held the sample pages and answered few questions. Cost Explorer can lag by 1 to 2 days, so the last days can be low.
 
 ## Outstanding live tests
 
@@ -233,11 +233,11 @@ In order to know what remains before production, we list the tests that have not
 - Nothing has run in the company account. No production deploy has run there, and the CI pipeline has not run in GitLab. GitHub, which holds the repository, does not run it.
 - The GitLab importer has not run against the company GitLab, and the Confluence importer has not run against real Confluence pages. The import must run against the selected real GitLab projects and Confluence spaces.
 - The 2 Backstage plugins are not installed in a real Backstage host, and a signed-in and a signed-out request through a real host are outstanding.
-- Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. Rows 2.1 and 7.1 hold the Owner's decision and the check.
+- Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. The Owner kept mode `none` for the company account (row 2.1), so this matters only if the API ever switches to `secret-header`.
 - A completed real sync followed by no sync for longer than the age after which the chat warns that the index is stale has not run, so the freshness warning to the reader has not shown on a real index.
 - Personal data masking in answers has not run live.
 - No budget value has been checked against a real bill, and a real budget notification has not reached the Budget watcher, the Lambda that sets the Spend stop. Tagged spend has not reached the budgets yet. No Spend stop drill has run in production. Rows 4.1 and 4.2 hold the Owner's budget and tag actions.
-- In the Bruno collection, the wrong-shared-secret request (mode `secret-header`) and the thumbs-down request have not run live.
+- In the Bruno collection, the thumbs-down request has not run live. The wrong-shared-secret request has not run either; it matters only if the API ever switches to `secret-header`.
 - No failed Map run and no timed-out task of the sync has been observed live. The importer duration alarm is read from the code and not yet seen live. The probe for an expired source lock (R6) has not run on the current sync design.
 - The urgent removal procedure needs a live drill in the destination account for each source.
 - The metadata limit is not measured against a real corpus, and throughput is not measured. The [Question path reference](question-path-reference.md#limits-on-the-question-path) gives the inferred 3 to 4 questions a second.
@@ -351,25 +351,22 @@ Each item names the claim, the page it is on and what would settle it.
 ### Cost estimates
 
 - Tagged model spend in the company account has not been checked ([What the limits do not cover](cost.md#what-the-limits-do-not-cover)). A look at Cost Explorer in the company account after its first month settles it.
-- A question of 4,000 characters is at most 4,000 tokens, even for non-Latin text ([Token and text sizes](cost.md#token-and-text-sizes)). A token count of non-Latin text, for example with the Bedrock `CountTokens` call, settles it.
 - The Knowledge Base counts the 512-token passage size with the embedding tokenizer, not the Claude one ([Token and text sizes](cost.md#token-and-text-sizes)). The AWS docs name no tokenizer for `maxTokens`, so a token count of a stored chunk settles it.
 - Personal-data masking stays within 5 text units, which holds only at 6.25 characters an output token or less ([Token and text sizes](cost.md#token-and-text-sizes)). A measure of the characters per output token settles it.
 - How the factor of 0.07 USD a question in the budget rule was chosen is not recorded ([Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). A statement from the Owner settles it.
-- The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). A measured count settles it.
-- The S3 Vectors bytes that a query processes, which depend on the index size ([Cost per question](cost.md#cost-per-question)). A measured index size settles it.
-- The time window of the 36,510 log bytes for 81 query Lambda invocations ([Cost per question](cost.md#cost-per-question)). A new measurement with a recorded window settles it.
+- The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). The dev read of 2026-12-21 gives an upper bound of 5.6 read and 5.0 write units a question, which includes sync traffic. A run with the importers idle settles it.
+- The S3 Vectors bytes that a query processes at company size ([Cost per question](cost.md#cost-per-question)). The dev index holds 4 vectors, so the company-size index must be measured once it exists.
 
 ### Personal data and retention
 
 - Continued invocation-log delivery after removing a stack with `RETAIN` is unverified ([Invocation log content](data-flow-inventory.md#9-invocation-log-content)). The configuration has no delete call, and the log group and key are retained, but the delivery role and its grants follow normal stack deletion. A dev lifecycle test that removes a retained stack, reads the account logging configuration and checks delivery of a subsequent model call settles it.
-- Bedrock model invocation logging has no account-level configuration in the production account ([EU residency](data-flow-inventory.md#eu-residency)). A read of `GetModelInvocationLoggingConfiguration` in the production account settles it.
+- Bedrock model invocation logging has no account-level configuration in the production account ([EU residency](data-flow-inventory.md#eu-residency)). Dev returned an empty configuration on 2026-12-22; a read of `GetModelInvocationLoggingConfiguration` in the production account settles it.
 - How long AWS keeps the input of an on-demand AgentCore `Evaluate` call ([Inventory](data-flow-inventory.md#inventory) and [Eval judge data](data-flow-inventory.md#11-eval-judge-data)). The AWS docs do not say, so an answer from AWS settles it.
 - The message in the feedback dead-letter queue holds only the stream position of a failed record, not the record, and the queue keeps it for 14 days ([Feedback notification](data-flow-inventory.md#3-feedback-notification) and [Dead-letter queues](data-flow-inventory.md#20-dead-letter-queues)). One forced pipe failure in dev and a read of the queue message settle it.
 
 ### Failure modes
 
-- Feedback delivery during the change to a `NEW_IMAGE` stream is unverified ([AWS resources](aws-resources.md#amazon-dynamodb)). AWS documents that changing the [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream and that a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). A dev update with thumbs-down reports before, during and after the change, followed by checks of the Pipe source and dead-letter queue, settles delivery during that handover.
-- The S3 Vectors `UpdateIndexMode` API can set `CLASSIC` only in a bucket created before the `ENHANCED` default took effect ([O6](failure-modes.md#o6-a-vector-index-in-classic-mode-breaks-hybrid-search)). A read of the `UpdateIndexMode` API reference settles it.
+- Feedback delivery during the change to a `NEW_IMAGE` stream is unverified ([AWS resources](aws-resources.md#amazon-dynamodb)). AWS documents that changing the [stream view type](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-properties-dynamodb-table-streamspecification.html) creates a new stream and deletes the old one after 24 hours, and that a changed [Pipe source requires replacement](https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-pipes-pipe.html#cfn-pipes-pipe-source). AWS does not document what happens to records written while the Pipe still reads the old stream. A dev update with thumbs-down reports before, during and after the change, followed by checks of the Pipe source and dead-letter queue, settles it.
 - The thresholds of the alarms that the code marks as not verified ([O3](failure-modes.md#o3-alarm-thresholds-do-not-fit-the-traffic)). Traffic from real use settles them.
 - The stage rate assumes about 6 s per answer ([Q2.1](failure-modes-question-path.md#q21-the-stage-throttle-rejects-the-excess)). The p95 of the query Lambda `Duration` after real use in production settles it.
 - The exact S3 Vectors error message while the full-text field builds ([Q7.15](failure-modes-question-path.md#q715-the-full-text-field-is-not-active-yet)). A query on a deployed index while a field builds settles it.
@@ -381,50 +378,46 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Answering and sync reference
 
-- The quotas of the generation model and of grounding: 5,000,000 tokens and 10,000 calls a minute for Claude Haiku 4.5, and 106 text units a second for grounding ([Limits on the question path](question-path-reference.md#limits-on-the-question-path)). A read in the dev Service Quotas settles them.
-- The Titan Text Embeddings V2 quotas of 6,000 requests and 300,000 tokens a minute ([Limits on the question path](question-path-reference.md#limits-on-the-question-path) and [Limits on the sync path at company size](sync-reference.md#limits-on-the-sync-path-at-company-size)). A read in the dev Service Quotas settles them.
-- The unit of the Bedrock quota "Ingestion job file size with text content", set at 50 ([Failures and held-back documents](sync-reference.md#failures-and-held-back-documents)). An answer from AWS or a test with a large file settles it.
 - The short address `/pages/viewpage.action?pageId=<id>` opens the Confluence page that a citation names ([Stage 4: Index](sync-reference.md#stage-4-index)). The importer uses it when a long title and address make the metadata file too big, and only tests with fake pages have run it. Opening the citation of such a page on the real Confluence site settles it.
 - Without the non-filterable keys, 8 of 10 seed documents failed on the first ingestion ([Stage 4: Index](sync-reference.md#stage-4-index)). No file in the repo records this dev result, so a new ingestion without the keys settles it.
+
+- GitLab returns `default_branch` as `null` for an empty project ([The GitLab token](../sources-and-tokens.md#the-gitlab-token)). The GitLab Projects API docs do not state it, and issue reports of `null` exist. A call on an empty project settles it.
+- A Confluence service-account token works with basic auth on the gateway URL `api.atlassian.com` for the import endpoints ([The Confluence token](../sources-and-tokens.md#the-confluence-token)). Atlassian documents basic auth with a service-account token on that URL. A live call and the scope list for the import endpoints are not verified, and a live import settles it.
 
 ### Why this design
 
 - Whether a Bedrock Knowledge Base works on an OpenSearch Serverless collection group with 0 OCUs ([Why we did not choose a managed option](why-this-design.md#why-we-did-not-choose-a-managed-option)). A test Knowledge Base settles it.
-- The fetch date of the AWS Price List and pricing page figures quoted for managed alternatives ([Why we did not choose a managed option](why-this-design.md#why-we-did-not-choose-a-managed-option)). Re-reading the live AWS pricing pages with a recorded date settles it.
 - An agentic loop puts a question at 1.6 to 3.5 times the current cost, a calculation from the price model ([Why not native AWS agents or a framework](why-this-design.md#why-not-native-aws-agents-or-a-framework)). A measured agent run settles it.
 - None of Amazon Quick, Atlassian Rovo, GitLab Duo and Glean documents EU-only model processing for both GitLab and Confluence ([Why not native AWS agents or a framework](why-this-design.md#why-not-native-aws-agents-or-a-framework)). An answer from each vendor settles it.
 - How the comparison of semantic and hybrid search scored a case ([Evidence on answer accuracy](why-this-design.md#evidence-on-answer-accuracy)). We did not keep the script, so a new comparison with a kept script settles it.
 
 ### Status and risks
 
-- The Lambda concurrency limit of the company account ([What runs where](#what-runs-where)). The Service Quotas page of that account settles it.
+- The Lambda concurrency limit of the company account ([What runs where](#what-runs-where)). Dev reads 400 (378 unreserved) on 2026-12-22. The Service Quotas page of the company account settles it.
 - The runs behind the Non-answer check refusing 3 of 3 times and the refusal category passing 2 of 2 ([Answering](#answering)). A new `eval:live` run records them.
-- The time window and the latency figures of the 81 query Lambda invocations ([Answering](#answering)). The query Lambda metrics of a new dev deploy settle them.
-- The tagged dev spend of 1.17 USD over 30 days and 0.13 USD over the next 2 days ([Cost](#cost)). A new read of Cost Explorer with recorded dates settles it.
 - The Map Run executions that ImportSource starts for each project run under the trust policy that accepts Step Functions for one named machine only ([Outstanding live tests](#outstanding-live-tests)). A dev deploy that starts both machines settles it.
 - How long a first GitLab sync at company size takes ([Outstanding live tests](#outstanding-live-tests)). A first import at company size settles it.
 
 ### Alarms
 
 - The message in `FeedbackNotifyDlq` holds the stream position and not the reason; this is read from the code, and no lost email has been seen ([Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). Reading a real dead-letter message settles it.
-- The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). Reading the log group after an ingestion job with a failed document settles it.
+- The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). The dev log group held no events on 2026-12-22, because all 6 ingestion jobs completed with 0 failed documents. A job with a failed document, for example a metadata file with more than 35 keys, followed by a read of the log group settles it.
 - The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync), [3. Verify and go live](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
 - The live incident, dead-letter queue and timeout recovery checks on [Alarms](../RUNBOOK.md) are derived from the CDK alarm definitions and code and have not run during a live incident. Running each check during a dev drill or live incident settles it.
 
 ### Operations
 
-- The Logs Insights query for the Non-answer check review has not run against a deployed log group ([Operations](../operations.md#review-the-non-answer-check)). Running it on `/rag/audit-retrieval` with real traffic settles it.
-- The 4 audit record queries have not run against a deployed log group ([Audit record queries](../operations.md#audit-record-queries)). Running each on `/rag/audit-retrieval` with real traffic settles it.
+- Two audit record queries return no column for some fields: `fields steps` and `fields citedUris` are replaced by indexed paths ([Audit record queries](../operations.md#audit-record-queries)). The fields `errorKind` and `errorDetail` appear only in a record with an error, and no such record was read in dev. A query on a record with an error settles it.
 - The procedure to re-index S3 content only, including its permission list with `iam:PassRole`, has not run on a deployed stack ([Re-index existing S3 content only](../operations.md#re-index-existing-s3-content-only)). Running it in a dev test settles it.
 - The permission list of [Stop the sync](../operations.md#stop-the-sync) is not checked action by action. Running the procedure with a role that holds only that list settles it.
 - Steps 1 to 3 of the table restore and their permissions have not run on a deployed stack ([Recover a table](../operations.md#recover-a-table)). A dev restore of `SystemStateTable` with PITR on settles it.
 - The full sequence to replace the Knowledge Base in dev has not run since the step that sets the data sources to `RETAIN` was added ([Replace the Knowledge Base in dev](../operations.md#replace-the-knowledge-base-in-dev)). Running it in dev settles it.
 - After a Spend stop reset, the check prints `null` (`None` with text output). This comes from the AWS CLI output code, not from a run ([Spend stop](../operations.md#spend-stop)). Running the check after a reset in dev settles it.
-- Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)), live shared-secret rotation in `secret-header` mode ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)), and live DynamoDB PITR table cutover ([Recover a table](../operations.md#recover-a-table)) have not run on a deployed stack. Running each procedure in a dev test settles it.
+- Live replay from `IndexSourceDlq` ([Replay an index request](../operations.md#replay-an-index-request)), and live DynamoDB PITR table cutover ([Recover a table](../operations.md#recover-a-table)) have not run on a deployed stack. Running each procedure in a dev test settles it. Live shared-secret rotation ([Rotate the shared secret](../operations.md#rotate-the-shared-secret)) has not run either; it matters only if the API ever switches to `secret-header`.
 
 ### Query the API directly
 
-- The requests `Query - wrong shared secret` and `Feedback - thumbs down` have not run against a deployed API ([Run the collection in the Bruno app](../call-the-api-by-hand.md#run-the-collection-in-the-bruno-app)). Running the collection against dev in mode `secret-header` settles it.
+- The request `Feedback - thumbs down` has not run against a deployed API ([Run the collection in the Bruno app](../call-the-api-by-hand.md#run-the-collection-in-the-bruno-app)). Running the collection against dev settles it. The request `Query - wrong shared secret` has not run either; it matters only if the API ever switches to `secret-header`, where running the collection in that mode settles it.
 
 ### Release checks
 
@@ -439,7 +432,6 @@ Each item names the claim, the page it is on and what would settle it.
 ### Current decisions
 
 - The Non-answer check costs about 0.1 US cent a question, an estimate ([Current decisions](../current-decisions.md#answering)). The bill or Cost Explorer after the first month settles it.
-- The unit of the Bedrock per-file quota of 50 is not confirmed ([Current decisions](../current-decisions.md#sync-and-corpus)). Reading the quota in Service Quotas or the Bedrock quotas page settles it.
 
 ### Configuration reference
 
@@ -448,7 +440,7 @@ Each item names the claim, the page it is on and what would settle it.
 ### 1. Prepare
 
 - The Marketplace subscription after the first model call takes up to 15 minutes; not measured in the company account ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Timing it in the company account settles it.
-- The agreement status of Titan Text Embeddings V2 is not measured (whether it prints `AUTHORIZED AVAILABLE AVAILABLE`) ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). Checking the command output during Prepare settles it.
+- The agreement status of Titan Text Embeddings V2 in the company account has not been read ([1. Prepare](../deploy/prepare.md#check-the-aws-account)). In dev the command prints `AUTHORIZED AVAILABLE AVAILABLE` (2026-12-22). Checking the command output during Prepare settles it.
 
 ### 2. Deploy
 
