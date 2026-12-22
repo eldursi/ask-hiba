@@ -10,6 +10,8 @@ ImportSource and IndexSource are the 2 state machines that import a source and i
 
 ## Amazon Bedrock Knowledge Bases
 
+The Knowledge Base reads the documents from the Corpus bucket in S3, splits each document into passages, turns each passage into a vector (a list of numbers that represents the meaning of the passage) with the embedding model and stores the vectors in Amazon S3 Vectors.
+
 The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the Index in Amazon S3 Vectors, and we declare every part of it as a native CloudFormation resource. We use 1 data source for each indexed prefix, the S3 folder such as `gitlab/` that the data source reads, because a classic S3 data source accepts at most 1 inclusion prefix. Semantic chunking splits each document into passages and cannot change in place: a chunking change also changes the data source name suffix ([stage 2](sync-reference.md#stage-2-chunking)). The embedding model cannot change in place either: a change replaces the Knowledge Base.
 
 | Logical ID | Resource | Detail |
@@ -79,18 +81,25 @@ We keep the documents, the state files and the docs site in S3.
 
 ## Amazon S3 Vectors
 
-Amazon S3 Vectors holds the Index of the system, and its resources are in the Knowledge Base section. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
+In order to find the passages closest in meaning to a question, the query Lambda searches the Index in Amazon S3 Vectors, and the resources of the Index are in the Knowledge Base section. The query Lambda calls `QueryVectors` on the index directly, with the question vector and a full-text search together on `AMAZON_BEDROCK_TEXT`, and S3 Vectors fuses the 2 result lists. Before a production deploy, the deploy review (`pnpm run deploy:review`) reads the index mode with `GetIndex` and refuses an index that is not `ENHANCED`.
 
 
 ## Amazon DynamoDB
 
-We use 3 tables, all `PAY_PER_REQUEST`. Each has the partition key `pk` (string), except `ConversationTable`, which uses `sessionId`.
+We use 3 tables, all `PAY_PER_REQUEST`. They hold the system state for the sync and the cost controls, the feedback on answers and the follow-up conversations. Each has the partition key `pk` (string), except `ConversationTable`, which uses `sessionId`.
 
 | Logical ID | Stack | Purpose |
 |---|---|---|
-| `FreshnessTable` (SystemStateTable) | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key: `lock#<source>`, `source#<source>`, `spend-stop`, `count#<date>`. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
+| `FreshnessTable`, the system state table | `RagIngestionStack`, imported by `RagRetrievalStack` | 1 item per key, as described below the table. Only counters get a `ttl` (2 days). Production has point-in-time recovery ([the 3 DynamoDB tables ADR](../adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md)) |
 | `FeedbackTable` | `RagRetrievalStack` | 1 item per answer (`pk = traceId`) for `/feedback` verdicts, harvested into the Evaluation set. A thumbs-down can hold an optional `category`. `ttl` expires it. A `NEW_IMAGE` stream feeds the Pipe `FeedbackNotify`. |
 | `ConversationTable` | `RagRetrievalStack` | Follow-ups: 1 item per conversation, the last questions and answers (setting `conversationWindowTurns`), with a `ttl`. No point-in-time recovery. |
+
+The system state table has 4 kinds of key:
+
+- `lock#<source>` is the source lock, which makes sure that only 1 sync of a source runs at a time.
+- `source#<source>` is the last complete sync of the source: when its snapshot was captured, when it was indexed, the id of the Ingestion job and whether the import left out documents. The query Lambda reads it before it answers.
+- `spend-stop` is the Spend stop, which blocks every answer when the monthly budget is used up.
+- `count#<date>` is the question counter of that day for the Daily question cap.
 
 To see how long each item stays, read [Personal data and retention](data-flow-inventory.md).
 

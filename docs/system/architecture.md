@@ -12,6 +12,34 @@ The picture shows both paths across the AWS services: the question path and the 
 
 At run time, every compute unit is a Lambda function, a Step Functions state machine, the Backstage backend plugin (which runs in the host's Node.js backend) or a browser, and there is no container. The deployment diagrams below show what the CDK code declares. To see what the code does at run time, step by step, read the sequence diagrams in [the diagrams of the sync](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date) and [the diagrams of the question path](question-path-reference.md#resources-on-the-question-path).
 
+## What each AWS service does
+
+In order to answer a question, the system moves data through the AWS services below, from the documents we import to the answer we return and the operations around them. To see the resources, names and IAM scope of a service, follow its link to AWS resources.
+
+| Service | What it does in HIBA |
+|---|---|
+| [Amazon S3](aws-resources.md#amazon-s3) | Holds the imported documents in the Corpus bucket, the state files of the sync and the files of the docs site. |
+| [Amazon Bedrock Knowledge Bases](aws-resources.md#amazon-bedrock-knowledge-bases) | Reads the documents from the Corpus bucket, splits each into passages, turns each passage into a vector and stores the vectors in S3 Vectors. |
+| [Amazon S3 Vectors](aws-resources.md#amazon-s3-vectors) | Stores the vectors as the index that the query Lambda searches for the passages closest in meaning to a question. |
+| [Amazon Bedrock models](aws-resources.md#amazon-bedrock-runtime-apis) | Embed the question, write the answer, rewrite follow-up questions, run the Non-answer check and, when a reranker model is set, reorder the passages. |
+| [Amazon Bedrock Guardrails](aws-resources.md#2-amazon-bedrock-guardrails) | Check the question for prompt attacks and harmful content, mask personal data in the answer and block an answer that the retrieved passages do not support. |
+| [Amazon API Gateway](aws-resources.md#amazon-api-gateway) | Receives the `/query` and `/feedback` requests and passes them to the query Lambda. |
+| [AWS Lambda](aws-resources.md#aws-lambda) | Runs the query API, the importers, the sync helpers and the Budget watcher. |
+| [AWS Step Functions](aws-resources.md#aws-step-functions) | Runs ImportSource, which imports a source, and IndexSource, which indexes it. |
+| [Amazon EventBridge Scheduler and Pipes](aws-resources.md#amazon-eventbridge-scheduler-and-pipes) | Scheduler starts the import of each source twice a day, and a Pipe turns each thumbs-down record into an email. |
+| [Amazon SQS](aws-resources.md#amazon-sqs) | Carries the index requests from the import machine to the index machine and holds the deliveries that failed. |
+| [Amazon DynamoDB](aws-resources.md#amazon-dynamodb) | Holds the system state for the sync and the cost controls, the feedback on answers and the follow-up conversations. |
+| [AWS Secrets Manager](aws-resources.md#aws-secrets-manager) | Holds the GitLab and Confluence tokens and, in the `secret-header` protection mode, the shared API secret. |
+| [Amazon CloudWatch Logs](aws-resources.md#amazon-cloudwatch-logs) | Holds the audit trail, the logs of every Lambda and sync machine and the Knowledge Base ingestion logs. |
+| [Amazon CloudWatch alarms](aws-resources.md#amazon-cloudwatch-alarms-and-dashboard) | Watch the sync, the answer path and the cost limits and publish to the ops topic when something breaks. |
+| [Amazon SNS](aws-resources.md#amazon-sns) | Emails the alert address from the ops topic and carries Budgets notifications to the Budget watcher. |
+| [AWS Budgets and Cost Anomaly Detection](aws-resources.md#aws-budgets-and-cost-anomaly-detection) | Track the spend of this project and notify us, and at 100 % of the monthly budget they start the Budget watcher, which sets the Spend stop. |
+| [Amazon CloudFront](aws-resources.md#amazon-cloudfront) | Serves the docs site from a private S3 bucket in the docs stack. |
+| [AWS IAM](aws-resources.md#aws-iam) | Gives each role only the access it needs, for example each importer reaches only its own S3 prefix. |
+| [AWS CloudFormation and CDK](aws-resources.md#aws-cloudformation-and-cdk) | The CDK app describes the stacks, and CloudFormation creates and updates their resources. |
+| [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early on credentials that do not resolve. |
+| [Amazon Bedrock AgentCore Evaluations](aws-resources.md#amazon-bedrock-agentcore-evaluations) | A laptop tool, not part of the runtime: the opt-in Eval judge scores a run of the eval runner offline. |
+
 ## The ingestion and retrieval stacks
 
 We split the deployment into 2 stacks. The retrieval stack imports 5 values from the ingestion stack, and the ingestion stack imports nothing from it, so the dependency runs in one direction only. To see the 5 imported values, read [the ingestion and retrieval stacks](code.md#2-application-stacks-with-a-one-way-dependency) on the Code page. A plain `cdk synth` builds the 2 stacks, and a context flag adds the docs stack, which serves this site through CloudFront. The chat has no hosting of its own, because it runs only inside Backstage.
