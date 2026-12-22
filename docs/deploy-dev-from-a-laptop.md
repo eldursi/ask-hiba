@@ -388,7 +388,7 @@ Stages 1 to 7 only read from AWS, apart from the questions they spend and stage 
 
 In order to read the docs site in the dev account, we publish it to a private S3 bucket behind CloudFront, the AWS content delivery service. The optional stack `RagDocsStack` does this. It exists only when the flag `docsStack=true` is set, never because a `site/` folder exists, so a plain `cdk synth` is unaffected. There is no stack for the chat, because the chat runs inside Backstage as a plugin. The docs site deploys to dev only, because the production deploy accepts only `RagIngestionStack` and `RagRetrievalStack`.
 
-1. Build the site into `site/`. With the flag set and no `site/` folder, synth fails. The build needs the docs tools, which `python3 -m pip install -r requirements-docs.txt` installs.
+1. Build the site into `site/`. With the flag set and no `site/` folder, synth fails. The build needs the docs tools, which `python3 -m pip install -r requirements.txt` installs.
 
    ```bash
    zensical build --strict

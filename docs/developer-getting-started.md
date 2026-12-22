@@ -19,14 +19,13 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
     ./scripts/toolchain-check.sh
     ```
 
-    On a fresh clone the `cdk`, documentation packages and `cfn-lint` packages lines fail until the next step installs them.
+    On a fresh clone the `cdk` and python packages lines fail until the next step installs them.
 
 3. Install the packages.
 
     ```bash
     pnpm install --frozen-lockfile
-    python3 -m pip install -r requirements-docs.txt
-    python3 -m pip install -r requirements-cfn.txt
+    python3 -m pip install -r requirements.txt
     ```
 
     Run the toolchain check again. It must print no FAIL line.
@@ -41,9 +40,9 @@ pnpm run lint:cfn
 zensical build --strict
 ```
 
-`pnpm run check` runs Biome format check, the type check, Biome lint (including the arrow-function GritQL rule), the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesizes the `default`, `configured` and `protected-eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
+`pnpm run check` runs Biome format check, the type check, Biome lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesises the `default`, `configured` and `protected-eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
 
-A change to the frontend also runs this line:
+A change to the frontend also runs this line (or run `pnpm run check:all` from the repository root once `frontend/` is installed to run all checks in sequence):
 
 ```bash
 (cd frontend && pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check)

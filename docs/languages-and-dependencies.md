@@ -9,7 +9,7 @@ We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts an
 | Language | Where | Runtime |
 |---|---|---|
 | TypeScript | The query Lambda, the ingestion ([ingestion runs on Node.js](adr/0025-ingestion-runs-on-nodejs.md)), the infrastructure, the scripts and the frontend | Node.js 24: `engines` in `package.json`, and the runtime of every Node Lambda |
-| Python | The docs builder (`requirements-docs.txt`) and CloudFormation template linter (`requirements-cfn.txt`) | Python 3.14 (`.python-version`, used by pyenv and the CI image); both tools need 3.11 or newer, and the toolchain check accepts any of those |
+| Python | The docs builder and CloudFormation template linter (`requirements.txt`) | Python 3.14 (`.python-version`, used by pyenv and the CI image); both tools need 3.11 or newer, and the toolchain check accepts any of those |
 
 ### Why TypeScript
 
@@ -45,8 +45,7 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 |---|---|---|
 | Backend and infra | `package.json`, `pnpm-lock.yaml` | The query Lambda, ingestion, infrastructure, evaluation and scripts code |
 | Frontend | `frontend/package.json`, `frontend/pnpm-workspace.yaml`, `frontend/pnpm-lock.yaml` | Both Backstage plugins |
-| Docs | `requirements-docs.txt` (pip, no lock file) | The Zensical docs site |
-| CloudFormation lint | `requirements-cfn.txt` (pip, no lock file) | `cfn-lint` template validation for synthesized CDK stacks |
+| Python tools | `requirements.txt` (pip, no lock file) | The Zensical docs site and `cfn-lint` template validation for synthesised CDK stacks |
 
 | Concern | Choice | Declared in |
 |---|---|---|
@@ -55,10 +54,10 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 | Node | `node:24-bookworm` image in CI; `engines.node >= 24` in the frontend; the Node.js 24 runtime on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
 | TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
 | Test runner | Vitest | `vitest.config.ts` |
-| Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core) and loads `rules/no-function-declaration.grit` to require arrow functions; an architecture test covers the rest of the layering. Root Biome excludes `frontend/**`, which has its own config enabling `a11y`, React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) and the same GritQL rule | `biome.json`, `frontend/biome.json`, `rules/no-function-declaration.grit` |
-| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `protected-eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements-cfn.txt`, `scripts/lint-cfn.mjs` |
+| Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enables Biome's recommended bug-catching rules and enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core); an architecture test covers the rest of the layering. `frontend/biome.json` extends `../biome.json` and adds `a11y` and React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) | `biome.json`, `frontend/biome.json` |
+| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `protected-eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements.txt`, `scripts/lint-cfn.mjs` |
 | Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` |
-| Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements-docs.txt` |
+| Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements.txt` |
 | CI | GitLab CI: 6 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
 
 ## Backend and infrastructure packages
@@ -89,7 +88,7 @@ The development dependencies build, test and lint the code.
 | `aws-cdk-lib`, `constructs` | All infrastructure constructs; to see the AWS services they create, read [AWS resources](system/aws-resources.md) |
 | `aws-cdk` | The `cdk` command line (`pnpm run synth`, the deploy scripts) |
 | `esbuild` | Bundles each Node Lambda at synth |
-| `typescript` | `pnpm run typecheck` and the `scripts/fix-function-declarations.mjs` AST codemod. Held at version 6 for compatibility with the project toolchain |
+| `typescript` | `pnpm run typecheck`. Held at version 6 for compatibility with the project toolchain |
 | `tsx` | Runs the CDK app directly |
 | `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
 | `@biomejs/biome` | Formatting and linting (`pnpm run format`, `pnpm run format:check`, `pnpm run lint`) |
@@ -114,12 +113,12 @@ The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScri
 <a id="python-package"></a>
 ## Python packages
 
-The Python tooling uses pip requirements files with no lock file; each file pins exact versions with `==`.
+The Python tooling uses 1 pip requirements file (`requirements.txt`) with no lock file; each line pins an exact version with `==`.
 
 | Package | Pin | Why we use it |
 |---|---|---|
-| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements-docs.txt` in the `documentation` job |
-| `cfn-lint` | `==1.64.0` | Validates synthesized CloudFormation templates against `eu-west-1` (`.cfnlintrc.yaml`). CI installs it from `requirements-cfn.txt` in the `cfn-lint` job |
+| `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements.txt` in the `documentation` job |
+| `cfn-lint` | `==1.64.0` | Validates synthesised CloudFormation templates against `eu-west-1` (`.cfnlintrc.yaml`). CI installs it from `requirements.txt` in the `cfn-lint` job |
 
 ## Code we store in the repository
 

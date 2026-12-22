@@ -108,6 +108,7 @@ describe('architecture: stack ownership', () => {
       id.includes('FeedbackTable'),
     )?.[1];
     expect(feedback).toBeDefined();
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: architecture test stays code-unchanged (AGENTS.md rule 9)
     expect((feedback?.Properties as { TimeToLiveSpecification?: unknown }).TimeToLiveSpecification).toEqual({
       AttributeName: 'ttl',
       Enabled: true,

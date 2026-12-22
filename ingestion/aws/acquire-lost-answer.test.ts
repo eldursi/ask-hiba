@@ -29,10 +29,13 @@ class AppliedThenRefused extends FakeControlTable {
     super();
   }
   override async send(command: unknown): Promise<unknown> {
-    if (command instanceof PutCommand && (this.puts += 1) === 1) {
-      await super.send(command);
-      this.after(this.items);
-      throw conditionalFailure();
+    if (command instanceof PutCommand) {
+      this.puts += 1;
+      if (this.puts === 1) {
+        await super.send(command);
+        this.after(this.items);
+        throw conditionalFailure();
+      }
     }
     return super.send(command);
   }

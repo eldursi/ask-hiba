@@ -67,6 +67,7 @@ export const coldStart = (
   const script =
     `const { handler } = require(${JSON.stringify(join(root, 'index.js'))});` +
     "Promise.resolve().then(() => handler({source: 'x', projectOrSpace: 'x', owner: 'x'}, {getRemainingTimeInMillis: () => 900000, awsRequestId: 'r'}))" +
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: JavaScript snippet passed to node -e
     '.then(() => process.exit(0), (e) => { console.log(`${e.name}: ${e.message}`); process.exit(3); })';
   const run = spawnSync(process.execPath, ['-e', script], {
     encoding: 'utf8',

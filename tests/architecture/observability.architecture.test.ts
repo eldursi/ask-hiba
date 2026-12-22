@@ -86,7 +86,9 @@ describe('architecture: observability - alarms + log retention', () => {
     it('derives latency, Refusal, error and context-usage metrics from the audit record', () => {
       const filters = filtersOn({ Ref: auditGroupId() });
       const metric = (name: string) => filters.find((f) => f.MetricTransformations[0]!.MetricName === name);
+      // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: architecture test stays code-unchanged (AGENTS.md rule 9)
       expect(metric('Latency')?.MetricTransformations[0]!.MetricValue).toBe('$.latencyMs');
+      // biome-ignore lint/suspicious/noNonNullAssertedOptionalChain: architecture test stays code-unchanged (AGENTS.md rule 9)
       expect(metric('ContextUsagePercent')?.MetricTransformations[0]!.MetricValue).toBe('$.contextUsagePercent');
       expect(metric('Refused')?.FilterPattern).toContain('refused');
       expect(metric('Answered')?.FilterPattern).toContain('answered');

@@ -63,6 +63,7 @@ export const trimTextEnd = (text: string): string => {
 };
 /** Splits at \n, \r\n, \r, \v, \f, U+001C to U+001E, U+0085, U+2028 and U+2029; no final empty line. */
 export const splitTextLines = (text: string): string[] => {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional Unicode and ASCII line separator split
   const lines = text.split(/\r\n|[\n\v\f\r\x1c-\x1e\x85\u2028\u2029]/);
   if (lines.at(-1) === '') lines.pop();
   return lines;

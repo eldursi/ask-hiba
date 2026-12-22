@@ -4,7 +4,7 @@
  * the components. Pure and framework-free.
  */
 import { RAG_ERROR_KIND, RAG_QUERY_TIMEOUT_MS } from './errors.js';
-import { FEEDBACK_CATEGORIES, GUARDRAIL_BLOCK_TEXT } from './types.js';
+import { GUARDRAIL_BLOCK_TEXT } from './types.js';
 import type {
   FeedbackCategory,
   RagAnswer,

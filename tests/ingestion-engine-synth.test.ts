@@ -66,8 +66,8 @@ describe('shared importer code: one deployment per source', () => {
         expect(fn?.Properties.Runtime).toBe('nodejs24.x'); // ADR-0025
         expect(fn?.Properties.Handler).toBe('index.handler'); // the bundled entry file exports `handler`
         expect(fn?.Properties.Timeout).toBe(900); // the Lambda maximum, 15 minutes
-        const vars = (fn?.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
-        expect(vars.SOURCE_NAME).toBe(e.source);
+        const vars = (fn?.Properties.Environment as { Variables: Record<string, unknown> } | undefined)?.Variables;
+        expect(vars?.SOURCE_NAME).toBe(e.source);
       });
 
       it('has its own role, granted only its own prefixes, secret and lock key', () => {

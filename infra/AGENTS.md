@@ -37,7 +37,7 @@ Rules: see the root AGENTS.md.
   - `grounding-guardrail-check.ts` - the read-back of the published grounding guardrail that `deploy-production.ts` runs.
   - `quick-check.mjs` - the quick check of a deployed API (`pnpm run quick-check`).
   - `try-it.sh` - the manual wizard for the dev stack; needs `EXPECTED_ACCOUNT_ID` (`../docs/deploy-dev-from-a-laptop.md`, "Try it with the wizard").
-  - `lint-mermaid.mjs` - Mermaid lint in `pnpm run check`. `vendor-fonts.mjs` - downloads the docs fonts.
+  - `lint-mermaid.mjs` - Mermaid lint in `pnpm run check`. `lint-cfn.mjs` - synthesises the 3 CDK contexts and runs `cfn-lint` (`pnpm run lint:cfn`, `pnpm run synth:cfn`). `vendor-fonts.mjs` - downloads the docs fonts.
   - `block-non-dev-deploy.sh` - Claude Code hook that blocks deploy commands other than `deploy-dev.sh`.
 - `../deployment/production.json` - the reviewed production context. It holds no secrets.
 

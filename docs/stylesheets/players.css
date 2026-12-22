@@ -1,6 +1,5 @@
-/* Generated from scripts/repo-explorer/players.css by scripts/repo-explorer/build.mjs. Edit that file, then run the build. */
-/* Styles of the step-by-step players (players.js) and the colours the repo explorer page shares with them.
-   scripts/repo-explorer/build.mjs copies this file to docs/stylesheets/players.css; edit this file, not the copy.
+/* Styles of the step-by-step players (docs/javascripts/players.js) and the colours the repo explorer page shares with them.
+   Edit this file directly; the repo explorer and docs pages load it from docs/stylesheets/players.css.
    The base colours are the docs site's (docs/stylesheets/extra.css, --docs-*), so light and dark follow the site's
    palette: the site, and the explorer page, set data-md-color-scheme on the body. The area colours mark the parts
    in the players and the Files tree. */

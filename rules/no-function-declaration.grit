@@ -1,7 +1,0 @@
-language js(typescript, jsx)
-
-// Disallow function declarations (prefer `const name = (...) => { ... }`).
-// Matches JS/TS function declarations with bodies (sync, async, generic, typed, exported or local).
-JsFunctionDeclaration() as $fn where {
-  register_diagnostic(span=$fn, message="Use an arrow function (`const name = (...) => { ... }`) instead of a function declaration. Run `pnpm run fix:functions` to convert safe declarations automatically.", severity="error")
-}

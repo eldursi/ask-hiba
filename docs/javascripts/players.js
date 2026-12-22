@@ -1,10 +1,9 @@
-/* Generated from scripts/repo-explorer/players.js by scripts/repo-explorer/build.mjs. Edit that file, then run the build. */
 /* The step-by-step players: Ask a question, Sync, and Ops and alarms.
-   scripts/repo-explorer/build.mjs copies this file to docs/javascripts/players.js; edit this file, not the copy.
+   Edit this file directly; the repo explorer and docs pages load it from docs/javascripts/players.js.
    The repo explorer page and the docs pages load the copy. A Markdown page places a player with
      <div class="hiba-player" data-player="question|sync|ops" data-steps="optional,comma,list"></div>
    data-steps names step ids (the keys of S and T below, and the ids of the Ops steps); the player then shows only
-   those steps, in that order, and opens at the first one. Styles: scripts/repo-explorer/players.css. */
+   those steps, in that order, and opens at the first one. Styles: docs/stylesheets/players.css. */
 (function () {
   'use strict';
   const esc = (s) =>

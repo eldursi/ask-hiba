@@ -55,6 +55,10 @@ The API has no authentication in its default mode, `none`, so anyone who learns 
 
 The reference pages behind the phases are the [configuration reference][config], [sources and tokens][sources], the [release checks][release-checks] and the [GitLab CI pipeline][ci-pipeline].
 
+## The project cost-allocation tag
+
+CDK puts the tag `project=rag-system` on every HIBA resource. AWS Budgets and Cost Explorer can only filter by a tag after someone with billing access activates it in the Billing console. In an AWS Organization, that is usually the management account. Activation takes up to 24 hours and only counts spend from that point on. Until the tag is active, the budget sees 0 USD and the Spend stop never fires, so the Daily question cap is the only limit. The question for you is who activates it in the company account.
+
 ## When you need them
 
 To change HIBA later, or to recover from a failed deploy, use these pages.

@@ -10,11 +10,6 @@ import type { RagAnswer, RagResult } from '../../src/chat/types.js';
  * Timeout, cancel and unmount come from `useRagQuery`, pinned in `useRagQuery.test.tsx`.
  */
 
-interface Call {
-  text: string;
-  sessionHeader: string | undefined;
-}
-
 const answer = (traceId: string, sessionId?: string): RagAnswer => {
   return {
     answer: `answer ${traceId}`,
@@ -23,20 +18,6 @@ const answer = (traceId: string, sessionId?: string): RagAnswer => {
     traceId,
     ...(sessionId ? { sessionId } : {}),
   };
-};
-
-/** Answers each `/query` with the next body in the list and records the session header it got. */
-const scriptedClient = (...bodies: RagAnswer[]): { client: RagClient; calls: Call[] } => {
-  const calls: Call[] = [];
-  const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
-    const headers = (init?.headers ?? {}) as Record<string, string>;
-    calls.push({ text: JSON.parse(String(init?.body)).text, sessionHeader: headers['x-rag-session-id'] });
-    return new Response(JSON.stringify(bodies[calls.length - 1]), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    });
-  }) as typeof fetch;
-  return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), calls };
 };
 
 describe('useRagConversation', () => {

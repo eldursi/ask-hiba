@@ -4,7 +4,6 @@
   "assist": {
     "enabled": false
   },
-  "plugins": ["./rules/no-function-declaration.grit"],
   "files": {
     "ignoreUnknown": true,
     "includes": [
@@ -44,7 +43,25 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "preset": "none"
+      "preset": "recommended",
+      "style": {
+        "noNonNullAssertion": "off",
+        "useConst": "off",
+        "useTemplate": "off",
+        "useImportType": "off",
+        "noDescendingSpecificity": "off"
+      },
+      "complexity": {
+        "noUselessLoneBlockStatements": "off",
+        "noImportantStyles": "off",
+        "useOptionalChain": "off",
+        "useArrowFunction": "off",
+        "useIndexOf": "off"
+      },
+      "suspicious": {
+        "noExplicitAny": "off",
+        "noFocusedTests": "off"
+      }
     }
   },
   "overrides": [

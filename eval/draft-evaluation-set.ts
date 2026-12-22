@@ -464,9 +464,8 @@ export const main = async (argv: string[], deps: DraftDeps = {}): Promise<number
   const env = deps.env ?? process.env;
   const out = deps.out ?? console.log;
   const err = deps.err ?? console.error;
-  let values;
-  try {
-    ({ values } = parseArgs({
+  const parseCli = () =>
+    parseArgs({
       args: argv,
       options: {
         corpus: { type: 'string', default: DEFAULT_CORPUS },
@@ -476,7 +475,10 @@ export const main = async (argv: string[], deps: DraftDeps = {}): Promise<number
         seed: { type: 'string', default: '0' },
         region: { type: 'string', default: 'eu-west-1' },
       },
-    }));
+    });
+  let values: ReturnType<typeof parseCli>['values'];
+  try {
+    ({ values } = parseCli());
   } catch (e) {
     err(`error: ${e instanceof Error ? e.message : String(e)}`);
     return 2;

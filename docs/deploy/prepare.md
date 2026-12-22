@@ -226,7 +226,7 @@ pnpm install --frozen-lockfile
 pnpm run deploy:validate --config deployment/production.json
 ```
 
-The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the docs packages, the `cfn-lint` packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
+The toolchain check prints one `PASS` or `FAIL` line per tool, with the fix under each `FAIL`. This step needs the `node` and `pnpm` lines to pass, and the `cdk` line after the install. A `FAIL` on `python`, the python packages or `aws` does not block this step, although the check then exits with a non-zero code, so read only the lines of the tools named here.
 
 ??? note "Non-macOS `aws` tool fix text"
 

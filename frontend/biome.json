@@ -1,31 +1,13 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "root": true,
-  "assist": {
-    "enabled": false
-  },
-  "plugins": ["../rules/no-function-declaration.grit"],
+  "extends": ["../biome.json"],
   "files": {
     "ignoreUnknown": true,
-    "includes": ["**", "!**/node_modules", "!**/dist", "!**/build", "!**/*.md", "!pnpm-lock.yaml"]
-  },
-  "formatter": {
-    "enabled": true,
-    "indentStyle": "space",
-    "indentWidth": 2,
-    "lineWidth": 120
-  },
-  "javascript": {
-    "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "always",
-      "trailingCommas": "all"
-    }
+    "includes": ["!**/node_modules", "!**/dist", "!**/build", "!**/*.md", "!pnpm-lock.yaml"]
   },
   "linter": {
-    "enabled": true,
     "rules": {
-      "preset": "none",
       "a11y": "on",
       "correctness": {
         "useExhaustiveDependencies": "error",

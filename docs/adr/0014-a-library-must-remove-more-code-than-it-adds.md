@@ -21,7 +21,7 @@ We add a library or framework when it removes more code than it adds, or when it
 
 We hand-write only the result type and the error unions in the core.
 
-The standard tools are the AWS CDK, which defines the infrastructure in code; TypeScript, the language; Biome, which formats and lints the code (replacing ESLint and its React/accessibility plugins with 1 binary, plus a GritQL plugin rule banning function declarations); `cfn-lint`, which validates synthesized CloudFormation templates against `eu-west-1`; Vitest, which runs the tests; tsx, a TypeScript runner that runs the CDK app with no build step; and pnpm, which installs the packages. Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
+The standard tools are the AWS CDK, which defines the infrastructure in code; TypeScript, the language; Biome, which formats and lints the code (replacing ESLint and its React/accessibility plugins with 1 binary); `cfn-lint`, which validates synthesized CloudFormation templates against `eu-west-1`; Vitest, which runs the tests; tsx, a TypeScript runner that runs the CDK app with no build step; and pnpm, which installs the packages. Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
 
 Adapters, the code that connects to AWS services, import the AWS SDKs they need. The modules, the code in `src/modules` that holds the application, import none, and so does the core.
 

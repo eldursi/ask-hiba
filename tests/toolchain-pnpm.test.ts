@@ -96,19 +96,20 @@ describe('Python and Node pins agree with CI', () => {
     expect([...new Set(images)]).toEqual([pin]);
   });
 
-  it.each(['requirements-docs.txt', 'requirements-cfn.txt'])('%s pins exact versions', (file) => {
-    const lines = read(file)
+  it('requirements.txt pins exact versions', () => {
+    const lines = read('requirements.txt')
       .split('\n')
       .filter((l) => l.trim() && !l.startsWith('#'));
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line, 'pin with ==').toMatch(/^[A-Za-z0-9._-]+==\d+(\.\d+)*$/);
   });
 
-  it('uses Zensical for documentation builds', () => {
-    const lines = read('requirements-docs.txt')
+  it('uses Zensical and cfn-lint in requirements.txt', () => {
+    const lines = read('requirements.txt')
       .split('\n')
       .filter((l) => l.trim() && !l.startsWith('#'));
     expect(lines.some((line) => line.startsWith('zensical=='))).toBe(true);
+    expect(lines.some((line) => line.startsWith('cfn-lint=='))).toBe(true);
   });
 
   it('AGENTS.md lists the toolchain check as the first command', () => {

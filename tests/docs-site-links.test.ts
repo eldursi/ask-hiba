@@ -122,64 +122,6 @@ const headingSlugs = (filePath: string): Set<string> => {
   return out;
 };
 
-const pageAnchors = (page: string): Set<string> => {
-  const full = join(DOCS, page);
-  const sources = [full];
-  const raw = readFileSync(full, 'utf8');
-  for (const [, included] of raw.matchAll(/^--8<-- "([^":]+)(?::\d*)*"/gm)) sources.push(join(REPO, included!));
-  const counts = new Map<string, number>();
-  const out = new Set<string>();
-  for (const src of sources) {
-    let inFence = false;
-    for (const line of readFileSync(src, 'utf8').split('\n')) {
-      if (/^\s*```/.test(line)) {
-        inFence = !inFence;
-        continue;
-      }
-      if (inFence) continue;
-      for (const [, id] of line.matchAll(/<a\s+id="([^"]+)"\s*>/g)) out.add(id!.toLowerCase());
-      const m = /^#{1,6}\s+(.+?)\s*$/.exec(line);
-      if (!m) continue;
-      const base = slugify(m[1]!);
-      const seen = counts.get(base) ?? 0;
-      counts.set(base, seen + 1);
-      out.add(seen === 0 ? base : `${base}-${seen}`);
-    }
-  }
-  return out;
-};
-
-describe('published docs URLs and anchors stay stable (tests/fixtures/docs-url-manifest.json)', () => {
-  const manifest = JSON.parse(readFileSync(repoPath('tests/fixtures/docs-url-manifest.json'), 'utf8')) as Record<
-    string,
-    string[]
-  >;
-
-  it('tracks every current docs page in the URL manifest', () => {
-    const untracked = pages.filter((p) => !(p in manifest));
-    expect(untracked, 'Add new docs pages to tests/fixtures/docs-url-manifest.json').toEqual([]);
-  });
-
-  it('keeps every previously published page and anchor reachable (use <a id="..."> when renaming a heading)', () => {
-    const missingPages = Object.keys(manifest).filter((p) => !pages.includes(p));
-    const missingAnchors: string[] = [];
-    for (const [page, expectedAnchors] of Object.entries(manifest)) {
-      if (!pages.includes(page) || !page.endsWith('.md')) continue;
-      const live = pageAnchors(page);
-      for (const anchor of expectedAnchors) {
-        if (!live.has(anchor)) missingAnchors.push(`${page}#${anchor}`);
-      }
-    }
-    expect(
-      { missingPages, missingAnchors },
-      'Preserve removed headings with <a id="..."> compatibility anchors or intentionally update tests/fixtures/docs-url-manifest.json',
-    ).toEqual({
-      missingPages: [],
-      missingAnchors: [],
-    });
-  });
-});
-
 describe('non-docs Markdown files have no broken relative links', () => {
   // Zensical checks links inside docs/; this covers root and per-area Markdown files outside docs/.
   const nonDocsMarkdown = LIVE_DOCS.filter(

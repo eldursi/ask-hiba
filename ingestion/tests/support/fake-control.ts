@@ -183,7 +183,7 @@ export class FakeControlTable implements SendClient {
       if (!body || Object.keys(action).length !== 1)
         throw new Error('FakeControlTable answers only Put and Delete actions');
       if (body.TableName !== this.name) throw new Error(`unexpected table ${body.TableName}`);
-      const pk = ((action.Put?.Item ?? action.Delete?.Key) as Item).pk as string;
+      const pk = ((action.Put?.Item ?? action.Delete?.Key) as Item | undefined)?.pk as string;
       pks.push(pk);
       reasons.push(
         this.check(pk, body.ConditionExpression, body.ExpressionAttributeValues, false)

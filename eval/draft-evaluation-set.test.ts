@@ -241,8 +241,8 @@ describe('sampling', () => {
     expect(new Set(result.pairs.map(([a, b]) => `${a}|${b}`)).size).toBe(count);
     for (const [a, b] of result.pairs) {
       expect(a).not.toBe(b);
-      for (const path of [a, b]) expect(Number.parseInt(path)).toBeGreaterThanOrEqual(0);
-      for (const path of [a, b]) expect(Number.parseInt(path)).toBeLessThan(10_000);
+      for (const path of [a, b]) expect(Number.parseInt(path, 10)).toBeGreaterThanOrEqual(0);
+      for (const path of [a, b]) expect(Number.parseInt(path, 10)).toBeLessThan(10_000);
     }
   });
 

@@ -228,8 +228,8 @@ export const RagChat = (props: RagChatProps): React.JSX.Element => {
       <div className="rag-chat__result" ref={threadRef}>
         {!hasTurns && !loading && <EmptyState />}
         {conversation.turns.map((turn, position) => (
-          // Turns are only ever appended or all cleared, so the position is a stable key.
           <Turn
+            // biome-ignore lint/suspicious/noArrayIndexKey: turns are only ever appended or all cleared
             key={position}
             turn={turn}
             client={client}

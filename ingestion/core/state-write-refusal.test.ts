@@ -159,7 +159,10 @@ describe('cleanup: the owner mark write of a removed scope', () => {
     const send = s3.send;
     let puts = 0;
     (s3 as { send: unknown }).send = (command: { constructor: { name: string } }) => {
-      if (command.constructor.name === 'PutObjectCommand' && (puts += 1) === 2) s3.failNextWrite = denied;
+      if (command.constructor.name === 'PutObjectCommand') {
+        puts += 1;
+        if (puts === 2) s3.failNextWrite = denied;
+      }
       return (send as (c: unknown) => unknown)(command);
     };
     expect(await cleanupCall(s3)).toBe(denied);

@@ -78,22 +78,21 @@ cd rag-system
 ./scripts/toolchain-check.sh
 ```
 
-Each `FAIL` line prints its fix (`cdk`, the documentation packages and the `cfn-lint` packages fail on a fresh clone until Step 3). After Step 3, re-run `./scripts/toolchain-check.sh` and confirm 0 `FAIL` lines.
+Each `FAIL` line prints its fix (`cdk` and the python packages fail on a fresh clone until Step 3). After Step 3, re-run `./scripts/toolchain-check.sh` and confirm 0 `FAIL` lines.
 
 ### Step 3: Run the checks
 
-Install Node, documentation and CloudFormation linter dependencies, then run the checks one at a time (no AWS calls):
+Install Node and Python dependencies, then run the checks one at a time (no AWS calls):
 
 ```bash
 pnpm install --frozen-lockfile
-python3 -m pip install -r requirements-docs.txt
-python3 -m pip install -r requirements-cfn.txt
+python3 -m pip install -r requirements.txt
 pnpm run check
 pnpm run lint:cfn
 zensical build --strict
 ```
 
-All 6 commands exit 0. Record the test count that `pnpm run check` prints.
+All 5 commands exit 0. Record the test count that `pnpm run check` prints.
 
 ## Part 2: Prepare the account
 

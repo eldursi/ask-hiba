@@ -225,13 +225,17 @@ const relative = (v: unknown, at: string): void => {
 
 const list = (v: unknown, at: string, each: (item: unknown, at: string) => void): void => {
   if (!Array.isArray(v)) bad(at, 'must be an array');
-  (v as unknown[]).forEach((item, i) => each(item, `${at}[${i}]`));
+  for (const [i, item] of (v as unknown[]).entries()) {
+    each(item, `${at}[${i}]`);
+  }
 };
 
 /** A tuple of fixed length, checked item by item. */
 const tuple = (v: unknown, at: string, checks: readonly ((item: unknown, at: string) => void)[]): void => {
   if (!Array.isArray(v) || v.length !== checks.length) bad(at, `must be an array of ${checks.length} items`);
-  checks.forEach((check, i) => check((v as unknown[])[i], `${at}[${i}]`));
+  for (const [i, check] of checks.entries()) {
+    check((v as unknown[])[i], `${at}[${i}]`);
+  }
 };
 
 /** A map from relative key to a record. */

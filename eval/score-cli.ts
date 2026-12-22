@@ -52,9 +52,8 @@ export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number
   const err = deps.err ?? console.error;
   const files = evalSetFiles(deps.evalDir ?? HERE, existsSync);
 
-  let values;
-  try {
-    ({ values } = parseArgs({
+  const parseCli = () =>
+    parseArgs({
       args: argv,
       options: {
         observations: { type: 'string' },
@@ -63,7 +62,10 @@ export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number
         judge: { type: 'string' },
         region: { type: 'string', default: 'eu-west-1' },
       },
-    }));
+    });
+  let values: ReturnType<typeof parseCli>['values'];
+  try {
+    ({ values } = parseCli());
   } catch (e) {
     err(`usage error: ${e instanceof Error ? e.message : String(e)}`);
     return 2;
@@ -82,7 +84,7 @@ export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number
     judge = (deps.judgeFactory ?? bedrockAgentcoreJudge)(values.region as string);
   }
 
-  let report;
+  let report: Awaited<ReturnType<typeof scoreRun>>;
   try {
     report = await scoreRun(
       readJson(values.observations) as never,

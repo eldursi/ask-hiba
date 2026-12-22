@@ -111,12 +111,12 @@ describe('the ingestion stack fetches from the host it was told to', () => {
     return envs;
   };
 
-  const valueOf = (envs: Record<string, unknown>[], key: string): unknown =>
+  const envValue = (envs: Record<string, unknown>[], key: string): unknown =>
     envs.map((e) => e[key]).find((v) => v !== undefined);
 
   it('sends the configured GitLab host, never the public gitlab.com default', () => {
     const envs = ingestionEnv({ gitlabBaseUrl: 'https://gitlab.internal.example.com' });
-    expect(valueOf(envs, 'GITLAB_BASE_URL')).toBe('https://gitlab.internal.example.com');
+    expect(envValue(envs, 'GITLAB_BASE_URL')).toBe('https://gitlab.internal.example.com');
     expect(
       JSON.stringify(envs),
       'the public GitLab reached a Lambda that is configured for a self-hosted host',
@@ -125,7 +125,7 @@ describe('the ingestion stack fetches from the host it was told to', () => {
 
   it('sends the configured Confluence host, not the placeholder tenant', () => {
     const envs = ingestionEnv({ confluenceBaseUrl: 'https://real.atlassian.net' });
-    expect(valueOf(envs, 'CONFLUENCE_BASE_URL')).toBe('https://real.atlassian.net');
+    expect(envValue(envs, 'CONFLUENCE_BASE_URL')).toBe('https://real.atlassian.net');
   });
 });
 

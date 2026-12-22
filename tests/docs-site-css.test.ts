@@ -53,7 +53,7 @@ describe('vendored web fonts are used', () => {
     const fontsCss = readDoc('docs/stylesheets/fonts.css');
     const styles = [
       readDoc('docs/stylesheets/extra.css'),
-      readDoc('scripts/repo-explorer/players.css'),
+      readDoc('docs/stylesheets/players.css'),
       readDoc('scripts/repo-explorer/template.html'),
     ].join('\n');
 

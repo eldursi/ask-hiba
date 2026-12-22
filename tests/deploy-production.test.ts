@@ -341,15 +341,12 @@ describe('deploy gate: a rolled-back first create is not a deployed stack', () =
 describe('deploy gate: a filled, valid config passes every gate up to CDK', () => {
   const originalPath = process.env.PATH;
   const originalCi = process.env.GITLAB_CI;
+  // The script empties and fills `cdk.out` in its working folder: run inside a temporary one, not the repository.
+  const originalCwd = process.cwd();
   afterEach(() => {
     process.env.PATH = originalPath;
     if (originalCi === undefined) delete process.env.GITLAB_CI;
     else process.env.GITLAB_CI = originalCi;
-  });
-
-  // The script empties and fills `cdk.out` in its working folder: run inside a temporary one, not the repository.
-  const originalCwd = process.cwd();
-  afterEach(() => {
     process.chdir(originalCwd);
     delete process.env.GIT_DIR;
   });
@@ -450,7 +447,7 @@ esac`,
       const printed = log.mock.calls.map((c) => String(c[0])).join('\n');
       expect(printed).toContain(`embeddingModelArn: ${config.context.embeddingModelArn}`);
       expect(printed).toMatch(
-        /rerankerModelArn: arn:aws:bedrock:eu-central-1::foundation-model\/amazon\.rerank-v1:0\n  destination regions: eu-central-1/,
+        /rerankerModelArn: arn:aws:bedrock:eu-central-1::foundation-model\/amazon\.rerank-v1:0\n {2}destination regions: eu-central-1/,
       );
     } finally {
       log.mockRestore();

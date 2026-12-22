@@ -62,7 +62,7 @@ markdown_extensions:
 extra_javascript:
   - javascripts/mermaid.min.js
   - javascripts/mermaid-init.js
-  # The step-by-step players a page places with <div class="hiba-player" data-player="...">: scripts/repo-explorer/players.js.
+  # The step-by-step players a page places with <div class="hiba-player" data-player="...">: docs/javascripts/players.js.
   - javascripts/players.js
 
 nav:

@@ -406,7 +406,7 @@ describe('RagClient.query: conversation session', () => {
     await new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }).query('and for prod?', {
       sessionId: 'sess-1',
     });
-    expect((calls[0]?.init?.headers as Record<string, string>)['x-rag-session-id']).toBe('sess-1');
+    expect((calls[0]?.init?.headers as Record<string, string> | undefined)?.['x-rag-session-id']).toBe('sess-1');
   });
 
   it('sends no session header on a first question', async () => {

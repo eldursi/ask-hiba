@@ -69,7 +69,7 @@ cfn-lint:
     - job: backend
       artifacts: true
   script:
-    - python -m pip install --disable-pip-version-check -r requirements-cfn.txt
+    - python -m pip install --disable-pip-version-check -r requirements.txt
     - cfn-lint cdk.out-cfn/*/*.template.json
 
 # The quality gate: the offline scorer fails when any category is below its bar. First it proves the
@@ -92,7 +92,7 @@ documentation:
   stage: validate
   image: python:3.14
   script:
-    - python -m pip install --disable-pip-version-check -r requirements-docs.txt
+    - python -m pip install --disable-pip-version-check -r requirements.txt
     - python -m zensical build --clean --strict
 
 # The frontend (the 2 Backstage plugins) has its own lockfile and workspace. `pack:check` packs both

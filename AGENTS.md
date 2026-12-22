@@ -18,7 +18,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
 
 ### Understand the system and its decisions
 
-- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; after a file is added or deleted, add or remove its entry in `scripts/repo-explorer/map.json`; after that, when a cited line moves, or when you change a player in `scripts/repo-explorer/players.js` or `players.css`, run `node scripts/repo-explorer/build.mjs` (see `scripts/repo-explorer/`). **Finding code** → `docs/system/code.md` (cites files by symbol); the question path → `docs/system/answering.md`, detail in `docs/system/question-path-reference.md`; the sync → `docs/system/importing-and-indexing.md`, detail in `docs/system/sync-reference.md`; the architecture → `docs/system/architecture.md`; AWS services → `docs/system/aws-resources.md`; dependencies → `docs/languages-and-dependencies.md`.
+- **System map (start here for agents; people start at the docs home, "Start here")** → `docs/system/system-map.md`. **Repo explorer for people** (step-by-step players for a question, a sync and an alarm, the people and their journeys, every file explained, and a "Code path map" tab) → `docs/system/repo-explorer.html`; edit players directly in `docs/javascripts/players.js` and `docs/stylesheets/players.css`, and run `node scripts/repo-explorer/build.mjs` when you update `scripts/repo-explorer/map.json`, `code-path-map.json` or `template.html`. **Finding code** → `docs/system/code.md` (cites files by symbol); the question path → `docs/system/answering.md`, detail in `docs/system/question-path-reference.md`; the sync → `docs/system/importing-and-indexing.md`, detail in `docs/system/sync-reference.md`; the architecture → `docs/system/architecture.md`; AWS services → `docs/system/aws-resources.md`; dependencies → `docs/languages-and-dependencies.md`.
 - **Naming things** → `GLOSSARY.md` (the terms and their _Avoid_ lists; respect them); meaning of each term: `docs/glossary.md`; implementation of each term: `docs/domain-model.md`.
   Plain words for code and operations jargon: D-215.
 - **Why is it like this?** → the "Current decisions" table in `docs/current-decisions.md`. **Changing a decision** →
@@ -99,7 +99,7 @@ Record finished work in the commit message: what changed and why. A `D-` id in a
 ## Workflow for a ticket
 1. Write a failing test that encodes the ticket's **Done when**. Done: it fails for the intended reason.
 2. Implement the smallest change inside the ticket. Done: the new test passes.
-3. Run the green checkpoint below. Done: both exit 0, with the test count recorded. A frontend change
+3. Run the green checkpoint below. Done: all 3 exit 0, with the test count recorded. A frontend change
    also runs the frontend line.
 4. Record it: a commit message that says what changed and why, and the ADR amendment the plan
    row names. Done: `zensical build --strict` exits 0.
@@ -111,7 +111,7 @@ Start on a new machine with the toolchain check. It prints one PASS or FAIL line
 ```
 Call scripts as `pnpm run <name>`: pnpm built-ins such as `pnpm deploy` win over same-named scripts.
 
-Green checkpoint, both, one at a time (the suite is not parallel-safe):
+Green checkpoint, all 3, one at a time (the suite is not parallel-safe):
 ```bash
 pnpm run check                                        # biome format:check, tsc, biome lint, mermaid lint, vitest, cdk synth
 pnpm run lint:cfn                                     # cfn-lint over default, configured and protected-eval templates (eu-west-1)

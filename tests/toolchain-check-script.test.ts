@@ -48,7 +48,7 @@ describe('scripts/toolchain-check.sh', () => {
   it('exits 0 on this machine and prints one PASS line per tool', () => {
     const { code, out } = toolchainCheck();
     expect(out).not.toMatch(/^FAIL/m);
-    for (const tool of ['node', 'pnpm', 'python', 'docs packages', 'cfn-lint packages', 'aws', 'cdk', 'git']) {
+    for (const tool of ['node', 'pnpm', 'python', 'python packages', 'aws', 'cdk', 'git']) {
       expect(out, `no PASS line for ${tool}`).toMatch(new RegExp(`^PASS ${tool}\\b`, 'm'));
     }
     expect(code).toBe(0);
@@ -69,8 +69,7 @@ describe('scripts/toolchain-check.sh', () => {
       'package.json',
       '.nvmrc',
       '.python-version',
-      'requirements-docs.txt',
-      'requirements-cfn.txt',
+      'requirements.txt',
     ]) {
       copyFileSync(repoPath(file), join(clone, file));
     }

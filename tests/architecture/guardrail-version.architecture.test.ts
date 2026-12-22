@@ -337,6 +337,7 @@ describe('architecture: output PII list and its version fingerprint', () => {
   it('keeps the tier and stays within 1-200 safe characters in the synthesized description', () => {
     const description = ioVersionDescription();
     expect(description).toContain('tier classic');
+    // biome-ignore lint/complexity/noUselessEscapeInRegex: architecture test stays code-unchanged (AGENTS.md rule 9)
     expect(description).toMatch(/^[A-Za-z0-9 ,.\-]{1,200}$/);
     expect(ioVersionDescription({ guardrailTier: 'standard' })).toContain('tier standard');
   });

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Toolchain check: one PASS or FAIL line per tool, the exact fix under each FAIL, exit 1 on any FAIL.
 # Read-only. It needs no AWS access and changes nothing on the machine.
-# Pins come from the repo: .nvmrc, package.json "packageManager", .python-version, requirements-docs.txt, requirements-cfn.txt.
+# Pins come from the repo: .nvmrc, package.json "packageManager", .python-version, requirements.txt.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -29,15 +29,15 @@ if have pnpm; then
   else fail "pnpm ${got_pnpm:-unknown} is not $want_pnpm (packageManager)" "$install_pnpm"; fi
 else fail "pnpm not found" "$install_pnpm"; fi
 
-# python: only the docs builder needs it, and zensical needs Python 3.11 or newer (its Requires-Python).
+# python: the docs builder and cfn-lint need it; both need Python 3.11 or newer.
 # .python-version is the exact version pyenv and the CI image use; any 3.11 or newer passes here.
 min_py=3.11
 want_py=$(tr -d ' \n' < .python-version)
 if have python3 && python3 -c "import sys; sys.exit(0 if sys.version_info[:2] >= tuple(map(int, '$min_py'.split('.'))) else 1)" 2>/dev/null; then
-  pass "python $(python3 -c 'import platform; print(platform.python_version())') (the docs builder needs $min_py or newer; .python-version pins $want_py)"
+  pass "python $(python3 -c 'import platform; print(platform.python_version())') (the docs builder and cfn-lint need $min_py or newer; .python-version pins $want_py)"
 else fail "python $min_py or newer not found" "pyenv install $want_py && pyenv local $want_py"; fi
 
-# docs packages: every name==version line in requirements-docs.txt must be installed at that version.
+# python packages: every name==version line in requirements.txt must be installed at that version.
 missing=""
 while IFS= read -r line; do
   case "$line" in ''|\#*) continue ;; esac
@@ -45,21 +45,9 @@ while IFS= read -r line; do
   version=${line##*==}
   got=$(python3 -m pip show "$name" 2>/dev/null | sed -n 's/^Version: //p')
   [ "$got" = "$version" ] || missing="$missing $name==$version"
-done < requirements-docs.txt
-if [ -z "$missing" ]; then pass "docs packages (requirements-docs.txt)"
-else fail "docs packages missing or wrong version:$missing" "python3 -m pip install -r requirements-docs.txt"; fi
-
-# cfn-lint packages: every name==version line in requirements-cfn.txt must be installed at that version.
-missing_cfn=""
-while IFS= read -r line; do
-  case "$line" in ''|\#*) continue ;; esac
-  name=${line%%==*}
-  version=${line##*==}
-  got=$(python3 -m pip show "$name" 2>/dev/null | sed -n 's/^Version: //p')
-  [ "$got" = "$version" ] || missing_cfn="$missing_cfn $name==$version"
-done < requirements-cfn.txt
-if [ -z "$missing_cfn" ]; then pass "cfn-lint packages (requirements-cfn.txt)"
-else fail "cfn-lint packages missing or wrong version:$missing_cfn" "python3 -m pip install -r requirements-cfn.txt"; fi
+done < requirements.txt
+if [ -z "$missing" ]; then pass "python packages (requirements.txt)"
+else fail "python packages missing or wrong version:$missing" "python3 -m pip install -r requirements.txt"; fi
 
 # aws: a CLI new enough to have the s3vectors and bedrock commands (help pages are offline).
 if have aws && aws s3vectors help </dev/null >/dev/null 2>&1 && aws bedrock help </dev/null >/dev/null 2>&1; then

@@ -55,7 +55,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 
   const check = spawnSync('cfn-lint', templates, { stdio: 'inherit' });
   if (check.error?.code === 'ENOENT') {
-    console.error('cfn-lint not found. Install it with: python3 -m pip install -r requirements-cfn.txt');
+    console.error('cfn-lint not found. Install it with: python3 -m pip install -r requirements.txt');
     process.exit(1);
   }
   if (check.status !== 0) process.exit(check.status ?? 1);

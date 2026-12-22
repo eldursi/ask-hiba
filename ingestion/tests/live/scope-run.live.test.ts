@@ -102,7 +102,10 @@ describe.skipIf(!BUCKET)('the scope run on real S3', () => {
   }, 300_000);
 
   /** 1 scope per test, so tests never share a state file. */
-  const scopeName = (): string => `live/s${(n += 1)}`;
+  const scopeName = (): string => {
+    n += 1;
+    return `live/s${n}`;
+  };
   const keys = (scope: string, key: string) => ({
     body: `gitlab/${scope}/${key}`,
     meta: `gitlab/${scope}/${key}.metadata.json`,

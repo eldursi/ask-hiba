@@ -19,12 +19,11 @@ describe('CloudFormation linter configuration and CI job', () => {
     expect(cfg).toMatch(/regions:\s*\n\s*-\s*eu-west-1\b/);
   });
 
-  it('requirements-cfn.txt pins an exact cfn-lint version', () => {
-    const lines = read('requirements-cfn.txt')
+  it('requirements.txt pins an exact cfn-lint version', () => {
+    const lines = read('requirements.txt')
       .split('\n')
       .filter((l) => l.trim() && !l.startsWith('#'));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^cfn-lint==\d+\.\d+\.\d+$/);
+    expect(lines.some((l) => /^cfn-lint==\d+\.\d+\.\d+$/.test(l))).toBe(true);
   });
 
   it('scripts/lint-cfn.mjs covers default, configured, and protected-eval contexts', () => {
@@ -38,7 +37,7 @@ describe('CloudFormation linter configuration and CI job', () => {
     expect(cfnJob, 'job cfn-lint is missing').not.toBe('');
     expect(cfnJob).toMatch(/stage:\s*validate\b/);
     expect(cfnJob).toMatch(/image:\s*python:/);
-    expect(cfnJob).toContain('requirements-cfn.txt');
+    expect(cfnJob).toContain('requirements.txt');
     expect(cfnJob).toContain('cfn-lint cdk.out-cfn/*/*.template.json');
 
     const backendJob = /^backend:\s*\n((?:[ \t].*\n|\n)*)/m.exec(ci)?.[1] ?? '';

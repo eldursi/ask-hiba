@@ -315,6 +315,7 @@ describe('architecture: cost controls - Cost Anomaly Detection', () => {
   it('the OpsAlerts topic lets budgets and costalerts publish for this account only, and stays unencrypted', () => {
     const { ingestion } = synth({});
     const statements = Object.values(ingestion.findResources('AWS::SNS::TopicPolicy')).flatMap(
+      // biome-ignore lint/correctness/noUnsafeOptionalChaining: architecture test stays code-unchanged (AGENTS.md rule 9)
       (p) => ((p as Resource).Properties?.PolicyDocument as { Statement: Record<string, unknown>[] }).Statement,
     );
     for (const service of ['budgets.amazonaws.com', 'costalerts.amazonaws.com']) {

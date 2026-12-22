@@ -3,7 +3,7 @@
 In order to create the 2 stacks in the company AWS account, we run the filled `deployment/production.json` through the company GitLab pipeline: review the diff, record approval in writing, and start the deploy.
 We start from the decisions settled in [Decisions and values to settle](prepare.md#decisions-and-values-to-settle) and from a deployment file that passes the structure check `pnpm run deploy:validate`, as [1. Prepare](prepare.md) shows. When a step gives a result that is not described here, we stop and report, as the [deployment guide](../deployer-guide.md) says. To see what to do when a deploy step fails, read [When a deploy step fails](when-a-step-fails.md).
 
-The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, including a hash of the synthesised templates, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. Besides these, the pipeline runs 5 validation jobs on every branch, such as `dependency-audit`, which asks an audit service about the npm packages, and `documentation`, which builds these pages. To see what each CI job does, read the [GitLab CI pipeline](../ci-pipeline.md) page.
+The 2 manual jobs are `deployment:review`, which shows the diff and writes the file `deployment-review.json`, and `deployment:production`, which deploys only what that file names, including a hash of the synthesised templates, so your review applies to exactly the diff you read. You click Run on each job in the GitLab pipeline page. Besides these, the pipeline runs 6 validation jobs on every branch, such as `cfn-lint`, which validates the synthesised CloudFormation templates against `eu-west-1`, `dependency-audit`, which asks an audit service about the npm packages, and `documentation`, which builds these pages. To see what each CI job does, read the [GitLab CI pipeline](../ci-pipeline.md) page.
 
 We deploy in this order: set up the GitLab project, push the repository and merge the filled file, review the diff, record written approval, and then run the deploy.
 
@@ -11,7 +11,7 @@ We deploy in this order: set up the GitLab project, push the repository and merg
 
     ```mermaid
     flowchart TD
-      S["Set up the GitLab project"] --> A["Steps 1 to 3: push, merge,<br/>5 validation jobs green"]
+      S["Set up the GitLab project"] --> A["Steps 1 to 3: push, merge,<br/>6 validation jobs green"]
       A --> B["Step 4: run deployment:review"]
       B --> C["Steps 5 and 6: read the diff,<br/>record approval within 1 day"]
       C --> D["Step 7: run deployment:production"]
@@ -33,11 +33,11 @@ In order to run the pipeline jobs, GitLab needs a runner that uses the Docker ex
 | `registry.npmjs.org` | Every Node job, and the audit service that the `dependency-audit` job asks |
 | `awscli.amazonaws.com` | The 2 deploy jobs, which install AWS CLI v2 |
 | `deb.debian.org` | The 2 deploy jobs, which run `apt-get` |
-| `pypi.org` and `files.pythonhosted.org` | The `documentation` job, which runs `pip install` |
+| `pypi.org` and `files.pythonhosted.org` | The `documentation` and `cfn-lint` jobs, which run `pip install` |
 
 If the company sends npm traffic through its own registry, that registry must answer `pnpm audit`. If the `dependency-audit` job fails with a network or 404 error, stop and report.
 
-No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 5 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to `docker.io`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. They never reach `awscli.amazonaws.com` or `deb.debian.org`, which only the 2 deploy jobs use, so `deployment:review` is the first job that tests those 2 hosts.
+No job in `.gitlab-ci.yml` has `tags:`. Therefore, in Settings, CI/CD, Runners, confirm an active Docker-executor runner is online and shows "Run untagged jobs" (and "Protected" if it carries an AWS role). If no such runner exists, stop and report, because adding `tags:` is a change to `.gitlab-ci.yml`. The 6 validation jobs in step 1 of [Run the deploy](#run-the-deploy) confirm network reachability to `docker.io`, `registry.npmjs.org`, `pypi.org` and `files.pythonhosted.org`. They never reach `awscli.amazonaws.com` or `deb.debian.org`, which only the 2 deploy jobs use, so `deployment:review` is the first job that tests those 2 hosts.
 
 ### The project settings
 
@@ -83,7 +83,7 @@ In the table, `<Q>` is the bootstrap qualifier from the CDK bootstrap check, `hn
 | `lambda:GetFunctionConfiguration` | `arn:aws:lambda:eu-west-1:<ACCOUNT_ID>:function:RagRetrievalStack-*` | both | Reads `GUARDRAIL_ID` and `GUARDRAIL_VERSION` of the query function. |
 | `bedrock:GetGuardrail` | `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:guardrail/*` | both | Reads the published grounding guardrail version and checks its tier. |
 
-The CDK bootstrap image-publishing role is not needed, and the 5 validation jobs need no AWS rights.
+The CDK bootstrap image-publishing role is not needed, and the 6 validation jobs need no AWS rights.
 
 Confirm the deploy identity targets the right account by running `aws sts get-caller-identity --query Account --output text` with those credentials and checking it prints `<ACCOUNT_ID>`. Running `deployment:review` in step 4 of [Run the deploy](#run-the-deploy) exercises the rights marked `deployment:review` or `both` in the table above, but a green review does not confirm all 12 rights. A missing right that the table says only warns gives a `WARN` line in the log and a green job. Before the first deploy there is no index and no query function, so the index mode and guardrail reads cannot run. `deployment:production` exercises the guardrail read, and the index mode read runs at the next `deployment:review` after the first deploy. Read every `WARN` line of the review log, and fix the missing right before the deploy (the GitLab CI pipeline has not run live).
 
@@ -103,13 +103,13 @@ In order to create the 2 stacks, we push the repository to the company GitLab, m
    ```
 
    Then make sure the settings of "Set up the GitLab project" above are in place.
-   - After the push, the pipeline of `main` starts and shows the 5 validation jobs.
+   - After the push, the pipeline of `main` starts and shows the 6 validation jobs.
    - If `DEPLOYMENT_ENABLED` is set already, this pipeline also shows the 2 manual deploy jobs. Do not run them yet. `deployment:review` fails here because `main` still holds the placeholder file.
 2. Put the filled `deployment/production.json` on a new branch, push the branch to `company`, open a merge request, review it and merge it to the protected branch.
-   - The pipeline of your branch shows 5 green jobs.
+   - The pipeline of your branch shows 6 green jobs.
    - The 2 deploy jobs do not appear on this branch, because `DEPLOYMENT_ENABLED` is protected and only protected branches receive it.
-3. Open the pipeline of the protected branch. After the merge, GitLab runs the same 5 jobs on the protected branch.
-   - You see 5 green jobs, and the jobs `deployment:review` and `deployment:production` show as manual. If they are missing, check that `DEPLOYMENT_ENABLED` is available to this pipeline, is protected and equals `true`, and that the pipeline is the protected-branch pipeline, not a merge-request pipeline.
+3. Open the pipeline of the protected branch. After the merge, GitLab runs the same 6 jobs on the protected branch.
+   - You see 6 green jobs, and the jobs `deployment:review` and `deployment:production` show as manual. If they are missing, check that `DEPLOYMENT_ENABLED` is available to this pipeline, is protected and equals `true`, and that the pipeline is the protected-branch pipeline, not a merge-request pipeline.
    - If a validation job fails, stop and report, because local tests are the only check of the pipeline file before it runs in the company GitLab.
 4. Run `deployment:review` by clicking Run on it.
    - You see a green job. The log shows the model Region check report and the diff, and the job has the artifact `deployment-review.json`.
