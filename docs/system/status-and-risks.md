@@ -59,11 +59,12 @@ The Owner decides who can call HIBA and who holds its secrets.
 
 ### Privacy and data
 
-The Owner decides where model calls are allowed to run in the company account.
+The Owner decides where model calls are allowed to run in the company account and which personal data types the model invocation logs mask.
 
 | # | Decision or action | Why it matters | Decided on | Decision |
 |---|---|---|---|---|
 | 3.1 | In the company account, model calls route within the EU geography (6 Regions through the `eu.` profile), not only in eu-west-1 | We accepted this for the dev account. The company account needs the same acceptance in writing | 2026-12-22 | Accepted. Model calls can route within the EU geography through the `eu.` profile |
+| 3.2 | Which country-specific personal data types the invocation log group masks on read ([Invocation log masking](data-flow-inventory.md#10-invocation-log-masking)) | The policy masks the generic types (names, email addresses, addresses, IP addresses, card numbers and keys) and the UK ones (phone and national insurance numbers), which match the UK national insurance number in the guardrail's output list | | |
 
 ### Cost decisions
 
@@ -357,6 +358,10 @@ Each item names the claim, the page it is on and what would settle it.
 - The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). The dev read of 2026-12-21 gives an upper bound of 5.6 read and 5.0 write units a question, which includes sync traffic. A run with the importers idle settles it.
 - The S3 Vectors bytes that a query processes at company size ([Cost per question](cost.md#cost-per-question)). The dev index holds 4 vectors, so the company-size index must be measured once it exists.
 
+### Query Lambda memory
+
+- The query Lambda runs at 512 MB because we assume that at 128 MB a cold start takes long enough to cause integration timeouts ([AWS Lambda](aws-resources.md#aws-lambda)). Nobody has measured a cold start at 128 MB. In dev, 5 cold starts at 512 MB had an Init Duration of 410 to 528 ms and used at most 118 MB. A cold-start measurement at 128 MB settles it.
+
 ### Deploy-time SDK install
 
 - The 2 custom resources that call recent API fields (`textSearchConfigurations` on the S3 Vectors index and the grounding `tierConfig` on the guardrail) install the latest AWS SDK from npm when they run (`installLatestAwsSdk: true`). If that install fails, the handler logs `Failed to install latest AWS SDK v3` and falls back to the SDK bundled in the runtime, which drops a field it does not know without an error. The Lambda Node.js 24 runtime they use bundles an AWS SDK version that AWS does not publish: the [Lambda Node.js page](https://docs.aws.amazon.com/lambda/latest/dg/lambda-nodejs.html) says it depends on the runtime release and the Region. A Lambda that returns the installed `client-s3` package version in `eu-west-1`, compared with the SDK release that added each field, settles it. If both fields exist in that version, the option can be set to `false`.
@@ -386,7 +391,11 @@ Each item names the claim, the page it is on and what would settle it.
 - Without the non-filterable keys, 8 of 10 seed documents failed on the first ingestion ([Stage 4: Index](sync-reference.md#stage-4-index)). No file in the repo records this dev result, so a new ingestion without the keys settles it.
 
 - GitLab returns `default_branch` as `null` for an empty project ([The GitLab token](../sources-and-tokens.md#the-gitlab-token)). The GitLab Projects API docs do not state it, and issue reports of `null` exist. A call on an empty project settles it.
-- A Confluence service-account token works with basic auth on the gateway URL `api.atlassian.com` for the import endpoints ([The Confluence token](../sources-and-tokens.md#the-confluence-token)). Atlassian documents basic auth with a service-account token on that URL. A live call and the scope list for the import endpoints are not verified, and a live import settles it.
+- A Confluence service-account token works with basic auth on the gateway URL `api.atlassian.com` for the import endpoints ([The Confluence token](../sources-and-tokens.md#the-confluence-token)). Atlassian documents basic auth with a service-account token on that URL. A live call and the scope list for the import endpoints are not verified. The path form of the `Link` header on the gateway URL is not verified either. A first live import settles them.
+
+### Plugin install
+
+- In a real Backstage host, `main`, `types` and each `exports` entry of the plugin packages point at the `src/` files, as the host's other plugins do ([The frontend and backend plugins](chat-widget.md#the-frontend-and-backend-plugins)). Nobody has checked this in a host. Installing the plugins in a real Backstage host settles it.
 
 ### Why this design
 
@@ -404,6 +413,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 ### Alarms
 
+- The threshold of `ObservabilityBedrockThrottlesAlarm`, 5 throttles in a 5-minute period, is not calibrated ([Alarms](../RUNBOOK.md#bedrock-throttles-model-calls)). The first weeks of real traffic settle it.
 - The message in `FeedbackNotifyDlq` holds the stream position and not the reason; this is read from the code, and no lost email has been seen ([Alarms](../RUNBOOK.md#a-thumbs-down-email-is-lost)). Reading a real dead-letter message settles it.
 - The field that holds the reason for each failed document in the Knowledge Base log group is not known ([Alarms](../RUNBOOK.md#the-ingestion-job-cannot-index-some-documents)). The dev log group held no events on 2026-12-22, because all 6 ingestion jobs completed with 0 failed documents. A job with a failed document, for example a metadata file with more than 35 keys, followed by a read of the log group settles it.
 - The exact wall-clock `ALARM` to `OK` clear latency of `IndexSourceSourceFreshnessAlarm<source>` after a completed sync publishes `LastCompleteSyncUpdated` has not been measured live ([Alarms](../RUNBOOK.md#a-source-has-no-recent-complete-sync), [3. Verify and go live](../deploy/hand-over.md#run-the-first-sync), [When a deploy step fails](../deploy/when-a-step-fails.md#after-the-deploy)). Measuring the time between `FinaliseResult` committing and CloudWatch changing the alarm to `OK` settles it.
