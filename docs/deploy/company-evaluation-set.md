@@ -1,6 +1,6 @@
 # Build the company evaluation set
 
-In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company pages and run it after the first deploy. The Evaluation set is a list of questions from the company pages, each with a known good answer that a person approved. We build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
+In order to measure answer quality and to pick the grounding threshold, the score below which we refuse an answer, we build an Evaluation set for the company documentation and run it after the first deploy. The Evaluation set is a list of questions about the company documentation, each with a known good answer that a person approved. We build it once the first sync in [3. Verify and go live](hand-over.md) shows `"status":"indexed"` for a source. The Evaluation reports its score and blocks nothing, so leave the CI variable `EVAL_OBSERVATIONS` unset.
 
 Both runs call the live API through the `eval:live` command, which works only when the API protection mode is `none`. In the other mode, `secret-header`, `eval:live` sends no secret and gets HTTP 403. In that case do steps 1 to 4 of "Build the set and score a first run", skip steps 5 to 7 and the full Evaluation, and report the live runs as outstanding.
 
@@ -60,7 +60,7 @@ You need `pnpm install` done, and the person with AWS admin rights grants your o
        | `expectAnswerContains` | Optional. Facts that the answer must hold, read by the Correctness Eval judge. |
        | `shouldRefuse` | `true` on a refusal case, and only there |
 
-   Keep `version`, and leave out the sample cases and the sample `note` of the sample evaluation set in the repository.
+   Keep `version`, and leave out the sample cases and the sample `note` that the repository's sample evaluation set holds.
 
    Then copy `eval/pass_marks.json` to `eval/company/pass_marks.json`. The folder `eval/company/` does not exist in this repository, so you create it in your company copy of the repository.
 

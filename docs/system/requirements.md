@@ -31,7 +31,7 @@ Employees ask in the chat in Backstage, which calls the question API. The requir
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
-| CHAT-1 | Every response must carry its time taken and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. A request rejected at the API entry carries only an error and its kind. | The handler adds the time and the trace id to every routed response. The share is the cited passages divided by the retrieved passages, and it is 0 on a refusal or when the question retrieved or cited nothing. | Test of the question handler |
+| CHAT-1 | Every response must carry the time it took and a trace id, and every answer must also carry the index state and the share of retrieved passages it cited. A request rejected at the API entry carries only an error and its kind. | The handler adds the time and the trace id to every routed response. The share is the cited passages divided by the retrieved passages, and it is 0 on a refusal or when the question retrieved or cited nothing. | Test of the question handler |
 | CHAT-2 | The API must check each request and reject one that is not valid. A question has a length limit, and the Grounding check reads the first 1,000 characters. A feedback comment has at most 2,000 characters and a trace id at most 256. | The API entry accepts a JSON object with a non-empty question text within the limit, and rejects anything else with a 400. | Test of the query Lambda handler |
 | CHAT-3 | Each error must map to a fixed HTTP status, and no error may be thrown between modules. Over the cost limit gives 429, a backend failure 502, a timeout 504 and an invalid request 400. | Fallible interfaces return a result, and one table maps each error type to a status. | Test of the question handler |
 | CHAT-4 | The chat client must never throw, and must return a result that the caller checks. | The plugin's client for questions and feedback returns a result that is either a reply or an error. | Test of the chat plugin client |
@@ -39,7 +39,7 @@ Employees ask in the chat in Backstage, which calls the question API. The requir
 | CHAT-6 | Each citation must show its number and its title, linked to the source. The citation shows no snippet. It shows the date when the source has one, as CHAT-10 on [Status and risks](status-and-risks.md#outstanding-requirements) describes. | Each source is a chip under the answer, and a number marker in the answer text links to that source. | Test of the chat component |
 | CHAT-7 | A user must be able to rate an answer and report a problem with it: thumbs up or down, an optional category and a comment. | A feedback control sits with each answer, and a thumbs down offers 4 categories. | Test of the chat component |
 | CHAT-8 | The chat must show the Spend stop under its own title, apart from the daily limit. | The plugin titles the Spend stop error "Paused: spending limit" and the daily cap error "Daily limit reached" ([Chat widget](chat-widget.md)). | Test of the chat plugin contract with the API |
-| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. The limits are questions at a time and a minute per user, and questions at a time in total. | The backend plugin checks sign-in and applies the limits, retries a gateway 500 once, then returns 503, and has its own deadline. | Test of the Backstage backend plugin router |
+| CHAT-9 | The Backstage backend must check sign-in before a question reaches the API, and must limit the load. The limits are the number of questions at a time and per minute for each user, and the total number of questions at a time. | The backend plugin checks sign-in and applies the limits, retries a gateway 500 once, then returns 503, and has its own deadline. | Test of the Backstage backend plugin router |
 | CHAT-10 | Each citation must show how fresh its source is. | Partial: shows `"updated <date>"` when dated, and no rule covers a source without a date; gap on [Status and risks](status-and-risks.md#outstanding-requirements). | not checked yet |
 
 ## Sync
@@ -54,16 +54,16 @@ In order to answer from the GitLab and Confluence pages, we copy them into stora
 | SYNC-4 | The system must remove a document from storage when it leaves the source. | When a document is absent from a complete listing, we delete its object and its metadata file. A document that failed to fetch in that run is kept. | Test of the sync |
 | SYNC-5 | The system must never treat a document it cannot read as deleted. An unreadable project or space keeps its documents. The import fails, with 1 email, only when every one is unreadable. | A project or space that cannot be listed keeps its documents, and the import ends marked partial. | Test of source isolation |
 | SYNC-6 | The system must stop citing withdrawn content: a page labelled deprecated, a confirmed deletion, and an old version whose newer version could not be read. | We mark such a document deprecated, and retrieval drops it. | Test of the sync plan |
-| SYNC-7 | The system must hold back a document it cannot use, raise an alarm and sync the rest. A body has no size cap. | We hold back a document that is not UTF-8, has a malformed or oversize metadata file, or fails to read in 3 runs, and an event raises the alarm. | Architecture test of the sync alarms |
+| SYNC-7 | The system must hold back a document it cannot use, raise an alarm and sync the rest. A document body has no size limit. | We hold back a document that is not UTF-8, has a malformed or oversize metadata file, or fails to read in 3 runs, and an event raises the alarm. | Architecture test of the sync alarms |
 | SYNC-8 | The system must write a metadata file for each document, in the shape Bedrock requires. | The importer writes a metadata file next to each document with its title, modified time, deprecated flag and source. | Test of the metadata file |
 | SYNC-9 | Each document's metadata must fit the store's limits. We hold a document back before its metadata reaches the store's size limit. | A Bedrock Knowledge Base on S3 Vectors caps custom metadata per vector in size and in keys, and the importer holds a document back at a safe size. | Test of the metadata size limit |
 | SYNC-10 | The system must split a source that is too large for one call into projects or spaces, and resume each one after a call stops. Progress is saved after every batch. An import has a time limit. | One execution of the import state machine handles each project or space, and the importer saves its state file after every batch of documents. | Test of the sync worker |
 | SYNC-11 | A stopped call must leave no half-written document that a later run misses. | Writes and deletes are idempotent. The state file records a batch as in flight before the first write, and the next call fetches those documents again ([Importing and indexing](importing-and-indexing.md)). | Test of sync batches and recovery |
 | SYNC-12 | The system must sync every configured source twice a day. The schedules stay off until the Owner turns them on. | One schedule per source starts the import, and each usable import sends 1 index request ([Importing and indexing](importing-and-indexing.md)). | Architecture test of the sync schedule |
-| SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Each source has 1 lock, and a running owner always causes a skip ([Importing and indexing](importing-and-indexing.md)). | Test of the source lock |
-| SYNC-14 | A last complete sync, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | Architecture test of the source record |
-| SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | Not set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
-| SYNC-16 | Failed run starts must be kept for inspection and retry, in a dead-letter queue. | The schedule and the index request queue each have a dead-letter queue with an alarm. | Architecture test of the sync alarms |
+| SYNC-13 | Only 1 run may write a source at a time, and a failed source must not stop the other. | Each source has 1 lock, and a lock held by a running import or index execution always makes a new run skip ([Importing and indexing](importing-and-indexing.md)). | Test of the source lock |
+| SYNC-14 | The last complete sync time, the time of the last run that read its source completely, must come only from such a run. A run with held-back documents still counts, marked partial. | The index request says whether the import was complete, and an incomplete import releases the lock and keeps the old time. | Architecture test of the source record |
+| SYNC-15 | A freshness target must set the longest time between an edit and the moment search can retrieve the edited content. | Not set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
+| SYNC-16 | Failed run starts must be kept in a dead-letter queue for inspection and retry. | The schedule and the index request queue each have a dead-letter queue with an alarm. | Architecture test of the sync alarms |
 | SYNC-17 | Every sync call must stop before its time limit. | Each importer call stops a fixed margin before its timeout, and the cleanup function does the same. | Test of the importer Lambda |
 
 ## Indexing
@@ -80,12 +80,12 @@ Bedrock parses, chunks and embeds the stored pages, and an S3 Vectors index hold
 
 ## Cost
 
-In order to keep spend inside a limit that the Owner sets, we cap the daily questions and set budgets, and when the monthly budget is spent, the Budget watcher Lambda sets the Spend stop, the switch that blocks every question. To see how these limits work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+In order to keep spend inside a limit that the Owner sets, we cap the number of questions per day and set budgets, and when the monthly budget is spent, the Budget watcher Lambda sets the Spend stop, the switch that blocks every question. To see how these limits work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
 | COST-1 | The system must enforce 1 daily question cap for the whole organisation, with no per-team logic. The cap is a deployment setting. The count resets at 00:00 UTC. | The cost guard makes 1 atomic counter update per UTC day, and past the cap every question gets a 429 ([Cost](cost.md)). | Test of the cost guard |
-| COST-2 | The system must check the cap before retrieval, and must count each question once, including a retry. A question takes 1 unit, however many model calls it makes. | The answer path reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call. Each attempt takes 1 unit, and a retry of the same question takes another. | Test of the answer path |
+| COST-2 | The system must check the cap before retrieval and count each attempt once. A retry of the same question counts as a new attempt. A question takes 1 unit, however many model calls it makes. | The answer path reads the index age first, then runs the cost guard before conversation lookup, retrieval or any model call. Each attempt takes 1 unit, and a retry of the same question takes another. | Test of the answer path |
 | COST-3 | The system must block every paid question as soon as the Spend stop is set. It does not stop sync spend. | The cost guard returns a 429 when the Spend stop is set. Import, embedding and indexing keep running ([Cost](cost.md)). | Test of the cost guard |
 | COST-4 | The system must set the Spend stop automatically when the monthly budget is spent. The monthly budget is a deployment setting. | A monthly budget notifies the Budget watcher at 100 percent of actual spend, and the watcher sets the Spend stop ([Cost](cost.md)). | Test of the Budget watcher |
 | COST-5 | Cost alerts must reach the Owner before the monthly stop. AWS updates budget data up to 3 times a day. | A daily budget and a cost anomaly subscription send alerts to the shared alert topic ([Cost](cost.md)). | Architecture test of the cost controls |
@@ -95,7 +95,7 @@ In order to keep spend inside a limit that the Owner sets, we cap the daily ques
 
 ## Evaluation and feedback
 
-In order to measure answer quality, we use an evaluation set and pass marks. An evaluation set is a list of questions, each with the source that should answer it, and a pass mark is the lowest score a category of questions may reach.
+In order to measure answer quality, we use an evaluation set and pass marks. An evaluation set is a list of questions, each with the source that should answer it, and a pass mark is the lowest score a category of questions may reach and still pass.
 
 | Id | Requirement and target | How we meet it | Checked by |
 |---|---|---|---|
@@ -125,7 +125,7 @@ In order to serve about 25 daily users at the lowest running cost, we run the sy
 | SPEED-3 | Questions must meet a stated end-to-end time budget. | Response times are measured, no budget set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | SPEED-4 | A new retrieval step must not multiply time and cost unnoticed. | No target set (tracked under [Status and risks](status-and-risks.md#outstanding-requirements)). | not checked yet |
 | SPEED-5 | The API must throttle runaway traffic before it reaches a paid step. The limit is the API Gateway stage throttle. | The stage allows a fixed rate and burst below the reserved Lambda slots. A sudden parallel burst still reaches the Lambda and throttles there. | Architecture test of the question API |
-| SPEED-6 | The question Lambda must run a bounded number of copies at a time: 20 at a time. | The query Lambda has a reserved concurrency of 20. | Architecture test of the question API |
+| SPEED-6 | The question Lambda must run at most 20 copies at a time. | The query Lambda has a reserved concurrency of 20. | Architecture test of the question API |
 | SPEED-7 | The index must suit low traffic at the lowest running cost. | S3 Vectors fits an internal tool of about 25 daily users. | not checked yet |
 | SPEED-8 | The system must handle a stated corpus size and throughput. | No target set; corpus sizing lives in [Sync reference](sync-reference.md#limits-on-the-sync-path-at-company-size) and [Status and risks](status-and-risks.md#outstanding-requirements). | not checked yet |
 
@@ -137,7 +137,7 @@ When a part fails, the system behaves as the requirements below describe. We set
 |---|---|---|---|
 | REL-1 | A missing part of an answer must be visible, never silent. | A stale or partial index shows in the answer. A vector-only search and a failed conversation save show in the audit record. Every other failure is a typed error with a status. | Test of the answer path |
 | REL-2 | A step may fail without stopping the answer only when the answer does not depend on it. Every other failure must be reported. The second answer check, the index age read and the conversation steps may fail. | A retrieval, cost, grounding or audit failure is a typed error: 504 on timeout, 429 on the daily cap or Spend stop, and 502 otherwise. | Test of the answer path |
-| REL-3 | Bad configuration must fail when the Lambda starts, not later as an error to a user. No model id is made up. | Missing environment variables and non-positive integers throw when the Lambda starts. | Test of the wiring of the question path |
+| REL-3 | Bad configuration must fail when the Lambda starts, not later as an error to a user. The code supplies no default model id. | Missing environment variables and non-positive integers throw when the Lambda starts. | Test of the wiring of the question path |
 | REL-4 | Answers must survive a model outage in 1 Region. | The model call uses an EU cross-Region inference profile. | Test of the model Region check |
 
 ## Operations
@@ -157,7 +157,7 @@ The Owner needs the following to run the system.
 | OPS-9 | An operations dashboard must show the question metrics. | A CloudWatch dashboard shows the query metrics. | Architecture test of observability |
 | OPS-10 | Documented procedures must let a person start a sync by hand and roll back a deploy. | The operations page has the procedures "Start a sync by hand" and "Roll back". | not checked yet |
 | OPS-11 | A runbook must give each alarm its meaning and what to check or do first, and a list must say what can fail and what catches it. | The runbook has 1 row per alarm id. | Architecture test of the alarm names |
-| OPS-12 | A change to an index setting that cannot change in place must follow a documented maintenance window. | The procedure empties the index, destroys it and deploys it again. | not checked yet |
+| OPS-12 | A change to an index setting that cannot change in place must follow [a documented procedure](../operations.md#replace-the-knowledge-base-in-production) that runs in a maintenance window. | The procedure empties the index, destroys it and deploys it again. | not checked yet |
 | OPS-13 | A new machine, a target account and a deployment must each have a check. | A toolchain script, a read-only account check and a quick check cover them in that order. | Test of the toolchain check script |
 | OPS-14 | A collection of 8 requests must let a person call the deployed API by hand. | The Bruno collection holds the 8 requests. | Test of the Bruno collection |
 | OPS-15 | Production must deploy only through CI, after a reviewed diff and a manual approval. Laptops deploy dev only. | The pipeline has 2 manual jobs, a review job that shows the diff and a deploy job. | Test of the production deploy guard |
@@ -194,7 +194,7 @@ In order to keep the code testable and the documents correct, we meet the requir
 |---|---|---|---|
 | CODE-1 | Only the AWS code folders may import AWS packages. | A lint rule and an architecture test check the imports. | Architecture test of the AWS import rule |
 | CODE-2 | Every outside service must sit behind 1 interface with 1 production version and 1 fake. | Each interface has 1 production version and 1 fake, and both pass 1 shared suite. | Architecture test of interface fakes |
-| CODE-3 | The architecture rules must run as tests. | The suites named architecture test hold the rules, and they change only with a new decision. | The architecture tests |
+| CODE-3 | The architecture rules must run as tests. | The test suites with architecture test in their names hold the rules, and they change only with a new decision. | The architecture tests |
 | CODE-4 | One checkpoint must check every change: 3 commands, run 1 at a time. | `pnpm run check`, `pnpm run lint:cfn` and the strict documentation build. | not checked yet |
 | CODE-5 | The question path must run end to end with fakes and no AWS. | A test builder wires the whole query path on fakes. | Test of the wiring of the question path |
 | CODE-6 | The sync tests must run with no AWS calls. The live suites are opt-in. | The tests use in-memory fakes, and a live suite skips without its variable. | not checked yet |

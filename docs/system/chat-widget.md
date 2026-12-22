@@ -1,6 +1,6 @@
 # Chat widget
 
-In order to let employees ask HIBA questions from any page of Backstage, the documentation website, we built the chat as 2 Backstage plugins, a frontend plugin that draws the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. To see the wording of every reply, warning and error, and what makes each one show, read [Chat messages and when they show](chat-messages.md). To see the steps an employee takes in the chat, read [Ask a question](journey-employee.md).
+In order to let employees ask HIBA questions from any page of Backstage, the documentation website, we built the chat as 2 Backstage plugins, a frontend plugin that renders the chat in the browser and a backend plugin that calls the HIBA API from the Backstage server. To see the wording of every reply, warning and error, and what makes each one show, read [Chat messages and when they show](chat-messages.md). To see the steps an employee takes in the chat, read [Ask a question](journey-employee.md).
 
 ## The frontend and backend plugins
 
@@ -11,11 +11,11 @@ Backstage loads a plugin in 2 halves, one in the browser and one in its Node.js 
 
 Backstage renders plugins in its Material UI v4 theme, so the chat is built from Material UI v4 components and styled with `makeStyles`.
 
-The chat code lives in the frontend plugin and needs no extra package, so no further package has to be copied into the plugin's tarball (the .tgz file that npm installs). While the API still changes, the source stays in this repository. Copying them into the Backstage repository is a documented install step. When the API is stable, we move them there once, or publish them to the company npm registry.
+The chat code lives in the frontend plugin and needs no extra package, so no further package has to be copied into the plugin's tarball (the .tgz file that npm installs). While the API still changes, the source stays in this repository. Copying the plugins into the Backstage repository is a documented install step. When the API is stable, we move the plugins there once, or publish them to the company npm registry.
 
 | What | Where |
 |---|---|
-| Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); components in `src/components/`, code that draws nothing in `src/chat/` |
+| Frontend plugin | `frontend/packages/backstage-plugin-rag` (`@internal/plugin-rag`); components in `src/components/`, code that renders nothing in `src/chat/` |
 | Backend plugin | `frontend/packages/backstage-plugin-rag-backend` (`@internal/plugin-rag-backend`); the routes in `src/router.ts`, the limits in `src/limiter.ts` |
 
 ## Why the backend plugin exists
@@ -72,7 +72,7 @@ In order to follow light and dark mode with no extra setup, the chat takes its c
 
 ## How the chat behaves
 
-The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only draw what it gives them.
+The chat shows a thread of questions, each with its answer, then the pending question while a request runs. The view-model owns all wording, and the components only render what it gives them.
 
 ### Before a question
 

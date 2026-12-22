@@ -79,6 +79,25 @@ In order to stop a coding agent from deploying by any route except `./scripts/de
 
 The hook matches text: it blocks any command that contains the CDK deploy, a package script named `deploy` or `deploy:production`, `deploy-production.ts deploy`, `GITLAB_CI=` or `env=prod`. A search or a message that only names such a command is blocked too, so search for a shorter string. The hook does not see what a package script expands to, so it is a convenience: production protection stays in CI and IAM.
 
+## How we work on a change
+
+Work starts from a ticket. A ticket has a "Done when" list, and that list is the check that the work is complete. Without a ticket, build nothing.
+
+1. Write a failing test that encodes the ticket's "Done when", and confirm it fails for the intended reason.
+2. Make the smallest change inside the ticket that makes the test pass.
+3. Run the 3 checks of the green checkpoint one after the other (they are not safe to run in parallel), confirm that all 3 exit with code 0, and note the vitest test count.
+4. Commit with a message that says what changed and why. When the change alters an architectural decision, add or update an ADR in the same commit.
+
+These rules apply to every change:
+
+- The tests belong to their author. Make the code meet the tests. Change an assertion in an architecture test only together with an ADR; an edit that touches only imports or comments and keeps the rule needs no ADR.
+- Add a library only when it removes more code than it adds and the Owner approves it.
+- Route every answer through the single answer check that ends in the Answer policy. Add an agentic loop only with evidence and a new ADR.
+- In the query code, every operation that can fail returns a `Result` value instead of throwing. The 1 exception is `FreshnessCheck.readIndex`, which returns `IndexRead` and logs a read error. Ingestion works the other way: it throws named error classes, so that Step Functions routes each failure by its name.
+- In `src/`, AWS SDK imports stay in `src/implementations/**`, and one file, `src/compose.ts`, wires the implementations together. [Code](system/code.md#the-shape-of-the-code) explains the layers.
+
+The root `AGENTS.md` holds the same rules for coding agents.
+
 ## Read the code and working rules
 
 Once your machine and checks are green, follow these pages to navigate the codebase and keep docs and architecture rules in step with your change:

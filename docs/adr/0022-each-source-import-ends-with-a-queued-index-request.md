@@ -14,10 +14,10 @@ The default is to run both steps in one workflow. AWS publishes a reference for 
 That design does not fit our system for 3 reasons.
 
 1. Our importers write in bulk. An importer is the code that reads a source and writes its documents to S3. It writes a document before its metadata file, the file next to a document that holds its metadata for the Knowledge Base, so a job that starts in the middle of an import indexes half of it.
-2. Our producer is the import workflow, the `ImportSource` Step Functions state machine, and it is not a bucket user. An S3 event adds a bucket setting, a rule and an S3 read, and it gives no guarantee.
+2. Our producer is the import workflow, the `ImportSource` Step Functions state machine, and it is not a bucket user. An S3 event adds a bucket setting, a rule and an S3 read, and it fires once for each object written, so it does not say that the import has finished.
 3. Bedrock runs 1 ingestion job at a time for each Knowledge Base, a fixed limit, so 2 sources that share one workflow wait for each other.
 
-Getting this wrong costs us a partly indexed source, a job that overlaps import writes, or one slow source that delays the others. In addition, the system needs a source lock, a record that names the one run working on each source at every moment, so that a crash or a lost message leaves a state that the next schedule can recover.
+Getting this wrong costs us a partly indexed source, a job that overlaps import writes, or one slow source that delays the others. In addition, the system needs a source lock, a record that names the one run working on each source at any moment, so that a crash or a lost message leaves a state that the next schedule can recover.
 
 ??? example "Sync architecture"
 
@@ -57,7 +57,7 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 
 ### Options we did not choose
 
-- We considered an S3 event and an EventBridge rule as the trigger. We did not choose them because the producer is the import workflow, and the event adds a bucket setting, a rule and an S3 read, with no guarantee.
+- We considered an S3 event and an EventBridge rule as the trigger. We did not choose them because the producer is the import workflow, and the event adds a bucket setting, a rule and an S3 read, and it does not say that the import has finished.
 - We considered a direct start of the index workflow from the import workflow. We did not choose it because it couples import to indexing and gives no durable buffer.
 - We considered EventBridge Pipes in place of the consumer Lambda. We did not choose it because a Pipe cannot set the execution name.
 - We considered a FIFO queue. We did not choose it because ordering does not serialise asynchronous jobs.
@@ -68,7 +68,7 @@ This decision does not apply to the content of the import, which [ADR-0026](0026
 
 - Each source has one lock and the system has no global lock. Bedrock enforces its own limit of 1 job. Because the importer writes a document and then its metadata file, no job may read a source while it imports, and the lock stays in place from the start of the import until the index run records the last complete sync or releases the lock.
 - A late or lost request costs 1 schedule, because SQS delivery within 30 minutes is not guaranteed and the next schedule imports again.
-- An earlier Bedrock job can overlap later import writes after a takeover, and a failed sync can send no email in the 2 cases above. The freshness alarm is the last limit, after about 22 hours.
+- An earlier Bedrock job can overlap later import writes after a takeover, and a failed sync can send no email in the 2 cases above. The freshness alarm is the last safeguard, after about 22 hours.
 - The queue adds 2 alarms and 2 resources to operate: the queue and the dead-letter queue.
 - We revisit this decision if a source needs per-document indexing, if Bedrock allows parallel jobs for each Knowledge Base, or if the 25,000-event limit is reached in normal operation.
 - To see the workflow states, the lock expiries, the recovery steps, the failure paths and the event budgets, read the [Sync reference](../system/sync-reference.md).

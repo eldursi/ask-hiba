@@ -54,7 +54,7 @@ pnpm run deploy:review --config deployment/production.json --review-output deplo
 In the review job, `deploy:review` works in this order:
 
 1. It refuses the placeholders that the review does not accept, which are the destination account and a half-configured source.
-2. It asks AWS STS, which is the AWS service that tells which account the credentials belong to, which account it is using, and refuses when it is not `expectedAccountId`.
+2. It asks AWS STS, the AWS service that tells which account a set of credentials belongs to, which account the job is using, and refuses when that account is not `expectedAccountId`.
 3. It checks the `project` cost-allocation tag. Before the first deploy an inactive tag only warns. Once the stacks exist, an inactive tag fails the job. When the job cannot read the tag status from Billing, or cannot tell whether the stacks exist, it only warns.
 4. It reads the vector index mode, which must be `ENHANCED` once the index exists.
 5. It reads the grounding guardrail of the live stack and reports it, and only warns when it is wrong.

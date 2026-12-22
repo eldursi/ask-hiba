@@ -11,7 +11,7 @@ Before the system answers, it can read the status of the index, the vector index
 
 That default breaks in 2 ways. A source can fail to sync for hours, so the index is stale while its content is still useful. The status read can also fail, for example because DynamoDB, the database that holds the sync state, returns an error. A refusal in either case stops every answer for every employee because of a single failing component.
 
-The cost is an outage of the whole service for a problem that the reader can judge once the answer tells the index age. A sync started by hand updates the index in minutes. Because the pages we import are readable by every employee, an old page in an answer exposes nothing new. When every answer must stop, the Spend stop does that: it is an item in DynamoDB that makes every question return HTTP 429 until a person clears it.
+The cost is an outage of the whole service for a problem that the reader can judge once the answer states the index age. A sync started by hand updates the index in minutes. Because the pages we import are readable by every employee, an old page in an answer exposes nothing new. When every answer must stop, the Spend stop does that: it is an item in DynamoDB that makes every question return HTTP 429 until a person clears it.
 
 ## Decision
 

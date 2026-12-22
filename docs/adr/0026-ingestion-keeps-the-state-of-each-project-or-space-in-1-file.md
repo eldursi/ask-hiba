@@ -28,7 +28,7 @@ We considered designs that use only native AWS parts for state:
 - We considered 1 DynamoDB item per document. We did not choose it because it adds a second source of truth: an object that someone deletes or restores by hand in S3 stays "written" in the item, and only an S3 listing finds it. Removal must clean 2 stores, and the item cannot stop a late write to S3 from a call that no longer owns the project or space.
 - We considered the bucket as the only state, compared by ETag. We did not choose it because it needs 1 read of the object headers per document on a full listing of the project or space, Confluence would have to rebuild each metadata file from listings that may lack fields, and it keeps a flag that blocks indexing after a crash.
 - We considered staging the new bytes outside the corpus and finishing a pending batch after a crash. We did not choose it because it costs 1 extra write per changed object and a lifecycle rule, and the dev check shows that a half-written pair is safe to index.
-- We considered fetching again with indexing blocked until it succeeds. We did not choose it because a crash while the source is down would block indexing, and the pair is safe to index, so indexing goes on.
+- We considered fetching again while blocking indexing until the fetch succeeds. We did not choose it because a crash while the source is down would block indexing, and the pair is safe to index, so indexing goes on.
 
 Our choice keeps the state of a project or space in 1 object, where each write depends on the ETag of the previous one. S3 and its conditional writes are native AWS parts, and no new service or dependency is added.
 

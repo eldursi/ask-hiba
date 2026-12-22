@@ -57,7 +57,7 @@ In order to make the budgets measure only this project's spend, we tag every res
 3. The monthly budget, which is the automatic stop, and the daily budget, which only alerts, both carry the tag filter. A budget with no filter is not supported.
 4. An architecture test checks the filter on both budgets.
 
-The tag filter has a prerequisite that fails silently. The Owner must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not look back:
+The tag filter has a prerequisite that fails silently. The Owner must activate the project tag as a cost-allocation tag in the Billing console. Until then, the filter matches no spend, so the budgets never reach 100 % and the monthly budget never sets the Spend stop, with no alarm and no error. Activation is also slow and does not apply to earlier spend.
 
 The steps and their delays are in [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag).
 

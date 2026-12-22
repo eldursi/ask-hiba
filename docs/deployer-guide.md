@@ -24,7 +24,7 @@ In order to plan the calendar, start these waits early. Each row says where the 
 | Short-lived CI credentials | Expire, so refresh them before each run of both jobs | [Deploy, The AWS identity][deploy-identity] | Every run of `deployment:review` and `deployment:production` |
 | The review artifact | Expires 1 day after the review job ran | [Deploy, Run the deploy][deploy-run], step 4 | Step 7, which runs `deployment:production` |
 | The cost tag | Up to 24 hours | [Verify, Activate the cost tag][cost-tag] | Every later deploy, and before Users get access |
-| The first import of the pages | Hours | [Verify, Run the first sync][first-sync] | Turning on the sync schedules and building the evaluation set |
+| The first import of the documentation | Hours | [Verify, Run the first sync][first-sync] | Turning on the sync schedules and building the evaluation set |
 
 ## Who does what
 

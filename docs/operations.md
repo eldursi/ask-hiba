@@ -313,7 +313,7 @@ In order to bring the corpus up to date outside the schedule, start `ImportSourc
 | Start `ImportSource` | Yes | Yes | Yes: `IndexSource` records it | Bring the corpus up to date from the source |
 | `start-ingestion-job` | No: re-indexes what is already in S3 | No | No | Re-index existing S3 content |
 
-Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Starting `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
+Before starting a sync, set Region `eu-west-1` ([Before you run a command](#before-you-run-a-command)). Starting `ImportSource` needs `states:ListStateMachines`, `states:StartExecution`, `states:DescribeExecution`, `cloudformation:DescribeStackResources` and `dynamodb:GetItem` on `SystemStateTable`. Running `start-ingestion-job` needs `scheduler:ListSchedules`, `scheduler:GetSchedule`, `scheduler:UpdateSchedule`, `iam:PassRole` on the schedule's execution role (passed to `scheduler.amazonaws.com`, because `update-schedule` sends the role again; [AWS docs: Using identity-based policies in EventBridge Scheduler](https://docs.aws.amazon.com/scheduler/latest/UserGuide/security_iam_id-based-policy-examples.html)), `cloudformation:DescribeStackResources`, `dynamodb:GetItem`, `bedrock:ListKnowledgeBases`, `bedrock:ListDataSources`, `bedrock:StartIngestionJob` and `bedrock:GetIngestionJob`.
 
 ### Full sync via ImportSource
 
@@ -551,7 +551,7 @@ The CI jobs deploy both stacks at the reviewed revision, so in production we rol
 
 No old API endpoint exists to roll back to. When the API URL changes, we update `rag.apiBaseUrl` in the Backstage host config, as `frontend/packages/backstage-plugin-rag/README.md` describes.
 
-For the corpus and the ingestion state, the next sync brings the S3 objects and the sync state forward to the correct state. If we doubt the integrity of the corpus, we set the [Spend stop](#spend-stop) first, because it blocks every answer. Then we investigate, and answering stays closed until we clear the Spend stop on purpose. We test the snapshot and rebuild procedure that we plan to rely on.
+For the corpus and the ingestion state, the next sync brings the S3 objects and the sync state up to date with the source. If we doubt the integrity of the corpus, we set the [Spend stop](#spend-stop) first, because it blocks every answer. Then we investigate, and answering stays closed until we clear the Spend stop on purpose. We test the snapshot and rebuild procedure that we plan to rely on.
 
 ## Recover
 
@@ -725,7 +725,7 @@ In order to find the questions the system could not answer, the Owner runs a Clo
 
 Each row is one question, in lower case and trimmed. `asks` is how many times people asked it, and `lastAsked` is the latest time. The rows are refused questions with a `no-evidence` step (no cited passage) or a `non-answer-check` step (the Non-answer check judged that the reply did not answer the question). The step can follow session or rewrite steps, and refusals with a `guardrail-intervened/*` step are not in the list.
 
-A high `asks` count means a real gap. A question that holds 2 or more asks in one sentence is a multi-part question. Refused multi-part questions are the evidence that can reopen the decision that no answer path runs an agentic loop, so we note them for the Owner. Then we act on each gap:
+A high `asks` count means a real gap. A question that holds 2 or more separate requests in one sentence is a multi-part question. Refused multi-part questions are the evidence that can reopen the decision that no answer path runs an agentic loop, so we note them for the Owner. Then we act on each gap:
 
 - If the answer is missing from the docs, we send the question to the content owner of the project or space. The content owner adds or fixes the page, and the next sync indexes it.
 - If the page exists but the system still refuses, we add an evaluation set case for the question and look at retrieval.

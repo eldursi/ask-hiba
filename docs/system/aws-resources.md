@@ -60,7 +60,7 @@ The query Lambda and the sync machines call a small set of Bedrock APIs. We do n
 |---|---|
 | `InvokeModel` | Embed the question with the Knowledge Base embedding model (`EMBEDDING_MODEL_ARN`) |
 | `Converse` | The answer, the follow-up rewrite and the Non-answer check |
-| `Rerank` | Optional reranking, in the Region eu-central-1 |
+| `Rerank` | Optional reranking, in eu-central-1 |
 | `ApplyGuardrail` | The Grounding check |
 | `StartIngestionJob`, `GetIngestionJob` | Start and poll the ingestion job in the IndexSource machine; the start call has its own retry setting for index capacity |
 | `GetIngestionJob`, `ListIngestionJobs` (filter `STATUS`) | Inspect a recorded job or the active jobs before a recovery or a release, from the acceptance Lambda and `FinaliseResult` |
@@ -100,11 +100,11 @@ To see how long each item stays, read [Personal data and retention](data-flow-in
 
 ## AWS Lambda
 
-We run the query API, the importers, the sync helpers and a few opt-in, dev-only or CDK-provided functions on Lambda. The names in the first column are the CloudFormation logical IDs. The ingestion Lambdas, their log groups and their alarms use `Import` and `Index` in them.
+We run the query API, the importers, the sync helpers and a few opt-in, dev-only or CDK-provided functions on Lambda. The names in the first column are the CloudFormation logical IDs. The ingestion Lambdas, their log groups and their alarms have `Import` or `Index` in their names.
 
 | Logical ID | Runtime and limits | Purpose |
 |---|---|---|
-| `QueryApi/QueryFn` | Node.js 24, `queryTimeout`, 512 MB, reserved concurrency | `/query` and `/feedback`; its application deadline keeps 4 seconds for the audit write |
+| `QueryApi/QueryFn` | Node.js 24, `queryTimeout`, 512 MB, reserved concurrency | `/query` and `/feedback`; its application deadline reserves 4 seconds for the audit write |
 | `CostControl/BudgetWatcher` | Node.js 24, 30 s, 256 MB | Reads a validated Budgets notification and writes the Spend stop item |
 | `GitLabImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.gitlab.concurrency` (default 1) | GitLab importer, called for each project by the `CallImporter` state of ImportSource's per-project child execution |
 | `ConfluenceImport/Fn` | Node.js 24, 15 min, 512 MB, reserved concurrency from `sourceImport.confluence.concurrency` (default 1) | Confluence importer, called the same way when spaces are configured |
@@ -121,7 +121,7 @@ We run the query API, the importers, the sync helpers and a few opt-in, dev-only
 
 ## Amazon API Gateway
 
-The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda slots. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
+The query Lambda sits behind 1 REST API with 2 routes, `POST /query` and `POST /feedback`, and no `GET` method. The stage throttle allows a steady rate and a burst that stay below the reserved Lambda concurrency. To see the values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path). The dev source mock adds a separate HTTP API in dev only.
 
 CORS is off by default. When `allowedOrigins` lists exact HTTP(S) origins, API Gateway exposes a CORS OPTIONS route, which allows the session id header, and the Lambda enforces the same origin list on its own. Wildcard origins are rejected. To see the 2 protection modes and the accepted risk, read [API protection modes](answering.md#api-protection-modes).
 
@@ -164,7 +164,7 @@ We use 2 topics. One carries operational alerts for both stacks, and one carries
 
 Queues carry index requests between the import and index machines, and hold failed deliveries. The sync machines call the importers synchronously, so the importers have no dead-letter queue (DLQ).
 
-The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. A request that fails 5 receives goes to a DLQ. The sync schedules share another DLQ. The feedback email has a DLQ too, which uses SQS-managed encryption and enforces SSL. To see how long each queue keeps a message, read [Personal data and retention](data-flow-inventory.md).
+The sources share 1 index request queue: a Standard queue with SSL enforced and batch size 1. After 5 failed receives, a request goes to a DLQ. The sync schedules share another DLQ. The feedback email has a DLQ too, which uses SQS-managed encryption and enforces SSL. To see how long each queue keeps a message, read [Personal data and retention](data-flow-inventory.md).
 
 | Queue | Names |
 |---|---|
@@ -195,7 +195,7 @@ In order to import and index a source, the sync runs 2 Step Functions state mach
 - Both are Standard machines.
 - Both write execution logs at the error level.
 - Each has a timeout as a safety limit.
-- Each has a fixed name, the stack name followed by the machine name, so its execution role can trust Step Functions for that 1 machine only.
+- Each has a fixed name, the stack name followed by the machine name, so that its execution role trusts Step Functions for that 1 machine only.
 - The `SyncNoRedrive` managed policy denies redrive for every role on both machines and on the child executions that ImportSource starts ([Limits and trade-offs](sync-reference.md#limits-and-trade-offs)).
 
 To see the whole sync from schedule to finished index, read [The ingestion path, end to end](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). To see every state of both machines, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state).
@@ -211,7 +211,7 @@ To see the whole sync from schedule to finished index, read [The ingestion path,
 
 ## AWS Secrets Manager
 
-Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, also for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
+Secrets Manager holds the source tokens and, in the `secret-header` protection mode, the shared API secret. CDK creates the 2 source token secrets in the ingestion stack with random placeholder values, even for a source with nothing configured, and the Owner fills them after the deploy. A dev deploy with the source mock creates neither, and the importers read the mock's own 2 secrets. Rotation is manual.
 
 The shared secret exists in the retrieval stack only in mode `secret-header`, and CDK generates its value. The query Lambda reads it once per cold start through the Parameters and Secrets Lambda Extension, so after a rotation, warm Lambdas keep the old value until they recycle. The application uses no SSM Parameter Store: the Spend stop lives in DynamoDB.
 
@@ -228,7 +228,7 @@ We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scop
 |---|---|---|
 | Monthly budget | Notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget`, `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd` |
 | Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd` |
-| Anomaly detection | Each anomaly over the fixed amount goes to the ops topic at once; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor`, context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`IMMEDIATE`) |
+| Anomaly detection | Each anomaly over the fixed amount goes to the ops topic immediately; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor`, context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`IMMEDIATE`) |
 | Tag filter | `project=rag-system` | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
 | Decision | | [the cost layers ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
@@ -243,7 +243,7 @@ The stacks use roles and inline policies throughout, and the code documents each
 - The Knowledge Base service role trusts Bedrock only for this account (`aws:SourceAccount`) and only for Knowledge Base ARNs (`ArnLike aws:SourceArn` on `knowledge-base/*`), which guards against the confused deputy problem.
 - Each sync machine's execution role trusts Step Functions only for this account and only for that 1 machine, by its fixed name (`stateMachine:RagIngestionStack-import-source` or `stateMachine:RagIngestionStack-index-source`), for the same reason.
 - Only the opt-in invocation logging custom resource may pass a role (`iam:PassRole` on the delivery role ARN only, with no `iam:PassedToService` condition), and only its own Bedrock delivery role. The default stacks pass no role.
-- S3 grants are per prefix. Each importer gets only its own prefix (`gitlab/*` or `confluence/*`) and state files (`ingestion-state/<source>/*`), and only the actions it calls (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`), plus a bucket listing (`s3:ListBucket`) so that a missing key answers 404.
+- S3 grants are per prefix. Each importer gets only its own prefix (`gitlab/*` or `confluence/*`) and state files (`ingestion-state/<source>/*`), and only the actions it calls (`s3:GetObject`, `s3:PutObject`, `s3:DeleteObject`), plus a bucket listing (`s3:ListBucket`) so that a missing key returns 404.
 - The API Gateway methods have no Lambda permission for the console's test button, so API Gateway invokes the query Lambda only from the deployed stage.
 - The query role may read the source records (`source#<source>`) and the Spend stop (`spend-stop`), and may update only the question counters (`count#*`). It may get and put items on the conversation table only. It may query and read vectors (`s3vectors:QueryVectors`, `s3vectors:GetVectors`) on the 1 index ARN, never a wildcard.
 - The Budget watcher may put only the Spend stop item.
@@ -256,7 +256,7 @@ The CDK app builds the stacks, and every Knowledge Base is a native CloudFormati
 
 ## AWS STS
 
-The dev deploy script asks STS who the caller is (`aws sts get-caller-identity`), in order to fail early on credentials that do not resolve. STS is a tool dependency only, not a runtime dependency.
+The dev deploy script asks STS who the caller is (`aws sts get-caller-identity`), so that it fails early when the credentials are invalid. STS is a tool dependency only, not a runtime dependency.
 
 ## Amazon Bedrock AgentCore Evaluations
 
@@ -288,7 +288,7 @@ In order to keep this project apart from `project-agent`, which deploys into the
 
 A budget with no cost filter covers the whole account in AWS Budgets. Project-agent's spend would then count against this project's monthly budget, and at 100 % the Budget watcher would set the Spend stop and block every answer. The project tag filter and the project tag on every resource scope the budgets to this project's own resources and prevent this, once the tag is active in the Billing console.
 
-The tag does not touch the account-level quotas below, which no tag can divide. Separate AWS accounts are the only full fix for these.
+The tag does not affect the account-level quotas below, which a tag cannot split between projects. Only separate AWS accounts remove this sharing.
 
 | Shared item | Why it stays shared | Effect when the other project is busy |
 |---|---|---|

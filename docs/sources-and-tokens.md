@@ -15,7 +15,7 @@ To import a repository, we put its full path in the GitLab list and deploy. In p
 - `gitlabProjects` holds full project paths (`group/subgroup/repo`): a JSON list in the production file, a comma-separated list on a dev command line. Empty means GitLab import is off. Setting it also stops the dev deploy from uploading the sample corpus, the small set of example documents that a dev deploy uploads while no GitLab project is configured.
 - `gitlabBaseUrl` is the root address of the GitLab host. Do not add `/api/v4`, because the code adds it.
 - We import only Markdown (`.md`) files, and each `.md` file becomes one citable document.
-- A page can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes` or `1`) in its front matter to feed the metadata file. The page edit date comes from the file's last commit date, not front matter.
+- A file can set `title`, `identifiers` and deprecation (`status: deprecated`, or `deprecated:` set to `true`, `yes` or `1`) in its front matter to feed the metadata file. The edit date of the document comes from the file's last commit date, not front matter.
 
 To remove a project, take it out of the list and deploy. While GitLab keeps at least 1 other project, the next sync marks the removed documents for removal, and a successful Knowledge Base ingestion job removes their vectors. Removing the last project of a source is not supported, because that deployment has no sync steps for the source and no sync marks its documents. For an urgent removal, follow [Withdrawn content](operations.md#withdrawn-content).
 

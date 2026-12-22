@@ -70,7 +70,7 @@ Where a test checks the update, it fails when you forget a page. Where no test e
 
 ### Where each fact is written
 
-Each fact has one home page, and other pages link to that page instead of repeating the fact. Wrong facts come from copies: when a value is written on several pages, a change updates some of them and misses the rest. Other pages therefore describe a limit in plain words, such as "the daily cap", and link to the home page. Do not write on any page that it is the only description of a fact.
+Each fact has one home page, and other pages link to that page instead of repeating the fact. Wrong facts come from copies: when a value is written on several pages, a change updates some of them and misses the rest. Other pages therefore describe a limit in plain words, such as "the daily cap", and link to the home page. Do not state on any page that it is the only description of a fact.
 
 The table below gives the home page of each fact that has a number. When you change one of these values in the code, update its home page.
 

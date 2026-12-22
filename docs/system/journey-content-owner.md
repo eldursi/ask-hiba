@@ -29,7 +29,7 @@ Once the Owner approves and adds an employee-readable project or space, you edit
       C --> D["Employees can ask about the page"]
     ```
 
-Because there is no webhook, the wait depends on the clock. Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
+Because there is no webhook, a change waits for the next scheduled sync. Syncs start twice a day, at 03:00 and 12:00 UTC. A page saved just after a sync waits up to 15 hours for the next one, plus up to 4 hours for a healthy run (about 19 hours as an estimate, not a deadline). A skipped run, a failure, a first import or a longer Ingestion job makes the wait longer.
 
 ## Changed, deleted and deprecated pages
 
@@ -51,6 +51,6 @@ To see the exact wording of every chat warning, read [Chat messages and when the
 
 ## Remove a page from the answers at once
 
-In order to remove a sensitive or wrong page before the next scheduled sync, deleting the source page alone does not remove indexed passages immediately.
+In order to remove a sensitive or wrong page before the next scheduled sync, take the steps below, because deleting the source page alone does not remove its indexed passages.
 
 Delete the page in GitLab or Confluence and tell the Owner immediately. [Withdrawn content](../operations.md#withdrawn-content) gives the removal procedure and the check that the text is gone.

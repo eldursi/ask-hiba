@@ -3,7 +3,7 @@
 - **Status:** accepted
 - **Date:** 2026-12-03
 - **Decision:** A library enters the code only when it removes more code than it adds, or does work the platform already does.
-- **Decided by:** owner
+- **Decided by:** Hiba Eldursi
 
 ## Context
 
@@ -23,7 +23,7 @@ We hand-write only the result type and the error unions in the core.
 
 The standard tools are listed with their reasons in [Languages and dependencies](../languages-and-dependencies.md). Ingestion calls AWS through the AWS SDK for JavaScript v3 clients, because it runs on Node.js.
 
-Adapters, the code that connects to AWS services, import the AWS SDKs they need. The modules, the code in `src/modules` that holds the application, import none, and so does the core.
+Adapters, the code that connects to AWS services, import the AWS SDKs they need. The modules, the code in `src/modules` that holds the application, import none, and the core imports none either.
 
 This decision does not set the model or the answer flow. The answer path has no loop. If a future ADR adds an agentic loop, Strands, an agent framework from AWS, is the pre-approved framework.
 

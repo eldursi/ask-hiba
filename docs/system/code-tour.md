@@ -22,7 +22,7 @@ The chat widget in Backstage sends the text of the question, and a follow-up als
 
 The backend plugin forwards the body, adds a SHA-256 hash of the signed-in user, forwards the session id on a follow-up, and adds `x-rag-shared-secret` when configured. It also enforces the Backstage backend per-user and total in-flight limits. To see those values, read [Limits on the question path](question-path-reference.md#limits-on-the-question-path).
 
-When the API gives no answer before the plugin's deadline, the plugin answers 504. When the API is unreachable, it answers 502, and a caller over a limit gets 429.
+When the API gives no answer before the plugin's deadline, the plugin returns 504. When the API is unreachable, it returns 502, and a caller over a limit gets 429.
 
 ??? example "Step through the Backstage backend"
 
@@ -74,14 +74,14 @@ The cost guard checks whether we have stopped spending for the month or reached 
 
 Generation finds the sources and writes the text, and it returns a Draft. The answer path gives it the answered questions of the Conversation, with their answers, and a follow-up is first rewritten into a standalone question.
 
-The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates instead, the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
+The hybrid retriever, the code that searches the index, then embeds the question and queries S3 Vectors, the AWS vector storage that holds the index, with vector and keyword search, which returns the top passages. With a reranker configured, the retriever returns more candidates, and the reranker, an Amazon Bedrock model that orders passages by relevance, keeps the best of them, and those go to the model. After that, the Bedrock `Converse` call, which asks the model to write the answer, runs with a Bedrock guardrail, a filter that screens the question and the reply, applied inside the call.
 
 Generation has one production implementation. When it stops, the result depends on the cause:
 
 - A timeout gives 504.
 - An unknown citation marker, no citation marker or a blocked question gives an empty Draft, so the Answer policy refuses.
 - Empty model text is a backend error (502).
-- A conversation-store fault lets the answer continue without a saved question and answer, and the audit record shows `sessionSaveFailed`.
+- A failure of the conversation store lets the answer continue without a saved question and answer, and the audit record shows `sessionSaveFailed`.
 
 ??? example "Step through generation"
 
@@ -121,7 +121,7 @@ The audit step writes the audit record with its steps and the latency. A questio
 
 ## From a sample document to a cited answer
 
-To see both halves of the system on real data, we follow one real document of the repository through the sync, and then one real question about it through the answer path. The document describes `checkout-api`, a fictional payments service of the sample corpus, which is the set of invented company pages that dev deploys and the Evaluation set use. `checkout-api` is not part of the API of HIBA.
+To see both halves of the system on real data, we follow one real document of the repository through the sync, and then one real question about it through the answer path. The document describes `checkout-api`, a fictional payments service of the sample corpus, which is the set of invented company pages that dev deploys and the Evaluation set use. `checkout-api` is not part of HIBA's own API.
 
 ### How the page reaches the index
 
@@ -177,7 +177,7 @@ The Evaluation set holds the question "what service serves /api/payments?" and e
 
 1. The hybrid retriever sends one query to S3 Vectors with a meaning part and a keyword part, so the exact words `/api/payments` in the page text count.
 2. The model receives the passages numbered `[1]` to `[k]`, each headed by its title and page edit date, for example `checkout-api Service (last updated: 6 January 2024)`, and writes the answer text with `[n]` markers that point to the passages.
-3. A reply such as "the docs do not say" passes grounding but fails the Non-answer check, and becomes a Refusal that shows the model's own reply.
+3. A reply such as "the docs do not say" passes grounding but fails the Non-answer check, and becomes a Refusal that shows the model's reply.
 
 ??? example "Step through the search, the draft and the Answer policy"
 
@@ -246,4 +246,4 @@ A Refusal is a 200 response, not an error. The reason for it, such as the step `
 | Non-answer check | `BedrockNonAnswerCheck` in `src/implementations/bedrock/bedrock-non-answer-check.ts`; context `nonAnswerCheck` |
 | The response | `AnswerBody` and `toResponse` in `src/modules/serving/query-handler.ts`; `ResponseCitation` in `src/core/entities/entities.ts`; `REFUSAL_TEXT` in `src/modules/answering/answer-policy.ts`; the cases `e1` and `r2` in `eval/evaluation_set.json` |
 
-To inspect any of these files visually with interactive path walkthroughs, open the [Repo explorer](repo-explorer.html). Before changing code in any of these layers, read [When you change something](../when-you-change-something.md) so the matching docs and checks stay in step.
+To inspect any of these files visually with interactive path walkthroughs, open the [Repo explorer](repo-explorer.html). Before changing code in any of these layers, read [When you change something](../when-you-change-something.md) so the matching docs and checks stay in line.

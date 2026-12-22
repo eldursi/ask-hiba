@@ -258,7 +258,7 @@ In order to ask each Source only for what changed and to know how complete the i
 <a id="held-back-document"></a>
 ??? note "Held-back document: a document that an Import does not send to the index"
 
-    A Held-back document is a document that an Import does not send to the index (`heldBack` in the code). The causes are that its metadata is too large for the Knowledge Base, it is not UTF-8, its Metadata file is malformed, or it failed to read in 3 runs. A body has no size cap.
+    A Held-back document is a document that an Import does not send to the index (`heldBack` in the code). The causes are that its metadata is too large for the Knowledge Base, it is not UTF-8, its Metadata file is malformed, or it could not be read in 3 runs. A body has no size cap.
 
     The importer reads a document held back after 3 failed reads (`unread-3-runs`) again on every import. It reads a document held back for any other reason again only when its source version changes.
 
@@ -373,7 +373,7 @@ In order to find the passages that answer a Question, the Knowledge Base builds 
 
 ## Answers and refusals
 
-In order to release only answers that the pages support, the model writes a Draft, and the Answer policy turns it into an Answer or a Refusal.
+In order to release only answers that the documentation supports, the model writes a Draft, and the Answer policy turns it into an Answer or a Refusal.
 
 <a id="question"></a>
 ??? note "Question: what a User asks the system"
@@ -432,7 +432,7 @@ In order to release only answers that the pages support, the model writes a Draf
 
     A Refusal is the reply "I couldn't find an answer to this in the docs", given when the Evidence is not enough.
 
-    A reply that the Non-answer check finds is not an answer shows the model's own reply instead, still counted as refused, and a guardrail block shows "I can't help with this request."
+    A reply that the Non-answer check finds is not an answer shows the model's reply instead, still counted as refused, and a guardrail block shows "I can't help with this request."
 
 <a id="agentic-loop"></a>
 ??? note "Agentic loop: an answer path where a model decides by itself to search again"
@@ -500,7 +500,7 @@ In order to keep the cost of HIBA within the budget, we limit the questions each
 <a id="daily-question-cap"></a>
 ??? note "Daily question cap: the most Questions that the whole organisation can ask in one day"
 
-    Each Question that the system tries to answer counts once, also a retry, and also when it ends in a Refusal.
+    Each Question that the system tries to answer counts once, including a retry and a Question that ends in a Refusal.
 
 <a id="cost-guard"></a>
 ??? note "Cost guard: counts each Question against the cap and checks the Spend stop"

@@ -84,7 +84,7 @@ In order to check that the next question returns `429` `cost/over-cap`, we fill 
      --key "{\"pk\":{\"S\":\"count#$TODAY\"}}" --query Item --output json
    ```
 
-A record with `errorKind` `cost/over-cap` puts the cap-reached alarm (`ObservabilityCapReachedAlarm`) into alarm, because that alarm counts 1 such record.
+A record with `errorKind` `cost/over-cap` sets the cap-reached alarm (`ObservabilityCapReachedAlarm`) to `ALARM`, because 1 such record triggers it.
 
 ## R3 A Budgets notification
 

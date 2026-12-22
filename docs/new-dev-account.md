@@ -11,7 +11,7 @@ Run every command from the repo root, in one zsh terminal. Every step gives a re
 
 ## Settings you set
 
-This setup edits no file in the repository, setting the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`.
+This setup edits no file in the repository: we set the values below as environment variables or as `--context key=value` arguments to `./scripts/deploy-dev.sh`.
 
 | Setting | Where it goes | Value | Where to get it |
 |---|---|---|---|
@@ -207,7 +207,7 @@ In order to recover from a failed first deploy, find what you see in the table b
 | Pre-deploy checks `FAIL` | An account input is missing. | Run the `fix:` line, or report if it needs the person with AWS admin rights. |
 | `Unable to resolve AWS account` | No usable credentials. | Step 4. |
 | `Environment ... has not been bootstrapped` | Step 7 ran against another account. | Run Step 7 again. |
-| The diff shows a replace or destroy | You are not in an empty account. | Stop. Check Step 4. |
+| The diff replaces or destroys a resource | You are not in an empty account. | Stop. Check Step 4. |
 | Deploy fails on a Bedrock resource | Model access is missing. | Step 6, then run Step 10 again. |
 | The deploy waits at the IAM approval prompt, or stops, in a shell with no terminal | The script passes `--require-approval any-change` unless you give `--yes`, and CDK cannot ask without a terminal. Nothing reports the wait. | A person reads the Step 9 diff. Then run Step 10 again with `--yes`. |
 | `... must stay in the EU: use an eu. inference profile` | `MODEL_ARN` names a profile outside the EU. Synth stops before the deploy starts. | Leave `MODEL_ARN` unset, or report. |

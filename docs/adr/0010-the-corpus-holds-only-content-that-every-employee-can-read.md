@@ -15,7 +15,7 @@ In order to bring pages into the corpus, we run the importer, the code that copi
 
 ## Decision
 
-Every indexed document must be readable by all employees, on purpose. A restricted Confluence space or GitLab project has 2 options:
+Every indexed document must be readable by all employees, by design. A restricted Confluence space or GitLab project has 2 options:
 
 - Its owner makes it readable by all employees at the source, before we import it.
 - We leave it out of the import.
@@ -34,7 +34,7 @@ We considered a code check of the GitLab project visibility. We did not build it
 
 - A move to restricted content needs a new ADR and identity-aware retrieval.
 - Corpus authors can steer answers. A person who can edit an indexed page can plant text on it, such as instructions or a phishing link. The system repeats that text with a citation, and the grounding check, the contextual grounding check of Bedrock Guardrails, passes it, because grounding checks faithfulness to the corpus and not truth. The controls are the service-account rule, the edit controls of each source and the input-output guardrail, the Bedrock check on the question and the answer. Anyone who can edit an indexed page can influence answers, and the system cannot detect it.
-- Correctness of the corpus depends on the service-account rights, which no code checks.
+- Whether the corpus holds only employee-readable content depends on the service-account rights, which no code checks.
 - We revisit this decision if we want restricted content in the corpus.
 
 ## Where it lives

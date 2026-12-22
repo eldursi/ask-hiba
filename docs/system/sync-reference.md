@@ -98,7 +98,7 @@ The 2 importer Lambdas read the source lock in DynamoDB and write the corpus and
 
 ## Schedules
 
-Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times, and to see when and why a GitLab failure does not stop Confluence, read [How a sync starts](importing-and-indexing.md#how-a-sync-starts). The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on the dead-letter queue of the schedules.
+Each source has its own EventBridge Scheduler schedule, which starts one ImportSource execution at fixed times. To see when and why a GitLab failure does not stop Confluence, read [How a sync starts](importing-and-indexing.md#how-a-sync-starts). The schedules are disabled until a context setting turns them on. When a schedule cannot start the machine, it retries 2 times within 1 hour and then puts the event on the dead-letter queue of the schedules.
 
 | Item | Exact name or value |
 |---|---|
@@ -109,7 +109,7 @@ Each source has its own EventBridge Scheduler schedule, which starts one ImportS
 
 ## Sync machines, state by state
 
-The tables and flowcharts below give every state of the 2 sync step functions, ImportSource and IndexSource. Each state carries the name in the synthesised definition, which is the name the AWS console shows.
+The tables and flowcharts below give every state of the 2 sync step functions, ImportSource and IndexSource. Each state uses its name from the synthesised definition, which is also the name the AWS console shows.
 
 To see the failure cases and when the next import can run, read the [failure modes](failure-modes.md).
 
@@ -147,7 +147,7 @@ ImportSource locks the source, imports each project or space in a child executio
 | `ImportProjectsOrSpaces` | A Distributed Map, a Step Functions state that runs a child execution for each item. It starts one child execution for each project or space, and the per-source concurrency setting `sourceImport.<source>.concurrency` caps how many children run at once. A failed Map Run goes to `MarkLockDraining`. |
 | `ImportSafe?` | Checks the results first. Any child that returned `unsafe` sends the run to `MarkLockDraining`, and cleanup does not run. A `results` value that is not a list, or is empty, goes on to cleanup, and `CheckCleanupAndResults` rejects it there. |
 | `CleanupRemovedContent` | Calls the cleanup Lambda of the source, which removes the projects or spaces that left the allowlist, as [Removal of a scope](#removal-of-a-scope) describes. It returns `done` or `more`. An error goes to `MarkLockDraining`. |
-| `CheckCleanupAndResults` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkLockDraining`. A usable import goes to `SendIndexRequest`: a valid result, which is a non-empty list in which every child answered `complete` or `failed` and cleanup is `done` with 0 deferred, that is not all unreadable. When every project or space is unreadable (error `ListingUnavailable`), or the result is not valid (error `InvalidImportResult`), it goes to `ReleaseSourceLock`. [Reading the machines](#reading-the-machines) lists the 4 branches. |
+| `CheckCleanupAndResults` | Routes on the results. While cleanup returns `more`, the machine calls it again. A `done` with a deferred scope goes to `MarkLockDraining`. A usable import goes to `SendIndexRequest`. It has a valid result (a non-empty list in which every child answered `complete` or `failed` and cleanup is `done` with 0 deferred) that is not all unreadable. When every project or space is unreadable (error `ListingUnavailable`), or the result is not valid (error `InvalidImportResult`), it goes to `ReleaseSourceLock`. [Reading the machines](#reading-the-machines) lists the 4 branches. |
 | `SendIndexRequest` | Puts one index request on the queue. A send that fails after 3 retries goes to `ReleaseSourceLock`. |
 | `RequestSent` | Ends the execution with success. The source lock stays held for IndexSource. |
 | `MarkLockDraining` | Marks the lock as draining, with `draining` and `drainUntil` on the lock item, so that no new call starts. |
@@ -156,7 +156,7 @@ ImportSource locks the source, imports each project or space in a child executio
 | `NotifyImportFailed` | Sends one email, "RAG sync: import failed", with the error that ended the import. When `MarkLockDraining` or `ReleaseSourceLock` fails too, the email adds that error after it. |
 | `ImportFailed` | Ends the execution as failed. |
 
-Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 results:
+Each child calls the importer Lambda, the function that reads one project or space from the source and writes its documents to the Corpus bucket, and calls it again until it gets a final result. The importer returns one of 4 statuses: `more`, `retry`, `complete` and `failed`. The table lists `failed` once for each of its 2 errors, so it has 5 rows.
 
 | Result | Meaning | What the child does |
 |---|---|---|
@@ -166,7 +166,7 @@ Each child calls the importer Lambda, the function that reads one project or spa
 | `failed`, with `ListingUnavailable` | The listing failed, or the source asked for a pause of more than 3,600 s while it was listed. | Returns the result. |
 | `failed`, with `DocumentReadFailed` | A listed document was unread, or the source asked for a pause of more than 3,600 s while a document was read. | Returns the result. |
 
-The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The call does not shorten the wait: the source is not called before it asked. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
+The importer never returns a `retry` above 3,600 s. A longer `Retry-After` fails that project or space at once, so the child never waits more than 1 hour, and the other children continue. The importer does not shorten the wait: it does not call the source again before the requested time. Exactly 3,600 s still waits. A listing keeps its saved progress and is recorded as unreadable, with the seconds asked for in the reason. A read keeps its saved list of documents and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line, and no failure is counted for the document. The next scheduled import tries again.
 
 Any other result, or an importer error, ends the child as `unsafe`, because the call can still be writing. A child never ends as failed. The only error the machine retries is a Lambda throttle (`Lambda.TooManyRequestsException`), up to 6 times with a wait that starts at 30 s, doubles and stops at 300 s, because a throttled call never ran.
 
@@ -334,7 +334,7 @@ In order to keep 2 runs from importing and indexing the same source at once, eac
 
 `AcquireSourceLock` locks the source before the first write, and IndexSource takes the lock over and deletes it at the end, so the lock is held from the start of the import to the index commit or release. Our Lambda code writes the source item and the lock, and so do 3 Step Functions states that write to DynamoDB directly: `MarkLockDraining`, `ReleaseSourceLock` and `SaveJobIdOnLock`.
 
-The lock has a fixed expiry that nothing renews, so a run never extends its lock. A locked source has no busy answer: the new execution ends at `Skipped`.
+The lock has a fixed expiry that nothing renews, so a run never extends its lock. A new execution that finds the source locked does not wait or fail: it ends at `Skipped`.
 
 - An import lock expires 45,000 s after the execution start: the 12-hour timeout plus 30 minutes for the queue hand-off.
 - An index lock expires 86,400 s after the IndexSource start: the 24-hour timeout.
@@ -408,7 +408,7 @@ A listing is either a complete inventory (a tree walk or a full Confluence listi
 
 A document that fails to read in 3 import runs in a row is held back. The count rises once per document per import run, a success resets it, and a failed listing neither counts nor resets. The import still counts as complete, the scope is marked partial, and the held-back alarm and email stay. The importer reads each document that is held back for repeated read failures again once on every scheduled import: a success releases the document, and a failure keeps it held back with no new alarm. A document held back because it is not UTF-8, or because its metadata is malformed or over budget, is not read again while the listed version identity equals that of the record. When the source goes back to the version that is held back after a newer version failed to read, a complete listing clears the failure record of the document, because the importer plans no read for it. A document that the listing still plans for a read keeps its failure record. A possible half-written pair does not block indexing.
 
-The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 MB and not adjustable. A test with a large file has not run.
+The importer sets no size cap on a document body. Bedrock has a per-file quota, "Ingestion job file size with text content", set at 50 MB and not adjustable. No test with a large file has run.
 
 To read why each project or space keeps its state in one file, see [the ADR on keeping the state of each project or space in 1 file](../adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md).
 
@@ -427,7 +427,7 @@ To reset one scope by hand, the Owner follows [Reset a scope or a source](../ope
 
 The sync works within these limits:
 
-- The concurrent imports of a source share its rate limit. Each importer call paces at the source's calls a minute divided by the concurrency. More concurrency does not raise the total rate; it only overlaps the wait for each source response. Each source call makes up to 4 attempts, which is one attempt and up to 3 retries. The shared retry policy of the run holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the remaining sleep budget of the Lambda, and otherwise hands the wait to Step Functions.
+- The concurrent imports of a source share its rate limit. Each importer call paces itself at the source's rate limit in calls per minute divided by the concurrency. More concurrency does not raise the total rate; it only overlaps the wait for each source response. Each source call makes up to 4 attempts, which is one attempt and up to 3 retries. The shared retry policy of the run holds a 180 s budget for backoff waits. A wait that the source asks for does not count against it: the call sleeps it when it fits the remaining sleep budget of the Lambda, and otherwise hands the wait to Step Functions.
 - Concurrency is a cost cap. The reserved concurrency of the importer equals the concurrency setting of the source, which has a default and an application cap. At the default rates, the build refuses a higher concurrency per source, as the [configuration reference](../deploy/configuration-reference.md#import-rate-and-concurrency) shows.
 - The allowlist size is limited. The project list and the child results share the 256 KiB Step Functions state data quota, which AWS cannot raise. The Map output drops the list, because each result names its entry, so the state data carries the names once. The build refuses an allowlist whose estimate is over 200,000 bytes: 960 GitLab paths of 48 characters fit, and about 1,145 is the most at that length. Lambda environment variables hold 4 KB in total, while 960 GitLab project paths are about 49 KB. Therefore the stack writes the allowlist into the package of the importer as a JSON file, `allowed-projects.json` or `allowed-spaces.json`, and the importer reads it on each invocation; a missing, empty or malformed file raises an error. The file is part of the asset hash, so a changed list redeploys the function.
 - The 2 sources share one Knowledge Base, and only 1 ingestion job runs per Knowledge Base, because the Service Quotas default for concurrent ingestion jobs per Knowledge Base is 1 and not adjustable (eu-west-1). So the later IndexSource run gets a conflict, waits 3 times 300 s, and then ends as `startRejected` or `activeJob`.
@@ -510,7 +510,7 @@ Bedrock calls the model under the Knowledge Base service role, which can invoke 
 
 The index lives in Amazon S3 Vectors, declared natively: a vector bucket and an index (`float32`, dimension 1024, `cosine`) attach to a classic `VECTOR` Knowledge Base.
 
-A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`), then cuts the title at a character and ends it with `…`, so a long title does not hold the page back. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) is never reached here.
+A Bedrock Knowledge Base on S3 Vectors allows 1 KB of custom metadata and 35 keys per vector. A metadata file with too many keys fails that document, while a file over 1 KB is skipped with no failure count. Therefore the importer checks first: it holds back a document whose metadata file is over 921 bytes or is not valid JSON, so the byte limit always applies before the 35-key limit. For a Confluence page, the importer first replaces a long address with the short address of the page (`/pages/viewpage.action?pageId=<id>`), then, only when the metadata is still over the size limit, removes characters from the end of the title one at a time and ends the title with `…`, until the metadata fits, so a long title does not hold the page back. The raw S3 Vectors limit (2048 bytes filterable, 50 keys) is never reached here.
 
 The Knowledge Base writes the chunk body and its own metadata into every vector, and the index declares both of these keys (`AMAZON_BEDROCK_TEXT` and `AMAZON_BEDROCK_METADATA`), plus `url`, `title` and `commit`, as non-filterable (`nonFilterableMetadataKeys`). Without them the Knowledge Base rejects the chunks: 8 of 10 seed documents failed on the first ingestion, a dev result that no file in the repo records. This list is fixed when the index is created, and a change replaces the index.
 

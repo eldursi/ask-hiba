@@ -38,7 +38,7 @@ In order to check production, we can run the same collection against it, only wh
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Leave `sharedSecret` empty. Do not commit the copy.
 2. From the `bruno/rag-system` folder, run `bru run --env prod`.
 3. Confirm `Query - out of corpus`, `Query - empty text`, `Feedback - thumbs up` and `Query - prompt attack blocked` pass. The run counts 4 questions against the [Daily question cap](deploy/configuration-reference.md), and `Feedback - thumbs down` sends an email to `opsAlertEmail`.
-4. In production, `Query - wrong shared secret` is skipped. `Query - grounded question` and `Query - identifier` ask about the dev sample pages, so they can fail on company pages.
+4. In production, `Query - wrong shared secret` is skipped. `Query - grounded question` and `Query - identifier` ask about the dev sample documents, so they can fail on company documents.
 
 ## What each request checks
 

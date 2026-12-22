@@ -57,7 +57,7 @@ Confirm the setup in GitLab: `main` appears under Settings → Repository → Pr
 
 In order to deploy, the 2 deploy jobs need an AWS identity in the account `<ACCOUNT_ID>`. The person with AWS admin rights from [item 7](prepare.md#decisions-and-values-to-settle) creates it with the rights in the table below. The jobs get the identity in one of 2 ways:
 
-- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, also for each later deploy, set by the person confirmed in [item 9](prepare.md#decisions-and-values-to-settle).
+- As short-lived credentials in protected CI/CD variables. Then only jobs on protected branches receive them. Short-lived credentials expire, so fresh ones must be in the variables before each run of `deployment:review` and of `deployment:production`, including each later deploy. The person confirmed in [item 9](prepare.md#decisions-and-values-to-settle) sets them.
 - As a role that the runner already has. Then every job on that runner receives the role, on every branch, so the runner admin must mark the runner as protected.
 
 On an EC2 runner, set the instance metadata hop limit to 2 or more. With a lower limit, Docker containers cannot reach the instance role and the jobs get no credentials.

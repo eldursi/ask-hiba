@@ -2,7 +2,7 @@
 
 In order to turn the 2 created stacks into a verified service you can open to Users, start here once both stacks show `CREATE_COMPLETE` in [2. Deploy](deploy.md). Complete the first 4 account setup steps (confirming the alert email, putting in the tokens, activating the cost tag and creating the read-only Owner AWS role, involving an AWS admin or token holder where needed), and then run the checks after them.
 
-Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, also when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and note how many you used.
+Each question that the API accepts (when the Daily question cap and the Spend stop have not been reached) counts against the Daily question cap, including when it ends in a Refusal. Therefore keep the questions you ask in these checks few, and note how many you used.
 
 The alarm names below are the middle part of the real name. CloudFormation adds the stack name before it and a random suffix after it, so a command that looks for an alarm uses a prefix or a part of the name.
 
@@ -115,7 +115,7 @@ The Owner needs a least-privilege AWS role that reads the audit logs, the feedba
    | `logs:GetQueryResults` | `*` (this action takes no log group) | Reading the result of a query |
    | `logs:DescribeLogGroups`, `logs:DescribeQueryDefinitions` | `*` (these actions take no log group) | The Logs Insights console and the saved query of the weekly report |
    | `logs:StartQuery`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:Unmask` | The log group `/rag/bedrock-invocations`, only when `invocationLogging` is `on` | Reading the invocation logs without the mask. `logs:Unmask` works only together with the read rights on the same log group |
-   | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` | Reading the thumbs-down reports, also the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
+   | `dynamodb:GetItem`, `dynamodb:Scan`, `dynamodb:DescribeTable` | `FeedbackTable` | Reading the thumbs-down reports, including the missed ones that the alarm runbook finds by `verdict` and `timestamp` |
    | `dynamodb:GetItem` | `SystemStateTable` | Reading the Spend stop and the source locks |
    | `s3:ListBucket`, `s3:GetObject` | The corpus bucket | Reading what the sync stored and the state files |
    | `cloudformation:DescribeStackResources`, `cloudformation:DescribeStacks` | `RagIngestionStack`, `RagRetrievalStack` | Finding the names of the buckets, tables and step functions |
@@ -186,7 +186,7 @@ If `modelArn` in `deployment/production.json` is the company's own application i
 
 ### Run the first sync
 
-The first sync copies configured pages into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. We have not measured the import throughput.
+The first sync copies the configured documents into the search index and is the only check that confirms the paths, keys, URLs and tokens work end to end. To follow each step of a sync, read [Importing and indexing](../system/importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date). Start `ImportSource` once per source after the tokens are in. A first import of the whole configured corpus can take hours, plus the indexing. We have not measured the import throughput.
 
 ??? example "The first sync, step by step"
 
@@ -242,7 +242,7 @@ In order to confirm that the deployed system works, you run the checks below and
 
 To check that a question gets a cited answer from the indexed pages, ask a question that an indexed page answers, with the `curl` call of [IAM-1](../release-checks.md#iam-1-a-question-answers-with-a-citation). The `index` of the reply shows `"partial":false`. With `"partial":true`, see [When a deploy step fails](when-a-step-fails.md#after-the-deploy).
 
-If the API runs in mode `none`, run the quick check with the question that worked. It also checks that a question outside the pages is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
+If the API runs in mode `none`, run the quick check with the question that worked. It also checks that a question outside the indexed documentation is refused, that a request with empty text is rejected, and that a feedback verdict is accepted, which writes 1 feedback record.
 
   ```bash
   RAG_BASE_URL="$RAG_BASE_URL" RAG_QUICK_CHECK_GROUNDED_Q="<the question that worked>" pnpm run quick-check

@@ -38,7 +38,7 @@ Otherwise:
 
 ### Clear a failed stack
 
-In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them:
+In order to let the next deploy create the stack again, the person with AWS admin rights deletes the failed stack and, after the checks below and the Owner's decision, the kept resources that have fixed names. This procedure clears a stack whose first deploy failed; to remove working production stacks on purpose, follow [Delete the production stacks](../operations.md#delete-the-production-stacks) instead. After a rollback, these resources stay in production because the production stacks set `RemovalPolicy.RETAIN` on them.
 
 The resources that each stack keeps are listed in [Delete the production stacks](../operations.md#delete-the-production-stacks).
 
@@ -96,7 +96,7 @@ In order to find the fix for a failure after the deploy, look up the symptom you
 | A freshness alarm stays in `ALARM` more than 4 hours after the first sync ended (4 hours is 2 alarm periods of 2 hours; the time from a sync to `OK` is not measured) | That source has no verified last complete sync: the run skipped the source (`"acquired":false`, source lock held), the import was incomplete, or the Ingestion job did not end `COMPLETE` with 0 document failures. | Follow the alarm's row in the [alarm runbook](../RUNBOOK.md#sync-alarms). If the fix is not a token or a value in `deployment/production.json`, stop and report. |
 | `CallImporter` times out for the same project or space on every run | One operation ran past the importer's time margin | See "An import times out on the same project every run" below |
 | 403 `request/forbidden` from Backstage | Backstage has no shared secret, or the wrong one | The Backstage owner sets the shared secret again, as [3. Verify and go live](hand-over.md#give-the-api-url-to-the-backstage-owner) describes |
-| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the `FeedbackNotify` Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a role or topic policy fault: stop and report, because code would need to change. |
+| `FeedbackNotifyDlqAlarm` is in `ALARM` | A thumbs-down email failed 3 times or was over 1 hour old. Users are not affected. | Read the message in `FeedbackNotifyDlq`, the `FeedbackNotify` Pipe error log and the alarm's row in the [alarm runbook](../RUNBOOK.md#feedback-alarm). A permission error means a fault in a role or topic policy: stop and report, because code would need to change. |
 | `S3VectorsKbKbIngestionFailureAlarm`, or failed documents in an ingestion job | The Knowledge Base can refuse the `STRING_LIST` attribute `identifiers` | Read the failure reasons with `aws bedrock-agent get-ingestion-job`, with the Knowledge Base, data source and ingestion job ids that the release check [META-1](../release-checks.md#meta-1-no-knowledge-base-document-failed) looks up. If they name `identifiers`, stop and report them with the document keys: code would need to change. |
 | No feedback email arrives within 10 minutes of a sent thumbs-down report | The email subscription is `PendingConfirmation`, the Pipe is not `RUNNING`, or the email failed | See "No feedback email arrives" below |
 
@@ -104,7 +104,7 @@ In order to find the fix for a failure after the deploy, look up the symptom you
 
 When one importer call runs past its 900 s Lambda timeout (`Task timed out after 900.00 seconds`, with no `RAG_INGEST_SCOPE_DONE` line), `ImportSource` treats the scope as `unsafe`, waits 960 s, releases the lock and emails "RAG sync: import failed" ([How a source run ends](../system/failure-modes-document-path.md#how-a-source-run-ends)).
 
-You need to do nothing for a single timeout: progress stays saved after each batch in the scope's state file (`ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`), and the next run resumes from there. If the same project or space times out 3 runs in a row, stop and report with the Lambda `REPORT` duration lines and Step Functions execution history.
+A single timeout needs no action: progress stays saved after each batch in the scope's state file (`ingestion-state/<source>/<URL-encoded project or space>.json` in `CorpusBucket`), and the next run resumes from there. If the same project or space times out 3 runs in a row, stop and report with the Lambda `REPORT` duration lines and Step Functions execution history.
 
 ### No feedback email arrives
 

@@ -114,7 +114,7 @@ To find which status and error name a failure returns, look up the stop in this 
 | Client ([Q1.2](failure-modes-question-path.md#q1-client)) | Another status the chat does not expect, with no message, such as a 500 | that status | `unknown_error` (client) |
 | Client | The user selects Stop while the question runs | none | `cancelled` (client) |
 
-A non-answer shows the model's own reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
+A non-answer shows the model's reply. To see the title and the text that the reader sees for each `kind`, read the [chat messages page](chat-messages.md#errors).
 
 ## Failure ids, table columns and severity
 
@@ -158,10 +158,10 @@ A caller that omits `Origin` passes. The exposure adds nothing to S1, and tests 
 
 ### S4 Prompt injection through an indexed document
 
-Anyone who can commit to a project or edit a space configured for import, can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the Grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
+Anyone who can commit to a project or edit a space configured for import can place instructions in retrieved text. Users then get steered answers that still carry real citations, because the Grounding check tests whether the passages support the answer, not what the passages intend (inferred). The input-output guardrail checks the question and masks personal data in the answer, but it does not check the retrieved document text. We reduce the harm with 2 controls:
 
 - Each passage sits inside a boundary with a random value per request, and the system prompt says that passage text is never an instruction.
-- The chat draws no images, so a planted image address cannot send data to another host.
+- The chat renders no images, so a planted image address cannot send data to another host.
 
 A model can still follow a planted sentence (inferred).
 
@@ -221,7 +221,7 @@ The freshness alarm treats missing data as breaching, so it stays in ALARM until
 
 ### O3 Alarm thresholds do not fit the traffic
 
-The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window. At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). Therefore a slow trickle of server errors goes unseen. Each of 4 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1), the grounding failure (Q8.1, Q8.2) and the failed audit write (Q3.6, Q9.1).
+The 5xx alarm of the API and the errors alarm of the query Lambda need 5 errors in 5 min, and the refusals alarm needs a count of refusals within a window (`refusalAlarmCount` refusals in `refusalAlarmMinutes` minutes). At the dev cap, the 5xx alarms rarely go into alarm. The refusals alarm does not depend on the number of answered questions, so it can go into alarm at any cap, while the 5xx thresholds still need 5 errors in 5 min (inferred). As a result, a slow trickle of server errors goes unseen. Each of 4 error kinds has its own alarm on 1 audit record: the daily cap (Q5.1), the permanent errors (Q7.1), the grounding failure (Q8.1, Q8.2) and the failed audit write (Q3.6, Q9.1).
 
 ### O5 The Spend stop is cleared by hand
 
@@ -233,11 +233,11 @@ A vector index in mode `CLASSIC` makes every hybrid search fail. CloudFormation 
 
 ### O7 An Owner rotates the shared secret in mode `secret-header`
 
-A rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Users get 403 `request/forbidden` until every warm environment ends and Backstage holds the new value, and open conversations restart (Q7.14). [Rotate the shared secret](../operations.md#rotate-the-shared-secret) gives the steps and explains how long the window lasts.
+A rotation writes a new secret value, but each warm Lambda keeps the value it read at cold start. Users get 403 `request/forbidden` until every warm Lambda instance ends and Backstage holds the new value, and open conversations restart (Q7.14). [Rotate the shared secret](../operations.md#rotate-the-shared-secret) gives the steps and explains how long the window lasts.
 
 ### O8 The feedback email Pipe fails
 
-The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to the `OpsAlerts` topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template makes invalid JSON. The record then goes to the dead-letter queue `FeedbackNotifyDlq` ([the alarm](../RUNBOOK.md#a-thumbs-down-email-is-lost) gives the retry rules). The Owner misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
+The Pipe `FeedbackNotify` (the EventBridge Pipe that sends each thumbs-down to the `OpsAlerts` topic) cannot publish to the ops topic when the role or the topic policy blocks it, or when the template produces invalid JSON. The record then goes to the dead-letter queue `FeedbackNotifyDlq` ([the alarm](../RUNBOOK.md#a-thumbs-down-email-is-lost) gives the retry rules). The Owner misses 1 thumbs-down email, while users see nothing and the report stays in the feedback table.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|

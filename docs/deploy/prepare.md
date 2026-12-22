@@ -42,7 +42,7 @@ In order to settle every value that does not follow from a rule, a person confir
 10. Confirm who runs the Backstage deployment in every mode. After the deploy, the Backstage owner installs the 2 HIBA plugins in Backstage, sets the API URL in Backstage configuration and provides the demo page URL. In `secret-header` mode, the Backstage owner also configures the shared secret in Backstage.
 11. Confirm which sign-in (for example an IAM Identity Center group) may assume the read-only Owner AWS role created in [3. Verify and go live](hand-over.md#create-the-owners-aws-role).
 
-After the first sync completes, you will also draft candidate questions from the indexed pages, approve each case and set pass marks after the first run, as [Company evaluation set](company-evaluation-set.md) describes. Every other value in this guide follows from a rule.
+After the first sync completes, you also draft candidate questions from the indexed documents, approve each case and set pass marks from the first evaluation run, as [Company evaluation set](company-evaluation-set.md) describes. Every other value in this guide follows from a rule.
 
 ## Check the AWS account
 
@@ -202,7 +202,7 @@ The following rules decide the values that need more than a lookup.
 
 - `embeddingModelArn` is required and has no default in the code. It must be a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. A later change replaces the Knowledge Base, and every document must be indexed again, so set it once before the first deploy.
 - The repository file sets `dailyCap` to 5 questions for each employee who asks on a day, and `monthlyBudgetUsd` by the budget rule below. If the number of daily users changes, set `dailyCap` to 5 times that number. The defaults are in the [configuration reference](configuration-reference.md).
-- Set the budgets by the rules below ([Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the 0.07 USD per-question factor. A budget below the rule can reach 100 % of actual spend before the Daily question cap is reached, and then the Spend stop closes `/query`):
+- Set the budgets by the rules below. A budget below the rule can reach 100 % of actual spend before the Daily question cap is reached, and then the Spend stop closes `/query`. [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains the 0.07 USD per-question factor:
 
   | Key | Rule | Keep the default value when |
   |---|---|---|
@@ -226,7 +226,7 @@ pnpm run deploy:validate --config deployment/production.json
 
 This step needs the `node` and `pnpm` lines of the toolchain check to pass, and the `cdk` line after the install. Read only the lines of the tools named here.
 
-The last command prints `Deployment configuration is structurally valid (sha256 …)`. A refusal names the key to fix. The structure check accepts placeholders and an unset source, and once it passes you move on to the full review in [2. Deploy through GitLab CI](deploy.md).
+The last command prints `Deployment configuration is structurally valid (sha256 …)`. If the check refuses the file, the message names the key to fix. The structure check accepts placeholders and an unset source, and once it passes you move on to the full review in [2. Deploy through GitLab CI](deploy.md).
 
 ## What we deploy
 

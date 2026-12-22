@@ -27,7 +27,7 @@ There is no overlap setting and no Lambda after chunking. Adjacent chunks can st
 
 - We considered fixed-size chunking. We did not choose it because its chunks cut across the sections that our documentation is split into.
 - We considered hierarchical chunking. We did not choose it because AWS states "Hierarchical chunking is not recommended when using S3 vector bucket as your vector store", and because it splits at fixed token counts, not by meaning.
-- We considered semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda that creates the overlap, a second S3 bucket, whose purpose the repository does not record, the IAM permissions for both, and tests, and adding it later replaces the data sources again.
+- We considered semantic chunking plus an overlap Lambda. We did not choose it because it adds a Lambda that creates the overlap, a second S3 bucket, where Bedrock keeps the intermediate chunks that a custom transformation Lambda reads and writes, the IAM permissions for both, and tests, and adding it later replaces the data sources again.
 
 ## Consequences
 

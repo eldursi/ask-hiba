@@ -1,6 +1,6 @@
 # Failure modes: document path
 
-In order to keep the index in line with the pages, the sync copies the configured pages into the corpus and indexes them, and it can fail anywhere from the schedule to the last complete sync. On this page we list each of those failures, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment.
+In order to keep the index in line with the source documents, the sync copies the configured documents into the corpus and indexes them, and it can fail anywhere from the schedule to the last complete sync. On this page we list each of those failures, D1 to D7, with what the system does then, what the Owner sees and how we probe the failure on the dev deployment.
 
 Each source (`gitlab`, `confluence`) runs on its own, and a failure in one source never stops the other source. One execution of the ImportSource step function runs per schedule, and then one run of the IndexSource step function follows each index request. To see how the sync works when nothing fails, read the [Importing and indexing page](importing-and-indexing.md#how-the-sync-keeps-the-index-up-to-date), and to see the states of each step function, see [Sync machines, state by state](sync-reference.md#sync-machines-state-by-state). The names we use here are the names that the AWS console shows.
 
@@ -29,7 +29,7 @@ What a source run leaves behind decides what the answers say about the index. A 
 How a source run ends decides its last complete sync, and only some endings count as verified:
 
 - The run records a last complete sync, which counts as verified, only when the ingestion job it started reached `COMPLETE` with 0 document failures and the importer reported a complete import.
-- When the run fails, through a failed import, a failed or partly failed job, a rejected start or a kept lock, it moves nothing and sends one email. You will find these emails in [Sync failure emails](../RUNBOOK.md#sync-failure-emails).
+- When the run fails, through a failed import, a failed or partly failed job, a rejected start or a kept lock, it moves nothing and sends one email. These emails are listed in [Sync failure emails](../RUNBOOK.md#sync-failure-emails).
 - An unreadable file, an unreadable project or space and a held-back document are described under D3.2, D4.3 and D4.4 below.
 
 ??? example "How each ending moves the last complete sync"
@@ -189,7 +189,7 @@ The company's GitLab projects run as one child execution each, `concurrency` at 
 GitLab or Confluence answers 429 or 503 with a `Retry-After` of more than 3,600 s, as seconds or as an HTTP date. The importer does not wait. That project or space fails at once, the other projects and spaces continue, and the next scheduled import tries it again. A `Retry-After` of exactly 3,600 s still waits, as a shorter one does. Without this limit the child would wait until the 12 h timeout of ImportSource.
 
 - **While it lists.** The importer keeps the saved listing progress and the stored documents, and records the scope as unreadable. The reason names the seconds asked for. The importer logs 1 `RAG_INGEST_PROJECT_STALE` line, and the child returns `failed` with `ListingUnavailable`, as in D3.2. The import is complete with `partial: true`, unless every project or space is unreadable, which ends as in D3.1.
-- **While it reads a document.** The importer settles the documents it read before the wait, keeps the saved list of documents still to read, and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line with `source`, `projectOrSpace` and `retryAfterSeconds`. It has no alarm. The child returns `failed` with `DocumentReadFailed`, so the import is incomplete and the last complete sync does not move, as in D4.3. The document is not counted as a failed read, because the source is busy and the document is not broken, so it is not held back after 3 such runs. The next import resumes at the saved list.
+- **While it reads a document.** The importer records the documents it read before the wait, keeps the saved list of documents still to read, and logs 1 `RAG_INGEST_WAIT_TOO_LONG` line with `source`, `projectOrSpace` and `retryAfterSeconds`. It has no alarm. The child returns `failed` with `DocumentReadFailed`, so the import is incomplete and the last complete sync does not move, as in D4.3. The document is not counted as a failed read, because the source is busy and the document is not broken, so it is not held back after 3 such runs. The next import resumes at the saved list.
 - **Every project or space asks.** For listings, the run ends as D3.1 describes. For reads, the index request goes out with `importComplete: false`, and indexing runs without a commit.
 
 ## D4. Fetch
@@ -227,7 +227,7 @@ These failures happen while the importer writes documents and their metadata fil
 
 ### D5.1 A metadata file over the metadata cap
 
-A front-matter title has no length bound, so the importer checks the metadata file before it writes, and you will find the cap in the [Sync reference](sync-reference.md#stage-4-index). Over its size budget, the importer holds back the document with the reason `metadata-over-budget`. The same check holds back a metadata file that is not valid JSON of the expected shape, with the reason `metadata-malformed`. The document is not indexed, and answers carry `index.partial: true`.
+A front-matter title has no length bound, so the importer checks the metadata file before it writes, and the [Sync reference](sync-reference.md#stage-4-index) gives the cap. When a metadata file is over its size budget, the importer holds back the document with the reason `metadata-over-budget`. The same check holds back a metadata file that is not valid JSON of the expected shape, with the reason `metadata-malformed`. The document is not indexed, and answers carry `index.partial: true`.
 
 ### D5.2 The importer stops mid-write
 

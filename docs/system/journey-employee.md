@@ -50,6 +50,6 @@ HIBA answers only from the GitLab projects and Confluence spaces configured for 
 - From Confluence it reads the page text.
 - It has no Jira source, so it cannot answer from Jira issues.
 - It does not import attachments, such as PDF, Word or Excel files attached to a page.
-- It does not read images. Of an image in a page, only its alt text, the short description written for the image, reaches the index.
+- It does not read images. For an image in a page, only its alt text, the short description written for the image, reaches the index.
 
 If a page you expect is missing, ask the [Owner](../glossary.md#owner) whether its project or space is configured for import.

@@ -7,7 +7,7 @@ To follow the same path as one story, with each actor named in turn, read [Answe
 In order to reject a bad request before any lookup or model call, the query Lambda, the AWS Lambda function behind the API, checks each request in a fixed order. To find the HTTP status and error kind of each rejection, read [What each failure returns](failure-modes.md#what-each-failure-returns).
 
 1. The browser posts the question text, and a follow-up also sends the session id of the last answer in a header. When the request fails or the reply cannot be read, the chat client returns the failure as a result for the chat to show, instead of raising an error.
-2. API Gateway passes the request to the query Lambda. When the API runs in the shared secret mode, the API entry checks the shared secret first. It then rejects a browser origin that is not in the trusted list, which a context setting sets, and it lets a request with no origin, such as one from the Backstage backend, pass.
+2. API Gateway passes the request to the query Lambda. When the API runs in the shared secret mode, the API entry checks the shared secret first. It then rejects a browser origin that is not in the trusted list, which a context setting defines, and it lets a request with no origin, such as one from the Backstage backend, pass.
 3. The Lambda entry sends feedback requests to the feedback handler and everything else to the query handler.
 4. The API entry checks the content type, and it rejects any type other than JSON, which it accepts with optional parameters and in any letter case. It then decodes the body, which can be base64, and rejects a body that is not a JSON object. The query handler rejects missing text, and text over 4,000 characters. Each rejection goes to the audit log on a best-effort basis as a rejected outcome, so audit pressure cannot turn a 400 into a 500.
 5. The query handler makes or echoes a trace id, starts the latency clock and runs the answer path under the request deadline, which the Lambda handler always sets.
@@ -129,7 +129,7 @@ The retriever turns each vector into a Passage in one place only, and citations 
 
 Reranking runs in a deploy that sets a reranker model, and it is off without one. To read the reasons for this choice, see [the decision on the 2 stacks](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md). No Bedrock reranker exists in `eu-west-1`, so the Rerank call goes to eu-central-1, the only EU Region that has it. Without a reranker, retrieval still fuses keyword and vector rankings (stage 5).
 
-With a reranker, retrieval fetches 100 candidates by default, and Rerank keeps 20 by default, never more than the candidates; without one, retrieval returns 12 by default. To see or change these defaults, read the [configuration reference](../deploy/configuration-reference.md#required-context-keys). The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
+With a reranker, retrieval fetches 100 candidates by default (`rerankCandidates`), and Rerank keeps 20 by default (`passagesToModel`), never more than the candidates; without one, retrieval returns 12 by default (`numberOfResults`). To see or change these defaults, read the [configuration reference](../deploy/configuration-reference.md#required-context-keys). The generation step reranks the passages before it calls Converse. A failed or empty Rerank ends the question with a retrieval error, and a failed Converse call ends it with a generation error. The audit record lists the passages sent to the model, in prompt order.
 
 The Rerank action has no resource type, so its grant is on every resource, and the stack writes that grant only when a reranker model is set. The hybrid search grant is separate and covers only the one index ARN.
 
@@ -147,13 +147,13 @@ No Bedrock feature checks citations on this answer path, so our code does it. To
 
 A follow-up question continues a conversation, and the session id links the questions and answers. When the API requires the shared secret, the session id is signed with a keyed hash (an HMAC), so only the same signed-in user can use it, while in the default mode the session id is the raw id. The audit record keeps only a SHA-256 hash of the session id, and "New conversation" in the chat drops the id.
 
-In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
+In order to keep the conversation, the conversation table in the answering stack holds one item per conversation, keyed by the session id, with the last questions and answers of the conversation window, which a setting (`conversationWindowTurns`) sets to between 1 and 20. The conversation store reads and writes by key only, with `GetItem` and `PutItem`. Each save sets the expiry a fixed time after the question and answer, and to see that time, read [Personal data and retention](data-flow-inventory.md). A read treats an expired, missing or invalid expiry as no history, so the conversation restarts with a new id, and DynamoDB deletes the item later.
 
 A follow-up goes through 4 steps:
 
 1. The answer path opens the conversation before generation.
 2. The generation step rewrites the follow-up into a standalone question, for retrieval only. The rewrite runs on the Non-answer check model if one is set, else on the main model. The guardrail and the answer get the original question.
-3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first and adds no repeats, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. The audit list of retrieved passages holds this question's passages only.
+3. The answer path records the question and answer after the Answer policy. An answered question stores the answer text and up to 5 of its cited passages, and only the 3 newest answered questions keep passages. A refusal, a blocked question or an Answer policy error stores an empty answer and no passages, and an empty answer never goes to the model again. On the next follow-up, the generation step adds up to 5 of the stored passages to the prompt, after this question's passages. It takes the newest question first, skips duplicates, and it removes `[n]` markers from earlier answers. The model can cite these passages, and the Answer policy grounds exactly what is cited, so it does not change. The audit list of retrieved passages holds this question's passages only.
 4. A store fault lets the answer continue, either as a new conversation or as an answer that the audit record marks as a failed session save.
 
 #### Model configuration
@@ -177,7 +177,7 @@ The Answer policy is the one check that every answer passes, and the only ground
 3. It checks grounding by calling Bedrock `ApplyGuardrail`. Contextual grounding needs all 3 inputs, source, query and answer, because the API rejects a call without the query. Any intervention becomes a refusal. Grounding reads only the first 5,000 characters of the answer, so a longer answer counts as not grounded. The threshold is a deployment setting with a default, and calibrating it is outstanding. To see the grounding guardrail settings, read the [guardrails section of AWS resources](aws-resources.md#amazon-bedrock-guardrails). The evidence text holds each distinct passage once, because a repeated passage costs grounding units again.
 4. It runs the optional Non-answer check, a yes/no model check that catches a faithful non-answer: a grounded "I couldn't find this in the docs" that grounding passes. When the check itself fails, the answer continues unchecked with an audit step, so an outage of the check lets a faithful non-answer through.
 
-A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's own reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. To read each text, see [Chat messages](chat-messages.md).
+A refusal is a `200` with `refused: true` and one of 3 texts. The ordinary refusal text covers grounding refusals and the other refusal paths, and the guardrail block text replaces it when the input guardrail blocks the question. A reply that the Non-answer check judges a non-answer shows the model's reply, unless that reply equals the guardrail block text, in which case it shows the ordinary refusal text. To read each text, see [Chat messages](chat-messages.md).
 
 ## The audit record and the response
 
@@ -230,7 +230,7 @@ In order to report the index age, the query Lambda reads the DynamoDB system sta
 
 ## Limits on the question path
 
-Each hop of a question sets its own limit, and the daily cap applies before retrieval and model calls.
+Each hop on the route of a question has its own limit, and the daily cap applies before retrieval and model calls.
 
 ??? example "Limits at each hop of a question"
 
@@ -252,10 +252,10 @@ The monthly budget is not a step in the request, and it acts later: when the act
 | Hop | Limit |
 |---|---|
 | Query Lambda | 20 slots, 25 s timeout (about 21 s request deadline, keeping 4 s for audit), 4,000 characters |
-| Cost guard | `dailyCap` a UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) |
-| AWS Budgets | `monthlyBudgetUsd` a month; AWS Budgets enforces it, and 100 % of actual spend sets the Spend stop |
+| Cost guard | `dailyCap` per UTC day; the guard also reads the Spend stop; values: [1. Prepare](../deploy/prepare.md#fill-the-deployment-file) |
+| AWS Budgets | `monthlyBudgetUsd` per month; AWS Budgets enforces it, and 100 % of actual spend sets the Spend stop |
 | Generation model, grounding | The dev default, Claude Haiku 4.5: 5,000,000 tokens a minute and 10,000 calls a minute. Another `modelArn` has its own quotas; read them in Service Quotas before the deploy. Grounding: 106 text units/s (the burst rate is also 106). The company account can differ |
-| Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable; the company account can differ. The Bedrock docs throttle embedding models by requests a minute, so plan with the 6,000 requests. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)). The only answer path calls both on every question |
+| Embedding and `QueryVectors` | Titan Text Embeddings V2 on-demand: 6,000 requests and 300,000 tokens a minute, not adjustable; the company account can differ. The Bedrock docs throttle embedding models by requests a minute, so plan with the 6,000 requests. `QueryVectors`: "hundreds" of requests/s per index, no fixed number ([S3 Vectors best practices](https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-best-practices.html)). The answer path calls both on every question |
 
 ## Resources on the question path
 

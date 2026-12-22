@@ -72,7 +72,7 @@ Run this check before the deploy. In dev, run `pnpm exec cdk diff $RETRIEVAL_STA
 
 Expect that `RestApi` is not shown as `[-/+]` or "replace". A change to `EndpointConfiguration`, `SecurityPolicy` or `EndpointAccessMode` shows as `[~]`, an update.
 
-If the check fails, a replace means a new API id and URL. Stop and report, and do not deploy.
+If the check fails, a replacement means a new API id and URL. Stop and report, and do not deploy.
 
 ### API-2: the API is regional with TLS 1.2 or 1.3
 
@@ -138,7 +138,7 @@ Run this check before the deploy. In dev, run `pnpm exec cdk diff $INGESTION_STA
 
 Expect that `FeedbackTable` is not `[-/+]` and has a `StreamSpecification`.
 
-If the check fails, a replace would delete feedback items. Stop and report, and do not deploy.
+If the check fails, a replacement would delete feedback items. Stop and report, and do not deploy.
 
 ### FB-2: the ops topic has a confirmed email subscription
 
@@ -166,7 +166,7 @@ curl -sS -X POST -H 'Content-Type: application/json' \
 
 Or run the Bruno collection in `bruno/rag-system`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
 
-Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret, while the Bruno request sends it. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 names the bad field.
+Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret, while the Bruno request sends it. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 response names the invalid field.
 
 If no email arrives after 10 minutes, see "No feedback email arrives" in [When a deploy step fails](deploy/when-a-step-fails.md#no-feedback-email-arrives).
 
@@ -385,7 +385,7 @@ Expect a group `project$rag-system` with an amount above 0. Until this point pas
 
 ### Point 11: a restore and re-index drill
 
-`RETAIN` is not a backup or a restore procedure, and this repository has no procedure for a live restore and re-index drill ([Recover](operations.md#recover) covers table and Knowledge Base recovery limits, and adding a disposable test source requires a config change and deploy). Record this point as outstanding so a person decides who runs the drill and when (if an agent runs the checks, report it as outstanding).
+`RETAIN` is not a backup or a restore procedure, and this repository has no procedure for a live restore and re-index drill. [Recover](operations.md#recover) covers the recovery limits of the tables and the Knowledge Base. A drill that adds a disposable test source needs a configuration change and a deploy. Record this point as outstanding, so that a person decides who runs the drill and when. An agent that runs the checks also reports it as outstanding.
 
 ### Point 12: the Budget watcher and the Spend stop
 
@@ -404,7 +404,7 @@ Triggering the Budget watcher live at 100 % monthly spend has no procedure in pr
 
 The checks run in this order on each release:
 
-1. Run API-1 and FB-1 in dev. Stop if either shows a replace.
+1. Run API-1 and FB-1 in dev. Stop if either shows a replacement.
 2. Deploy to dev, as [Update the dev account](deploy-dev-from-a-laptop.md) describes.
 3. Wait about 15 minutes for the TLS policy, then run every check above.
 4. Record the commands and the full output in the release ticket.

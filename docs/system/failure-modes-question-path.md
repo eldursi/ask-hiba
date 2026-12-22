@@ -31,11 +31,11 @@ The caller gets 429 with `Retry-After: 5` and a contract body with the kind `req
 
 ### Q2.2 All reserved Lambda slots are busy
 
-When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel burst can pass the stage burst. This happens less through Backstage, because it limits the questions in flight. Excess callers get the untyped HTTP 500 `{"message": "Internal server error"}` from API Gateway. The Backstage backend retries that 500 once, then returns 503 with `Retry-After: 5` and the kind `request/rate-limited`. No audit record is written.
+When all 20 reserved instances are busy, the Lambda throttles. A sudden parallel burst can pass the stage burst. This happens less often through Backstage, because it limits the questions in flight. Excess callers get the untyped HTTP 500 `{"message": "Internal server error"}` from API Gateway. The Backstage backend retries that 500 once, then returns 503 with `Retry-After: 5` and the kind `request/rate-limited`. No audit record is written.
 
 ### Q2.4 The Backstage backend refuses a question
 
-When any of the 3 Backstage backend limits trips, the user gets 429 with `Retry-After: 5` and `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times the numbers. A closed question frees its user at once, but keeps its place in the total of 18 for 30 s because the Lambda keeps running until its timeout. The Backstage log records each rate-limited request with the hashed user and status 429.
+When any of the 3 Backstage backend limits trips, the user gets 429 with `Retry-After: 5` and `request/rate-limited`, the RAG API is not called, and no audit record is written. The counts are per backend process, so R replicas allow R times these limits. A closed question frees its user at once, but keeps its place in the total of 18 for 30 s because the Lambda keeps running until its timeout. The Backstage log records each rate-limited request with the hashed user and status 429.
 
 | Row | Users see | Reported by | Probe | Gap |
 |---|---|---|---|---|
@@ -250,7 +250,7 @@ When the grounding call fails, users get 502 `grounding/backend-unavailable` aft
 
 ### Q8.3 An answer over 5,000 characters
 
-Only the first 5,000 characters reach the Grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. A long answer is refused instead of answering with an unchecked tail.
+Only the first 5,000 characters reach the Grounding check. The check returns `grounded: false` when it cut the answer, so the Answer policy refuses, and the audit record keeps the `grounding:input-truncated` step. The system refuses a long answer instead of releasing it with an unchecked tail.
 
 ### Q8.4 A question over 1,000 characters
 

@@ -4,7 +4,7 @@ HIBA (Home of Intelligent Business Answers) answers employees' questions from th
 
 In order to answer questions from the configured GitLab and Confluence pages, HIBA runs as 2 application stacks: the ingestion stack imports and indexes the documents, and the retrieval stack answers questions. We draw the system here from the CDK code, the 2 application stacks and the optional docs stack.
 
-To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is still open before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
+To understand the domain terms used across these docs, such as [Spend stop](../glossary.md#spend-stop) or [Corpus bucket](../glossary.md#corpus-bucket), see the [glossary](../glossary.md). To see what is outstanding before production, read [Status and risks](status-and-risks.md); to see why HIBA uses this design instead of managed alternatives, read [ADR-0016](../adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md).
 
 ## How HIBA works
 
@@ -84,7 +84,7 @@ In order to answer a question, the system moves data through the AWS services be
 | [Amazon CloudFront](aws-resources.md#amazon-cloudfront) | Serves the docs site from a private S3 bucket in the docs stack. |
 | [AWS IAM](aws-resources.md#aws-iam) | Gives each role only the access it needs, for example each importer reaches only its own S3 prefix. |
 | [AWS CloudFormation and CDK](aws-resources.md#aws-cloudformation-and-cdk) | The CDK app describes the stacks, and CloudFormation creates and updates their resources. |
-| [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early on credentials that do not resolve. |
+| [AWS STS](aws-resources.md#aws-sts) | A laptop tool, not part of the runtime: the dev deploy script asks it who the caller is and fails early when the credentials are invalid. |
 | [Amazon Bedrock AgentCore Evaluations](aws-resources.md#amazon-bedrock-agentcore-evaluations) | A laptop tool, not part of the runtime: the opt-in Eval judge scores a run of the eval runner offline. |
 
 ## The ingestion and retrieval stacks
@@ -152,11 +152,11 @@ A scheduled sync runs twice a day (at 03:00 and 12:00 UTC) for each configured s
 
     <div class="hiba-player" data-player="sync"></div>
 
-If you write pages and want to know when your change shows in answers, read [Publish, change or remove a page](journey-content-owner.md). To see the full 8-step sync flow, resume rules and failure handling, read [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state).
+If you write pages and want to know when your change appears in answers, read [Publish, change or remove a page](journey-content-owner.md). To see the full 8-step sync flow, resume rules and failure handling, read [Importing and indexing](importing-and-indexing.md) and the [Sync reference](sync-reference.md#sync-machines-state-by-state).
 
 ## Operations and optional resources
 
-In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. For each alarm, the [runbook](../RUNBOOK.md) gives its full id, its count, what it means and what to check or do first, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed Run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
+In order to send a notification when something breaks, CloudWatch alarms publish to the ops topic, the SNS topic that the ingestion stack creates and that emails the alert address. Both stacks publish to it. For each alarm, the [runbook](../RUNBOOK.md) gives its full id, what it means and what to check or do first, and a test checks that every alarm has a row there. [Failure modes](failure-modes.md) lists how each part fails, and a failed Run sends an email to the alert address ([Sync failure emails](../RUNBOOK.md#sync-failure-emails)).
 
 ### Alarms and observability of the retrieval stack
 
@@ -213,7 +213,7 @@ In order to tell the team about a negative rating, a Pipe (the AWS service that 
 
 ### The Budget watcher
 
-In order to stop spending when the monthly budget is used up, AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda to set the Spend stop (the DynamoDB item closing `/query` until cleared). To see how the budgets, the Daily question cap and the Spend stop work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
+In order to stop spending when the monthly budget is used up, AWS Budgets notifies the budget topic, which starts the Budget watcher Lambda to set the Spend stop (the DynamoDB item that blocks `/query` until it is cleared). To see how the budgets, the Daily question cap and the Spend stop work together, read [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget).
 
 ??? example "The Budget watcher"
 

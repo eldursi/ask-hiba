@@ -2,7 +2,7 @@
 
 In order to help readers and the Owner understand the chat inside [Backstage](https://backstage.dunqa.io), we list every message HIBA shows, its exact wording and what causes it.
 
-A Refusal, a warning and the errors that are not faults draw in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error draws in red.
+A Refusal, a warning and the errors that are not faults show in the amber warning colours: the Daily limit reached, Paused: spending limit, HIBA is busy and Request stopped errors. Every other error shows in red.
 
 ## Replies
 
@@ -32,7 +32,7 @@ The chat refuses with `"I couldn't find an answer to this in the docs."` when on
 
 When the [Non-answer check](../glossary.md#answers-and-refusals) finds that the model's reply says it could not find the answer, the chat shows that reply under the same title ("Couldn't find an answer") and hint ("Try different phrasing, or use the words the page uses."), with no sources. If that reply equals the Guardrail block text, the chat shows `"I couldn't find an answer to this in the docs."` If a refusal arrives with no text at all, the chat shows `"This question could not be answered from the docs."`
 
-Ask again with different phrasing, or use the words the page itself uses, such as the name of the service, system or team. If you know the page exists, check that its project or space is configured for import and tell the Owner with "Report a problem".
+Ask again with different phrasing, or use the words the page itself uses, such as the name of the service, system or team. If you know the page exists, check that its project or space is configured for import and tell the Owner through "Report a problem".
 
 <a id="guardrail-block-outside-what-i-can-answer"></a>
 
@@ -94,7 +94,7 @@ An error box replaces the reply: its title names the problem and the message und
 | Paused: spending limit | "HIBA has reached its spending limit and is not answering right now." | The Spend stop is on because the monthly budget was reached or an authorised person set it by hand ([Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). | Wait. The Owner announces when it is back. | API | No | The Owner, after a cost review. |
 | HIBA is busy | "You already have a question in progress. Wait for its answer, then ask again." | You already have 1 question in flight, for example in another tab. | Wait for the other answer. | Plugin | No | Nobody: this limit is by design. |
 | HIBA is busy | "You asked many questions in a short time. Wait a few seconds, then ask again." | You exceeded the per-user rate limit in Backstage (burst 5, refill 10 a minute; [Limits on the question path](question-path-reference.md#limits-on-the-question-path)). | Wait a few seconds. | Plugin | No | Nobody: this limit is by design. |
-| HIBA is busy | "HIBA is busy. Try again in a few seconds." | Backstage already has 18 questions in flight, or the API had no free slot on the first try and 1 retry. | Wait a few seconds. | Plugin | No | The Owner, if it is frequent. |
+| HIBA is busy | "HIBA is busy. Try again in a few seconds." | Backstage already has 18 questions in flight, or the API had no free slot on the first try and still none on the 1 retry. | Wait a few seconds. | Plugin | No | The Owner, if it is frequent. |
 | HIBA is busy | "HIBA is busy. Try again in N seconds." (or "in a few seconds") | The API Gateway request limit, or a gateway error or timeout, returned no message. | Wait and ask again. | Browser | No for API Gateway throttling; yes for a gateway error or timeout after the API ran. | The Owner, if it is frequent. |
 | Something went wrong | "Something went wrong on our side and the question was not answered. Please try again shortly." | A search, model, Grounding or audit call failed, or code failed. A failed audit write also withholds a finished answer. | Try again shortly. If it repeats, report the time. | API | Yes | The Owner; the Developer for a code fault. |
 | Something went wrong | Same as the row above | The cost check could not read the Spend stop or update the daily count. | Try again shortly. | API | No if the Spend stop read failed; unknown if the counter update failed. | The Owner. |
@@ -106,7 +106,7 @@ An error box replaces the reply: its title names the problem and the message und
 | Couldn't answer that | "That question could not be processed. Try rephrasing it." | Search or the model rejected the request as invalid. | Ask again with different phrasing. | API | Yes | The Developer, if normal questions get it. |
 | Couldn't answer that | "text exceeds 4000 characters" | The question is longer than 4,000 characters. The chat box sets no limit, so you learn this only after you send. | Shorten the question. | API | No | Nobody. |
 | Couldn't answer that | "content-type must be application/json", or "browser origin is not allowed" | The API rejected the request format or origin (points to a changed setup when seen in Backstage). | Report it. | API | No | The Developer or the Owner. |
-| Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended, or the API requires a shared secret that Backstage did not send or has an old value for. | Sign in to Backstage again. Report it if it stays. | Plugin or Backstage, or API | No | The Owner or Backstage owner (`rag.sharedSecret`). |
+| Access refused | "HIBA refused this request. If you use Backstage, sign in again." | Your Backstage sign-in ended, or the API requires a shared secret that Backstage did not send or sent with an old value. | Sign in to Backstage again. Report it if it stays. | Plugin or Backstage, or API | No | The Owner or Backstage owner (`rag.sharedSecret`). |
 | Request stopped | "No response after 35 seconds, so the request was stopped. The service is busy. Try again." | No response arrived within 35 seconds. | Try again. | Browser | Yes when the question reached the API. | The Owner, if it is frequent. |
 | Request stopped | "Request cancelled." | You selected Stop while the question was running. | Ask again if you still need the answer. | Browser | Yes when the question reached the API. | Nobody. |
 

@@ -27,7 +27,7 @@ Pick what you are here to do and follow its pages in order.
 | Review cost, risks and open decisions | 1. [Status, risks and owner actions](system/status-and-risks.md)<br>2. [Requirements](system/requirements.md) and [ADR-0016](adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md)<br>3. [Cost](system/cost.md) and the [ADRs](adr/index.md) |
 | Respond to an alarm or incident | 1. [Alarms](RUNBOOK.md)<br>2. [Operations](operations.md)<br>3. [Failure modes](system/failure-modes.md) |
 | Develop and change the code | 1. [Developer getting started](developer-getting-started.md)<br>2. [Code tour](system/code-tour.md)<br>3. [When you change something](when-you-change-something.md) |
-| Deploy to the company account | 1. [Deployment guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Verify and go live](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not give its result |
+| Deploy to the company account | 1. [Deployment guide](deployer-guide.md)<br>2. [1. Prepare](deploy/prepare.md), [2. Deploy](deploy/deploy.md) and [3. Verify and go live](deploy/hand-over.md), in this order<br>3. [When a deploy step fails](deploy/when-a-step-fails.md) when a step does not produce the expected result |
 
 </div>
 
@@ -39,7 +39,7 @@ Pick what you are here to do and follow its pages in order.
 
 ## How the 2 stacks fit together
 
-The [AWS architecture](system/architecture.md) explains where each part runs and draws every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
+The [AWS architecture](system/architecture.md) explains where each part runs and shows every AWS service on the question and sync paths, and the [Glossary](glossary.md) gives the meaning of each term, such as the Spend stop and the Last complete sync. Refer to the glossary whenever a domain term comes up.
 
 <div class="hiba-mini-arch">
   <div class="hiba-arch-box"><strong>RagIngestionStack</strong><span>GitLab and Confluence to S3 and Knowledge Base</span></div>
@@ -51,7 +51,6 @@ The [AWS architecture](system/architecture.md) explains where each part runs and
 
 <div class="hiba-actions" markdown>
 [Read AWS architecture](system/architecture.md)
-[See AWS architecture](system/architecture.md)
 [Open Glossary](glossary.md)
 </div>
 

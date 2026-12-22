@@ -138,7 +138,7 @@ The browser keeps the session id and the questions and answers it shows in memor
 
 ### 13. "New conversation"
 
-The button in the widget only stops using the conversation. It does not delete the item in `ConversationTable`, and the item expires by TTL.
+The button in the widget only makes the widget stop using the conversation. It does not delete the item in `ConversationTable`, and the item expires by TTL.
 
 ### 14. Session readers
 

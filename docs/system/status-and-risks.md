@@ -44,7 +44,7 @@ The Owner sets the spending limits and decides on the AWS resources that cost mo
 |---|---|---|
 | 4.1 | The daily question cap and the monthly budget for the company account | The monthly budget must be at least the minimum that the [cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) page gives. Below it, normal use sets the Spend stop, the item in DynamoDB that makes the system block questions. The production values go in the deployment file, as [Fill the deployment file](../deploy/prepare.md#fill-the-deployment-file) describes |
 | 4.2 | Who activates the `project` cost-allocation tag in the company account | Without the active tag the budgets see no spend. To see which account activates it and how long it takes, read [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) |
-| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 13 KB in total. The Owner runs the delete commands, and first leaves out the log group of the current dev stack, because its name starts with the same prefix |
+| 4.4 | Delete the log groups that deleted dev stacks leave in the dev account | The 3 log groups of the custom-resource Lambdas of `RagIngestionStack` (the Lambda functions that CloudFormation runs during a deploy) remain after the stack was deleted. They have no retention period, so their logs are never deleted, and they hold about 13 KB in total. The Owner runs the delete commands, and first excludes the log group of the current dev stack, because its name starts with the same prefix |
 
 ### Operations
 
@@ -57,7 +57,7 @@ The Owner decides who receives alerts and who acts on them.
 | 5.3 | Baseline retrieval quality on a small real corpus before opening HIBA to all teams | The vector index has no real documents until a real sync completes |
 | 5.4 | Put a real GitLab token in the dev `GitlabToken` secret before dev syncs a real GitLab | When deployed with the source mock, `GitlabToken` holds a placeholder, so syncing a real GitLab with it fails with HTTP 401 and triggers alerts. To update it, follow [Put a token into its secret](../sources-and-tokens.md#put-a-token-into-its-secret) |
 | 5.5 | Review the Non-answer check 1 month after go-live | The Owner counts its calls and refusals before the 30-day audit log expires and decides whether to reopen the decision to keep it ([the review of the Non-answer check](#the-review-of-the-non-answer-check)) |
-| 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who holds the night alarm | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Verify and go live](../deploy/hand-over.md) note |
+| 5.6 | Which role starts a sync, sets the Spend stop, deletes objects, stops the feedback emails and disables a schedule, and who responds to alarms at night | The repository names no role or person for these actions, as [Alarms](../RUNBOOK.md#alarm-names-periods-and-alert-emails) and [3. Verify and go live](../deploy/hand-over.md) note |
 | 5.8 | Before the next dev deploy, check whether `SyncNoRedrive` is attached to any dev IAM role and detach it first if so | Its managed policy description changed when Owner and Deployer were unified into one Owner role, so CloudFormation replaces `SyncNoRedrive` on the next dev deploy (`aws iam list-policies --scope Local --query "Policies[?contains(PolicyName,'SyncNoRedrive')].[PolicyName,Arn,AttachmentCount]"`) |
 
 ### Sync at company scale
@@ -87,9 +87,9 @@ In order to know what remains before production, we list the tests that have not
 
 - Nothing has run in the company account. No production deploy has run there, and the CI pipeline has not run in GitLab. GitHub, which holds the repository, does not run it. (OPS-15, OPS-19, EVAL-9, CODE-8)
 - The GitLab importer has not run against the company GitLab, and the Confluence importer has not run against real Confluence pages. The import must run against the selected real GitLab projects and Confluence spaces. (SYNC-1)
-- The 2 Backstage plugins are not installed in a real Backstage host, and a signed-in and a signed-out request through a real host are outstanding. (CHAT-5, CHAT-9)
+- The 2 Backstage plugins are not installed in a real Backstage host, and no test has sent a signed-in and a signed-out request through a real host. (CHAT-5, CHAT-9)
 - Access mode `secret-header` has not run in a deployed account, and neither has the per-user binding of a follow-up in that mode. The Owner kept mode `none` for the company account, so this matters only if the API ever switches to `secret-header`. (SEC-2)
-- A completed real sync followed by no sync for longer than the age after which the chat warns that the index is stale has not run, so the freshness warning to the reader has not shown on a real index.
+- No test has run a completed real sync followed by a gap longer than the age after which the chat warns that the index is stale, so the stale-index warning has not appeared on a real index.
 - Personal data masking in answers has not run live.
 - No budget value has been checked against a real bill, and a real budget notification has not reached the Budget watcher, the Lambda that sets the Spend stop. Tagged spend has not reached the budgets yet. No Spend stop drill has run in production. Rows 4.1 and 4.2 hold the Owner's budget and tag actions. (COST-4, COST-5)
 - In the Bruno collection, the thumbs-down request has not run live. The wrong-shared-secret request has not run either; it matters only if the API ever switches to `secret-header`.
@@ -115,7 +115,7 @@ In order to show what we have not built or set yet, we list each requirement the
 | Id | Requirement | What is missing |
 |---|---|---|
 | CHAT-10 | Each citation must show how fresh its source is. | The citation shows "updated <date>" when the source carried a date, and no date otherwise. No rule covers a cited source that has no date. The chat also shows the index age. |
-| SYNC-15 | A freshness target must set the longest time between an edit and its retrieval. | No number is set. |
+| SYNC-15 | A freshness target must set the longest time between an edit and the moment search can retrieve the edited content. | No number is set. |
 | COST-6 | The cost estimates must be checked against the first real bill before the budget is approved. | No real bill exists yet. Row 4.1 sets the budget that the bill must confirm. |
 | COST-7 | The cost per ingested document or per GB indexed must be known. | Not known yet. |
 | COST-8 | The Owner must be able to stop all spend within minutes. | The Spend stop blocks questions. Sync keeps running until someone stops it by hand. |
@@ -141,7 +141,7 @@ In order to manage risk before access opens in the company account, the Owner wo
 
 | Level | Risk | What we do about it, or what closes it | Where it is decided |
 |---|---|---|---|
-| High | A successful CDK deploy shows that the infrastructure exists. It does not show source correctness, the shared-secret check, freshness or answer quality. | Run the checks before access opens. | [Release checks](../release-checks.md#before-access-opens) |
+| High | A successful CDK deploy shows that the infrastructure exists. It does not show that the imported content is correct, that the shared-secret check works, that the index is fresh or that the answers are good. | Run the checks before access opens. | [Release checks](../release-checks.md#before-access-opens) |
 | High | The API runs in the default mode `none`, with no authentication and no IP allowlist, and the Backstage plugin checks the sign-in, not access to each page. | Index only employee-readable content. | [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) |
 | High | The cost tag and the budget can be inactive at first. The `project` cost tag is active in dev, and whether it is active in the company account is not known. Model token rates are estimates until the first real bill. | Activate the tag and verify it, and keep the daily cap and the Spend stop. Cost Explorer evidence of tagged model spend in the company account closes the estimate. Rows 4.1 and 4.2 hold the Owner's actions. | [Cost](cost.md) |
 | Medium | Source onboarding can bring stale, withdrawn or mis-scoped content. | Start with few sources, and exercise a pause, a deletion and a re-index. | |
@@ -150,7 +150,7 @@ In order to manage risk before access opens in the company account, the Owner wo
 | | The audit log keeps the raw question and the source IP. Deletion is by automatic expiry, and only the Owner's AWS role reads the audit logs, feedback table and Corpus bucket. A project or space stays indexed while it is configured for import. | The [personal data and retention](data-flow-inventory.md) page lists the remaining constraints. | Row 2.6 |
 | | The reranker runs only when `rerankerModelArn` is set, and the production settings file sets none. [Stage 6: Reranking](question-path-reference.md#stage-6-reranking) gives its sizes. | | `rerankerModelArn`, `rerankCandidates` and `passagesToModel` in `contracts/query-settings.ts` |
 | | Each data source's `inclusionPrefixes` must stay scoped to its source prefix (`gitlab/`, `confluence/`), so that the connector never crawls `ingestion-state/`. | | |
-| | Lock-in, and tuning we cannot see: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface, which hides the answer engine, reduce the lock-in, and the guardrails and the answer steps that the audit record lists give control around the managed service. | |
+| | Lock-in, and tuning that we cannot inspect: the Bedrock Knowledge Base owns chunking, embedding and indexing. | The Corpus bucket and the `AnswerGeneration` interface, which hides the answer engine, reduce the lock-in, and the guardrails and the answer steps that the audit record lists give control around the managed service. | |
 
 ## AWS limits the design depends on
 
@@ -174,7 +174,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 - Tagged model spend in the company account has not been checked ([What the limits do not cover](cost.md#what-the-limits-do-not-cover)). A look at Cost Explorer in the company account after its first month settles it.
 - The Knowledge Base counts the 512-token passage size with the embedding tokenizer, not the Claude one ([Token and text sizes](cost.md#token-and-text-sizes)). The AWS docs name no tokenizer for `maxTokens`, so a token count of a stored chunk settles it.
-- Personal-data masking stays within 5 text units, which holds only at 6.25 characters an output token or less ([Token and text sizes](cost.md#token-and-text-sizes)). A measure of the characters per output token settles it.
+- Personal-data masking stays within 5 text units, which holds only at 6.25 characters per output token or less ([Token and text sizes](cost.md#token-and-text-sizes)). A measure of the characters per output token settles it.
 - How the factor of 0.07 USD a question in the budget rule was chosen is not recorded ([Daily question cap, Spend stop and monthly budget](cost.md#daily-question-cap-spend-stop-and-monthly-budget)). A statement from the Owner settles it.
 - The number of DynamoDB units a question uses besides the cost guard ([Cost per question](cost.md#cost-per-question)). The dev read of 2026-12-21 gives an upper bound of 5.6 read and 5.0 write units a question, which includes sync traffic. A run with the importers idle settles it.
 - The S3 Vectors bytes that a query processes at company size ([Cost per question](cost.md#cost-per-question)). The dev index holds 4 vectors, so the company-size index must be measured once it exists.
@@ -225,7 +225,7 @@ Each item names the claim, the page it is on and what would settle it.
 
 - The Lambda concurrency limit of the company account. Dev reads 400 (378 unreserved) on 2026-12-22. The Service Quotas page of the company account settles it.
 - The runs behind the Non-answer check refusing 3 of 3 times and the refusal category passing 2 of 2 in dev are not recorded in the repo. A new `eval:live` run records them.
-- The Map Run executions that ImportSource starts for each project run under the trust policy that accepts Step Functions for one named machine only ([Outstanding live tests](#outstanding-live-tests)). A dev deploy that starts both machines settles it.
+- The Map Run executions that ImportSource starts for each project run under the trust policy that accepts Step Functions for one named state machine only ([Outstanding live tests](#outstanding-live-tests)). A dev deploy that starts both machines settles it.
 
 ### Alarms
 
@@ -280,7 +280,7 @@ Each item names the claim, the page it is on and what would settle it.
 ### GitLab CI pipeline
 
 - The template hash in CI matches the hash computed locally ([GitLab CI pipeline](../ci-pipeline.md#how-to-check-the-template-hash)). A real pipeline run settles it.
-- The pinned AWS CLI zip passes `sha256sum -c` on the runner, and the runner architecture is `x86_64` or `aarch64` ([GitLab CI pipeline](../ci-pipeline.md)). The hashes come from a download of the official URL: nothing checked AWS's PGP signature. A real pipeline run settles the first part.
+- The pinned AWS CLI zip passes `sha256sum -c` on the runner, and the runner architecture is `x86_64` or `aarch64` ([GitLab CI pipeline](../ci-pipeline.md)). The hashes come from a download of the official URL: nobody checked AWS's PGP signature. A real pipeline run settles the first part.
 - `cdk diff --app cdk.out` and the CDK deploy with `--app cdk.out` act on the synthesized folder with the reviewed context, and the 2 jobs wait for each other in `resource_group: production` ([GitLab CI pipeline](../ci-pipeline.md#rules-for-the-production-jobs)). Only a real pipeline run settles it: a local check shows that `--app <folder>` skips the synth and that stack selection works, and no check there reaches a diff or a deploy.
 
 ### Metadata filter

@@ -9,7 +9,7 @@
 
 A Bedrock Knowledge Base is the AWS service that chunks documents, embeds them and indexes them for search. It can keep its vectors in a store that Bedrock manages completely, which is a Managed Knowledge Base, or in a store that we own. S3 Vectors is the AWS vector storage in S3, and a classic vector Knowledge Base can use it.
 
-With a Managed Knowledge Base we could not own the S3 vector bucket. The index stays invisible, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
+With a Managed Knowledge Base we could not own the S3 vector bucket. The index is hidden from us, and the search and chunking settings stay with Bedrock. In addition, the AWS page on creating a managed knowledge base does not state where its managed embedding model and reranker run, so EU residency of those models is unconfirmed.
 
 S3 Vectors stores and queries vectors in S3, with no cluster to run and a charge only for stored vectors and for each query. AWS states that it cuts the cost of vector operations by up to 90 % compared to specialised vector databases.
 
@@ -19,7 +19,7 @@ The cost difference between S3 Vectors and a Managed Knowledge Base is unknown, 
 
 In order to deploy the engine, we group its resources into CDK stacks. A CDK stack is one unit of deployment: CloudFormation deploys, changes and removes its resources together. The index changes often, because the importers, the Lambdas that copy GitLab and Confluence pages into the corpus bucket, run on a schedule, and every run can change the corpus and the Knowledge Base. Serving questions, on the other hand, must stay stable. If both lived in one stack, each change to the importers or the Knowledge Base would deploy together with the API, the REST API that receives questions, and the query Lambda, the Lambda that answers a question, and removing one part would remove the other with it.
 
-A sync also has a time limit to respect. An ingestion job is the Knowledge Base's run that indexes new or changed documents, and it can run longer than 5 minutes. In addition, a Knowledge Base accepts 1 job at a time, so parallel calls to start a job fail with a conflict error.
+A sync also has to fit within a time limit. An ingestion job is the Knowledge Base's run that indexes new or changed documents, and it can run longer than 5 minutes. In addition, a Knowledge Base accepts 1 job at a time, so parallel calls to start a job fail with a conflict error.
 
 ## Decision
 
@@ -32,7 +32,7 @@ Bedrock Knowledge Bases chunk, embed and index the corpus, and we do not build o
 We own the S3 vector bucket. This gives us 3 things:
 
 1. Control: the index is visible, hybrid search runs on our terms, and we use semantic chunking.
-2. We are certain about EU residency: Titan Text Embeddings V2 runs in eu-west-1.
+2. EU residency is certain: Titan Text Embeddings V2 runs in eu-west-1.
 3. We keep our own conversation store and answer prompt: the Converse path calls the models directly, so nothing depends on a Bedrock-managed session.
 
 ### The answer path
@@ -41,7 +41,7 @@ In order to answer a question with hybrid search, the query Lambda queries S3 Ve
 
 The [answer path](../system/answering.md) and the [question path reference](../system/question-path-reference.md) describe what the query Lambda does with the passages. Every question takes this path, and none uses the Knowledge Base retrieve-and-generate API.
 
-Hybrid search alone finds identifiers, exact strings such as error codes, and the chat, the Backstage widget where people ask questions, shows no "Related pages" links.
+Hybrid search alone finds identifiers and exact strings such as error codes. The chat, the Backstage widget where people ask questions, shows no "Related pages" links.
 
 We can add a reranker, a model that reorders retrieved passages by relevance. When a deploy sets a reranker model, the query Lambda sends the best matching passages from S3 Vectors to Rerank, the Bedrock API that reorders passages, and passes the most relevant ones to Converse. The [configuration reference](../deploy/configuration-reference.md) lists the settings and defaults for the counts. The reranker is Amazon Rerank 1.0 in eu-central-1. No reranker model exists in eu-west-1.
 

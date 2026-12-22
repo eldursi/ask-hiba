@@ -29,7 +29,7 @@ Each key must be in the file. A list can be empty where the table says so.
 |---|---|---|
 | `modelArn` | The answer model: an `eu.` system inference profile, or a tagged application inference profile, in eu-west-1. A placeholder that contains `replace-me` fails the review. | `"arn:aws:bedrock:eu-west-1:123456789012:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0"` |
 | `embeddingModelArn` | The Knowledge Base embedding model: a foundation-model ARN in eu-west-1 whose output has 1024 dimensions. There is no default in the code. It cannot change in place: a change replaces the Knowledge Base, and every document must be indexed again. | `"arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0"` |
-| `dailyCap` | The org-wide number of questions per UTC day. Each question that passes the Spend stop check counts, also when it ends in a Refusal. A positive integer. | `125` |
+| `dailyCap` | The org-wide number of questions per UTC day. Each question that passes the Spend stop check counts, including when it ends in a Refusal. A positive integer. | `125` |
 | `allowedOrigins` | Browser origins that can call the API directly. Keep it empty: Backstage calls the API from its backend. | `[]` |
 | `gitlabProjects` | Full GitLab project paths to import. Empty when GitLab is not a source. | `["acme/platform/handbook"]` |
 | `gitlabBaseUrl` | The root `https` address of the GitLab host, without `/api/v4`. The placeholder `https://gitlab.example.invalid/replace-me` marks GitLab as not a source. | `"https://gitlab.com"` |
@@ -71,7 +71,7 @@ A key that we leave unset keeps the stack default.
 | `generationTemperature` | 0.2 | The answer model temperature, from 0 to 1 ([Answering](../system/answering.md#the-question-path-end-to-end)). |
 | `generationMaxOutput` | 800 | The most output tokens of a single answer, from 64 to 4096 ([Answering](../system/answering.md#the-question-path-end-to-end)). The deploy passes it as the CDK context `generationMaxTokens`. |
 | `indexWarnAfterHours` | 48 | The index age in hours after which an answer reports the index as stale ([Answering](../system/answering.md#what-the-reader-sees)). A positive integer. |
-| `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region, the other EU Regions included. The step needs no credential, because it runs under the query role's IAM grant. |
+| `rerankerModelArn` | unset | A foundation-model ARN in eu-central-1, the only EU Region with Rerank ([Answering](../system/answering.md#the-question-path-end-to-end)). When set, it adds a Rerank step, which sends the question and the retrieved passages to eu-central-1. The synth, a production configuration and the model Region checks (`deploy:review` and `scripts/deploy-dev.sh`) refuse any other Region, including the other EU Regions. The step needs no credential, because it runs under the query role's IAM grant. |
 | `guardrailTier` | `classic` | `standard` puts the input-output guardrail on the Standard tier, through the EU guardrail profile `eu.guardrail.v1:0`, so its check can run in another EU Region ([Answering](../system/answering.md#the-question-path-end-to-end)). The grounding guardrail is always Standard. |
 
 ### API protection
@@ -173,6 +173,21 @@ A deploy re-supplies each context key with `--context key=value`, because CDK do
 | `sourceMock`, `sourceMockLatencyMs`, `sourceMockRetryAfterSeconds`, `sourceMockSlowGitlab` | The dev source mock. |
 
 To find where the code reads the query keys and the other keys, read the [Code page](../system/code.md#query-lambda-settings).
+
+## What is fixed in the code
+
+These values have no configuration key. Changing one takes a code change, and the table says what must follow it.
+
+| Value | Where it lives | What a change takes |
+|---|---|---|
+| Sync times 03:00 and 12:00 UTC (`SYNC_SCHEDULE_HOURS_UTC`) | `infra/constructs/sync-timing.ts` | A code change and a deploy |
+| Audit log retention, 1 month | `infra/retrieval-stack.ts` (`RetentionDays.ONE_MONTH`) | A code change and a deploy |
+| Guardrail content filters (sexual, hate, violence, insults, misconduct) and the prompt-attack filter | `infra/constructs/query-guardrails.ts` | A code change and a deploy |
+| Personal data masked in answers: address, password, AWS access key, AWS secret key, card number, UK National Insurance number | `infra/constructs/query-guardrails.ts` | A code change and a deploy |
+| Refusal texts "I couldn't find an answer to this in the docs." and "I can't help with this request." | `src/modules/answering/answer-policy.ts` | A code change and a deploy |
+| Region `eu-west-1` for the stacks, and `eu-central-1` for Rerank | `infra/config.ts`, `contracts/runtime-constants.ts` | A code change and a deploy |
+| Chunking: semantic, 512 tokens, buffer 1, breakpoint 95 | `infra/constructs/s3-vectors-kb-construct.ts` | A code change and rebuilding the index. It cannot change in place; see "Cannot change in place" in `AGENTS.md`. |
+| The citation check: an answer without a citation that resolves to a retrieved passage is a Refusal | `src/modules/answering/answer-policy.ts` | A code change and a deploy |
 
 ## Environment variables
 

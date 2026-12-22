@@ -28,7 +28,7 @@ A third mode, for example IAM, a private API or Entra ID, needs its own ADR. To 
 
 ### Cost and abuse controls
 
-The API has the reserved concurrency of the query Lambda, the stage throttle, the daily question limit with the Spend stop, and the limits of the Backstage backend plugin on questions. A caller who bypasses Backstage bypasses its limits, and then only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately. The [Question path reference](../system/question-path-reference.md#limits-on-the-question-path) gives each limit, and [Cost](../system/cost.md) gives the daily question limit and the Spend stop.
+The API is limited by the reserved concurrency of the query Lambda, the stage throttle, the daily question limit with the Spend stop, and the limits of the Backstage backend plugin on questions. A caller who bypasses Backstage bypasses its limits, and then only the stage throttle, the reserved concurrency, the daily question limit and the Spend stop remain. AWS enforces stage throttles only approximately. The [Question path reference](../system/question-path-reference.md#limits-on-the-question-path) gives each limit, and [Cost](../system/cost.md) gives the daily question limit and the Spend stop.
 
 The API has no WAF. A rate-based rule counts requests, not Lambda slots, and so reacts late.
 

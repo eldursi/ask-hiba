@@ -4,7 +4,7 @@ In order to respond to an alarm email, find its id in the table below and do wha
 
 | Alarm | Meaning | What to check or do first |
 |---|---|---|
-| [`ConfluenceImportDurationAlarm`](#an-importer-call-runs-long) | A Confluence importer call ran 840 s or more of its 900 s timeout. | Act only if `ConfluenceImportErrorsAlarm` fires with it. |
+| [`ConfluenceImportDurationAlarm`](#an-importer-call-runs-long) | A Confluence importer call ran for 840 s or longer (its timeout is 900 s). | Act only if `ConfluenceImportErrorsAlarm` fires with it. |
 | [`ConfluenceImportErrorsAlarm`](#an-importer-fails) | The Confluence importer Lambda failed, and the import fails. | Read the importer log and the "import failed" email. |
 | [`ConfluenceImportHeldBackAlarm`](#a-document-is-held-back) | A Confluence document was held back, and retrieval drops it. | Read `RAG_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
 | [`ConfluenceImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A Confluence space could not be listed, and it keeps its documents. | Read `RAG_INGEST_PROJECT_STALE` in the importer log. |
@@ -12,7 +12,7 @@ In order to respond to an alarm email, find its id in the table below and do wha
 | [`CostControlBudgetWatcherUnrecognisedAlarm`](#the-budget-watcher-cannot-read-a-message) | The Budget watcher could not identify a message as a Budgets notification. | Read the log line. If it was a real breach, set the Spend stop by hand. |
 | [`CostControlSpendStopSetAlarm`](#the-spend-stop-is-set) | The Budget watcher set the Spend stop, and every question gets 429. | Confirm the spend in the Billing console. |
 | [`FeedbackNotifyDlqAlarm`](#a-thumbs-down-email-is-lost) | A thumbs-down email is lost. Users are not affected. | Read the Pipe error log. |
-| [`GitLabImportDurationAlarm`](#an-importer-call-runs-long) | A GitLab importer call ran 840 s or more of its 900 s timeout. | Act only if `GitLabImportErrorsAlarm` fires with it. |
+| [`GitLabImportDurationAlarm`](#an-importer-call-runs-long) | A GitLab importer call ran for 840 s or longer (its timeout is 900 s). | Act only if `GitLabImportErrorsAlarm` fires with it. |
 | [`GitLabImportErrorsAlarm`](#an-importer-fails) | The GitLab importer Lambda failed, and the import fails. | Read the importer log and the "import failed" email. |
 | [`GitLabImportHeldBackAlarm`](#a-document-is-held-back) | A GitLab document was held back, and retrieval drops it. | Read `RAG_INGEST_HELD_BACK` in the importer log; fix the document at the source. |
 | [`GitLabImportStaleProjectAlarm`](#a-project-or-space-cannot-be-listed) | A GitLab project could not be listed, and it keeps its documents. | Read `RAG_INGEST_PROJECT_STALE` in the importer log. |
@@ -65,7 +65,7 @@ The commands on this page assume the setup in [Before you run a command](operati
 In order to handle a situation that does not start from an alarm, find it in the list below and do what the item says first:
 
 - If spend must stop now, set the [Spend stop](operations.md#spend-stop).
-- If a page must disappear now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
+- If a document must stop appearing in answers now, follow the urgent removal in [Withdrawn content](operations.md#withdrawn-content).
 - If a sync email arrived ("RAG sync: import failed" or "index failed"), find its `error` in [Sync failure emails](#sync-failure-emails).
 - If a thumbs-down email arrived, read [Feedback emails](#feedback-emails).
 - If the Backstage backend log shows "rag upstream call failed", read [The Backstage backend cannot get an answer from the API](#the-backstage-backend-cannot-get-an-answer-from-the-api).
@@ -229,7 +229,7 @@ This alarm watches the email that each thumbs-down sends.
 
 A thumbs-down email failed 3 times or was over 1 hour old, so the email is lost. Users are not affected, and the report stays in `FeedbackTable`. Undelivered records go to `FeedbackNotifyDlq`, which keeps them for 14 days.
 
-1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason, as we read from the code; we have not yet seen a lost email.
+1. Read the message in `FeedbackNotifyDlq`. It holds the stream position, not the reason. That is what the code shows, and we have not yet seen a lost email.
 2. Read the reason in the Pipe error log group (level `ERROR`). A permission error points to the Pipe role or the `OpsAlerts` topic policy.
 3. Find the missed reports in `FeedbackTable` (retained 30 days): look for items with `verdict = down` by `timestamp`.
 
@@ -256,7 +256,7 @@ Confirm the underlying fix by starting a sync ([Start a sync by hand](operations
 
 ### An importer call runs long
 
-A GitLab or Confluence importer call ran 840 s or more of its 900 s timeout, overrunning its stop margin ([Resume rules of an importer call](system/sync-reference.md#resume-rules-of-an-importer-call)).
+A GitLab or Confluence importer call ran for 840 s or longer (its timeout is 900 s), overrunning its stop margin ([Resume rules of an importer call](system/sync-reference.md#resume-rules-of-an-importer-call)).
 
 1. Act only if the errors alarm of the same importer fires with it, which means a timeout.
 2. Then report the `RAG_INGEST_SCOPE_DONE` and `REPORT Duration` lines to the Developer (the fix is a code change to the batch size or time margin, not a setting).
@@ -283,7 +283,7 @@ Confirm the fix by starting a sync: the project or space's last `RAG_INGEST_SCOP
 The importer log has 1 `RAG_INGEST_WAIT_TOO_LONG` line with the source, the project or space and `retryAfterSeconds`. No alarm and no email go out. That project or space ends the call with `failed` and `DocumentReadFailed`, the import is incomplete, and the last complete sync does not move. The documents already read stay written, and the document that was waiting is not counted as a failed read.
 
 1. Do nothing at once. The next scheduled import resumes at the saved list of documents.
-2. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests a minute setting of the source.
+2. If the line comes back on 3 imports in a row, ask the owner of the GitLab or Confluence site whether a rate limit or an outage is active, and check the requests-per-minute setting of the source.
 3. If the last complete sync gets older than `indexWarnAfterHours`, the stale warning shows. It clears after the next import completes.
 
 ### A document is held back
@@ -385,7 +385,7 @@ Confirm `ApproximateAgeOfOldestMessage` drops below 3,600 s as the queue drains,
 
 ### A source has no recent complete sync
 
-A source has no verified last complete sync in about 22 hours: the longest gap between scheduled runs (15 hours), a healthy run (4 hours) and a 2-hour margin, rounded up to 11 consecutive 2-hour periods without `LastCompleteSyncUpdated`. The alarm exists once per source.
+A source has no verified last complete sync in about 22 hours. The 22 hours come from the longest gap between scheduled runs (15 hours), a healthy run (4 hours) and a 2-hour margin, rounded up to 11 consecutive 2-hour periods without `LastCompleteSyncUpdated`. The alarm exists once per source.
 
 1. Check the last ImportSource and IndexSource runs in the Step Functions console, and any sync email.
 2. If the runs end in `Skipped` again and again, read [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs).
@@ -421,10 +421,10 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 | `ListingUnavailable` | No project or space could be listed, most often a rejected token (HTTP 401). The stale-project alarm of that source (`GitLabImportStaleProjectAlarm` or `ConfluenceImportStaleProjectAlarm`) fires with it. | Released at once | Read `RAG_INGEST_PROJECT_STALE` in the importer log. For 401, replace the token (see [Put a token into its secret](sources-and-tokens.md#put-a-token-into-its-secret)), then start ImportSource. |
 | `StateCorruptError` | A state file does not parse, has an unknown shape, or names another scope. The importer call for that project or space returns `unsafe`. Every run fails the same way until it is fixed. A removed scope with a corrupt state file also stops the cleanup Lambda, which deletes documents of removed projects or spaces after an import, with this error. | Released after the 960 s drain | Find the project or space in the importer log. [Reset that scope](operations.md#reset-a-scope-or-a-source), then start ImportSource. |
 | `LockLost` | An importer call or the cleanup found another owner, an expired lock, or the `draining` mark. The importer call for that project or space returns `unsafe`. | Released after the drain, if this run still owns it | Nothing when another run owns the source. Otherwise wait for the next schedule. |
-| `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or an answer that was lost). The importer call for that project or space returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
+| `ScopeOwned` | An importer call or the cleanup found a live owner mark of another call on the same project or space, or a state write was refused (another writer, or the response to an earlier write was lost). The importer call for that project or space returns `unsafe`. | Released after the drain | Nothing: the owner mark expires before the next schedule, and the next call reads the state file as it is. |
 | `AccessDenied` or `NoSuchBucket` | S3 refused a state write before it applied it, in an importer call or in the cleanup when it takes the owner mark of a removed scope. The Lambda role cannot write the Corpus bucket, or the bucket does not exist. The importer call for that project or space returns `unsafe`. The cleanup call fails, and the removed scopes after the failing one wait for the next call. | Released after the drain | Read the importer or cleanup log. Check the Lambda role's S3 permissions on the Corpus bucket and the bucket name in the deployment. The next scheduled import resumes from the state files. |
 | `CorpusWriteRefused` | A conditional write or delete of a document object was refused, and the importer could not adopt the stored bytes (they differ from the new bytes). The importer call for that project or space returns `unsafe`. | Released after the drain | Find the key in the importer log. Check for a second writer on the corpus bucket (a manual upload, an older run). The next call reads the object again; reset the scope if it repeats. |
-| `ImportRequestInvalid` | An importer call got a bad event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. The importer call for that project or space returns `unsafe`. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
+| `ImportRequestInvalid` | An importer call got an invalid event: a source that is not this Lambda's, an owner that does not start with `import#`, or a project or space that is not in the bundled list. The importer call for that project or space returns `unsafe`. | Released after the drain | Read the importer log. A list change needs a redeploy; a call from outside ImportSource is not expected. |
 | `CleanupUnsafe` | Cleanup found a removed project or space whose name overlaps a configured one (one is a `/`-prefix of the other). | Released after the drain | Report it to the Developer with the cleanup Lambda log. The cleanup Lambda has no alarm. |
 | `CleanupDeferred` | Cleanup finished, but it skipped at least 1 removed scope because another call holds a live owner mark on it. Removed content can still sit in the corpus, so no index request is sent. | Released after the drain | Nothing: the next scheduled import cleans the scope after the owner mark expires. |
 | `InvalidImportResult` | An importer call or the cleanup returned a result of an unknown shape. | Released (after the drain when an importer call returned it) | Report it to the Developer with the execution history. |
@@ -432,12 +432,12 @@ A failed run sends an email, and no alarm repeats it. The email holds the `sourc
 | `LockRecordInvalid` | `AcquireSourceLock` found a source lock record that it cannot read: no owner, execution or expiry, a time that is not a time, or an unknown owner. The record is not overwritten and no import starts. Every scheduled import fails the same way until the record is fixed. | The unreadable record stays (the release deletes only a record this run owns) | Follow [A lock record that cannot be read](#a-lock-record-that-cannot-be-read). |
 | An error from `AcquireSourceLock` | The ownership check failed before any import (acceptance Lambda `IndexSourceAcceptFn`). | Released at once, if it was taken | Read the acceptance Lambda log. |
 | An SQS error | `SendIndexRequest` failed after 3 retries. If the message did arrive, an "index failed: `LockLost`" email follows. | Released at once | Check the queue and its permissions. |
-| `error` ends with `(ReleaseSourceLock failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the source lock then failed after its retries. | Kept, unless the delete was applied and only its answer was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
+| `error` ends with `(ReleaseSourceLock failed with <error name>: the source lock may still be held)`, after the original error | The import failed for the original error, and the delete of the source lock then failed after its retries. | Kept, unless the delete was applied and only its response was lost. After a drain, the next schedule recovers the lock. Without a drain, it stays until its expiry plus 960 s | Follow the row of the original error. Do not delete the lock (see below). |
 | `error` ends with `(MarkLockDraining failed with <error name>: the source lock stays held until its expiry plus 960 s)`, after the original error | `MarkLockDraining` failed, so there is no wait and no release. | Kept until expiry plus 960 s | Nothing at once: the sync resumes after that time. Do not delete the lock (see below). |
 
 ### A lock record that cannot be read
 
-The code never writes an unreadable time, so report the item and how it came to the Developer. The record cannot show who holds the source, so check it from outside before anyone deletes it. This is a step for the Owner:
+The code never writes an unreadable time, so report the item to the Developer, with what you know about how the record got there. The record cannot show who holds the source, so check it from outside before anyone deletes it. This is a step for the Owner:
 
 1. In Step Functions, confirm that no ImportSource or IndexSource execution of that source is running. The command in [Source lock and manual syncs](operations.md#source-lock-and-manual-syncs) lists the running executions of both machines.
 2. In Bedrock, confirm that no ingestion job of the data source of that source is active (`aws bedrock-agent list-ingestion-jobs` for the knowledge base and the data source; no job `STARTING`, `IN_PROGRESS` or `STOPPING`).
