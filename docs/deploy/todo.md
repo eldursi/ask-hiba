@@ -20,7 +20,7 @@ In order to fill the deployment file, the Owner settles these decisions. Each on
 
 These changes need code or setup that this guide does not cover yet, so the Owner raises a ticket for each one, and a Developer builds it.
 
-- Give HIBA the subdomain `ask-hiba.dunqa.io`. The ticket decides which endpoint the name points to, such as the query API or the docs site, and who creates the DNS record and the certificate.
+- Give HIBA the subdomain `ask-hiba.dunqa.io`. It serves both the query API and the docs site, each at a different endpoint. The ticket settles the 2 endpoints and who creates the DNS record and the certificate.
 - Rename the repository from `rag-system` to a name that matches HIBA, and update the clone address, the GitLab project and every page that names the old name.
 - Review how Backstage authenticates to the API. The API runs in mode `none` today, with no authentication, as [ADR-0020](../adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md) describes.
 - Review how HIBA identifies each User. Today the Backstage plugin checks only that a person is signed in to Backstage, and sends a hash of that person's Backstage identity in the `x-rag-user` header. In mode `none` anyone can send any value in that header, so the API cannot trust it.
