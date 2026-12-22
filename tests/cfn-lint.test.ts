@@ -12,6 +12,8 @@ import { useSpawnTimeout } from './support/spawn-timeout.js';
 useSpawnTimeout(60_000);
 
 const read = (path: string) => readFileSync(repoPath(path), 'utf8');
+// The `backend` CI job runs Vitest on `node:24-bookworm` without Python `cfn-lint`; the separate `cfn-lint` CI job runs it on `python:3.14`.
+const hasCfnLint = spawnSync('cfn-lint', ['--version'], { stdio: 'ignore' }).status === 0;
 
 describe('CloudFormation linter configuration and CI job', () => {
   it('.cfnlintrc.yaml targets eu-west-1 only', () => {
@@ -45,7 +47,7 @@ describe('CloudFormation linter configuration and CI job', () => {
     expect(backendJob).toContain('cdk.out-cfn/*/*.template.json');
   });
 
-  it('cfn-lint accepts a valid template and rejects an invalid property in eu-west-1', () => {
+  it.skipIf(!hasCfnLint)('cfn-lint accepts a valid template and rejects an invalid property in eu-west-1', () => {
     const dir = mkdtempSync(join(tmpdir(), 'cfn-lint-test-'));
     try {
       const valid = join(dir, 'valid.json');

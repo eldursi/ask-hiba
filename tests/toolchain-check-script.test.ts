@@ -45,7 +45,8 @@ const toolchainCheck = (path = process.env.PATH ?? '') => {
 };
 
 describe('scripts/toolchain-check.sh', () => {
-  it('exits 0 on this machine and prints one PASS line per tool', () => {
+  // The `backend` CI job runs on `node:24-bookworm` without Python packages or the AWS CLI; this checks a full developer machine.
+  it.skipIf(Boolean(process.env.CI))('exits 0 on this machine and prints one PASS line per tool', () => {
     const { code, out } = toolchainCheck();
     expect(out).not.toMatch(/^FAIL/m);
     for (const tool of ['node', 'pnpm', 'python', 'python packages', 'aws', 'cdk', 'git']) {
