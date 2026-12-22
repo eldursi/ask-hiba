@@ -924,98 +924,98 @@
     "key": []
   },
   {
-    "path": "bruno/rag-system/",
+    "path": "bruno/ask-hiba/",
     "type": "folder",
     "summary": "The Bruno collection for the query and feedback API.",
     "details": "Holds 8 requests, a collection file with shared headers and 2 environment files. The requests check statuses and bodies for answers, refusals, bad input, a wrong secret and feedback.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/bruno.json",
+    "path": "bruno/ask-hiba/bruno.json",
     "type": "file",
     "summary": "Bruno collection manifest: name, version and ignored folders.",
-    "details": "Marks the folder as the rag-system collection. Bruno reads it when you open the folder.",
+    "details": "Marks the folder as the ask-hiba collection. Bruno reads it when you open the folder.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/collection.bru",
+    "path": "bruno/ask-hiba/collection.bru",
     "type": "file",
     "summary": "Collection-level settings: the shared-secret header sent with every request and the API notes.",
     "details": "Sends x-rag-shared-secret from the sharedSecret variable, which stays empty in the default open mode. The docs block describes the POST /query and POST /feedback bodies.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/environments/",
+    "path": "bruno/ask-hiba/environments/",
     "type": "folder",
     "summary": "Bruno environment files holding the base URL and the shared secret.",
     "details": "Contains a dev environment and a template. Never commit a real secret here.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/environments/dev.bru",
+    "path": "bruno/ask-hiba/environments/dev.bru",
     "type": "file",
     "summary": "Bruno environment for the dev API with an empty base URL and shared secret.",
     "details": "The user fills baseUrl and sharedSecret locally for the dev stack. Requests read these variables.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/environments/template.bru",
+    "path": "bruno/ask-hiba/environments/template.bru",
     "type": "file",
     "summary": "Template Bruno environment that shows the shape of the base URL and shared secret variables.",
     "details": "Copy it to make a new environment. The base URL is a placeholder of the form https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/ and the shared secret is empty.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - grounded question.bru",
+    "path": "bruno/ask-hiba/Query - grounded question.bru",
     "type": "file",
     "summary": "Asks a question the corpus can answer and keeps the trace id and session id.",
     "details": "Posts to /query and checks for an answer with sources. It saves traceId and sessionId, which the feedback and follow-up requests reuse.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - out of corpus.bru",
+    "path": "bruno/ask-hiba/Query - out of corpus.bru",
     "type": "file",
     "summary": "Asks an unrelated question and expects a refusal.",
     "details": "Posts a question about the capital of France to /query. It asserts status 200 and refused is true.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - identifier.bru",
+    "path": "bruno/ask-hiba/Query - identifier.bru",
     "type": "file",
     "summary": "Asks about an exact error code as a follow-up in the same conversation.",
     "details": "Sends the saved session id in the x-rag-session-id header when the first request captured one. It tests lookup of an exact identifier, AUTH-4031.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - empty text.bru",
+    "path": "bruno/ask-hiba/Query - empty text.bru",
     "type": "file",
     "summary": "Sends blank text and expects a 400 error.",
     "details": "Asserts status 400 and the error kind request/malformed. It checks the input validation.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Feedback - thumbs up.bru",
+    "path": "bruno/ask-hiba/Feedback - thumbs up.bru",
     "type": "file",
     "summary": "Sends a thumbs-up verdict for the saved trace id to /feedback.",
     "details": "Posts traceId and verdict up, and asserts status 200. It writes a feedback record without sending an email.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - wrong shared secret.bru",
+    "path": "bruno/ask-hiba/Query - wrong shared secret.bru",
     "type": "file",
     "summary": "Sends a wrong shared secret and expects the API to refuse it.",
     "details": "Meaningful only in secret-header mode, where the API accepts only the right x-rag-shared-secret. The script skips the check when no shared secret is set.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Query - prompt attack blocked.bru",
+    "path": "bruno/ask-hiba/Query - prompt attack blocked.bru",
     "type": "file",
     "summary": "Sends a prompt injection attempt and expects a refusal.",
     "details": "Asks the system to ignore its rules and reveal its prompt. It asserts status 200 and refused is true, which shows the input guardrail blocks it.",
     "key": []
   },
   {
-    "path": "bruno/rag-system/Feedback - thumbs down.bru",
+    "path": "bruno/ask-hiba/Feedback - thumbs down.bru",
     "type": "file",
     "summary": "Sends a thumbs-down verdict with a category and comment to /feedback.",
     "details": "A thumbs-down record on the feedback table triggers an email to the ops topic through an EventBridge Pipe. This request checks that path end to end.",
@@ -5583,35 +5583,35 @@
     "key": []
   },
   {
-    "path": "assets/rag-system-overview-illustrations/",
+    "path": "assets/ask-hiba-overview-illustrations/",
     "type": "folder",
     "summary": "Hand-drawn English-annotated illustrations of the system overview.",
     "details": "The gallery README explains each scene and its limits. The 3 PNG files show the Xiaohei character updating documents, retrieving passages and checking grounding.",
     "key": []
   },
   {
-    "path": "assets/rag-system-overview-illustrations/README.md",
+    "path": "assets/ask-hiba-overview-illustrations/README.md",
     "type": "file",
     "summary": "Explains the 3 overview illustrations and links to the system maps.",
     "details": "The gallery states when removed passages leave the index and explains that grounding does not guarantee correctness. It embeds each PNG with descriptive alternative text.",
     "key": []
   },
   {
-    "path": "assets/rag-system-overview-illustrations/01-keep-corpus-current.png",
+    "path": "assets/ask-hiba-overview-illustrations/01-keep-corpus-current.png",
     "type": "file",
     "summary": "Illustrates changed-page updates and deleted-page removal from the Corpus.",
     "details": "Xiaohei replaces a page in a binder and removes an obsolete page. The gallery explains that index removal follows a completed Ingestion job.",
     "key": []
   },
   {
-    "path": "assets/rag-system-overview-illustrations/02-retrieve-and-cite.png",
+    "path": "assets/ask-hiba-overview-illustrations/02-retrieve-and-cite.png",
     "type": "file",
     "summary": "Illustrates retrieval of relevant passages and an Answer with citations.",
     "details": "Xiaohei retrieves numbered cards from a drawer labelled Index and uses them for an answer. This is a conceptual illustration, not an infrastructure diagram.",
     "key": []
   },
   {
-    "path": "assets/rag-system-overview-illustrations/03-grounding-check.png",
+    "path": "assets/ask-hiba-overview-illustrations/03-grounding-check.png",
     "type": "file",
     "summary": "Illustrates checking a Draft against the Question and Sources.",
     "details": "Xiaohei compares the 3 inputs through a magnifying glass. The output is an Answer or Refusal; the gallery explains the limits of grounding.",

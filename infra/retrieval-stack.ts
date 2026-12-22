@@ -63,7 +63,7 @@ export class RetrievalStack extends Stack {
     if (nonAnswerCheckModelArn) assertEuModelArn(nonAnswerCheckModelArn, 'nonAnswerCheckModelArn');
     if (settings.rerankerModelArn) parseRerankerModelArn(settings.rerankerModelArn);
     // The stack copies each source profile into an application inference profile tagged
-    // project=rag-system, so the budget sees model spend. The query Lambda calls the copy.
+    // project=ask-hiba, so the budget sees model spend. The query Lambda calls the copy.
     const generationProfile = modelArn ? taggedProfile(this, 'GenerationProfile', 'generation', modelArn) : undefined;
     const nonAnswerCheckProfile =
       nonAnswerCheckModelArn && nonAnswerCheckModelArn !== modelArn

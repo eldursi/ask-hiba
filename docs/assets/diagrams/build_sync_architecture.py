@@ -194,7 +194,7 @@ text(1236, 605, "Start", size=11, color=CONTROL, anchor="middle", weight="bold")
 panel(1580, 158, 280, 700, "Indexing into Bedrock", "Reads 2 prefixes of the bucket.", tint="#E3F4D7", border="#7AA116")
 box(1592, 240, 256, 605, stroke="#7AA116", width=2, r=10)
 icon("AmazonBedrock", 1600, 250, 48)
-text(1658, 268, ["Amazon Bedrock", "Knowledge Base", "rag-s3v-kb"], size=14, weight="first-bold", gap=16)
+text(1658, 268, ["Amazon Bedrock", "Knowledge Base", "ask-hiba-docs"], size=14, weight="first-bold", gap=16)
 text(1602, 323, ["1 active ingestion job across the", "Knowledge Base; 2 independent", "S3 data sources"], size=11, color=INK, gap=13, weight="bold")
 for y, prefix in ((360, "gitlab/"), (700, "confluence/")):
     box(1600, y, 240, 56, stroke="#7AA116", r=8)

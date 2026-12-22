@@ -40,7 +40,7 @@ const NOT_REPO_PATHS = new Set([
 
 /** Extra search roots for docs that cite paths relative to a package or sub-area. */
 const SUB_ROOTS: Record<string, readonly string[]> = {
-  'docs/call-the-api-by-hand.md': ['bruno/rag-system'],
+  'docs/call-the-api-by-hand.md': ['bruno/ask-hiba'],
   'docs/system/chat-widget.md': [
     'frontend/packages/backstage-plugin-rag',
     'frontend/packages/backstage-plugin-rag-backend',

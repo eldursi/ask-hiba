@@ -106,20 +106,20 @@ describe('embedding model configuration on the ingestion stack', () => {
 
 // CDK makes the tagged application inference profile. The deployer names only
 // the source profile (context `modelArn`). The stack copies it into a profile tagged
-// `project=rag-system`, and the query Lambda calls that copy, so the budget sees model spend.
+// `project=ask-hiba`, and the query Lambda calls that copy, so the budget sees model spend.
 describe('the tagged application inference profile is part of the stack', () => {
   const APP_PROFILE = 'arn:aws:bedrock:eu-west-1:111122223333:application-inference-profile/a1b2c3d4e5f6';
   const profiles = (template: Template) =>
     Object.entries(template.findResources('AWS::Bedrock::ApplicationInferenceProfile')) as [string, any][];
   const arnOf = (logicalId: string) => ({ 'Fn::GetAtt': [logicalId, 'InferenceProfileArn'] });
 
-  it('copies modelArn into 1 profile tagged project=rag-system, and MODEL_ARN points at it', () => {
+  it('copies modelArn into 1 profile tagged project=ask-hiba, and MODEL_ARN points at it', () => {
     const template = synth({ modelArn: GEN });
     const found = profiles(template);
     expect(found).toHaveLength(1);
     const [id, resource] = found[0];
     expect(resource.Properties.ModelSource).toEqual({ CopyFrom: GEN });
-    expect(resource.Properties.Tags).toContainEqual({ Key: 'project', Value: 'rag-system' });
+    expect(resource.Properties.Tags).toContainEqual({ Key: 'project', Value: 'ask-hiba' });
     expect(queryLambdaEnv(template).MODEL_ARN).toEqual(arnOf(id));
   });
 

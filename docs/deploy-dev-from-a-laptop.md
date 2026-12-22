@@ -22,7 +22,7 @@ In order to keep a laptop from touching anything but the dev stacks, you follow 
 
 In order to let several branches run side by side in 1 dev account, each git branch deploys its own copy of HIBA. A copy has its own stacks, Knowledge Base, vector index, buckets, tables, log groups, guardrails, API and alarms, so a deploy of 1 branch never updates or deletes another branch's copy.
 
-The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 20 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 20 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `RagIngestionStack-<suffix>`, `RagRetrievalStack-<suffix>`, `RagDocsStack-<suffix>`, the Knowledge Base `rag-s3v-kb-<suffix>`, the audit log group `/rag/audit-retrieval-<suffix>`, the query API `rag-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `RagIngestionStack-<suffix>-import-source` and `RagIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`RagIngestion-<suffix>` and the others), so the alarms of a copy see only the metrics of that copy. Resources that CloudFormation names itself (buckets, tables, roles, functions, secrets) already carry the stack name or a random part. Production has no suffix and keeps its names.
+The script `./scripts/deploy-dev.sh` reads the current git branch and turns it into a short suffix of at most 20 characters: lower case letters, digits and single hyphens. When the branch name has other characters or is longer than 20 characters, the suffix ends in a 6-character hash of the full branch name, so `feat/x` and `feat-x` are different copies. The suffix goes after the base name of every fixed name: `RagIngestionStack-<suffix>`, `RagRetrievalStack-<suffix>`, `RagDocsStack-<suffix>`, the Knowledge Base `ask-hiba-docs-<suffix>`, the audit log group `/rag/audit-retrieval-<suffix>`, the query API `rag-query-api-<suffix>`, the 2 guardrails, the 2 sync machines `RagIngestionStack-<suffix>-import-source` and `RagIngestionStack-<suffix>-index-source`, and the CloudWatch metric namespaces (`RagIngestion-<suffix>` and the others), so the alarms of a copy see only the metrics of that copy. Resources that CloudFormation names itself (buckets, tables, roles, functions, secrets) already carry the stack name or a random part. Production has no suffix and keeps its names.
 
 You can override the name:
 
@@ -42,7 +42,7 @@ AUDIT_LOG_GROUP=/rag/audit-retrieval${SUFFIX:+-$SUFFIX}
 What a copy shares and what it costs:
 
 - Each copy costs money on its own: a Knowledge Base, an S3 Vectors index, Lambda functions, state machines, a dashboard, alarms and the model calls of its questions. Delete a copy when its branch is merged ([Delete a copy](#delete-a-copy)).
-- Each copy has its own settings, its own daily question cap and its own monthly and daily budgets, because each copy sets them in its own `$CTX`. The budgets keep the filter `user:project$rag-system`, so the budget of every copy sees all tagged spend of the account, not only its own. The Spend stop of 1 copy can therefore engage because of the spend of another copy. This is a known effect and the filter does not change.
+- Each copy has its own settings, its own daily question cap and its own monthly and daily budgets, because each copy sets them in its own `$CTX`. The budgets keep the filter `user:project$ask-hiba`, so the budget of every copy sees all tagged spend of the account, not only its own. The Spend stop of 1 copy can therefore engage because of the spend of another copy. This is a known effect and the filter does not change.
 - An account holds 1 AWS-services Cost Anomaly monitor. The first copy creates it. Every other copy needs `--context anomalyMonitorArn=<arn of that monitor>` in its `$CTX`, or its deploy fails with "Limit exceeded" (the pre-deploy check reports this). Do not delete the copy that created the monitor while other copies subscribe to it.
 - Bedrock model invocation logging (context `invocationLogging`) is a setting of the account, not of a copy. Only 1 copy at a time can own it.
 - A copy starts with an empty corpus. Run a sync in each copy that needs documents.
@@ -291,7 +291,7 @@ Any other result means a real fault, and these are the common ones:
 
 ### Run the Bruno collection
 
-The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/rag-system/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
+The Bruno collection calls the API by hand with a fixed set of requests. To run it, set `baseUrl` in `bruno/ask-hiba/environments/dev.bru` to the printed `$RAG_BASE_URL`, then run `bru run --env dev`, as [Call the API by hand](call-the-api-by-hand.md#run-the-collection-with-the-bruno-cli) describes.
 
 Against the sample corpus, every request passes. Against the dev source mock, all requests pass except `Query - grounded question` and `Query - identifier`, which ask about sample-corpus pages and are expected to fail.
 

@@ -1402,7 +1402,7 @@ content-type: application/json
         w: 280,
         h: 60,
         t: 'Cost budgets (AWS Budgets)',
-        s: 'monthly budget, tag project=rag-system',
+        s: 'monthly budget, tag project=ask-hiba',
         c: 'amber',
       },
       {
@@ -1545,13 +1545,13 @@ content-type: application/json
       id: 'spend',
       label: 'Budget runs out',
       tag: 'Spend stop',
-      intro: 'The monthly spend tagged `project=rag-system` reaches 100 % of the budget.',
+      intro: 'The monthly spend tagged `project=ask-hiba` reaches 100 % of the budget.',
       steps: [
         {
           id: 'budget',
           n: ['bud'],
           title: 'The budget reaches 100 %',
-          what: 'AWS Budgets tracks spend that carries the cost tag `project=rag-system`. The filter matters: without it, another project in the account could stop this system. The tag must be activated once in the Billing console, and only then does the budget see spend.',
+          what: 'AWS Budgets tracks spend that carries the cost tag `project=ask-hiba`. The filter matters: without it, another project in the account could stop this system. The tag must be activated once in the Billing console, and only then does the budget see spend.',
           code: '`infra/config.ts` `COST_TAG_FILTER`',
         },
         {

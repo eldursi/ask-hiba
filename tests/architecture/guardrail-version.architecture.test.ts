@@ -134,7 +134,7 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
     expect(calls.delete.parameters.guardrailIdentifier).toBe('PHYSICAL:RESOURCEID:');
     expect(calls.delete.ignoreErrorCodesMatching).toBe('ResourceNotFoundException');
     // The cost tag: stack tags do not reach a resource created by an API call.
-    expect(calls.create.parameters.tags).toEqual([{ key: 'project', value: 'rag-system' }]);
+    expect(calls.create.parameters.tags).toEqual([{ key: 'project', value: 'ask-hiba' }]);
     // tierConfig for grounding is newer than the Lambda runtime SDK, which could drop it silently.
     expect(calls.resource.InstallLatestAwsSdk).toBe(true);
   });

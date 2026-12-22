@@ -54,7 +54,7 @@ export { SPEND_STOP_SET_LOG_EVENT, BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT } from 
 // wrong-but-loud. Activation applies only to usage recorded after it is switched on, and can take
 // up to 24h. Verify with a scoped Cost Explorer query before relying on the Budget watcher.
 export const COST_TAG_KEY = 'project';
-export const COST_TAG_VALUE = 'rag-system';
+export const COST_TAG_VALUE = 'ask-hiba';
 // AWS Budgets tag-filter grammar: `user:<TagKey>$<TagValue>`.
 export const COST_TAG_FILTER = `user:${COST_TAG_KEY}$${COST_TAG_VALUE}`;
 // Everything the KB data sources index. ingestion-state/ (sync state) stays outside this list.

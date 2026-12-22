@@ -3,7 +3,7 @@ headers {
 }
 
 docs {
-  rag-system query API. Base URL is {{baseUrl}} and ends with a slash.
+  ask-hiba query API. Base URL is {{baseUrl}} and ends with a slash.
   1. POST {{baseUrl}}query takes { "text": string }.
   2. POST {{baseUrl}}feedback takes { "traceId": string, "verdict": "up" | "down" } and, optionally, "comment" (at most 2000
      characters) and "category": one of not-factually-correct, outdated, missing-source, other. A category with verdict

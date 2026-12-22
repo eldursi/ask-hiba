@@ -2,7 +2,7 @@
 
 In order to show what the system runs on and what each name in the AWS console is, we list the AWS services, models and outside services that the system uses, with the resources the CDK stacks declare and the IAM scope of each. We read the resources from the CDK code, not from a deployed account. To see how these services fit together, read the [AWS architecture](architecture.md) overview, and to see what each stack owns, read its [stacks section](architecture.md#the-ingestion-and-retrieval-stacks).
 
-The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `RagIngestionStack-<suffix>`, `rag-s3v-kb-<suffix>`, `rag-query-api-<suffix>` and `/rag/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
+The names in this page are the production names. A dev branch copy puts its suffix after the base name of every fixed name, for example `RagIngestionStack-<suffix>`, `ask-hiba-docs-<suffix>`, `rag-query-api-<suffix>` and `/rag/audit-retrieval-<suffix>`; names that CloudFormation generates already carry the stack name. [One copy per branch](../deploy-dev-from-a-laptop.md#one-copy-per-branch) lists them and the variables that hold them.
 
 ## Amazon Bedrock Knowledge Bases
 
@@ -15,10 +15,10 @@ The system has 1 classic `VECTOR` Bedrock Knowledge Base, which builds the Index
 | `VectorBucket` | `AWS::S3Vectors::VectorBucket` | The S3 Vectors bucket that holds the index. Deletes only when empty |
 | `VectorIndex` | `AWS::S3Vectors::Index` | `dataType: float32`, `dimension: 1024`, `distanceMetric: cosine`; `nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT','AMAZON_BEDROCK_METADATA','url','title','commit']`; full-text (BM25) search on `AMAZON_BEDROCK_TEXT`, set by `TextSearchConfig` |
 | `TextSearchConfig` | Custom resource (CDK-provided Lambda, log group `TextSearchConfigLogs`) | Calls S3 Vectors `UpdateMetadataConfiguration` to add the full-text field on the index. Its role can call only that action, on this index. The CloudFormation handler for this field fails in eu-west-1 |
-| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | Name `rag-s3v-kb`, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn` |
+| `KnowledgeBase` | `AWS::Bedrock::KnowledgeBase` | Name `ask-hiba-docs`, `type: VECTOR`, `storageConfiguration.type: S3_VECTORS`; embedding model from context `embeddingModelArn` |
 | `KbRole` | IAM role assumed by `bedrock.amazonaws.com` | `s3vectors:` Get, List, Put, Query and DeleteVectors plus GetVectorBucket and GetIndex on this bucket and index; `bedrock:InvokeModel` on the embedding model; S3 read on the indexed prefixes only |
-| `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-gitlab-sem`, inclusion prefix `gitlab/` |
-| `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `rag-s3v-kb-s3-confluence-sem`, inclusion prefix `confluence/` |
+| `CorpusDataSource-gitlab` | `AWS::Bedrock::DataSource` | Name `ask-hiba-docs-gitlab-sem`, inclusion prefix `gitlab/` |
+| `CorpusDataSource-confluence` | `AWS::Bedrock::DataSource` | Name `ask-hiba-docs-confluence-sem`, inclusion prefix `confluence/` |
 | Both data sources | | `dataDeletionPolicy: DELETE`; `SEMANTIC` chunking with the settings of [the semantic chunking ADR](../adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md) |
 
 <a id="2-amazon-bedrock-guardrails"></a>
@@ -222,14 +222,14 @@ The shared secret exists in the retrieval stack only in mode `secret-header`, an
 
 ## AWS Budgets and Cost Anomaly Detection
 
-We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=rag-system` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, [Sharing the AWS account](#sharing-the-aws-account) explains why the tag filter is required, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
+We declare a monthly budget, a daily budget and Cost Anomaly Detection, all scoped to this project with the `project=ask-hiba` cost-allocation tag (checked by architecture tests). [Cost](cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains how the budgets interact with the Spend stop and daily question cap, [Sharing the AWS account](#sharing-the-aws-account) explains why the tag filter is required, and [Activate the cost tag](../deploy/hand-over.md#activate-the-cost-tag) explains how to activate the tag in Billing before relying on the Budget watcher.
 
 | Item | Value | Names |
 |---|---|---|
 | Monthly budget | Notices to the ops topic at 50 % and 80 % actual and 100 % forecast; the Spend stop at 100 % actual | `CostControl/MonthlyBudget`, `budgetType: COST`, `timeUnit: MONTHLY`; context `monthlyBudgetUsd` |
 | Daily budget | 1 alert at 100 % actual | `CostControl/DailyBudget`, `timeUnit: DAILY`; context `dailyBudgetUsd` |
 | Anomaly detection | Each anomaly over the fixed amount goes to the ops topic immediately; the monitor watches AWS services, or the project tag in a management account, or reuses an existing monitor | `CostControl/AnomalyMonitor`, context `anomalyMonitorArn`; `CostControl/AnomalySubscription` (`IMMEDIATE`) |
-| Tag filter | `project=rag-system` | `costFilters: { TagKeyValue: ['user:project$rag-system'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
+| Tag filter | `project=ask-hiba` | `costFilters: { TagKeyValue: ['user:project$ask-hiba'] }`, the AWS Budgets form `user:<TagKey>$<TagValue>` |
 | Decision | | [the cost layers ADR](../adr/0007-3-independent-layers-control-the-cost-of-the-whole-project.md) |
 
 ## Amazon CloudFront
@@ -270,7 +270,7 @@ The system uses 3 model roles: an embedding model, an optional reranker and a ge
 |---|---|---|
 | Embedding | Context `embeddingModelArn`; `amazon.titan-embed-text-v2:0` in dev (`cdk.json`) and in `deployment/production.json` | 1024 dimensions. Only an eu-west-1 foundation-model ARN is accepted. A change replaces the Knowledge Base. The query Lambda embeds with the same model (`EMBEDDING_MODEL_ARN`) |
 | Reranker | Context `rerankerModelArn`, no default | Only when set; a foundation-model ARN in eu-central-1 |
-| Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=rag-system`. It runs `Converse`, the Non-answer check and the rewrite |
+| Generation | The dev default `MODEL_PROFILE_ID`; `MODEL_ARN` overrides it | The dev deploy script passes it as `--context modelArn`. `RagRetrievalStack` copies it into a tagged profile, so spend carries `project=ask-hiba`. It runs `Converse`, the Non-answer check and the rewrite |
 
 ## Outside services
 

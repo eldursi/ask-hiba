@@ -6,11 +6,11 @@ This folder holds a Bruno collection of 8 requests that call the HIBA API and ch
 
 | Path | What it holds |
 |---|---|
-| `rag-system/` | The collection: open this folder in Bruno, or run `bru run --env dev` inside it |
-| `rag-system/collection.bru` | The header every request sends, `x-rag-shared-secret: {{sharedSecret}}` |
-| `rag-system/environments/dev.bru` | The dev environment. `baseUrl` and `sharedSecret` stay empty in the file |
-| `rag-system/environments/template.bru` | The template to copy for another account, such as `prod.bru` |
-| `rag-system/*.bru` | 1 file per request, run in `seq` order. The `seq` numbers have no 6 |
+| `ask-hiba/` | The collection: open this folder in Bruno, or run `bru run --env dev` inside it |
+| `ask-hiba/collection.bru` | The header every request sends, `x-rag-shared-secret: {{sharedSecret}}` |
+| `ask-hiba/environments/dev.bru` | The dev environment. `baseUrl` and `sharedSecret` stay empty in the file |
+| `ask-hiba/environments/template.bru` | The template to copy for another account, such as `prod.bru` |
+| `ask-hiba/*.bru` | 1 file per request, run in `seq` order. The `seq` numbers have no 6 |
 
 ## Rules for this folder
 

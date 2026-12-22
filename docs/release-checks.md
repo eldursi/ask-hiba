@@ -164,7 +164,7 @@ curl -sS -X POST -H 'Content-Type: application/json' \
   -d "{\"traceId\":\"$TRACE\",\"verdict\":\"down\",\"category\":\"outdated\",\"comment\":\"release check fb-3\"}" "${RAG_BASE_URL}feedback"
 ```
 
-Or run the Bruno collection in `bruno/rag-system`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
+Or run the Bruno collection in `bruno/ask-hiba`: request 9, `Feedback - thumbs down`, sends it with the `traceId` of request 1. In dev use `bru run --env dev`; against production, use the environment that [Call the API by hand](call-the-api-by-hand.md#against-production) describes.
 
 Expect HTTP 200 or another 2xx in mode `none`. In mode `secret-header` this command prints `403`, because it sends no secret, while the Bruno request sends it. One email arrives, in about 1 minute in a dev test, and [Feedback emails](RUNBOOK.md#feedback-emails) describes its subject and body. The valid `category` keys are `not-factually-correct`, `outdated`, `missing-source` and `other`, and a 400 response names the invalid field.
 
@@ -198,13 +198,13 @@ In order to confirm that the Knowledge Base indexed every document with its meta
 
 ### META-1: no Knowledge Base document failed
 
-After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name `rag-s3v-kb` is fixed, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
+After the next sync, read the alarm, then the statistics of the latest ingestion job of a source. The Knowledge Base name `ask-hiba-docs` is fixed, and each data source name holds its source name; for Confluence, replace `gitlab` with `confluence`.
 
 ```bash
 aws cloudwatch describe-alarms --region eu-west-1 --alarm-name-prefix $INGESTION_STACK-S3VectorsKbKbIngestionFailureAlarm \
   --query 'MetricAlarms[].StateValue' --output text
 KB_ID=$(aws bedrock-agent list-knowledge-bases --region eu-west-1 \
-  --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
+  --query "knowledgeBaseSummaries[?name=='ask-hiba-docs'].knowledgeBaseId" --output text)
 DS_ID=$(aws bedrock-agent list-data-sources --region eu-west-1 --knowledge-base-id "$KB_ID" \
   --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
 JOB_ID=$(aws bedrock-agent list-ingestion-jobs --region eu-west-1 --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
@@ -288,7 +288,7 @@ Run these checks after the checks above, with the names from [Set the names the 
 | 7 | Alert delivery works: the deployed `opsAlertEmail` is the real address, the email subscription is not `PendingConfirmation`, and one harmless test alarm arrives. | FB-2, then point 7 below |
 | 8 | Audit and log retention are set: every target CloudWatch audit and operations log group has `RetentionInDays=30`. | Point 8 below |
 | 9 | Feedback expires: `FeedbackTable` has TTL enabled on the `ttl` attribute. | Point 9 below |
-| 10 | Cost tag attribution works: the `user:project$rag-system` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. | Point 10 below |
+| 10 | Cost tag attribution works: the `user:project$ask-hiba` filter appears on both deployed budgets, monthly and daily, and Billing or Cost Explorer data shows that the spend of the account is attributed to that tag. | Point 10 below |
 | 11 | A manual restore and re-index drill has run. | Point 11 below |
 | 12 | The Spend stop, the DynamoDB item that blocks every question with HTTP 429, works, and so does the Budget watcher Lambda that sets it when the monthly budget reaches 100 %. | Point 12 below |
 
@@ -374,14 +374,14 @@ First run the cost tag check of [3. Verify and go live](deploy/hand-over.md#acti
 aws budgets describe-budgets --account-id <ACCOUNT_ID> --query 'Budgets[].[BudgetName,CostFilters.TagKeyValue]'
 ```
 
-Expect 2 budgets of HIBA, the monthly and the daily one, each with `user:project$rag-system`. Then, 24 hours or more after the activation, read the spend by tag for the days since the deploy:
+Expect 2 budgets of HIBA, the monthly and the daily one, each with `user:project$ask-hiba`. Then, 24 hours or more after the activation, read the spend by tag for the days since the deploy:
 
 ```bash
 aws ce get-cost-and-usage --region us-east-1 --time-period Start=<YYYY-MM-DD>,End=<YYYY-MM-DD> \
   --granularity DAILY --metrics UnblendedCost --group-by Type=TAG,Key=project
 ```
 
-Expect a group `project$rag-system` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so a person with DynamoDB write rights engages it by hand on the Owner's decision, as [Spend stop](operations.md#spend-stop) describes.
+Expect a group `project$ask-hiba` with an amount above 0. Until this point passes, the Spend stop does not work through the budget, so a person with DynamoDB write rights engages it by hand on the Owner's decision, as [Spend stop](operations.md#spend-stop) describes.
 
 ### Point 11: a restore and re-index drill
 

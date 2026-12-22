@@ -46,8 +46,8 @@ A second deploy fails while the Knowledge Base, its data sources and the audit l
 
 | Resource | Fixed name |
 |---|---|
-| Knowledge Base | `rag-s3v-kb` |
-| Data sources | `rag-s3v-kb-s3-<prefix>-sem` |
+| Knowledge Base | `ask-hiba-docs` |
+| Data sources | `ask-hiba-docs-<prefix>-sem` |
 | Audit log group | `/rag/audit-retrieval` |
 | ImportSource step function (deleted with its stack) | `RagIngestionStack-import-source` |
 | IndexSource step function (deleted with its stack) | `RagIngestionStack-index-source` |

@@ -10,7 +10,7 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
 
     ```bash
     git clone <REPO-URL>
-    cd rag-system
+    cd ask-hiba
     ```
 
 2. Start the docs site, so that you can read these pages in a browser while you set up the rest. It needs only Python 3.11 or newer. `zensical serve` keeps running, so run it in a second terminal and open http://127.0.0.1:8000.

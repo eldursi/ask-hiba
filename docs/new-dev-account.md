@@ -138,14 +138,14 @@ aws cloudformation describe-stacks --stack-name "$RETRIEVAL_STACK" --region eu-w
 
 ### Step 11: Check the tagged model profile
 
-Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=rag-system`. Do not create a profile by hand; verify the deployed copy:
+Model calls through the plain `eu.` profile carry no `project` tag, so `RagRetrievalStack` copies the `eu.` profile into a tagged application inference profile (`$RETRIEVAL_STACK-generation-<hash>`) with `project=ask-hiba`. Do not create a profile by hand; verify the deployed copy:
 
 ```bash
 aws bedrock list-inference-profiles --region eu-west-1 --type-equals APPLICATION
 aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <the ARN of the $RETRIEVAL_STACK-generation-... profile> --query "tags[?key=='project'].value" --output text
 ```
 
-The second command prints `rag-system`.
+The second command prints `ask-hiba`.
 
 ### Step 12: HUMAN ONLY: confirm the alert email
 

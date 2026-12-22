@@ -49,7 +49,7 @@ describe('architecture: stack ownership', () => {
     template.resourceCountIs('AWS::Bedrock::DataSource', 2);
     for (const prefix of ['gitlab/', 'confluence/']) {
       template.hasResourceProperties('AWS::Bedrock::DataSource', {
-        Name: `rag-s3v-kb-s3-${prefix.replace('/', '')}-sem`,
+        Name: `ask-hiba-docs-${prefix.replace('/', '')}-sem`,
         DataDeletionPolicy: 'DELETE',
         DataSourceConfiguration: Match.objectLike({
           Type: 'S3',

@@ -141,7 +141,7 @@ export class IngestionStack extends Stack {
     });
 
     const kb = new S3VectorsKbConstruct(this, 'S3VectorsKb', {
-      knowledgeBaseName: scopedName(this, 'rag-s3v-kb'),
+      knowledgeBaseName: scopedName(this, 'ask-hiba-docs'),
       corpusBucket,
       inclusionPrefixes: [...INDEXED_PREFIXES],
       removalPolicy,

@@ -88,7 +88,7 @@ export const agentcoreSpans = (
     startTimeUnixNano: start,
     endTimeUnixNano: end,
     scope: { name: SCOPE_NAME, version: '1' },
-    resource: { attributes: { 'service.name': 'rag-system' } },
+    resource: { attributes: { 'service.name': 'ask-hiba' } },
     attributes: { 'session.id': sessionId, ...attributes },
     status: { code: 'OK' },
     ...(parent ? { parentSpanId: parent } : {}),
@@ -96,7 +96,7 @@ export const agentcoreSpans = (
 
   const second = 1_000_000_000;
   return [
-    span(agentId, 'invoke_agent rag-system', startNs, startNs + 6 * second, {
+    span(agentId, 'invoke_agent ask-hiba', startNs, startNs + 6 * second, {
       'gen_ai.operation.name': 'invoke_agent',
       'gen_ai.task.input': question,
       'gen_ai.task.output': answer,

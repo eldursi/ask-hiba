@@ -50,7 +50,7 @@ After that, a person resets the Spend stop by hand (which role does this is an o
 
 ### The project cost tag
 
-In order to make the budgets measure only this project's spend, we tag every resource with a cost-allocation tag that names the project, and both budgets filter on it.
+In order to make the budgets measure only this project's spend, we tag every resource with a cost-allocation tag that names the project, and both budgets filter on it. The tag is `project=ask-hiba` and the budget filter is `user:project$ask-hiba`.
 
 1. The key, the value and the AWS Budgets filter string come from one place in the infrastructure code.
 2. The app adds the tag at the top level, so it reaches every resource in every stack.

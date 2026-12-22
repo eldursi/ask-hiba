@@ -16,7 +16,7 @@ Before running the collection, make sure you have:
 
 In order to send the requests from the app, follow these steps.
 
-1. In Bruno, choose Open Collection and select the `bruno/rag-system` folder.
+1. In Bruno, choose Open Collection and select the `bruno/ask-hiba` folder.
 2. Pick the environment in the top right (`dev` or `template`), and set `baseUrl` to the `QueryApiEndpoint` URL from above, with its trailing slash. `baseUrl` is empty in `dev` because each person sets it locally; do not commit it. For another account, copy `template` and set `baseUrl` the same way.
 3. In mode `secret-header`, set `sharedSecret` as a secret variable in Bruno; in mode `none`, leave `sharedSecret` empty.
 4. Run the requests one by one, or run the whole folder. Run `Query - grounded question` before the 2 feedback requests, because it captures the `traceId` that they send.
@@ -27,7 +27,7 @@ In order to send the requests from the app, follow these steps.
 In order to run the same requests from a terminal, follow these steps.
 
 1. Install the CLI once. It is not a dependency of this repository: `pnpm add -g @usebruno/cli`.
-2. From the `bruno/rag-system` folder, run `bru run --env dev`.
+2. From the `bruno/ask-hiba` folder, run `bru run --env dev`.
 3. The CLI runs the requests in the order of their `seq` number, the sequence number in each request file. It prints each assertion as pass or fail, and it exits with a non-zero code when one fails.
 4. To run 1 request, name its file: `bru run "Query - out of corpus.bru" --env dev`.
 
@@ -36,7 +36,7 @@ In order to run the same requests from a terminal, follow these steps.
 In order to check production, we can run the same collection against it, only when the API runs in mode `none` ([API protection modes](system/answering.md#api-protection-modes)).
 
 1. Copy `environments/template.bru` to `environments/prod.bru`. Set `baseUrl` to the `QueryApiEndpoint` output of `RagRetrievalStack`, with the trailing slash. Leave `sharedSecret` empty. Do not commit the copy.
-2. From the `bruno/rag-system` folder, run `bru run --env prod`.
+2. From the `bruno/ask-hiba` folder, run `bru run --env prod`.
 3. Confirm `Query - out of corpus`, `Query - empty text`, `Feedback - thumbs up` and `Query - prompt attack blocked` pass. The run counts 4 questions against the [Daily question cap](deploy/configuration-reference.md), and `Feedback - thumbs down` sends an email to `opsAlertEmail`.
 4. In production, `Query - wrong shared secret` is skipped. `Query - grounded question` and `Query - identifier` ask about the dev sample documents, so they can fail on company documents.
 

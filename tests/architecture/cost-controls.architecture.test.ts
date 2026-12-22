@@ -219,7 +219,7 @@ const isOpsTopic = (address: unknown): boolean => JSON.stringify(address).includ
 describe('architecture: cost controls - the monthly budget owns the automatic stop', () => {
   it('a monthly budget scoped to the project cost-allocation tag exists, default 84 USD', () => {
     const monthly = budget('MONTHLY');
-    expect(monthly.Budget.CostFilters?.TagKeyValue).toEqual(['user:project$rag-system']);
+    expect(monthly.Budget.CostFilters?.TagKeyValue).toEqual(['user:project$ask-hiba']);
     expect(monthly.Budget.BudgetLimit.Amount).toBe(84);
   });
 
@@ -253,7 +253,7 @@ describe('architecture: cost controls - the monthly budget owns the automatic st
 
   it('the daily budget is alert-only: tag-scoped, default 20 USD, never wired to the Budget watcher', () => {
     const daily = budget('DAILY');
-    expect(daily.Budget.CostFilters?.TagKeyValue).toEqual(['user:project$rag-system']);
+    expect(daily.Budget.CostFilters?.TagKeyValue).toEqual(['user:project$ask-hiba']);
     expect(daily.Budget.BudgetLimit.Amount).toBe(20);
     const addresses = (daily.NotificationsWithSubscribers ?? []).flatMap((n) => n.Subscribers.map((s) => s.Address));
     expect(addresses.length).toBeGreaterThan(0);
@@ -291,7 +291,7 @@ describe('architecture: cost controls - Cost Anomaly Detection', () => {
     expect(monitor.Properties?.MonitorType).toBe('CUSTOM');
     expect(monitor.Properties?.MonitorDimension).toBeUndefined();
     expect(JSON.parse(monitor.Properties?.MonitorSpecification as string)).toEqual({
-      Tags: { Key: 'project', Values: ['rag-system'] },
+      Tags: { Key: 'project', Values: ['ask-hiba'] },
     });
   });
 

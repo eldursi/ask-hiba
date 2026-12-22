@@ -1,4 +1,4 @@
-// The Bruno collection (bruno/rag-system) must stay in step with the serving handler: every request
+// The Bruno collection (bruno/ask-hiba) must stay in step with the serving handler: every request
 // targets a real route, every JSON body parses, and every public route has a request.
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { FEEDBACK_CATEGORIES } from '../src/modules/interfaces/feedback.js';
 
 const REPO = join(__dirname, '..');
-const DIR = join(REPO, 'bruno', 'rag-system');
+const DIR = join(REPO, 'bruno', 'ask-hiba');
 const requestFiles = readdirSync(DIR).filter((f) => f.endsWith('.bru') && f !== 'collection.bru');
 
 // Returns the body of a top-level `name { ... }` block (closing brace alone at column 0).
@@ -82,10 +82,10 @@ describe('bruno collection', () => {
         return false;
       }
     };
-    expect(isIgnored('bruno/rag-system/environments/prod.bru')).toBe(true);
+    expect(isIgnored('bruno/ask-hiba/environments/prod.bru')).toBe(true);
     expect(isIgnored('company-corpus/sample.md')).toBe(true);
     expect(isIgnored('frontend/packages/backstage-plugin-rag/internal-plugin-rag-0.1.0.tgz')).toBe(true);
-    expect(isIgnored('bruno/rag-system/environments/dev.bru')).toBe(false);
-    expect(isIgnored('bruno/rag-system/environments/template.bru')).toBe(false);
+    expect(isIgnored('bruno/ask-hiba/environments/dev.bru')).toBe(false);
+    expect(isIgnored('bruno/ask-hiba/environments/template.bru')).toBe(false);
   });
 });

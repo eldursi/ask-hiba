@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# try-it.sh: try the deployed rag-system in the dev AWS account, step by step.
+# try-it.sh: try the deployed ask-hiba in the dev AWS account, step by step.
 # Dev account only: do not point it at production.
 # Usage: AWS_PROFILE=<dev profile> EXPECTED_ACCOUNT_ID=<dev account id> ./scripts/try-it.sh [--yes]
 # It tries the copy of the current git branch; DEPLOYMENT_NAME=<name> picks another copy, DEPLOYMENT_NAME=none the unsuffixed one.
@@ -138,7 +138,7 @@ if [[ ! "$EXPECTED_ACCOUNT" =~ ^[0-9]{12}$ ]]; then
 fi
 
 _clear
-printf '\n%s%s  Try the rag-system in dev%s\n' "$BOLD" "$BLUE" "$RESET"
+printf '\n%s%s  Try the ask-hiba in dev%s\n' "$BOLD" "$BLUE" "$RESET"
 printf '%s  %s stages. Each stage says what it does, runs it and says PASS or FAIL.%s\n' "$DIM" "$TOTAL_STAGES" "$RESET"
 note "Stages 1-5 only read, except that each question uses 1 of the daily questions and the quick check writes 1 feedback item."
 note "Stage 6 starts a sync in dev, so it asks first. Stop at any time with Ctrl-C."
@@ -271,7 +271,7 @@ pause
 
 # ── 5 ───────────────────────────────────────────────────────────────────────
 stage "Alarms and their states"
-say "This step lists every rag-system alarm and whether it is OK or firing (ALARM)."
+say "This step lists every ask-hiba alarm and whether it is OK or firing (ALARM)."
 if aws cloudwatch describe-alarms --region "$REGION" --alarm-name-prefix Rag --output json > "$WORK_DIR/alarms.json" 2>"$WORK_DIR/alarms.err"; then
   ALARM_LINE="$(python3 -c '
 import json, re, sys

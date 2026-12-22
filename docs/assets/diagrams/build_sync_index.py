@@ -62,13 +62,13 @@ p.arrow([(340, 494), (340, 575), (640, 575), (640, 588)], "control")
 
 # Bedrock Knowledge Base.
 p.panel(1290, 158, 290, 744, "Indexing into Bedrock", "1 ingestion job per data source", tint="#E3F4D7", border="#7AA116")
-p.service("AmazonBedrock", 1302, 238, ["Amazon Bedrock", "Knowledge Base", "rag-s3v-kb"], size=48)
+p.service("AmazonBedrock", 1302, 238, ["Amazon Bedrock", "Knowledge Base", "ask-hiba-docs"], size=48)
 p.text(1304, 316, ["1 active ingestion job per Knowledge", "Base (Service Quotas default 1,", "not adjustable)"],
        size=11, weight="bold", gap=14)
 for y, prefix in ((366, "gitlab"), (426, "confluence")):
     p.box(1302, y, 266, 48, stroke="#7AA116", r=8)
     p.icon("AmazonSimpleStorageServiceBucketWithObjects", 1310, y + 8, 32)
-    p.text(1350, y + 20, ["S3 data source", f"rag-s3v-kb-s3-{prefix}-sem"], size=12, weight="first-bold", gap=16)
+    p.text(1350, y + 20, ["S3 data source", f"ask-hiba-docs-{prefix}-sem"], size=12, weight="first-bold", gap=16)
 p.service("AmazonSimpleStorageServiceBucketWithObjects", 1302, 500, ["Amazon S3 corpus", "bucket: reads gitlab/,", "confluence/"],
           size=40)
 p.text(1304, 590, ["SEMANTIC chunking: 512 tokens,", "buffer 1, breakpoint 95", "Embedding model from embeddingModelArn,",

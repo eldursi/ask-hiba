@@ -13,7 +13,7 @@ zensical serve                                    # then open http://127.0.0.1:8
 
 The site opens at the docs home, which lists the main journeys, the pages every new reader reads first, and every page by menu section. Without the site, start at [docs/index.md](docs/index.md). To run the code, follow [Developer setup](#developer-setup).
 
-The [overview illustrations](assets/rag-system-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
+The [overview illustrations](assets/ask-hiba-overview-illustrations/README.md) show 3 parts of HIBA as pictures: how changed documents reach the index, how an answer finds and cites its passages, and how the grounding check works.
 
 ## Who can call HIBA
 

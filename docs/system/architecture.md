@@ -227,8 +227,8 @@ In order to stop spending when the monthly budget is used up, AWS Budgets notifi
 
         subgraph ret["RagRetrievalStack - answers"]
             BRK["Lambda Budget watcher - its log group and errors feed 3 alarms"]
-            PROF["application inference profile - CDK copy of modelArn, tagged project=rag-system"]
-            BUDG["AWS Budgets monthly - user:project rag-system filter, 100 percent starts the Budget watcher"]
+            PROF["application inference profile - CDK copy of modelArn, tagged project=ask-hiba"]
+            BUDG["AWS Budgets monthly - user:project ask-hiba filter, 100 percent starts the Budget watcher"]
             BSNS["SNS BudgetAlarmTopic - Budget watcher topic"]
             DBUD["AWS Budgets daily - alert only, tag-scoped"]
             ANOM["Cost Anomaly Detection - monitor and subscription, IMMEDIATE"]

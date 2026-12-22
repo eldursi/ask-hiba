@@ -1,4 +1,4 @@
-// Quick check for a DEPLOYED rag-system API: 4 cases, 7 checks. A grounded question returns a cited answer,
+// Quick check for a DEPLOYED ask-hiba API: 4 cases, 7 checks. A grounded question returns a cited answer,
 // an out-of-corpus question is refused, a request with empty text is rejected, and POST /feedback
 // accepts a verdict on the grounded answer's trace id. Node stdlib only.
 // Usage:  RAG_BASE_URL="https://<api-id>.execute-api.eu-west-1.amazonaws.com/prod/" node scripts/quick-check.mjs

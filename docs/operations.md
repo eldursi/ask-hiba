@@ -11,7 +11,7 @@ The production account is deployed through the [deployment guide](deployer-guide
 Every operational command below assumes the same shell. We record no account ids or URLs here, so we read them from the outputs of our own stacks, and we work in the AWS Region eu-west-1 (Ireland):
 
 ```bash
-export AWS_PROFILE=<your rag-system profile>   # deploy only Rag* stacks
+export AWS_PROFILE=<your ask-hiba profile>   # deploy only Rag* stacks
 export AWS_REGION=eu-west-1 AWS_DEFAULT_REGION=eu-west-1
 ```
 
@@ -362,7 +362,7 @@ A manual `start-ingestion-job` does not lock the source, and the importer's lock
 
    ```bash
    KB_ID=$(aws bedrock-agent list-knowledge-bases \
-     --query "knowledgeBaseSummaries[?name=='rag-s3v-kb'].knowledgeBaseId" --output text)
+     --query "knowledgeBaseSummaries[?name=='ask-hiba-docs'].knowledgeBaseId" --output text)
    DS_ID=$(aws bedrock-agent list-data-sources --knowledge-base-id "$KB_ID" \
      --query "dataSourceSummaries[?contains(name,'gitlab')].dataSourceId" --output text)
    JOB_ID=$(aws bedrock-agent start-ingestion-job --knowledge-base-id "$KB_ID" --data-source-id "$DS_ID" \
@@ -618,13 +618,13 @@ Some settings of the Knowledge Base and the index can be set only once, so chang
 2. Destroy both stacks with the command of step 4 of [Tear down the dev stacks](#tear-down-the-dev-stacks).
 
 3. Deploy fresh with `./scripts/deploy-dev.sh --deploy $CTX`.
-4. Confirm `$INGESTION_STACK` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='rag-s3v-kb${SUFFIX:+-$SUFFIX}'].status" --output text` prints `ACTIVE`.
+4. Confirm `$INGESTION_STACK` reaches `CREATE_COMPLETE` and `aws bedrock-agent list-knowledge-bases --query "knowledgeBaseSummaries[?name=='ask-hiba-docs${SUFFIX:+-$SUFFIX}'].status" --output text` prints `ACTIVE`.
 
 ### Replace the Knowledge Base in production
 
 In production the dev procedure fails, because the protections work as designed. `RagIngestionStack` deploys with termination protection on, so `cdk destroy` is refused until we disable the protection. Every stateful resource also has the removal policy `RETAIN`, so a destroy or a replacement orphans these resources instead of deleting them. An orphaned resource stays in AWS but belongs to no stack.
 
-The Knowledge Base is the only retained resource of this stack with a fixed name (`rag-s3v-kb`). A retained Knowledge Base with that name is exactly what causes `409 AlreadyExists`, so "deploy fresh" hits the same error that the procedure tries to avoid. The corpus bucket, the vector bucket and the index use names that CloudFormation generates, so they do not collide. The retained audit log group `/rag/audit-retrieval` of `RagRetrievalStack` also has a fixed name.
+The Knowledge Base is the only retained resource of this stack with a fixed name (`ask-hiba-docs`). A retained Knowledge Base with that name is exactly what causes `409 AlreadyExists`, so "deploy fresh" hits the same error that the procedure tries to avoid. The corpus bucket, the vector bucket and the index use names that CloudFormation generates, so they do not collide. The retained audit log group `/rag/audit-retrieval` of `RagRetrievalStack` also has a fixed name.
 
 Before this sequence, we identify the resources and their contents and confirm a tested backup and recovery plan. The Owner must authorise deletion, and we stop if the contents or the recovery plan are unknown. The replacement needs a maintenance window and a manual cleanup:
 
@@ -679,7 +679,7 @@ Retained resources keep costing money and keep their data, which includes person
 
    ```bash
    aws cloudformation describe-stacks --region eu-west-1 --query "Stacks[?starts_with(StackName,'Rag')].StackName"
-   aws bedrock-agent list-knowledge-bases --region eu-west-1 --query "knowledgeBaseSummaries[?name=='rag-s3v-kb']"
+   aws bedrock-agent list-knowledge-bases --region eu-west-1 --query "knowledgeBaseSummaries[?name=='ask-hiba-docs']"
    aws s3vectors list-vector-buckets --region eu-west-1
    aws dynamodb list-tables --region eu-west-1
    aws logs describe-log-groups --region eu-west-1 --log-group-name-prefix /rag/

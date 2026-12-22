@@ -3,8 +3,8 @@
 // Cannot change in place: chunking, the index dimension and metric, and nonFilterableMetadataKeys;
 // changing any replaces the data source or index. Metadata budget: a KB on S3 Vectors caps custom
 // metadata at 1 KB and 35 keys per vector, not the raw S3 Vectors limits.
-// Live create lifecycle and chunking option set proven (measured on dev: KB rag-s3v-kb ACTIVE, VECTOR on
-// S3_VECTORS; data sources rag-s3v-kb-s3-gitlab-sem and rag-s3v-kb-s3-confluence-sem AVAILABLE, SEMANTIC 512/1/95).
+// Live create lifecycle and chunking option set measured on dev: the Knowledge Base is ACTIVE with type VECTOR on S3_VECTORS,
+// and each data source is AVAILABLE with SEMANTIC chunking 512/1/95.
 import { RemovalPolicy, Stack, Duration } from 'aws-cdk-lib';
 import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from 'aws-cdk-lib/custom-resources';
 import { CfnKnowledgeBase, CfnDataSource } from 'aws-cdk-lib/aws-bedrock';
@@ -203,7 +203,7 @@ export class S3VectorsKbConstruct extends Construct {
     for (const prefix of props.inclusionPrefixes) {
       const suffix = prefix.replace(/\W+/g, '');
       const dataSource = new CfnDataSource(this, `CorpusDataSource-${suffix}`, {
-        name: `${props.knowledgeBaseName}-s3-${suffix}-sem`,
+        name: `${props.knowledgeBaseName}-${suffix}-sem`,
         knowledgeBaseId: kb.attrKnowledgeBaseId,
         // DELETE keeps the index in lockstep with the corpus bucket: marked removed docs vanish from
         // the index on the next sync (AGENTS.md rule 7 - never cite a marked removed doc).

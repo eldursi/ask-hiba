@@ -81,7 +81,7 @@ In `secret-header` mode, the API also needs the shared secret in Backstage. The 
 
 ### Activate the cost tag
 
-The budgets count only spend tagged `project=rag-system`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
+The budgets count only spend tagged `project=ask-hiba`, as [Cost](../system/cost.md#daily-question-cap-spend-stop-and-monthly-budget) explains, so without this step the monthly Spend stop never triggers. A person who can sign in to the management account (item 7 in Prepare) does this step there. In a standalone account, an AWS admin does it. Do it before Users get access.
 
 Once the stacks exist, the review job refuses to write the review artifact that the deploy job requires, while the tag is inactive. Therefore any later deploy, such as the one that turns on the sync schedules, needs this step first.
 
@@ -172,7 +172,7 @@ The Backstage owner reports the result that section 4 of the guide describes. A 
 
 ### Check that the model profile has the cost tag
 
-The budgets see model spend only when the query function calls the tagged copy of the model profile. Therefore its `MODEL_ARN` must be an `application-inference-profile` ARN with the tag `project=rag-system`.
+The budgets see model spend only when the query function calls the tagged copy of the model profile. Therefore its `MODEL_ARN` must be an `application-inference-profile` ARN with the tag `project=ask-hiba`.
 
 ```bash
 aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY_FN" \
@@ -180,7 +180,7 @@ aws lambda get-function-configuration --region eu-west-1 --function-name "$QUERY
 aws bedrock list-tags-for-resource --region eu-west-1 --resource-arn <MODEL_ARN> --query "tags[?key=='project'].value" --output text
 ```
 
-The first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `rag-system`.
+The first command prints `arn:aws:bedrock:eu-west-1:<ACCOUNT_ID>:application-inference-profile/<id>`, and the second, with that ARN, prints `ask-hiba`.
 
 If `modelArn` in `deployment/production.json` is the company's own application inference profile, CDK uses it unchanged and adds no tag, so the first command prints that ARN. If the second command then prints nothing, stop and report: without the tag the budgets miss the model spend.
 

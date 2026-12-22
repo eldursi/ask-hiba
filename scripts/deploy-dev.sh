@@ -7,7 +7,7 @@
 # A deploy without it takes the live API down, so this script reads the model ARN live from
 # Bedrock (the dev default profile id is the only typed model value), then diffs and deploys.
 # You do not create an application inference profile by hand. CDK copies modelArn (the eu. system
-# profile) into a profile tagged project=rag-system in RagRetrievalStack, and the query Lambda calls
+# profile) into a profile tagged project=ask-hiba in RagRetrievalStack, and the query Lambda calls
 # that copy. The tag lets the budget see model spend.
 #
 # Usage:
