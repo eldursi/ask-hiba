@@ -2783,7 +2783,16 @@
     "type": "file",
     "summary": "Decides every visible word and display choice for answers and errors.",
     "details": "It holds the fixed strings (empty state, placeholders, buttons, feedback text) and turns an API result into a refusal view, answer view, index line or error view. It also holds the severity (warning or error), title and message of each error kind, the feedback category labels and the check that a source address is a web link, and it links [n] markers to sources.",
-    "key": ["toAnswerView", "toErrorView", "toIndexView", "citationLinker", "COMPOSER", "errorSeverity", "errorTitle", "ragErrorMessage"]
+    "key": [
+      "toAnswerView",
+      "toErrorView",
+      "toIndexView",
+      "citationLinker",
+      "COMPOSER",
+      "errorSeverity",
+      "errorTitle",
+      "ragErrorMessage"
+    ]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/client.ts",
