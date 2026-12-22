@@ -1,12 +1,14 @@
 // Unit tests for the offline scorer: no AWS.
-import { describe, expect, it } from 'vitest';
-import { JudgeError, type Judge, type JudgeScore } from './agentcore-judges.js';
+import { describe, expect, it, vi } from 'vitest';
 import {
   aggregate,
   FAITHFULNESS_FAILS_AT,
+  JudgeError,
   scoreCase,
   scoreRun,
   type CaseResult,
+  type Judge,
+  type JudgeScore,
   type ObservationEntry,
 } from './scoring.js';
 
@@ -217,5 +219,70 @@ describe('scoreRun', () => {
     const { judge } = fakeJudge(undefined, new JudgeError('no verdict'));
     const rep = await scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {}, judge);
     expect(rep.inconclusive).toEqual(['f1']);
+  });
+  it.each([
+    [
+      'missing answer on answered case',
+      { id: 'f1', httpStatus: 200, refused: false, citations: answered().citations },
+      'f1',
+    ],
+    ['missing citations on answered case', { id: 'f1', httpStatus: 200, refused: false, answer: '90 days.' }, 'f1'],
+    [
+      'citation with null sourceUri alongside valid citation',
+      {
+        id: 'f1',
+        httpStatus: 200,
+        refused: false,
+        answer: '90 days.',
+        citations: [...answered().citations, { sourceUri: null, snippet: 'bad' }],
+      },
+      'f1',
+    ],
+    [
+      'citation missing sourceUri',
+      {
+        id: 'f1',
+        httpStatus: 200,
+        refused: false,
+        answer: '90 days.',
+        citations: [{ snippet: 'no uri' }],
+      },
+      'f1',
+    ],
+    [
+      'null citation entry',
+      {
+        id: 'f1',
+        httpStatus: 200,
+        refused: false,
+        answer: '90 days.',
+        citations: [null as unknown as { sourceUri?: string | null }],
+      },
+      'f1',
+    ],
+    ['missing answer and citations on refusal case', { id: 'r1', httpStatus: 200, refused: true }, 'r1'],
+  ])('an HTTP 200 observation with %s is inconclusive, never scored', async (_label, badObs, badId) => {
+    const other = badId === 'f1' ? { id: 'r1', ...REFUSED } : { id: 'f1', ...answered() };
+    const rep = await scoreRun(run(badObs, other), EVALUATION_SET, { factual: 1, refusal: 1 });
+    expect(rep.inconclusive).toEqual([badId]);
+    expect(rep.results.map((r) => r.caseId)).not.toContain(badId);
+  });
+  it('importing scoring.ts does not load @aws-sdk/client-bedrock-agentcore', async () => {
+    vi.resetModules();
+    vi.doMock('@aws-sdk/client-bedrock-agentcore', () => {
+      throw new Error('@aws-sdk/client-bedrock-agentcore must not be loaded by offline scoring');
+    });
+    try {
+      const mod = await import('./scoring.js');
+      const rep = await mod.scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {
+        factual: 1,
+        refusal: 1,
+      });
+      expect(rep.passed).toBe(true);
+      expect(rep.inconclusive).toEqual([]);
+    } finally {
+      vi.doUnmock('@aws-sdk/client-bedrock-agentcore');
+      vi.resetModules();
+    }
   });
 });

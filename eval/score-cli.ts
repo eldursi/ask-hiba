@@ -17,9 +17,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { bedrockAgentcoreJudge, type Judge } from './agentcore-judges.js';
 import { evalSetFiles } from './live-runner.mjs';
-import { scoreRun } from './scoring.js';
+import { scoreRun, type Judge, type ObservationEntry, type ScoredCase } from './scoring.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const JUDGES = ['agentcore'];
@@ -38,13 +37,57 @@ const show = (n: number | null): string => (n === null ? 'null' : String(round3(
 
 class InputError extends Error {}
 
-const readJson = (path: string): { cases?: never } & Record<string, unknown> => {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isObservationEntry = (value: unknown): value is ObservationEntry =>
+  isRecord(value) && typeof value.id === 'string';
+
+const isScoredCase = (value: unknown): value is ScoredCase =>
+  isRecord(value) && typeof value.id === 'string' && typeof value.category === 'string';
+
+const readJson = (path: string): unknown => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (e) {
     throw new InputError(`cannot read ${path}: ${e instanceof Error ? e.message : String(e)}`);
   }
 };
+
+const readJsonObject = (path: string, label: string): Record<string, unknown> => {
+  const value = readJson(path);
+  if (!isRecord(value)) {
+    throw new InputError(`${label} (${path}) must be a JSON object`);
+  }
+  return value;
+};
+
+const readObservations = (path: string): { cases?: readonly ObservationEntry[] } => {
+  const data = readJsonObject(path, 'observations');
+  if (data.cases === undefined) return {};
+  if (!Array.isArray(data.cases)) {
+    throw new InputError(`observations (${path}): "cases" must be an array`);
+  }
+  if (!data.cases.every(isObservationEntry)) {
+    throw new InputError(`observations (${path}): every entry in "cases" must be an object with a string "id"`);
+  }
+  return { cases: data.cases };
+};
+
+const readEvaluationSet = (path: string): { cases: readonly ScoredCase[] } => {
+  const data = readJsonObject(path, 'evaluation set');
+  if (!Array.isArray(data.cases)) {
+    throw new InputError(`evaluation set (${path}) must have a "cases" array`);
+  }
+  if (!data.cases.every(isScoredCase)) {
+    throw new InputError(
+      `evaluation set (${path}): every entry in "cases" must be an object with string "id" and "category"`,
+    );
+  }
+  return { cases: data.cases };
+};
+
+const readPassMarks = (path: string): Readonly<Record<string, unknown>> => readJsonObject(path, 'pass marks');
 
 export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number> => {
   const env = deps.env ?? process.env;
@@ -81,15 +124,16 @@ export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number
       err(`usage error: --judge must be one of: ${JUDGES.join(', ')} (got '${judgeName}')`);
       return 2;
     }
-    judge = (deps.judgeFactory ?? bedrockAgentcoreJudge)(values.region as string);
+    const factory = deps.judgeFactory ?? (await import('./agentcore-judges.js')).bedrockAgentcoreJudge;
+    judge = factory(values.region as string);
   }
 
   let report: Awaited<ReturnType<typeof scoreRun>>;
   try {
     report = await scoreRun(
-      readJson(values.observations) as never,
-      readJson(values.set as string) as never,
-      readJson(values['pass-marks'] as string),
+      readObservations(values.observations),
+      readEvaluationSet(values.set as string),
+      readPassMarks(values['pass-marks'] as string),
       judge,
     );
   } catch (e) {

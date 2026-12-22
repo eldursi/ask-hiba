@@ -12,13 +12,44 @@
 //
 // A case without an answer (HTTP error, timeout, missing from the file, or no judge verdict) is INCONCLUSIVE, never a
 // failure: an outage or an exhausted daily cap is not answer quality.
-import { JudgeError, type Judge, type JudgeScore } from './agentcore-judges.js';
 import { citesSource } from './live-runner.mjs';
 
 /** In the fault test every wrong answer scored 0.75 or lower and every correct answer 1.0. */
 export const FAITHFULNESS_FAILS_AT = 0.75;
 
-interface ScoredCase {
+/** The fields of an evaluation set case that the judges read. */
+export interface JudgeCase {
+  readonly id: string;
+  readonly query?: string;
+  readonly expectAnswerContains?: string;
+}
+
+/** The fields of a case's entry in the observations file that the judges read. */
+export interface JudgeObservation {
+  readonly answer?: string;
+  readonly citations?: readonly { readonly sourceUri?: string | null; readonly snippet?: string }[];
+}
+
+export interface JudgeScore {
+  readonly faithfulness: number;
+  /** null when the case states no expected answer */
+  readonly correctness: number | null;
+  readonly relevance: number | null;
+  /** the Refusal label, for information only */
+  readonly refusal: string | null;
+}
+
+export type Judge = (testCase: JudgeCase, observation: JudgeObservation) => Promise<JudgeScore>;
+
+/** The judge gave no usable verdict. */
+export class JudgeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'JudgeError';
+  }
+}
+
+export interface ScoredCase {
   readonly id: string;
   readonly category: string;
   readonly query?: string;
@@ -130,6 +161,33 @@ export interface ObservationEntry {
   readonly citations?: readonly { sourceUri?: string | null; snippet?: string }[];
 }
 
+interface ScorableCitation {
+  readonly sourceUri: string;
+  readonly snippet?: string;
+}
+
+const isValidCitation = (c: unknown): c is ScorableCitation =>
+  typeof c === 'object' &&
+  c !== null &&
+  !Array.isArray(c) &&
+  typeof (c as { sourceUri?: unknown }).sourceUri === 'string';
+
+interface ScorableObservation {
+  readonly id: string;
+  readonly httpStatus: 200;
+  readonly refused: boolean;
+  readonly answer: string;
+  readonly citations: readonly ScorableCitation[];
+}
+
+const isScorableObservation = (o: ObservationEntry | undefined): o is ScorableObservation =>
+  o !== undefined &&
+  o.httpStatus === 200 &&
+  typeof o.refused === 'boolean' &&
+  typeof o.answer === 'string' &&
+  Array.isArray(o.citations) &&
+  o.citations.every(isValidCitation);
+
 /** Score a live run's observations file against the evaluation set and pass marks. */
 export const scoreRun = async (
   observations: { cases?: readonly ObservationEntry[] },
@@ -142,12 +200,12 @@ export const scoreRun = async (
   const inconclusive: string[] = [];
   for (const testCase of evaluationSet.cases) {
     const o = byId.get(testCase.id);
-    if (o === undefined || o.httpStatus !== 200 || typeof o.refused !== 'boolean') {
+    if (!isScorableObservation(o)) {
       inconclusive.push(testCase.id);
       continue;
     }
     const obs: Observation = {
-      citedUris: (o.citations ?? []).flatMap((c) => (c.sourceUri ? [c.sourceUri] : [])),
+      citedUris: o.citations.map((c) => c.sourceUri),
       refused: o.refused,
     };
     let verdict: JudgeScore | null = null;

@@ -13,7 +13,7 @@ export interface CaseObservation {
   readonly traceId?: string | null;
   readonly refused?: boolean;
   readonly answer?: string;
-  readonly citations?: readonly { sourceUri: string | null; snippet: string }[];
+  readonly citations?: readonly { sourceUri: string; snippet: string }[];
   auditRecord?: unknown;
 }
 

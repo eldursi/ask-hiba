@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
-import type { Judge, JudgeScore } from './agentcore-judges.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Judge, JudgeScore } from './scoring.js';
 import { main } from './score-cli.js';
 
 const tempDirs: string[] = [];
@@ -115,6 +115,95 @@ describe('offline scorer', () => {
       const r = await run([...BASE, '--observations', path]);
       expect(r.code, path).toBe(2);
       expect(r.err, path).toContain(path);
+    }
+  });
+
+  it.each([
+    ['empty object', {}],
+    ['non-object array', []],
+    ['null', null],
+    ['non-array cases', { cases: 'bad' }],
+  ])('a malformed --set file (%s) exits 2 with a clear error instead of throwing', async (_label, content) => {
+    const badSet = join(tempDir('score-'), 'set.json');
+    writeFileSync(badSet, JSON.stringify(content));
+    const r = await run([
+      '--set',
+      badSet,
+      '--pass-marks',
+      fixture('pass_marks.json'),
+      '--observations',
+      fixture('observations-at-pass-mark.json'),
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(badSet);
+  });
+
+  it.each([
+    ['array', []],
+    ['null', null],
+    ['primitive', 'bad'],
+    ['non-array cases', { cases: 'bad' }],
+  ])('a malformed --observations file (%s) exits 2 with a clear error', async (_label, content) => {
+    const badObs = join(tempDir('score-'), 'obs.json');
+    writeFileSync(badObs, JSON.stringify(content));
+    const r = await run([...BASE, '--observations', badObs]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(badObs);
+  });
+
+  it.each([
+    ['array', []],
+    ['null', null],
+  ])('a malformed --pass-marks file (%s) exits 2 with a clear error', async (_label, content) => {
+    const badMarks = join(tempDir('score-'), 'marks.json');
+    writeFileSync(badMarks, JSON.stringify(content));
+    const r = await run([
+      '--set',
+      fixture('evaluation_set.json'),
+      '--pass-marks',
+      badMarks,
+      '--observations',
+      fixture('observations-at-pass-mark.json'),
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.err).toContain(badMarks);
+  });
+
+  it.each([
+    ['missing answer', (c: Record<string, unknown>) => ({ ...c, answer: undefined })],
+    ['missing citations', (c: Record<string, unknown>) => ({ ...c, citations: undefined })],
+    [
+      'citation without string sourceUri',
+      (c: Record<string, unknown>) => ({ ...c, citations: [{ sourceUri: null, snippet: 'x' }] }),
+    ],
+  ])('an HTTP 200 observation with %s exits 2 as inconclusive', async (_label, mutate) => {
+    const observations = JSON.parse(readFileSync(fixture('observations-at-pass-mark.json'), 'utf8'));
+    observations.cases[0] = mutate(observations.cases[0]);
+    const path = join(tempDir('score-'), 'obs.json');
+    writeFileSync(path, JSON.stringify(observations));
+    const r = await run([...BASE, '--observations', path]);
+    expect(r.code, r.out + r.err).toBe(2);
+    expect(r.out).toContain('INCONCLUSIVE');
+  });
+
+  it('running score-cli without --judge does not load @aws-sdk/client-bedrock-agentcore', async () => {
+    vi.resetModules();
+    vi.doMock('@aws-sdk/client-bedrock-agentcore', () => {
+      throw new Error('@aws-sdk/client-bedrock-agentcore must not be loaded without --judge');
+    });
+    try {
+      const mod = await import('./score-cli.js');
+      const out: string[] = [];
+      const err: string[] = [];
+      const code = await mod.main([...BASE, '--observations', fixture('observations-at-pass-mark.json')], {
+        env: {},
+        out: (l) => out.push(l),
+        err: (l) => err.push(l),
+      });
+      expect(code, out.join('\n') + err.join('\n')).toBe(0);
+    } finally {
+      vi.doUnmock('@aws-sdk/client-bedrock-agentcore');
+      vi.resetModules();
     }
   });
 });

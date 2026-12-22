@@ -16,6 +16,9 @@
 // never a 0: a 0 would record "unfaithful" for an answer nobody judged.
 import { createHash, randomUUID } from 'node:crypto';
 import { BedrockAgentCoreClient, EvaluateCommand } from '@aws-sdk/client-bedrock-agentcore';
+import { JudgeError, type Judge, type JudgeCase, type JudgeObservation } from './scoring.js';
+
+export { JudgeError, type Judge, type JudgeScore } from './scoring.js';
 
 export const SCOPE_NAME = 'opentelemetry.instrumentation.rag_system';
 const TOOL_NAME = 'search_documentation';
@@ -24,30 +27,6 @@ const FAITHFULNESS = 'Builtin.Faithfulness';
 const CORRECTNESS = 'Builtin.Correctness';
 const RELEVANCE = 'Builtin.ResponseRelevance';
 const REFUSAL = 'Builtin.Refusal';
-
-/** The fields of an evaluation set case that the judges read. */
-interface JudgeCase {
-  readonly id: string;
-  readonly query?: string;
-  readonly expectAnswerContains?: string;
-}
-
-/** The fields of a case's entry in the observations file that the judges read. */
-interface JudgeObservation {
-  readonly answer?: string;
-  readonly citations?: readonly { readonly sourceUri?: string | null; readonly snippet?: string }[];
-}
-
-export interface JudgeScore {
-  readonly faithfulness: number;
-  /** null when the case states no expected answer */
-  readonly correctness: number | null;
-  readonly relevance: number | null;
-  /** the Refusal label, for information only */
-  readonly refusal: string | null;
-}
-
-export type Judge = (testCase: JudgeCase, observation: JudgeObservation) => Promise<JudgeScore>;
 
 /** The part of `BedrockAgentCoreClient` the judge uses. */
 interface EvaluateClient {
@@ -60,14 +39,6 @@ interface EvaluationResult {
   readonly label?: string;
   readonly explanation?: string;
   readonly errorMessage?: string;
-}
-
-/** The judge gave no usable verdict. */
-export class JudgeError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'JudgeError';
-  }
 }
 
 /** The expected answer of an evaluation set case, or null when the case states none. */

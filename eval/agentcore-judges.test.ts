@@ -4,6 +4,7 @@
 import { EvaluateCommand } from '@aws-sdk/client-bedrock-agentcore';
 import { describe, expect, it } from 'vitest';
 import { agentcoreJudge, agentcoreSpans, JudgeError, referenceAnswer, SCOPE_NAME } from './agentcore-judges.js';
+import { JudgeError as ScoringJudgeError } from './scoring.js';
 
 const CASE = {
   id: 'f1',
@@ -189,5 +190,8 @@ describe('agentcoreJudge', () => {
   });
   it('an empty result list is a judge error', async () => {
     await expect(agentcoreJudge(fakeClient({ empty: true }).client)(CASE, OBS)).rejects.toBeInstanceOf(JudgeError);
+  });
+  it('re-exports the same JudgeError class as scoring.ts', () => {
+    expect(JudgeError).toBe(ScoringJudgeError);
   });
 });
