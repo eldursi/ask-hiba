@@ -3,11 +3,11 @@ import { RagClient } from '../../src/chat/client.js';
 import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON } from '../../src/chat/errors.js';
 
 /**
- * Discovery (`apiBaseUrl`) is an async lookup. A Stop or the deadline during that lookup must never
- * send the request: an abort that still sends would count a question nobody waits for.
+ * Discovery (`apiBaseUrl`) can stall. An abort or deadline during that wait must settle the call at
+ * once and must never send a request when the lookup resolves late.
  */
 
-const slowLookupClient = (): {
+const stalledClient = (): {
   client: RagClient;
   fetchImpl: ReturnType<typeof vi.fn>;
   resolveUrl: (url: string) => void;
@@ -15,52 +15,67 @@ const slowLookupClient = (): {
 } => {
   let resolveUrl!: (url: string) => void;
   let rejectUrl!: (e: Error) => void;
-  const lookup = new Promise<string>((resolve, reject) => {
+  const pending = new Promise<string>((resolve, reject) => {
     resolveUrl = resolve;
     rejectUrl = reject;
   });
   const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
-  const client = new RagClient({ apiBaseUrl: () => lookup, fetchImpl: fetchImpl as unknown as typeof fetch });
+  const client = new RagClient({ apiBaseUrl: () => pending, fetchImpl: fetchImpl as unknown as typeof fetch });
   return { client, fetchImpl, resolveUrl, rejectUrl };
 };
 
-describe('RagClient aborted during the discovery lookup', () => {
-  it.each([
-    [RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND.cancelled],
-    [RAG_TIMEOUT_ABORT_REASON, RAG_ERROR_KIND.timeout],
-  ])('query aborted with %s reports %s and sends nothing', async (reason, kind) => {
-    const { client, fetchImpl, resolveUrl } = slowLookupClient();
+const settledWithin = async (promise: Promise<unknown>): Promise<'settled' | 'pending'> => {
+  return Promise.race([
+    promise.then(() => 'settled' as const),
+    new Promise<'pending'>((r) => setTimeout(() => r('pending'), 50)),
+  ]);
+};
+
+describe('RagClient with a stalled discovery lookup', () => {
+  it('query settles as cancelled on abort and sends nothing when the lookup resolves late', async () => {
+    const { client, fetchImpl, resolveUrl } = stalledClient();
     const controller = new AbortController();
     const result = client.query('q', { signal: controller.signal });
-
-    controller.abort(reason);
-    resolveUrl('https://api.example.com');
-
-    expect(await result).toMatchObject({ ok: false, error: { kind } });
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
-
-  it('query aborted while the lookup fails reports the abort, not a network error', async () => {
-    const { client, fetchImpl, rejectUrl } = slowLookupClient();
-    const controller = new AbortController();
-    const result = client.query('q', { signal: controller.signal });
-
     controller.abort(RAG_CANCEL_ABORT_REASON);
-    rejectUrl(new Error('discovery down'));
-
+    expect(await settledWithin(result)).toBe('settled');
     expect(await result).toMatchObject({ ok: false, error: { kind: RAG_ERROR_KIND.cancelled } });
+    resolveUrl('https://api.example.com');
+    await new Promise((r) => setTimeout(r, 10));
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it('submitFeedback aborted during the lookup sends nothing', async () => {
-    const { client, fetchImpl, resolveUrl } = slowLookupClient();
+  it('query settles as timeout on the deadline abort', async () => {
+    const { client } = stalledClient();
+    const controller = new AbortController();
+    const result = client.query('q', { signal: controller.signal });
+    controller.abort(RAG_TIMEOUT_ABORT_REASON);
+    expect(await settledWithin(result)).toBe('settled');
+    expect(await result).toMatchObject({ ok: false, error: { kind: RAG_ERROR_KIND.timeout } });
+  });
+
+  it('a lookup that rejects after the abort causes no unhandled rejection', async () => {
+    const { client, rejectUrl } = stalledClient();
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const controller = new AbortController();
+    const result = client.query('q', { signal: controller.signal });
+    controller.abort(RAG_CANCEL_ABORT_REASON);
+    await result;
+    rejectUrl(new Error('discovery down'));
+    await new Promise((r) => setTimeout(r, 10));
+    process.off('unhandledRejection', unhandled);
+    expect(unhandled).not.toHaveBeenCalled();
+  });
+
+  it('submitFeedback settles on abort and sends nothing when the lookup resolves late', async () => {
+    const { client, fetchImpl, resolveUrl } = stalledClient();
     const controller = new AbortController();
     const result = client.submitFeedback({ traceId: 't', verdict: 'up' }, { signal: controller.signal });
-
     controller.abort(RAG_CANCEL_ABORT_REASON);
-    resolveUrl('https://api.example.com');
-
+    expect(await settledWithin(result)).toBe('settled');
     expect(await result).toEqual({ ok: false });
+    resolveUrl('https://api.example.com');
+    await new Promise((r) => setTimeout(r, 10));
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

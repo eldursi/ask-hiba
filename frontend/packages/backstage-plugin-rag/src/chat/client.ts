@@ -66,8 +66,8 @@ export class RagClient {
     this.fetchImpl = options.fetchImpl;
   }
 
-  private async resolveBaseUrl(): Promise<string> {
-    return normalizeBaseUrl(await this.apiBaseUrl());
+  private async resolveBaseUrl(signal?: AbortSignal): Promise<string> {
+    return normalizeBaseUrl(await raceAbort(Promise.resolve(this.apiBaseUrl()), signal));
   }
 
   /** POST `/query` with `{ text }`. Resolves to `{ok:true, answer}` or `{ok:false, status, error}` - never rejects. */
@@ -83,7 +83,7 @@ export class RagClient {
 
     let baseUrl: string;
     try {
-      baseUrl = await this.resolveBaseUrl();
+      baseUrl = await this.resolveBaseUrl(signal);
     } catch (err) {
       // A host that cannot tell us where the API is cannot be asked a question. Reported as a
       // normal error result, because this method's contract is that it never rejects.
@@ -145,7 +145,7 @@ export class RagClient {
     const signal = opts?.signal;
     if (signal?.aborted) return { ok: false };
     try {
-      const baseUrl = await this.resolveBaseUrl();
+      const baseUrl = await this.resolveBaseUrl(signal);
       if (signal?.aborted) return { ok: false };
       const response = await this.fetchImpl(`${baseUrl}/feedback`, {
         method: 'POST',
@@ -161,6 +161,34 @@ export class RagClient {
     }
   }
 }
+
+/**
+ * Settles with `promise`, or rejects with the signal's reason the moment the signal aborts. The
+ * abort listener is removed once `promise` settles, and a rejection of `promise` after an abort
+ * is swallowed here, so it is not reported as unhandled.
+ */
+const raceAbort = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      promise.catch(() => {});
+      reject(signal.reason);
+      return;
+    }
+    const onAbort = (): void => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      },
+    );
+  });
+};
 
 const normalizeBaseUrl = (apiBaseUrl: string): string => {
   return apiBaseUrl.replace(/\/+$/, '');
