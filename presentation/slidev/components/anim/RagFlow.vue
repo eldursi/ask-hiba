@@ -4,30 +4,41 @@
 // Bottom row: every question. The 2 embedding models sit one above the other: it is the same model.
 // Steps: 0 the 4 stage frames · 1 indexing · 2 the question, same embedding model · 3 retrieval ·
 // 4 augmentation · 5 generation · 6 the whole flow, every arrow moving.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const TI = 112, TQ = 310 // row centres: indexing, question
-const LY = 374 // arrow labels under the question row
+const TI = 112,
+  TQ = 310; // row centres: indexing, question
+const LY = 374; // arrow labels under the question row
 // The stage frames on the question row; the current one is tinted.
 const frames = [
   { t: 'Retrieval', x: 360, w: 170, at: 3 },
   { t: 'Augmented', x: 537, w: 176, at: 4 },
   { t: 'Generation', x: 726, w: 231, at: 5 },
-]
+];
 // Each arrow keeps moving on its own step and again on the last step.
-const fl = (at: number) => [at, 6]
-const DIM = [2, 3, 4, 5] // the indexing row fades back while a question runs
+const fl = (at: number) => [at, 6];
+const DIM = [2, 3, 4, 5]; // the indexing row fades back while a question runs
 // Step 3: a small similarity-search picture above the vector store: the question vector and its nearest chunks.
-const QP = [426, 199]
-const near = [[406, 187], [452, 191], [434, 218]]
-const far = [[396, 216], [464, 216], [466, 182], [414, 219], [393, 199]]
+const QP = [426, 199];
+const near = [
+  [406, 187],
+  [452, 191],
+  [434, 218],
+];
+const far = [
+  [396, 216],
+  [464, 216],
+  [466, 182],
+  [414, 219],
+  [393, 199],
+];
 
 const captions = [
   'RAG in 4 stages: indexing ahead of time, then 3 for every question',
@@ -37,7 +48,7 @@ const captions = [
   'Augmented: the chunks go into the prompt as text, with the question',
   'Generation: the LLM writes the response from that prompt',
   'Indexing fills the vector store; every question reads from it',
-]
+];
 </script>
 
 <template>

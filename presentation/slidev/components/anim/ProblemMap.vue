@@ -4,37 +4,41 @@
 // Steps: 0 the question · 1 the places docs live (Backstage shows the GitLab docs) · 2 which repository? ·
 // 3 which space, which words? · 4 the answer sits in 3 places, combined by hand.
 // The searched place is highlighted while the others fade back; its candidate count counts up then.
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import ACount from './ACount.vue'
-import { useAutoStep } from './useAutoStep'
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import ACount from './ACount.vue';
+import { useAutoStep } from './useAutoStep';
 
 // It plays on its own when the slide is shown, slowly (owner 2026-12-03): 1 step every 4.5 s, about 18 s in all.
 // Print and export show the last step (useAutoStep).
-const s = useAutoStep(4, 4500)
+const s = useAutoStep(4, 4500);
 
-const cols = (x0: number) => [x0 + 64, x0 + 176]
-const rows = [170, 222, 274]
-const grid = (x0: number, names: string[], found: string[]) => names.map((n, i) => ({
-  n, x: cols(x0)[i % 2], y: rows[Math.floor(i / 2)], found: found.includes(n),
-}))
-const repos = grid(20, ['payments', 'checkout', 'web-shop', 'wallets', 'basket', 'orders'], ['payments', 'checkout'])
-const spaces = grid(640, ['Finance', 'Payments', 'Platform', 'Customer', 'Legal', 'Retail'], ['Finance'])
+const cols = (x0: number) => [x0 + 64, x0 + 176];
+const rows = [170, 222, 274];
+const grid = (x0: number, names: string[], found: string[]) =>
+  names.map((n, i) => ({
+    n,
+    x: cols(x0)[i % 2],
+    y: rows[Math.floor(i / 2)],
+    found: found.includes(n),
+  }));
+const repos = grid(20, ['payments', 'checkout', 'web-shop', 'wallets', 'basket', 'orders'], ['payments', 'checkout']);
+const spaces = grid(640, ['Finance', 'Payments', 'Platform', 'Customer', 'Legal', 'Retail'], ['Finance']);
 
 // Panels: each candidate count appears, counting up, on the step that searches that place.
 const panels = [
   { x: 20, t: 'GitLab repositories', n: 960, f: 'candidate projects', items: repos, on: 2 },
   { x: 640, t: 'Confluence spaces', n: 127, f: 'candidate spaces', items: spaces, on: 3 },
-]
+];
 // Focus + context: the place being searched is at full strength, the others fade back to 0.35.
 // Step 1 introduces the places and the final step shows the whole map, so neither fades anything.
-const panelOp = (on: number) => s.value < 1 ? 0 : s.value >= 2 && s.value <= 3 && s.value !== on ? 0.35 : 1
+const panelOp = (on: number) => (s.value < 1 ? 0 : s.value >= 2 && s.value <= 3 && s.value !== on ? 0.35 : 1);
 
-const hopA = 'M375,150 C 310,150 300,170 263,170'
-const hopB = 'M525,150 C 590,150 600,170 637,170'
-const shows = 'M310,338 L262,316'
+const hopA = 'M375,150 C 310,150 300,170 263,170';
+const hopB = 'M525,150 C 590,150 600,170 637,170';
+const shows = 'M310,338 L262,316';
 
 const captions = [
   'One business question, from anyone in the company',
@@ -42,7 +46,7 @@ const captions = [
   'First guess: which repository? Backstage lists them, but you still have to pick',
   'Then Confluence: which space, and which search words?',
   'The answer sits in 3 places, and you combine it by hand',
-]
+];
 </script>
 
 <template>

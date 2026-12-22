@@ -19,7 +19,10 @@ import { errorTitle, errorTone, feedbackCategoryLabel } from '../../src/chat/ans
 
 const contract = JSON.parse(
   // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.
-  readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../../../contracts/query-response.contract.json'), 'utf8'),
+  readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../../../../../contracts/query-response.contract.json'),
+    'utf8',
+  ),
 ) as {
   errorKinds: string[];
   indexFields: string[];
@@ -34,12 +37,9 @@ describe('/feedback category contract (client side)', () => {
   });
 
   it('every category key has its owner-approved label', () => {
-    expect(contract.feedbackCategories.map((key) => feedbackCategoryLabel(key as (typeof FEEDBACK_CATEGORIES)[number]))).toEqual([
-      'Not factually correct',
-      'Outdated',
-      'Missing source',
-      'Other',
-    ]);
+    expect(
+      contract.feedbackCategories.map((key) => feedbackCategoryLabel(key as (typeof FEEDBACK_CATEGORIES)[number])),
+    ).toEqual(['Not factually correct', 'Outdated', 'Missing source', 'Other']);
   });
 });
 

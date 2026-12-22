@@ -27,10 +27,10 @@ const EVAL_DIR = join(HERE, '..', '..', 'eval');
 
 // The copy command for the bundle: the files `evalSetFiles` picks (company folder, else sample), placed
 // next to the handler under their own names, which is where the runner reads them.
-export function evalFilesCopyCommand(evalDir: string, outputDir: string, exists: (path: string) => boolean): string {
+export const evalFilesCopyCommand = (evalDir: string, outputDir: string, exists: (path: string) => boolean): string => {
   const { evaluationSet, passMarks } = evalSetFiles(evalDir, exists);
   return `cp "${evaluationSet}" "${passMarks}" "${outputDir}/"`;
-}
+};
 
 export interface EvaluationScheduleConstructProps {
   // A `rate(...)` or `cron(...)` EventBridge schedule expression.
@@ -43,7 +43,9 @@ export class EvaluationScheduleConstruct extends Construct {
   constructor(scope: Construct, id: string, props: EvaluationScheduleConstructProps) {
     super(scope, id);
     if (!/^(rate|cron)\(.+\)$/.test(props.scheduleExpression)) {
-      throw new Error(`evalSchedule must be a rate(...) or cron(...) expression (got ${JSON.stringify(props.scheduleExpression)})`);
+      throw new Error(
+        `evalSchedule must be a rate(...) or cron(...) expression (got ${JSON.stringify(props.scheduleExpression)})`,
+      );
     }
 
     const runner = new NodejsFunction(this, 'Runner', {
@@ -58,7 +60,9 @@ export class EvaluationScheduleConstruct extends Construct {
           beforeBundling: () => [],
           beforeInstall: () => [],
           // The evaluation set and pass marks are owner inputs: shipped as data, read at run time.
-          afterBundling: (_inputDir: string, outputDir: string) => [evalFilesCopyCommand(EVAL_DIR, outputDir, existsSync)],
+          afterBundling: (_inputDir: string, outputDir: string) => [
+            evalFilesCopyCommand(EVAL_DIR, outputDir, existsSync),
+          ],
         },
       },
       environment: {

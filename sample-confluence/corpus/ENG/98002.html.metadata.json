@@ -1,1 +1,17 @@
-{"metadataAttributes":{"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},"modified_at":{"value":{"numberValue":1793720400,"type":"NUMBER"}},"page_id":{"value":{"stringValue":"98002","type":"STRING"}},"source":{"value":{"stringValue":"confluence","type":"STRING"}},"space":{"value":{"stringValue":"ENG","type":"STRING"}},"title":{"value":{"stringValue":"Checkout API deployment commands","type":"STRING"}},"url":{"value":{"stringValue":"https://meridian.atlassian.net/wiki/spaces/ENG/pages/98002/Checkout+API+deployment+commands","type":"STRING"}},"version":{"value":{"stringValue":"12","type":"STRING"}}}}
+{
+  "metadataAttributes": {
+    "deprecated": { "value": { "booleanValue": false, "type": "BOOLEAN" } },
+    "modified_at": { "value": { "numberValue": 1793720400, "type": "NUMBER" } },
+    "page_id": { "value": { "stringValue": "98002", "type": "STRING" } },
+    "source": { "value": { "stringValue": "confluence", "type": "STRING" } },
+    "space": { "value": { "stringValue": "ENG", "type": "STRING" } },
+    "title": { "value": { "stringValue": "Checkout API deployment commands", "type": "STRING" } },
+    "url": {
+      "value": {
+        "stringValue": "https://meridian.atlassian.net/wiki/spaces/ENG/pages/98002/Checkout+API+deployment+commands",
+        "type": "STRING"
+      }
+    },
+    "version": { "value": { "stringValue": "12", "type": "STRING" } }
+  }
+}

@@ -6,13 +6,20 @@ import { execFileSync } from 'node:child_process';
 import { BedrockClient, GetGuardrailCommand, type GetGuardrailCommandOutput } from '@aws-sdk/client-bedrock';
 import { EU_GUARDRAIL_PROFILE_ID } from '../infra/model-region-check.js';
 
-type GuardrailRead = Pick<GetGuardrailCommandOutput, 'version' | 'status' | 'contextualGroundingPolicy' | 'crossRegionDetails'>;
+type GuardrailRead = Pick<
+  GetGuardrailCommandOutput,
+  'version' | 'status' | 'contextualGroundingPolicy' | 'crossRegionDetails'
+>;
 
 /** The problems of a GetGuardrail response for the grounding guardrail. Empty means ok. */
-export function groundingGuardrailProblems(response: GuardrailRead | undefined, expectedThreshold: number): string[] {
+export const groundingGuardrailProblems = (
+  response: GuardrailRead | undefined,
+  expectedThreshold: number,
+): string[] => {
   if (!response) return ['no guardrail was returned'];
   const problems: string[] = [];
-  if (!response.version || response.version === 'DRAFT') problems.push(`version is ${response.version ?? 'missing'}: the Lambda must call a numbered version`);
+  if (!response.version || response.version === 'DRAFT')
+    problems.push(`version is ${response.version ?? 'missing'}: the Lambda must call a numbered version`);
   if (response.status !== 'READY') problems.push(`status is ${response.status ?? 'missing'}, not READY`);
   const policy = response.contextualGroundingPolicy;
   const tier = policy?.tier?.tierName;
@@ -25,52 +32,85 @@ export function groundingGuardrailProblems(response: GuardrailRead | undefined, 
     if (filter.type !== 'GROUNDING') problems.push(`filter type is ${filter.type}, not GROUNDING`);
     if (filter.action !== 'BLOCK') problems.push(`filter action is ${filter.action}, not BLOCK`);
     if (filter.enabled !== true) problems.push('filter is not enabled');
-    if (filter.threshold !== expectedThreshold) problems.push(`filter threshold is ${filter.threshold}, expected ${expectedThreshold}`);
+    if (filter.threshold !== expectedThreshold)
+      problems.push(`filter threshold is ${filter.threshold}, expected ${expectedThreshold}`);
   }
   const profile = response.crossRegionDetails?.guardrailProfileId;
-  if (profile !== EU_GUARDRAIL_PROFILE_ID) problems.push(`cross-Region profile is ${profile ?? 'missing'}, expected ${EU_GUARDRAIL_PROFILE_ID}`);
+  if (profile !== EU_GUARDRAIL_PROFILE_ID)
+    problems.push(`cross-Region profile is ${profile ?? 'missing'}, expected ${EU_GUARDRAIL_PROFILE_ID}`);
   return problems;
-}
+};
 
 /** Reads, then judges. A read that throws is a problem, never a pass. */
-export async function readBackProblems(read: () => Promise<GuardrailRead>, expectedThreshold: number): Promise<string[]> {
+export const readBackProblems = async (
+  read: () => Promise<GuardrailRead>,
+  expectedThreshold: number,
+): Promise<string[]> => {
   let response: GuardrailRead;
-  try { response = await read(); } catch (error) {
+  try {
+    response = await read();
+  } catch (error) {
     return [`the grounding guardrail could not be read: ${error instanceof Error ? error.message : String(error)}`];
   }
   return groundingGuardrailProblems(response, expectedThreshold);
-}
+};
 
-const aws = (args: string[]): string => execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const aws = (args: string[]): string =>
+  execFileSync('aws', [...args, '--output', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
 /** GUARDRAIL_ID and GUARDRAIL_VERSION of the query Lambda (the function with CONVERSATION_TABLE_NAME)
  * in RagRetrievalStack, found through the stack's resources. */
-export function queryLambdaGuardrail(region: string): { id: string; version: string } {
-  const names = (JSON.parse(aws(['cloudformation', 'list-stack-resources', '--stack-name', 'RagRetrievalStack', '--region', region,
-    '--query', "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function'].PhysicalResourceId"])) as string[]);
+export const queryLambdaGuardrail = (region: string): { id: string; version: string } => {
+  const names = JSON.parse(
+    aws([
+      'cloudformation',
+      'list-stack-resources',
+      '--stack-name',
+      'RagRetrievalStack',
+      '--region',
+      region,
+      '--query',
+      "StackResourceSummaries[?ResourceType=='AWS::Lambda::Function'].PhysicalResourceId",
+    ]),
+  ) as string[];
   for (const name of names) {
-    const env = (JSON.parse(aws(['lambda', 'get-function-configuration', '--function-name', name, '--region', region,
-      '--query', 'Environment.Variables'])) ?? {}) as Record<string, string>;
+    const env = (JSON.parse(
+      aws([
+        'lambda',
+        'get-function-configuration',
+        '--function-name',
+        name,
+        '--region',
+        region,
+        '--query',
+        'Environment.Variables',
+      ]),
+    ) ?? {}) as Record<string, string>;
     if (env.CONVERSATION_TABLE_NAME === undefined) continue;
-    if (!env.GUARDRAIL_ID || !env.GUARDRAIL_VERSION) throw new Error('the query Lambda has no GUARDRAIL_ID or GUARDRAIL_VERSION');
+    if (!env.GUARDRAIL_ID || !env.GUARDRAIL_VERSION)
+      throw new Error('the query Lambda has no GUARDRAIL_ID or GUARDRAIL_VERSION');
     return { id: env.GUARDRAIL_ID, version: env.GUARDRAIL_VERSION };
   }
   throw new Error('no query Lambda (a function with CONVERSATION_TABLE_NAME) found in RagRetrievalStack');
-}
+};
 
 /** Reads the live guardrail the query Lambda calls. It reads the version explicitly: without one, GetGuardrail returns DRAFT. */
-export function liveGuardrailProblems(region: string, expectedThreshold: number): Promise<string[]> {
+export const liveGuardrailProblems = (region: string, expectedThreshold: number): Promise<string[]> => {
   return readBackProblems(async () => {
     const { id, version } = queryLambdaGuardrail(region);
-    return new BedrockClient({ region }).send(new GetGuardrailCommand({ guardrailIdentifier: id, guardrailVersion: version }));
+    return new BedrockClient({ region }).send(
+      new GetGuardrailCommand({ guardrailIdentifier: id, guardrailVersion: version }),
+    );
   }, expectedThreshold);
-}
+};
 
 /** Throws one message that lists every problem. */
-export async function assertGroundingGuardrail(region: string, expectedThreshold: number): Promise<void> {
+export const assertGroundingGuardrail = async (region: string, expectedThreshold: number): Promise<void> => {
   const problems = await liveGuardrailProblems(region, expectedThreshold);
   if (problems.length > 0) {
     throw new Error(`grounding guardrail read-back failed (D-291): ${problems.join('; ')}`);
   }
-  console.log('PASS grounding guardrail: published version READY, Standard tier, 1 GROUNDING filter (BLOCK, enabled), EU profile');
-}
+  console.log(
+    'PASS grounding guardrail: published version READY, Standard tier, 1 GROUNDING filter (BLOCK, enabled), EU profile',
+  );
+};

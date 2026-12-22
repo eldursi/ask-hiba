@@ -19,7 +19,11 @@ describe('scheduled evaluation run', () => {
     template.resourceCountIs('AWS::Events::Rule', 0);
     template.resourcePropertiesCountIs(
       'AWS::Lambda::Function',
-      { Environment: { Variables: Match.objectLike({ AUDIT_LOG_GROUP: Match.anyValue(), RAG_BASE_URL: Match.anyValue() }) } },
+      {
+        Environment: {
+          Variables: Match.objectLike({ AUDIT_LOG_GROUP: Match.anyValue(), RAG_BASE_URL: Match.anyValue() }),
+        },
+      },
       0,
     );
   });

@@ -15,15 +15,19 @@ import { SEND_RETRY } from './sync-timing.js';
 // The freshness heartbeat: FinaliseResult publishes it after a commit; the freshness alarm watches its silence.
 export const SYNC_METRIC_NAMESPACE = 'RagIngestion/Sync';
 export const LAST_COMPLETE_SYNC_METRIC_NAME = 'LastCompleteSyncUpdated';
-export interface SyncBranch { readonly name: string; readonly dataSourceId: string }
+export interface SyncBranch {
+  readonly name: string;
+  readonly dataSourceId: string;
+}
 export const INDEX_REQUEST = syncProtocol.indexRequest;
 export const OWNERS = syncProtocol.owners;
 
 /** The format of `utcIso` (ingestion/core/formats.ts): UTC, whole seconds. */
 export const ISO_SECONDS = "'[Y0001]-[M01]-[D01]T[H01]:[m01]:[s01]Z'";
 /** The 3 context keys the ingestion handlers read (`execution`), never the whole context object. */
-export const EXECUTION_EXPR = '{"Id": $states.context.Execution.Id, "Name": $states.context.Execution.Name, '
-  + '"StartTime": $states.context.Execution.StartTime}';
+export const EXECUTION_EXPR =
+  '{"Id": $states.context.Execution.Id, "Name": $states.context.Execution.Name, ' +
+  '"StartTime": $states.context.Execution.StartTime}';
 export const EXECUTION = `{% ${EXECUTION_EXPR} %}`;
 /** The import owner: 1 per ImportSource execution. */
 export const IMPORT_OWNER = `{% '${OWNERS.importPrefix}' & $states.context.Execution.Name %}`;
@@ -37,7 +41,7 @@ export interface NotifyProps {
 }
 
 /** 1 OpsAlerts email (`opsAlertMessage`): `{source, error, execution}`. It reads the `$error` variable. */
-export function notify(scope: Construct, id: string, props: NotifyProps): SnsPublish {
+export const notify = (scope: Construct, id: string, props: NotifyProps): SnsPublish => {
   const task = SnsPublish.jsonata(scope, id, {
     topic: props.topic,
     subject: props.subject,
@@ -50,18 +54,19 @@ export function notify(scope: Construct, id: string, props: NotifyProps): SnsPub
   });
   task.addRetry(SEND_RETRY);
   return task;
-}
-if (syncProtocol.opsAlertMessage.keys.join() !== 'source,error,execution') throw new Error('notify() does not match opsAlertMessage');
+};
+if (syncProtocol.opsAlertMessage.keys.join() !== 'source,error,execution')
+  throw new Error('notify() does not match opsAlertMessage');
 
 /**
  * A raw JSONata state. CDK renders a CustomState's Catch from the state's own query language only, so
  * without it the Catch would lose `Output` and `Assign`.
  */
-export function jsonataState(scope: Construct, id: string, stateJson: Record<string, unknown>): CustomState {
+export const jsonataState = (scope: Construct, id: string, stateJson: Record<string, unknown>): CustomState => {
   const state = new CustomState(scope, id, { stateJson });
   (state as unknown as { queryLanguage: QueryLanguage }).queryLanguage = QueryLanguage.JSONATA;
   return state;
-}
+};
 
 /**
  * The fixed name of a sync machine, `<stack name>-<suffix>`, unique per account and Region like the stack name.
@@ -69,11 +74,14 @@ export function jsonataState(scope: Construct, id: string, stateJson: Record<str
  * `aws:SourceArn` and `aws:SourceAccount`, AWS Step Functions Developer Guide, "Creating an IAM role for your
  * state machine"). The ARN is built from the name, so the role does not depend on the machine.
  */
-export function syncMachineIdentity(scope: Construct, suffix: string): { stateMachineName: string; role: Role } {
+export const syncMachineIdentity = (scope: Construct, suffix: string): { stateMachineName: string; role: Role } => {
   const stack = Stack.of(scope);
   const stateMachineName = `${stack.stackName}-${suffix}`;
   const machineArn = stack.formatArn({
-    service: 'states', resource: 'stateMachine', resourceName: stateMachineName, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+    service: 'states',
+    resource: 'stateMachine',
+    resourceName: stateMachineName,
+    arnFormat: ArnFormat.COLON_RESOURCE_NAME,
   });
   const role = new Role(scope, 'MachineRole', {
     assumedBy: new ServicePrincipal('states.amazonaws.com', {
@@ -81,4 +89,4 @@ export function syncMachineIdentity(scope: Construct, suffix: string): { stateMa
     }),
   });
   return { stateMachineName, role };
-}
+};

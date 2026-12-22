@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { repoPath, walkFiles } from './support/repo.js';
 
 /** The Node major every Lambda in `infra/` is deployed on. */
-function lambdaNodeMajor(): number {
+const lambdaNodeMajor = (): number => {
   const found = new Set<number>();
   for (const file of walkFiles(repoPath('infra'), (name) => name.endsWith('.ts'))) {
     for (const [, major] of readFileSync(file, 'utf8').matchAll(/NODEJS_(\d+)_X/g)) found.add(Number(major));
@@ -13,7 +13,7 @@ function lambdaNodeMajor(): number {
   // A mixed set is its own defect: two runtimes means one of them is unintended.
   expect([...found], 'infra declares more than one Node Lambda runtime').toHaveLength(1);
   return [...found][0]!;
-}
+};
 
 const LAMBDA_MAJOR = lambdaNodeMajor();
 

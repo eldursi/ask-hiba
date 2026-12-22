@@ -14,7 +14,7 @@ export type S3Sender = Pick<S3Client, 'send'>;
  * - 404 `NoSuchKey` when the request had `If-Match`: the object it named is gone, so the condition cannot hold.
  *   (S3 answers 404, not 412, for `If-Match` on a missing key; the live suite pins it.)
  */
-export function refusalStatus(error: unknown, hadIfMatch: boolean): number | null {
+export const refusalStatus = (error: unknown, hadIfMatch: boolean): number | null => {
   const { name, $metadata } = error as { name?: string; $metadata?: { httpStatusCode?: number } };
   const status = $metadata?.httpStatusCode;
   if (name === 'PreconditionFailed' || name === 'ConditionalRequestConflict' || status === 412 || status === 409) {
@@ -22,10 +22,10 @@ export function refusalStatus(error: unknown, hadIfMatch: boolean): number | nul
   }
   if (hadIfMatch && error instanceof NoSuchKey) return 404;
   return null;
-}
+};
 
 /** A GET or HEAD of a key that is not there: `NoSuchKey` on GET, `NotFound` on HEAD (a HEAD has no body to name the error). */
-export function isMissingKey(error: unknown): boolean {
+export const isMissingKey = (error: unknown): boolean => {
   const { name } = error as { name?: string };
   return name === 'NoSuchKey' || name === 'NotFound';
-}
+};

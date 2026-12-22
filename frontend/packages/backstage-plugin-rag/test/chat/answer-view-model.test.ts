@@ -7,7 +7,14 @@ import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import ReactMarkdown from 'react-markdown';
-import { citationLinker, ragErrorMessage, toAnswerView, toCitationView, toErrorView, type CitationView } from '../../src/chat/answer-view-model.js';
+import {
+  citationLinker,
+  ragErrorMessage,
+  toAnswerView,
+  toCitationView,
+  toErrorView,
+  type CitationView,
+} from '../../src/chat/answer-view-model.js';
 import { RAG_ERROR_KIND } from '../../src/chat/errors.js';
 import { GUARDRAIL_BLOCK_TEXT } from '../../src/chat/types.js';
 import type { RagAnswer, RagError } from '../../src/chat/types.js';
@@ -58,7 +65,10 @@ describe('citationLinker: citation markers', () => {
   const B = pill(2, 'https://docs.example.com/b');
 
   it('links [n] to source n when that source has a web link, and leaves an s3 source and an unknown number as text', () => {
-    const citations = [{ index: 1, label: 'A', href: 'https://docs.example.com/a' }, { index: 2, label: 'B', href: null }];
+    const citations = [
+      { index: 1, label: 'A', href: 'https://docs.example.com/a' },
+      { index: 2, label: 'B', href: null },
+    ];
     expect(html('See [1], [2] and [7].', citations)).toBe(`<p>See ${A}, [2] and [7].</p>`);
   });
 
@@ -84,7 +94,9 @@ describe('citationLinker: citation markers', () => {
   });
 
   it('leaves an image reference ![img][1] with its definition alone', () => {
-    expect(html('![img][1]\n\n[1]: https://x.example/i.png')).toBe('<p><img src="https://x.example/i.png" alt="img"/></p>');
+    expect(html('![img][1]\n\n[1]: https://x.example/i.png')).toBe(
+      '<p><img src="https://x.example/i.png" alt="img"/></p>',
+    );
   });
 
   it('leaves a marker inside link text alone', () => {
@@ -311,7 +323,7 @@ describe('toCitationView updated date', () => {
     const seconds = Date.UTC(2026, 10, 20, 12) / 1000;
     const view = toCitationView({ title: 'A', modifiedAt: seconds }, 1);
     expect(view.updated).toBe(
-      `updated ${new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`
+      `updated ${new Date(seconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' })}`,
     );
     expect(view.updated).toMatch(/2026/);
   });
@@ -328,10 +340,10 @@ describe('ragErrorMessage', () => {
     expect(message).toBe('HIBA refused this request. If you use Backstage, sign in again.');
   });
 
-  it('passes a backend error through untouched and never shows a network failure\'s raw text', () => {
+  it("passes a backend error through untouched and never shows a network failure's raw text", () => {
     expect(ragErrorMessage({ error: 'text is required', kind: 'retrieval/invalid-input' })).toBe('text is required');
     expect(ragErrorMessage({ error: 'Failed to fetch', kind: RAG_ERROR_KIND.network })).toBe(
-      "Couldn't connect to HIBA. Check your connection and try again."
+      "Couldn't connect to HIBA. Check your connection and try again.",
     );
   });
 });

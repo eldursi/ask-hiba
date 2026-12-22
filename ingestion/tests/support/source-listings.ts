@@ -2,7 +2,7 @@
 import type { ConfluenceSource, PageSummary } from '../../core/confluence-source.js';
 import type { GitLabFile, GitLabSource, ProjectHead } from '../../core/gitlab-source.js';
 
-export async function gitlabFiles(source: GitLabSource, project: string, head: ProjectHead): Promise<GitLabFile[]> {
+export const gitlabFiles = async (source: GitLabSource, project: string, head: ProjectHead): Promise<GitLabFile[]> => {
   const files: GitLabFile[] = [];
   let next = '1';
   do {
@@ -11,9 +11,13 @@ export async function gitlabFiles(source: GitLabSource, project: string, head: P
     next = following;
   } while (next);
   return files;
-}
+};
 
-export async function confluencePages(source: ConfluenceSource, space: string, spaceId: string): Promise<PageSummary[]> {
+export const confluencePages = async (
+  source: ConfluenceSource,
+  space: string,
+  spaceId: string,
+): Promise<PageSummary[]> => {
   const pages: PageSummary[] = [];
   let next: string | null = null;
   do {
@@ -36,4 +40,4 @@ export async function confluencePages(source: ConfluenceSource, space: string, s
     } while (next !== null);
   }
   return pages.map((page) => ({ ...page, deprecated: deprecated.has(page.pageId) }));
-}
+};

@@ -11,14 +11,14 @@ const DIR = join(REPO, 'bruno', 'rag-system');
 const requestFiles = readdirSync(DIR).filter((f) => f.endsWith('.bru') && f !== 'collection.bru');
 
 // Returns the body of a top-level `name { ... }` block (closing brace alone at column 0).
-function block(text: string, name: string): string | undefined {
+const block = (text: string, name: string): string | undefined => {
   const m = new RegExp(`^${name} \\{\\n([\\s\\S]*?)^\\}`, 'm').exec(text);
   return m?.[1];
-}
-function urlOf(text: string): string {
+};
+const urlOf = (text: string): string => {
   const m = /^(?:get|post) \{\n\s+url: (.+)$/m.exec(text);
   return m?.[1]?.trim() ?? '';
-}
+};
 
 describe('bruno collection', () => {
   const texts = requestFiles.map((f) => ({ f, text: readFileSync(join(DIR, f), 'utf8') }));

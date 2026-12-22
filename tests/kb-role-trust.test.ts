@@ -8,7 +8,8 @@ describe('Knowledge Base service role trust policy', () => {
   it('requires aws:SourceAccount and an aws:SourceArn ArnLike on knowledge-base/*', () => {
     const template = synthIngestion();
     const kbRoles = Object.values(template.findResources('AWS::IAM::Role')).filter((r: any) =>
-      JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('bedrock.amazonaws.com'));
+      JSON.stringify(r.Properties.AssumeRolePolicyDocument).includes('bedrock.amazonaws.com'),
+    );
     expect(kbRoles).toHaveLength(1);
     const statement = (kbRoles[0] as any).Properties.AssumeRolePolicyDocument.Statement[0];
     expect(statement.Condition.StringEquals['aws:SourceAccount']).toBeDefined();

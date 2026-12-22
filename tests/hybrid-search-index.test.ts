@@ -16,10 +16,14 @@ describe('the vector index for hybrid search', () => {
   });
 
   it('turns on full-text search for AMAZON_BEDROCK_TEXT (default analyzer) with the documented S3 Vectors API call', () => {
-    const calls = Object.values(template.findResources('Custom::AWS')).filter((r) => JSON.stringify(r).includes('updateMetadataConfiguration'));
+    const calls = Object.values(template.findResources('Custom::AWS')).filter((r) =>
+      JSON.stringify(r).includes('updateMetadataConfiguration'),
+    );
     expect(calls).toHaveLength(1);
     // `Create` is a JSON string joined around the index ARN token (Fn::Join): read it unescaped.
-    const text = JSON.stringify(Stack.of(ingestion).resolve((calls[0]!.Properties as { Create: unknown }).Create)).replace(/\\"/g, '"');
+    const text = JSON.stringify(
+      Stack.of(ingestion).resolve((calls[0]!.Properties as { Create: unknown }).Create),
+    ).replace(/\\"/g, '"');
     expect(text).toContain('"service":"S3Vectors"');
     expect(text).toContain('"action":"updateMetadataConfiguration"');
     expect(text).toContain('"textSearchConfigurations":[{"metadataKey":"AMAZON_BEDROCK_TEXT"}]');
@@ -31,7 +35,9 @@ describe('the vector index for hybrid search', () => {
 
   it('lets the custom resource call only UpdateMetadataConfiguration, only on this index', () => {
     const policies = JSON.stringify(Stack.of(ingestion).resolve(template.findResources('AWS::IAM::Policy')));
-    const statement = JSON.parse(policies.match(/\{[^{}]*"Action":"s3vectors:UpdateMetadataConfiguration"[^{}]*\{[^{}]*\}[^{}]*\}/)![0]) as { Resource: unknown };
+    const statement = JSON.parse(
+      policies.match(/\{[^{}]*"Action":"s3vectors:UpdateMetadataConfiguration"[^{}]*\{[^{}]*\}[^{}]*\}/)![0],
+    ) as { Resource: unknown };
     expect(JSON.stringify(statement.Resource)).toContain('IndexArn');
     expect(policies).not.toContain('"s3vectors:*"');
   });
@@ -39,10 +45,15 @@ describe('the vector index for hybrid search', () => {
   it('exposes the index ARN and the embedding model ARN the Knowledge Base uses', () => {
     const resolve = (v: string) => Stack.of(ingestion).resolve(v);
     expect(JSON.stringify(resolve(ingestion.vectorIndexArn))).toContain('IndexArn');
-    expect(JSON.stringify(resolve(ingestion.embeddingModelArn))).toContain('foundation-model/amazon.titan-embed-text-v2');
+    expect(JSON.stringify(resolve(ingestion.embeddingModelArn))).toContain(
+      'foundation-model/amazon.titan-embed-text-v2',
+    );
     const kb = Object.values(template.findResources('AWS::Bedrock::KnowledgeBase'))[0]!;
-    const kbEmbedding = (kb.Properties as { KnowledgeBaseConfiguration: { VectorKnowledgeBaseConfiguration: { EmbeddingModelArn: unknown } } })
-      .KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn;
+    const kbEmbedding = (
+      kb.Properties as {
+        KnowledgeBaseConfiguration: { VectorKnowledgeBaseConfiguration: { EmbeddingModelArn: unknown } };
+      }
+    ).KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn;
     expect(resolve(ingestion.embeddingModelArn)).toEqual(kbEmbedding);
   });
 });

@@ -26,11 +26,15 @@ afterAll(() => {
 });
 
 /** A fresh outdir that is removed when the test file ends (for code that builds its own `App`, such as `buildApp`). */
-export function testOutdir(): string {
+export const testOutdir = (): string => {
   const outdir = mkdtempSync(join(tmpdir(), 'rag-synth-'));
   outdirs.push(outdir);
   return outdir;
-}
+};
 
 export const testApp = (props: AppProps = {}): App =>
-  new App({ ...props, context: { ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...props.context }, outdir: props.outdir ?? testOutdir() });
+  new App({
+    ...props,
+    context: { ...NO_BUNDLING, embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, ...props.context },
+    outdir: props.outdir ?? testOutdir(),
+  });

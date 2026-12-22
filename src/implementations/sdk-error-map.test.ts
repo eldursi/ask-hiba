@@ -61,9 +61,7 @@ describe('a provider access or Legacy-model refusal', () => {
   });
 
   it('keeps a plain ValidationException as our request bug', () => {
-    expect(toRetrievalError(awsError('ValidationException', 'input too long')).kind).toBe(
-      'retrieval/invalid-input',
-    );
+    expect(toRetrievalError(awsError('ValidationException', 'input too long')).kind).toBe('retrieval/invalid-input');
   });
 });
 
@@ -80,7 +78,6 @@ describe('what happens to an error the map has never seen', () => {
   ])('%s is treated as transient', (_label, thrown) => {
     expect(toRetrievalError(thrown).kind).toBe('retrieval/backend-unavailable');
   });
-
 });
 
 describe('the message survives for the audit record', () => {
@@ -88,9 +85,7 @@ describe('the message survives for the audit record', () => {
     // The serving boundary gives the caller safe copy only, so the audit record must keep the
     // detail. If the map dropped the message, the traceId would lead to a record with nothing in it.
     for (const name of ['ValidationException', 'AccessDeniedException', 'ThrottlingException']) {
-      expect(toRetrievalError(awsError(name, 'region eu-west-1, kb-abc123')).message).toContain(
-        'kb-abc123',
-      );
+      expect(toRetrievalError(awsError(name, 'region eu-west-1, kb-abc123')).message).toContain('kb-abc123');
     }
   });
 });

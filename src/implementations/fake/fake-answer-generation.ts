@@ -8,7 +8,10 @@ import type { AnswerGeneration } from '../../modules/interfaces/answer-generatio
 export class FakeAnswerGeneration implements AnswerGeneration {
   constructor(private readonly canned: Draft = FakeAnswerGeneration.defaultDraft()) {}
 
-  async generate(_question: Question, _history: readonly Turn[]): Promise<Result<Draft, RetrievalError | GenerationError>> {
+  async generate(
+    _question: Question,
+    _history: readonly Turn[],
+  ): Promise<Result<Draft, RetrievalError | GenerationError>> {
     return ok(this.canned);
   }
 

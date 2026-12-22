@@ -38,7 +38,8 @@ export class DynamoConversationStore implements ConversationStore {
       if (!out.Item || typeof ttl !== 'number' || !Number.isFinite(ttl) || ttl <= epochSeconds()) return ok([]);
       const raw = out.Item.turns;
       const turns = Array.isArray(raw) ? raw.map(toTurn) : [undefined];
-      if (turns.some((t) => t === undefined)) return err({ kind: 'conversation/backend-unavailable', message: 'malformed conversation item' });
+      if (turns.some((t) => t === undefined))
+        return err({ kind: 'conversation/backend-unavailable', message: 'malformed conversation item' });
       return ok(turns as RecordedTurn[]);
     } catch (e) {
       return err({ kind: 'conversation/backend-unavailable', message: errorMessage(e) });
@@ -56,17 +57,28 @@ export class DynamoConversationStore implements ConversationStore {
       const stored = await this.recent(sessionId);
       if (!stored.ok) return stored;
       const lastStored = stored.value.at(-1)?.turnNumber ?? 0;
-      const window = capTurns([...stored.value, { ...added, turnNumber: lastStored + 1 }].slice(-this.config.windowTurns), sessionId);
+      const window = capTurns(
+        [...stored.value, { ...added, turnNumber: lastStored + 1 }].slice(-this.config.windowTurns),
+        sessionId,
+      );
       // An expired item reads as empty but can still exist until DynamoDB deletes it.
       if (await this.put(sessionId, window, lastStored, lastStored === 0)) return ok(undefined);
-      return err({ kind: 'conversation/backend-unavailable', message: 'conversation changed by another request twice' });
+      return err({
+        kind: 'conversation/backend-unavailable',
+        message: 'conversation changed by another request twice',
+      });
     } catch (e) {
       return err({ kind: 'conversation/backend-unavailable', message: errorMessage(e) });
     }
   }
 
   // false when the condition fails; any other failure throws.
-  private async put(sessionId: string, turns: readonly RecordedTurn[], previousTurn: number, replaceExpired = false): Promise<boolean> {
+  private async put(
+    sessionId: string,
+    turns: readonly RecordedTurn[],
+    previousTurn: number,
+    replaceExpired = false,
+  ): Promise<boolean> {
     const now = epochSeconds();
     try {
       await this.client.send(
@@ -75,9 +87,11 @@ export class DynamoConversationStore implements ConversationStore {
           Item: { sessionId, turns, lastTurn: turns.at(-1)?.turnNumber ?? 0, ttl: now + TTL_SECONDS },
           ...(previousTurn === 0
             ? {
-              ConditionExpression: replaceExpired ? 'attribute_not_exists(sessionId) OR ttl <= :now' : 'attribute_not_exists(sessionId)',
-              ...(replaceExpired ? { ExpressionAttributeValues: { ':now': now } } : {}),
-            }
+                ConditionExpression: replaceExpired
+                  ? 'attribute_not_exists(sessionId) OR ttl <= :now'
+                  : 'attribute_not_exists(sessionId)',
+                ...(replaceExpired ? { ExpressionAttributeValues: { ':now': now } } : {}),
+              }
             : { ConditionExpression: 'lastTurn = :prev', ExpressionAttributeValues: { ':prev': previousTurn } }),
         }),
       );
@@ -89,20 +103,28 @@ export class DynamoConversationStore implements ConversationStore {
   }
 }
 
-function toTurn(value: unknown): RecordedTurn | undefined {
+const toTurn = (value: unknown): RecordedTurn | undefined => {
   const { turnNumber, question, answer, createdAt, sources } = (value ?? {}) as Record<string, unknown>;
-  if (!Number.isInteger(turnNumber) || typeof question !== 'string' || typeof answer !== 'string' || typeof createdAt !== 'string') return undefined;
+  if (
+    !Number.isInteger(turnNumber) ||
+    typeof question !== 'string' ||
+    typeof answer !== 'string' ||
+    typeof createdAt !== 'string'
+  )
+    return undefined;
   const cited = toSources(sources);
   return { turnNumber: turnNumber as number, question, answer, createdAt, ...(cited ? { sources: cited } : {}) };
-}
+};
 
 // Malformed sources read as none: a soft fault, never an error.
-function toSources(value: unknown): Passage[] | undefined {
+const toSources = (value: unknown): Passage[] | undefined => {
   if (!Array.isArray(value)) return undefined;
   const out: Passage[] = [];
   for (const item of value) {
     const { key, title, sourceUri, modifiedAt, text } = (item ?? {}) as Record<string, unknown>;
-    const optional = [key, title, sourceUri].every((v) => v === undefined || typeof v === 'string') && (modifiedAt === undefined || typeof modifiedAt === 'number');
+    const optional =
+      [key, title, sourceUri].every((v) => v === undefined || typeof v === 'string') &&
+      (modifiedAt === undefined || typeof modifiedAt === 'number');
     if (typeof text !== 'string' || !optional) return undefined;
     out.push({
       ...(key !== undefined ? { key: key as string } : {}),
@@ -113,4 +135,4 @@ function toSources(value: unknown): Passage[] | undefined {
     });
   }
   return out;
-}
+};

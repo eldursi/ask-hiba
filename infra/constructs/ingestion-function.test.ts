@@ -39,7 +39,10 @@ describe('the temp folder of the bundled files does not outlive the synth', () =
         throw new Error('staging failed');
       });
       try {
-        const app = new App({ outdir: mkdtempSync(join(root, 'out-')), context: { embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, gitlabProjects: 'team/a', confluenceSpaces: 'ENG' } });
+        const app = new App({
+          outdir: mkdtempSync(join(root, 'out-')),
+          context: { embeddingModelArn: TEST_EMBEDDING_MODEL_ARN, gitlabProjects: 'team/a', confluenceSpaces: 'ENG' },
+        });
         expect(() => buildIngestionStack(app, false)).toThrow('staging failed');
       } finally {
         spy.mockRestore();

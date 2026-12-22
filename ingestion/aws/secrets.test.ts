@@ -4,15 +4,17 @@ import { GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';
 import { describe, expect, it } from 'vitest';
 import { readConfluenceCredentials, readGitLabToken, type SecretsSender } from './secrets.js';
 
-function secrets(value: string | undefined) {
+const secrets = (value: string | undefined) => {
   const asked: unknown[] = [];
-  const client = { send: async (command: unknown) => {
-    if (!(command instanceof GetSecretValueCommand)) throw new Error('unexpected command');
-    asked.push(command.input.SecretId);
-    return { SecretString: value };
-  } } as unknown as SecretsSender;
+  const client = {
+    send: async (command: unknown) => {
+      if (!(command instanceof GetSecretValueCommand)) throw new Error('unexpected command');
+      asked.push(command.input.SecretId);
+      return { SecretString: value };
+    },
+  } as unknown as SecretsSender;
   return { client, asked };
-}
+};
 
 describe('GitLab token', () => {
   it('a raw secret is the token', async () => {
@@ -34,18 +36,25 @@ describe('GitLab token', () => {
 
 describe('Confluence credentials', () => {
   it('email and token are read', async () => {
-    expect(await readConfluenceCredentials(secrets('{"email": "e@x", "token": "t"}').client, 'arn:x')).toEqual({ email: 'e@x', token: 't' });
+    expect(await readConfluenceCredentials(secrets('{"email": "e@x", "token": "t"}').client, 'arn:x')).toEqual({
+      email: 'e@x',
+      token: 't',
+    });
   });
 
   it('a secret without both fields fails with a clear message', async () => {
     for (const value of ['{"email": "e@x"}', '{"token": "t"}', '{}', '', undefined]) {
-      await expect(readConfluenceCredentials(secrets(value).client, 'arn:x'), String(value)).rejects.toThrow("Confluence secret must contain both 'email' and 'token'");
+      await expect(readConfluenceCredentials(secrets(value).client, 'arn:x'), String(value)).rejects.toThrow(
+        "Confluence secret must contain both 'email' and 'token'",
+      );
     }
   });
 
   // JSON.parse puts the start of the text into its message, so a raw token would reach the logs.
   it('a secret that is not JSON fails with the same message, and the error holds no part of the secret', async () => {
-    const error: unknown = await readConfluenceCredentials(secrets('not-json').client, 'arn:x').catch((e: unknown) => e);
+    const error: unknown = await readConfluenceCredentials(secrets('not-json').client, 'arn:x').catch(
+      (e: unknown) => e,
+    );
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toBe("Confluence secret must contain both 'email' and 'token'");
     expect((error as Error).cause).toBeUndefined();

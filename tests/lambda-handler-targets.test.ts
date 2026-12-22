@@ -17,34 +17,34 @@ const constructFiles = (): string[] =>
  * …segments)`. Collected across every construct because a handler string and the root it resolves
  * against need not sit in the same file.
  */
-function declaredRoots(): string[] {
+const declaredRoots = (): string[] => {
   const roots = constructFiles().flatMap((f) => {
     const src = readFileSync(join(CONSTRUCTS, f), 'utf8');
-    return [...src.matchAll(/const \w+ = join\(dirname\(fileURLToPath\(import\.meta\.url\)\),([^)]*)\)/g)].map((m) =>
+    return [...src.matchAll(/const \w+ = join\(\s*dirname\(fileURLToPath\(import\.meta\.url\)\),([^)]*)\)/g)].map((m) =>
       join(CONSTRUCTS, ...[...m[1]!.matchAll(/'([^']+)'/g)].map((s) => s[1]!)),
     );
   });
   return [...new Set(roots)];
-}
+};
 
 /** Every `handler: '…'` string the constructs deploy. */
-function handlerStrings(): string[] {
+const handlerStrings = (): string[] => {
   const found = constructFiles().flatMap((f) =>
     [...readFileSync(join(CONSTRUCTS, f), 'utf8').matchAll(/handler: '([^']+)'/g)].map((m) => m[1]!),
   );
   return [...new Set(found)];
-}
+};
 
 /** Every `entryFile: '…'` string the constructs pass to `ingestionFunction`. */
-function entryFiles(): string[] {
+const entryFiles = (): string[] => {
   const found = constructFiles().flatMap((f) =>
     [...readFileSync(join(CONSTRUCTS, f), 'utf8').matchAll(/entryFile: '([^']+)'/g)].map((m) => m[1]!),
   );
   return [...new Set(found)];
-}
+};
 
 /** Does `handler` name something that exists under `root`? */
-function resolvesUnder(root: string, handler: string): boolean {
+const resolvesUnder = (root: string, handler: string): boolean => {
   const parts = handler.split('.');
   const fn = parts[parts.length - 1]!;
   if (/\.(ts|mjs|js)$/.test(root)) {
@@ -58,25 +58,35 @@ function resolvesUnder(root: string, handler: string): boolean {
   // Otherwise the leading segments are a file path within the root.
   const stem = join(root, ...parts.slice(0, -1));
   return ['.mjs', '.js', '.ts'].some((ext) => existsSync(stem + ext) && exportsName(stem + ext, fn));
-}
+};
 
-function exportsName(file: string, name: string): boolean {
+const exportsName = (file: string, name: string): boolean => {
   return new RegExp(`export (const|function|async function) ${name}\\b`, 'm').test(readFileSync(file, 'utf8'));
-}
+};
 
 describe('every deployed Lambda handler string names a function that exists', () => {
   it('finds handlers and roots to check, so this cannot pass by matching nothing', () => {
     // 1 distinct string: 'handler', which every Node.js Lambda uses.
-    expect(handlerStrings().length, 'no `handler:` strings found - the constructs changed shape').toBeGreaterThanOrEqual(1);
+    expect(
+      handlerStrings().length,
+      'no `handler:` strings found - the constructs changed shape',
+    ).toBeGreaterThanOrEqual(1);
     expect(declaredRoots().length, 'no asset roots found - the constructs changed shape').toBeGreaterThan(2);
     // The 6 ingestion Lambdas: 2 importers, cleanup, acceptance, finalisation and the queue consumer.
-    expect(entryFiles().length, 'no `entryFile:` strings found - the constructs changed shape').toBeGreaterThanOrEqual(6);
+    expect(entryFiles().length, 'no `entryFile:` strings found - the constructs changed shape').toBeGreaterThanOrEqual(
+      6,
+    );
   });
 
   it('resolves each ingestion entry file to a file that exports `handler`', () => {
     const roots = declaredRoots();
-    const unresolved = entryFiles().filter((file) => !roots.some((r) => existsSync(join(r, file)) && exportsName(join(r, file), 'handler')));
-    expect(unresolved, 'an entryFile names nothing, or a file with no exported `handler`: the bundle would start no function').toEqual([]);
+    const unresolved = entryFiles().filter(
+      (file) => !roots.some((r) => existsSync(join(r, file)) && exportsName(join(r, file), 'handler')),
+    );
+    expect(
+      unresolved,
+      'an entryFile names nothing, or a file with no exported `handler`: the bundle would start no function',
+    ).toEqual([]);
   });
 
   it('resolves each one against a declared asset root', () => {

@@ -28,8 +28,11 @@ import type { SendClient } from './send-client.js';
 
 export const INGESTION_REGION = 'eu-west-1';
 
-const handler = (connectionTimeout: number, requestTimeout: number) =>
-  ({ connectionTimeout, requestTimeout, throwOnRequestTimeout: true });
+const handler = (connectionTimeout: number, requestTimeout: number) => ({
+  connectionTimeout,
+  requestTimeout,
+  throwOnRequestTimeout: true,
+});
 
 /** The Region and the HTTP timeouts (ms) of a client: the 3 kinds above. Exported for the tests. */
 export const CLIENT_CONFIG = {
@@ -38,7 +41,8 @@ export const CLIENT_CONFIG = {
   cloudWatch: { region: INGESTION_REGION, maxAttempts: 2, requestHandler: handler(2_000, 3_000) },
 } as const;
 
-export const dynamoDocumentClient = (): SendClient => DynamoDBDocumentClient.from(new DynamoDBClient(CLIENT_CONFIG.control));
+export const dynamoDocumentClient = (): SendClient =>
+  DynamoDBDocumentClient.from(new DynamoDBClient(CLIENT_CONFIG.control));
 export const s3Client = (): S3Client => new S3Client(CLIENT_CONFIG.s3);
 export const secretsClient = (): SecretsManagerClient => new SecretsManagerClient(CLIENT_CONFIG.control);
 export const stepFunctionsClient = (): SendClient => new SFNClient(CLIENT_CONFIG.control);

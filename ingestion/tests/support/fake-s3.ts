@@ -6,17 +6,26 @@
 import type { S3Sender } from '../../aws/s3-conditional.js';
 import { createHash } from 'node:crypto';
 import {
-  DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, NoSuchKey, NotFound,
-  PutObjectCommand, S3ServiceException,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  NoSuchKey,
+  NotFound,
+  PutObjectCommand,
+  S3ServiceException,
 } from '@aws-sdk/client-s3';
 
-
 /** The error S3 answers when a conditional write or delete loses (`code` and `status` default to 412). */
-export function preconditionFailed(code = 'PreconditionFailed', status = 412): S3ServiceException {
+export const preconditionFailed = (code = 'PreconditionFailed', status = 412): S3ServiceException => {
   return new S3ServiceException({
-    name: code, $fault: 'client', $metadata: { httpStatusCode: status }, message: 'At least one of the pre-conditions you specified did not hold',
+    name: code,
+    $fault: 'client',
+    $metadata: { httpStatusCode: status },
+    message: 'At least one of the pre-conditions you specified did not hold',
   });
-}
+};
 
 /** The 409 S3 answers when 2 conditional writes (or a write and a delete) of 1 key overlap. */
 export const conditionalConflict = (): S3ServiceException => preconditionFailed('ConditionalRequestConflict', 409);
@@ -24,11 +33,20 @@ export const conditionalConflict = (): S3ServiceException => preconditionFailed(
 /** The ETag S3 gives a single-PUT object in an SSE-S3 bucket: the MD5 of the bytes, in double quotes. */
 export const md5Etag = (body: Uint8Array): string => `"${createHash('md5').update(body).digest('hex')}"`;
 
-const noSuchKey = (): NoSuchKey => new NoSuchKey({ message: 'The specified key does not exist.', $metadata: { httpStatusCode: 404 } });
+const noSuchKey = (): NoSuchKey =>
+  new NoSuchKey({ message: 'The specified key does not exist.', $metadata: { httpStatusCode: 404 } });
 
-interface Stored { body: Uint8Array; etag: string }
+interface Stored {
+  body: Uint8Array;
+  etag: string;
+}
 
-export interface PutInput { Key: string; IfMatch?: string; IfNoneMatch?: string; ContentType?: string }
+export interface PutInput {
+  Key: string;
+  IfMatch?: string;
+  IfNoneMatch?: string;
+  ContentType?: string;
+}
 
 export class FakeS3 {
   readonly objects = new Map<string, Stored>();
@@ -55,10 +73,12 @@ export class FakeS3 {
       return this.get(command.input.Key!);
     }
     if (command instanceof HeadObjectCommand) return this.head(command.input.Key!);
-    if (command instanceof DeleteObjectsCommand) return this.removeMany((command.input.Delete?.Objects ?? []).map((o) => o.Key!));
+    if (command instanceof DeleteObjectsCommand)
+      return this.removeMany((command.input.Delete?.Objects ?? []).map((o) => o.Key!));
     if (command instanceof PutObjectCommand) return this.put(command.input as PutInput & { Body: string | Uint8Array });
     if (command instanceof DeleteObjectCommand) return this.remove(command.input as { Key: string; IfMatch?: string });
-    if (command instanceof ListObjectsV2Command) return this.list(command.input.Prefix ?? '', command.input.ContinuationToken);
+    if (command instanceof ListObjectsV2Command)
+      return this.list(command.input.Prefix ?? '', command.input.ContinuationToken);
     throw new Error(`FakeS3 does not answer ${(command as object).constructor.name}`);
   }) as unknown as S3Sender['send'];
 
@@ -67,7 +87,10 @@ export class FakeS3 {
     if (!found) throw noSuchKey();
     return {
       ETag: found.etag,
-      Body: { transformToByteArray: async () => found.body, transformToString: async () => new TextDecoder().decode(found.body) },
+      Body: {
+        transformToByteArray: async () => found.body,
+        transformToString: async () => new TextDecoder().decode(found.body),
+      },
     };
   }
 
@@ -80,7 +103,12 @@ export class FakeS3 {
   }
 
   private put(input: PutInput & { Body: string | Uint8Array }) {
-    this.puts.push({ Key: input.Key, IfMatch: input.IfMatch, IfNoneMatch: input.IfNoneMatch, ContentType: input.ContentType });
+    this.puts.push({
+      Key: input.Key,
+      IfMatch: input.IfMatch,
+      IfNoneMatch: input.IfNoneMatch,
+      ContentType: input.ContentType,
+    });
     if (this.failNextWrite) {
       const error = this.failNextWrite;
       this.failNextWrite = null;
@@ -88,7 +116,8 @@ export class FakeS3 {
     }
     const previous = this.objects.get(input.Key);
     if (input.IfMatch !== undefined && !previous) throw noSuchKey();
-    if ((input.IfNoneMatch === '*' && previous) || (input.IfMatch !== undefined && previous?.etag !== input.IfMatch)) throw preconditionFailed();
+    if ((input.IfNoneMatch === '*' && previous) || (input.IfMatch !== undefined && previous?.etag !== input.IfMatch))
+      throw preconditionFailed();
     const body = typeof input.Body === 'string' ? new TextEncoder().encode(input.Body) : input.Body;
     const etag = md5Etag(body);
     this.objects.set(input.Key, { body, etag });
@@ -117,7 +146,12 @@ export class FakeS3 {
   private removeMany(keys: string[]) {
     this.deleteBatches.push(keys);
     if (keys.length > 1000) {
-      throw new S3ServiceException({ name: 'MalformedXML', $fault: 'client', $metadata: { httpStatusCode: 400 }, message: 'more than 1000 keys' });
+      throw new S3ServiceException({
+        name: 'MalformedXML',
+        $fault: 'client',
+        $metadata: { httpStatusCode: 400 },
+        message: 'more than 1000 keys',
+      });
     }
     const Errors: { Key: string; Code: string }[] = [];
     for (const key of keys) {

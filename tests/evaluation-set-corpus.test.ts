@@ -13,7 +13,7 @@ const CONFLUENCE = repoPath(join('sample-confluence', 'corpus'));
 // A GitLab case names a path in sample-corpus/. A Confluence case names the end of the page URL
 // (`spaces/<SPACE>/pages/<id>/<Title>`), because the citation link is the metadata `url`.
 // Returns the text a reader sees: Confluence HTML loses its tags.
-function sourceText(expectSource: string): string {
+const sourceText = (expectSource: string): string => {
   const page = /^spaces\/([^/]+)\/pages\/(\d+)\//.exec(expectSource);
   if (!page) return readFileSync(join(CORPUS, expectSource), 'utf8');
   const file = join(CONFLUENCE, page[1]!, `${page[2]}.html`);
@@ -21,7 +21,7 @@ function sourceText(expectSource: string): string {
   const url: string = metadata.metadataAttributes.url.value.stringValue;
   if (!citesSource(url, expectSource)) throw new Error(`${file} has url ${url}, not ...${expectSource}`);
   return readFileSync(file, 'utf8').replace(/<[^>]+>/g, ' ');
-}
+};
 
 type Case = { id: string; category: string; query: string; expectSource?: string; expectAnswerContains?: string };
 

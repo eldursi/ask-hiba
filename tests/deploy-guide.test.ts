@@ -41,7 +41,15 @@ describe('deploy guide: commands match the scripts', () => {
   });
 
   it('names every input the pre-deploy checks read, as the script spells it', () => {
-    for (const name of ['expectedAccountId', 'opsAlertEmail', 'EXPECTED_ACCOUNT_ID', 'OPS_ALERT_EMAIL', 'MODEL_PROFILE_ID', 'MODEL_ARN', 'CHECKS_SKIP_MODEL_PROBE']) {
+    for (const name of [
+      'expectedAccountId',
+      'opsAlertEmail',
+      'EXPECTED_ACCOUNT_ID',
+      'OPS_ALERT_EMAIL',
+      'MODEL_PROFILE_ID',
+      'MODEL_ARN',
+      'CHECKS_SKIP_MODEL_PROBE',
+    ]) {
       expect(GUIDE, name).toContain(name);
       expect(DEPLOY_SCRIPT, name).toContain(name);
     }
@@ -63,7 +71,12 @@ const REAL_ACCOUNT_ID = /\b(?!111122223333\b|123456789012\b|111111111111\b)\d{12
 const LIVE_ENDPOINT = /\b[a-z0-9]{10}\.execute-api\.|\b[a-z0-9]{14}\.cloudfront\.net/;
 
 describe('current docs carry no real account id or endpoint', () => {
-  const files = ['README.md', 'docs/deploy-dev-from-a-laptop.md', 'docs/new-dev-account.md', 'docs/sources-and-tokens.md'];
+  const files = [
+    'README.md',
+    'docs/deploy-dev-from-a-laptop.md',
+    'docs/new-dev-account.md',
+    'docs/sources-and-tokens.md',
+  ];
   for (const file of files) {
     it(`${file} has no real account id or live endpoint`, () => {
       const text = read(file);
@@ -79,7 +92,9 @@ describe('deploy guide: the expected quick check result is the real one', () => 
   it('matches what scripts/quick-check.mjs prints against that API', async () => {
     const server = createServer((req, res) => {
       let raw = '';
-      req.on('data', (chunk: Buffer) => { raw += chunk.toString(); });
+      req.on('data', (chunk: Buffer) => {
+        raw += chunk.toString();
+      });
       req.on('end', () => {
         const send = (status: number, body: object) => {
           res.writeHead(status, { 'content-type': 'application/json' });
@@ -95,16 +110,25 @@ describe('deploy guide: the expected quick check result is the real one', () => 
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as { port: number };
     const out = await new Promise<string>((resolve) => {
-      execFile(process.execPath, [root('scripts/quick-check.mjs')], {
-        env: { ...process.env, RAG_BASE_URL: `http://127.0.0.1:${port}/` }, timeout: 60_000,
-      }, (_error, stdout, stderr) => resolve(`${stdout}${stderr}`));
+      execFile(
+        process.execPath,
+        [root('scripts/quick-check.mjs')],
+        {
+          env: { ...process.env, RAG_BASE_URL: `http://127.0.0.1:${port}/` },
+          timeout: 60_000,
+        },
+        (_error, stdout, stderr) => resolve(`${stdout}${stderr}`),
+      );
     });
     await new Promise<void>((resolve) => server.close(() => resolve()));
 
     // Each check's result and name; the run-dependent numbers after ' - ' are not compared.
-    const significant = (text: string) => text.split('\n')
-      .filter((l) => /^(PASS|FAIL|SKIP|Guarded|Checks skipped|QUICK CHECK)/.test(l))
-      .map((l) => (/^(PASS|FAIL|SKIP)/.test(l) ? l.split(' - ')[0] : l)).join('\n');
+    const significant = (text: string) =>
+      text
+        .split('\n')
+        .filter((l) => /^(PASS|FAIL|SKIP|Guarded|Checks skipped|QUICK CHECK)/.test(l))
+        .map((l) => (/^(PASS|FAIL|SKIP)/.test(l) ? l.split(' - ')[0] : l))
+        .join('\n');
     const marker = UPDATE_GUIDE.indexOf('EXPECTED-QUICK-CHECK-RESULT');
     expect(marker, 'the guide needs an EXPECTED-QUICK-CHECK-RESULT marker before the output block').toBeGreaterThan(-1);
     const block = UPDATE_GUIDE.slice(marker).match(/```text\n([\s\S]*?)```/);

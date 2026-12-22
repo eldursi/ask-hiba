@@ -34,7 +34,7 @@ interface ProductionApp {
   readonly trustedOrigins: readonly string[];
 }
 
-export function createProductionApp(env: NodeJS.ProcessEnv = process.env): ProductionApp {
+export const createProductionApp = (env: NodeJS.ProcessEnv = process.env): ProductionApp => {
   // The one read of the environment (contracts/query-settings.ts): a missing required variable or a
   // bad value fails here, at cold start, with the same message as at synth.
   const settings = readQuerySettings(env);
@@ -72,14 +72,19 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
       rewriteModelArn: settings.nonAnswerCheckModelArn,
       inputOutputGuardrail: { guardrailId: settings.ioGuardrailId, guardrailVersion: settings.ioGuardrailVersion },
     },
-    rerankerModelArn ? { client: deadlineAwareClient(makeBedrockRerankClient()), modelArn: rerankerModelArn } : undefined,
+    rerankerModelArn
+      ? { client: deadlineAwareClient(makeBedrockRerankClient()), modelArn: rerankerModelArn }
+      : undefined,
   );
 
   const answerPath = new AnswerPath({
     generation,
     // Follow-up conversations, saved after the Answer policy.
     conversation: new Conversation(
-      new DynamoConversationStore(docClient, { tableName: settings.conversationTableName, windowTurns: settings.conversationWindowTurns }),
+      new DynamoConversationStore(docClient, {
+        tableName: settings.conversationTableName,
+        windowTurns: settings.conversationWindowTurns,
+      }),
       settings.conversationWindowTurns,
     ),
     costGuard: new DynamoCostGuard(
@@ -126,5 +131,11 @@ export function createProductionApp(env: NodeJS.ProcessEnv = process.env): Produ
     sharedSecret = extensionSecret(settings.apiProtectionSecretArn, env);
   }
 
-  return { answerPath, auditLog, feedback, trustedOrigins: settings.allowedOrigins, ...(sharedSecret ? { sharedSecret } : {}) };
-}
+  return {
+    answerPath,
+    auditLog,
+    feedback,
+    trustedOrigins: settings.allowedOrigins,
+    ...(sharedSecret ? { sharedSecret } : {}),
+  };
+};

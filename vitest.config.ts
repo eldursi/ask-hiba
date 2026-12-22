@@ -4,7 +4,14 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts', 'contracts/**/*.test.ts', 'ingestion/**/*.test.ts', 'infra/**/*.test.ts', 'tests/**/*.test.ts', 'eval/**/*.test.ts'],
+    include: [
+      'src/**/*.test.ts',
+      'contracts/**/*.test.ts',
+      'ingestion/**/*.test.ts',
+      'infra/**/*.test.ts',
+      'tests/**/*.test.ts',
+      'eval/**/*.test.ts',
+    ],
     // Synth-backed tests build a CDK stack each and can pass 5 s under load; 20 s still shows a hang.
     testTimeout: 20_000,
   },

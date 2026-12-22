@@ -4,31 +4,55 @@
 // as RagFlow; this is the recap before the AWS architecture.
 // Steps: 0 a person asks a question · 1 the question becomes numbers · 2 similarity search in the vector store ·
 // 3 the best chunks go into the prompt, with the question · 4 the LLM writes the answer · 5 the answer goes back.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const LAST = 5
-const TOP = 112, BOT = 336 // row centres
-const LAP = 120, MID = 430, RIGHT = 790 // column centres
+const LAST = 5;
+const TOP = 112,
+  BOT = 336; // row centres
+const LAP = 120,
+  MID = 430,
+  RIGHT = 790; // column centres
 // Each arrow moves on its own step and again on the last step, when the whole loop runs.
-const fl = (at: number) => [at, LAST]
+const fl = (at: number) => [at, LAST];
 // An annotation is full strength on its own step and the last step, softer once the walkthrough moves on.
-const note = (at: number) => (s.value < at ? 0 : s.value === at || s.value === LAST ? 1 : 0.55)
+const note = (at: number) => (s.value < at ? 0 : s.value === at || s.value === LAST ? 1 : 0.55);
 
 const notes = [
   { at: 0, x: LAP, y: 26, lines: ['you ask a question'], anchor: 'middle', a: '' },
-  { at: 1, x: MID, y: 28, lines: ['turns the question into numbers'], anchor: 'middle', a: `M${MID - 30},36 C${MID - 40},44 ${MID - 40},48 ${MID - 34},56` },
-  { at: 2, x: RIGHT, y: 22, lines: ['finds the chunks nearest in meaning'], anchor: 'middle', a: `M${RIGHT + 60},30 C${RIGHT + 72},36 ${RIGHT + 74},40 ${RIGHT + 68},50` },
+  {
+    at: 1,
+    x: MID,
+    y: 28,
+    lines: ['turns the question into numbers'],
+    anchor: 'middle',
+    a: `M${MID - 30},36 C${MID - 40},44 ${MID - 40},48 ${MID - 34},56`,
+  },
+  {
+    at: 2,
+    x: RIGHT,
+    y: 22,
+    lines: ['finds the chunks nearest in meaning'],
+    anchor: 'middle',
+    a: `M${RIGHT + 60},30 C${RIGHT + 72},36 ${RIGHT + 74},40 ${RIGHT + 68},50`,
+  },
   { at: 3, x: 806, y: 192, lines: ['the best chunks', 'go into the prompt,', 'with the question'], a: '' },
-  { at: 4, x: MID, y: 418, lines: ['writes the answer from those chunks'], anchor: 'middle', a: `M${MID - 150},406 C${MID - 160},398 ${MID - 140},386 ${MID - 100},382` },
+  {
+    at: 4,
+    x: MID,
+    y: 418,
+    lines: ['writes the answer from those chunks'],
+    anchor: 'middle',
+    a: `M${MID - 150},406 C${MID - 160},398 ${MID - 140},386 ${MID - 100},382`,
+  },
   { at: 5, x: 138, y: 236, lines: ['the answer comes back,', 'with its sources'], a: '' },
-] as { at: number, x: number, y: number, lines: string[], anchor?: 'middle', a: string }[]
+] as { at: number; x: number; y: number; lines: string[]; anchor?: 'middle'; a: string }[];
 </script>
 
 <template>

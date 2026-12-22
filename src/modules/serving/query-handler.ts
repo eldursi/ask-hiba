@@ -85,22 +85,46 @@ const ERROR_PRESENTATION = {
   'answering/timeout': { status: 504, message: 'The answer took too long and was stopped. Try again.' },
   'retrieval/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
   'generation/invalid-input': { status: 502, message: 'That question could not be processed. Try rephrasing it.' },
-  'generation/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'generation/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'retrieval/permanent': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'retrieval/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'cost/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'grounding/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'audit/backend-unavailable': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
-  'serving/unexpected': { status: 502, message: 'Something went wrong on our side and the question was not answered. Please try again shortly.' },
+  'generation/permanent': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'generation/backend-unavailable': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'retrieval/permanent': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'retrieval/backend-unavailable': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'cost/backend-unavailable': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'grounding/backend-unavailable': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'audit/backend-unavailable': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
+  'serving/unexpected': {
+    status: 502,
+    message: 'Something went wrong on our side and the question was not answered. Please try again shortly.',
+  },
 } satisfies Record<AppError['kind'], { status: number; message: string }>;
 
 // Keep the internal reason or error message in the audit record. Do not include it in the response.
-function auditDetailForError(error: AppError): string {
+const auditDetailForError = (error: AppError): string => {
   if ('reason' in error) return error.reason;
   if ('message' in error) return error.message;
   return assertNever(error);
-}
+};
 
 // One /query request as the serving module sees it: the fields for the response and audit record.
 // `routed` reached the answer path; `rejected` was refused at the edge before it.
@@ -142,24 +166,29 @@ const AUDIT_FAILURE_POLICY = { routed: 'fail-closed', rejected: 'best-effort' } 
 
 // Share of retrieved passages the answer cited, 0-100. Read by the response and audit record, so a support
 // conversation and the audit trail cannot describe the same answer differently.
-function contextUsagePercent({ result, retrievedSources }: QueryOutcome): number {
+const contextUsagePercent = ({ result, retrievedSources }: QueryOutcome): number => {
   if (!result.ok || result.value.refused || !retrievedSources?.length) return 0;
   return Math.round((retrievedSources.filter((source) => source.cited).length / retrievedSources.length) * 100);
-}
+};
 
-function diagnosticsOf(served: RoutedQuery): ResponseDiagnostics {
+const diagnosticsOf = (served: RoutedQuery): ResponseDiagnostics => {
   return { latencyMs: served.latencyMs, traceId: served.traceId };
-}
+};
 
-function errorResponse(diagnostics: ResponseDiagnostics, error: AppError, index?: IndexStatus): QueryResponse {
+const errorResponse = (diagnostics: ResponseDiagnostics, error: AppError, index?: IndexStatus): QueryResponse => {
   return {
     status: ERROR_PRESENTATION[error.kind].status,
-    body: { ...diagnostics, error: ERROR_PRESENTATION[error.kind].message, kind: error.kind, ...(index ? { index } : {}) },
+    body: {
+      ...diagnostics,
+      error: ERROR_PRESENTATION[error.kind].message,
+      kind: error.kind,
+      ...(index ? { index } : {}),
+    },
   };
-}
+};
 
 // Projection 1: the HTTP response. A Refusal is a 200 with refused=true.
-function toResponse(served: RoutedQuery): QueryResponse {
+const toResponse = (served: RoutedQuery): QueryResponse => {
   const { outcome } = served;
   const diagnostics = diagnosticsOf(served);
   if (outcome.index === undefined) return errorResponse(diagnostics, outcome.result.error);
@@ -179,10 +208,10 @@ function toResponse(served: RoutedQuery): QueryResponse {
     }),
     err: (error) => errorResponse(diagnostics, error, index),
   });
-}
+};
 
 // Projection 2: the audit record. The one builder for both request kinds.
-function toAuditRecord(served: ServedQuery): QueryAuditEvent {
+const toAuditRecord = (served: ServedQuery): QueryAuditEvent => {
   const timestamp = new Date().toISOString();
   if (served.kind === 'rejected') {
     const { status, note, queryText, sourceIp } = served;
@@ -218,11 +247,11 @@ function toAuditRecord(served: ServedQuery): QueryAuditEvent {
     sessionSaveFailed: outcome.sessionSaveFailed,
     indexReadError: outcome.indexReadError,
   };
-}
+};
 
 // Writes the audit record under the failure policy of the request's kind. A thrown write is a
 // failed write: when the request is refused it still withholds the answer rather than escaping as a bare 502.
-async function writeAudit(auditLog: AuditLog, served: ServedQuery): Promise<Result<void, AuditLogError>> {
+const writeAudit = async (auditLog: AuditLog, served: ServedQuery): Promise<Result<void, AuditLogError>> => {
   let written: Result<void, AuditLogError>;
   try {
     written = await auditLog.recordQuery(toAuditRecord(served));
@@ -230,34 +259,38 @@ async function writeAudit(auditLog: AuditLog, served: ServedQuery): Promise<Resu
     written = err({ kind: 'audit/backend-unavailable', message: errorMessage(reason) });
   }
   return AUDIT_FAILURE_POLICY[served.kind] === 'best-effort' ? ok(undefined) : written;
-}
+};
 
 // Logs a request the edge rejected. Best effort: it never fails.
-export async function auditRejected(auditLog: AuditLog, rejected: Omit<RejectedQuery, 'kind'>): Promise<void> {
+export const auditRejected = async (auditLog: AuditLog, rejected: Omit<RejectedQuery, 'kind'>): Promise<void> => {
   await writeAudit(auditLog, { kind: 'rejected', ...rejected });
-}
+};
 
 // The question text, or why the body holds none. `queryText` is what the rejected audit record keeps.
-function questionText(body: unknown): Result<string, { error: string; note: string; queryText: string }> {
+const questionText = (body: unknown): Result<string, { error: string; note: string; queryText: string }> => {
   const text = typeof body === 'object' && body !== null && 'text' in body ? body.text : undefined;
   if (typeof text !== 'string' || text.trim() === '') {
     return err({ error: 'missing required field: text', note: 'missing text', queryText: '' });
   }
   if (text.length > MAX_QUERY_CHARS) {
-    return err({ error: `text exceeds ${MAX_QUERY_CHARS} characters`, note: 'text too long', queryText: text.slice(0, MAX_QUERY_CHARS) });
+    return err({
+      error: `text exceeds ${MAX_QUERY_CHARS} characters`,
+      note: 'text too long',
+      queryText: text.slice(0, MAX_QUERY_CHARS),
+    });
   }
   return ok(text);
-}
+};
 
 // Drives one query through the answer path, writes its audit record and returns its response.
 // `body` is the decoded request body; a body without a valid `text` is a 400 `request/malformed`,
 // audited best effort. It never throws: the answer path returns an outcome for every request, including a timeout.
-export async function handleQuery(
+export const handleQuery = async (
   answerPath: AnswerPath,
   auditLog: AuditLog,
   body: unknown,
   facts: QueryFacts,
-): Promise<QueryResponse> {
+): Promise<QueryResponse> => {
   const text = questionText(body);
   if (!text.ok) {
     const { error, note, queryText } = text.error;
@@ -301,4 +334,4 @@ export async function handleQuery(
   const logged = await writeAudit(auditLog, served);
   if (!logged.ok) return errorResponse(diagnosticsOf(served), logged.error, outcome.index);
   return toResponse(served);
-}
+};

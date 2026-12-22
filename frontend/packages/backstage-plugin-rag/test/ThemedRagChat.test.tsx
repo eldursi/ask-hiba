@@ -46,7 +46,9 @@ describe('ragChatThemeVars', () => {
   it.each(['light', 'dark'] as const)('keeps refusal and error text readable in the %s theme', (type) => {
     const vars = ragChatThemeVars(createTheme({ palette: { type } }));
 
-    expect(getContrastRatio(vars['--rag-chat-refusal-fg']!, vars['--rag-chat-refusal-bg']!)).toBeGreaterThanOrEqual(4.5);
+    expect(getContrastRatio(vars['--rag-chat-refusal-fg']!, vars['--rag-chat-refusal-bg']!)).toBeGreaterThanOrEqual(
+      4.5,
+    );
     expect(getContrastRatio(vars['--rag-chat-error-fg']!, vars['--rag-chat-error-bg']!)).toBeGreaterThanOrEqual(4.5);
   });
 });

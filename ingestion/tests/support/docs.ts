@@ -10,10 +10,10 @@ export interface ConfluencePageOptions {
   readonly updatedAt?: string;
 }
 
-export function confluencePage(
+export const confluencePage = (
   pageId: number | string,
   { space = 'ENG', version = 1, title, body, deprecated = false, updatedAt = '' }: ConfluencePageOptions = {},
-): ConfluencePage {
+): ConfluencePage => {
   const id = String(pageId);
   return {
     space,
@@ -25,4 +25,4 @@ export function confluencePage(
     updatedAt,
     deprecated,
   };
-}
+};

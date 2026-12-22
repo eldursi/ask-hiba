@@ -2,18 +2,29 @@
 // rate limit. The transient errors are the shapes the real `fetch` raises (support/fake-http.ts).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError, RetryPolicy, WaitRequired, isTransient, retryAfterSeconds } from './retry.js';
-import { fakeWaits, fetchFailed, httpError, parserError, settled, terminated, timeoutError } from '../tests/support/fake-http.js';
+import {
+  fakeWaits,
+  fetchFailed,
+  httpError,
+  parserError,
+  settled,
+  terminated,
+  timeoutError,
+} from '../tests/support/fake-http.js';
 
-function failing(...errors: unknown[]): () => Promise<string> {
+const failing = (...errors: unknown[]): (() => Promise<string>) => {
   const queue = [...errors];
   return async () => {
     if (queue.length > 0) throw queue.shift();
     return 'ok';
   };
-}
+};
 
-const policy = (callsPerMinute?: number, sleepBudget = 0): RetryPolicy => new RetryPolicy({ callsPerMinute, sleepBudget: () => sleepBudget });
-const jitter = (value: number): void => { vi.spyOn(Math, 'random').mockReturnValue(value); };
+const policy = (callsPerMinute?: number, sleepBudget = 0): RetryPolicy =>
+  new RetryPolicy({ callsPerMinute, sleepBudget: () => sleepBudget });
+const jitter = (value: number): void => {
+  vi.spyOn(Math, 'random').mockReturnValue(value);
+};
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -39,7 +50,9 @@ describe('retry policy', () => {
   it('full jitter backoff from 1s capped at 20s', async () => {
     const { waits } = fakeWaits();
     jitter(1);
-    expect(await settled(policy().call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 500))))).toBe('ok');
+    expect(await settled(policy().call(failing(httpError('u', 500), httpError('u', 500), httpError('u', 500))))).toBe(
+      'ok',
+    );
     expect(waits).toEqual([1, 2, 4]);
     waits.length = 0;
     jitter(0.5);
@@ -50,8 +63,13 @@ describe('retry policy', () => {
   it('timeouts connection resets and broken responses are transient', async () => {
     const { waits } = fakeWaits();
     jitter(1);
-    const errors = [timeoutError(), fetchFailed('ECONNRESET'), fetchFailed('UND_ERR_SOCKET'), terminated(),
-      fetchFailed('UND_ERR_HEADERS_TIMEOUT')];
+    const errors = [
+      timeoutError(),
+      fetchFailed('ECONNRESET'),
+      fetchFailed('UND_ERR_SOCKET'),
+      terminated(),
+      fetchFailed('UND_ERR_HEADERS_TIMEOUT'),
+    ];
     expect(await settled(policy().call(failing(...errors.slice(0, 3))))).toBe('ok');
     expect(await settled(policy().call(failing(...errors.slice(3))))).toBe('ok');
     expect(waits).toHaveLength(5);
@@ -66,7 +84,9 @@ describe('retry policy', () => {
   it('four attempts at most', async () => {
     fakeWaits();
     jitter(0);
-    await expect(settled(policy().call(failing(...Array.from({ length: 4 }, () => httpError('u', 503)))))).rejects.toBeInstanceOf(HttpError);
+    await expect(
+      settled(policy().call(failing(...Array.from({ length: 4 }, () => httpError('u', 503))))),
+    ).rejects.toBeInstanceOf(HttpError);
   });
 
   // The 180 s budget of 1 run. Backoff waits of 20 s each add up over the many calls of 1 run.
@@ -75,11 +95,13 @@ describe('retry policy', () => {
     jitter(1);
     const run = policy();
     // Each call fails 3 times and waits 1, 2 and 4 s; 25 calls wait 175 s.
-    for (let i = 0; i < 25; i++) await settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503))));
+    for (let i = 0; i < 25; i++)
+      await settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503))));
     expect(waits.reduce((a, b) => a + b, 0)).toBe(175);
     // The next call waits 1 s and 2 s (178 s), then its 4 s wait would pass 180 s: it fails at once.
-    await expect(settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503), httpError('u', 503)))))
-      .rejects.toBeInstanceOf(HttpError);
+    await expect(
+      settled(run.call(failing(httpError('u', 503), httpError('u', 503), httpError('u', 503), httpError('u', 503)))),
+    ).rejects.toBeInstanceOf(HttpError);
     expect(waits.reduce((a, b) => a + b, 0)).toBe(178);
   });
 
@@ -138,7 +160,10 @@ describe('retry policy', () => {
     expect(await settled(worker.call(failing(httpError('u', 429, 90))))).toBe('ok');
     expect(waits).toEqual([90]);
     await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toBeInstanceOf(WaitRequired);
-    await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toMatchObject({ name: 'WaitRequired', seconds: 101 });
+    await expect(worker.call(failing(httpError('u', 429, 101)))).rejects.toMatchObject({
+      name: 'WaitRequired',
+      seconds: 101,
+    });
   });
 
   // RFC 9110: `Retry-After: 0`, or a date in the past, means retry now. The sleep budget is the remaining Lambda
@@ -155,7 +180,9 @@ describe('retry policy', () => {
 
   it('a wait handed to step functions is always a whole number of seconds of at least 1', async () => {
     for (const budget of [-5, 0, 3]) {
-      const error = await policy(undefined, budget).call(failing(httpError('u', 429, 4))).catch((e: unknown) => e);
+      const error = await policy(undefined, budget)
+        .call(failing(httpError('u', 429, 4)))
+        .catch((e: unknown) => e);
       expect(error).toBeInstanceOf(WaitRequired);
       expect((error as WaitRequired).seconds).toBe(4);
     }
@@ -180,7 +207,9 @@ describe('request rate limit', () => {
     const start = performance.now();
     await limited.call(async () => 'a');
     await settled(limited.call(async () => 'b'));
-    await expect(settled(limited.call(failing(...Array.from({ length: 4 }, () => httpError('u', 429)))))).rejects.toBeInstanceOf(HttpError);
+    await expect(
+      settled(limited.call(failing(...Array.from({ length: 4 }, () => httpError('u', 429))))),
+    ).rejects.toBeInstanceOf(HttpError);
     expect(limited.calls).toBe(6); // 2, then 1 request tried 4 times
     expect(limited.http429).toBe(4);
     expect(waits[0]).toBeCloseTo(0.75);

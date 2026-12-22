@@ -11,13 +11,13 @@ import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { COST_TAG_KEY, COST_TAG_VALUE, parseBoolean } from './config.js';
 
-function requireBuild(flag: string, path: string, how: string): void {
+const requireBuild = (flag: string, path: string, how: string): void => {
   if (!existsSync(path)) throw new Error(`--context ${flag}=true needs the built assets at ${path} (run ${how} first)`);
-}
+};
 
 // Exported so tests can build the app with the context `cdk --context` would pass.
 // `outdir` is for tests: they pass a folder they remove. The CLI passes none.
-export function buildApp(context?: Record<string, unknown>, outdir?: string): App {
+export const buildApp = (context?: Record<string, unknown>, outdir?: string): App => {
   const app = new App({ context, ...(outdir ? { outdir } : {}) });
   // Production keeps data on stack replacement (RETAIN) and turns on termination protection; dev
   // stays DESTROY for cheap teardown.
@@ -34,7 +34,7 @@ export function buildApp(context?: Record<string, unknown>, outdir?: string): Ap
     buildDocsStack(app, isProd);
   }
   return app;
-}
+};
 
 // cdk.json runs this file; the CDK CLI synthesises on exit. A test that imports `buildApp` builds no app here
 // (an import must not leave a `cdk.out` folder in `os.tmpdir()`).

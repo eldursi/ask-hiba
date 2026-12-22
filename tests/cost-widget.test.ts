@@ -8,13 +8,13 @@ import { groundingGuardrailCalls, synthStacks } from './support/synth.js';
 const PRICED = 'arn:aws:bedrock:eu-west-1:123456789012:inference-profile/eu.anthropic.claude-haiku-4-5-20251001-v1:0';
 const UNPRICED = 'arn:aws:bedrock:eu-west-1:123456789012:inference-profile/eu.example-unpriced';
 
-function build(context: Record<string, unknown>) {
+const build = (context: Record<string, unknown>) => {
   const { retrieval, retrievalTemplate: template } = synthStacks(context);
   const dashboards = Object.values(template.findResources('AWS::CloudWatch::Dashboard'));
   expect(dashboards).toHaveLength(1);
   const body = JSON.stringify(dashboards[0].Properties.DashboardBody);
   return { retrieval, template, body };
-}
+};
 
 const PRICE = unitPrices().models['eu.anthropic.claude-haiku-4-5-20251001-v1:0']!;
 
@@ -39,7 +39,10 @@ describe('cost widget', () => {
   it('leaves the cost widgets out, with a warning, when the model has no price', () => {
     const { retrieval, body } = build({ modelArn: UNPRICED });
     expect(body).not.toContain('Model cost per day (USD)');
-    Annotations.fromStack(retrieval).hasWarning('*', Match.stringLikeRegexp('No unit price for model eu\\.example-unpriced'));
+    Annotations.fromStack(retrieval).hasWarning(
+      '*',
+      Match.stringLikeRegexp('No unit price for model eu\\.example-unpriced'),
+    );
   });
 
   it('leaves the cost widgets out when no model is configured', () => {
@@ -60,8 +63,9 @@ describe('cost widget', () => {
     const { template, body } = build({ modelArn: PRICED });
     const { logicalId } = groundingGuardrailCalls(template);
     expect(body).toContain(JSON.stringify({ 'Fn::GetAtt': [logicalId, 'guardrailArn'] }));
-    const version = Object.entries(template.findResources('AWS::Bedrock::GuardrailVersion'))
-      .find(([, r]) => String((r as { Properties: { Description: string } }).Properties.Description).startsWith('Contextual grounding'))!;
+    const version = Object.entries(template.findResources('AWS::Bedrock::GuardrailVersion')).find(([, r]) =>
+      String((r as { Properties: { Description: string } }).Properties.Description).startsWith('Contextual grounding'),
+    )!;
     expect(body).toContain(JSON.stringify({ 'Fn::GetAtt': [version[0], 'Version'] }));
   });
 });

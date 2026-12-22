@@ -12,7 +12,10 @@ import { definitions, simulate, type TaskCall } from '../../tests/support/asl-si
 import { coldStart, IMPORT_ENV, projects, spaces, synth } from '../../tests/support/bundled-synth.js';
 
 describe('importer allowlists are bundled files, not env vars (D-121)', () => {
-  const { bySource, bundleDir, bundleFile } = synth({ gitlabProjects: projects.join(','), confluenceSpaces: spaces.join(',') });
+  const { bySource, bundleDir, bundleFile } = synth({
+    gitlabProjects: projects.join(','),
+    confluenceSpaces: spaces.join(','),
+  });
   const gitlab = bySource('gitlab');
   const confluence = bySource('confluence');
 
@@ -52,7 +55,10 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
   });
 
   it('changes the bundle hash when the list changes, so a list change redeploys the function', () => {
-    const other = synth({ gitlabProjects: [...projects, 'company/extra'].join(','), confluenceSpaces: spaces.join(',') });
+    const other = synth({
+      gitlabProjects: [...projects, 'company/extra'].join(','),
+      confluenceSpaces: spaces.join(','),
+    });
     const changed = other.bySource('gitlab');
     expect(changed.Properties.Code.S3Key).not.toBe(gitlab.Properties.Code.S3Key);
   });
@@ -87,9 +93,13 @@ describe('importer allowlists are bundled files, not env vars (D-121)', () => {
 // next project whenever 1 of the 5 child executions ends. No batching and no custom scheduling in the definition.
 describe('ImportSource with 960 projects at concurrency 5 (Distributed Map)', () => {
   const { template } = synth({
-    gitlabProjects: projects.join(','), confluenceSpaces: spaces.join(','), sourceImport: JSON.stringify({ gitlab: { concurrency: 5, requestsPerMinute: 250 } }), // 2 requests per document
+    gitlabProjects: projects.join(','),
+    confluenceSpaces: spaces.join(','),
+    sourceImport: JSON.stringify({ gitlab: { concurrency: 5, requestsPerMinute: 250 } }), // 2 requests per document
   });
-  const def = Object.entries(definitions(Template.fromJSON(template))).find(([id]) => id.startsWith('ImportSource'))![1];
+  const def = Object.entries(definitions(Template.fromJSON(template))).find(([id]) =>
+    id.startsWith('ImportSource'),
+  )![1];
 
   // SelectSource holds each source's configuration in its Output expression; evaluate it per source.
   const select = (source: string) => {
@@ -107,13 +117,19 @@ describe('ImportSource with 960 projects at concurrency 5 (Distributed Map)', ()
   });
 
   it('gives every project exactly 1 child execution and sends 1 indexing request', () => {
-    const r = simulate(def, (call: TaskCall) => {
-      if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
-      if (call.state === 'ImportBatch') return { Payload: { status: 'complete', partial: false } };
-      if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
-      return {};
-    }, { input: { source: 'gitlab' }, maxSteps: 100_000 });
-    const items = r.calls.filter((c) => c.state === 'ImportBatch').map((c) => (c.input as { Payload: { projectOrSpace: string } }).Payload.projectOrSpace);
+    const r = simulate(
+      def,
+      (call: TaskCall) => {
+        if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
+        if (call.state === 'ImportBatch') return { Payload: { status: 'complete', partial: false } };
+        if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
+        return {};
+      },
+      { input: { source: 'gitlab' }, maxSteps: 100_000 },
+    );
+    const items = r.calls
+      .filter((c) => c.state === 'ImportBatch')
+      .map((c) => (c.input as { Payload: { projectOrSpace: string } }).Payload.projectOrSpace);
     expect(items).toHaveLength(960);
     expect(new Set(items)).toEqual(new Set(projects));
     expect(r.end.state).toBe('RequestSent');

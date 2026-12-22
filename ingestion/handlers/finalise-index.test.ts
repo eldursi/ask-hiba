@@ -7,19 +7,34 @@ import { ThrottlingException } from '@aws-sdk/client-bedrock-agent';
 import { DynamoSourceLock } from '../aws/source-lock.js';
 import { InspectionFailed, LockLost, type Execution } from '../core/source-record.js';
 import {
-  DEFINITIVE_START_ERRORS, finalise, handleFinalise, type FinaliseEvent, type IngestionJobResult,
+  DEFINITIVE_START_ERRORS,
+  finalise,
+  handleFinalise,
+  type FinaliseEvent,
+  type IngestionJobResult,
 } from './finalise-index.js';
 import {
-  FakeBedrock, FakeControlTable, FakeMetrics, SYNC_PROTOCOL, cancelled, quietLogs,
+  FakeBedrock,
+  FakeControlTable,
+  FakeMetrics,
+  SYNC_PROTOCOL,
+  cancelled,
+  quietLogs,
 } from '../tests/support/fake-control.js';
 
 const REQUEST = SYNC_PROTOCOL.indexRequest.example;
 const START = new Date('2026-11-19T03:00:00Z');
 const DAY = 24 * 60 * 60 * 1000;
 const INDEX_RUN: Execution = {
-  Name: 'gitlab-run-1', Id: 'arn:aws:states:eu-west-1:111111111111:execution:IndexSource:gitlab-run-1', StartTime: '2026-11-19T03:10:00.000Z',
+  Name: 'gitlab-run-1',
+  Id: 'arn:aws:states:eu-west-1:111111111111:execution:IndexSource:gitlab-run-1',
+  StartTime: '2026-11-19T03:10:00.000Z',
 };
-const CLEAN: IngestionJobResult = { IngestionJobId: 'job-1', Status: 'COMPLETE', Statistics: { NumberOfDocumentsFailed: 0 } };
+const CLEAN: IngestionJobResult = {
+  IngestionJobId: 'job-1',
+  Status: 'COMPLETE',
+  Statistics: { NumberOfDocumentsFailed: 0 },
+};
 const METRIC = { namespace: 'RagIngestion/Sync', name: 'LastCompleteSyncUpdated' };
 
 const noInspection = (): never => {
@@ -30,42 +45,60 @@ let table: FakeControlTable;
 let lock: DynamoSourceLock;
 let metrics: FakeMetrics;
 
-async function importRun(name: string, start: Date): Promise<void> {
+const importRun = async (name: string, start: Date): Promise<void> => {
   const run: Execution = {
-    Name: name, Id: `arn:aws:states:eu-west-1:111111111111:execution:ImportSource:${name}`,
+    Name: name,
+    Id: `arn:aws:states:eu-west-1:111111111111:execution:ImportSource:${name}`,
     StartTime: `${start.toISOString().slice(0, 19)}.000Z`,
   };
-  expect(await lock.acquireImport('gitlab', run, () => 'SUCCEEDED', () => false, start)).toBe(true);
-}
+  expect(
+    await lock.acquireImport(
+      'gitlab',
+      run,
+      () => 'SUCCEEDED',
+      () => false,
+      start,
+    ),
+  ).toBe(true);
+};
 
-async function setUp(): Promise<void> {
+const setUp = async (): Promise<void> => {
   table = new FakeControlTable();
   lock = new DynamoSourceLock(table, table.name, { importSeconds: 45000, indexSeconds: 86400, drainSeconds: 960 });
   await importRun('run-1', START);
   await lock.takeOver('gitlab', 'run-1', INDEX_RUN);
+};
+
+interface Outcome {
+  job?: IngestionJobResult;
+  startError?: string;
+  statusError?: string;
 }
 
-interface Outcome { job?: IngestionJobResult; startError?: string; statusError?: string }
-
-async function run(
-  outcome: Outcome, { active = noInspection as (source: string) => boolean, metric = new FakeMetrics(), request = REQUEST as unknown } = {},
-): Promise<unknown> {
+const run = async (
+  outcome: Outcome,
+  {
+    active = noInspection as (source: string) => boolean,
+    metric = new FakeMetrics(),
+    request = REQUEST as unknown,
+  } = {},
+): Promise<unknown> => {
   metrics = metric;
   const event: FinaliseEvent = { request, execution: INDEX_RUN, ...outcome };
   return finalise(event, lock, metrics, active, METRIC);
-}
+};
 
-function assertReleased(): void {
+const assertReleased = (): void => {
   expect(table.get('lock#gitlab')).toBeUndefined();
   expect(table.get('source#gitlab')).toBeUndefined();
   expect(metrics.calls).toEqual([]);
-}
+};
 
-function assertRetained(): void {
+const assertRetained = (): void => {
   expect(table.get('lock#gitlab')?.lockOwner).toBe('index#gitlab-run-1');
   expect(table.get('source#gitlab')).toBeUndefined();
   expect(metrics.calls).toEqual([]);
-}
+};
 
 beforeEach(async () => {
   quietLogs();
@@ -110,13 +143,21 @@ describe('outcome table', () => {
     for (const statistics of [{ NumberOfDocumentsFailed: 2 }, {}]) {
       await setUp();
       const out = await run({ job: { ...CLEAN, Statistics: statistics } });
-      expect(out, JSON.stringify(statistics)).toEqual({ status: 'released', reason: 'documentsFailed', freshnessUpdated: false });
+      expect(out, JSON.stringify(statistics)).toEqual({
+        status: 'released',
+        reason: 'documentsFailed',
+        freshnessUpdated: false,
+      });
       assertReleased();
     }
     // A job without any statistics proves nothing about its documents.
     await setUp();
     const { Statistics: _statistics, ...noStatistics } = CLEAN;
-    expect(await run({ job: noStatistics })).toEqual({ status: 'released', reason: 'documentsFailed', freshnessUpdated: false });
+    expect(await run({ job: noStatistics })).toEqual({
+      status: 'released',
+      reason: 'documentsFailed',
+      freshnessUpdated: false,
+    });
   });
 
   it('a clean job after a safe incomplete import releases', async () => {
@@ -131,11 +172,19 @@ describe('outcome table', () => {
     expect(table.transactions).toBe(1);
     expect(table.get('lock#gitlab')).toBeUndefined();
     expect(table.get('source#gitlab')?.jobId).toBe('job-1');
-    expect(metrics.calls).toEqual([{
-      Namespace: 'RagIngestion/Sync', MetricData: [{
-        MetricName: 'LastCompleteSyncUpdated', Dimensions: [{ Name: 'Source', Value: 'gitlab' }], Value: 1, Unit: 'Count',
-      }],
-    }]);
+    expect(metrics.calls).toEqual([
+      {
+        Namespace: 'RagIngestion/Sync',
+        MetricData: [
+          {
+            MetricName: 'LastCompleteSyncUpdated',
+            Dimensions: [{ Name: 'Source', Value: 'gitlab' }],
+            Value: 1,
+            Unit: 'Count',
+          },
+        ],
+      },
+    ]);
   });
 
   it('an uncertain start keeps ownership for the next schedule', async () => {
@@ -154,7 +203,11 @@ describe('outcome table', () => {
   });
 
   it('an outcome must name exactly one result', async () => {
-    for (const outcome of [{}, { job: CLEAN, startError: 'States.Timeout' }, { job: { ...CLEAN, Status: 'IN_PROGRESS' } }]) {
+    for (const outcome of [
+      {},
+      { job: CLEAN, startError: 'States.Timeout' },
+      { job: { ...CLEAN, Status: 'IN_PROGRESS' } },
+    ]) {
       await expect(run(outcome), JSON.stringify(outcome)).rejects.toMatchObject({ name: 'InvalidEvent' });
     }
     assertRetained();
@@ -164,14 +217,26 @@ describe('outcome table', () => {
   // name next to it does not.
   it('each definitive start error releases and no other start error does', async () => {
     expect([...DEFINITIVE_START_ERRORS].sort()).toEqual([
-      'BedrockAgent.AccessDeniedException', 'BedrockAgent.ConflictException', 'BedrockAgent.ResourceNotFoundException',
-      'BedrockAgent.ServiceQuotaExceededException', 'BedrockAgent.ThrottlingException', 'BedrockAgent.ValidationException',
+      'BedrockAgent.AccessDeniedException',
+      'BedrockAgent.ConflictException',
+      'BedrockAgent.ResourceNotFoundException',
+      'BedrockAgent.ServiceQuotaExceededException',
+      'BedrockAgent.ThrottlingException',
+      'BedrockAgent.ValidationException',
     ]);
     for (const error of DEFINITIVE_START_ERRORS) {
       await setUp();
-      expect(await run({ startError: error }, { active: () => false }), error).toMatchObject({ status: 'released', reason: 'startRejected' });
+      expect(await run({ startError: error }, { active: () => false }), error).toMatchObject({
+        status: 'released',
+        reason: 'startRejected',
+      });
     }
-    for (const error of ['BedrockAgent.InternalServerException', 'BedrockAgent.ConflictExceptions', 'ConflictException', '']) {
+    for (const error of [
+      'BedrockAgent.InternalServerException',
+      'BedrockAgent.ConflictExceptions',
+      'ConflictException',
+      '',
+    ]) {
       await setUp();
       expect(await run({ startError: error }), error).toMatchObject({ status: 'retained', reason: 'uncertainStart' });
     }
@@ -179,8 +244,12 @@ describe('outcome table', () => {
 
   // An event that is not an indexing request is refused before any write.
   it('an invalid request or execution is refused before any write', async () => {
-    await expect(run({ job: CLEAN }, { request: { ...REQUEST, extra: 1 } })).rejects.toMatchObject({ name: 'RequestRejected' });
-    await expect(finalise({ request: REQUEST, execution: {}, job: CLEAN }, lock, metrics, noInspection, METRIC)).rejects.toMatchObject({ name: 'InvalidEvent' });
+    await expect(run({ job: CLEAN }, { request: { ...REQUEST, extra: 1 } })).rejects.toMatchObject({
+      name: 'RequestRejected',
+    });
+    await expect(
+      finalise({ request: REQUEST, execution: {}, job: CLEAN }, lock, metrics, noInspection, METRIC),
+    ).rejects.toMatchObject({ name: 'InvalidEvent' });
     await expect(run({ job: null as unknown as IngestionJobResult })).rejects.toMatchObject({ name: 'InvalidEvent' });
     assertRetained();
   });
@@ -199,7 +268,10 @@ describe('release never touches another owner', () => {
 
 describe('commit', () => {
   it('metric failure does not invalidate the committed indexing result', async () => {
-    const out = await run({ job: CLEAN }, { metric: new FakeMetrics(Object.assign(new Error('metric unavailable'), { code: 'ECONNRESET' })) });
+    const out = await run(
+      { job: CLEAN },
+      { metric: new FakeMetrics(Object.assign(new Error('metric unavailable'), { code: 'ECONNRESET' })) },
+    );
     expect(out).toEqual({ status: 'indexed', freshnessUpdated: true, metricPublished: false });
     expect(table.get('source#gitlab')?.jobId).toBe('job-1');
     expect(table.get('lock#gitlab')).toBeUndefined();
@@ -223,7 +295,11 @@ describe('commit', () => {
 
   it('an older import than the recorded one is superseded and released', async () => {
     table.items.set('source#gitlab', {
-      pk: 'source#gitlab', snapshotCapturedAt: '2026-11-20T03:00:00Z', jobId: 'job-newer', indexedAt: 'x', partial: false,
+      pk: 'source#gitlab',
+      snapshotCapturedAt: '2026-11-20T03:00:00Z',
+      jobId: 'job-newer',
+      indexedAt: 'x',
+      partial: false,
     });
     const out = await run({ job: CLEAN });
     expect(out).toEqual({ status: 'superseded', freshnessUpdated: false });
@@ -235,8 +311,11 @@ describe('commit', () => {
 
 // The handler body over fakes. The environment names are the ones the construct sets.
 const ENV = {
-  DATA_SOURCES: JSON.stringify({ gitlab: 'DSGITLAB01' }), SYSTEM_STATE_TABLE_NAME: 'control', KNOWLEDGE_BASE_ID: 'KB1',
-  METRIC_NAMESPACE: METRIC.namespace, METRIC_NAME: METRIC.name,
+  DATA_SOURCES: JSON.stringify({ gitlab: 'DSGITLAB01' }),
+  SYSTEM_STATE_TABLE_NAME: 'control',
+  KNOWLEDGE_BASE_ID: 'KB1',
+  METRIC_NAMESPACE: METRIC.namespace,
+  METRIC_NAME: METRIC.name,
 };
 
 describe('handler', () => {
@@ -244,22 +323,34 @@ describe('handler', () => {
 
   it('a clean job commits through the handler body', async () => {
     metrics = new FakeMetrics();
-    const out = await handleFinalise(event({ job: CLEAN }), ENV, { dynamo: table, bedrock: new FakeBedrock(), cloudwatch: metrics });
+    const out = await handleFinalise(event({ job: CLEAN }), ENV, {
+      dynamo: table,
+      bedrock: new FakeBedrock(),
+      cloudwatch: metrics,
+    });
     expect(out).toEqual({ status: 'indexed', freshnessUpdated: true, metricPublished: true });
   });
 
   it('a start rejection is inspected on the data source of its source', async () => {
     const bedrock = new FakeBedrock([['IN_PROGRESS']]);
-    const out = await handleFinalise(event({ startError: 'BedrockAgent.ConflictException' }), ENV, { dynamo: table, bedrock, cloudwatch: new FakeMetrics() });
+    const out = await handleFinalise(event({ startError: 'BedrockAgent.ConflictException' }), ENV, {
+      dynamo: table,
+      bedrock,
+      cloudwatch: new FakeMetrics(),
+    });
     expect(out).toEqual({ status: 'retained', reason: 'activeJob', freshnessUpdated: false });
     expect(bedrock.calls[0]?.input).toMatchObject({ knowledgeBaseId: 'KB1', dataSourceId: 'DSGITLAB01' });
   });
 
   it('a source that is not configured is refused', async () => {
     const other = { ...REQUEST, source: 'jira' };
-    await expect(handleFinalise({ ...event({ startError: 'BedrockAgent.ConflictException' }), request: other }, ENV, {
-      dynamo: table, bedrock: new FakeBedrock(), cloudwatch: new FakeMetrics(),
-    })).rejects.toMatchObject({ name: 'InvalidEvent' });
+    await expect(
+      handleFinalise({ ...event({ startError: 'BedrockAgent.ConflictException' }), request: other }, ENV, {
+        dynamo: table,
+        bedrock: new FakeBedrock(),
+        cloudwatch: new FakeMetrics(),
+      }),
+    ).rejects.toMatchObject({ name: 'InvalidEvent' });
   });
 
   it('a throttled dynamodb call in finalisation is a transient named error', async () => {
@@ -275,7 +366,9 @@ describe('handler', () => {
   it('a cancelled commit for a conflict is transient and for a lost lock is not', async () => {
     const clients = { dynamo: table, bedrock: new FakeBedrock(), cloudwatch: new FakeMetrics() };
     table.failNext(cancelled(['TransactionConflict', 'None']), 'TransactWrite');
-    await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({ name: 'TransientAwsError' });
+    await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({
+      name: 'TransientAwsError',
+    });
     table.failNext(cancelled(['None', 'ConditionalCheckFailed']), 'TransactWrite');
     await expect(handleFinalise(event({ job: CLEAN }), ENV, clients)).rejects.toMatchObject({ name: 'LockLost' });
   });
@@ -284,14 +377,23 @@ describe('handler', () => {
   it('a throttled bedrock inspection keeps ownership', async () => {
     const bedrock = new FakeBedrock([new ThrottlingException({ message: 'slow', $metadata: {} })]);
     metrics = new FakeMetrics();
-    const out = await handleFinalise(event({ startError: 'BedrockAgent.ConflictException' }), ENV, { dynamo: table, bedrock, cloudwatch: metrics });
+    const out = await handleFinalise(event({ startError: 'BedrockAgent.ConflictException' }), ENV, {
+      dynamo: table,
+      bedrock,
+      cloudwatch: metrics,
+    });
     expect(out).toEqual({ status: 'retained', reason: 'inspectionFailed', freshnessUpdated: false });
     assertRetained();
   });
 
   it('a missing environment variable fails with its name', async () => {
     const { METRIC_NAME: _name, ...rest } = ENV;
-    await expect(handleFinalise(event({ job: CLEAN }), rest, { dynamo: table, bedrock: new FakeBedrock(), cloudwatch: new FakeMetrics() }))
-      .rejects.toThrow('missing required env var: METRIC_NAME');
+    await expect(
+      handleFinalise(event({ job: CLEAN }), rest, {
+        dynamo: table,
+        bedrock: new FakeBedrock(),
+        cloudwatch: new FakeMetrics(),
+      }),
+    ).rejects.toThrow('missing required env var: METRIC_NAME');
   });
 });

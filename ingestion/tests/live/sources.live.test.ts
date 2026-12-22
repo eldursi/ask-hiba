@@ -13,11 +13,19 @@ import { GitLabHttpSource } from '../../sources/gitlab-client.js';
 
 const env = process.env;
 const gitlab = env.RAG_LIVE_GITLAB_URL && env.RAG_LIVE_GITLAB_TOKEN && env.RAG_LIVE_GITLAB_PROJECT;
-const confluence = env.RAG_LIVE_CONFLUENCE_URL && env.RAG_LIVE_CONFLUENCE_EMAIL && env.RAG_LIVE_CONFLUENCE_TOKEN && env.RAG_LIVE_CONFLUENCE_SPACE;
+const confluence =
+  env.RAG_LIVE_CONFLUENCE_URL &&
+  env.RAG_LIVE_CONFLUENCE_EMAIL &&
+  env.RAG_LIVE_CONFLUENCE_TOKEN &&
+  env.RAG_LIVE_CONFLUENCE_SPACE;
 
 describe.skipIf(!gitlab)('GitLab client against a real project', () => {
   it('reads the head, lists the tree and reads 1 Markdown file', async () => {
-    const source = new GitLabHttpSource({ baseUrl: env.RAG_LIVE_GITLAB_URL!, token: env.RAG_LIVE_GITLAB_TOKEN!, retry: new RetryPolicy({ sleepBudget: () => 60 }) });
+    const source = new GitLabHttpSource({
+      baseUrl: env.RAG_LIVE_GITLAB_URL!,
+      token: env.RAG_LIVE_GITLAB_TOKEN!,
+      retry: new RetryPolicy({ sleepBudget: () => 60 }),
+    });
     const project = env.RAG_LIVE_GITLAB_PROJECT!;
     const head = await source.head(project);
     expect(head.sha).toMatch(/^[0-9a-f]{40}$/);
@@ -34,7 +42,10 @@ describe.skipIf(!gitlab)('GitLab client against a real project', () => {
 describe.skipIf(!confluence)('Confluence client against a real space', () => {
   it('finds the space, lists its pages and reads 1 page with its site url', async () => {
     const source = new ConfluenceHttpSource({
-      baseUrl: env.RAG_LIVE_CONFLUENCE_URL!, email: env.RAG_LIVE_CONFLUENCE_EMAIL!, apiToken: env.RAG_LIVE_CONFLUENCE_TOKEN!, retry: new RetryPolicy({ sleepBudget: () => 60 }),
+      baseUrl: env.RAG_LIVE_CONFLUENCE_URL!,
+      email: env.RAG_LIVE_CONFLUENCE_EMAIL!,
+      apiToken: env.RAG_LIVE_CONFLUENCE_TOKEN!,
+      retry: new RetryPolicy({ sleepBudget: () => 60 }),
     });
     const key = env.RAG_LIVE_CONFLUENCE_SPACE!;
     const spaceId = await source.spaceId(key);

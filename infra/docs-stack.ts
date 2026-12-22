@@ -30,11 +30,11 @@ class DocsStack extends Stack {
 }
 
 // Publish the documentation site (multi-page HTML). Build it first: `zensical build`.
-export function buildDocsStack(app: App, isProd: boolean): DocsStack {
+export const buildDocsStack = (app: App, isProd: boolean): DocsStack => {
   return new DocsStack(app, 'RagDocsStack', {
     env: ENV,
     terminationProtection: isProd,
     sourcePath: DOCS_SITE_PATH,
     isProd,
   });
-}
+};

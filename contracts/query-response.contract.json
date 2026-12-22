@@ -12,17 +12,8 @@
     "`guardrailBlockText` is the exact `answer` text of a refusal that a guardrail block produced (`GUARDRAIL_BLOCK_TEXT` in src/modules/answering/answer-policy.ts). The response has no \"blocked\" field, so the client shows the title \"Outside what I can answer\" when the answer equals this text, and the normal refusal title otherwise. Both sides pin it: tests/architecture/query-response-contract.architecture.test.ts and frontend/packages/backstage-plugin-rag/test/chat/contract.test.ts.",
     "`indexFields` is the shape of `index`, carried on every answer and Refusal, and on an error body whenever the freshness check read the index: `updatedAt` is the oldest Last complete sync capture time (ISO 8601) or null when a source has no readable last complete sync; `stale` is true when updatedAt is null or older than `indexWarnAfterHours` (default 48); `partial` is true when any source recorded content it could not update. A stale or unreadable index answers. A failed status read reports updatedAt null, stale true and partial false."
   ],
-  "indexFields": [
-    "updatedAt",
-    "stale",
-    "partial"
-  ],
-  "feedbackCategories": [
-    "not-factually-correct",
-    "outdated",
-    "missing-source",
-    "other"
-  ],
+  "indexFields": ["updatedAt", "stale", "partial"],
+  "feedbackCategories": ["not-factually-correct", "outdated", "missing-source", "other"],
   "guardrailBlockText": "I can't help with this request.",
   "errorKinds": [
     "retrieval/backend-unavailable",

@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { confluenceConfig } from './importer-config.js';
 
 const FULL_ENV = {
-  CONFLUENCE_BASE_URL: 'https://x.atlassian.net', CONFLUENCE_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x',
+  CONFLUENCE_BASE_URL: 'https://x.atlassian.net',
+  CONFLUENCE_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x',
 };
 
 let dir: string;

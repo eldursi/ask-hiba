@@ -13,7 +13,15 @@ import {
   type KeyboardEvent,
   type Ref,
 } from 'react';
-import { COMPOSER, COMPOSER_HINT, EMPTY_STATE, THINKING, toErrorView, turnAnnouncement, type ErrorView } from './answer-view-model.js';
+import {
+  COMPOSER,
+  COMPOSER_HINT,
+  EMPTY_STATE,
+  THINKING,
+  toErrorView,
+  turnAnnouncement,
+  type ErrorView,
+} from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import type { RagTurn } from './conversation.js';
 import { useRagConversation } from './hooks.js';
@@ -40,7 +48,7 @@ export interface RagChatProps {
 }
 
 /** Draws an `ErrorView`; the title, tone and sentence are decided in `answer-view-model.ts`. */
-function ErrorBox({ error }: { error: ErrorView }): React.JSX.Element {
+const ErrorBox = ({ error }: { error: ErrorView }): React.JSX.Element => {
   return (
     <div className="rag-chat__error" role="alert">
       <p className="rag-chat__error-title">{error.title}</p>
@@ -48,30 +56,42 @@ function ErrorBox({ error }: { error: ErrorView }): React.JSX.Element {
       <IndexNotice index={error.index} />
     </div>
   );
-}
+};
 
 /** One turn of the thread: the question as asked, then its answer, refusal or error. */
-function Turn({ turn, client, turnRef }: { turn: RagTurn; client: RagClient; turnRef?: Ref<HTMLDivElement> }): React.JSX.Element {
+const Turn = ({
+  turn,
+  client,
+  turnRef,
+}: {
+  turn: RagTurn;
+  client: RagClient;
+  turnRef?: Ref<HTMLDivElement>;
+}): React.JSX.Element => {
   const { question, result } = turn;
   return (
     <div className="rag-chat__turn" ref={turnRef}>
       <QuestionBubble text={question} />
-      {result.ok ? <AnswerView answer={result.answer} client={client} /> : <ErrorBox error={toErrorView(result.error)} />}
+      {result.ok ? (
+        <AnswerView answer={result.answer} client={client} />
+      ) : (
+        <ErrorBox error={toErrorView(result.error)} />
+      )}
     </div>
   );
-}
+};
 
 /** The reader's question, as a bubble on the right. */
-function QuestionBubble({ text }: { text: string }): React.JSX.Element {
+const QuestionBubble = ({ text }: { text: string }): React.JSX.Element => {
   return (
     <div className="rag-chat__question-row">
       <p className="rag-chat__question">{text}</p>
     </div>
   );
-}
+};
 
 /** Before the first question: what the chat answers from. No example questions (owner decision). */
-function EmptyState(): React.JSX.Element {
+const EmptyState = (): React.JSX.Element => {
   return (
     <div className="rag-chat__empty">
       <span className="rag-chat__empty-icon">
@@ -81,24 +101,25 @@ function EmptyState(): React.JSX.Element {
       <p className="rag-chat__empty-body">{EMPTY_STATE.body}</p>
     </div>
   );
-}
+};
 
 /** True when the browser sizes the question box to its text itself (CSS `field-sizing: content`). */
-const CSS_SIZES_INPUT = typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
+const CSS_SIZES_INPUT =
+  typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('field-sizing', 'content');
 
 /** Without `field-sizing`, sets the box height to its text; the CSS `max-height` still caps it. */
-function fitToText(textarea: HTMLTextAreaElement): void {
+const fitToText = (textarea: HTMLTextAreaElement): void => {
   textarea.style.height = 'auto';
   textarea.style.height = `${textarea.scrollHeight}px`;
-}
+};
 
 /** Scrolls `thread` so that the top of `turn` is at the top of the thread. */
-function scrollTurnToTop(thread: HTMLElement, turn: HTMLElement): void {
+const scrollTurnToTop = (thread: HTMLElement, turn: HTMLElement): void => {
   thread.scrollTop += turn.getBoundingClientRect().top - thread.getBoundingClientRect().top;
-}
+};
 
 /** The chat: question box, loading state and one turn per question. */
-export function RagChat(props: RagChatProps): React.JSX.Element {
+export const RagChat = (props: RagChatProps): React.JSX.Element => {
   const { client, onNewConversationChange } = props;
   const { ask, cancel, reset, loading, conversation } = useRagConversation(client);
   const [text, setText] = useState('');
@@ -139,6 +160,7 @@ export function RagChat(props: RagChatProps): React.JSX.Element {
   }, [turnCount]);
 
   // On every text change, typed or set (a send empties the box), so it also shrinks back.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure textarea height whenever text changes
   useLayoutEffect(() => {
     if (!CSS_SIZES_INPUT && inputRef.current) fitToText(inputRef.current);
   }, [text]);
@@ -171,23 +193,25 @@ export function RagChat(props: RagChatProps): React.JSX.Element {
       event.preventDefault();
       submit();
     },
-    [submit]
+    [submit],
   );
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (isSubmitKey({
+      if (
+        isSubmitKey({
           key: event.key,
           shiftKey: event.shiftKey,
           metaKey: event.metaKey,
           ctrlKey: event.ctrlKey,
           isComposing: event.nativeEvent.isComposing,
-        })) {
+        })
+      ) {
         event.preventDefault();
         submit();
       }
     },
-    [submit]
+    [submit],
   );
 
   const rootClassName = ['rag-chat', props.className].filter(Boolean).join(' ');
@@ -250,7 +274,12 @@ export function RagChat(props: RagChatProps): React.JSX.Element {
           />
           {/* 1 button: Ask, or Stop while a request is in flight, the only time Stop can do something. */}
           {loading ? (
-            <button className="rag-chat__send rag-chat__send--stop" type="button" onClick={stop} aria-label={COMPOSER.stop}>
+            <button
+              className="rag-chat__send rag-chat__send--stop"
+              type="button"
+              onClick={stop}
+              aria-label={COMPOSER.stop}
+            >
               <span className="rag-chat__stop-square" aria-hidden="true" />
             </button>
           ) : (
@@ -266,4 +295,4 @@ export function RagChat(props: RagChatProps): React.JSX.Element {
       </form>
     </div>
   );
-}
+};

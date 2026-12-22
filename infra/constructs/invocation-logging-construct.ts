@@ -27,10 +27,18 @@ export const INVOCATION_LOG_GROUP_NAME = '/rag/bedrock-invocations';
 // insurance number in the guardrail's output PII list (OUTPUT_PII_ENTITIES). [VERIFY] the country
 // types with the owner.
 const MASKED = [
-  DataIdentifier.NAME, DataIdentifier.EMAILADDRESS, DataIdentifier.ADDRESS, DataIdentifier.IPADDRESS,
-  DataIdentifier.PHONENUMBER_GB, DataIdentifier.NATIONALINSURANCENUMBER_GB, DataIdentifier.CREDITCARDNUMBER,
-  DataIdentifier.AWSSECRETKEY, DataIdentifier.OPENSSHPRIVATEKEY, DataIdentifier.PGPPRIVATEKEY,
-  DataIdentifier.PKCSPRIVATEKEY, DataIdentifier.PUTTYPRIVATEKEY,
+  DataIdentifier.NAME,
+  DataIdentifier.EMAILADDRESS,
+  DataIdentifier.ADDRESS,
+  DataIdentifier.IPADDRESS,
+  DataIdentifier.PHONENUMBER_GB,
+  DataIdentifier.NATIONALINSURANCENUMBER_GB,
+  DataIdentifier.CREDITCARDNUMBER,
+  DataIdentifier.AWSSECRETKEY,
+  DataIdentifier.OPENSSHPRIVATEKEY,
+  DataIdentifier.PGPPRIVATEKEY,
+  DataIdentifier.PKCSPRIVATEKEY,
+  DataIdentifier.PUTTYPRIVATEKEY,
 ];
 
 export interface InvocationLoggingConstructProps {
@@ -41,9 +49,15 @@ export class InvocationLoggingConstruct extends Construct {
   constructor(scope: Construct, id: string, props: InvocationLoggingConstructProps) {
     super(scope, id);
     const stack = Stack.of(this);
-    const logGroupArn = Arn.format({
-      service: 'logs', resource: 'log-group', resourceName: INVOCATION_LOG_GROUP_NAME, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
-    }, stack);
+    const logGroupArn = Arn.format(
+      {
+        service: 'logs',
+        resource: 'log-group',
+        resourceName: INVOCATION_LOG_GROUP_NAME,
+        arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+      },
+      stack,
+    );
 
     const key = new Key(this, 'Key', {
       description: 'Encrypts the Bedrock model invocation logs (D-153)',
@@ -52,12 +66,14 @@ export class InvocationLoggingConstruct extends Construct {
       pendingWindow: Duration.days(7),
     });
     // CloudWatch Logs encrypts with the key only for this log group.
-    key.addToResourcePolicy(new PolicyStatement({
-      principals: [new ServicePrincipal(`logs.${stack.region}.amazonaws.com`)],
-      actions: ['kms:Encrypt*', 'kms:Decrypt*', 'kms:ReEncrypt*', 'kms:GenerateDataKey*', 'kms:Describe*'],
-      resources: ['*'],
-      conditions: { ArnEquals: { 'kms:EncryptionContext:aws:logs:arn': logGroupArn } },
-    }));
+    key.addToResourcePolicy(
+      new PolicyStatement({
+        principals: [new ServicePrincipal(`logs.${stack.region}.amazonaws.com`)],
+        actions: ['kms:Encrypt*', 'kms:Decrypt*', 'kms:ReEncrypt*', 'kms:GenerateDataKey*', 'kms:Describe*'],
+        resources: ['*'],
+        conditions: { ArnEquals: { 'kms:EncryptionContext:aws:logs:arn': logGroupArn } },
+      }),
+    );
 
     const logGroup = new LogGroup(this, 'LogGroup', {
       logGroupName: INVOCATION_LOG_GROUP_NAME,
@@ -106,7 +122,10 @@ export class InvocationLoggingConstruct extends Construct {
         : {}),
       policy: AwsCustomResourcePolicy.fromStatements([
         new PolicyStatement({
-          actions: ['bedrock:PutModelInvocationLoggingConfiguration', 'bedrock:DeleteModelInvocationLoggingConfiguration'],
+          actions: [
+            'bedrock:PutModelInvocationLoggingConfiguration',
+            'bedrock:DeleteModelInvocationLoggingConfiguration',
+          ],
           resources: ['*'], // no resource type: the setting belongs to the account and Region
         }),
         new PolicyStatement({ actions: ['iam:PassRole'], resources: [role.roleArn] }),

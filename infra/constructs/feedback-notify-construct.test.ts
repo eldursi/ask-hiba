@@ -3,13 +3,19 @@
 import { describe, expect, it } from 'vitest';
 import { synthStacks } from '../../tests/support/synth.js';
 
-const { ingestionTemplate, retrievalTemplate: t } = synthStacks(
-  { gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG', opsAlertEmail: 'ops@example.test' });
+const { ingestionTemplate, retrievalTemplate: t } = synthStacks({
+  gitlabProjects: 'team/repo-a',
+  confluenceSpaces: 'ENG',
+  opsAlertEmail: 'ops@example.test',
+});
 
 // The Pipe reuses the ingestion stack's ops-topic export, read from that stack's outputs.
-const opsTopicId = Object.keys(ingestionTemplate.findResources('AWS::SNS::Topic')).find((id) => id.startsWith('OpsAlerts'))!;
-const opsTopicExport = Object.values(ingestionTemplate.toJSON().Outputs as Record<string, { Value: unknown; Export?: { Name: string } }>)
-  .find((o) => JSON.stringify(o.Value) === JSON.stringify({ Ref: opsTopicId }))!.Export!.Name;
+const opsTopicId = Object.keys(ingestionTemplate.findResources('AWS::SNS::Topic')).find((id) =>
+  id.startsWith('OpsAlerts'),
+)!;
+const opsTopicExport = Object.values(
+  ingestionTemplate.toJSON().Outputs as Record<string, { Value: unknown; Export?: { Name: string } }>,
+).find((o) => JSON.stringify(o.Value) === JSON.stringify({ Ref: opsTopicId }))!.Export!.Name;
 const OPS_TOPIC = { 'Fn::ImportValue': opsTopicExport };
 const resources = (type: string) => t.findResources(type);
 const logicalId = (type: string, prefix: string): string => {
@@ -21,11 +27,14 @@ const pipeEntries = () => Object.entries(resources('AWS::Pipes::Pipe'));
 const pipe = () => pipeEntries()[0]![1] as any;
 const dlqId = () => logicalId('AWS::SQS::Queue', 'FeedbackNotifyDlq');
 const roleId = () => pipe().Properties.RoleArn['Fn::GetAtt'][0] as string;
-const roleStatements = (): any[] => Object.values(resources('AWS::IAM::Policy'))
-  .filter((p: any) => p.Properties.Roles.some((r: any) => r.Ref === roleId()))
-  .flatMap((p: any) => p.Properties.PolicyDocument.Statement);
+const roleStatements = (): any[] =>
+  Object.values(resources('AWS::IAM::Policy'))
+    .filter((p: any) => p.Properties.Roles.some((r: any) => r.Ref === roleId()))
+    .flatMap((p: any) => p.Properties.PolicyDocument.Statement);
 const feedbackTableId = (): string => {
-  const ids = Object.entries(resources('AWS::DynamoDB::Table')).filter(([, r]: any) => r.Properties.StreamSpecification).map(([id]) => id);
+  const ids = Object.entries(resources('AWS::DynamoDB::Table'))
+    .filter(([, r]: any) => r.Properties.StreamSpecification)
+    .map(([id]) => id);
   expect(ids, 'exactly 1 table has a stream').toHaveLength(1);
   return ids[0]!;
 };
@@ -34,7 +43,9 @@ const actionsOf = (s: any): string[] => [s.Action].flat();
 describe('feedback email Pipe', () => {
   it('the one table with a stream has a NEW_IMAGE stream', () => {
     expect(feedbackTableId()).toBeDefined();
-    expect(resources('AWS::DynamoDB::Table')[feedbackTableId()]!.Properties.StreamSpecification).toEqual({ StreamViewType: 'NEW_IMAGE' });
+    expect(resources('AWS::DynamoDB::Table')[feedbackTableId()]!.Properties.StreamSpecification).toEqual({
+      StreamViewType: 'NEW_IMAGE',
+    });
   });
 
   it('exactly 1 Pipe reads the table stream and publishes to the ops topic', () => {
@@ -62,19 +73,27 @@ describe('feedback email Pipe', () => {
   it('the template holds the report marker and 4 fields, and no other item data', () => {
     const template: string = pipe().Properties.TargetParameters.InputTemplate;
     expect(template).toContain('"report": "thumbs-down"');
-    for (const path of ['pk', 'timestamp', 'category', 'comment']) expect(template).toContain(`<$.dynamodb.NewImage.${path}.S>`);
-    for (const absent of ['sourceIp', 'question', 'queryText', 'verdict', 'ttl', '<$.dynamodb.NewImage>']) expect(template).not.toContain(absent);
+    for (const path of ['pk', 'timestamp', 'category', 'comment'])
+      expect(template).toContain(`<$.dynamodb.NewImage.${path}.S>`);
+    for (const absent of ['sourceIp', 'question', 'queryText', 'verdict', 'ttl', '<$.dynamodb.NewImage>'])
+      expect(template).not.toContain(absent);
   });
 
   it('the role trusts pipes.amazonaws.com from this account and only reads the stream, publishes and sends to the DLQ', () => {
     const role = resources('AWS::IAM::Role')[roleId()]!;
-    expect(role.Properties.AssumeRolePolicyDocument.Statement).toEqual([expect.objectContaining({
-      Principal: { Service: 'pipes.amazonaws.com' },
-      Condition: { StringEquals: { 'aws:SourceAccount': { Ref: 'AWS::AccountId' } } },
-    })]);
+    expect(role.Properties.AssumeRolePolicyDocument.Statement).toEqual([
+      expect.objectContaining({
+        Principal: { Service: 'pipes.amazonaws.com' },
+        Condition: { StringEquals: { 'aws:SourceAccount': { Ref: 'AWS::AccountId' } } },
+      }),
+    ]);
     const actions = roleStatements().flatMap(actionsOf);
-    expect(actions.filter((a) => /^dynamodb:/.test(a)).sort())
-      .toEqual(['dynamodb:DescribeStream', 'dynamodb:GetRecords', 'dynamodb:GetShardIterator', 'dynamodb:ListStreams']);
+    expect(actions.filter((a) => /^dynamodb:/.test(a)).sort()).toEqual([
+      'dynamodb:DescribeStream',
+      'dynamodb:GetRecords',
+      'dynamodb:GetShardIterator',
+      'dynamodb:ListStreams',
+    ]);
     const publish = roleStatements().filter((s) => actionsOf(s).includes('sns:Publish'));
     expect(publish.map((s) => s.Resource)).toEqual([OPS_TOPIC]);
     const send = roleStatements().filter((s) => actionsOf(s).some((a) => a.startsWith('sqs:')));
@@ -84,7 +103,8 @@ describe('feedback email Pipe', () => {
 
   it('the Pipe waits for its role policy', () => {
     const policies = Object.keys(resources('AWS::IAM::Policy')).filter((id) =>
-      (resources('AWS::IAM::Policy')[id]!.Properties.Roles as any[]).some((r) => r.Ref === roleId()));
+      (resources('AWS::IAM::Policy')[id]!.Properties.Roles as any[]).some((r) => r.Ref === roleId()),
+    );
     expect(policies).toHaveLength(1);
     expect([pipeEntries()[0]![1].DependsOn].flat()).toContain(policies[0]);
   });
@@ -92,17 +112,25 @@ describe('feedback email Pipe', () => {
   it('the DLQ keeps 14 days, is encrypted and allows SSL only', () => {
     const queue = resources('AWS::SQS::Queue')[dlqId()]!;
     expect(queue.Properties).toMatchObject({ MessageRetentionPeriod: 1209600, SqsManagedSseEnabled: true });
-    const policy = Object.values(resources('AWS::SQS::QueuePolicy'))
-      .find((p: any) => p.Properties.Queues.some((q: any) => q.Ref === dlqId())) as any;
-    expect(policy.Properties.PolicyDocument.Statement).toContainEqual(expect.objectContaining({
-      Effect: 'Deny', Condition: { Bool: { 'aws:SecureTransport': 'false' } },
-    }));
+    const policy = Object.values(resources('AWS::SQS::QueuePolicy')).find((p: any) =>
+      p.Properties.Queues.some((q: any) => q.Ref === dlqId()),
+    ) as any;
+    expect(policy.Properties.PolicyDocument.Statement).toContainEqual(
+      expect.objectContaining({
+        Effect: 'Deny',
+        Condition: { Bool: { 'aws:SecureTransport': 'false' } },
+      }),
+    );
   });
 
   it('FeedbackNotifyDlqAlarm fires on 1 visible DLQ message and notifies the ops topic', () => {
     const alarm = resources('AWS::CloudWatch::Alarm')[logicalId('AWS::CloudWatch::Alarm', 'FeedbackNotifyDlqAlarm')]!;
     expect(alarm.Properties).toMatchObject({
-      Namespace: 'AWS/SQS', MetricName: 'ApproximateNumberOfMessagesVisible', Statistic: 'Maximum', Period: 300, Threshold: 1,
+      Namespace: 'AWS/SQS',
+      MetricName: 'ApproximateNumberOfMessagesVisible',
+      Statistic: 'Maximum',
+      Period: 300,
+      Threshold: 1,
       Dimensions: [{ Name: 'QueueName', Value: { 'Fn::GetAtt': [dlqId(), 'QueueName'] } }],
     });
     expect(alarm.Properties.AlarmActions).toEqual([OPS_TOPIC]);
@@ -112,7 +140,8 @@ describe('feedback email Pipe', () => {
     const log = pipe().Properties.LogConfiguration;
     expect(log.Level).toBe('ERROR');
     expect(log.IncludeExecutionData).toBeUndefined();
-    expect(log.CloudwatchLogsLogDestination.LogGroupArn).toEqual({ 'Fn::GetAtt': [logicalId('AWS::Logs::LogGroup', 'FeedbackNotifyLogs'), 'Arn'] });
+    expect(log.CloudwatchLogsLogDestination.LogGroupArn).toEqual({
+      'Fn::GetAtt': [logicalId('AWS::Logs::LogGroup', 'FeedbackNotifyLogs'), 'Arn'],
+    });
   });
-
 });

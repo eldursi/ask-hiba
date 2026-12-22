@@ -35,18 +35,18 @@ interface Clamped {
   readonly truncated: boolean;
 }
 
-function clamp(text: string, max: number): Clamped {
+const clamp = (text: string, max: number): Clamped => {
   return text.length > max ? { text: text.slice(0, max), truncated: true } : { text, truncated: false };
-}
+};
 
 // A contextual-grounding filter as a Step, so every block is logged with its steps.
-function filterToStep(filter: GuardrailContextualGroundingFilter, step: number): Step {
+const filterToStep = (filter: GuardrailContextualGroundingFilter, step: number): Step => {
   return {
     step,
     type: `grounding:${filter.type ?? 'UNKNOWN'}`,
     detail: `score=${filter.score ?? '?'} threshold=${filter.threshold ?? '?'} action=${filter.action ?? '?'}`,
   };
-}
+};
 
 export class GuardrailsGrounding implements Grounding {
   // Client is injected so the wiring file owns region-pinned wiring (client.ts) and tests
@@ -90,8 +90,7 @@ export class GuardrailsGrounding implements Grounding {
       )) as ApplyGuardrailResponse;
 
       // Surface the contextual-grounding filters as steps, so refusals are explainable/tunable.
-      const filters =
-        resp.assessments?.flatMap((a) => a.contextualGroundingPolicy?.filters ?? []) ?? [];
+      const filters = resp.assessments?.flatMap((a) => a.contextualGroundingPolicy?.filters ?? []) ?? [];
       const steps = filters.map((f, i) => filterToStep(f, i));
       // A check run on shortened input must never look like a check run on the whole thing - the
       // refusal path is exactly where an Owner asks what the guardrail actually saw.

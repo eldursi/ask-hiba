@@ -23,10 +23,29 @@ import type { IndexRequest } from '../core/index-request.js';
 import { utcIso } from '../core/formats.js';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import {
-  COMMIT_PUT_CONDITION, CommitSuperseded, DRAINING_ATTR, DRAIN_UNTIL_ATTR, ENDED, EXECUTION_ATTR, EXECUTION_MISSING,
-  EXPIRES_ATTR, IMPORT_PREFIX, INDEX_JOB_ATTR, INDEX_PREFIX, InspectionFailed,
-  LockLost, LockRecordInvalid, OWNER_ATTR, RELEASE_CONDITION, SourceLocked, TAKEOVER_CONDITION,
-  lastCompleteSyncItem, parseMoment, type Execution, type LastCompleteSyncItem, type LockItem,
+  COMMIT_PUT_CONDITION,
+  CommitSuperseded,
+  DRAINING_ATTR,
+  DRAIN_UNTIL_ATTR,
+  ENDED,
+  EXECUTION_ATTR,
+  EXECUTION_MISSING,
+  EXPIRES_ATTR,
+  IMPORT_PREFIX,
+  INDEX_JOB_ATTR,
+  INDEX_PREFIX,
+  InspectionFailed,
+  LockLost,
+  LockRecordInvalid,
+  OWNER_ATTR,
+  RELEASE_CONDITION,
+  SourceLocked,
+  TAKEOVER_CONDITION,
+  lastCompleteSyncItem,
+  parseMoment,
+  type Execution,
+  type LastCompleteSyncItem,
+  type LockItem,
 } from '../core/source-record.js';
 import type { SendClient } from './send-client.js';
 
@@ -45,34 +64,38 @@ export const NO_ACQUIRE_TIMES: LockTimes = { importSeconds: 0, indexSeconds: 0, 
 type Awaitable<T> = T | Promise<T>;
 type Values = Record<string, unknown>;
 
-const nameOf = (error: unknown): unknown => (typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined);
+const nameOf = (error: unknown): unknown =>
+  typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;
 const isConditionalFailure = (error: unknown): boolean => nameOf(error) === 'ConditionalCheckFailedException';
 
 /** A cancelled transaction whose reason is a failed condition (the lock Delete's, or the Put's). */
-function ownershipCancellation(error: unknown): ReadonlyArray<{ Code?: string }> | undefined {
+const ownershipCancellation = (error: unknown): ReadonlyArray<{ Code?: string }> | undefined => {
   if (nameOf(error) !== 'TransactionCanceledException') return undefined;
   const reasons = (error as { CancellationReasons?: ReadonlyArray<{ Code?: string }> }).CancellationReasons ?? [];
   return reasons.some((reason) => reason.Code === 'ConditionalCheckFailed') ? reasons : undefined;
-}
+};
 
 /** The record is this execution's own, live acquisition: same owner, same execution, not draining, not expired. */
 const isOwnLive = (held: LockItem, owner: string, execution: Execution, now: Date): boolean =>
-  held.lockOwner === owner && held.executionArn === execution.Id && !held.draining && parseMoment(held.lockExpiresAt) > now;
+  held.lockOwner === owner &&
+  held.executionArn === execution.Id &&
+  !held.draining &&
+  parseMoment(held.lockExpiresAt) > now;
 
 const addSeconds = (moment: Date, seconds: number): Date => new Date(moment.getTime() + seconds * 1000);
 const str = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
 /** A stored time that does not read is a corrupt record (`LockRecordInvalid`), not a bad event. */
-function checkMoment(source: string, attr: string, value: unknown): void {
+const checkMoment = (source: string, attr: string, value: unknown): void => {
   try {
     parseMoment(value as string);
   } catch {
     throw new LockRecordInvalid(`the ${source} lock record has an unreadable ${attr}: ${JSON.stringify(value)}`);
   }
-}
+};
 
 /** The lock attributes every path reads, and their times; a record that lacks one or holds a corrupt one is never overwritten. */
-function readHeld(source: string, held: Record<string, unknown>): LockItem {
+const readHeld = (source: string, held: Record<string, unknown>): LockItem => {
   for (const attr of [OWNER_ATTR, EXECUTION_ATTR, EXPIRES_ATTR]) {
     if (typeof held[attr] !== 'string') throw new LockRecordInvalid(`the ${source} lock record has no ${attr}`);
   }
@@ -82,7 +105,7 @@ function readHeld(source: string, held: Record<string, unknown>): LockItem {
   checkMoment(source, EXPIRES_ATTR, held[EXPIRES_ATTR]);
   if (held[DRAINING_ATTR]) checkMoment(source, DRAIN_UNTIL_ATTR, held[DRAIN_UNTIL_ATTR]);
   return held as unknown as LockItem;
-}
+};
 
 /** The ownership record of each source on the control table (`lock#<source>`). */
 export class DynamoSourceLock {
@@ -90,7 +113,11 @@ export class DynamoSourceLock {
   private readonly indexSeconds: number;
   private readonly drainSeconds: number;
 
-  constructor(private readonly client: SendClient, private readonly tableName: string, times: LockTimes) {
+  constructor(
+    private readonly client: SendClient,
+    private readonly tableName: string,
+    times: LockTimes,
+  ) {
     this.importSeconds = times.importSeconds;
     this.indexSeconds = times.indexSeconds;
     this.drainSeconds = times.drainSeconds;
@@ -107,8 +134,11 @@ export class DynamoSourceLock {
    * cannot complete; any other error propagates.
    */
   async acquireImport(
-    source: string, execution: Execution, previousExecution: (arn: string) => Awaitable<string>,
-    indexJobActive: (jobId: string | undefined) => Awaitable<boolean>, now: Date = new Date(),
+    source: string,
+    execution: Execution,
+    previousExecution: (arn: string) => Awaitable<string>,
+    indexJobActive: (jobId: string | undefined) => Awaitable<boolean>,
+    now: Date = new Date(),
   ): Promise<boolean> {
     const owner = `${IMPORT_PREFIX}${execution.Name}`;
     const heldRaw = await this.holder(source);
@@ -118,7 +148,8 @@ export class DynamoSourceLock {
     if (Object.keys(heldRaw).length > 0) {
       const held = readHeld(source, heldRaw);
       priorOwner = held.lockOwner;
-      if (held.lockOwner === owner) { // a retry of this execution's own acquisition
+      if (held.lockOwner === owner) {
+        // a retry of this execution's own acquisition
         return isOwnLive(held, owner, execution, now);
       }
       if (!(await this.safeToRecover(source, held, now, previousExecution, indexJobActive))) return false;
@@ -134,8 +165,11 @@ export class DynamoSourceLock {
     }
     const started = parseMoment(execution.StartTime);
     const item = {
-      pk: `${LOCK_PK_PREFIX}${source}`, [OWNER_ATTR]: owner, [EXECUTION_ATTR]: execution.Id,
-      [EXPIRES_ATTR]: utcIso(addSeconds(started, this.importSeconds)), acquiredAt: utcIso(started),
+      pk: `${LOCK_PK_PREFIX}${source}`,
+      [OWNER_ATTR]: owner,
+      [EXECUTION_ATTR]: execution.Id,
+      [EXPIRES_ATTR]: utcIso(addSeconds(started, this.importSeconds)),
+      acquiredAt: utcIso(started),
     };
     try {
       await this.put(item, condition, values);
@@ -145,7 +179,9 @@ export class DynamoSourceLock {
         // refusal can be this run's own record. Read it again: only the own live record is an acquisition.
         const current = await this.holder(source);
         if (Object.keys(current).length > 0 && isOwnLive(readHeld(source, current), owner, execution, now)) {
-          console.info(`${owner} acquired ${source} until ${item[EXPIRES_ATTR]} (its first write was applied; previous owner ${priorOwner})`);
+          console.info(
+            `${owner} acquired ${source} until ${item[EXPIRES_ATTR]} (its first write was applied; previous owner ${priorOwner})`,
+          );
           return true;
         }
         console.info(`${owner} lost the ${source} acquisition race; skipping this schedule`);
@@ -158,7 +194,10 @@ export class DynamoSourceLock {
   }
 
   private async safeToRecover(
-    source: string, held: LockItem, moment: Date, previousExecution: (arn: string) => Awaitable<string>,
+    source: string,
+    held: LockItem,
+    moment: Date,
+    previousExecution: (arn: string) => Awaitable<string>,
     indexJobActive: (jobId: string | undefined) => Awaitable<boolean>,
   ): Promise<boolean> {
     const prior = held.lockOwner;
@@ -207,12 +246,21 @@ export class DynamoSourceLock {
     const expiresAt = utcIso(addSeconds(started, this.indexSeconds));
     try {
       await this.put(
-        { pk: `${LOCK_PK_PREFIX}${source}`, [OWNER_ATTR]: owner, [EXECUTION_ATTR]: execution.Id, [EXPIRES_ATTR]: expiresAt, acquiredAt: utcIso(started) },
-        TAKEOVER_CONDITION, { ':me': owner, ':import': importOwner },
+        {
+          pk: `${LOCK_PK_PREFIX}${source}`,
+          [OWNER_ATTR]: owner,
+          [EXECUTION_ATTR]: execution.Id,
+          [EXPIRES_ATTR]: expiresAt,
+          acquiredAt: utcIso(started),
+        },
+        TAKEOVER_CONDITION,
+        { ':me': owner, ':import': importOwner },
       );
     } catch (error) {
       if (isConditionalFailure(error)) {
-        throw new SourceLocked(`${importOwner} no longer owns ${source}; ${owner} cannot take it over`, { cause: error });
+        throw new SourceLocked(`${importOwner} no longer owns ${source}; ${owner} cannot take it over`, {
+          cause: error,
+        });
       }
       throw error;
     }
@@ -228,25 +276,37 @@ export class DynamoSourceLock {
    * A retry of a commit that already landed finds its own job id on the Last complete sync and returns
    * without writing. Returns the item written.
    */
-  async commit(source: string, owner: string, request: IndexRequest, jobId: string, now: Date = new Date()): Promise<LastCompleteSyncItem> {
+  async commit(
+    source: string,
+    owner: string,
+    request: IndexRequest,
+    jobId: string,
+    now: Date = new Date(),
+  ): Promise<LastCompleteSyncItem> {
     const item = lastCompleteSyncItem(source, request, jobId, utcIso(now));
     try {
-      await this.client.send(new TransactWriteCommand({
-        TransactItems: [
-          {
-            Put: {
-              TableName: this.tableName, Item: item, ConditionExpression: COMMIT_PUT_CONDITION,
-              ExpressionAttributeValues: { ':captured': item.snapshotCapturedAt },
+      await this.client.send(
+        new TransactWriteCommand({
+          TransactItems: [
+            {
+              Put: {
+                TableName: this.tableName,
+                Item: item,
+                ConditionExpression: COMMIT_PUT_CONDITION,
+                ExpressionAttributeValues: { ':captured': item.snapshotCapturedAt },
+              },
             },
-          },
-          {
-            Delete: {
-              TableName: this.tableName, Key: { pk: `${LOCK_PK_PREFIX}${source}` }, ConditionExpression: RELEASE_CONDITION,
-              ExpressionAttributeValues: { ':me': owner },
+            {
+              Delete: {
+                TableName: this.tableName,
+                Key: { pk: `${LOCK_PK_PREFIX}${source}` },
+                ConditionExpression: RELEASE_CONDITION,
+                ExpressionAttributeValues: { ':me': owner },
+              },
             },
-          },
-        ],
-      }));
+          ],
+        }),
+      );
     } catch (error) {
       const reasons = ownershipCancellation(error);
       if (reasons === undefined) throw error;
@@ -262,7 +322,9 @@ export class DynamoSourceLock {
         console.info(`${source} last complete sync for job ${jobId} was already committed`);
         return current;
       }
-      throw new LockLost(`${owner} no longer owns the ${source} lock; last complete sync not recorded`, { cause: error });
+      throw new LockLost(`${owner} no longer owns the ${source} lock; last complete sync not recorded`, {
+        cause: error,
+      });
     }
     console.info(`committed ${source} last complete sync for job ${jobId} (partial=${item.partial})`);
     return item;
@@ -288,10 +350,14 @@ export class DynamoSourceLock {
    */
   async release(source: string, owner: string): Promise<void> {
     try {
-      await this.client.send(new DeleteCommand({
-        TableName: this.tableName, Key: { pk: `${LOCK_PK_PREFIX}${source}` },
-        ConditionExpression: RELEASE_CONDITION, ExpressionAttributeValues: { ':me': owner },
-      }));
+      await this.client.send(
+        new DeleteCommand({
+          TableName: this.tableName,
+          Key: { pk: `${LOCK_PK_PREFIX}${source}` },
+          ConditionExpression: RELEASE_CONDITION,
+          ExpressionAttributeValues: { ':me': owner },
+        }),
+      );
     } catch (error) {
       if (isConditionalFailure(error)) {
         console.warn(`lock for ${source} was no longer owned by ${owner}; leaving it alone`);
@@ -302,16 +368,21 @@ export class DynamoSourceLock {
   }
 
   private async get(pk: string): Promise<Record<string, unknown> | undefined> {
-    const response = (await this.client.send(new GetCommand({ TableName: this.tableName, Key: { pk }, ConsistentRead: true }))) as
-      { Item?: Record<string, unknown> };
+    const response = (await this.client.send(
+      new GetCommand({ TableName: this.tableName, Key: { pk }, ConsistentRead: true }),
+    )) as { Item?: Record<string, unknown> };
     return response.Item;
   }
 
   // DynamoDB rejects an empty ExpressionAttributeValues map, so an absent record sends none.
   private async put(item: Record<string, unknown>, condition: string, values: Values): Promise<void> {
-    await this.client.send(new PutCommand({
-      TableName: this.tableName, Item: item, ConditionExpression: condition,
-      ...(Object.keys(values).length > 0 ? { ExpressionAttributeValues: values } : {}),
-    }));
+    await this.client.send(
+      new PutCommand({
+        TableName: this.tableName,
+        Item: item,
+        ConditionExpression: condition,
+        ...(Object.keys(values).length > 0 ? { ExpressionAttributeValues: values } : {}),
+      }),
+    );
   }
 }

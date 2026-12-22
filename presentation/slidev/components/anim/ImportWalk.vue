@@ -16,37 +16,64 @@
 // Task states show the icon of the service they call (AStateNode): AcquireImport, ImportBatch and
 // CleanupRemovedContent invoke Lambda; SendIndexRequest calls SQS. Choice states have no icon.
 // Solid arrow = data flow; dashed arrow = control flow; dashed pink box = 1 execution. Space names are illustrative.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AStateNode from './AStateNode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import { isHi, type Hi } from './step'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AStateNode from './AStateNode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import { isHi, type Hi } from './step';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
 // AWS resources: official icon (public/aws-icons/), official service name, then our resource name.
-type R = { id: string, x: number, y: number, icon: string, name: string[], sub: string, hi: Hi, above?: boolean, right?: boolean }
+type R = {
+  id: string;
+  x: number;
+  y: number;
+  icon: string;
+  name: string[];
+  sub: string;
+  hi: Hi;
+  above?: boolean;
+  right?: boolean;
+};
 const res: R[] = [
-  { id: 'ddb', x: 665, y: 114, icon: 'AmazonDynamoDB', name: ['Amazon DynamoDB'], sub: 'source lock', hi: 1, right: true },
+  {
+    id: 'ddb',
+    x: 665,
+    y: 114,
+    icon: 'AmazonDynamoDB',
+    name: ['Amazon DynamoDB'],
+    sub: 'source lock',
+    hi: 1,
+    right: true,
+  },
   { id: 'secrets', x: 665, y: 210, icon: 'AWSSecretsManager', name: ['AWS Secrets', 'Manager'], sub: 'token', hi: 2 },
-  { id: 'sqs', x: 665, y: 340, icon: 'AmazonSimpleQueueService', name: ['Amazon SQS'], sub: 'indexing requests', hi: 3 },
+  {
+    id: 'sqs',
+    x: 665,
+    y: 340,
+    icon: 'AmazonSimpleQueueService',
+    name: ['Amazon SQS'],
+    sub: 'indexing requests',
+    hi: 3,
+  },
   { id: 'lambda', x: 775, y: 210, icon: 'AWSLambda', name: ['AWS Lambda'], sub: 'importer', hi: 2, above: true },
   { id: 's3', x: 775, y: 316, icon: 'AmazonSimpleStorageService', name: ['Amazon S3'], sub: 'corpus bucket', hi: 2 },
-]
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
-const nameY = (r: R, i: number) => r.right ? r.y - 4 + i * 17 : r.above ? r.y - 46 + i * 17 : r.y + 38 + i * 17
-const subY = (r: R) => r.right ? r.y + 14 : r.above ? r.y - 46 + r.name.length * 17 : r.y + 38 + r.name.length * 17
-const lx = (r: R) => r.right ? r.x + 28 : r.x
-const anchor = (r: R) => r.right ? 'start' : 'middle'
+];
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
+const nameY = (r: R, i: number) => (r.right ? r.y - 4 + i * 17 : r.above ? r.y - 46 + i * 17 : r.y + 38 + i * 17);
+const subY = (r: R) => (r.right ? r.y + 14 : r.above ? r.y - 46 + r.name.length * 17 : r.y + 38 + r.name.length * 17);
+const lx = (r: R) => (r.right ? r.x + 28 : r.x);
+const anchor = (r: R) => (r.right ? 'start' : 'middle');
 const captions = [
   'The schedule starts 1 ImportSource run per source',
   'Take the source lock, or skip this run',
   'Copy each changed page and its metadata file to S3',
   'Clean up, then send 1 indexing request to SQS',
-]
+];
 </script>
 
 <template>

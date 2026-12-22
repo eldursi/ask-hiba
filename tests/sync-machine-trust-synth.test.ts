@@ -25,7 +25,10 @@ describe.each(MACHINES)('$id machine', ({ id, name }) => {
     const [, machine] = resourceStarting('AWS::StepFunctions::StateMachine', `${id}Machine`);
     const roleId = (machine.Properties.RoleArn as { 'Fn::GetAtt': [string, string] })['Fn::GetAtt'][0];
     const role = template.findResources('AWS::IAM::Role')[roleId]!;
-    const statements = role.Properties.AssumeRolePolicyDocument.Statement as { Principal: unknown; Condition?: Record<string, Record<string, unknown>> }[];
+    const statements = role.Properties.AssumeRolePolicyDocument.Statement as {
+      Principal: unknown;
+      Condition?: Record<string, Record<string, unknown>>;
+    }[];
     expect(statements).toHaveLength(1);
     expect(statements[0]!.Principal).toEqual({ Service: 'states.amazonaws.com' });
     const condition = statements[0]!.Condition!;

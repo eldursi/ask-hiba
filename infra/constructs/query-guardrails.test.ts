@@ -9,14 +9,18 @@ import { groundingGuardrailCalls, synthRetrieval } from '../../tests/support/syn
 describe('query guardrails: ApplyGuardrail grant', () => {
   // Only the query role's policy: the custom resource's own policy also names the profile, so a
   // whole-template search could pass without the grant the runtime needs.
-  const queryApplyResources = (template: ReturnType<typeof synthRetrieval>) => JSON.stringify(
-    Object.entries(template.findResources('AWS::IAM::Policy'))
-      .filter(([id]) => id.startsWith('QueryApiQueryFn'))
-      .flatMap(([, p]) => (p as { Properties: { PolicyDocument: { Statement: { Action: unknown; Resource: unknown }[] } } })
-        .Properties.PolicyDocument.Statement)
-      .filter((s) => [s.Action].flat().includes('bedrock:ApplyGuardrail'))
-      .map((s) => s.Resource),
-  );
+  const queryApplyResources = (template: ReturnType<typeof synthRetrieval>) =>
+    JSON.stringify(
+      Object.entries(template.findResources('AWS::IAM::Policy'))
+        .filter(([id]) => id.startsWith('QueryApiQueryFn'))
+        .flatMap(
+          ([, p]) =>
+            (p as { Properties: { PolicyDocument: { Statement: { Action: unknown; Resource: unknown }[] } } })
+              .Properties.PolicyDocument.Statement,
+        )
+        .filter((s) => [s.Action].flat().includes('bedrock:ApplyGuardrail'))
+        .map((s) => s.Resource),
+    );
 
   it('grants bedrock:ApplyGuardrail on the input-output guardrail and the grounding guardrail', () => {
     const template = synthRetrieval();
@@ -33,9 +37,14 @@ describe('query guardrails: ApplyGuardrail grant', () => {
     // Each profile ARN renders as Fn::Join of 'arn:aws:bedrock:<region>:', the account Ref and the profile path.
     // Foundation-model ARNs also name these Regions, so the whole ARN is matched, not the Region alone.
     for (const region of guardrailProfileDestinations('eu-west-1')) {
-      expect(resources).toContain(JSON.stringify({
-        'Fn::Join': ['', [`arn:aws:bedrock:${region}:`, { Ref: 'AWS::AccountId' }, ':guardrail-profile/eu.guardrail.v1:0']],
-      }));
+      expect(resources).toContain(
+        JSON.stringify({
+          'Fn::Join': [
+            '',
+            [`arn:aws:bedrock:${region}:`, { Ref: 'AWS::AccountId' }, ':guardrail-profile/eu.guardrail.v1:0'],
+          ],
+        }),
+      );
     }
   });
 });

@@ -13,17 +13,17 @@ import { cloudWatchAuditReader, runLiveEval, type EvalCase } from '../../../eval
 
 const logs = new CloudWatchLogsClient({});
 
-function required(name: string): string {
+const required = (name: string): string => {
   const value = process.env[name];
   if (!value) throw new Error(`missing required env var: ${name}`);
   return value;
-}
+};
 
-function bundled(file: string): unknown {
+const bundled = (file: string): unknown => {
   return JSON.parse(readFileSync(join(process.env.LAMBDA_TASK_ROOT ?? '.', file), 'utf8'));
-}
+};
 
-export async function handler(): Promise<{ exitCode: number }> {
+export const handler = async (): Promise<{ exitCode: number }> => {
   const baseUrl = required('RAG_BASE_URL').replace(/\/?$/, '/');
   const readAuditRecord = cloudWatchAuditReader(
     (params) => logs.send(new FilterLogEventsCommand(params)),
@@ -36,4 +36,4 @@ export async function handler(): Promise<{ exitCode: number }> {
   // Logged, not thrown: a failed invocation would read as a runner fault, and the result is data.
   console.log(JSON.stringify({ event: 'eval-run', exitCode, observations }));
   return { exitCode };
-}
+};

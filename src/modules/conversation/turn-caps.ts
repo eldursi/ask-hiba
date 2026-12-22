@@ -16,7 +16,7 @@ export const MAX_HISTORY_PASSAGES = 5;
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
 
 // The stored form of a turn's cited passages: no score, at most MAX_SOURCES_PER_TURN.
-export function toSources(passages: readonly Passage[]): Passage[] {
+export const toSources = (passages: readonly Passage[]): Passage[] => {
   return passages.slice(0, MAX_SOURCES_PER_TURN).map(({ key, title, sourceUri, modifiedAt, text }) => ({
     ...(key !== undefined ? { key } : {}),
     ...(title !== undefined ? { title } : {}),
@@ -24,32 +24,39 @@ export function toSources(passages: readonly Passage[]): Passage[] {
     ...(modifiedAt !== undefined ? { modifiedAt } : {}),
     text,
   }));
-}
+};
 
-function withoutSources(turn: RecordedTurn): RecordedTurn {
+const withoutSources = (turn: RecordedTurn): RecordedTurn => {
   const { sources: _sources, ...rest } = turn;
   return rest;
-}
+};
 
 // Applies every cap to a window of turns, oldest first. The newest turn always stays.
 // `sessionId` is part of the item the store writes, so the item budget counts it.
-export function capTurns(turns: readonly RecordedTurn[], sessionId: string): RecordedTurn[] {
+export const capTurns = (turns: readonly RecordedTurn[], sessionId: string): RecordedTurn[] => {
   let answered = 0;
-  const capped = [...turns].reverse().map((t) => {
-    if (t.answer !== '') answered += 1;
-    if (!t.sources) return t;
-    return t.answer !== '' && answered <= SOURCE_TURNS_KEPT ? { ...t, sources: toSources(t.sources) } : withoutSources(t);
-  }).reverse();
+  const capped = [...turns]
+    .reverse()
+    .map((t) => {
+      if (t.answer !== '') answered += 1;
+      if (!t.sources) return t;
+      return t.answer !== '' && answered <= SOURCE_TURNS_KEPT
+        ? { ...t, sources: toSources(t.sources) }
+        : withoutSources(t);
+    })
+    .reverse();
   // The item as the store writes it: session id, turns, last turn number, TTL (10 digits).
-  const itemBytes = (): number => bytes({ sessionId, turns: capped, lastTurn: capped.at(-1)?.turnNumber ?? 0, ttl: 9_999_999_999 });
+  const itemBytes = (): number =>
+    bytes({ sessionId, turns: capped, lastTurn: capped.at(-1)?.turnNumber ?? 0, ttl: 9_999_999_999 });
   const drop = (): boolean => {
     const i = capped.findIndex((t) => t.sources !== undefined);
     if (i < 0) return false;
     const turn = capped[i]!;
     // Older turns lose all sources first; the newest keeps the leading passages that fit.
-    capped[i] = i === capped.length - 1 && turn.sources!.length > 1
-      ? { ...turn, sources: turn.sources!.slice(0, -1) }
-      : withoutSources(turn);
+    capped[i] =
+      i === capped.length - 1 && turn.sources!.length > 1
+        ? { ...turn, sources: turn.sources!.slice(0, -1) }
+        : withoutSources(turn);
     return true;
   };
   while (bytes(capped.flatMap((t) => t.sources ?? [])) > SOURCES_BYTE_BUDGET && drop());
@@ -60,4 +67,4 @@ export function capTurns(turns: readonly RecordedTurn[], sessionId: string): Rec
     }
   }
   return capped;
-}
+};

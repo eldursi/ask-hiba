@@ -7,48 +7,52 @@
 // Steps: 0 the 2 lanes · 1 both imports start at 03:00 · 2 Confluence fails and releases; GitLab sends its
 // request · 3 GitLab indexes its data source · 4 GitLab releases its lock; Confluence retries at the next schedule.
 // The failure is illustrative. Lock recovery rules are in the speaker notes.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import AEdge from './AEdge.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import AEdge from './AEdge.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const G = 120, C = 290 // lane centres
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
+const G = 120,
+  C = 290; // lane centres
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
 
-type Lane = { id: 'gitlab' | 'confluence', y: number, name: string }
-const lanes: Lane[] = [{ id: 'gitlab', y: G, name: 'GitLab' }, { id: 'confluence', y: C, name: 'Confluence' }]
+type Lane = { id: 'gitlab' | 'confluence'; y: number; name: string };
+const lanes: Lane[] = [
+  { id: 'gitlab', y: G, name: 'GitLab' },
+  { id: 'confluence', y: C, name: 'Confluence' },
+];
 
-const failed = (l: Lane) => l.id === 'confluence' && s.value >= 2
-const importRunning = (l: Lane) => s.value === 1 || (l.id === 'gitlab' && s.value === 2)
-const indexRunning = (l: Lane) => l.id === 'gitlab' && (s.value === 2 || s.value === 3)
+const failed = (l: Lane) => l.id === 'confluence' && s.value >= 2;
+const importRunning = (l: Lane) => s.value === 1 || (l.id === 'gitlab' && s.value === 2);
+const indexRunning = (l: Lane) => l.id === 'gitlab' && (s.value === 2 || s.value === 3);
 const importStatus = (l: Lane) => {
-  if (s.value === 0) return 'waits for 03:00 or 12:00 UTC'
-  if (failed(l)) return 'ImportFailed: 1 email'
-  if (s.value === 1) return 'running: changed pages to S3'
-  return 'RequestSent'
-}
+  if (s.value === 0) return 'waits for 03:00 or 12:00 UTC';
+  if (failed(l)) return 'ImportFailed: 1 email';
+  if (s.value === 1) return 'running: changed pages to S3';
+  return 'RequestSent';
+};
 const indexStatus = (l: Lane) => {
-  if (l.id === 'confluence') return s.value >= 2 ? 'no request: nothing to index' : 'waits for an index request'
-  if (s.value < 2) return 'waits for an index request'
-  if (s.value === 2) return 'takes over the lock'
-  if (s.value === 3) return 'ingestion job: gitlab data source'
-  return 'Done: lock released'
-}
+  if (l.id === 'confluence') return s.value >= 2 ? 'no request: nothing to index' : 'waits for an index request';
+  if (s.value < 2) return 'waits for an index request';
+  if (s.value === 2) return 'takes over the lock';
+  if (s.value === 3) return 'ingestion job: gitlab data source';
+  return 'Done: lock released';
+};
 const owner = (l: Lane) => {
-  if (s.value === 1) return 'import#run'
-  if (l.id === 'gitlab' && (s.value === 2 || s.value === 3)) return 'index#run'
-  return 'no holder'
-}
-const lockChanged = (l: Lane) => s.value === 1 || (l.id === 'gitlab' ? s.value === 2 || s.value === 4 : s.value === 2)
+  if (s.value === 1) return 'import#run';
+  if (l.id === 'gitlab' && (s.value === 2 || s.value === 3)) return 'index#run';
+  return 'no holder';
+};
+const lockChanged = (l: Lane) => s.value === 1 || (l.id === 'gitlab' ? s.value === 2 || s.value === 4 : s.value === 2);
 const captions = [
   'GitLab and Confluence each have their own schedule, executions and Source lock',
   'At 03:00 both imports start at the same time',
   'Confluence fails and releases its lock; GitLab carries on and sends its request',
   'GitLab indexes its own data source; Confluence is not involved',
   'GitLab releases its lock; Confluence tries again at 12:00',
-]
+];
 </script>
 
 <template>

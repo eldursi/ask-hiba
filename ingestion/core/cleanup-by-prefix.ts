@@ -16,7 +16,14 @@
 //    visible to the next call). A refused delete defers the scope.
 import { ConfigError } from './env.js';
 import { ScopeOwned } from './errors.js';
-import { openScope, takeOwnerMark, type OwnerMarkDeps, type Logger, type ScopeFile, type StateStorePort } from './scope-file.js';
+import {
+  openScope,
+  takeOwnerMark,
+  type OwnerMarkDeps,
+  type Logger,
+  type ScopeFile,
+  type StateStorePort,
+} from './scope-file.js';
 import { scopePrefix } from './state.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
@@ -72,12 +79,14 @@ export interface CleanupResult {
 /** `a` is `b`, or a `/`-prefix of it. */
 const within = (a: string, b: string): boolean => a === b || b.startsWith(`${a}/`);
 
-export async function cleanupByPrefix(deps: CleanupDeps): Promise<CleanupResult> {
-  if (deps.allowlist.length === 0) throw new ConfigError(`${deps.source} cleanup has an empty allowlist: no list, no cleanup`);
+export const cleanupByPrefix = async (deps: CleanupDeps): Promise<CleanupResult> => {
+  if (deps.allowlist.length === 0)
+    throw new ConfigError(`${deps.source} cleanup has an empty allowlist: no list, no cleanup`);
   const allowed = new Set(deps.allowlist);
   const removed: string[] = [];
   for await (const file of deps.states.listStateFiles(deps.source)) {
-    if ('invalidKey' in file) deps.log.error(`${deps.source} cleanup ignores state key ${file.invalidKey}: no scope writes it`);
+    if ('invalidKey' in file)
+      deps.log.error(`${deps.source} cleanup ignores state key ${file.invalidKey}: no scope writes it`);
     else if (!allowed.has(file.scope)) removed.push(file.scope);
   }
   for (const scope of removed) {
@@ -98,9 +107,13 @@ export async function cleanupByPrefix(deps: CleanupDeps): Promise<CleanupResult>
     }
   }
   return { status: 'done', deferred };
-}
+};
 
-async function cleanScope(deps: CleanupDeps, ownerMark: OwnerMarkDeps, scope: string): Promise<'done' | 'more' | 'deferred'> {
+const cleanScope = async (
+  deps: CleanupDeps,
+  ownerMark: OwnerMarkDeps,
+  scope: string,
+): Promise<'done' | 'more' | 'deferred'> => {
   let file: ScopeFile;
   try {
     file = await openScope(ownerMark, scope);
@@ -123,4 +136,4 @@ async function cleanScope(deps: CleanupDeps, ownerMark: OwnerMarkDeps, scope: st
   }
   await deps.assertOwner();
   return (await deps.states.deleteIfMatch(deps.source, scope, file.etag)) ? 'done' : 'deferred';
-}
+};

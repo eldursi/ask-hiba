@@ -7,7 +7,12 @@ import { RAG_CANCEL_ABORT_REASON, RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON } fro
  * once and must never send a request when the lookup resolves late.
  */
 
-function stalledClient(): { client: RagClient; fetchImpl: ReturnType<typeof vi.fn>; resolveUrl: (url: string) => void; rejectUrl: (e: Error) => void } {
+const stalledClient = (): {
+  client: RagClient;
+  fetchImpl: ReturnType<typeof vi.fn>;
+  resolveUrl: (url: string) => void;
+  rejectUrl: (e: Error) => void;
+} => {
   let resolveUrl!: (url: string) => void;
   let rejectUrl!: (e: Error) => void;
   const pending = new Promise<string>((resolve, reject) => {
@@ -17,11 +22,14 @@ function stalledClient(): { client: RagClient; fetchImpl: ReturnType<typeof vi.f
   const fetchImpl = vi.fn(async () => new Response('{}', { status: 200 }));
   const client = new RagClient({ apiBaseUrl: () => pending, fetchImpl: fetchImpl as unknown as typeof fetch });
   return { client, fetchImpl, resolveUrl, rejectUrl };
-}
+};
 
-async function settledWithin(promise: Promise<unknown>): Promise<'settled' | 'pending'> {
-  return Promise.race([promise.then(() => 'settled' as const), new Promise<'pending'>((r) => setTimeout(() => r('pending'), 50))]);
-}
+const settledWithin = async (promise: Promise<unknown>): Promise<'settled' | 'pending'> => {
+  return Promise.race([
+    promise.then(() => 'settled' as const),
+    new Promise<'pending'>((r) => setTimeout(() => r('pending'), 50)),
+  ]);
+};
 
 describe('RagClient with a stalled discovery lookup', () => {
   it('query settles as cancelled on abort and sends nothing when the lookup resolves late', async () => {

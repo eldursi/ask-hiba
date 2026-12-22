@@ -15,7 +15,10 @@ import { dirname, join } from 'node:path';
 const HANDLERS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'ingestion', 'handlers');
 
 export interface IngestionFunctionProps
-  extends Pick<NodejsFunctionProps, 'timeout' | 'memorySize' | 'reservedConcurrentExecutions' | 'logGroup' | 'environment'> {
+  extends Pick<
+    NodejsFunctionProps,
+    'timeout' | 'memorySize' | 'reservedConcurrentExecutions' | 'logGroup' | 'environment'
+  > {
   // The entry file in `ingestion/handlers/` (it exports `handler`), e.g. `gitlab-import.ts`.
   readonly entryFile: string;
   // Files written into the bundle root at synth time, as { file name: text }. Lambda env vars hold 4 KB in
@@ -29,7 +32,7 @@ export interface IngestionFunctionProps
 // `TransientAwsError` in the bundle (Step Functions retries and the ops email read the error name).
 // The files go to a temp folder first and `afterBundling` copies them, so a long list never sits in a
 // shell command. CDK bundles inside the constructor below, so the folder is dead right after it.
-export function ingestionFunction(scope: Construct, id: string, props: IngestionFunctionProps): NodejsFunction {
+export const ingestionFunction = (scope: Construct, id: string, props: IngestionFunctionProps): NodejsFunction => {
   const { entryFile, bundledFiles = {}, ...functionProps } = props;
   const dir = mkdtempSync(join(tmpdir(), 'rag-ingestion-bundle-'));
   try {
@@ -45,20 +48,20 @@ export function ingestionFunction(scope: Construct, id: string, props: Ingestion
         commandHooks: {
           beforeBundling: () => [],
           beforeInstall: () => [],
-          afterBundling: (_inputDir: string, outputDir: string) => Object.keys(bundledFiles)
-            .map((name) => `cp "${join(dir, name)}" "${outputDir}/"`),
+          afterBundling: (_inputDir: string, outputDir: string) =>
+            Object.keys(bundledFiles).map((name) => `cp "${join(dir, name)}" "${outputDir}/"`),
         },
       },
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}
+};
 
 export const IMPORT_MEMORY_MB = 512;
 // The JSON text of an allowlist file. Blank and repeated entries are dropped (first position wins).
 // Always an array: the loader (`loadAllowlist` in ingestion/aws/allowlist.ts) is the trust boundary that
 // refuses an empty or malformed file at cold start.
-export function allowlistJson(entries: readonly string[]): string {
+export const allowlistJson = (entries: readonly string[]): string => {
   return JSON.stringify([...new Set(entries.map((e) => e.trim()).filter((e) => e.length > 0))]);
-}
+};

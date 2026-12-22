@@ -1,0 +1,7 @@
+# CloudFormation linter configuration (eu-west-1, AGENTS.md rule 1).
+# W3005 is ignored because AWS CDK intentionally emits DependsOn alongside Fn::GetAtt
+# to order IAM role policy attachment and construct teardown.
+regions:
+  - eu-west-1
+ignore_checks:
+  - W3005

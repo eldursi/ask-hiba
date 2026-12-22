@@ -1,10 +1,19 @@
 {
   "_comment": "One internal indexing request per eligible source import.",
-  "owners": {"importPrefix": "import#", "indexPrefix": "index#", "maxLength": 87},
-  "worker": {"statuses": ["more", "retry", "complete", "failed"], "failureErrors": ["ListingUnavailable", "DocumentReadFailed"]},
+  "owners": { "importPrefix": "import#", "indexPrefix": "index#", "maxLength": 87 },
+  "worker": {
+    "statuses": ["more", "retry", "complete", "failed"],
+    "failureErrors": ["ListingUnavailable", "DocumentReadFailed"]
+  },
   "indexRequest": {
     "keys": ["source", "importId", "snapshotCapturedAt", "importComplete", "partial"],
-    "example": {"source": "gitlab", "importId": "run-1", "snapshotCapturedAt": "2026-11-19T03:00:04Z", "importComplete": true, "partial": false}
+    "example": {
+      "source": "gitlab",
+      "importId": "run-1",
+      "snapshotCapturedAt": "2026-11-19T03:00:04Z",
+      "importComplete": true,
+      "partial": false
+    }
   },
-  "opsAlertMessage": {"keys": ["source", "error", "execution"]}
+  "opsAlertMessage": { "keys": ["source", "error", "execution"] }
 }

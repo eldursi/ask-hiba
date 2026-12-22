@@ -1,18 +1,32 @@
 <script setup lang="ts">
 // A box on an animated diagram. Centre at (x, y). Shows from step `at`; highlighted on the
 // steps in `hi` (thicker border, tinted fill); fades to `dim` opacity when `dim` steps say so.
-import { computed } from 'vue'
-import { useAnimStep, isHi, stroke, tint, type Hi, type Kind } from './step'
+import { computed } from 'vue';
+import { useAnimStep, isHi, stroke, tint, type Hi, type Kind } from './step';
 
-const props = withDefaults(defineProps<{
-  x: number, y: number, w?: number, h?: number, label: string, sub?: string,
-  kind?: Kind, at?: number, hi?: Hi, dim?: Hi, dashed?: boolean, hatch?: boolean, size?: number,
-}>(), { w: 140, h: 56, kind: 'x', at: 0, size: 18 })
+const props = withDefaults(
+  defineProps<{
+    x: number;
+    y: number;
+    w?: number;
+    h?: number;
+    label: string;
+    sub?: string;
+    kind?: Kind;
+    at?: number;
+    hi?: Hi;
+    dim?: Hi;
+    dashed?: boolean;
+    hatch?: boolean;
+    size?: number;
+  }>(),
+  { w: 140, h: 56, kind: 'x', at: 0, size: 18 },
+);
 
-const step = useAnimStep()
-const shown = computed(() => step.value >= props.at)
-const lit = computed(() => isHi(step.value, props.hi))
-const faded = computed(() => isHi(step.value, props.dim))
+const step = useAnimStep();
+const shown = computed(() => step.value >= props.at);
+const lit = computed(() => isHi(step.value, props.hi));
+const faded = computed(() => isHi(step.value, props.dim));
 </script>
 
 <template>

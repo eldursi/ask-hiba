@@ -14,27 +14,27 @@ vi.mock('@backstage/core-plugin-api', async (importOriginal) => {
   return { ...(await importOriginal<object>()), useApi: fakeUseApi };
 });
 
-function mountWidget(respond: (call: FetchCall) => Response | Promise<Response>) {
+const mountWidget = (respond: (call: FetchCall) => Response | Promise<Response>) => {
   const backstage = setUpBackstage({ respond });
   renderInTheme(<RagChatWidget />);
   return backstage;
-}
+};
 
-async function openPanel() {
+const openPanel = async () => {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'HIBA' }));
   return { user, panel: await screen.findByRole('dialog', { name: 'HIBA' }) };
-}
+};
 
 /** Opens the panel, asks a question and waits for the answer area to settle. */
-async function ask(respond: (call: FetchCall) => Response | Promise<Response>) {
+const ask = async (respond: (call: FetchCall) => Response | Promise<Response>) => {
   const backstage = mountWidget(respond);
   const { user, panel } = await openPanel();
   await user.type(within(panel).getByRole('textbox', { name: /ask a question/i }), 'how do I roll back?');
   await user.keyboard('{Enter}');
   await waitFor(() => expect(within(panel).queryByText(/Thinking/)).toBeNull());
   return { ...backstage, user, panel };
-}
+};
 
 describe('RagChatWidget: open and close', () => {
   it('shows a closed Fab that names its panel and opens it on click', async () => {

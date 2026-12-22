@@ -12,9 +12,5 @@ export interface GroundingDecision {
 export interface Grounding {
   // `question` is required: the contextual-grounding policy rejects an ApplyGuardrail call without
   // its `query` part ("Grounding source, query and content to guard are required").
-  check(
-    question: string,
-    answerText: string,
-    evidenceText: string,
-  ): Promise<Result<GroundingDecision, GroundingError>>;
+  check(question: string, answerText: string, evidenceText: string): Promise<Result<GroundingDecision, GroundingError>>;
 }

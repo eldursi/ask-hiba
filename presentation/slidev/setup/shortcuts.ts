@@ -3,7 +3,7 @@
 //   f  toggles fullscreen
 // Slidev's defineShortcutsSetup is an identity helper from @slidev/types, which is not a direct
 // dependency here; a plain function has the same shape (ShortcutsSetup).
-import type { ShortcutOptions } from '@slidev/types'
+import type { ShortcutOptions } from '@slidev/types';
 
 export default (_nav: unknown, base: ShortcutOptions[]): ShortcutOptions[] => [
   ...base,
@@ -12,16 +12,16 @@ export default (_nav: unknown, base: ShortcutOptions[]): ShortcutOptions[] => [
     key: 'p',
     fn: () => {
       // The deck uses hash URLs (routerMode: hash), so slide 7 is `#/7`.
-      const no = location.hash.match(/#\/(\d+)/)?.[1] ?? '1'
-      window.open(`${import.meta.env.BASE_URL}#/presenter/${no}`, 'slidev-presenter')
+      const no = location.hash.match(/#\/(\d+)/)?.[1] ?? '1';
+      window.open(`${import.meta.env.BASE_URL}#/presenter/${no}`, 'slidev-presenter');
     },
   },
   {
     name: 'toggle_fullscreen',
     key: 'f',
     fn: () => {
-      if (document.fullscreenElement) document.exitFullscreen()
-      else document.documentElement.requestFullscreen()
+      if (document.fullscreenElement) document.exitFullscreen();
+      else document.documentElement.requestFullscreen();
     },
   },
-]
+];

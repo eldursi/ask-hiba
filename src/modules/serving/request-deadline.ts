@@ -7,14 +7,14 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 const requestAbortSignals = new AsyncLocalStorage<AbortSignal>();
 
 /** Runs only the answer-producing work under a request deadline. Audit writes run outside it. */
-export function withRequestDeadline<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+export const withRequestDeadline = <T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> => {
   return requestAbortSignals.run(signal, work);
-}
+};
 
 /**
  * The deadline signal of the in-flight request, or `undefined` outside one. Implementations use this to
  * inherit cancellation without the domain threading an AbortSignal through every interface.
  */
-export function currentRequestAbortSignal(): AbortSignal | undefined {
+export const currentRequestAbortSignal = (): AbortSignal | undefined => {
   return requestAbortSignals.getStore();
-}
+};

@@ -14,10 +14,10 @@ const PATHS = {
 type IconName = keyof typeof PATHS;
 
 /** A decorative icon: the button around it carries the accessible name. */
-export function Icon({ name }: { name: IconName }): React.JSX.Element {
+export const Icon = ({ name }: { name: IconName }): React.JSX.Element => {
   return (
     <svg className="rag-chat__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d={PATHS[name]} />
     </svg>
   );
-}
+};

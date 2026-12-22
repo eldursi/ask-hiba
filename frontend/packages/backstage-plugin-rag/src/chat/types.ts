@@ -82,9 +82,7 @@ export interface RagError {
 }
 
 /** Discriminated result of a `RagClient.query()` call. Never thrown, always returned. */
-export type RagResult =
-  | { ok: true; answer: RagAnswer }
-  | { ok: false; status: number; error: RagError };
+export type RagResult = { ok: true; answer: RagAnswer } | { ok: false; status: number; error: RagError };
 
 /** Thumbs-up or thumbs-down. */
 type FeedbackVerdict = 'up' | 'down';

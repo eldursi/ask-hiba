@@ -18,8 +18,19 @@ import { SqsEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import { Queue } from 'aws-cdk-lib/aws-sqs';
 import {
-  Choice, Condition, DefinitionBody, Fail, LogLevel, QueryLanguage, StateMachine, StateMachineType, Succeed,
-  TaskInput, Timeout, Wait, WaitTime,
+  Choice,
+  Condition,
+  DefinitionBody,
+  Fail,
+  LogLevel,
+  QueryLanguage,
+  StateMachine,
+  StateMachineType,
+  Succeed,
+  TaskInput,
+  Timeout,
+  Wait,
+  WaitTime,
 } from 'aws-cdk-lib/aws-stepfunctions';
 import { CallAwsService, LambdaInvoke } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
@@ -29,15 +40,33 @@ import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX } from '../../contracts/runtime-constants.js';
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
-import { EXECUTION, EXECUTION_EXPR, LAST_COMPLETE_SYNC_METRIC_NAME, OWNERS, SYNC_METRIC_NAMESPACE, jsonataState, notify, syncMachineIdentity } from './sync-steps.js';
 import {
-  CONTROL_RETRY, DYNAMO_LOCK_RETRY, FRESHNESS_ALARM_EVALUATION_PERIODS, FRESHNESS_ALARM_PERIOD, FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_LOCK,
-  INDEX_CAPACITY_RETRY, INDEX_LOCK, SYNC_TIMING, TRANSIENT_INDEX_READ_ERRORS,
+  EXECUTION,
+  EXECUTION_EXPR,
+  LAST_COMPLETE_SYNC_METRIC_NAME,
+  OWNERS,
+  SYNC_METRIC_NAMESPACE,
+  jsonataState,
+  notify,
+  syncMachineIdentity,
+} from './sync-steps.js';
+import {
+  CONTROL_RETRY,
+  DYNAMO_LOCK_RETRY,
+  FRESHNESS_ALARM_EVALUATION_PERIODS,
+  FRESHNESS_ALARM_PERIOD,
+  FRESHNESS_ALARM_WINDOW_HOURS,
+  IMPORT_LOCK,
+  INDEX_CAPACITY_RETRY,
+  INDEX_LOCK,
+  SYNC_TIMING,
+  TRANSIENT_INDEX_READ_ERRORS,
 } from './sync-timing.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
 /** FinaliseResult outcomes that end the execution Succeeded (ADR-0022). */
-const SUCCESSFUL = "(status = 'indexed' or status = 'superseded' or (status = 'released' and reason = 'importIncomplete'))";
+const SUCCESSFUL =
+  "(status = 'indexed' or status = 'superseded' or (status = 'released' and reason = 'importIncomplete'))";
 
 export interface IndexSourceProps {
   readonly knowledgeBaseId: string;
@@ -73,7 +102,8 @@ export class IndexSource extends Construct {
       memorySize: CONTROL_MEMORY_MB,
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
-        [INGESTION_ENV.DATA_SOURCES]: dataSources, [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.DATA_SOURCES]: dataSources,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
         [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
         [INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS]: String(IMPORT_LOCK.toSeconds()),
         [INGESTION_ENV.INDEX_OWNERSHIP_SECONDS]: String(INDEX_LOCK.toSeconds()),
@@ -87,31 +117,47 @@ export class IndexSource extends Construct {
       memorySize: CONTROL_MEMORY_MB,
       timeout: SYNC_TIMING.shortTaskTimeout,
       environment: {
-        [INGESTION_ENV.DATA_SOURCES]: dataSources, [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
+        [INGESTION_ENV.DATA_SOURCES]: dataSources,
+        [INGESTION_ENV.SYSTEM_STATE_TABLE_NAME]: controlTable.tableName,
         [INGESTION_ENV.KNOWLEDGE_BASE_ID]: kbId,
-        [INGESTION_ENV.METRIC_NAMESPACE]: SYNC_METRIC_NAMESPACE, [INGESTION_ENV.METRIC_NAME]: LAST_COMPLETE_SYNC_METRIC_NAME,
+        [INGESTION_ENV.METRIC_NAMESPACE]: SYNC_METRIC_NAMESPACE,
+        [INGESTION_ENV.METRIC_NAME]: LAST_COMPLETE_SYNC_METRIC_NAME,
       },
       logGroup: opsLogGroup(this, 'FinaliseLogs'),
     });
-    acceptFn.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:GetItem', 'dynamodb:PutItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
-    }));
-    acceptFn.addToRolePolicy(new PolicyStatement({ actions: ['bedrock:ListIngestionJobs', 'bedrock:GetIngestionJob'], resources: [kbArn] }));
-    finaliseFn.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.flatMap((s) => [`${LOCK_PK_PREFIX}${s.name}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${s.name}`])),
-    }));
+    acceptFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
+        resources: [controlTable.tableArn],
+        conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
+      }),
+    );
+    acceptFn.addToRolePolicy(
+      new PolicyStatement({ actions: ['bedrock:ListIngestionJobs', 'bedrock:GetIngestionJob'], resources: [kbArn] }),
+    );
+    finaliseFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:DeleteItem'],
+        resources: [controlTable.tableArn],
+        conditions: leadingKeysCondition(
+          sources.flatMap((s) => [`${LOCK_PK_PREFIX}${s.name}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${s.name}`]),
+        ),
+      }),
+    );
     finaliseFn.addToRolePolicy(listJobs);
-    finaliseFn.addToRolePolicy(new PolicyStatement({
-      actions: ['cloudwatch:PutMetricData'], resources: ['*'],
-      conditions: { StringEquals: { 'cloudwatch:namespace': SYNC_METRIC_NAMESPACE } },
-    }));
+    finaliseFn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['cloudwatch:PutMetricData'],
+        resources: ['*'],
+        conditions: { StringEquals: { 'cloudwatch:namespace': SYNC_METRIC_NAMESPACE } },
+      }),
+    );
 
     // The 1 failure end: 1 email with the source, the error name and the execution.
     const failed = Fail.jsonata(this, 'Failed', { error: 'IndexFailed', cause: 'See the email from Notify' });
     const notifyFailure = notify(this, 'Notify', {
-      topic, subject: 'RAG sync: index failed',
+      topic,
+      subject: 'RAG sync: index failed',
       source: "{% $type($states.input.request.source) = 'string' ? $states.input.request.source : 'unknown' %}",
     });
     notifyFailure.addCatch(failed).next(failed);
@@ -123,8 +169,10 @@ export class IndexSource extends Construct {
     // FinaliseResult: exactly 1 of job, startError or statusError, with the request and this execution.
     const finalise = LambdaInvoke.jsonata(this, 'FinaliseResult', {
       lambdaFunction: finaliseFn,
-      payload: TaskInput.fromText("{% $merge([$sift($states.input, function($v, $k) { $k in ['job', 'startError', 'statusError'] }), "
-        + `{"request": $states.input.request, "execution": ${EXECUTION_EXPR}}]) %}`),
+      payload: TaskInput.fromText(
+        "{% $merge([$sift($states.input, function($v, $k) { $k in ['job', 'startError', 'statusError'] }), " +
+          `{"request": $states.input.request, "execution": ${EXECUTION_EXPR}}]) %}`,
+      ),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
       outputs: '{% $merge([$states.input, {"finalised": $states.result.Payload}]) %}',
@@ -135,15 +183,22 @@ export class IndexSource extends Construct {
     // The poll: no limit; the 24 h timeout is the bound. A transient read error is retried by the next poll.
     const waitJob = Wait.jsonata(this, 'WaitJob', { time: WaitTime.duration(SYNC_TIMING.pollInterval) });
     const getJob = CallAwsService.jsonata(this, 'GetJob', {
-      service: 'bedrockagent', action: 'getIngestionJob', iamAction: 'bedrock:GetIngestionJob', iamResources: [kbArn],
+      service: 'bedrockagent',
+      action: 'getIngestionJob',
+      iamAction: 'bedrock:GetIngestionJob',
+      iamResources: [kbArn],
       parameters: {
-        KnowledgeBaseId: kbId, DataSourceId: '{% $states.input.dataSourceId %}', IngestionJobId: '{% $states.input.jobId %}',
+        KnowledgeBaseId: kbId,
+        DataSourceId: '{% $states.input.dataSourceId %}',
+        IngestionJobId: '{% $states.input.jobId %}',
       },
       outputs: `{% {${carried}, "jobId": $states.input.jobId, "job": $states.result.IngestionJob} %}`,
       taskTimeout: Timeout.duration(SYNC_TIMING.getJobTimeout),
     });
     getJob.addCatch(waitJob, { errors: TRANSIENT_INDEX_READ_ERRORS, outputs: keepInput });
-    getJob.addCatch(finalise, { outputs: `{% {${carried}, "jobId": $states.input.jobId, "statusError": $states.errorOutput.Error} %}` });
+    getJob.addCatch(finalise, {
+      outputs: `{% {${carried}, "jobId": $states.input.jobId, "statusError": $states.errorOutput.Error} %}`,
+    });
     waitJob.next(getJob);
     const f = '$states.input.finalised';
     const finished = Choice.jsonata(this, 'Finished?')
@@ -151,7 +206,12 @@ export class IndexSource extends Construct {
       .when(Condition.jsonata(`{% $exists(${f}) %}`), notifyFailure, {
         assign: { error: `{% $type(${f}.reason) = 'string' ? ${f}.reason : $string(${f}.status) %}` },
       })
-      .when(Condition.jsonata("{% $exists($states.input.job) and $states.input.job.Status in ['COMPLETE', 'FAILED', 'STOPPED'] %}"), finalise)
+      .when(
+        Condition.jsonata(
+          "{% $exists($states.input.job) and $states.input.job.Status in ['COMPLETE', 'FAILED', 'STOPPED'] %}",
+        ),
+        finalise,
+      )
       .otherwise(waitJob);
     getJob.next(finished);
     finalise.next(finished);
@@ -159,10 +219,15 @@ export class IndexSource extends Construct {
     // The 1 start: idempotent per execution (client token). Only refusals that prove no job started are
     // retried; any other error goes to FinaliseResult, which releases or retains (never starts again).
     const startJob = CallAwsService.jsonata(this, 'StartIngestionJob', {
-      service: 'bedrockagent', action: 'startIngestionJob', iamAction: 'bedrock:StartIngestionJob', iamResources: [kbArn],
+      service: 'bedrockagent',
+      action: 'startIngestionJob',
+      iamAction: 'bedrock:StartIngestionJob',
+      iamResources: [kbArn],
       parameters: {
-        KnowledgeBaseId: kbId, DataSourceId: '{% $states.input.dataSourceId %}',
-        ClientToken: "{% $hash($states.context.Execution.Name, 'SHA-256') %}", Description: '{% $states.context.Execution.Name %}',
+        KnowledgeBaseId: kbId,
+        DataSourceId: '{% $states.input.dataSourceId %}',
+        ClientToken: "{% $hash($states.context.Execution.Name, 'SHA-256') %}",
+        Description: '{% $states.context.Execution.Name %}',
       },
       outputs: `{% {${carried}, "jobId": $states.result.IngestionJob.IngestionJobId} %}`,
       taskTimeout: Timeout.duration(SYNC_TIMING.getJobTimeout),
@@ -173,15 +238,20 @@ export class IndexSource extends Construct {
     // RecordIndexJob (owner decision): the job id on the ownership record, only while this execution
     // owns it. Any error but throttling ends in the email with ownership kept; the next schedule inspects.
     const recordJob = jsonataState(this, 'RecordIndexJob', {
-      Type: 'Task', Resource: 'arn:aws:states:::dynamodb:updateItem',
+      Type: 'Task',
+      Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
-        TableName: controlTable.tableName, Key: { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.request.source %}` } },
-        UpdateExpression: 'SET indexJobId = :job', ConditionExpression: sourceRecord.lock.conditions.release,
+        TableName: controlTable.tableName,
+        Key: { pk: { S: `{% '${LOCK_PK_PREFIX}' & $states.input.request.source %}` } },
+        UpdateExpression: 'SET indexJobId = :job',
+        ConditionExpression: sourceRecord.lock.conditions.release,
         ExpressionAttributeValues: {
-          ':me': { S: `{% '${OWNERS.indexPrefix}' & $states.context.Execution.Name %}` }, ':job': { S: '{% $states.input.jobId %}' },
+          ':me': { S: `{% '${OWNERS.indexPrefix}' & $states.context.Execution.Name %}` },
+          ':job': { S: '{% $states.input.jobId %}' },
         },
       },
-      Output: keepInput, TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
+      Output: keepInput,
+      TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
     });
     recordJob.addRetry(DYNAMO_LOCK_RETRY);
     recordJob.addCatch(notifyFailure, { outputs: keepInput, assign: assignError });
@@ -190,7 +260,11 @@ export class IndexSource extends Construct {
 
     const accept = LambdaInvoke.jsonata(this, 'AcceptIndexRequest', {
       lambdaFunction: acceptFn,
-      payload: TaskInput.fromObject({ action: 'acceptIndexRequest', request: '{% $states.input.request %}', execution: EXECUTION }),
+      payload: TaskInput.fromObject({
+        action: 'acceptIndexRequest',
+        request: '{% $states.input.request %}',
+        execution: EXECUTION,
+      }),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
       outputs: '{% {"request": $states.input.request, "dataSourceId": $states.result.Payload.dataSourceId} %}',
@@ -208,14 +282,19 @@ export class IndexSource extends Construct {
       logs: { destination: opsLogGroup(this, 'Logs'), level: LogLevel.ERROR },
     });
     executionAlarms(this, this.stateMachine, topic, 'IndexSource');
-    this.stateMachine.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:UpdateItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
-    }));
+    this.stateMachine.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:UpdateItem'],
+        resources: [controlTable.tableArn],
+        conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.name}`)),
+      }),
+    );
 
     // The AWS sample's buffer: a standard SQS queue -> Lambda, with a DLQ after 5 receives.
     const deadLetterQueue = new Queue(this, 'Dlq', { retentionPeriod: Duration.days(14), enforceSSL: true });
     this.queue = new Queue(this, 'Requests', {
-      retentionPeriod: Duration.days(14), enforceSSL: true,
+      retentionPeriod: Duration.days(14),
+      enforceSSL: true,
       visibilityTimeout: SYNC_TIMING.queueVisibility,
       deadLetterQueue: { queue: deadLetterQueue, maxReceiveCount: SYNC_TIMING.maxReceiveCount },
     });
@@ -234,11 +313,15 @@ export class IndexSource extends Construct {
       topic,
       metric: this.queue.metricApproximateAgeOfOldestMessage({ period: Duration.minutes(5), statistic: 'Maximum' }),
       threshold: Duration.hours(1).toSeconds(),
-      alarmDescription: 'An index request has waited over 1 h in the sync queue - the consumer is not starting IndexSource',
+      alarmDescription:
+        'An index request has waited over 1 h in the sync queue - the consumer is not starting IndexSource',
     });
     opsAlarm(this, 'DlqAlarm', {
       topic,
-      metric: deadLetterQueue.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: 'Maximum' }),
+      metric: deadLetterQueue.metricApproximateNumberOfMessagesVisible({
+        period: Duration.minutes(5),
+        statistic: 'Maximum',
+      }),
       threshold: 1,
       alarmDescription: 'An index request reached the sync DLQ - no indexing ran for that import (RUNBOOK: replay)',
     });
@@ -249,8 +332,11 @@ export class IndexSource extends Construct {
       opsAlarm(this, `SourceFreshnessAlarm-${name}`, {
         topic,
         metric: new Metric({
-          namespace: SYNC_METRIC_NAMESPACE, metricName: LAST_COMPLETE_SYNC_METRIC_NAME, dimensionsMap: { Source: name },
-          statistic: 'Sum', period: FRESHNESS_ALARM_PERIOD,
+          namespace: SYNC_METRIC_NAMESPACE,
+          metricName: LAST_COMPLETE_SYNC_METRIC_NAME,
+          dimensionsMap: { Source: name },
+          statistic: 'Sum',
+          period: FRESHNESS_ALARM_PERIOD,
         }),
         threshold: 1,
         comparisonOperator: ComparisonOperator.LESS_THAN_THRESHOLD,
@@ -272,13 +358,19 @@ export class IndexSource extends Construct {
     const stack = Stack.of(this);
     new Policy(this, 'OwnershipInspection', {
       roles: [this.acceptFn.role!],
-      statements: [new PolicyStatement({
-        actions: ['states:DescribeExecution'],
-        resources: machines.map((m) => stack.formatArn({
-          service: 'states', resource: 'execution', resourceName: `${m.stateMachineName}:*`,
-          arnFormat: ArnFormat.COLON_RESOURCE_NAME,
-        })),
-      })],
+      statements: [
+        new PolicyStatement({
+          actions: ['states:DescribeExecution'],
+          resources: machines.map((m) =>
+            stack.formatArn({
+              service: 'states',
+              resource: 'execution',
+              resourceName: `${m.stateMachineName}:*`,
+              arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+            }),
+          ),
+        }),
+      ],
     });
   }
 }

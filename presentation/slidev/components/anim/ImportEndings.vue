@@ -14,27 +14,35 @@
 // It plays on its own when the slide is shown (useAutoStep); print and export show step 3.
 // Steps: 0 the 2 ways in · 1 an importer may still run: mark the lock, wait 16 minutes · 2 delete the lock,
 // email, ImportFailed · 3 no importer running: delete the lock at once, then the email.
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AStateNode from './AStateNode.vue'
-import AEdge from './AEdge.vue'
-import { useAutoStep } from './useAutoStep'
-import { isHi, range, type Hi } from './step'
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AStateNode from './AStateNode.vue';
+import AEdge from './AEdge.vue';
+import { useAutoStep } from './useAutoStep';
+import { isHi, range, type Hi } from './step';
 
-const s = useAutoStep(3, 5000)
+const s = useAutoStep(3, 5000);
 
-type R = { id: string, x: number, y: number, icon: string, name: string, sub: string[], hi: Hi }
+type R = { id: string; x: number; y: number; icon: string; name: string; sub: string[]; hi: Hi };
 const res: R[] = [
   { id: 'ddb', x: 762, y: 112, icon: 'AmazonDynamoDB', name: 'Amazon DynamoDB', sub: ['source lock'], hi: range(1, 3) },
-  { id: 'sns', x: 762, y: 250, icon: 'AmazonSimpleNotificationService', name: 'Amazon SNS', sub: ['OpsAlerts topic email'], hi: [2, 3] },
-]
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
+  {
+    id: 'sns',
+    x: 762,
+    y: 250,
+    icon: 'AmazonSimpleNotificationService',
+    name: 'Amazon SNS',
+    sub: ['OpsAlerts topic email'],
+    hi: [2, 3],
+  },
+];
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
 const captions = [
   'A failed import ends in 1 of 2 ways',
   'An importer may still run: mark the lock, then wait 16 minutes',
   'Then delete the lock, send 1 email and end as ImportFailed',
   'No importer running: delete the lock at once. Both ways send 1 email',
-]
+];
 </script>
 
 <template>

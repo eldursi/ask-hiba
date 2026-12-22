@@ -1,0 +1,76 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "root": true,
+  "assist": {
+    "enabled": false
+  },
+  "plugins": ["./rules/no-function-declaration.grit"],
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**",
+      "!cdk.out",
+      "!cdk.out-cfn",
+      "!node_modules",
+      "!dist",
+      "!site",
+      "!.cache",
+      "!.venv",
+      "!.venv-docs",
+      "!frontend",
+      "!.claude",
+      "!.scratch",
+      "!docs",
+      "!bruno",
+      "!presentation",
+      "!**/*.md",
+      "!**/*.html",
+      "!pnpm-lock.yaml"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none"
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/core/**/*.ts", "src/modules/**/*.ts", "ingestion/core/**/*.ts", "!**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "aws-cdk": "No AWS SDK or CDK imports in core or modules (AGENTS.md rule 3).",
+                  "aws-cdk-lib": "No AWS SDK or CDK imports in core or modules (AGENTS.md rule 3)."
+                },
+                "patterns": [
+                  {
+                    "group": ["@aws-sdk/*", "aws-cdk-lib/*", "@aws-cdk/*"],
+                    "message": "No AWS SDK or CDK imports in core or modules (AGENTS.md rule 3)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

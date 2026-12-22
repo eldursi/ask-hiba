@@ -38,9 +38,9 @@ describe('apiProtection secret-header', () => {
 
   it('grants the query Lambda read access to that secret only', () => {
     const policies = Object.values(t.findResources('AWS::IAM::Policy')) as any[];
-    const reads = policies.flatMap((p) => p.Properties.PolicyDocument.Statement).filter((s: any) =>
-      [s.Action].flat().includes('secretsmanager:GetSecretValue'),
-    );
+    const reads = policies
+      .flatMap((p) => p.Properties.PolicyDocument.Statement)
+      .filter((s: any) => [s.Action].flat().includes('secretsmanager:GetSecretValue'));
     expect(reads).toHaveLength(1);
     expect(reads[0].Resource).toEqual({ Ref: secretId });
   });

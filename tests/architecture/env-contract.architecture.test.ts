@@ -7,7 +7,13 @@ import { IMPORT_LOCK, INDEX_LOCK, SYNC_TIMING } from '../../infra/constructs/syn
 import { QUERY_ENV_NAMES } from '../../contracts/query-settings.js';
 import { createProductionApp } from '../../src/compose.js';
 import {
-  PRODUCTION_CONTEXT, asDeployedEnv, grantCovers, policyStatements, queryLambdaEnv as envOf, synthIngestion, synthRetrieval,
+  PRODUCTION_CONTEXT,
+  asDeployedEnv,
+  grantCovers,
+  policyStatements,
+  queryLambdaEnv as envOf,
+  synthIngestion,
+  synthRetrieval,
 } from '../support/synth.js';
 
 // The production context: the dev default omits keys (modelArn) that every production deploy sets.
@@ -59,7 +65,9 @@ describe('architecture: the query Lambda env contract satisfies the wiring file'
 // exist only when the reranker is set.
 describe('architecture: the one answer path', () => {
   const queryPolicyActions = (overrides: Record<string, unknown> = {}): string[] => {
-    const json = JSON.stringify(synthRetrieval({ ...PRODUCTION_CONTEXT, ...overrides }).findResources('AWS::IAM::Policy'));
+    const json = JSON.stringify(
+      synthRetrieval({ ...PRODUCTION_CONTEXT, ...overrides }).findResources('AWS::IAM::Policy'),
+    );
     return [...json.matchAll(/"(bedrock:[A-Za-z]+)"/g)].map((m) => m[1]!);
   };
   const RERANKER = 'arn:aws:bedrock:eu-central-1::foundation-model/test-reranker';
@@ -92,8 +100,9 @@ describe('architecture: the one answer path', () => {
   // foundation-model grant would make every Rerank call fail with AccessDenied.
   it('grants bedrock:InvokeModel on the eu-central-1 reranker model', () => {
     const reranker = 'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0';
-    const statements = policyStatements(synthRetrieval({ ...PRODUCTION_CONTEXT, rerankerModelArn: reranker }))
-      .filter((s) => [s.Action].flat().includes('bedrock:InvokeModel'));
+    const statements = policyStatements(synthRetrieval({ ...PRODUCTION_CONTEXT, rerankerModelArn: reranker })).filter(
+      (s) => [s.Action].flat().includes('bedrock:InvokeModel'),
+    );
     expect(statements.some((s) => [s.Resource].flat().some((r) => grantCovers(r, reranker)))).toBe(true);
   });
 });
@@ -103,12 +112,14 @@ describe('architecture: the one answer path', () => {
 describe('architecture: the deployed ownership expiries are IMPORT_LOCK and INDEX_LOCK', () => {
   it('the acceptance Lambda alone carries the expiries; no importer carries a lock length', () => {
     const template = synthIngestion(PRODUCTION_CONTEXT);
-    const vars = Object.values(template.findResources('AWS::Lambda::Function'))
-      .map((fn) => (fn as any).Properties?.Environment?.Variables ?? {});
+    const vars = Object.values(template.findResources('AWS::Lambda::Function')).map(
+      (fn) => (fn as any).Properties?.Environment?.Variables ?? {},
+    );
     const owners = vars.filter((v) => v.IMPORT_OWNERSHIP_SECONDS !== undefined);
     expect(owners, 'Lambdas that write ownership expiries').toHaveLength(1);
     expect(owners[0]).toMatchObject({
-      IMPORT_OWNERSHIP_SECONDS: String(IMPORT_LOCK.toSeconds()), INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
+      IMPORT_OWNERSHIP_SECONDS: String(IMPORT_LOCK.toSeconds()),
+      INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
       DRAIN_SECONDS: String(SYNC_TIMING.drainWait.toSeconds()),
     });
     expect(owners[0].SYSTEM_STATE_TABLE_NAME, 'ownership expiries without a control table').toBeDefined();
@@ -121,10 +132,15 @@ describe('architecture: the query Lambda env contract file', () => {
   const CONTRACT_KEYS = [...QUERY_ENV_NAMES].sort();
   // CDK's paramsAndSecrets option writes these; they are not application settings.
   const EXTENSION_KEYS = [
-    'PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED', 'PARAMETERS_SECRETS_EXTENSION_CACHE_SIZE',
-    'PARAMETERS_SECRETS_EXTENSION_HTTP_PORT', 'PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL',
-    'PARAMETERS_SECRETS_EXTENSION_MAX_CONNECTIONS', 'SECRETS_MANAGER_TIMEOUT_MILLIS',
-    'SECRETS_MANAGER_TTL', 'SSM_PARAMETER_STORE_TIMEOUT_MILLIS', 'SSM_PARAMETER_STORE_TTL',
+    'PARAMETERS_SECRETS_EXTENSION_CACHE_ENABLED',
+    'PARAMETERS_SECRETS_EXTENSION_CACHE_SIZE',
+    'PARAMETERS_SECRETS_EXTENSION_HTTP_PORT',
+    'PARAMETERS_SECRETS_EXTENSION_LOG_LEVEL',
+    'PARAMETERS_SECRETS_EXTENSION_MAX_CONNECTIONS',
+    'SECRETS_MANAGER_TIMEOUT_MILLIS',
+    'SECRETS_MANAGER_TTL',
+    'SSM_PARAMETER_STORE_TIMEOUT_MILLIS',
+    'SSM_PARAMETER_STORE_TTL',
   ];
 
   it('the synthesised env keys, across the deploy modes, equal the contract keys', () => {

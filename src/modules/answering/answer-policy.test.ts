@@ -31,7 +31,12 @@ describe('AnswerPolicy', () => {
 
   it('numbers cited pages by first appearance while grounding every distinct passage', async () => {
     let grounded = '';
-    const checker: Grounding = { async check(_q, _a, text) { grounded = text; return ok({ grounded: true, steps: [] }); } };
+    const checker: Grounding = {
+      async check(_q, _a, text) {
+        grounded = text;
+        return ok({ grounded: true, steps: [] });
+      },
+    };
     const input: Evidence = {
       passages: [
         { text: 'first', sourceUri: 'https://page/a', title: 'A', modifiedAt: 1 },
@@ -53,13 +58,15 @@ describe('AnswerPolicy', () => {
       { snippet: 'first', sourceUri: 'https://page/a', title: 'A', modifiedAt: 1 },
       { snippet: 'first', sourceUri: 'https://page/b', title: 'B' },
     ]);
-    expect(grounded).toBe('A (last updated: 1 January 1970)\nfirst\n\nOther (last updated: 1 January 1970)\nsecond\n\nB\nfirst');
+    expect(grounded).toBe(
+      'A (last updated: 1 January 1970)\nfirst\n\nOther (last updated: 1 January 1970)\nsecond\n\nB\nfirst',
+    );
   });
   // Verifies grounded answers return RESOLVED citations (snippet provenance), because successful
   // answers must stay cited with something the caller can verify (C1 at the boundary).
   it('returns a grounded answer with resolved citations when the grounding check passes', async () => {
     const policy = new AnswerPolicy(new FakeGrounding(true));
-    const res = await policy.finalise('the user question','Retention is 90 days.', evidence);
+    const res = await policy.finalise('the user question', 'Retention is 90 days.', evidence);
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.refused).toBe(false);
@@ -71,7 +78,12 @@ describe('AnswerPolicy', () => {
   // Dedupe is on header + body: the same body under another header is a different source entry.
   it('counts the same body once under the same header and twice under different headers', async () => {
     let seen = '';
-    const spy: Grounding = { async check(_q, _a, text) { seen = text; return ok({ grounded: true, steps: [] }); } };
+    const spy: Grounding = {
+      async check(_q, _a, text) {
+        seen = text;
+        return ok({ grounded: true, steps: [] });
+      },
+    };
     const input: Evidence = {
       passages: [
         { text: 'body', title: 'A', modifiedAt: 0 },
@@ -86,9 +98,21 @@ describe('AnswerPolicy', () => {
 
   it('keeps 20 dated passages of about 2,000 characters under the 50,000-character grounding limit', async () => {
     let seen = '';
-    const spy: Grounding = { async check(_q, _a, text) { seen = text; return ok({ grounded: true, steps: [] }); } };
-    const passages = Array.from({ length: 20 }, (_, i) => ({ text: `${i}`.padEnd(2000, 'x'), title: `Page title number ${i}`, modifiedAt: 1773446400 }));
-    const input: Evidence = { passages, citations: passages.map((_, passageRef) => ({ endIndex: passageRef + 1, passageRef })) };
+    const spy: Grounding = {
+      async check(_q, _a, text) {
+        seen = text;
+        return ok({ grounded: true, steps: [] });
+      },
+    };
+    const passages = Array.from({ length: 20 }, (_, i) => ({
+      text: `${i}`.padEnd(2000, 'x'),
+      title: `Page title number ${i}`,
+      modifiedAt: 1773446400,
+    }));
+    const input: Evidence = {
+      passages,
+      citations: passages.map((_, passageRef) => ({ endIndex: passageRef + 1, passageRef })),
+    };
     await new AnswerPolicy(spy).finalise('q', 'a'.repeat(20), input);
     expect(seen.length).toBeLessThan(50_000);
     expect(seen.length).toBeGreaterThan(40_000);
@@ -106,7 +130,7 @@ describe('AnswerPolicy', () => {
         { endIndex: 1, passageRef: 9 }, // dangling -> dropped
       ],
     };
-    const res = await policy.finalise('the user question','p0', messy);
+    const res = await policy.finalise('the user question', 'p0', messy);
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.citations).toHaveLength(1);
@@ -146,7 +170,7 @@ describe('AnswerPolicy', () => {
         return ok({ grounded: true });
       },
     };
-    const res = await new AnswerPolicy(spy).finalise('the user question','   ', evidence);
+    const res = await new AnswerPolicy(spy).finalise('the user question', '   ', evidence);
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.refused).toBe(true);
@@ -156,7 +180,10 @@ describe('AnswerPolicy', () => {
   });
 
   it('refuses when evidence has no passages (nothing to ground)', async () => {
-    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('the user question','something', { passages: [], citations: [] });
+    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('the user question', 'something', {
+      passages: [],
+      citations: [],
+    });
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.refused).toBe(true);
   });
@@ -164,7 +191,7 @@ describe('AnswerPolicy', () => {
   // An answer whose citations all dangle has nothing verifiable to ship -> refuse.
   it('refuses when no citation resolves to a passage', async () => {
     const dangling: Evidence = { passages: [{ text: 'p0' }], citations: [{ endIndex: 1, passageRef: 9 }] };
-    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('the user question','answer', dangling);
+    const res = await new AnswerPolicy(new FakeGrounding(true)).finalise('the user question', 'answer', dangling);
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.refused).toBe(true);
   });
@@ -174,8 +201,18 @@ describe('AnswerPolicy', () => {
   it('refuses a guardrail block with the block text, runs no grounding check, and keeps the steps', async () => {
     const steps = [{ step: 0, type: 'guardrail-intervened/input', detail: 'INTERVENED' }];
     const checks: string[] = [];
-    const policy = new AnswerPolicy({ async check(_q, answer) { checks.push(answer); return ok({ grounded: true }); } });
-    const res = await policy.finalise('Can I sue my manager?', '', { passages: [], citations: [], steps, guardrailBlocked: true });
+    const policy = new AnswerPolicy({
+      async check(_q, answer) {
+        checks.push(answer);
+        return ok({ grounded: true });
+      },
+    });
+    const res = await policy.finalise('Can I sue my manager?', '', {
+      passages: [],
+      citations: [],
+      steps,
+      guardrailBlocked: true,
+    });
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value).toEqual({ text: GUARDRAIL_BLOCK_TEXT, citations: [], refused: true, steps });
@@ -188,7 +225,7 @@ describe('AnswerPolicy', () => {
   it('carries grounding steps on Refusal for audit logging', async () => {
     const steps = [{ step: 1, type: 'grounding-block', detail: 'unsupported answer' }];
     const policy = new AnswerPolicy(new FakeGrounding(false, steps));
-    const res = await policy.finalise('the user question','a confident guess', evidence);
+    const res = await policy.finalise('the user question', 'a confident guess', evidence);
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.refused).toBe(true);
@@ -255,7 +292,11 @@ describe('AnswerPolicy', () => {
         return err({ kind: 'grounding/backend-unavailable', message: 'ApplyGuardrail timed out' });
       },
     };
-    const res = await new AnswerPolicy(brokenGrounding).finalise('the user question', 'Retention is 90 days.', evidence);
+    const res = await new AnswerPolicy(brokenGrounding).finalise(
+      'the user question',
+      'Retention is 90 days.',
+      evidence,
+    );
 
     expect(checks).toBe(1); // it really did reach the grounding call
     expect(res.ok).toBe(false); // a typed error, NOT ok({ refused: true }) and NOT an answer
@@ -283,7 +324,11 @@ describe('AnswerPolicy', () => {
     const withPrior: Evidence = { ...evidence, steps: prior };
 
     it('on an answer', async () => {
-      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true)).finalise('q', 'Retention is 90 days.', withPrior);
+      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true)).finalise(
+        'q',
+        'Retention is 90 days.',
+        withPrior,
+      );
       expect(res.ok && res.value.refused).toBe(false);
       expect(res.ok && res.value.steps).toEqual(prior);
     });
@@ -296,13 +341,24 @@ describe('AnswerPolicy', () => {
 
     it('on a judged non-answer, before the non-answer check steps', async () => {
       const own = [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }];
-      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false, own)).finalise('q', 'I could not find that.', withPrior);
+      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(false, own)).finalise(
+        'q',
+        'I could not find that.',
+        withPrior,
+      );
       expect(res.ok && res.value.steps).toEqual([...prior, { ...own[0], step: 1 }]);
     });
 
     it('on a non-answer check outage, before the outage step', async () => {
-      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], true)).finalise('q', 'Retention is 90 days.', withPrior);
-      expect(res.ok && res.value.steps).toEqual([...prior, { step: 1, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' }]);
+      const res = await new AnswerPolicy(new FakeGrounding(true), new FakeNonAnswerCheck(true, [], true)).finalise(
+        'q',
+        'Retention is 90 days.',
+        withPrior,
+      );
+      expect(res.ok && res.value.steps).toEqual([
+        ...prior,
+        { step: 1, type: 'non-answer-check/backend-unavailable', detail: 'fake judge outage' },
+      ]);
     });
   });
 
@@ -315,7 +371,10 @@ describe('AnswerPolicy', () => {
     const withPrior: Evidence = { ...evidence, steps: prior };
 
     it('on an accepted answer (after Draft steps)', async () => {
-      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(true)).finalise('q', 'Retention is 90 days.', withPrior);
+      const res = await new AnswerPolicy(
+        new FakeGrounding(true, groundingSteps),
+        new FakeNonAnswerCheck(true),
+      ).finalise('q', 'Retention is 90 days.', withPrior);
       expect(res.ok && res.value.refused).toBe(false);
       expect(res.ok && res.value.steps).toEqual([
         { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },
@@ -326,7 +385,10 @@ describe('AnswerPolicy', () => {
 
     it('on a judged non-answer (between Draft steps and non-answer steps)', async () => {
       const judgeSteps = [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }];
-      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(false, judgeSteps)).finalise('q', 'I could not find that.', withPrior);
+      const res = await new AnswerPolicy(
+        new FakeGrounding(true, groundingSteps),
+        new FakeNonAnswerCheck(false, judgeSteps),
+      ).finalise('q', 'I could not find that.', withPrior);
       expect(res.ok && res.value.refused).toBe(true);
       expect(res.ok && res.value.steps).toEqual([
         { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },
@@ -337,7 +399,10 @@ describe('AnswerPolicy', () => {
     });
 
     it('on a non-answer check outage (before the outage step)', async () => {
-      const res = await new AnswerPolicy(new FakeGrounding(true, groundingSteps), new FakeNonAnswerCheck(true, [], true)).finalise('q', 'Retention is 90 days.', withPrior);
+      const res = await new AnswerPolicy(
+        new FakeGrounding(true, groundingSteps),
+        new FakeNonAnswerCheck(true, [], true),
+      ).finalise('q', 'Retention is 90 days.', withPrior);
       expect(res.ok && res.value.refused).toBe(false);
       expect(res.ok && res.value.steps).toEqual([
         { step: 0, type: 'session-read-failed', detail: 'dynamo timeout' },

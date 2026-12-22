@@ -5,7 +5,14 @@ import contract from '../../contracts/ingestion-state.contract.json' with { type
 import { ListingUnavailable, PermanentDocumentError, StateCorruptError } from './errors.js';
 import { stableJson } from './formats.js';
 import {
-  HELD_BACK_REASONS, STATE_FIELDS, documentKey, emptyState, parseState, scopePrefix, serializeState, stateKey,
+  HELD_BACK_REASONS,
+  STATE_FIELDS,
+  documentKey,
+  emptyState,
+  parseState,
+  scopePrefix,
+  serializeState,
+  stateKey,
 } from './state.js';
 import type { SyncSource } from '../../contracts/runtime-constants.js';
 
@@ -18,16 +25,16 @@ const parseGitlab = (o: unknown) => parseState('gitlab', GITLAB_SCOPE, typeof o 
 const parseConfluence = (o: unknown) => parseState('confluence', 'ENG', typeof o === 'string' ? o : JSON.stringify(o));
 
 /** A GitLab state with `mutate` applied; the parser must refuse it with `StateCorruptError`. */
-function corruptGitlab(mutate: (s: Json) => void): void {
+const corruptGitlab = (mutate: (s: Json) => void): void => {
   const s = gitlab();
   mutate(s);
   expect(() => parseGitlab(s)).toThrow(StateCorruptError);
-}
-function corruptConfluence(mutate: (s: Json) => void): void {
+};
+const corruptConfluence = (mutate: (s: Json) => void): void => {
   const s = confluence();
   mutate(s);
   expect(() => parseConfluence(s)).toThrow(StateCorruptError);
-}
+};
 const labelPages = (s: Json): Json => s.listing as Json;
 
 describe('state file: contract and round trip', () => {
@@ -55,29 +62,78 @@ describe('state file: contract and round trip', () => {
     expect(serializeState(parseGitlab(text))).toBe(serializeState(parseGitlab(contract.example)));
   });
 
-  it.each<[SyncSource, string]>([['gitlab', GITLAB_SCOPE], ['confluence', 'ENG']])(
-    'the empty state of %s round-trips and has no owner mark, cursor, record or saved listing', (source, scope) => {
-      const empty = emptyState(source, scope);
-      expect(empty).toEqual({
-        source, scope, ownerMark: null, cursor: null, docs: {}, heldBack: {}, failures: {}, unreadable: null, refetch: [],
-        inFlight: [], listing: null,
-      });
-      expect(parseState(source, scope, serializeState(empty))).toEqual(empty);
+  it.each<[SyncSource, string]>([
+    ['gitlab', GITLAB_SCOPE],
+    ['confluence', 'ENG'],
+  ])('the empty state of %s round-trips and has no owner mark, cursor, record or saved listing', (source, scope) => {
+    const empty = emptyState(source, scope);
+    expect(empty).toEqual({
+      source,
+      scope,
+      ownerMark: null,
+      cursor: null,
+      docs: {},
+      heldBack: {},
+      failures: {},
+      unreadable: null,
+      refetch: [],
+      inFlight: [],
+      listing: null,
     });
+    expect(parseState(source, scope, serializeState(empty))).toEqual(empty);
+  });
 
   it('a saved Confluence listing in phase labelPages round-trips with its labelIds and labelled', () => {
     const state = parseConfluence(contract.confluenceExample);
-    expect(state.listing).toMatchObject({ stage: 'listing', phase: 'labelPages', labelIds: ['55', '56'], labelled: ['98002'] });
+    expect(state.listing).toMatchObject({
+      stage: 'listing',
+      phase: 'labelPages',
+      labelIds: ['55', '56'],
+      labelled: ['98002'],
+    });
   });
 
   it.each([
-    ['a saved GitLab tree walk', (s: Json) => { s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: 'p2', found: [['a.md', 'b1']] }; }],
-    ['a saved GitLab tree walk at its first page', (s: Json) => { s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [] }; }],
-    ['no saved listing', (s: Json) => { s.listing = null; }],
-    ['a held-back record at a real version, a commit: version and a pending ref with a blob id', (s: Json) => {
-      s.listing.pending = [{ key: 'a.md', path: 'a.md', v: 'abc' }, { key: 'b.md', path: 'b.md', v: null }];
-    }],
-    ['an unreadable record with no last good sync', (s: Json) => { s.unreadable = { reason: 'down', since: '2026-12-03T03:04:11Z', lastGoodSync: null }; }],
+    [
+      'a saved GitLab tree walk',
+      (s: Json) => {
+        s.listing = {
+          stage: 'listing',
+          kind: 'inventory',
+          target: s.cursor,
+          phase: 'tree',
+          next: 'p2',
+          found: [['a.md', 'b1']],
+        };
+      },
+    ],
+    [
+      'a saved GitLab tree walk at its first page',
+      (s: Json) => {
+        s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [] };
+      },
+    ],
+    [
+      'no saved listing',
+      (s: Json) => {
+        s.listing = null;
+      },
+    ],
+    [
+      'a held-back record at a real version, a commit: version and a pending ref with a blob id',
+      (s: Json) => {
+        s.listing.pending = [
+          { key: 'a.md', path: 'a.md', v: 'abc' },
+          { key: 'b.md', path: 'b.md', v: null },
+        ];
+      },
+    ],
+    [
+      'an unreadable record with no last good sync',
+      (s: Json) => {
+        s.unreadable = { reason: 'down', since: '2026-12-03T03:04:11Z', lastGoodSync: null };
+      },
+    ],
   ])('GitLab: %s round-trips', (_name, mutate) => {
     const s = gitlab();
     mutate(s);
@@ -85,16 +141,32 @@ describe('state file: contract and round trip', () => {
     expect(serializeState(parseGitlab(text))).toBe(text);
   });
 
-  it.each([['pages', {}], ['label', { labelIds: ['55'] }]])('Confluence: a saved listing in phase %s round-trips', (phase, extra) => {
+  it.each([
+    ['pages', {}],
+    ['label', { labelIds: ['55'] }],
+  ])('Confluence: a saved listing in phase %s round-trips', (phase, extra) => {
     const s = confluence();
-    s.listing = { stage: 'listing', kind: 'inventory', target: { spaceId: '12345' }, phase, next: 'https://x/next', found: [['1', 2, 'T']], ...extra };
+    s.listing = {
+      stage: 'listing',
+      kind: 'inventory',
+      target: { spaceId: '12345' },
+      phase,
+      next: 'https://x/next',
+      found: [['1', 2, 'T']],
+      ...extra,
+    };
     const text = stableJson(s);
     expect(serializeState(parseConfluence(text))).toBe(text);
   });
 
   it('Confluence: a fetching stage round-trips', () => {
     const s = confluence();
-    s.listing = { stage: 'fetching', kind: 'inventory', target: { spaceId: '12345' }, pending: [{ key: '98001.html', pageId: '98001', title: 'Onboarding', v: '4:0:1a2b3c4d' }] };
+    s.listing = {
+      stage: 'fetching',
+      kind: 'inventory',
+      target: { spaceId: '12345' },
+      pending: [{ key: '98001.html', pageId: '98001', title: 'Onboarding', v: '4:0:1a2b3c4d' }],
+    };
     const text = stableJson(s);
     expect(serializeState(parseConfluence(text))).toBe(text);
   });
@@ -105,58 +177,104 @@ describe('state file: the parser is strict', () => {
     expect(() => parseGitlab(text)).toThrow(StateCorruptError);
   });
 
-
-
   it.each([...STATE_FIELDS])('a missing field %s is StateCorruptError', (field) => {
-    corruptGitlab((s) => { delete s[field]; });
+    corruptGitlab((s) => {
+      delete s[field];
+    });
   });
 
   it('an extra field is StateCorruptError, at the top and in every nested record', () => {
-    corruptGitlab((s) => { s.version = 1; });
-    corruptGitlab((s) => { s.ownerMark.owner = 'x'; });
-    corruptGitlab((s) => { s.cursor.extra = 'x'; });
-    corruptGitlab((s) => { s.docs['README.md'].extra = 1; });
-    corruptGitlab((s) => { s.docs['README.md'].body.extra = 1; });
-    corruptGitlab((s) => { s.docs['README.md'].meta.extra = 1; });
-    corruptGitlab((s) => { s.heldBack['notes/latin1.md'].extra = 1; });
-    corruptGitlab((s) => { s.failures['docs/other.md'].extra = 1; });
-    corruptGitlab((s) => { s.listing.extra = 1; });
-    corruptGitlab((s) => { s.listing.target.extra = 1; });
-    corruptGitlab((s) => { s.listing.pending[0].extra = 1; });
-    corruptConfluence((s) => { s.unreadable.extra = 1; });
-    corruptConfluence((s) => { labelPages(s).extra = 1; });
+    corruptGitlab((s) => {
+      s.version = 1;
+    });
+    corruptGitlab((s) => {
+      s.ownerMark.owner = 'x';
+    });
+    corruptGitlab((s) => {
+      s.cursor.extra = 'x';
+    });
+    corruptGitlab((s) => {
+      s.docs['README.md'].extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.docs['README.md'].body.extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.docs['README.md'].meta.extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.heldBack['notes/latin1.md'].extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.failures['docs/other.md'].extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.listing.extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.listing.target.extra = 1;
+    });
+    corruptGitlab((s) => {
+      s.listing.pending[0].extra = 1;
+    });
+    corruptConfluence((s) => {
+      s.unreadable.extra = 1;
+    });
+    corruptConfluence((s) => {
+      labelPages(s).extra = 1;
+    });
   });
-
 
   it('an absolute key, a key with .. or a malformed key is StateCorruptError in every key position (keys)', () => {
-    for (const [field, key] of [['docs', 'README.md'], ['heldBack', 'notes/latin1.md'], ['failures', 'docs/other.md']] as const) {
+    for (const [field, key] of [
+      ['docs', 'README.md'],
+      ['heldBack', 'notes/latin1.md'],
+      ['failures', 'docs/other.md'],
+    ] as const) {
       for (const bad of ['/etc/passwd', '../other/a.md', 'a/../../b.md', 'a/./b.md', 'a//b.md', '', 'a/', '.', '..']) {
-        corruptGitlab((s) => { const rec = s[field][key]; delete s[field][key]; s[field][bad] = rec; });
+        corruptGitlab((s) => {
+          const rec = s[field][key];
+          delete s[field][key];
+          s[field][bad] = rec;
+        });
       }
     }
-    corruptGitlab((s) => { s.refetch = ['/a.md']; });
-    corruptGitlab((s) => { s.refetch = ['x/../../a.md']; });
-    corruptGitlab((s) => { s.inFlight = ['/a.md']; });
-    corruptGitlab((s) => { s.listing.pending[0].key = '/docs/new.md'; });
-    corruptGitlab((s) => { s.listing.pending[0].path = '/docs/new.md'; });
-    corruptGitlab((s) => { s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [['/a.md', 'b1']] }; });
-    corruptGitlab((s) => { s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [['../a.md', 'b1']] }; });
+    corruptGitlab((s) => {
+      s.refetch = ['/a.md'];
+    });
+    corruptGitlab((s) => {
+      s.refetch = ['x/../../a.md'];
+    });
+    corruptGitlab((s) => {
+      s.inFlight = ['/a.md'];
+    });
+    corruptGitlab((s) => {
+      s.listing.pending[0].key = '/docs/new.md';
+    });
+    corruptGitlab((s) => {
+      s.listing.pending[0].path = '/docs/new.md';
+    });
+    corruptGitlab((s) => {
+      s.listing = {
+        stage: 'listing',
+        kind: 'inventory',
+        target: s.cursor,
+        phase: 'tree',
+        next: null,
+        found: [['/a.md', 'b1']],
+      };
+    });
+    corruptGitlab((s) => {
+      s.listing = {
+        stage: 'listing',
+        kind: 'inventory',
+        target: s.cursor,
+        phase: 'tree',
+        next: null,
+        found: [['../a.md', 'b1']],
+      };
+    });
   });
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   it('a parse failure, a scope or source that differs from the arguments, and an invalid scope name', () => {
     // sets the error name and keeps the parse failure as the cause
@@ -173,8 +291,12 @@ describe('state file: the parser is strict', () => {
     {
       expect(() => parseState('gitlab', 'other/project', JSON.stringify(gitlab()))).toThrow(StateCorruptError);
       expect(() => parseState('confluence', GITLAB_SCOPE, JSON.stringify(gitlab()))).toThrow(StateCorruptError);
-      corruptGitlab((s) => { s.scope = 'other/project'; });
-      corruptGitlab((s) => { s.source = 'confluence'; });
+      corruptGitlab((s) => {
+        s.scope = 'other/project';
+      });
+      corruptGitlab((s) => {
+        s.source = 'confluence';
+      });
     }
     // a scope that is not a valid scope name is refused with a RangeError
     {
@@ -187,71 +309,185 @@ describe('state file: the parser is strict', () => {
   it('a wrong type, shape or source form is StateCorruptError (types)', () => {
     // a wrong type is StateCorruptError
     {
-      corruptGitlab((s) => { s.scope = 7; });
-      corruptGitlab((s) => { s.ownerMark = 'x'; });
-      corruptGitlab((s) => { s.ownerMark = []; });
-      corruptGitlab((s) => { s.ownerMark.invocation = 7; });
-      corruptGitlab((s) => { s.cursor = 'main'; });
-      corruptGitlab((s) => { s.docs = []; });
-      corruptGitlab((s) => { s.docs = null; });
-      corruptGitlab((s) => { s.docs['README.md'] = 'x'; });
-      corruptGitlab((s) => { s.docs['README.md'].body = 'x'; });
-      corruptGitlab((s) => { s.docs['README.md'].body.sha = 7; });
-      corruptGitlab((s) => { s.docs['README.md'].body.etag = ''; });
-      corruptGitlab((s) => { s.docs['README.md'].meta.sha = ''; });
-      corruptGitlab((s) => { s.docs['README.md'].meta.etag = null; });
-      corruptGitlab((s) => { s.refetch = 'a.md'; });
-      corruptGitlab((s) => { s.refetch = [1]; });
-      corruptGitlab((s) => { s.inFlight = {}; });
-      corruptGitlab((s) => { s.inFlight = [null]; });
-      corruptGitlab((s) => { s.listing = []; });
-      corruptGitlab((s) => { s.listing.pending = {}; });
-      corruptGitlab((s) => { s.listing.pending = ['a.md']; });
-      corruptGitlab((s) => { s.listing.pending[0].v = 7; });
-      corruptGitlab((s) => { s.listing.kind = 'both'; });
-      corruptGitlab((s) => { s.listing.stage = 'done'; });
-      corruptConfluence((s) => { s.unreadable = 'x'; });
-      corruptConfluence((s) => { s.unreadable.reason = ''; });
+      corruptGitlab((s) => {
+        s.scope = 7;
+      });
+      corruptGitlab((s) => {
+        s.ownerMark = 'x';
+      });
+      corruptGitlab((s) => {
+        s.ownerMark = [];
+      });
+      corruptGitlab((s) => {
+        s.ownerMark.invocation = 7;
+      });
+      corruptGitlab((s) => {
+        s.cursor = 'main';
+      });
+      corruptGitlab((s) => {
+        s.docs = [];
+      });
+      corruptGitlab((s) => {
+        s.docs = null;
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'] = 'x';
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'].body = 'x';
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'].body.sha = 7;
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'].body.etag = '';
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'].meta.sha = '';
+      });
+      corruptGitlab((s) => {
+        s.docs['README.md'].meta.etag = null;
+      });
+      corruptGitlab((s) => {
+        s.refetch = 'a.md';
+      });
+      corruptGitlab((s) => {
+        s.refetch = [1];
+      });
+      corruptGitlab((s) => {
+        s.inFlight = {};
+      });
+      corruptGitlab((s) => {
+        s.inFlight = [null];
+      });
+      corruptGitlab((s) => {
+        s.listing = [];
+      });
+      corruptGitlab((s) => {
+        s.listing.pending = {};
+      });
+      corruptGitlab((s) => {
+        s.listing.pending = ['a.md'];
+      });
+      corruptGitlab((s) => {
+        s.listing.pending[0].v = 7;
+      });
+      corruptGitlab((s) => {
+        s.listing.kind = 'both';
+      });
+      corruptGitlab((s) => {
+        s.listing.stage = 'done';
+      });
+      corruptConfluence((s) => {
+        s.unreadable = 'x';
+      });
+      corruptConfluence((s) => {
+        s.unreadable.reason = '';
+      });
     }
     // an unknown held-back reason, a bad failure count and a bad time are StateCorruptError
     {
-      corruptGitlab((s) => { s.heldBack['notes/latin1.md'].reason = 'over 1 MB'; });
-      for (const bad of [0, -1, 1.5, '2', null]) corruptGitlab((s) => { s.failures['docs/other.md'].count = bad; });
-      corruptGitlab((s) => { s.failures['docs/other.md'].run = ''; });
-      corruptGitlab((s) => { s.heldBack['notes/latin1.md'].run = ''; });
-      for (const bad of ['2026-12-03', '2026-12-03T03:21:12', '2026-12-03T03:21:12.500Z', '2026-12-03 03:21:12Z', 7, null]) {
-        corruptGitlab((s) => { s.ownerMark.expiresAt = bad; });
-        corruptGitlab((s) => { s.heldBack['notes/latin1.md'].at = bad; });
+      corruptGitlab((s) => {
+        s.heldBack['notes/latin1.md'].reason = 'over 1 MB';
+      });
+      for (const bad of [0, -1, 1.5, '2', null])
+        corruptGitlab((s) => {
+          s.failures['docs/other.md'].count = bad;
+        });
+      corruptGitlab((s) => {
+        s.failures['docs/other.md'].run = '';
+      });
+      corruptGitlab((s) => {
+        s.heldBack['notes/latin1.md'].run = '';
+      });
+      for (const bad of [
+        '2026-12-03',
+        '2026-12-03T03:21:12',
+        '2026-12-03T03:21:12.500Z',
+        '2026-12-03 03:21:12Z',
+        7,
+        null,
+      ]) {
+        corruptGitlab((s) => {
+          s.ownerMark.expiresAt = bad;
+        });
+        corruptGitlab((s) => {
+          s.heldBack['notes/latin1.md'].at = bad;
+        });
       }
-      corruptGitlab((s) => { s.ownerMark.invocation = ''; });
-      corruptConfluence((s) => { s.unreadable.since = 'yesterday'; });
-      corruptConfluence((s) => { s.unreadable.lastGoodSync = 'yesterday'; });
-      corruptConfluence((s) => { s.unreadable.lastGoodSync = ''; });
+      corruptGitlab((s) => {
+        s.ownerMark.invocation = '';
+      });
+      corruptConfluence((s) => {
+        s.unreadable.since = 'yesterday';
+      });
+      corruptConfluence((s) => {
+        s.unreadable.lastGoodSync = 'yesterday';
+      });
+      corruptConfluence((s) => {
+        s.unreadable.lastGoodSync = '';
+      });
     }
     // a cursor or a listing target of the other source form is StateCorruptError
     {
-      corruptGitlab((s) => { s.cursor = { spaceId: '1' }; });
-      corruptGitlab((s) => { s.cursor.sha = ''; });
-      corruptGitlab((s) => { s.cursor.branch = ''; });
-      corruptGitlab((s) => { s.listing.target = { spaceId: '1' }; });
-      corruptConfluence((s) => { s.cursor = { branch: 'main', sha: 'abc' }; });
-      corruptConfluence((s) => { s.cursor.spaceId = ''; });
-      corruptConfluence((s) => { labelPages(s).target = { branch: 'main', sha: 'abc' }; });
+      corruptGitlab((s) => {
+        s.cursor = { spaceId: '1' };
+      });
+      corruptGitlab((s) => {
+        s.cursor.sha = '';
+      });
+      corruptGitlab((s) => {
+        s.cursor.branch = '';
+      });
+      corruptGitlab((s) => {
+        s.listing.target = { spaceId: '1' };
+      });
+      corruptConfluence((s) => {
+        s.cursor = { branch: 'main', sha: 'abc' };
+      });
+      corruptConfluence((s) => {
+        s.cursor.spaceId = '';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).target = { branch: 'main', sha: 'abc' };
+      });
     }
     // a saved labelPages listing without label ids is StateCorruptError (the state saved after the labels were found)
     {
-      corruptConfluence((s) => { delete labelPages(s).labelIds; });
-      corruptConfluence((s) => { labelPages(s).labelIds = []; });
-      corruptConfluence((s) => { labelPages(s).labelIds = ['']; });
-      corruptConfluence((s) => { labelPages(s).labelIds = null; });
-      corruptConfluence((s) => { labelPages(s).labelIds = '55'; });
-      corruptConfluence((s) => { labelPages(s).labelIds = [55]; });
-      corruptConfluence((s) => { labelPages(s).labelId = '55'; });
+      corruptConfluence((s) => {
+        delete labelPages(s).labelIds;
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelIds = [];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelIds = [''];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelIds = null;
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelIds = '55';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelIds = [55];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelId = '55';
+      });
     }
     // a saved label phase holds the label ids found so far, possibly none
     {
       const label = (extra: Json) => (s: Json) => {
-        s.listing = { stage: 'listing', kind: 'inventory', target: { spaceId: '1' }, phase: 'label', next: null, found: [], ...extra };
+        s.listing = {
+          stage: 'listing',
+          kind: 'inventory',
+          target: { spaceId: '1' },
+          phase: 'label',
+          next: null,
+          found: [],
+          ...extra,
+        };
       };
       for (const labelIds of [[], ['55']]) {
         const s = confluence();
@@ -264,37 +500,86 @@ describe('state file: the parser is strict', () => {
     }
     // a labelPages listing without labelled, or with a bad one, is StateCorruptError
     {
-      corruptConfluence((s) => { delete labelPages(s).labelled; });
-      corruptConfluence((s) => { labelPages(s).labelled = 'x'; });
-      corruptConfluence((s) => { labelPages(s).labelled = ['']; });
+      corruptConfluence((s) => {
+        delete labelPages(s).labelled;
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelled = 'x';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).labelled = [''];
+      });
     }
     // a Confluence listing field that does not belong to its phase is StateCorruptError
     {
-      corruptConfluence((s) => { labelPages(s).phase = 'label'; });
-      corruptConfluence((s) => { labelPages(s).phase = 'tree'; });
-      corruptConfluence((s) => { labelPages(s).phase = 'other'; });
-      corruptConfluence((s) => { s.listing = { ...labelPages(s), phase: 'pages' }; });
-      corruptConfluence((s) => { delete labelPages(s).phase; });
       corruptConfluence((s) => {
-        s.listing = { stage: 'listing', kind: 'inventory', target: { spaceId: '1' }, phase: 'other', next: null, found: [] };
+        labelPages(s).phase = 'label';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).phase = 'tree';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).phase = 'other';
+      });
+      corruptConfluence((s) => {
+        s.listing = { ...labelPages(s), phase: 'pages' };
+      });
+      corruptConfluence((s) => {
+        delete labelPages(s).phase;
+      });
+      corruptConfluence((s) => {
+        s.listing = {
+          stage: 'listing',
+          kind: 'inventory',
+          target: { spaceId: '1' },
+          phase: 'other',
+          next: null,
+          found: [],
+        };
       });
     }
     // a Confluence found page or a listing cursor of the wrong form is StateCorruptError
     {
-      corruptConfluence((s) => { labelPages(s).found = [['1', '4', 'T']]; });
-      corruptConfluence((s) => { labelPages(s).found = [['1', 1.5, 'T']]; });
-      corruptConfluence((s) => { labelPages(s).found = [['', 1, 'T']]; });
-      corruptConfluence((s) => { labelPages(s).found = [['1', 1, 7]]; });
-      corruptConfluence((s) => { labelPages(s).found = [['1', 1]]; });
-      corruptConfluence((s) => { labelPages(s).found = [['1', 1, 'T', 'extra']]; });
-      corruptConfluence((s) => { labelPages(s).found = 'x'; });
-      corruptConfluence((s) => { labelPages(s).next = ''; });
-      corruptConfluence((s) => { labelPages(s).next = 7; });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['1', '4', 'T']];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['1', 1.5, 'T']];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['', 1, 'T']];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['1', 1, 7]];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['1', 1]];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = [['1', 1, 'T', 'extra']];
+      });
+      corruptConfluence((s) => {
+        labelPages(s).found = 'x';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).next = '';
+      });
+      corruptConfluence((s) => {
+        labelPages(s).next = 7;
+      });
     }
     // a GitLab listing with a Confluence phase, or a tree entry of the wrong form, is StateCorruptError
     {
       const listing = (extra: Json) => (s: Json) => {
-        s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [], ...extra };
+        s.listing = {
+          stage: 'listing',
+          kind: 'inventory',
+          target: s.cursor,
+          phase: 'tree',
+          next: null,
+          found: [],
+          ...extra,
+        };
       };
       corruptGitlab(listing({ phase: 'pages' }));
       corruptGitlab(listing({ found: [['a.md']] }));
@@ -305,12 +590,24 @@ describe('state file: the parser is strict', () => {
     }
     // a pending ref of the other source form is StateCorruptError
     {
-      corruptGitlab((s) => { s.listing.pending = [{ key: 'a.md', pageId: '1', v: null }]; });
-      corruptConfluence((s) => {
-        s.listing = { stage: 'fetching', kind: 'inventory', target: { spaceId: '1' }, pending: [{ key: '1.html', path: '1.html', v: 'x' }] };
+      corruptGitlab((s) => {
+        s.listing.pending = [{ key: 'a.md', pageId: '1', v: null }];
       });
       corruptConfluence((s) => {
-        s.listing = { stage: 'fetching', kind: 'inventory', target: { spaceId: '1' }, pending: [{ key: '1.html', pageId: '', title: 'T', v: 'x' }] };
+        s.listing = {
+          stage: 'fetching',
+          kind: 'inventory',
+          target: { spaceId: '1' },
+          pending: [{ key: '1.html', path: '1.html', v: 'x' }],
+        };
+      });
+      corruptConfluence((s) => {
+        s.listing = {
+          stage: 'fetching',
+          kind: 'inventory',
+          target: { spaceId: '1' },
+          pending: [{ key: '1.html', pageId: '', title: 'T', v: 'x' }],
+        };
       });
     }
   });
@@ -318,30 +615,65 @@ describe('state file: the parser is strict', () => {
   it('a missing, empty, null or malformed v is StateCorruptError, except a null v in a pending ref (versions)', () => {
     // an empty v is StateCorruptError in docs, heldBack, failures, a pending ref and the tree entries
     {
-      corruptGitlab((s) => { s.docs['README.md'].v = ''; });
-      corruptGitlab((s) => { s.heldBack['notes/latin1.md'].v = ''; });
-      corruptGitlab((s) => { s.failures['docs/other.md'].v = ''; });
-      corruptGitlab((s) => { s.listing.pending[0].v = ''; });
-      corruptGitlab((s) => { s.listing = { stage: 'listing', kind: 'inventory', target: s.cursor, phase: 'tree', next: null, found: [['a.md', '']] }; });
-      corruptConfluence((s) => { s.docs['98001.html'].v = ''; });
+      corruptGitlab((s) => {
+        s.docs['README.md'].v = '';
+      });
+      corruptGitlab((s) => {
+        s.heldBack['notes/latin1.md'].v = '';
+      });
+      corruptGitlab((s) => {
+        s.failures['docs/other.md'].v = '';
+      });
+      corruptGitlab((s) => {
+        s.listing.pending[0].v = '';
+      });
+      corruptGitlab((s) => {
+        s.listing = {
+          stage: 'listing',
+          kind: 'inventory',
+          target: s.cursor,
+          phase: 'tree',
+          next: null,
+          found: [['a.md', '']],
+        };
+      });
+      corruptConfluence((s) => {
+        s.docs['98001.html'].v = '';
+      });
     }
     // a null v is StateCorruptError everywhere except in a pending ref
     {
-      corruptGitlab((s) => { s.docs['README.md'].v = null; });
-      corruptGitlab((s) => { s.heldBack['notes/latin1.md'].v = null; });
-      corruptGitlab((s) => { s.failures['docs/other.md'].v = null; });
+      corruptGitlab((s) => {
+        s.docs['README.md'].v = null;
+      });
+      corruptGitlab((s) => {
+        s.heldBack['notes/latin1.md'].v = null;
+      });
+      corruptGitlab((s) => {
+        s.failures['docs/other.md'].v = null;
+      });
       expect(parseGitlab(contract.example).listing).toMatchObject({ pending: [{ v: null }] });
     }
     // a missing v is StateCorruptError
     {
-      corruptGitlab((s) => { delete s.docs['README.md'].v; });
-      corruptGitlab((s) => { delete s.heldBack['notes/latin1.md'].v; });
-      corruptGitlab((s) => { delete s.failures['docs/other.md'].v; });
-      corruptGitlab((s) => { delete s.listing.pending[0].v; });
+      corruptGitlab((s) => {
+        delete s.docs['README.md'].v;
+      });
+      corruptGitlab((s) => {
+        delete s.heldBack['notes/latin1.md'].v;
+      });
+      corruptGitlab((s) => {
+        delete s.failures['docs/other.md'].v;
+      });
+      corruptGitlab((s) => {
+        delete s.listing.pending[0].v;
+      });
     }
     // a commit: value with no sha is StateCorruptError
     {
-      corruptGitlab((s) => { s.failures['docs/other.md'].v = 'commit:'; });
+      corruptGitlab((s) => {
+        s.failures['docs/other.md'].v = 'commit:';
+      });
     }
     // a pending Confluence ref holds the listed title, so a read without a title falls back to it
     {

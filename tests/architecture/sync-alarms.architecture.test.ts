@@ -5,7 +5,10 @@
 import { describe, it, expect } from 'vitest';
 import { FRESHNESS_ALARM_WINDOW_HOURS, IMPORT_DURATION_ALARM } from '../../infra/constructs/sync-timing.js';
 import {
-  HELD_BACK_LOG_TERM, SCOPE_DONE_LOG_TERM, PROJECT_STALE_LOG_TERM, TIME_MARGIN_MS,
+  HELD_BACK_LOG_TERM,
+  SCOPE_DONE_LOG_TERM,
+  PROJECT_STALE_LOG_TERM,
+  TIME_MARGIN_MS,
 } from '../../contracts/runtime-constants.js';
 import { definitions, type AslDefinition } from '../support/asl-simulator.js';
 import { synthIngestion } from '../support/synth.js';
@@ -27,15 +30,15 @@ interface AlarmProps {
   AlarmActions?: unknown[];
 }
 
-function alarms(): AlarmProps[] {
+const alarms = (): AlarmProps[] => {
   return Object.values(t.findResources('AWS::CloudWatch::Alarm')).map((r) => r.Properties as AlarmProps);
-}
+};
 
-function machine(prefix: 'ImportSource' | 'IndexSource'): AslDefinition {
+const machine = (prefix: 'ImportSource' | 'IndexSource'): AslDefinition => {
   const found = Object.entries(definitions(t)).filter(([id]) => id.startsWith(prefix));
   expect(found.length, `exactly one ${prefix} machine`).toBe(1);
   return found[0]![1];
-}
+};
 
 describe('architecture: ingestion sync alarms are the only ops signal for a stale index', () => {
   it('alarms importer Lambda Errors, not a DLQ no synchronous invoke can reach', () => {
@@ -48,10 +51,15 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     }
     // 2 queue-depth alarms are DLQs: the schedule DLQ (assertion 4), which EventBridge Scheduler writes,
     // and the index request DLQ. The 3rd SQS alarm is the request queue's age (consumer stopped).
-    const queueDepthAlarms = alarms().filter((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateNumberOfMessagesVisible');
+    const queueDepthAlarms = alarms().filter(
+      (a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateNumberOfMessagesVisible',
+    );
     expect(queueDepthAlarms).toHaveLength(2);
-    expect(alarms().filter((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateAgeOfOldestMessage')
-      .map((a) => a.Threshold)).toEqual([3600]);
+    expect(
+      alarms()
+        .filter((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateAgeOfOldestMessage')
+        .map((a) => a.Threshold),
+    ).toEqual([3600]);
     expect(queueDepthAlarms.map((a) => a.AlarmDescription)).toEqual(
       expect.arrayContaining([expect.stringMatching(/Scheduler/), expect.stringMatching(/sync DLQ/)]),
     );
@@ -64,10 +72,14 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     const machines = new Set(stateAlarms.map((a) => JSON.stringify(a.Dimensions)));
     expect(machines.size, 'ImportSource and IndexSource').toBe(2);
     for (const dims of machines) {
-      const metrics = stateAlarms.filter((a) => JSON.stringify(a.Dimensions) === dims).map((a) => a.MetricName).sort();
+      const metrics = stateAlarms
+        .filter((a) => JSON.stringify(a.Dimensions) === dims)
+        .map((a) => a.MetricName)
+        .sort();
       expect(metrics).toEqual(['ExecutionsAborted', 'ExecutionsTimedOut']);
     }
-    for (const a of stateAlarms) expect(a.AlarmActions && a.AlarmActions.length > 0, `${a.MetricName} alarm has no SNS action`).toBe(true);
+    for (const a of stateAlarms)
+      expect(a.AlarmActions && a.AlarmActions.length > 0, `${a.MetricName} alarm has no SNS action`).toBe(true);
   });
 
   // 3a. D-265 (plan section 4): the last complete sync metric is published inside FinaliseResult (FinaliseFn),
@@ -76,8 +88,9 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   it('publishes the freshness metric from the finalisation Lambda only, in its own namespace', () => {
     expect(JSON.stringify(machine('ImportSource'))).not.toContain('putMetricData');
     expect(JSON.stringify(machine('IndexSource'))).not.toContain('putMetricData');
-    const grants = Object.entries(t.findResources('AWS::IAM::Policy'))
-      .filter(([, p]) => JSON.stringify(p.Properties.PolicyDocument).includes('cloudwatch:PutMetricData'));
+    const grants = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([, p]) =>
+      JSON.stringify(p.Properties.PolicyDocument).includes('cloudwatch:PutMetricData'),
+    );
     expect(grants.map(([id]) => id)).toEqual([expect.stringMatching(/^IndexSourceFinaliseFn/)]);
     expect(JSON.stringify(grants[0]![1])).toContain('"cloudwatch:namespace":"RagIngestion/Sync"');
   });
@@ -85,8 +98,11 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   // 3b. The alarm that catches every silent cause, including a succeeded-but-incomplete run.
   it('alarms SUM < 1 over the derived freshness window with TreatMissingData BREACHING, per source', () => {
     for (const source of ['gitlab', 'confluence']) {
-      const found = alarms().filter((a) => a.MetricName === 'LastCompleteSyncUpdated' &&
-        (a.Dimensions ?? []).some((d) => d.Name === 'Source' && d.Value === source));
+      const found = alarms().filter(
+        (a) =>
+          a.MetricName === 'LastCompleteSyncUpdated' &&
+          (a.Dimensions ?? []).some((d) => d.Name === 'Source' && d.Value === source),
+      );
       expect(found.length, `exactly one freshness alarm for ${source}`).toBe(1);
       const a = found[0]!;
       expect(a.Statistic).toBe('Sum');
@@ -108,15 +124,22 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
     const [schedule] = schedules;
     for (const s of schedules) {
       expect(s.Target.RetryPolicy.MaximumRetryAttempts).toBe(2);
-      expect(s.Target.DeadLetterConfig.Arn).toEqual({ 'Fn::GetAtt': [expect.stringMatching(/^ImportSourceScheduleDlq/), 'Arn'] });
+      expect(s.Target.DeadLetterConfig.Arn).toEqual({
+        'Fn::GetAtt': [expect.stringMatching(/^ImportSourceScheduleDlq/), 'Arn'],
+      });
     }
     // Scheduler sends to the DLQ with the schedule's execution role, so that role needs SendMessage.
     const roleId = schedule!.Target.RoleArn['Fn::GetAtt'][0];
-    const rolePolicies = Object.values(t.findResources('AWS::IAM::Policy'))
-      .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId));
+    const rolePolicies = Object.values(t.findResources('AWS::IAM::Policy')).filter((p) =>
+      JSON.stringify(p.Properties.Roles).includes(roleId),
+    );
     expect(JSON.stringify(rolePolicies)).toContain('sqs:SendMessage');
-    const dlqAlarm = alarms().find((a) => a.Namespace === 'AWS/SQS' && a.MetricName === 'ApproximateNumberOfMessagesVisible'
-      && JSON.stringify(a.Dimensions).includes('"ImportSourceScheduleDlq'));
+    const dlqAlarm = alarms().find(
+      (a) =>
+        a.Namespace === 'AWS/SQS' &&
+        a.MetricName === 'ApproximateNumberOfMessagesVisible' &&
+        JSON.stringify(a.Dimensions).includes('"ImportSourceScheduleDlq'),
+    );
     expect(dlqAlarm, 'schedule DLQ must be alarmed').toBeDefined();
     expect(dlqAlarm?.AlarmActions && dlqAlarm.AlarmActions.length > 0).toBe(true);
   });
@@ -128,9 +151,14 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
 
   // ADR-0025: the filters match the literal terms the Node.js code logs. A renamed constant must not silence them.
   it('the metric filter terms are the literal lines the ingestion code logs', () => {
-    expect([HELD_BACK_LOG_TERM, PROJECT_STALE_LOG_TERM, SCOPE_DONE_LOG_TERM])
-      .toEqual(['RAG_INGEST_HELD_BACK', 'RAG_INGEST_PROJECT_STALE', 'RAG_INGEST_SCOPE_DONE']);
-    const patterns = Object.values(t.findResources('AWS::Logs::MetricFilter')).map((r) => r.Properties.FilterPattern as string);
+    expect([HELD_BACK_LOG_TERM, PROJECT_STALE_LOG_TERM, SCOPE_DONE_LOG_TERM]).toEqual([
+      'RAG_INGEST_HELD_BACK',
+      'RAG_INGEST_PROJECT_STALE',
+      'RAG_INGEST_SCOPE_DONE',
+    ]);
+    const patterns = Object.values(t.findResources('AWS::Logs::MetricFilter')).map(
+      (r) => r.Properties.FilterPattern as string,
+    );
     expect(patterns).toContain('"RAG_INGEST_HELD_BACK"');
     expect(patterns).toContain('"RAG_INGEST_PROJECT_STALE"');
     // The end-of-call line has no filter and no alarm: it is a log record only.
@@ -176,12 +204,15 @@ describe('architecture: ingestion sync alarms are the only ops signal for a stal
   });
 });
 
-function expectLogEventAlarms(event: string): void {
+const expectLogEventAlarms = (event: string): void => {
   const filters = Object.values(t.findResources('AWS::Logs::MetricFilter'))
-    .map((r) => r.Properties as {
-      FilterPattern: string;
-      MetricTransformations: { MetricNamespace: string; MetricName: string; MetricValue: string }[];
-    })
+    .map(
+      (r) =>
+        r.Properties as {
+          FilterPattern: string;
+          MetricTransformations: { MetricNamespace: string; MetricName: string; MetricValue: string }[];
+        },
+    )
     .filter((f) => f.FilterPattern.includes(event));
   expect(filters.length, `gitlab + confluence importers each need a ${event} filter`).toBe(2);
   for (const f of filters) {
@@ -193,4 +224,4 @@ function expectLogEventAlarms(event: string): void {
     expect(alarm?.Threshold).toBe(1);
     expect(alarm?.AlarmActions && alarm.AlarmActions.length > 0, `${m!.MetricName} alarm has no SNS action`).toBe(true);
   }
-}
+};

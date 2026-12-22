@@ -14,7 +14,7 @@ useSpawnTimeout(60_000);
 
 const TOOLCHAIN_CHECK = repoPath('scripts/toolchain-check.sh');
 
-function pathWithout(tool: string): string {
+const pathWithout = (tool: string): string => {
   const shim = mkdtempSync(join(tmpdir(), 'toolchain-check-path-'));
   const kept: string[] = [];
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
@@ -33,18 +33,22 @@ function pathWithout(tool: string): string {
     }
   }
   return [shim, ...kept].join(delimiter);
-}
+};
 
-function toolchainCheck(path = process.env.PATH ?? '') {
-  const r = spawnSync('bash', [TOOLCHAIN_CHECK], { cwd: repoPath('.'), env: { ...process.env, PATH: path }, encoding: 'utf8' });
+const toolchainCheck = (path = process.env.PATH ?? '') => {
+  const r = spawnSync('bash', [TOOLCHAIN_CHECK], {
+    cwd: repoPath('.'),
+    env: { ...process.env, PATH: path },
+    encoding: 'utf8',
+  });
   return { code: r.status, out: r.stdout + r.stderr };
-}
+};
 
 describe('scripts/toolchain-check.sh', () => {
   it('exits 0 on this machine and prints one PASS line per tool', () => {
     const { code, out } = toolchainCheck();
     expect(out).not.toMatch(/^FAIL/m);
-    for (const tool of ['node', 'pnpm', 'python', 'docs packages', 'aws', 'cdk', 'git']) {
+    for (const tool of ['node', 'pnpm', 'python', 'docs packages', 'cfn-lint packages', 'aws', 'cdk', 'git']) {
       expect(out, `no PASS line for ${tool}`).toMatch(new RegExp(`^PASS ${tool}\\b`, 'm'));
     }
     expect(code).toBe(0);
@@ -60,10 +64,21 @@ describe('scripts/toolchain-check.sh', () => {
   it('fails the cdk line on a fresh clone without node_modules, and installs nothing', () => {
     const clone = mkdtempSync(join(tmpdir(), 'toolchain-check-clone-'));
     mkdirSync(join(clone, 'scripts'));
-    for (const file of ['scripts/toolchain-check.sh', 'package.json', '.nvmrc', '.python-version', 'requirements-docs.txt']) {
+    for (const file of [
+      'scripts/toolchain-check.sh',
+      'package.json',
+      '.nvmrc',
+      '.python-version',
+      'requirements-docs.txt',
+      'requirements-cfn.txt',
+    ]) {
       copyFileSync(repoPath(file), join(clone, file));
     }
-    const r = spawnSync('bash', [join(clone, 'scripts/toolchain-check.sh')], { cwd: clone, env: process.env, encoding: 'utf8' });
+    const r = spawnSync('bash', [join(clone, 'scripts/toolchain-check.sh')], {
+      cwd: clone,
+      env: process.env,
+      encoding: 'utf8',
+    });
     expect(r.stdout).toMatch(/^FAIL cdk\b/m);
     expect(r.stdout).toMatch(/^\s+fix: pnpm install --frozen-lockfile/m);
     expect(existsSync(join(clone, 'node_modules')), 'the check installed packages').toBe(false);

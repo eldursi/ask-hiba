@@ -2,7 +2,15 @@
 // Must not decide wording; that is `answer-view-model.ts`.
 import { useEffect, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
-import { CITATIONS_LABEL, COPY_BUTTON, MARKER_ATTRIBUTE, citationLinker, isWebLink, toAnswerView, type IndexView } from './answer-view-model.js';
+import {
+  CITATIONS_LABEL,
+  COPY_BUTTON,
+  MARKER_ATTRIBUTE,
+  citationLinker,
+  isWebLink,
+  toAnswerView,
+  type IndexView,
+} from './answer-view-model.js';
 import type { RagClient } from './client.js';
 import type { RagAnswer } from './types.js';
 import { CitationCard } from './CitationCard.js';
@@ -16,7 +24,7 @@ interface AnswerViewProps {
 }
 
 /** The index warnings: visible, never only a muted line. */
-function IndexWarnings({ index }: { index?: IndexView }): React.JSX.Element | null {
+const IndexWarnings = ({ index }: { index?: IndexView }): React.JSX.Element | null => {
   if (!index?.warnings.length) return null;
   return (
     <>
@@ -28,19 +36,19 @@ function IndexWarnings({ index }: { index?: IndexView }): React.JSX.Element | nu
       ))}
     </>
   );
-}
+};
 
 /**
  * The index age: a green dot, amber when `index.warn`. A `span` at the end of the action row, a
  * `p` on its own line under an error.
  */
-function IndexAge({ index, as: Tag = 'span' }: { index?: IndexView; as?: 'span' | 'p' }): React.JSX.Element | null {
+const IndexAge = ({ index, as: Tag = 'span' }: { index?: IndexView; as?: 'span' | 'p' }): React.JSX.Element | null => {
   if (!index) return null;
   return <Tag className={`rag-chat__index-age${index.warn ? ' rag-chat__index-age--warn' : ''}`}>{index.age}</Tag>;
-}
+};
 
 /** The index age with its warnings, under an error. */
-export function IndexNotice({ index }: { index?: IndexView }): React.JSX.Element | null {
+export const IndexNotice = ({ index }: { index?: IndexView }): React.JSX.Element | null => {
   if (!index) return null;
   return (
     <div className="rag-chat__index">
@@ -48,7 +56,7 @@ export function IndexNotice({ index }: { index?: IndexView }): React.JSX.Element
       <IndexAge index={index} as="p" />
     </div>
   );
-}
+};
 
 // Every web link in an answer opens in a new tab; any other link is drawn as plain text. A `[n]`
 // marker link (tagged by `citationLinker`, not by its title) is drawn as a small numbered pill,
@@ -81,7 +89,7 @@ const COPY_ICONS = { idle: 'copy', copied: 'check', failed: 'warn' } as const;
  * Copies the answer text; says "Copied", or "Copy failed" if the browser refuses, for 2 s.
  * Absent without the clipboard API (plain http).
  */
-function CopyButton({ text }: { text: string }): React.JSX.Element | null {
+const CopyButton = ({ text }: { text: string }): React.JSX.Element | null => {
   const [copyState, setCopyState] = useState<keyof typeof COPY_BUTTON>('idle');
   const resetTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const mounted = useRef(true);
@@ -105,7 +113,7 @@ function CopyButton({ text }: { text: string }): React.JSX.Element | null {
   const copy = (): void => {
     void navigator.clipboard.writeText(text).then(
       () => showResult('copied'),
-      () => showResult('failed')
+      () => showResult('failed'),
     );
   };
   const name = COPY_BUTTON[copyState];
@@ -120,14 +128,14 @@ function CopyButton({ text }: { text: string }): React.JSX.Element | null {
       </span>
     </>
   );
-}
+};
 
 /**
  * Draws a single `/query` answer from the `answer-view-model.ts` view-model. A refused answer gets a
  * visually and structurally distinct block - never the normal answer with citations.
  * What to show is decided in `toAnswerView`, not here.
  */
-export function AnswerView({ answer, client }: AnswerViewProps): React.JSX.Element {
+export const AnswerView = ({ answer, client }: AnswerViewProps): React.JSX.Element => {
   const view = toAnswerView(answer);
 
   if (view.kind === 'refusal') {
@@ -178,4 +186,4 @@ export function AnswerView({ answer, client }: AnswerViewProps): React.JSX.Eleme
       </div>
     </div>
   );
-}
+};

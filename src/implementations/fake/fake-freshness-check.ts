@@ -10,11 +10,16 @@ export class FakeFreshnessCheck implements FreshnessCheck {
 
   async readIndex(): Promise<IndexRead> {
     switch (this.state) {
-      case 'available': return { index: CURRENT };
-      case 'stale': return { index: { updatedAt: '2026-11-01T03:00:00.000Z', stale: true, partial: false } };
-      case 'never-synced': return { index: { updatedAt: null, stale: true, partial: false } };
-      case 'partial': return { index: { ...CURRENT, partial: true } };
-      case 'unavailable': return { index: { updatedAt: null, stale: true, partial: false }, readError: 'freshness item unavailable' };
+      case 'available':
+        return { index: CURRENT };
+      case 'stale':
+        return { index: { updatedAt: '2026-11-01T03:00:00.000Z', stale: true, partial: false } };
+      case 'never-synced':
+        return { index: { updatedAt: null, stale: true, partial: false } };
+      case 'partial':
+        return { index: { ...CURRENT, partial: true } };
+      case 'unavailable':
+        return { index: { updatedAt: null, stale: true, partial: false }, readError: 'freshness item unavailable' };
     }
   }
 }

@@ -4,9 +4,7 @@ import { join, relative } from 'node:path';
 import { REPO, walkFiles } from './repo.js';
 
 /** Dated records; excluded by path so their text stays as written. */
-const HISTORICAL = [
-  'docs/adr/',
-];
+const HISTORICAL = ['docs/adr/'];
 
 /** Every live (non-historical) markdown file in the repository, repo-relative. */
 export const LIVE_DOCS = walkFiles(REPO, (name) => name.endsWith('.md'))
@@ -17,4 +15,5 @@ export const LIVE_DOCS = walkFiles(REPO, (name) => name.endsWith('.md'))
 export const readDoc = (rel: string): string => readFileSync(join(REPO, rel), 'utf8');
 
 /** Top-level repository folders recognized as repo paths in doc checks. */
-export const TOP_FOLDERS = /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;
+export const TOP_FOLDERS =
+  /^(assets|bruno|contracts|deployment|docs|eval|frontend|infra|ingestion|presentation|sample-confluence|sample-corpus|scripts|skills|src|tests)\//;

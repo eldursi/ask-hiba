@@ -23,8 +23,14 @@ describe('Budget', () => {
 
   it('a file of the wrong shape is malformed', () => {
     for (const text of [
-      '{"metadataAttributes": null}', '{"metadataAttributes": "x"}', '{"metadataAttributes": [1, 2]}',
-      '[]', '"x"', '{}', '{"source": "x"}', '{"metadataAttributes": {"title": "T"}}',
+      '{"metadataAttributes": null}',
+      '{"metadataAttributes": "x"}',
+      '{"metadataAttributes": [1, 2]}',
+      '[]',
+      '"x"',
+      '{}',
+      '{"source": "x"}',
+      '{"metadataAttributes": {"title": "T"}}',
       '{"metadataAttributes": {"title": {"type": "STRING"}}}',
     ]) {
       expect(checkBudget(text), text).toBe('metadata-malformed');
@@ -36,7 +42,7 @@ describe('Budget', () => {
 // over 1 KB with no alarm, so 1 byte matters.
 describe('Budget boundary', () => {
   /** A metadata file of exactly `size` bytes, its title padded with `filler`. */
-  function fileOf(size: number, filler: string): string {
+  const fileOf = (size: number, filler: string): string => {
     let title = '';
     while (bytes(serializeMetadata({ title: title + filler })) <= size) title += filler;
     // Pad the rest with 1-byte characters.
@@ -44,9 +50,14 @@ describe('Budget boundary', () => {
     const text = serializeMetadata({ title });
     expect(bytes(text)).toBe(size);
     return text;
-  }
+  };
 
-  for (const [name, filler] of [['ASCII', 'a'], ['2-byte', 'é'], ['3-byte', '–'], ['4-byte', '😀']] as const) {
+  for (const [name, filler] of [
+    ['ASCII', 'a'],
+    ['2-byte', 'é'],
+    ['3-byte', '–'],
+    ['4-byte', '😀'],
+  ] as const) {
     it(`a ${name} title: 920 and 921 bytes fit, 922 bytes is over the budget`, () => {
       expect(checkBudget(fileOf(920, filler))).toBeNull();
       expect(checkBudget(fileOf(921, filler))).toBeNull();
@@ -87,7 +98,13 @@ describe('Fit', () => {
 
 describe('MarkDeprecated', () => {
   const SAMPLES = [
-    serializeMetadata({ source: 'gitlab', title: 'Ünïcode – T', deprecated: false, modified_at: 1, identifiers: ['route#/x'] }),
+    serializeMetadata({
+      source: 'gitlab',
+      title: 'Ünïcode – T',
+      deprecated: false,
+      modified_at: 1,
+      identifiers: ['route#/x'],
+    }),
     serializeMetadata({ source: 'confluence', title: 'T', deprecated: true }),
     '{"t":"x/a.md"}',
     '{ "metadataAttributes" : {"title": {"value": {"type": "STRING", "stringValue": "T"}}} }',
@@ -97,7 +114,13 @@ describe('MarkDeprecated', () => {
     // The input with `deprecated: true` set, every other attribute kept, in the serializer format.
     for (const text of SAMPLES) {
       const data = JSON.parse(text) as { metadataAttributes?: Record<string, unknown> };
-      const expected = { ...data, metadataAttributes: { ...data.metadataAttributes, deprecated: { value: { type: 'BOOLEAN', booleanValue: true } } } };
+      const expected = {
+        ...data,
+        metadataAttributes: {
+          ...data.metadataAttributes,
+          deprecated: { value: { type: 'BOOLEAN', booleanValue: true } },
+        },
+      };
       expect(markDeprecated(text), text).toBe(stableJson(expected));
     }
   });

@@ -26,18 +26,27 @@ interface HttpEvent {
   queryStringParameters?: Record<string, string>;
   requestContext: { domainName: string };
 }
-interface HttpResult { statusCode: number; headers: Record<string, string>; body: string }
+interface HttpResult {
+  statusCode: number;
+  headers: Record<string, string>;
+  body: string;
+}
 
 const PROJECT = 'meridian/handbook';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const GITLAB_FILES: Record<string, string> = {
-  'README.md': '# Meridian handbook\n\nThis mock handbook explains how the Meridian team works.\n\nThe team ships every Tuesday.\n',
+  'README.md':
+    '# Meridian handbook\n\nThis mock handbook explains how the Meridian team works.\n\nThe team ships every Tuesday.\n',
   'docs/onboarding.md': '# Onboarding\n\nNew starters get a laptop on day 1 and a buddy for the first 2 weeks.\n',
 };
 const NOT_UTF8 = Buffer.from([0xff, 0xfe, 0xfd]); // an invalid UTF-8 sequence
 const SPACE = { key: 'ENG', id: '100' };
 const PAGES = [
-  { id: '1001', title: 'Engineering overview', html: '<h1>Engineering overview</h1><p>The engineering group has 4 teams.</p>' },
+  {
+    id: '1001',
+    title: 'Engineering overview',
+    html: '<h1>Engineering overview</h1><p>The engineering group has 4 teams.</p>',
+  },
   { id: '1002', title: 'On-call rota', html: '<h1>On-call rota</h1><p>Each team is on call for 1 week at a time.</p>' },
 ];
 
@@ -48,7 +57,10 @@ interface Scenario {
     files?: Record<string, string | null>; // text override or new file; null deletes. A changed text gets a new blob id
     nonUtf8?: string[]; // paths whose bytes are not UTF-8
     unreadable?: string[]; // paths that answer 500 on every read (until the scenario changes the file)
-    compare?: { timeout?: boolean; diffs?: { old_path: string; new_path: string; renamed_file?: boolean; deleted_file?: boolean }[] };
+    compare?: {
+      timeout?: boolean;
+      diffs?: { old_path: string; new_path: string; renamed_file?: boolean; deleted_file?: boolean }[];
+    };
   };
   confluence?: {
     pages?: Record<string, { version?: number; title?: string; html?: string }>;
@@ -59,7 +71,7 @@ interface Scenario {
   };
 }
 
-function scenario(): Scenario {
+const scenario = (): Scenario => {
   const text = process.env.MOCK_SCENARIO;
   if (!text) return {};
   try {
@@ -67,14 +79,22 @@ function scenario(): Scenario {
   } catch (e) {
     throw new Error(`MOCK_SCENARIO is not valid JSON: ${(e as Error).message}`);
   }
-}
+};
 
-const json = (body: unknown, statusCode = 200, headers: Record<string, string> = {}): HttpResult =>
-  ({ statusCode, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
+const json = (body: unknown, statusCode = 200, headers: Record<string, string> = {}): HttpResult => ({
+  statusCode,
+  headers: { 'content-type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
 const notFound = (): HttpResult => json({ message: '404 Not Found' }, 404);
 const failed = (): HttpResult => json({ message: '500 Internal Server Error' }, 500);
 
-function gitlab(rest: string, q: Record<string, string>, origin: string, sc: NonNullable<Scenario['gitlab']>): HttpResult {
+const gitlab = (
+  rest: string,
+  q: Record<string, string>,
+  origin: string,
+  sc: NonNullable<Scenario['gitlab']>,
+): HttpResult => {
   const prefix = `/api/v4/projects/${PROJECT}`;
   if (!rest.startsWith(prefix)) return notFound();
   const sha = sc.sha ?? SHA;
@@ -85,20 +105,36 @@ function gitlab(rest: string, q: Record<string, string>, origin: string, sc: Non
     else files[path] = text;
   }
   const blobId = (path: string): string =>
-    path in overrides ? `blob-${path}-${createHash('sha1').update(files[path] ?? '').digest('hex').slice(0, 8)}` : `blob-${path}`;
+    path in overrides
+      ? `blob-${path}-${createHash('sha1')
+          .update(files[path] ?? '')
+          .digest('hex')
+          .slice(0, 8)}`
+      : `blob-${path}`;
   const tail = rest.slice(prefix.length);
   if (tail === '') return json({ default_branch: 'main', web_url: `${origin}/gitlab/${PROJECT}` });
   if (tail === '/repository/branches/main') return json({ commit: { id: sha } });
   if (tail === '/repository/tree') {
-    return json(Object.keys(files).sort().map((path) => ({ type: 'blob', path, id: blobId(path) })));
+    return json(
+      Object.keys(files)
+        .sort()
+        .map((path) => ({ type: 'blob', path, id: blobId(path) })),
+    );
   }
   // The commit of HEAD: a fixed `committed_date` per sha, the documents' `modified_at`.
   if (tail === `/repository/commits/${sha}`) {
-    return json({ id: sha, committed_date: sha === SHA ? '2026-12-01T09:00:00.000+00:00' : '2026-12-02T09:00:00.000+00:00' });
+    return json({
+      id: sha,
+      committed_date: sha === SHA ? '2026-12-01T09:00:00.000+00:00' : '2026-12-02T09:00:00.000+00:00',
+    });
   }
   if (tail === '/repository/compare') {
     if (!sc.compare) return notFound(); // no scenario: the importer walks the tree
-    return json(sc.compare.timeout ? { compare_timeout: true, diffs: [] } : { compare_timeout: false, diffs: sc.compare.diffs ?? [] });
+    return json(
+      sc.compare.timeout
+        ? { compare_timeout: true, diffs: [] }
+        : { compare_timeout: false, diffs: sc.compare.diffs ?? [] },
+    );
   }
   if (tail.startsWith('/repository/files/')) {
     const path = tail.slice('/repository/files/'.length);
@@ -109,18 +145,31 @@ function gitlab(rest: string, q: Record<string, string>, origin: string, sc: Non
     return json({ content: bytes.toString('base64'), blob_id: blobId(path), last_commit_id: sha });
   }
   return notFound();
-}
+};
 
 const API = '/wiki/api/v2';
 
-function confluence(rest: string, q: Record<string, string>, origin: string, sc: NonNullable<Scenario['confluence']>): HttpResult {
+const confluence = (
+  rest: string,
+  q: Record<string, string>,
+  origin: string,
+  sc: NonNullable<Scenario['confluence']>,
+): HttpResult => {
   const deleted = new Set(sc.deleted ?? []);
   const deprecated = sc.deprecated ?? [];
-  const pages = PAGES.filter((p) => !deleted.has(p.id)).map((p) => ({ ...p, ...sc.pages?.[p.id], version: sc.pages?.[p.id]?.version ?? 1 }));
-  const limited = (): HttpResult => json({ message: '429 Too Many Requests' }, 429, { 'retry-after': String(sc.labelRetryAfter) });
-  if (rest === `${API}/spaces`) return json({ results: q.keys === SPACE.key ? [{ id: SPACE.id, key: SPACE.key }] : [] });
+  const pages = PAGES.filter((p) => !deleted.has(p.id)).map((p) => ({
+    ...p,
+    ...sc.pages?.[p.id],
+    version: sc.pages?.[p.id]?.version ?? 1,
+  }));
+  const limited = (): HttpResult =>
+    json({ message: '429 Too Many Requests' }, 429, { 'retry-after': String(sc.labelRetryAfter) });
+  if (rest === `${API}/spaces`)
+    return json({ results: q.keys === SPACE.key ? [{ id: SPACE.id, key: SPACE.key }] : [] });
   if (rest === `${API}/spaces/${SPACE.id}/pages`) {
-    return json({ results: pages.map((p) => ({ id: p.id, title: p.title, version: { number: p.version }, parentId: null })) });
+    return json({
+      results: pages.map((p) => ({ id: p.id, title: p.title, version: { number: p.version }, parentId: null })),
+    });
   }
   if (rest === `${API}/spaces/${SPACE.id}/content/labels`) {
     if (sc.labelRetryAfter) return limited();
@@ -136,38 +185,45 @@ function confluence(rest: string, q: Record<string, string>, origin: string, sc:
     if (sc.labelRetryAfter) return limited();
     const index = Math.max(1, Number(q.cursor ?? 1)); // 1 page id per answer: it exercises the `Link` header
     const id = deprecated[index - 1];
-    const headers: Record<string, string> = index < deprecated.length
-      ? { link: `<${API}/labels/901/pages?space-id=${SPACE.id}&cursor=${index + 1}&limit=250>; rel="next"` }
-      : {};
+    const headers: Record<string, string> =
+      index < deprecated.length
+        ? { link: `<${API}/labels/901/pages?space-id=${SPACE.id}&cursor=${index + 1}&limit=250>; rel="next"` }
+        : {};
     return json({ results: id === undefined ? [] : [{ id }] }, 200, headers);
   }
   const page = pages.find((p) => rest === `${API}/pages/${p.id}`);
   if (!page) return notFound();
   if (sc.unreadable?.includes(page.id)) return failed();
   return json({
-    id: page.id, title: page.title, parentId: null,
+    id: page.id,
+    title: page.title,
+    parentId: null,
     version: { number: page.version, createdAt: '2026-12-01T00:00:00Z' },
     body: { export_view: { value: page.html } },
     labels: { results: deprecated.includes(page.id) ? [{ name: 'deprecated' }] : [] },
     _links: { base: `${origin}/confluence/wiki`, webui: `/spaces/${SPACE.key}/pages/${page.id}` },
   });
-}
+};
 
 /**
  * Scenario switches. `MOCK_LATENCY_MS` delays every answer. `MOCK_RETRY_AFTER_SECONDS` = n closes the API in
  * alternating n-second windows: a request in a closed window gets 429 with `Retry-After` = the seconds left in
  * that window. Stateless, so it holds across Lambda containers and across a Step Functions wait.
  */
-export function rateLimited(nowMs: number, retryAfterSeconds: number): HttpResult | undefined {
+export const rateLimited = (nowMs: number, retryAfterSeconds: number): HttpResult | undefined => {
   if (!(retryAfterSeconds > 0)) return undefined;
   const window = retryAfterSeconds * 1000;
   const phase = nowMs % (2 * window);
   if (phase >= window) return undefined;
   const left = Math.max(1, Math.ceil((window - phase) / 1000));
-  return { statusCode: 429, headers: { 'content-type': 'application/json', 'retry-after': String(left) }, body: '{"message":"429 Too Many Requests"}' };
-}
+  return {
+    statusCode: 429,
+    headers: { 'content-type': 'application/json', 'retry-after': String(left) },
+    body: '{"message":"429 Too Many Requests"}',
+  };
+};
 
-export async function handler(event: HttpEvent): Promise<HttpResult> {
+export const handler = async (event: HttpEvent): Promise<HttpResult> => {
   const latency = Number(process.env.MOCK_LATENCY_MS ?? 0);
   if (latency > 0) await new Promise((resolve) => setTimeout(resolve, latency));
   const limited = rateLimited(Date.now(), Number(process.env.MOCK_RETRY_AFTER_SECONDS ?? 0));
@@ -186,6 +242,7 @@ export async function handler(event: HttpEvent): Promise<HttpResult> {
     if (process.env.MOCK_SLOW_GITLAB === 'true') await new Promise((resolve) => setTimeout(resolve, 20_000));
     return gitlab(path.slice('/gitlab'.length), q, origin, sc.gitlab ?? {});
   }
-  if (path.startsWith('/confluence/')) return confluence(path.slice('/confluence'.length), q, origin, sc.confluence ?? {});
+  if (path.startsWith('/confluence/'))
+    return confluence(path.slice('/confluence'.length), q, origin, sc.confluence ?? {});
   return notFound();
-}
+};

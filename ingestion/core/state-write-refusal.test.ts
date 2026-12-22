@@ -14,32 +14,74 @@ import { emptyState, serializeState, stateKey } from './state.js';
 import { FakeS3, md5Etag } from '../tests/support/fake-s3.js';
 
 const NOW = new Date('2026-12-03T03:00:00Z');
-const moved: ListOutcome = { done: { kind: 'delta', target: { branch: 'main', sha: 'b'.repeat(40) }, refs: [], removals: [] } };
+const moved: ListOutcome = {
+  done: { kind: 'delta', target: { branch: 'main', sha: 'b'.repeat(40) }, refs: [], removals: [] },
+};
 const refusal = (name: string, status: number) =>
   new S3ServiceException({ name, $fault: 'client', $metadata: { httpStatusCode: status }, message: name });
-const DEFINITE = [['AccessDenied', refusal('AccessDenied', 403)], ['NoSuchBucket', refusal('NoSuchBucket', 404)]] as const;
+const DEFINITE = [
+  ['AccessDenied', refusal('AccessDenied', 403)],
+  ['NoSuchBucket', refusal('NoSuchBucket', 404)],
+] as const;
 const UNKNOWN = [
   ['an unlisted client error', refusal('InvalidRequest', 400)],
   ['a 403 under another name', refusal('SignatureDoesNotMatch', 403)],
-  ['a server error', new S3ServiceException({ name: 'InternalError', $fault: 'server', $metadata: { httpStatusCode: 500 }, message: 'x' })],
+  [
+    'a server error',
+    new S3ServiceException({
+      name: 'InternalError',
+      $fault: 'server',
+      $metadata: { httpStatusCode: 500 },
+      message: 'x',
+    }),
+  ],
   ['a timeout', Object.assign(new Error('timed out'), { name: 'TimeoutError' })],
   ['a plain error', new Error('boom')],
 ] as const;
 
-function seed(s3: FakeS3, scope: string, patch: Record<string, unknown> = {}): void {
+const seed = (s3: FakeS3, scope: string, patch: Record<string, unknown> = {}): void => {
   const body = new TextEncoder().encode(serializeState({ ...emptyState('gitlab', scope), ...patch }));
   s3.objects.set(stateKey('gitlab', scope), { body, etag: md5Etag(body) });
-}
-const adapter: ScopeAdapter = { async list() { return moved; }, async read() { throw new Error('none'); }, retryRef: (key) => ({ key, path: key, v: null }) };
-const importCall = (s3: FakeS3) => runScope({
-  source: 'gitlab', invocation: 'call-1', states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'), adapter,
-  assertOwner: async () => {}, clock: () => NOW, remainingMs: () => 900_000, shouldStop: () => false,
-  lastGoodSync: async () => null, log: { info: () => {}, error: () => {} },
-}, { scope: 'g/p', owner: 'import#run-1' }).catch((error: unknown) => error);
-const cleanupCall = (s3: FakeS3) => cleanupByPrefix({
-  source: 'gitlab', owner: 'import#run-1', allowlist: ['g/kept'], states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'),
-  assertOwner: async () => {}, clock: () => NOW, remainingMs: () => 120_000, shouldStop: () => false, log: { info: () => {}, error: () => {} },
-}).catch((error: unknown) => error);
+};
+const adapter: ScopeAdapter = {
+  async list() {
+    return moved;
+  },
+  async read() {
+    throw new Error('none');
+  },
+  retryRef: (key) => ({ key, path: key, v: null }),
+};
+const importCall = (s3: FakeS3) =>
+  runScope(
+    {
+      source: 'gitlab',
+      invocation: 'call-1',
+      states: new StateStore(s3, 'corpus'),
+      corpus: new CorpusStore(s3, 'corpus'),
+      adapter,
+      assertOwner: async () => {},
+      clock: () => NOW,
+      remainingMs: () => 900_000,
+      shouldStop: () => false,
+      lastGoodSync: async () => null,
+      log: { info: () => {}, error: () => {} },
+    },
+    { scope: 'g/p', owner: 'import#run-1' },
+  ).catch((error: unknown) => error);
+const cleanupCall = (s3: FakeS3) =>
+  cleanupByPrefix({
+    source: 'gitlab',
+    owner: 'import#run-1',
+    allowlist: ['g/kept'],
+    states: new StateStore(s3, 'corpus'),
+    corpus: new CorpusStore(s3, 'corpus'),
+    assertOwner: async () => {},
+    clock: () => NOW,
+    remainingMs: () => 120_000,
+    shouldStop: () => false,
+    log: { info: () => {}, error: () => {} },
+  }).catch((error: unknown) => error);
 
 describe('import: a state write refused before it was applied', () => {
   it.each(DEFINITE)('%s surfaces under its own name; 1 attempt, no later write', async (name, error) => {
@@ -54,16 +96,19 @@ describe('import: a state write refused before it was applied', () => {
     expect(s3.deletes).toEqual([]);
   });
 
-  it.each(DEFINITE)('%s after an applied attempt (the SDK retried a lost answer): the call ends with no later write', async (_name, error) => {
-    const s3 = new FakeS3();
-    seed(s3, 'g/p', { inFlight: ['a.md'] });
-    // The owner mark write lands but its answer is lost; the SDK retry is then refused.
-    s3.loseNextWriteResponse = error;
-    const caught = await importCall(s3);
-    expect(caught).toBe(error);
-    expect(s3.puts).toHaveLength(1);
-    expect(s3.deletes).toEqual([]);
-  });
+  it.each(DEFINITE)(
+    '%s after an applied attempt (the SDK retried a lost answer): the call ends with no later write',
+    async (_name, error) => {
+      const s3 = new FakeS3();
+      seed(s3, 'g/p', { inFlight: ['a.md'] });
+      // The owner mark write lands but its answer is lost; the SDK retry is then refused.
+      s3.loseNextWriteResponse = error;
+      const caught = await importCall(s3);
+      expect(caught).toBe(error);
+      expect(s3.puts).toHaveLength(1);
+      expect(s3.deletes).toEqual([]);
+    },
+  );
 
   it.each(UNKNOWN)('%s stays ScopeOwned (fail safe)', async (_name, error) => {
     const s3 = new FakeS3();
@@ -77,20 +122,23 @@ describe('import: a state write refused before it was applied', () => {
 });
 
 describe('cleanup: the owner mark write of a removed scope', () => {
-  it.each(DEFINITE)('%s leaves the cleanup under its own name, not as a deferred scope; nothing is deleted', async (name, error) => {
-    const s3 = new FakeS3();
-    seed(s3, 'g/removed');
-    s3.objects.set('gitlab/g/removed/a.md', { body: new Uint8Array([1]), etag: '"x"' });
-    s3.failNextWrite = error;
-    const caught = await cleanupCall(s3);
-    expect(caught).toBe(error);
-    expect((caught as Error).name).toBe(name);
-    expect(s3.puts).toHaveLength(1);
-    expect(s3.deleteBatches).toEqual([]);
-    expect(s3.deletes).toEqual([]);
-    expect(s3.objects.has('gitlab/g/removed/a.md')).toBe(true);
-    expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(true);
-  });
+  it.each(DEFINITE)(
+    '%s leaves the cleanup under its own name, not as a deferred scope; nothing is deleted',
+    async (name, error) => {
+      const s3 = new FakeS3();
+      seed(s3, 'g/removed');
+      s3.objects.set('gitlab/g/removed/a.md', { body: new Uint8Array([1]), etag: '"x"' });
+      s3.failNextWrite = error;
+      const caught = await cleanupCall(s3);
+      expect(caught).toBe(error);
+      expect((caught as Error).name).toBe(name);
+      expect(s3.puts).toHaveLength(1);
+      expect(s3.deleteBatches).toEqual([]);
+      expect(s3.deletes).toEqual([]);
+      expect(s3.objects.has('gitlab/g/removed/a.md')).toBe(true);
+      expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(true);
+    },
+  );
 
   it.each(UNKNOWN)('%s still defers the scope', async (_name, error) => {
     const s3 = new FakeS3();

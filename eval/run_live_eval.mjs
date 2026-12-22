@@ -42,7 +42,12 @@ if (auditLogGroup) {
   });
 }
 
-const { exitCode, observations } = await runLiveEval({ baseUrl, cases: evaluationSet.cases, passMarks, readAuditRecord });
+const { exitCode, observations } = await runLiveEval({
+  baseUrl,
+  cases: evaluationSet.cases,
+  passMarks,
+  readAuditRecord,
+});
 const out = (process.env.EVAL_OBSERVATIONS_OUT ?? '').trim();
 if (out) {
   writeFileSync(out, JSON.stringify(observations, null, 2));

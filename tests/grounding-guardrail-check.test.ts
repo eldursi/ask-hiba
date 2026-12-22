@@ -11,11 +11,25 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('node:child_process', () => ({ execFileSync: mocks.execFileSync }));
 vi.mock('@aws-sdk/client-bedrock', () => ({
-  BedrockClient: class { constructor(config: { region?: string }) { mocks.clientRegions.push(config.region); } send = mocks.send; },
-  GetGuardrailCommand: class { constructor(public input: { guardrailIdentifier: string; guardrailVersion?: string }) { mocks.commands.push(input); } },
+  BedrockClient: class {
+    constructor(config: { region?: string }) {
+      mocks.clientRegions.push(config.region);
+    }
+    send = mocks.send;
+  },
+  GetGuardrailCommand: class {
+    constructor(public input: { guardrailIdentifier: string; guardrailVersion?: string }) {
+      mocks.commands.push(input);
+    }
+  },
 }));
 
-import { groundingGuardrailProblems, readBackProblems, queryLambdaGuardrail, assertGroundingGuardrail } from '../scripts/grounding-guardrail-check.js';
+import {
+  groundingGuardrailProblems,
+  readBackProblems,
+  queryLambdaGuardrail,
+  assertGroundingGuardrail,
+} from '../scripts/grounding-guardrail-check.js';
 import { deployAndReadBack, reportGroundingGuardrail } from '../scripts/deploy-production.js';
 import { readDeploymentConfig } from '../infra/deployment-config.js';
 import { writeConfig } from './support/deployment-fixture.js';
@@ -37,16 +51,86 @@ describe('groundingGuardrailProblems', () => {
   });
 
   const cases: [string, (r: ReturnType<typeof good>) => unknown, RegExp][] = [
-    ['tier CLASSIC', (r) => { r.contextualGroundingPolicy.tier.tierName = 'CLASSIC'; return r; }, /tier is CLASSIC, not STANDARD/],
-    ['tier missing', (r) => { delete (r.contextualGroundingPolicy as { tier?: unknown }).tier; return r; }, /tier is missing/],
-    ['version DRAFT', (r) => { r.version = 'DRAFT'; return r; }, /version is DRAFT/],
-    ['status not READY', (r) => { r.status = 'FAILED'; return r; }, /status is FAILED, not READY/],
-    ['wrong profile', (r) => { r.crossRegionDetails.guardrailProfileId = 'us.guardrail.v1:0'; return r; }, /profile is us\.guardrail\.v1:0/],
-    ['wrong threshold', (r) => { r.contextualGroundingPolicy.filters[0].threshold = 0.5; return r; }, /threshold is 0\.5, expected 0\.7/],
-    ['filter disabled', (r) => { r.contextualGroundingPolicy.filters[0].enabled = false; return r; }, /not enabled/],
-    ['action not BLOCK', (r) => { r.contextualGroundingPolicy.filters[0].action = 'NONE'; return r; }, /action is NONE, not BLOCK/],
-    ['2 filters', (r) => { r.contextualGroundingPolicy.filters.push({ type: 'RELEVANCE', threshold: 0.7, action: 'BLOCK', enabled: true }); return r; }, /exactly 1 filter.*found 2/],
-    ['no filters', (r) => { r.contextualGroundingPolicy.filters = []; return r; }, /exactly 1 filter.*found 0/],
+    [
+      'tier CLASSIC',
+      (r) => {
+        r.contextualGroundingPolicy.tier.tierName = 'CLASSIC';
+        return r;
+      },
+      /tier is CLASSIC, not STANDARD/,
+    ],
+    [
+      'tier missing',
+      (r) => {
+        delete (r.contextualGroundingPolicy as { tier?: unknown }).tier;
+        return r;
+      },
+      /tier is missing/,
+    ],
+    [
+      'version DRAFT',
+      (r) => {
+        r.version = 'DRAFT';
+        return r;
+      },
+      /version is DRAFT/,
+    ],
+    [
+      'status not READY',
+      (r) => {
+        r.status = 'FAILED';
+        return r;
+      },
+      /status is FAILED, not READY/,
+    ],
+    [
+      'wrong profile',
+      (r) => {
+        r.crossRegionDetails.guardrailProfileId = 'us.guardrail.v1:0';
+        return r;
+      },
+      /profile is us\.guardrail\.v1:0/,
+    ],
+    [
+      'wrong threshold',
+      (r) => {
+        r.contextualGroundingPolicy.filters[0].threshold = 0.5;
+        return r;
+      },
+      /threshold is 0\.5, expected 0\.7/,
+    ],
+    [
+      'filter disabled',
+      (r) => {
+        r.contextualGroundingPolicy.filters[0].enabled = false;
+        return r;
+      },
+      /not enabled/,
+    ],
+    [
+      'action not BLOCK',
+      (r) => {
+        r.contextualGroundingPolicy.filters[0].action = 'NONE';
+        return r;
+      },
+      /action is NONE, not BLOCK/,
+    ],
+    [
+      '2 filters',
+      (r) => {
+        r.contextualGroundingPolicy.filters.push({ type: 'RELEVANCE', threshold: 0.7, action: 'BLOCK', enabled: true });
+        return r;
+      },
+      /exactly 1 filter.*found 2/,
+    ],
+    [
+      'no filters',
+      (r) => {
+        r.contextualGroundingPolicy.filters = [];
+        return r;
+      },
+      /exactly 1 filter.*found 0/,
+    ],
   ];
   for (const [name, mutate, message] of cases) {
     it(`fails on ${name}`, () => {
@@ -63,7 +147,9 @@ describe('groundingGuardrailProblems', () => {
 
 describe('readBackProblems', () => {
   it('reports an unreadable guardrail as a problem', async () => {
-    const problems = await readBackProblems(async () => { throw new Error('AccessDenied'); }, 0.7);
+    const problems = await readBackProblems(async () => {
+      throw new Error('AccessDenied');
+    }, 0.7);
     expect(problems.join('\n')).toMatch(/could not be read: AccessDenied/);
   });
   it('passes through the verdict of a readable guardrail', async () => {
@@ -77,22 +163,31 @@ const THRESHOLD = config.context.groundingThreshold;
 const REGION = config.region;
 let events: string[];
 
-function fakeAws(): void {
+const fakeAws = (): void => {
   mocks.execFileSync.mockImplementation((command: string, args: string[]) => {
     const line = `${command} ${args.join(' ')}`;
     if (line.includes('list-stack-resources')) return JSON.stringify(['other-fn', 'query-fn']);
     if (line.includes('get-function-configuration')) {
-      return JSON.stringify(args.includes('query-fn')
-        ? { CONVERSATION_TABLE_NAME: 't', GUARDRAIL_ID: 'gr-123', GUARDRAIL_VERSION: '7' }
-        : { SOMETHING: 'x', GUARDRAIL_ID: 'wrong', GUARDRAIL_VERSION: '1' });
+      return JSON.stringify(
+        args.includes('query-fn')
+          ? { CONVERSATION_TABLE_NAME: 't', GUARDRAIL_ID: 'gr-123', GUARDRAIL_VERSION: '7' }
+          : { SOMETHING: 'x', GUARDRAIL_ID: 'wrong', GUARDRAIL_VERSION: '1' },
+      );
     }
     if (line.includes('describe-stacks')) return 'UPDATE_COMPLETE\n';
-    if (command === 'pnpm' && args.includes('cdk') && args.includes('deploy')) { events.push('cdk-deploy'); return ''; }
+    if (command === 'pnpm' && args.includes('cdk') && args.includes('deploy')) {
+      events.push('cdk-deploy');
+      return '';
+    }
     throw new Error(`unexpected command: ${line}`);
   });
-}
+};
 
-const logged = (): string => vi.mocked(console.log).mock.calls.map((c) => String(c[0])).join('\n');
+const logged = (): string =>
+  vi
+    .mocked(console.log)
+    .mock.calls.map((c) => String(c[0]))
+    .join('\n');
 
 beforeEach(() => {
   events = [];
@@ -100,7 +195,10 @@ beforeEach(() => {
   mocks.send.mockReset();
   mocks.commands.length = 0;
   mocks.clientRegions.length = 0;
-  mocks.send.mockImplementation(async () => { events.push('get-guardrail'); return good(THRESHOLD); });
+  mocks.send.mockImplementation(async () => {
+    events.push('get-guardrail');
+    return good(THRESHOLD);
+  });
   fakeAws();
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
@@ -112,7 +210,8 @@ describe('queryLambdaGuardrail', () => {
   });
   it('fails when no function has CONVERSATION_TABLE_NAME', () => {
     mocks.execFileSync.mockImplementation((_c: string, args: string[]) =>
-      args.includes('list-stack-resources') ? JSON.stringify(['a']) : JSON.stringify({ X: '1' }));
+      args.includes('list-stack-resources') ? JSON.stringify(['a']) : JSON.stringify({ X: '1' }),
+    );
     expect(() => queryLambdaGuardrail(REGION)).toThrow(/no query Lambda/);
   });
 });
@@ -143,12 +242,17 @@ describe('deploy path: deployAndReadBack', () => {
     expect(events).toEqual(['cdk-deploy', 'get-guardrail']);
   });
   it('throws "grounding guardrail read-back failed" on a problem, after the CDK deploy ran', async () => {
-    mocks.send.mockImplementation(async () => { events.push('get-guardrail'); return { ...good(THRESHOLD), version: 'DRAFT' }; });
+    mocks.send.mockImplementation(async () => {
+      events.push('get-guardrail');
+      return { ...good(THRESHOLD), version: 'DRAFT' };
+    });
     await expect(deployAndReadBack(config)).rejects.toThrow(/grounding guardrail read-back failed.*version is DRAFT/);
     expect(events).toEqual(['cdk-deploy', 'get-guardrail']);
   });
   it('does not read the guardrail when the CDK deploy fails', async () => {
-    mocks.execFileSync.mockImplementation(() => { throw new Error('cdk failed'); });
+    mocks.execFileSync.mockImplementation(() => {
+      throw new Error('cdk failed');
+    });
     await expect(deployAndReadBack(config)).rejects.toThrow(/cdk failed/);
     expect(mocks.send).not.toHaveBeenCalled();
   });

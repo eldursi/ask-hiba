@@ -17,7 +17,7 @@ interface GitLabConfig {
   readonly allowedProjects: readonly string[];
 }
 
-export function gitlabConfig(env: Env, bundleDir: string): GitLabConfig {
+export const gitlabConfig = (env: Env, bundleDir: string): GitLabConfig => {
   // A missing, empty or malformed list file throws here (`loadAllowlist`), never a wide crawl.
   const allowedProjects = loadAllowlist(ALLOWED_PROJECTS_FILE, bundleDir);
   return {
@@ -25,7 +25,7 @@ export function gitlabConfig(env: Env, bundleDir: string): GitLabConfig {
     gitlabTokenSecretArn: required(INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN, env),
     allowedProjects,
   };
-}
+};
 
 interface ConfluenceConfig {
   /**
@@ -38,10 +38,10 @@ interface ConfluenceConfig {
   readonly spaces: readonly string[];
 }
 
-export function confluenceConfig(env: Env, bundleDir: string): ConfluenceConfig {
+export const confluenceConfig = (env: Env, bundleDir: string): ConfluenceConfig => {
   return {
     confluenceBaseUrl: required(INGESTION_ENV.CONFLUENCE_BASE_URL, env),
     confluenceSecretArn: required(INGESTION_ENV.CONFLUENCE_SECRET_ARN, env),
     spaces: loadAllowlist(ALLOWED_SPACES_FILE, bundleDir),
   };
-}
+};

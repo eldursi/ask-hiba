@@ -1,13 +1,30 @@
 // The caps on what a conversation item stores: cited passages per turn, answered turns that keep them,
 // bytes for all sources, and bytes for the whole item.
 import { describe, it, expect } from 'vitest';
-import { capTurns, toSources, MAX_SOURCES_PER_TURN, SOURCE_TURNS_KEPT, SOURCES_BYTE_BUDGET, ITEM_BYTE_BUDGET } from './turn-caps.js';
+import {
+  capTurns,
+  toSources,
+  MAX_SOURCES_PER_TURN,
+  SOURCE_TURNS_KEPT,
+  SOURCES_BYTE_BUDGET,
+  ITEM_BYTE_BUDGET,
+} from './turn-caps.js';
 import type { RecordedTurn } from '../interfaces/conversation-store.js';
 import type { Passage } from '../../core/entities/entities.js';
 
-const passage = (key: string, text = `text of ${key}`): Passage => ({ key, text, title: key, sourceUri: `s3://c/${key}`, modifiedAt: 1_700_000_000 });
+const passage = (key: string, text = `text of ${key}`): Passage => ({
+  key,
+  text,
+  title: key,
+  sourceUri: `s3://c/${key}`,
+  modifiedAt: 1_700_000_000,
+});
 const turn = (n: number, sources?: Passage[], answer = `a${n}`): RecordedTurn => ({
-  turnNumber: n, question: `q${n}`, answer, createdAt: '2026-12-04T10:00:00Z', ...(sources ? { sources } : {}),
+  turnNumber: n,
+  question: `q${n}`,
+  answer,
+  createdAt: '2026-12-04T10:00:00Z',
+  ...(sources ? { sources } : {}),
 });
 const bytes = (v: unknown) => Buffer.byteLength(JSON.stringify(v));
 
@@ -36,11 +53,16 @@ describe('capTurns', () => {
   it('trims the newest sources for the item budget before discarding an older turn', () => {
     const first = passage('first', 'x'.repeat(10_000));
     const second = passage('second', 'x'.repeat(10_000));
-    const input = [{ ...turn(1), question: 'x'.repeat(140_000) }, { ...turn(2, [first, second]), answer: 'x'.repeat(145_000) }];
+    const input = [
+      { ...turn(1), question: 'x'.repeat(140_000) },
+      { ...turn(2, [first, second]), answer: 'x'.repeat(145_000) },
+    ];
     const out = capTurns(input, 's-1');
     expect(out.map((t) => t.turnNumber)).toEqual([1, 2]);
     expect(out[1]!.sources).toEqual([first]);
-    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 2, ttl: 9_999_999_999 })).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
+    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 2, ttl: 9_999_999_999 })).toBeLessThanOrEqual(
+      ITEM_BYTE_BUDGET,
+    );
   });
 
   it('trims the newest sources for the item budget even with only 1 turn', () => {
@@ -49,7 +71,9 @@ describe('capTurns', () => {
     const out = capTurns([{ ...turn(1, [first, second]), answer: 'x'.repeat(285_000) }], 's-1');
     expect(out).toHaveLength(1);
     expect(out[0]!.sources).toEqual([first]);
-    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 1, ttl: 9_999_999_999 })).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
+    expect(bytes({ sessionId: 's-1', turns: out, lastTurn: 1, ttl: 9_999_999_999 })).toBeLessThanOrEqual(
+      ITEM_BYTE_BUDGET,
+    );
   });
 
   it('drops all newest sources when the first passage alone exceeds the source budget', () => {
@@ -68,7 +92,10 @@ describe('capTurns', () => {
   });
 
   it('keeps at most 5 passages of a turn', () => {
-    const t = turn(1, Array.from({ length: 8 }, (_, i) => passage(`p${i}`)));
+    const t = turn(
+      1,
+      Array.from({ length: 8 }, (_, i) => passage(`p${i}`)),
+    );
     expect(capTurns([t], 's-1')[0]!.sources).toHaveLength(5);
   });
 
@@ -83,7 +110,11 @@ describe('capTurns', () => {
 
   it('keeps the whole item under 300,000 bytes at window 20 with maximum-length multi-byte text', () => {
     const long = '€'.repeat(10_000); // 30,000 bytes
-    const turns = Array.from({ length: 20 }, (_, i) => ({ ...turn(i + 1, [passage(`p${i}`, 'é'.repeat(5_000))]), question: long, answer: long }));
+    const turns = Array.from({ length: 20 }, (_, i) => ({
+      ...turn(i + 1, [passage(`p${i}`, 'é'.repeat(5_000))]),
+      question: long,
+      answer: long,
+    }));
     const out = capTurns(turns, 's-1');
     expect(bytes(out)).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
     // the newest turn survives
@@ -109,7 +140,8 @@ describe('capTurns', () => {
     // questions sized so `turns` alone is 50 bytes under the budget
     const fill = Math.floor((ITEM_BYTE_BUDGET - 50 - bytes(base)) / 4);
     const turns = base.map((t) => ({ ...t, question: 'a'.repeat(fill) }));
-    const item = (t: RecordedTurn[]) => bytes({ sessionId, turns: t, lastTurn: t.at(-1)!.turnNumber, ttl: 9_999_999_999 });
+    const item = (t: RecordedTurn[]) =>
+      bytes({ sessionId, turns: t, lastTurn: t.at(-1)!.turnNumber, ttl: 9_999_999_999 });
     expect(bytes(turns)).toBeLessThanOrEqual(ITEM_BYTE_BUDGET);
     expect(item(turns)).toBeGreaterThan(ITEM_BYTE_BUDGET);
     const out = capTurns(turns, sessionId);

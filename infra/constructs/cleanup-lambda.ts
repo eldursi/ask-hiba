@@ -4,7 +4,13 @@ import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
-import { ALLOWLIST_FILES, LOCK_PK_PREFIX, SOURCE_PREFIXES, STATE_ROOT, type SyncSource } from '../../contracts/runtime-constants.js';
+import {
+  ALLOWLIST_FILES,
+  LOCK_PK_PREFIX,
+  SOURCE_PREFIXES,
+  STATE_ROOT,
+  type SyncSource,
+} from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './ingestion-function.js';
 import { opsLogGroup } from './log-retention.js';
@@ -41,20 +47,31 @@ export class CleanupLambda extends Construct {
     // on its source's state prefix, and only deletes on its corpus prefix. DeleteObjects needs s3:DeleteObject.
     const statePrefix = `${STATE_ROOT}${props.source}/`;
     const prefixes = [statePrefix, corpusPrefix];
-    this.fn.addToRolePolicy(new PolicyStatement({
-      actions: ['s3:ListBucket'], resources: [props.corpusBucket.bucketArn],
-      conditions: { StringLike: { 's3:prefix': prefixes.map((p) => `${p}*`) } },
-    }));
-    this.fn.addToRolePolicy(new PolicyStatement({
-      actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
-      resources: [props.corpusBucket.arnForObjects(`${statePrefix}*`)],
-    }));
-    this.fn.addToRolePolicy(new PolicyStatement({
-      actions: ['s3:DeleteObject'], resources: [props.corpusBucket.arnForObjects(`${corpusPrefix}*`)],
-    }));
-    this.fn.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:GetItem'], resources: [props.controlTable.tableArn],
-      conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${props.source}`]),
-    }));
+    this.fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [props.corpusBucket.bucketArn],
+        conditions: { StringLike: { 's3:prefix': prefixes.map((p) => `${p}*`) } },
+      }),
+    );
+    this.fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        resources: [props.corpusBucket.arnForObjects(`${statePrefix}*`)],
+      }),
+    );
+    this.fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['s3:DeleteObject'],
+        resources: [props.corpusBucket.arnForObjects(`${corpusPrefix}*`)],
+      }),
+    );
+    this.fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:GetItem'],
+        resources: [props.controlTable.tableArn],
+        conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${props.source}`]),
+      }),
+    );
   }
 }

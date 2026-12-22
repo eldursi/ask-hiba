@@ -8,13 +8,18 @@ import { conditionalConflict, FakeS3, md5Etag, preconditionFailed } from '../tes
 
 const bytes = (text: string) => new TextEncoder().encode(text);
 const text = (data: Uint8Array | null) => new TextDecoder().decode(data!);
-const fresh = () => { const s3 = new FakeS3(); return { s3, store: new CorpusStore(s3, 'corpus') }; };
+const fresh = () => {
+  const s3 = new FakeS3();
+  return { s3, store: new CorpusStore(s3, 'corpus') };
+};
 
 describe('CorpusStore.put', () => {
   it('a second put with ifNoneMatch is refused and the first bytes stay', async () => {
     const { store } = fresh();
     await store.put('gitlab/g/p/a.md', bytes('one'), { ifNoneMatch: true });
-    await expect(store.put('gitlab/g/p/a.md', bytes('two'), { ifNoneMatch: true })).rejects.toBeInstanceOf(PreconditionRefused);
+    await expect(store.put('gitlab/g/p/a.md', bytes('two'), { ifNoneMatch: true })).rejects.toBeInstanceOf(
+      PreconditionRefused,
+    );
     expect(text(await store.get('gitlab/g/p/a.md'))).toBe('one');
   });
 
@@ -36,7 +41,10 @@ describe('CorpusStore.put', () => {
     const { s3, store } = fresh();
     const first = await store.put('k.md', bytes('one'), { ifNoneMatch: true });
     await store.put('k.md', bytes('two'), { ifMatch: first });
-    expect(s3.puts.map((p) => [p.IfNoneMatch, p.IfMatch])).toEqual([['*', undefined], [undefined, first]]);
+    expect(s3.puts.map((p) => [p.IfNoneMatch, p.IfMatch])).toEqual([
+      ['*', undefined],
+      [undefined, first],
+    ]);
   });
 
   it('sets the content type from the key', async () => {
@@ -44,11 +52,18 @@ describe('CorpusStore.put', () => {
     await store.put('a.md', bytes('x'), { ifNoneMatch: true });
     await store.put('a.md.metadata.json', bytes('{}'), { ifNoneMatch: true });
     await store.put('c/1.html', bytes('<p>'), { ifNoneMatch: true });
-    expect(s3.puts.map((p) => p.ContentType)).toEqual(['text/markdown; charset=utf-8', 'application/json', 'text/html; charset=utf-8']);
+    expect(s3.puts.map((p) => p.ContentType)).toEqual([
+      'text/markdown; charset=utf-8',
+      'application/json',
+      'text/html; charset=utf-8',
+    ]);
   });
 
   it('a 412, a 409 and a missing key under If-Match all raise PreconditionRefused with the key and status', async () => {
-    const cases: [Error, number][] = [[preconditionFailed(), 412], [conditionalConflict(), 409]];
+    const cases: [Error, number][] = [
+      [preconditionFailed(), 412],
+      [conditionalConflict(), 409],
+    ];
     for (const [error, status] of cases) {
       const { s3, store } = fresh();
       s3.failNextWrite = error;
@@ -75,7 +90,14 @@ describe('CorpusStore.put', () => {
     const { s3, store } = fresh();
     s3.failNextWrite = preconditionFailed('SlowDown', 503);
     await expect(store.put('k.md', bytes('x'), { ifNoneMatch: true })).rejects.toMatchObject({ name: 'SlowDown' });
-    const broken = new CorpusStore({ send: async () => { throw new S3ServiceException({ name: 'NoSuchBucket', $fault: 'client', $metadata: { httpStatusCode: 404 } }); } }, 'corpus');
+    const broken = new CorpusStore(
+      {
+        send: async () => {
+          throw new S3ServiceException({ name: 'NoSuchBucket', $fault: 'client', $metadata: { httpStatusCode: 404 } });
+        },
+      },
+      'corpus',
+    );
     await expect(broken.put('k.md', bytes('x'), { ifMatch: '"e"' })).rejects.toMatchObject({ name: 'NoSuchBucket' });
   });
 });
@@ -96,8 +118,16 @@ describe('CorpusStore.get and head', () => {
   });
 
   it('another error on get or head passes through', async () => {
-    const denied = () => new S3ServiceException({ name: 'AccessDenied', $fault: 'client', $metadata: { httpStatusCode: 403 } });
-    const broken = new CorpusStore({ send: async () => { throw denied(); } }, 'corpus');
+    const denied = () =>
+      new S3ServiceException({ name: 'AccessDenied', $fault: 'client', $metadata: { httpStatusCode: 403 } });
+    const broken = new CorpusStore(
+      {
+        send: async () => {
+          throw denied();
+        },
+      },
+      'corpus',
+    );
     await expect(broken.get('k.md')).rejects.toMatchObject({ name: 'AccessDenied' });
     await expect(broken.head('k.md')).rejects.toMatchObject({ name: 'AccessDenied' });
   });
@@ -108,7 +138,11 @@ describe('CorpusStore.delete', () => {
     const { s3, store } = fresh();
     const first = await store.put('k.md', bytes('one'), { ifNoneMatch: true });
     const current = await store.put('k.md', bytes('two'), { ifMatch: first });
-    await expect(store.delete('k.md', { ifMatch: first })).rejects.toMatchObject({ name: 'PreconditionRefused', key: 'k.md', status: 412 });
+    await expect(store.delete('k.md', { ifMatch: first })).rejects.toMatchObject({
+      name: 'PreconditionRefused',
+      key: 'k.md',
+      status: 412,
+    });
     expect(s3.objects.has('k.md')).toBe(true);
     await store.delete('k.md', { ifMatch: current });
     expect(s3.objects.has('k.md')).toBe(false);
@@ -117,13 +151,19 @@ describe('CorpusStore.delete', () => {
 
   it('a conditional delete of a missing key is refused', async () => {
     const { store } = fresh();
-    await expect(store.delete('absent.md', { ifMatch: '"e"' })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 404 });
+    await expect(store.delete('absent.md', { ifMatch: '"e"' })).rejects.toMatchObject({
+      name: 'PreconditionRefused',
+      status: 404,
+    });
   });
 
   it('a 409 on a conditional delete is refused', async () => {
     const { s3, store } = fresh();
     s3.failNextDelete = conditionalConflict();
-    await expect(store.delete('k.md', { ifMatch: '"e"' })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 409 });
+    await expect(store.delete('k.md', { ifMatch: '"e"' })).rejects.toMatchObject({
+      name: 'PreconditionRefused',
+      status: 409,
+    });
   });
 });
 
@@ -131,7 +171,8 @@ describe('CorpusStore.listPrefix and deleteMany', () => {
   it('lists the first page again after its keys are deleted', async () => {
     const { s3, store } = fresh();
     s3.pageSize = 2;
-    for (const k of ['gitlab/a/1.md', 'gitlab/a/2.md', 'gitlab/a/3.md', 'gitlab/b/1.md']) await store.put(k, bytes(k), { ifNoneMatch: true });
+    for (const k of ['gitlab/a/1.md', 'gitlab/a/2.md', 'gitlab/a/3.md', 'gitlab/b/1.md'])
+      await store.put(k, bytes(k), { ifNoneMatch: true });
     const first = await store.listPrefix('gitlab/a/');
     expect(first).toEqual({ keys: ['gitlab/a/1.md', 'gitlab/a/2.md'] });
     await store.deleteMany(first.keys);

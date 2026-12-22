@@ -15,7 +15,7 @@ interface Call {
   sessionHeader: string | undefined;
 }
 
-function answer(traceId: string, sessionId?: string): RagAnswer {
+const answer = (traceId: string, sessionId?: string): RagAnswer => {
   return {
     answer: `answer ${traceId}`,
     citations: [],
@@ -23,10 +23,10 @@ function answer(traceId: string, sessionId?: string): RagAnswer {
     traceId,
     ...(sessionId ? { sessionId } : {}),
   };
-}
+};
 
 /** Answers each `/query` with the next body in the list and records the session header it got. */
-function scriptedClient(...bodies: RagAnswer[]): { client: RagClient; calls: Call[] } {
+const scriptedClient = (...bodies: RagAnswer[]): { client: RagClient; calls: Call[] } => {
   const calls: Call[] = [];
   const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
     const headers = (init?.headers ?? {}) as Record<string, string>;
@@ -37,20 +37,32 @@ function scriptedClient(...bodies: RagAnswer[]): { client: RagClient; calls: Cal
     });
   }) as typeof fetch;
   return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), calls };
-}
+};
 
 describe('useRagConversation', () => {
   it('a reset while a question is in flight drops its late answer', async () => {
     let release: (r: Response) => void = () => {};
-    const fetchImpl = (() => new Promise<Response>((resolve) => { release = resolve; })) as typeof fetch;
+    const fetchImpl = (() =>
+      new Promise<Response>((resolve) => {
+        release = resolve;
+      })) as typeof fetch;
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
     const { result } = renderHook(() => useRagConversation(client));
 
     let asked: Promise<RagResult | null> = Promise.resolve(null);
-    act(() => { asked = result.current.ask('slow question'); });
-    act(() => { result.current.reset(); });
+    act(() => {
+      asked = result.current.ask('slow question');
+    });
+    act(() => {
+      result.current.reset();
+    });
     await act(async () => {
-      release(new Response(JSON.stringify(answer('late', 's-late')), { status: 200, headers: { 'content-type': 'application/json' } }));
+      release(
+        new Response(JSON.stringify(answer('late', 's-late')), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
       await asked;
     });
 
@@ -66,9 +78,13 @@ describe('useRagConversation', () => {
     });
     const { result } = renderHook(() => useRagConversation(client));
 
-    act(() => { void result.current.ask('stuck question'); });
+    act(() => {
+      void result.current.ask('stuck question');
+    });
     expect(result.current.loading).toBe(true);
-    act(() => { result.current.reset(); });
+    act(() => {
+      result.current.reset();
+    });
 
     expect(result.current.loading).toBe(false);
     expect(result.current.conversation).toEqual({ turns: [] });
@@ -77,18 +93,36 @@ describe('useRagConversation', () => {
   it('after a reset, a new question gets its own answer, not the old one', async () => {
     let calls = 0;
     const releases: Array<(r: Response) => void> = [];
-    const fetchImpl = (() => new Promise<Response>((resolve) => { calls += 1; releases.push(resolve); })) as typeof fetch;
+    const fetchImpl = (() =>
+      new Promise<Response>((resolve) => {
+        calls += 1;
+        releases.push(resolve);
+      })) as typeof fetch;
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
     const { result } = renderHook(() => useRagConversation(client));
-    const ok = (id: string) => new Response(JSON.stringify(answer(id, `s-${id}`)), { status: 200, headers: { 'content-type': 'application/json' } });
+    const ok = (id: string) =>
+      new Response(JSON.stringify(answer(id, `s-${id}`)), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
 
     let first: Promise<RagResult | null> = Promise.resolve(null);
     let second: Promise<RagResult | null> = Promise.resolve(null);
-    act(() => { first = result.current.ask('old'); });
-    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
-    act(() => { result.current.reset(); });
-    act(() => { second = result.current.ask('new'); });
-    await act(async () => { for (let i = 0; i < 10; i += 1) await Promise.resolve(); });
+    act(() => {
+      first = result.current.ask('old');
+    });
+    await act(async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
+    act(() => {
+      result.current.reset();
+    });
+    act(() => {
+      second = result.current.ask('new');
+    });
+    await act(async () => {
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+    });
     await act(async () => {
       releases[0]?.(ok('old'));
       releases[1]?.(ok('new'));

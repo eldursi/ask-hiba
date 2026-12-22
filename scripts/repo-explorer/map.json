@@ -25,11 +25,7 @@
     "type": "file",
     "summary": "Names the 3 request headers of the query API.",
     "details": "The query Lambda reads the headers, the API CORS rules allow the session header, and the Backstage backend plugin sends them. The shared secret header shows that the caller is the Backstage backend plugin. The session header carries the conversation id, and the user header names the signed-in user.",
-    "key": [
-      "SHARED_SECRET_HEADER",
-      "SESSION_HEADER",
-      "USER_HEADER"
-    ]
+    "key": ["SHARED_SECRET_HEADER", "SESSION_HEADER", "USER_HEADER"]
   },
   {
     "path": "contracts/ingestion-state.contract.json",
@@ -57,13 +53,7 @@
     "type": "file",
     "summary": "The single table of every setting of the query Lambda, with its parser, default and reader.",
     "details": "Each row names an environment variable and a CDK context key, how to parse and check the value, and which code reads it. The CDK stack uses it at synth time to write the Lambda environment, and compose.ts uses it at cold start to read the settings. A new setting is one row here, and no other file reads process.env.",
-    "key": [
-      "QUERY_SETTINGS",
-      "readQuerySettings",
-      "toQueryLambdaEnv",
-      "parseQueryContext",
-      "DEFAULT_DAILY_CAP"
-    ]
+    "key": ["QUERY_SETTINGS", "readQuerySettings", "toQueryLambdaEnv", "parseQueryContext", "DEFAULT_DAILY_CAP"]
   },
   {
     "path": "contracts/runtime-constants.ts",
@@ -135,10 +125,7 @@
     "type": "file",
     "summary": "The one file that wires interfaces to their implementations for the query Lambda.",
     "details": "createProductionApp reads the settings once at cold start and builds the AWS clients, the generation, the Answer policy, the Spend stop, the freshness check, the conversation store, the feedback store and the audit log. The Lambda entry calls it at cold start. Fake query wiring lives in tests/support/fake-answer-path.ts.",
-    "key": [
-      "createProductionApp",
-      "ProductionApp"
-    ]
+    "key": ["createProductionApp", "ProductionApp"]
   },
   {
     "path": "src/core/",
@@ -152,9 +139,7 @@
     "type": "file",
     "summary": "Gives a helper that makes a switch over a tagged union fail to compile when a case is missing.",
     "details": "Call assertNever in the default branch of a switch. If someone adds a new union member and forgets a case, the compiler reports an error. At run time it throws.",
-    "key": [
-      "assertNever"
-    ]
+    "key": ["assertNever"]
   },
   {
     "path": "src/core/entities/",
@@ -168,13 +153,7 @@
     "type": "file",
     "summary": "Defines the domain types: Question, Passage, Evidence, Draft, Answer and the audit pieces.",
     "details": "A Question carries text and an optional session id. A Passage is a retrieved text with its title, link and date. A Draft is what generation returns to the Answer policy, and an Answer is what the policy returns to the caller, with a flag for a Refusal.",
-    "key": [
-      "Question",
-      "Passage",
-      "Evidence",
-      "Draft",
-      "Answer"
-    ]
+    "key": ["Question", "Passage", "Evidence", "Draft", "Answer"]
   },
   {
     "path": "src/core/errors/",
@@ -188,14 +167,7 @@
     "type": "file",
     "summary": "Defines the typed errors that code returns instead of throwing.",
     "details": "Each interface has its own error union, such as RetrievalError, GenerationError and CostGuardError. A kind names the step that failed: retrieval/* for the passage search and Rerank, generation/* for the model call, and answering/timeout for the deadline on the whole answer path. AppError is the union the answer path returns to the serving layer, and APP_ERROR_KINDS lists its kinds at run time so a contract test can compare them with the response contract. The file also gives two helpers that read a message and a name from an unknown thrown value.",
-    "key": [
-      "AppError",
-      "APP_ERROR_KINDS",
-      "RetrievalError",
-      "GenerationError",
-      "errorMessage",
-      "errorName"
-    ]
+    "key": ["AppError", "APP_ERROR_KINDS", "RetrievalError", "GenerationError", "errorMessage", "errorName"]
   },
   {
     "path": "src/core/passage-header.test.ts",
@@ -209,18 +181,14 @@
     "type": "file",
     "summary": "Builds the header line of a passage: its title and the day it was last edited.",
     "details": "The answer prompt puts a number in front of the header, and the guardrail grounding check uses the header as it is, so the model and the check see the same text. The date is formatted in UTC with an English month name.",
-    "key": [
-      "passageHeader"
-    ]
+    "key": ["passageHeader"]
   },
   {
     "path": "src/core/prepend-draft-steps.ts",
     "type": "file",
     "summary": "Prepends steps to a Draft and renumbers them from 0.",
     "details": "The answer path adds conversation steps and Converse generation adds rewrite steps through this helper. An empty prefix returns the same Draft.",
-    "key": [
-      "prependDraftSteps"
-    ]
+    "key": ["prependDraftSteps"]
   },
   {
     "path": "src/core/result/",
@@ -241,12 +209,7 @@
     "type": "file",
     "summary": "Defines the Result type that carries a value or an error, so failures are values and not exceptions.",
     "details": "Interfaces return Result across module boundaries. ok and err build the two cases, and match runs one handler for each case.",
-    "key": [
-      "Result",
-      "ok",
-      "err",
-      "match"
-    ]
+    "key": ["Result", "ok", "err", "match"]
   },
   {
     "path": "src/implementations/",
@@ -279,9 +242,7 @@
     "type": "file",
     "summary": "Defines the one narrow client type that every implementation takes.",
     "details": "AwsSendClient has only a send method. Real SDK clients fit it, and tests pass a small fake, so no implementation depends on a concrete SDK client.",
-    "key": [
-      "AwsSendClient"
-    ]
+    "key": ["AwsSendClient"]
   },
   {
     "path": "src/implementations/bedrock/",
@@ -309,19 +270,14 @@
     "type": "file",
     "summary": "The non-answer check: one model call that judges whether a reply answers the question.",
     "details": "The Answer policy calls it after the guardrail grounding check. The call uses temperature 0 and a tiny output so the verdict is 1 fixed word. A model failure returns a typed error, and the policy then lets the answer continue unchecked.",
-    "key": [
-      "BedrockNonAnswerCheck"
-    ]
+    "key": ["BedrockNonAnswerCheck"]
   },
   {
     "path": "src/implementations/bedrock/client.ts",
     "type": "file",
     "summary": "Creates the Bedrock runtime client and the Rerank client.",
     "details": "The runtime client serves Converse, the query embedding, ApplyGuardrail and the non-answer check in eu-west-1. The Rerank client runs in eu-central-1. Both make 1 attempt per call.",
-    "key": [
-      "makeBedrockRuntimeClient",
-      "makeBedrockRerankClient"
-    ]
+    "key": ["makeBedrockRuntimeClient", "makeBedrockRerankClient"]
   },
   {
     "path": "src/implementations/bedrock/converse-generation.test.ts",
@@ -335,12 +291,7 @@
     "type": "file",
     "summary": "The one answer generator: retrieve passages, optionally rerank, ask the model with numbered passages and check the citations.",
     "details": "It retrieves with the hybrid retriever, optionally reranks with Bedrock Rerank, then calls Converse with the input-output guardrail (a Bedrock filter that blocks unsafe questions and masks personal data in answers). Each passage sits inside a boundary with a random value per request, so page text cannot pose as an instruction. It checks that every citation marker names a real passage; an answer with no valid marker returns an empty text so the Answer policy refuses it. For a follow-up it first rewrites the question into a standalone one.",
-    "key": [
-      "ConverseGeneration",
-      "parseCitationMarkers",
-      "ConverseGenerationConfig",
-      "Reranker"
-    ]
+    "key": ["ConverseGeneration", "parseCitationMarkers", "ConverseGenerationConfig", "Reranker"]
   },
   {
     "path": "src/implementations/bedrock/guardrails-grounding.test.ts",
@@ -354,10 +305,7 @@
     "type": "file",
     "summary": "The guardrail grounding check: asks a Bedrock guardrail whether the answer is supported by the evidence.",
     "details": "The Answer policy calls it once per answer through ApplyGuardrail with the source, the question and the answer. Any intervention counts as not grounded, which becomes a Refusal. Inputs that exceed the service limits are cut and recorded in the steps, and a clamped answer is refused because its tail was never checked.",
-    "key": [
-      "GuardrailsGrounding",
-      "GuardrailsGroundingConfig"
-    ]
+    "key": ["GuardrailsGrounding", "GuardrailsGroundingConfig"]
   },
   {
     "path": "src/implementations/cloudwatch/",
@@ -371,9 +319,7 @@
     "type": "file",
     "summary": "Creates the CloudWatch Logs client.",
     "details": "The client uses eu-west-1 and 3 attempts, because a lost audit event is not acceptable.",
-    "key": [
-      "makeCloudWatchLogsClient"
-    ]
+    "key": ["makeCloudWatchLogsClient"]
   },
   {
     "path": "src/implementations/cloudwatch/cloudwatch-audit-log.test.ts",
@@ -387,10 +333,7 @@
     "type": "file",
     "summary": "Writes each /query audit event to one CloudWatch log stream.",
     "details": "It sends one PutLogEvents call per event, creates the stream on the first ResourceNotFoundException and retries once. If CloudWatch rejects the event, it returns an error, because an answer without its audit record must not reach the user.",
-    "key": [
-      "CloudWatchAuditLog",
-      "CloudWatchAuditLogConfig"
-    ]
+    "key": ["CloudWatchAuditLog", "CloudWatchAuditLogConfig"]
   },
   {
     "path": "src/implementations/dynamo/",
@@ -404,10 +347,7 @@
     "type": "file",
     "summary": "Creates the DynamoDB document clients.",
     "details": "The write client makes 1 attempt and sends the cost counter update. The read client makes 3 attempts and serves the Spend stop read and the freshness read. No write goes through the read client.",
-    "key": [
-      "makeDynamoDocumentClient",
-      "makeDynamoReadClient"
-    ]
+    "key": ["makeDynamoDocumentClient", "makeDynamoReadClient"]
   },
   {
     "path": "src/implementations/dynamo/conversation-expiry.test.ts",
@@ -428,10 +368,7 @@
     "type": "file",
     "summary": "Stores the recent questions and answers of each conversation as one DynamoDB item per session.",
     "details": "It reads the item with one strongly consistent GetItem and saves the window with a conditional PutItem. If another request saved a question and answer first, it re-reads and appends the new question and answer under the next number, and a second conflict is an error. The item expires 24 hours after the last write, and an expired item reads as no history.",
-    "key": [
-      "DynamoConversationStore",
-      "DynamoConversationStoreConfig"
-    ]
+    "key": ["DynamoConversationStore", "DynamoConversationStoreConfig"]
   },
   {
     "path": "src/implementations/dynamo/dynamo-cost-guard.test.ts",
@@ -445,10 +382,7 @@
     "type": "file",
     "summary": "Enforces the Spend stop and the org-wide daily question cap.",
     "details": "The answer path calls it before any model call. It reads the Spend stop item with a strongly consistent GetItem, then adds 1 to today's counter on the condition that the count is below the cap. It retries only a throttled update, because a timeout may have already written.",
-    "key": [
-      "DynamoCostGuard",
-      "DynamoCostGuardConfig"
-    ]
+    "key": ["DynamoCostGuard", "DynamoCostGuardConfig"]
   },
   {
     "path": "src/implementations/dynamo/dynamo-feedback.test.ts",
@@ -462,10 +396,7 @@
     "type": "file",
     "summary": "Stores a thumbs-up or thumbs-down verdict as one DynamoDB item per answer.",
     "details": "The key is the trace id of the answer, so a changed verdict overwrites the earlier one. Each item expires after 30 days. The feedback handler calls it from POST /feedback.",
-    "key": [
-      "DynamoFeedback",
-      "DynamoFeedbackConfig"
-    ]
+    "key": ["DynamoFeedback", "DynamoFeedbackConfig"]
   },
   {
     "path": "src/implementations/dynamo/dynamo-freshness-check.test.ts",
@@ -479,10 +410,7 @@
     "type": "file",
     "summary": "Reports the age of the index before each answer.",
     "details": "It reads the Last complete sync item of each configured source in one call. A stale, missing or unreadable sync still answers, and the response says so in its index status. A failed read reports unknown age and a diagnostic for the audit record. The age counts from the time the import captured its snapshot.",
-    "key": [
-      "DynamoFreshnessCheck",
-      "DynamoFreshnessCheckConfig"
-    ]
+    "key": ["DynamoFreshnessCheck", "DynamoFreshnessCheckConfig"]
   },
   {
     "path": "src/implementations/dynamo/source-record.contract.test.ts",
@@ -496,10 +424,7 @@
     "type": "file",
     "summary": "Small clock helpers for DynamoDB TTL values.",
     "details": "It gives the seconds in a day and the current time in epoch seconds, which is the unit of a DynamoDB TTL attribute.",
-    "key": [
-      "SECONDS_PER_DAY",
-      "epochSeconds"
-    ]
+    "key": ["SECONDS_PER_DAY", "epochSeconds"]
   },
   {
     "path": "src/implementations/fake/",
@@ -513,73 +438,56 @@
     "type": "file",
     "summary": "Fake answer generation that returns a canned Draft.",
     "details": "Answer path and Answer policy tests use it so they need no Bedrock. It has the same Draft shape as the real generator.",
-    "key": [
-      "FakeAnswerGeneration"
-    ]
+    "key": ["FakeAnswerGeneration"]
   },
   {
     "path": "src/implementations/fake/fake-audit-log.ts",
     "type": "file",
     "summary": "Fake audit log that keeps events in memory.",
     "details": "Tests read the recorded events from it. A fail flag makes it return the typed audit error.",
-    "key": [
-      "FakeAuditLog"
-    ]
+    "key": ["FakeAuditLog"]
   },
   {
     "path": "src/implementations/fake/fake-conversation-store.ts",
     "type": "file",
     "summary": "Fake conversation store that holds one window of questions and answers per session in memory.",
     "details": "Each save replaces the window, so a test can run a conversation one question and answer at a time. A fail setting forces the read or the write to return its typed error.",
-    "key": [
-      "FakeConversationStore"
-    ]
+    "key": ["FakeConversationStore"]
   },
   {
     "path": "src/implementations/fake/fake-cost-guard.ts",
     "type": "file",
     "summary": "Fake Spend stop and daily cap in memory.",
     "details": "It counts each call and blocks when the cap is reached or the stop is on, as the real guard does. A cap of 0 tests the blocked path.",
-    "key": [
-      "FakeCostGuard"
-    ]
+    "key": ["FakeCostGuard"]
   },
   {
     "path": "src/implementations/fake/fake-feedback.ts",
     "type": "file",
     "summary": "Fake feedback store that keeps verdicts in memory.",
     "details": "Tests read the recorded events from it. A fail flag makes it return the typed feedback error.",
-    "key": [
-      "FakeFeedback"
-    ]
+    "key": ["FakeFeedback"]
   },
   {
     "path": "src/implementations/fake/fake-freshness-check.ts",
     "type": "file",
     "summary": "Fake freshness check that returns a chosen index state.",
     "details": "The states are available, stale, never synced, partial and unavailable. An unavailable read returns unknown index age with a diagnostic.",
-    "key": [
-      "FakeFreshnessCheck",
-      "FakeFreshnessState"
-    ]
+    "key": ["FakeFreshnessCheck", "FakeFreshnessState"]
   },
   {
     "path": "src/implementations/fake/fake-grounding.ts",
     "type": "file",
     "summary": "Fake guardrail grounding check with a fixed decision.",
     "details": "A grounded value of false makes the Answer policy refuse, so tests use it to exercise the Refusal path.",
-    "key": [
-      "FakeGrounding"
-    ]
+    "key": ["FakeGrounding"]
   },
   {
     "path": "src/implementations/fake/fake-non-answer-check.ts",
     "type": "file",
     "summary": "Fake non-answer check with a fixed verdict.",
     "details": "A fail flag simulates an outage of the check, so tests can check that the request continues unchecked.",
-    "key": [
-      "FakeNonAnswerCheck"
-    ]
+    "key": ["FakeNonAnswerCheck"]
   },
   {
     "path": "src/implementations/request-deadline.test.ts",
@@ -593,9 +501,7 @@
     "type": "file",
     "summary": "Wraps an AWS client so every call is cancelled when the request deadline passes.",
     "details": "It reads the abort signal of the current request from the serving module and passes it to each SDK call. The interfaces need no signal parameter. compose.ts wraps every client with it.",
-    "key": [
-      "deadlineAwareClient"
-    ]
+    "key": ["deadlineAwareClient"]
   },
   {
     "path": "src/implementations/sdk-error-map.test.ts",
@@ -609,10 +515,7 @@
     "type": "file",
     "summary": "Maps any SDK error to a retrieval error kind or a generation error kind.",
     "details": "The generator and the hybrid retriever both use it: Rerank and the search give retrieval kinds, the model call gives generation kinds. Access denied, a missing resource, quota and a Legacy model are permanent. A validation error is invalid input. Everything else, timeouts included, is a backend that is unavailable.",
-    "key": [
-      "toRetrievalError",
-      "toGenerationError"
-    ]
+    "key": ["toRetrievalError", "toGenerationError"]
   },
   {
     "path": "src/implementations/s3vectors/",
@@ -626,9 +529,7 @@
     "type": "file",
     "summary": "Creates the S3 Vectors client.",
     "details": "The client uses eu-west-1 and 1 attempt per call.",
-    "key": [
-      "makeS3VectorsClient"
-    ]
+    "key": ["makeS3VectorsClient"]
   },
   {
     "path": "src/implementations/s3vectors/hybrid-retrieval.test.ts",
@@ -642,11 +543,7 @@
     "type": "file",
     "summary": "The only retriever: embeds the question and queries S3 Vectors with a vector part and a keyword part.",
     "details": "It embeds the question once with the Knowledge Base embedding model, then makes one QueryVectors call that fuses the vector and keyword rankings (BM25, a standard keyword ranking). While the full-text field is still building, it runs vector-only and reports it so the audit record can say hybridFallback. toPassage turns each hit into a Passage with a link, a key, a title and a date.",
-    "key": [
-      "hybridRetriever",
-      "toPassage",
-      "objectKey"
-    ]
+    "key": ["hybridRetriever", "toPassage", "objectKey"]
   },
   {
     "path": "src/implementations/secrets/",
@@ -667,9 +564,7 @@
     "type": "file",
     "summary": "Reads one secret through the AWS Parameters and Secrets Lambda Extension.",
     "details": "The extension serves the secret on localhost, so no Secrets Manager client is bundled. The first successful read is kept for the life of the environment, and a failed read is not kept. compose.ts uses it only in secret-header mode.",
-    "key": [
-      "extensionSecret"
-    ]
+    "key": ["extensionSecret"]
   },
   {
     "path": "src/implementations/serving/",
@@ -683,9 +578,7 @@
     "type": "file",
     "summary": "The Lambda entry point.",
     "details": "At cold start it builds the production app, then each invocation sends POST /feedback to the feedback handler and everything else to the /query handler. The AWS clients make no call until a request arrives.",
-    "key": [
-      "handler"
-    ]
+    "key": ["handler"]
   },
   {
     "path": "src/implementations/serving/lambda-handler.test.ts",
@@ -699,11 +592,7 @@
     "type": "file",
     "summary": "Turns an API Gateway request into a call to the query or feedback handler.",
     "details": "It runs the entry checks in order: the shared secret in secret-header mode, the browser origin, the content type and the JSON parse. It always sets a request deadline that leaves 4 seconds for the audit write, and the browser policy is required, builds the session binding from the user header and adds CORS headers. It logs audit-delivery-failed when an audit write fails.",
-    "key": [
-      "makeQueryHandler",
-      "makeFeedbackHandler",
-      "REQUEST_ERROR_KINDS"
-    ]
+    "key": ["makeQueryHandler", "makeFeedbackHandler", "REQUEST_ERROR_KINDS"]
   },
   {
     "path": "src/implementations/test-support/",
@@ -717,13 +606,7 @@
     "type": "file",
     "summary": "Mock AWS clients and error builders for implementation tests.",
     "details": "recordingClient records each command and answers with a chosen reply. clientReturning returns one response or throws it, and failingClient fails every call with an SDK-shaped error. namedError builds an error with a name like the SDK sets.",
-    "key": [
-      "recordingClient",
-      "clientReturning",
-      "failingClient",
-      "namedError",
-      "TEST_MODEL_ARN"
-    ]
+    "key": ["recordingClient", "clientReturning", "failingClient", "namedError", "TEST_MODEL_ARN"]
   },
   {
     "path": "src/modules/",
@@ -751,11 +634,7 @@
     "type": "file",
     "summary": "The Answer policy: the 1 check every answer passes before it reaches the user.",
     "details": "finalise refuses an empty answer or one with no resolvable citation, then runs the guardrail grounding check, then the non-answer check. It returns a Refusal with a fixed text when a check fails, and otherwise adds citation markers to the text. The answer path calls it after generation.",
-    "key": [
-      "AnswerPolicy",
-      "REFUSAL_TEXT",
-      "GUARDRAIL_BLOCK_TEXT"
-    ]
+    "key": ["AnswerPolicy", "REFUSAL_TEXT", "GUARDRAIL_BLOCK_TEXT"]
   },
   {
     "path": "src/modules/conversation/",
@@ -776,10 +655,7 @@
     "type": "file",
     "summary": "Opens a conversation before generation and records the question and answer after the Answer policy.",
     "details": "open continues a session when the id is well formed and has stored questions and answers, and otherwise starts a new session. record stores the answer text and cited passages for an answered question and an empty answer for a refused one. A store failure never fails the request: a failed read starts a new session, and a failed save is reported as a flag.",
-    "key": [
-      "Conversation",
-      "OpenConversation"
-    ]
+    "key": ["Conversation", "OpenConversation"]
   },
   {
     "path": "src/modules/conversation/turn-caps.test.ts",
@@ -793,13 +669,7 @@
     "type": "file",
     "summary": "Holds the limits on what a stored conversation keeps and what a follow-up prompt carries.",
     "details": "Each question and answer keeps at most 5 cited passages, only the last 3 answered questions keep sources, and byte budgets keep the stored item well under the DynamoDB limit. capTurns applies every cap and always keeps the newest question and answer.",
-    "key": [
-      "capTurns",
-      "toSources",
-      "MAX_SOURCES_PER_TURN",
-      "MAX_HISTORY_PASSAGES",
-      "ITEM_BYTE_BUDGET"
-    ]
+    "key": ["capTurns", "toSources", "MAX_SOURCES_PER_TURN", "MAX_HISTORY_PASSAGES", "ITEM_BYTE_BUDGET"]
   },
   {
     "path": "src/modules/interfaces/",
@@ -813,91 +683,63 @@
     "type": "file",
     "summary": "Interface for the engine that turns a question and history into a Draft.",
     "details": "It defines what no usable evidence means: an answer with no supporting passage returns an empty Draft that the policy refuses, and a response with nothing at all is a backend error. ConverseGeneration implements it.",
-    "key": [
-      "AnswerGeneration"
-    ]
+    "key": ["AnswerGeneration"]
   },
   {
     "path": "src/modules/interfaces/audit-log.ts",
     "type": "file",
     "summary": "Interface and event type for the per-request audit record.",
     "details": "QueryAuditEvent holds the outcome, status, error kind, cited links, retrieved sources, latency and a session hash. It never holds document text or the raw session id. CloudWatchAuditLog implements it.",
-    "key": [
-      "AuditLog",
-      "QueryAuditEvent",
-      "QueryAuditOutcome"
-    ]
+    "key": ["AuditLog", "QueryAuditEvent", "QueryAuditOutcome"]
   },
   {
     "path": "src/modules/interfaces/conversation-store.ts",
     "type": "file",
     "summary": "Interface for storing the latest questions and answers of a conversation.",
     "details": "recent reads the window of a session and save replaces it. A Turn holds the question, the answer text and the passages it cited. DynamoConversationStore implements it.",
-    "key": [
-      "ConversationStore",
-      "Turn",
-      "RecordedTurn"
-    ]
+    "key": ["ConversationStore", "Turn", "RecordedTurn"]
   },
   {
     "path": "src/modules/interfaces/cost-guard.ts",
     "type": "file",
     "summary": "Interface for the Spend stop and the daily question cap.",
     "details": "authorizeAnswer checks and counts one answer in one call. It returns success with no value, or a CostGuardError for the cap, Spend stop or backend failure. The answer path runs it before opening the Conversation or calling a model. DynamoCostGuard implements it.",
-    "key": [
-      "CostGuard"
-    ]
+    "key": ["CostGuard"]
   },
   {
     "path": "src/modules/interfaces/feedback.ts",
     "type": "file",
     "summary": "Interface for the user verdict on an answer.",
     "details": "A FeedbackEvent holds the trace id, an up or down verdict and an optional category and comment. The category list is also the contract with the frontend. DynamoFeedback implements it.",
-    "key": [
-      "Feedback",
-      "FeedbackEvent",
-      "FEEDBACK_CATEGORIES"
-    ]
+    "key": ["Feedback", "FeedbackEvent", "FEEDBACK_CATEGORIES"]
   },
   {
     "path": "src/modules/interfaces/freshness-check.ts",
     "type": "file",
     "summary": "Interface for the index age and status-read diagnostic.",
     "details": "readIndex returns an IndexRead with an IndexStatus that has updatedAt, stale and partial, and an optional readError for the audit record. It never blocks answering. DynamoFreshnessCheck implements it.",
-    "key": [
-      "FreshnessCheck",
-      "IndexStatus"
-    ]
+    "key": ["FreshnessCheck", "IndexStatus"]
   },
   {
     "path": "src/modules/interfaces/grounding.ts",
     "type": "file",
     "summary": "Interface for the guardrail grounding check.",
     "details": "check takes the question, the answer and the evidence text, and returns whether the answer is grounded. The Answer policy calls it once per answer. GuardrailsGrounding implements it.",
-    "key": [
-      "Grounding",
-      "GroundingDecision"
-    ]
+    "key": ["Grounding", "GroundingDecision"]
   },
   {
     "path": "src/modules/interfaces/non-answer-check.ts",
     "type": "file",
     "summary": "Interface for the check that spots a grounded non-answer.",
     "details": "assess takes the question and the answer, and says whether the reply really answers the question. A backend failure lets the request continue unchecked. BedrockNonAnswerCheck implements it.",
-    "key": [
-      "NonAnswerCheck",
-      "NonAnswerCheckDecision"
-    ]
+    "key": ["NonAnswerCheck", "NonAnswerCheckDecision"]
   },
   {
     "path": "src/modules/interfaces/retriever.ts",
     "type": "file",
     "summary": "The retrieval step that answer generation calls.",
     "details": "Retriever takes a question and returns passages, or a retrieval error. The 1 production retriever is the hybrid search on S3 Vectors, and Converse generation calls it. It is a function type, so it needs no fake.",
-    "key": [
-      "Retriever",
-      "Retrieved"
-    ]
+    "key": ["Retriever", "Retrieved"]
   },
   {
     "path": "src/modules/answer-path/",
@@ -918,11 +760,7 @@
     "type": "file",
     "summary": "The answer path: runs one question through the whole answer pipeline and returns one outcome.",
     "details": "The steps are the freshness check, the cost guard, opening the conversation, generation, the Answer policy and recording the question and answer. run always takes an abort signal and never throws: a passed deadline becomes answering/timeout and any unexpected failure becomes serving/unexpected. The serving module turns the outcome into the response and the audit record.",
-    "key": [
-      "AnswerPath",
-      "QueryOutcome",
-      "AnswerPathDeps"
-    ]
+    "key": ["AnswerPath", "QueryOutcome", "AnswerPathDeps"]
   },
   {
     "path": "src/modules/serving/",
@@ -943,10 +781,7 @@
     "type": "file",
     "summary": "Validates a feedback body and records it.",
     "details": "It checks the trace id (up to 256 characters), the verdict, the optional category (thumbs-down only) and the optional comment (up to 2,000 characters). It returns 400 for a bad request, 502 if the store fails and 200 on success. Feedback never changes an answer.",
-    "key": [
-      "handleFeedback",
-      "FeedbackResponse"
-    ]
+    "key": ["handleFeedback", "FeedbackResponse"]
   },
   {
     "path": "src/modules/serving/query-handler.test.ts",
@@ -960,35 +795,21 @@
     "type": "file",
     "summary": "Handles one /query request: runs the answer path and builds the response and the audit record from the one outcome.",
     "details": "It validates the question (up to 4,000 characters), signs and opens session tokens in secret-header mode and always runs the answer path under a deadline. It maps each error to a status and a caller-safe message, and keeps the raw cause only in the audit record. A request that reached the answer path is refused if its audit write fails, while a request rejected at the edge is audited best effort.",
-    "key": [
-      "handleQuery",
-      "auditRejected",
-      "MAX_QUERY_CHARS",
-      "QueryFacts",
-      "QueryResponse"
-    ]
+    "key": ["handleQuery", "auditRejected", "MAX_QUERY_CHARS", "QueryFacts", "QueryResponse"]
   },
   {
     "path": "src/modules/serving/request-deadline.ts",
     "type": "file",
     "summary": "Holds the request deadline signal for the current request.",
     "details": "withRequestDeadline runs the answer work with an abort signal, and currentRequestAbortSignal reads it. The audit write runs outside the deadline. The deadline-aware client in implementations uses it to cancel SDK calls.",
-    "key": [
-      "withRequestDeadline",
-      "currentRequestAbortSignal"
-    ]
+    "key": ["withRequestDeadline", "currentRequestAbortSignal"]
   },
   {
     "path": "src/modules/serving/session-binding.ts",
     "type": "file",
     "summary": "Ties a conversation session to the user who started it.",
     "details": "In secret-header mode the caller gets a signed token (the session id plus an HMAC, a keyed hash) and not the raw id. openSession returns the id only for a token signed for the same user under the same secret. sessionHash gives the value the audit record uses to group the questions and answers of a session.",
-    "key": [
-      "signSession",
-      "openSession",
-      "sessionHash",
-      "SessionBinding"
-    ]
+    "key": ["signSession", "openSession", "sessionHash", "SessionBinding"]
   },
   {
     "path": ".claude/settings.json",
@@ -1068,13 +889,6 @@
     "key": []
   },
   {
-    "path": "eslint.config.mjs",
-    "type": "file",
-    "summary": "ESLint (code style checker) configuration with one rule that keeps AWS imports out of core code.",
-    "details": "Bans @aws-sdk and aws-cdk-lib imports in src/core, src/modules and ingestion/core. The architecture test in tests/ is the authoritative guard. It skips the frontend folder and agent worktrees.",
-    "key": []
-  },
-  {
     "path": "mkdocs.yml",
     "type": "file",
     "summary": "Configuration of the documentation site: name, theme, folders and navigation.",
@@ -1086,12 +900,7 @@
     "type": "file",
     "summary": "Root npm package file: dependencies and the named commands for the CDK, Lambda and ingestion code.",
     "details": "Defines commands such as check (type check, lint, Mermaid lint, tests, synth), synth, quick-check, eval:score and the three production commands that run scripts/deploy-production.ts.",
-    "key": [
-      "check",
-      "synth",
-      "quick-check",
-      "eval:score"
-    ]
+    "key": ["check", "synth", "quick-check", "eval:score"]
   },
   {
     "path": "pnpm-lock.yaml",
@@ -1313,32 +1122,21 @@
     "type": "file",
     "summary": "Defines the 2 access modes of the query API: none (default) and secret-header.",
     "details": "In none mode the API has no authentication. In secret-header mode it creates a Secrets Manager secret and the query Lambda accepts only requests with the matching x-rag-shared-secret header. An unknown mode fails synth.",
-    "key": [
-      "apiProtection",
-      "ApiProtection"
-    ]
+    "key": ["apiProtection", "ApiProtection"]
   },
   {
     "path": "infra/app.ts",
     "type": "file",
     "summary": "CDK entry point that builds the stacks.",
     "details": "buildApp creates RagIngestionStack and RagRetrievalStack, and RagDocsStack only with --context docsStack=true. Every stack is pinned to eu-west-1, and synth makes no AWS call. It also runs the production guard.",
-    "key": [
-      "buildApp"
-    ]
+    "key": ["buildApp"]
   },
   {
     "path": "infra/config.ts",
     "type": "file",
     "summary": "Shared context parsers and constants used by the stacks and the production config.",
     "details": "Holds the region, the default budgets, the unit price reader, the account id pattern, the boolean and number context parsers and assertEuModelArn, which refuses non-EU model ARNs. parseEmbeddingModelArn requires the embedding model ARN, a foundation model in eu-west-1, and has no default. It imports no CDK library, because the Budget watcher Lambda bundles it.",
-    "key": [
-      "ENV",
-      "unitPrices",
-      "priceKeyOf",
-      "assertEuModelArn",
-      "parseEmbeddingModelArn"
-    ]
+    "key": ["ENV", "unitPrices", "priceKeyOf", "assertEuModelArn", "parseEmbeddingModelArn"]
   },
   {
     "path": "infra/deployment-config.test.ts",
@@ -1370,10 +1168,7 @@
     "type": "file",
     "summary": "The ingestion CDK stack (RagIngestionStack): the corpus, the knowledge base and the sync machines.",
     "details": "Creates the Corpus S3 bucket, the S3 Vectors knowledge base, one importer Lambda per source, the system state DynamoDB table, the ops alert SNS topic and the import workflow and the index workflow Step Functions machines. It passes the table, sources, topic and index ARNs to the retrieval stack.",
-    "key": [
-      "IngestionStack",
-      "buildIngestionStack"
-    ]
+    "key": ["IngestionStack", "buildIngestionStack"]
   },
   {
     "path": "infra/model-region-check.test.ts",
@@ -1392,12 +1187,7 @@
     "type": "file",
     "summary": "Deploy-time check that every Bedrock model routes only to EU regions.",
     "details": "Resolves each model ARN to its real destinations and refuses any outside the EU list. It also builds the EU guardrail profile ARN. Synth never calls it, because the deploy scripts run it.",
-    "key": [
-      "checkModelRegion",
-      "guardrailProfileArn",
-      "EU_GUARDRAIL_PROFILE_ID",
-      "modelRegionReport"
-    ]
+    "key": ["checkModelRegion", "guardrailProfileArn", "EU_GUARDRAIL_PROFILE_ID", "modelRegionReport"]
   },
   {
     "path": "infra/production-deploy-guard.test.ts",
@@ -1415,39 +1205,28 @@
     "type": "file",
     "summary": "Stops a production CDK run that does not come through the reviewed CI path.",
     "details": "isProductionContext lets the entry point accept a production context only in the expected CI setting. It blocks a raw cdk run with env=prod from a laptop.",
-    "key": [
-      "isProductionContext"
-    ]
+    "key": ["isProductionContext"]
   },
   {
     "path": "infra/region.ts",
     "type": "file",
     "summary": "One check that a stack is in eu-west-1.",
     "details": "Each stack calls assertEuWest1 in its constructor, so a stack built outside the app still fails in another region. Env-agnostic synths are skipped.",
-    "key": [
-      "assertEuWest1"
-    ]
+    "key": ["assertEuWest1"]
   },
   {
     "path": "infra/retrieval-stack.ts",
     "type": "file",
     "summary": "The retrieval CDK stack (RagRetrievalStack): the query API and everything around answering.",
     "details": "Creates the /query and /feedback REST API and the query Lambda, the 2 guardrails, the cost guard, the audit log, the conversation and feedback tables, the dashboard and the alarms. It depends on the ingestion stack only through its props.",
-    "key": [
-      "RetrievalStack",
-      "buildRetrievalStack",
-      "RetrievalStackProps"
-    ]
+    "key": ["RetrievalStack", "buildRetrievalStack", "RetrievalStackProps"]
   },
   {
     "path": "infra/docs-stack.ts",
     "type": "file",
     "summary": "The optional docs hosting stack (RagDocsStack) for the built documentation site.",
     "details": "Wraps StaticSiteConstruct to serve the site/ folder from a private S3 bucket through CloudFront. It exists only with --context docsStack=true, and synth fails when no site/ build exists.",
-    "key": [
-      "buildDocsStack",
-      "DOCS_SITE_PATH"
-    ]
+    "key": ["buildDocsStack", "DOCS_SITE_PATH"]
   },
   {
     "path": "infra/constructs/",
@@ -1461,28 +1240,21 @@
     "type": "file",
     "summary": "Checks the cleanup function of each source: its own lock and storage permissions, and its bundled allowlist.",
     "details": "The cleanup functions delete documents of sources that left the import scope. The test checks the synthesized IAM statements for each source, and that the bundled function fails at cold start without its allowlist file.",
-    "key": [
-      "has only the permissions needed for its own cleanup",
-      "fails at cold start without the bundled list"
-    ]
+    "key": ["has only the permissions needed for its own cleanup", "fails at cold start without the bundled list"]
   },
   {
     "path": "infra/constructs/cleanup-lambda.ts",
     "type": "file",
     "summary": "Builds the cleanup Lambda that removes deleted content for one source.",
     "details": "Runs as a step of the import workflow and works in bounded batches. It deletes removed documents from the Corpus bucket for its own source only.",
-    "key": [
-      "CleanupLambda"
-    ]
+    "key": ["CleanupLambda"]
   },
   {
     "path": "infra/constructs/cost-control-construct.ts",
     "type": "file",
     "summary": "Cost control: AWS Budgets, the Budget watcher Lambda and cost alerts.",
     "details": "A monthly budget at 100% actual cost publishes to an SNS topic, and the Budget watcher Lambda then engages the Spend stop. Daily and monthly alert thresholds, forecast alerts and Cost Anomaly Detection only email the ops topic. Budgets data lags, so this is the last limit, not a real-time one.",
-    "key": [
-      "CostControlConstruct"
-    ]
+    "key": ["CostControlConstruct"]
   },
   {
     "path": "infra/constructs/evaluation-schedule-construct.test.ts",
@@ -1501,9 +1273,7 @@
     "type": "file",
     "summary": "Optional scheduled run of the answer-quality evaluation against the deployed API.",
     "details": "An EventBridge rule starts the eval-runner Lambda on a rate or cron set by context evalSchedule. Each run spends daily-cap units, one per case, and has no retries. The bundle carries the company evaluation set when eval/company holds one, and the sample set otherwise.",
-    "key": [
-      "EvaluationScheduleConstruct"
-    ]
+    "key": ["EvaluationScheduleConstruct"]
   },
   {
     "path": "infra/constructs/feedback-notify-construct.test.ts",
@@ -1522,10 +1292,7 @@
     "type": "file",
     "summary": "Sends an email to the ops topic when a user gives a thumbs-down.",
     "details": "An EventBridge Pipe reads the feedback table stream, keeps only records with verdict down and publishes one SNS message per report. It has a dead-letter queue and an alarm, and uses no code.",
-    "key": [
-      "FeedbackNotifyConstruct",
-      "FEEDBACK_EMAIL_TEMPLATE"
-    ]
+    "key": ["FeedbackNotifyConstruct", "FEEDBACK_EMAIL_TEMPLATE"]
   },
   {
     "path": "infra/constructs/import-batch-steps.test.ts",
@@ -1544,9 +1311,7 @@
     "type": "file",
     "summary": "Defines the 5 states that import one GitLab project or Confluence space.",
     "details": "This is the child execution of the import workflow's Distributed Map (a Step Functions step that runs many items in parallel). It calls the importer until it reports complete, retries on Retry-After and returns unsafe on an unknown error so the parent drains before it releases ownership.",
-    "key": [
-      "buildImportProcessor"
-    ]
+    "key": ["buildImportProcessor"]
   },
   {
     "path": "infra/constructs/index-machine.test.ts",
@@ -1575,29 +1340,21 @@
     "type": "file",
     "summary": "Helper that creates every ingestion Lambda.",
     "details": "ingestionFunction builds every ingestion Lambda as Node.js 24 bundled with esbuild. The allowlists go into the Lambda package as files, not environment variables. It also holds the importer memory size and the allowlist file writer, which the importer and cleanup Lambdas share.",
-    "key": [
-      "ingestionFunction",
-      "allowlistJson",
-      "IMPORT_MEMORY_MB"
-    ]
+    "key": ["ingestionFunction", "allowlistJson", "IMPORT_MEMORY_MB"]
   },
   {
     "path": "infra/constructs/import-machine.ts",
     "type": "file",
     "summary": "The import workflow (AWS Step Functions) that imports one source and requests indexing.",
     "details": "A 15-state machine started by one EventBridge Scheduler schedule per source (off until context syncSchedulesEnabled is true). It takes ownership of the source, imports each project or space in parallel, runs cleanup and sends one indexing request to the index workflow SQS queue. It emails the ops topic on failure.",
-    "key": [
-      "The import workflow"
-    ]
+    "key": ["The import workflow"]
   },
   {
     "path": "infra/constructs/index-machine.ts",
     "type": "file",
     "summary": "The index workflow (AWS Step Functions) and SQS queue that start and watch knowledge base ingestion jobs.",
     "details": "A 10-state machine takes each indexing request from an SQS queue, starts one Bedrock ingestion job, polls it and finalises the result. It creates the queue, a dead-letter queue, the consumer, acceptance and finalisation Lambdas and the freshness alarms.",
-    "key": [
-      "The index workflow"
-    ]
+    "key": ["The index workflow"]
   },
   {
     "path": "infra/constructs/invocation-logging-construct.test.ts",
@@ -1616,52 +1373,35 @@
     "type": "file",
     "summary": "Optional account-wide Bedrock model invocation logging to a CloudWatch log group.",
     "details": "A custom resource turns the setting on only with context invocationLogging=on, because the setting is one per account and region. The records hold full prompts and answers, so the log group is access controlled.",
-    "key": [
-      "InvocationLoggingConstruct",
-      "INVOCATION_LOG_GROUP_NAME"
-    ]
+    "key": ["InvocationLoggingConstruct", "INVOCATION_LOG_GROUP_NAME"]
   },
   {
     "path": "infra/constructs/leading-keys.ts",
     "type": "file",
     "summary": "Builds the DynamoDB condition that limits an IAM statement to items with given partition keys.",
     "details": "The condition also requires a leading key to exist, so a key-less action such as Scan or PartiQL gets no access. The query API, cost control and ingestion constructs share it.",
-    "key": [
-      "leadingKeysCondition"
-    ]
+    "key": ["leadingKeysCondition"]
   },
   {
     "path": "infra/constructs/log-retention.ts",
     "type": "file",
     "summary": "Helper that makes a log group with a fixed retention time.",
     "details": "opsLogGroup gives each Lambda and state machine log group a bounded retention (a month), so logs do not grow forever.",
-    "key": [
-      "opsLogGroup"
-    ]
+    "key": ["opsLogGroup"]
   },
   {
     "path": "infra/constructs/observability-construct.ts",
     "type": "file",
     "summary": "Metrics, the CloudWatch dashboard and alarms derived from the query audit log.",
     "details": "Metric filters read JSON fields the query Lambda writes, so metrics and the audit trail agree. It alarms on Bedrock throttles, on refused questions (refusalAlarmCount or more within refusalAlarmMinutes, default 3 within 15 minutes, however many were answered), on audit delivery failures, and on the first over-cap, permanent retrieval or generation error or grounding outage. parseRefusalAlarmSetting checks the 2 refusal settings for CDK synth and the production config. The dashboard keeps a refusal rate chart and draws cost widgets from the unit prices.",
-    "key": [
-      "ObservabilityConstruct",
-      "QUERY_METRICS_NAMESPACE",
-      "parseRefusalAlarmSetting",
-      "REFUSAL_ALARM_SETTINGS"
-    ]
+    "key": ["ObservabilityConstruct", "QUERY_METRICS_NAMESPACE", "parseRefusalAlarmSetting", "REFUSAL_ALARM_SETTINGS"]
   },
   {
     "path": "infra/constructs/ops-alarm.ts",
     "type": "file",
     "summary": "Shared helpers that create CloudWatch alarms wired to the ops alert topic.",
     "details": "opsAlarm makes a normal alarm, executionAlarms makes the 2 alarms for a state machine and logEventAlarm turns a log term into a metric filter and first-event alarm. Alarms about silence treat missing data as breaching. It also holds the metric namespace of the ingestion alarms (INGESTION_METRIC_NAMESPACE).",
-    "key": [
-      "opsAlarm",
-      "executionAlarms",
-      "logEventAlarm",
-      "INGESTION_METRIC_NAMESPACE"
-    ]
+    "key": ["opsAlarm", "executionAlarms", "logEventAlarm", "INGESTION_METRIC_NAMESPACE"]
   },
   {
     "path": "infra/constructs/query-api-construct.test.ts",
@@ -1678,10 +1418,7 @@
     "type": "file",
     "summary": "The /query edge: API Gateway REST API, the query Lambda and its permissions.",
     "details": "Builds the query Lambda with its settings as environment variables, the 2 guardrails, the API with throttling and an optional CORS route, the /feedback route and the IAM role. It adds alarms and applies the API protection mode.",
-    "key": [
-      "QueryApiConstruct",
-      "GATEWAY_ERROR_KINDS"
-    ]
+    "key": ["QueryApiConstruct", "GATEWAY_ERROR_KINDS"]
   },
   {
     "path": "infra/constructs/query-guardrails.test.ts",
@@ -1710,9 +1447,7 @@
     "type": "file",
     "summary": "The Bedrock knowledge base stored on S3 Vectors, with its data sources.",
     "details": "Creates the vector bucket and index, the knowledge base as a native CloudFormation resource and one data source per indexed prefix, with semantic chunking. One custom resource enables full-text search on the index. The embedding model comes from context embeddingModelArn, which has no default. Chunking, dimension and metric cannot change in place.",
-    "key": [
-      "S3VectorsKbConstruct"
-    ]
+    "key": ["S3VectorsKbConstruct"]
   },
   {
     "path": "infra/constructs/importer-lambda.test.ts",
@@ -1730,44 +1465,28 @@
     "type": "file",
     "summary": "Creates the importer Lambda, its alarms and its permissions for one text source (GitLab or Confluence).",
     "details": "Each source has one importer that writes employee-readable pages to the Corpus bucket and marks removals. Its role may list the bucket and get, put and delete objects only under its own source prefix and state folder, and read only its own source lock and last complete sync. It has reserved concurrency, a 15 minute timeout and alarms on errors, duration and logged events. The import workflow calls it once per project or space. SOURCE_IMPORTS holds the per-source configuration.",
-    "key": [
-      "ImporterLambda",
-      "SOURCE_IMPORTS",
-      "importerFunction",
-      "addImporterLogAlarms",
-      "grantSourceLock"
-    ]
+    "key": ["ImporterLambda", "SOURCE_IMPORTS", "importerFunction", "addImporterLogAlarms", "grantSourceLock"]
   },
   {
     "path": "infra/constructs/source-mock-construct.ts",
     "type": "file",
     "summary": "Dev-only fake GitLab and Confluence APIs for a sync test.",
     "details": "Creates an HTTP API and one Lambda with fixed data, plus 2 fake secrets for the importers. It exists only with context sourceMock=true and holds no real content.",
-    "key": [
-      "SourceMock"
-    ]
+    "key": ["SourceMock"]
   },
   {
     "path": "infra/constructs/static-site-construct.ts",
     "type": "file",
     "summary": "A private S3 bucket behind CloudFront that serves a pre-built static site.",
     "details": "Only CloudFront can read the bucket, through Origin Access Control. A bucket upload step puts the built files in place and clears the CloudFront cache. The docs stack uses it.",
-    "key": [
-      "StaticSiteConstruct"
-    ]
+    "key": ["StaticSiteConstruct"]
   },
   {
     "path": "infra/constructs/sync-steps.ts",
     "type": "file",
     "summary": "Parts shared by the import and index workflows.",
     "details": "Holds the freshness metric names, the indexing request contract, the owner names, the JSONata (a query language used inside Step Functions) expressions the one email both machines send, and each machine's fixed name and execution role, which trusts Step Functions only for that machine. The email holds only the source, the error name and the execution ARN.",
-    "key": [
-      "SYNC_METRIC_NAMESPACE",
-      "INDEX_REQUEST",
-      "OWNERS",
-      "EXECUTION",
-      "syncMachineIdentity"
-    ]
+    "key": ["SYNC_METRIC_NAMESPACE", "INDEX_REQUEST", "OWNERS", "EXECUTION", "syncMachineIdentity"]
   },
   {
     "path": "infra/constructs/sync-timing.test.ts",
@@ -1789,13 +1508,7 @@
     "type": "file",
     "summary": "One place for every sync timeout, retry, ownership time and schedule.",
     "details": "SYNC_TIMING holds timeouts and retry settings. IMPORT_LOCK and INDEX_LOCK are the fixed ownership times (45,000 s and 86,400 s). The schedule runs at 03:00 and 12:00 UTC, and the freshness window derives from it.",
-    "key": [
-      "SYNC_TIMING",
-      "IMPORT_LOCK",
-      "INDEX_LOCK",
-      "SYNC_SCHEDULE_EXPRESSION",
-      "FRESHNESS_ALARM_PERIOD"
-    ]
+    "key": ["SYNC_TIMING", "IMPORT_LOCK", "INDEX_LOCK", "SYNC_SCHEDULE_EXPRESSION", "FRESHNESS_ALARM_PERIOD"]
   },
   {
     "path": "infra/lambdas/",
@@ -1827,11 +1540,7 @@
     "type": "file",
     "summary": "Budget watcher Lambda: turns on the Spend stop when the monthly budget hits 100% actual.",
     "details": "Checks that the SNS message is a real AWS Budgets notification for the right budget, then writes the Spend stop item to the system state DynamoDB table. The query path then refuses every answer until a person resets it. An unrecognised message only logs and alarms.",
-    "key": [
-      "handler",
-      "setSpendStop",
-      "identifyBudgetNotification"
-    ]
+    "key": ["handler", "setSpendStop", "identifyBudgetNotification"]
   },
   {
     "path": "infra/lambdas/eval-runner/",
@@ -1845,9 +1554,7 @@
     "type": "file",
     "summary": "Scheduled evaluation runner Lambda.",
     "details": "Runs the evaluation set through the deployed /query API with the shared runner module, reads each audit record by trace id and logs one eval-run line with the results. Scoring happens offline afterwards.",
-    "key": [
-      "handler"
-    ]
+    "key": ["handler"]
   },
   {
     "path": "infra/lambdas/eval-runner/index.test.ts",
@@ -1895,10 +1602,7 @@
     "type": "file",
     "summary": "Mock GitLab and Confluence API Lambda with fixed data.",
     "details": "Answers only the calls the importers make, for project meridian/handbook and space ENG. Switches add latency and alternating 429 windows with Retry-After. It ignores credentials.",
-    "key": [
-      "handler",
-      "rateLimited"
-    ]
+    "key": ["handler", "rateLimited"]
   },
   {
     "path": "scripts/",
@@ -1919,35 +1623,21 @@
     "type": "file",
     "summary": "The only laptop deploy path: pre-deploy checks, cdk diff and deploy for the dev stacks.",
     "details": "Reads the model ARN live from Bedrock so the required context is never forgotten. With no flag it only shows the diff, --checks runs read-only account checks and --deploy deploys after the checks pass. EMBEDDING_MODEL_ARN overrides the embedding model that cdk.json sets. It refuses a non-dev account.",
-    "key": [
-      "--checks",
-      "--deploy",
-      "--yes"
-    ]
+    "key": ["--checks", "--deploy", "--yes"]
   },
   {
     "path": "scripts/deploy-production.ts",
     "type": "file",
     "summary": "The only production deploy tool, with 3 commands: validate, review and deploy.",
     "details": "validate checks the config shape. review checks the live account, tags and model regions, runs cdk diff and writes a review artifact bound to the templates. deploy runs only in GitLab CI and only for what that artifact names.",
-    "key": [
-      "readReview",
-      "assertReviewed",
-      "templatesSha256",
-      "option"
-    ]
+    "key": ["readReview", "assertReviewed", "templatesSha256", "option"]
   },
   {
     "path": "scripts/grounding-guardrail-check.ts",
     "type": "file",
     "summary": "Post-deploy check of the published grounding guardrail.",
     "details": "Reads the version the query Lambda calls with the Bedrock SDK and checks that it is a numbered version, READY, on the Standard tier with the expected threshold. deploy-production.ts uses it.",
-    "key": [
-      "groundingGuardrailProblems",
-      "liveGuardrailProblems",
-      "readBackProblems",
-      "queryLambdaGuardrail"
-    ]
+    "key": ["groundingGuardrailProblems", "liveGuardrailProblems", "readBackProblems", "queryLambdaGuardrail"]
   },
   {
     "path": "scripts/lint-mermaid.mjs",
@@ -1975,11 +1665,7 @@
     "type": "file",
     "summary": "Builds the explorer page, with its Code path map tab, from the template, the file map and the code path data.",
     "details": "Puts map.json and the code path data into the placeholders of template.html and writes docs/system/repo-explorer.html. It also copies players.js and players.css, under a generated-file header, to docs/javascripts/ and docs/stylesheets/. For the code path data it finds each cited anchor in the working tree, reads the excerpt around it and works out the layout; it fails with the citation and the reason when a file is missing or an anchor matches no line or more than 1. Run it with node scripts/repo-explorer/build.mjs after any change to its inputs or after a code change that moves a cited line.",
-    "key": [
-      "buildExplorer",
-      "buildCodePathData",
-      "anchorLines"
-    ]
+    "key": ["buildExplorer", "buildCodePathData", "anchorLines"]
   },
   {
     "path": "scripts/repo-explorer/code-path-map.json",
@@ -2000,13 +1686,7 @@
     "type": "file",
     "summary": "The step-by-step players of Ask a question, Sync, and Ops and alarms: the drawing code, the diagrams, and every step and scenario.",
     "details": "The build copies it to docs/javascripts/players.js. A docs page places a player with a div of class hiba-player whose data-player names the player and whose optional data-steps lists the step ids to show; the explorer page draws its 3 players with HibaPlayers.mount.",
-    "key": [
-      "makePlayer",
-      "mount",
-      "QDEF",
-      "SDEF",
-      "ODEF"
-    ]
+    "key": ["makePlayer", "mount", "QDEF", "SDEF", "ODEF"]
   },
   {
     "path": "scripts/repo-explorer/players.css",
@@ -2478,10 +2158,7 @@
     "type": "file",
     "summary": "Loads the list of allowed projects or spaces from a JSON file in the Lambda package.",
     "details": "At cold start it reads allowed-projects.json or allowed-spaces.json from the Lambda package folder and checks it. A missing, empty or malformed file throws a ConfigError, so a bad file never means \"index everything\".",
-    "key": [
-      "loadAllowlist",
-      "bundleDir"
-    ]
+    "key": ["loadAllowlist", "bundleDir"]
   },
   {
     "path": "ingestion/aws/clients.ts",
@@ -2516,146 +2193,98 @@
     "type": "file",
     "summary": "Reads, lists, writes and deletes objects in the corpus bucket with conditional S3 requests.",
     "details": "Every put and delete carries an If-Match or If-None-Match condition, so a late or concurrent writer cannot overwrite newer bytes. A refused condition throws PreconditionRefused. The scope run and the cleanup call this store.",
-    "key": [
-      "CorpusStore"
-    ]
+    "key": ["CorpusStore"]
   },
   {
     "path": "ingestion/aws/freshness-metric.ts",
     "type": "file",
     "summary": "Publishes a CloudWatch metric that says a source finished a complete sync.",
     "details": "The finalisation Lambda calls it after the commit. If CloudWatch fails, it logs a RAG_SYNC_METRIC_FAILED line and returns false, and the committed result stays valid.",
-    "key": [
-      "publishFreshness"
-    ]
+    "key": ["publishFreshness"]
   },
   {
     "path": "ingestion/aws/inspection.ts",
     "type": "file",
     "summary": "Asks Step Functions and Bedrock whether an execution or an indexing job is still running.",
     "details": "The source lock uses these answers to decide if a held lock is safe to recover. Service and connection errors become InspectionFailed, and any other error is a coding error that propagates.",
-    "key": [
-      "executionStatus",
-      "bedrockHasActiveJob",
-      "ACTIVE_JOB_STATUSES",
-      "ENDED_JOB_STATUSES"
-    ]
+    "key": ["executionStatus", "bedrockHasActiveJob", "ACTIVE_JOB_STATUSES", "ENDED_JOB_STATUSES"]
   },
   {
     "path": "ingestion/aws/s3-conditional.ts",
     "type": "file",
     "summary": "Shared helpers that recognise a refused conditional S3 request or a missing key.",
     "details": "The SDK has no class for a failed condition, so these functions read the error name and HTTP status (412, 409). The corpus store and the state store both use them.",
-    "key": [
-      "refusalStatus",
-      "isMissingKey",
-      "S3Sender"
-    ]
+    "key": ["refusalStatus", "isMissingKey", "S3Sender"]
   },
   {
     "path": "ingestion/aws/secrets.ts",
     "type": "file",
     "summary": "Reads the GitLab token and the Confluence email and token from Secrets Manager.",
     "details": "It reads the secret once at cold start and never logs it. The GitLab secret is either a raw token or JSON with a token key.",
-    "key": [
-      "readGitLabToken",
-      "readConfluenceCredentials"
-    ]
+    "key": ["readGitLabToken", "readConfluenceCredentials"]
   },
   {
     "path": "ingestion/aws/send-client.ts",
     "type": "file",
     "summary": "Defines the 1-method interface that the control path needs from an AWS SDK client.",
     "details": "The interface has only send(command). Tests pass a hand-written fake that has the same method, so no mocking library is needed.",
-    "key": [
-      "SendClient"
-    ]
+    "key": ["SendClient"]
   },
   {
     "path": "ingestion/aws/source-lock.ts",
     "type": "file",
     "summary": "Keeps 1 DynamoDB lock record per source so only 1 import or index run writes at a time.",
     "details": "The import workflow acquires the lock before its first write, the index workflow takes it over, and the finalisation commits the last complete sync and releases it. A held lock is recovered only when its execution has ended and recovery is safe. It talks to the control table in DynamoDB.",
-    "key": [
-      "DynamoSourceLock",
-      "LockTimes",
-      "NO_ACQUIRE_TIMES"
-    ]
+    "key": ["DynamoSourceLock", "LockTimes", "NO_ACQUIRE_TIMES"]
   },
   {
     "path": "ingestion/aws/state-store.ts",
     "type": "file",
     "summary": "Reads and writes the state file of each scope in S3 under an ETag chain.",
     "details": "The state file lives at ingestion-state/<source>/<scope>.json, outside every indexed prefix. Each write is conditional on the previous ETag, and a lost race throws StateConflict (defined in core/errors.ts), which the scope run turns into ScopeOwned.",
-    "key": [
-      "StateStore"
-    ]
+    "key": ["StateStore"]
   },
   {
     "path": "ingestion/aws/transient.ts",
     "type": "file",
     "summary": "Turns throttling and temporary AWS errors into one named error, TransientAwsError.",
     "details": "Step Functions retries a Lambda failure by error name, and SDK errors have many names. The handlers wrap a transient error as TransientAwsError, which the state machine retry list names.",
-    "key": [
-      "TransientAwsError",
-      "retryableAsTransient",
-      "isTransientAwsError",
-      "isAwsCallError"
-    ]
+    "key": ["TransientAwsError", "retryableAsTransient", "isTransientAwsError", "isAwsCallError"]
   },
   {
     "path": "ingestion/core/cleanup-by-prefix.ts",
     "type": "file",
     "summary": "Removes the content of scopes that left the allowlist, by S3 prefix.",
     "details": "It finds state files whose scope is no longer allowed, takes the owner mark on each, deletes the corpus objects in batches of 1000 and then the state file. It refuses the whole call if a removed scope overlaps a configured one, and it stops at once on an empty allowlist.",
-    "key": [
-      "cleanupByPrefix",
-      "CleanupUnsafe",
-      "CLEANUP_BATCH"
-    ]
+    "key": ["cleanupByPrefix", "CleanupUnsafe", "CLEANUP_BATCH"]
   },
   {
     "path": "ingestion/core/env.ts",
     "type": "file",
     "summary": "Reads required environment variables and parses allowlist text.",
     "details": "The readers (required, requiredInt) and the allowlist parser fail at cold start with a clear ConfigError instead of mid-run. The allowlist parser rejects a missing, empty or malformed list.",
-    "key": [
-      "required",
-      "requiredInt",
-      "parseAllowlist",
-      "ConfigError"
-    ]
+    "key": ["required", "requiredInt", "parseAllowlist", "ConfigError"]
   },
   {
     "path": "ingestion/core/confluence-content.ts",
     "type": "file",
     "summary": "Builds the stored text and the metadata file of 1 Confluence page.",
     "details": "The body is the rendered export_view HTML, stored as it is. Identical input gives identical text, so the content SHA check writes only real changes. Object keys come from documentKey in state.ts.",
-    "key": [
-      "pageText",
-      "buildPageMetadata",
-      "ConfluencePage"
-    ]
+    "key": ["pageText", "buildPageMetadata", "ConfluencePage"]
   },
   {
     "path": "ingestion/core/confluence-scope-adapter.ts",
     "type": "file",
     "summary": "The Confluence adapter: lists 1 space as a complete inventory and reads 1 page.",
     "details": "A listing runs in 3 phases (current pages, the deprecated labels, the pages that carry them), each with its own saved cursor. A page change token combines version, deprecated flag and title. A failed request throws ListingUnavailable, never a partial set. The page token carries the complete listing's deprecated flag into the metadata.",
-    "key": [
-      "ConfluenceScopeAdapter",
-      "pageToken"
-    ]
+    "key": ["ConfluenceScopeAdapter", "pageToken"]
   },
   {
     "path": "ingestion/core/confluence-source.ts",
     "type": "file",
     "summary": "The interface of the Confluence client, so tests can replace the network.",
     "details": "It defines the page summary shape, the label listing shapes and the methods the adapter calls. The HTTP client in sources implements it.",
-    "key": [
-      "ConfluenceSource",
-      "PageSummary"
-    ]
+    "key": ["ConfluenceSource", "PageSummary"]
   },
   {
     "path": "ingestion/core/errors.ts",
@@ -2678,297 +2307,182 @@
     "type": "file",
     "summary": "Byte and time formats the sync writes and compares: stable JSON, content hash, UTC time.",
     "details": "stableJson sorts object keys so the same data always gives the same text, which lets the SHA check see only real changes. trimText, trimTextStart, trimTextEnd and splitTextLines trim and split text on Unicode whitespace, and UTC_SECONDS_ISO is the one pattern for a UTC time in whole seconds.",
-    "key": [
-      "stableJson",
-      "contentSha",
-      "utcIso",
-      "singlePutEtag",
-      "trimText"
-    ]
+    "key": ["stableJson", "contentSha", "utcIso", "singlePutEtag", "trimText"]
   },
   {
     "path": "ingestion/core/gitlab-content.ts",
     "type": "file",
     "summary": "Cleans GitLab Markdown and builds its metadata file.",
     "details": "It normalises text, reads front matter, parses author-declared identifiers (such as Jira keys) and builds the metadata file. All output is deterministic, so the content SHA check writes only real changes. Object keys come from documentKey in state.ts. The scope adapter supplies the file's last commit timestamp for modified_at.",
-    "key": [
-      "normalize",
-      "parseFrontMatter",
-      "parseIdentifiers",
-      "buildMetadata"
-    ]
+    "key": ["normalize", "parseFrontMatter", "parseIdentifiers", "buildMetadata"]
   },
   {
     "path": "ingestion/core/gitlab-scope-adapter.ts",
     "type": "file",
     "summary": "The GitLab adapter: lists 1 project and reads 1 Markdown file.",
     "details": "An unchanged project costs 2 requests. A moved head on the same branch gives a delta from a compare; anything else (no cursor, changed branch, failed compare, too many paths) gives a complete tree walk. A failed request throws ListingUnavailable.",
-    "key": [
-      "GitLabScopeAdapter",
-      "COMPARE_MAX_PATHS"
-    ]
+    "key": ["GitLabScopeAdapter", "COMPARE_MAX_PATHS"]
   },
   {
     "path": "ingestion/core/gitlab-source.ts",
     "type": "file",
     "summary": "The interface of the GitLab client, so tests can replace the network.",
     "details": "It defines the project head, the compare entry and the file shapes plus the methods the adapter calls. The HTTP client in sources implements it.",
-    "key": [
-      "GitLabSource",
-      "ProjectHead",
-      "GitLabFile"
-    ]
+    "key": ["GitLabSource", "ProjectHead", "GitLabFile"]
   },
   {
     "path": "ingestion/core/index-request.ts",
     "type": "file",
     "summary": "Defines and validates the 5-key indexing request that the import workflow sends over SQS.",
     "details": "The request holds source, importId, snapshotCapturedAt, importComplete and partial. The consumer, the acceptance Lambda and the finalisation all check a request with parseIndexRequest. executionName builds the index workflow run name.",
-    "key": [
-      "parseIndexRequest",
-      "IndexRequest",
-      "RequestRejected",
-      "executionName",
-      "REQUEST_KEYS"
-    ]
+    "key": ["parseIndexRequest", "IndexRequest", "RequestRejected", "executionName", "REQUEST_KEYS"]
   },
   {
     "path": "ingestion/core/metadata.ts",
     "type": "file",
     "summary": "The metadata file shared by every source: typed attributes, size budget and the deprecated mark.",
     "details": "The Knowledge Base caps custom metadata at 1 KB and 35 keys, so the budget is 921 bytes, which always binds before the key limit. fit trims a list attribute until the file fits, and markDeprecated sets deprecated true on a stored file.",
-    "key": [
-      "serializeMetadata",
-      "checkBudget",
-      "fit",
-      "markDeprecated",
-      "typedAttributes"
-    ]
+    "key": ["serializeMetadata", "checkBudget", "fit", "markDeprecated", "typedAttributes"]
   },
   {
     "path": "ingestion/core/plan.ts",
     "type": "file",
     "summary": "The pure planner: what to remove, fetch, skip or retry, and the write order of 1 document.",
     "details": "It takes the state and a listing and returns removals, refs (documents to fetch) and held-back skips. It also decides what a read result means (classify), which S3 operations follow (operationsFor), and how the state changes (recordChange, finish). It does no I/O.",
-    "key": [
-      "plan",
-      "classify",
-      "operationsFor",
-      "recordChange",
-      "finish"
-    ]
+    "key": ["plan", "classify", "operationsFor", "recordChange", "finish"]
   },
   {
     "path": "ingestion/core/retry.ts",
     "type": "file",
     "summary": "Retries temporary HTTP errors and limits the request rate for every source call.",
     "details": "A call runs at most 4 times. A Retry-After (in seconds or as an HTTP date) is waited in full when it fits the time this Lambda call can still sleep, and otherwise throws WaitRequired so the worker saves its progress and Step Functions waits. The scope run turns a wait of more than 3,600 s into a failed project or space. Without Retry-After it waits a jittered backoff, and it stops when the run waits more than 180 s in total. The policy also spaces requests to a calls-per-minute limit and counts requests and HTTP 429 answers.",
-    "key": [
-      "RetryPolicy",
-      "HttpError",
-      "WaitRequired",
-      "retryAfterSeconds",
-      "MAX_REQUESTED_WAIT_SECONDS"
-    ]
+    "key": ["RetryPolicy", "HttpError", "WaitRequired", "retryAfterSeconds", "MAX_REQUESTED_WAIT_SECONDS"]
   },
   {
     "path": "ingestion/core/scope-adapter.ts",
     "type": "file",
     "summary": "The interface between a source adapter and the scope run: list, read and retryRef.",
     "details": "It defines the listing, ref and read result types only. A new source adds an adapter that implements ScopeAdapter, and the scope run needs no change.",
-    "key": [
-      "ScopeAdapter",
-      "Ref",
-      "Listing",
-      "ListOutcome",
-      "ReadResult"
-    ]
+    "key": ["ScopeAdapter", "Ref", "Listing", "ListOutcome", "ReadResult"]
   },
   {
     "path": "ingestion/core/scope-file.ts",
     "type": "file",
     "summary": "The open state file of 1 scope: who may write it, and how it is read and written.",
     "details": "It checks the source lock, reads the state file, takes the owner mark only when the call has documents to fetch or remove, lists and plans. An unchanged scope costs 1 state read and 0 writes; a call that only saves a listing or moves the cursor writes the state file once, with no owner mark. The cleanup reuses openScope and takeOwnerMark.",
-    "key": [
-      "openScope",
-      "takeOwnerMark",
-      "startScope",
-      "StateStorePort"
-    ]
+    "key": ["openScope", "takeOwnerMark", "startScope", "StateStorePort"]
   },
   {
     "path": "ingestion/core/scope-run.ts",
     "type": "file",
     "summary": "The scope run: 1 whole call of 1 scope, with the batches and the corpus writes.",
     "details": "It starts the call through scope-file.ts, applies the removals, writes the documents in batches of 25 in a fixed order with conditional writes, then ends the listing and clears the owner mark. It reaches S3 through the state and corpus ports.",
-    "key": [
-      "runScope",
-      "CorpusPort",
-      "RunScopeDeps"
-    ]
+    "key": ["runScope", "CorpusPort", "RunScopeDeps"]
   },
   {
     "path": "ingestion/core/scope-worker.ts",
     "type": "file",
     "summary": "Runs 1 call of 1 import workflow child: checks the event and the lock, then runs the scope.",
     "details": "An unusable event (wrong source, no owner, scope outside the allowlist) throws ImportRequestInvalid before any request. Otherwise it builds the scope run dependencies and returns more, retry, complete or failed.",
-    "key": [
-      "scopeCall",
-      "ImportEvent",
-      "LambdaCall"
-    ]
+    "key": ["scopeCall", "ImportEvent", "LambdaCall"]
   },
   {
     "path": "ingestion/core/source-lock-port.ts",
     "type": "file",
     "summary": "The read-only view of the source lock that the import path uses.",
     "details": "assertOwner reads the lock record and throws LockLost unless this call still owns the source, is before the expiry and has no drain. The importer and the cleanup call it before each write.",
-    "key": [
-      "assertOwner",
-      "SourceLockPort",
-      "LockHolderPort",
-      "isImportOwner"
-    ]
+    "key": ["assertOwner", "SourceLockPort", "LockHolderPort", "isImportOwner"]
   },
   {
     "path": "ingestion/core/source-record.ts",
     "type": "file",
     "summary": "Names, errors and item shapes of the source lock record and the last complete sync item.",
     "details": "It defines the DynamoDB attribute names, the owner prefixes (import# and index#), the lock errors (SourceLocked, LockLost, CommitSuperseded) and lastCompleteSyncItem. It does no DynamoDB calls.",
-    "key": [
-      "lastCompleteSyncItem",
-      "LockLost",
-      "SourceLocked",
-      "CommitSuperseded",
-      "parseExecution"
-    ]
+    "key": ["lastCompleteSyncItem", "LockLost", "SourceLocked", "CommitSuperseded", "parseExecution"]
   },
   {
     "path": "ingestion/core/state.ts",
     "type": "file",
     "summary": "The scope state file: types, strict parser, stable serialiser and S3 key rules.",
     "details": "The state file holds everything the sync remembers about 1 scope: cursor, stored documents, held-back documents and the saved listing. The parser fails closed on any other shape. The key helpers build state, prefix and document keys.",
-    "key": [
-      "parseState",
-      "serializeState",
-      "emptyState",
-      "stateKey",
-      "documentKey"
-    ]
+    "key": ["parseState", "serializeState", "emptyState", "stateKey", "documentKey"]
   },
   {
     "path": "ingestion/handlers/accept-index-request.ts",
     "type": "file",
     "summary": "Lambda that grants a source to an import run and accepts an index request.",
     "details": "It handles 2 actions from Step Functions. acquireImport takes the source lock for 1 import workflow run or answers not acquired. acceptIndexRequest validates the indexing request and moves the lock to the index workflow run. It talks to DynamoDB, Step Functions and Bedrock.",
-    "key": [
-      "handler",
-      "handleAcceptance",
-      "accept",
-      "acquire"
-    ]
+    "key": ["handler", "handleAcceptance", "accept", "acquire"]
   },
   {
     "path": "ingestion/handlers/cleanup-removed-content.ts",
     "type": "file",
     "summary": "Lambda that runs the cleanup by prefix for 1 source.",
     "details": "The event is source and owner. It checks the source lock, loads the allowlist, and calls cleanupByPrefix with the state store and corpus store. It answers done or more, plus the deferred scopes.",
-    "key": [
-      "handler"
-    ]
+    "key": ["handler"]
   },
   {
     "path": "ingestion/handlers/importer-config.ts",
     "type": "file",
     "summary": "Reads the importer settings from the environment and the bundled allowlist.",
     "details": "It returns the GitLab or Confluence settings (base URL, secret ARN, allowlist, rate settings) and fails at cold start when a variable or list is missing. The GitLab base URL has no default.",
-    "key": [
-      "gitlabConfig",
-      "confluenceConfig"
-    ]
+    "key": ["gitlabConfig", "confluenceConfig"]
   },
   {
     "path": "ingestion/handlers/confluence-import.ts",
     "type": "file",
     "summary": "Lambda entry point of the Confluence importer.",
     "details": "It says how to build the Confluence adapter (read credentials, create the HTTP source) and hands each call to runImport. Step Functions calls it once per space call.",
-    "key": [
-      "handler"
-    ]
+    "key": ["handler"]
   },
   {
     "path": "ingestion/handlers/finalise-index.ts",
     "type": "file",
     "summary": "Lambda that finishes an index workflow run: commits or releases the source lock.",
     "details": "The event names 1 result: a Bedrock ingestion job, a start error or a status error. A clean job after a complete import commits the last complete sync and releases the lock in 1 transaction, then publishes the freshness metric. An uncertain result keeps the lock for the next inspection.",
-    "key": [
-      "handler",
-      "finalise",
-      "handleFinalise",
-      "DEFINITIVE_START_ERRORS"
-    ]
+    "key": ["handler", "finalise", "handleFinalise", "DEFINITIVE_START_ERRORS"]
   },
   {
     "path": "ingestion/handlers/gitlab-import.ts",
     "type": "file",
     "summary": "Lambda entry point of the GitLab importer.",
     "details": "It says how to build the GitLab adapter (read the token, create the HTTP source) and hands each call to runImport. Step Functions calls it once per project call.",
-    "key": [
-      "handler"
-    ]
+    "key": ["handler"]
   },
   {
     "path": "ingestion/handlers/index-consumer.ts",
     "type": "file",
     "summary": "SQS consumer that starts 1 index workflow run for each indexing request.",
     "details": "It reads source and importId from the message and starts a Step Functions run named after them. A duplicate message with the same input is accepted; a different input or any other error fails the message, so SQS retries and then sends it to the dead letter queue.",
-    "key": [
-      "handler",
-      "handle",
-      "RunConflict"
-    ]
+    "key": ["handler", "handle", "RunConflict"]
   },
   {
     "path": "ingestion/handlers/run-import.ts",
     "type": "file",
     "summary": "The importer body shared by both sources: builds the stores and lock, then runs 1 scope call.",
     "details": "It creates the S3, DynamoDB and Secrets Manager clients, the corpus and state stores and the retry policy (paced at the request rate divided by concurrency), then calls scopeCall. Each source handler only supplies how to build its adapter.",
-    "key": [
-      "runImport",
-      "BuildWiring"
-    ]
+    "key": ["runImport", "BuildWiring"]
   },
   {
     "path": "ingestion/sources/confluence-client.ts",
     "type": "file",
     "summary": "Confluence Cloud REST v2 client: lists space pages and labels, reads 1 page.",
     "details": "It finds the space id, lists current pages by cursor without bodies, lists the space labels and the pages with a deprecated label, and reads 1 page as export_view HTML. A failed listing throws ListingUnavailable. It is read-only. Page reads keep the listing's deprecated flag and do not request embedded labels.",
-    "key": [
-      "ConfluenceHttpSource"
-    ]
+    "key": ["ConfluenceHttpSource"]
   },
   {
     "path": "ingestion/sources/gitlab-client.ts",
     "type": "file",
     "summary": "GitLab REST v4 client: reads the project head, compares, walks the tree and reads files.",
     "details": "head costs 2 calls, compare returns changed paths, listTreePage returns blob ids page by page, and readFile reads 1 file at the head commit. A failed listing throws ListingUnavailable, never a partial tree. A project with no default branch, or a reply without a web URL, tree item id or last commit id, is a malformed response: no fallback value stands in.",
-    "key": [
-      "GitLabHttpSource",
-      "GitLabHttpSourceOptions"
-    ]
+    "key": ["GitLabHttpSource", "GitLabHttpSourceOptions"]
   },
   {
     "path": "ingestion/sources/http.ts",
     "type": "file",
     "summary": "The shared fetch-based JSON GET with a 30 second timeout and https-only base URLs.",
     "details": "validatedHttpsBase checks a setting once, and getJson sends a request through the retry policy and reads the JSON reply. Both source clients use it.",
-    "key": [
-      "getJson",
-      "validatedHttpsBase",
-      "TIMEOUT_MS",
-      "InvalidSettingError",
-      "MalformedResponse"
-    ]
+    "key": ["getJson", "validatedHttpsBase", "TIMEOUT_MS", "InvalidSettingError", "MalformedResponse"]
   },
   {
     "path": "ingestion/tests/live/cleanup.live.test.ts",
@@ -3024,9 +2538,7 @@
     "type": "file",
     "summary": "Holds the fake AWS services that the mocked SDK clients of a handler test send to.",
     "details": "A handler builds its own SDK clients, so a test replaces the client classes with vi.mock. Each mocked client sends its commands to the fake S3, DynamoDB or Secrets Manager that the test puts here.",
-    "key": [
-      "aws"
-    ]
+    "key": ["aws"]
   },
   {
     "path": "ingestion/tests/support/calls.ts",
@@ -3089,10 +2601,7 @@
     "type": "file",
     "summary": "Whole paged listings for client and source-mock tests.",
     "details": "Only tests need complete lists in memory. These helpers collect the client pages and union the pages of every deprecated label; production adapters save cursors in the state file.",
-    "key": [
-      "gitlabFiles",
-      "confluencePages"
-    ]
+    "key": ["gitlabFiles", "confluencePages"]
   },
   {
     "path": "frontend/",
@@ -3130,13 +2639,6 @@
     "key": []
   },
   {
-    "path": "frontend/eslint.config.mjs",
-    "type": "file",
-    "summary": "ESLint setup for the frontend workspace.",
-    "details": "It checks React hook rules and accessibility rules only. The root config ignores this folder, so this file is the only linter here.",
-    "key": []
-  },
-  {
     "path": "frontend/package.json",
     "type": "file",
     "summary": "Root manifest of the frontend workspace.",
@@ -3162,9 +2664,7 @@
     "type": "file",
     "summary": "Types of the rag settings that Backstage config accepts.",
     "details": "Describes apiBaseUrl, timeoutMs and the secret sharedSecret. Backstage reads it as the config schema and keeps the secret out of the browser.",
-    "key": [
-      "Config"
-    ]
+    "key": ["Config"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/package.json",
@@ -3185,29 +2685,21 @@
     "type": "file",
     "summary": "Entry of the server plugin package.",
     "details": "It exports the plugin as the default export, so a host adds it with backend.add.",
-    "key": [
-      "default"
-    ]
+    "key": ["default"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/src/plugin.ts",
     "type": "file",
     "summary": "Registers the rag backend plugin with Backstage.",
     "details": "On start it builds the router from the Backstage auth, user info, config and logger services and mounts it on the plugin's HTTP path.",
-    "key": [
-      "ragPlugin"
-    ]
+    "key": ["ragPlugin"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/src/router.ts",
     "type": "file",
     "summary": "Routes POST /query and /feedback and forwards them to the query API.",
     "details": "It accepts only signed-in users, adds a hashed user id and the optional shared secret, limits questions per user and in total, retries one API Gateway throttle and maps failures to the API's error kinds.",
-    "key": [
-      "createRouter",
-      "RagRouterOptions",
-      "RagRouterConfig"
-    ]
+    "key": ["createRouter", "RagRouterOptions", "RagRouterConfig"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag-backend/test/",
@@ -3298,38 +2790,28 @@
     "type": "file",
     "summary": "Draws one answer or refusal.",
     "details": "An answer shows Markdown with numbered source links, source chips, index warnings, a copy button, feedback buttons and the data age. It draws no images, because an image would load from any address without a click. A refusal shows an amber box instead.",
-    "key": [
-      "AnswerView",
-      "IndexNotice"
-    ]
+    "key": ["AnswerView", "IndexNotice"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/CitationCard.tsx",
     "type": "file",
     "summary": "Draws one numbered source chip.",
     "details": "Shows the number, the title as a link when the address is a web link, and an optional updated date.",
-    "key": [
-      "CitationCard"
-    ]
+    "key": ["CitationCard"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/FeedbackControl.tsx",
     "type": "file",
     "summary": "Thumbs-up and report-a-problem buttons under an answer.",
     "details": "Thumbs-up sends at once. Thumbs-down opens a form with 4 optional category chips and a comment, then shows Thanks or an error. It manages keyboard focus.",
-    "key": [
-      "FeedbackControl"
-    ]
+    "key": ["FeedbackControl"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/RagChat.tsx",
     "type": "file",
     "summary": "The chat component: thread of questions and answers with the question box below.",
     "details": "It shows the empty state, each question and its answer or error, a pending question with loading dots, a send or Stop button and a status line for screen readers. Failed questions return to the box.",
-    "key": [
-      "RagChat",
-      "RagChatProps"
-    ]
+    "key": ["RagChat", "RagChatProps"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/answer-view-model.ts",
@@ -3352,22 +2834,14 @@
     "type": "file",
     "summary": "The API client: sends questions and feedback and never throws.",
     "details": "It posts /query and /feedback, checks the response shape, keeps only the fields the chat uses and turns network failures, aborts, 401 and 403, and busy statuses into error values.",
-    "key": [
-      "RagClient",
-      "RagClientOptions",
-      "RagQueryOptions"
-    ]
+    "key": ["RagClient", "RagClientOptions", "RagQueryOptions"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/conversation.ts",
     "type": "file",
     "summary": "The conversation model: the questions and answers and the current session id.",
     "details": "Pure functions add a question and answer and decide whether the session continues. The server keeps the memory; the browser keeps only the ids and shown questions and answers in memory.",
-    "key": [
-      "addTurn",
-      "NEW_CONVERSATION",
-      "RagConversation"
-    ]
+    "key": ["addTurn", "NEW_CONVERSATION", "RagConversation"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/css.d.ts",
@@ -3381,30 +2855,21 @@
     "type": "file",
     "summary": "The 35 second deadline, the abort reasons and the error kinds made by the client.",
     "details": "Defines the timeout and cancel reasons and the error kinds the client produces itself. The wording for them is in answer-view-model.ts.",
-    "key": [
-      "RAG_QUERY_TIMEOUT_MS",
-      "RAG_ERROR_KIND"
-    ]
+    "key": ["RAG_QUERY_TIMEOUT_MS", "RAG_ERROR_KIND"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/hooks.ts",
     "type": "file",
     "summary": "React hooks for one request, a whole conversation and feedback.",
     "details": "useRagQuery adds the deadline, Stop and unmount abort and drops outdated answers. useRagConversation keeps the questions and answers and the session id. useRagFeedback posts a thumbs-up or report.",
-    "key": [
-      "useRagQuery",
-      "useRagConversation",
-      "useRagFeedback"
-    ]
+    "key": ["useRagQuery", "useRagConversation", "useRagFeedback"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/icons.tsx",
     "type": "file",
     "summary": "Small inline SVG icons for the chat.",
     "details": "Draws send, thumbs up, thumbs down, copy, check, warning and chat icons without Material UI.",
-    "key": [
-      "Icon"
-    ]
+    "key": ["Icon"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/styles.css",
@@ -3418,21 +2883,14 @@
     "type": "file",
     "summary": "Rule for which key press sends a question.",
     "details": "Enter or Cmd/Ctrl+Enter sends, Shift+Enter adds a line, and Enter while an input method confirms text does nothing.",
-    "key": [
-      "isSubmitKey"
-    ]
+    "key": ["isSubmitKey"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/chat/types.ts",
     "type": "file",
     "summary": "Wire types and fixed lists shared by the chat.",
     "details": "Defines the answer, citation, index status, error kinds, feedback input and the exact guardrail refusal text. The tone, title and message of each error kind are in answer-view-model.ts.",
-    "key": [
-      "RagAnswer",
-      "RagResult",
-      "RAG_BACKEND_ERROR_KINDS",
-      "GUARDRAIL_BLOCK_TEXT"
-    ]
+    "key": ["RagAnswer", "RagResult", "RAG_BACKEND_ERROR_KINDS", "GUARDRAIL_BLOCK_TEXT"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/components/",
@@ -3453,9 +2911,7 @@
     "type": "file",
     "summary": "The floating HIBA button and the right-hand panel.",
     "details": "A Material UI button sits bottom-right and opens a 420 px side drawer (full width on small screens) with a header, a New conversation button once the chat holds a question and its reply, a close button and the chat. The panel stays mounted when closed.",
-    "key": [
-      "RagChatWidget"
-    ]
+    "key": ["RagChatWidget"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/components/ThemedRagChat/",
@@ -3469,10 +2925,7 @@
     "type": "file",
     "summary": "Passes the host Material UI theme colours to the chat.",
     "details": "It maps palette, shape and font values to the --rag-chat-* CSS variables, builds the API client and renders the chat. It also sets data-theme to light or dark.",
-    "key": [
-      "ThemedRagChat",
-      "ragChatThemeVars"
-    ]
+    "key": ["ThemedRagChat", "ragChatThemeVars"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/hooks/",
@@ -3486,30 +2939,21 @@
     "type": "file",
     "summary": "Builds the API client from Backstage services.",
     "details": "The base URL comes from discoveryApi for the rag plugin. Requests use fetchApi, which carries the user's sign-in token.",
-    "key": [
-      "useRagClient",
-      "RAG_PLUGIN_ID"
-    ]
+    "key": ["useRagClient", "RAG_PLUGIN_ID"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/index.ts",
     "type": "file",
     "summary": "Entry of the browser plugin package.",
     "details": "It exports the plugin and the RagChatWidget component for the host app.",
-    "key": [
-      "ragPlugin",
-      "RagChatWidget"
-    ]
+    "key": ["ragPlugin", "RagChatWidget"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/src/plugin.ts",
     "type": "file",
     "summary": "Registers the classic Backstage plugin rag and its widget extension.",
     "details": "The widget loads lazily, so the chat code downloads only when needed. The host mounts it once at the app root.",
-    "key": [
-      "ragPlugin",
-      "RagChatWidget"
-    ]
+    "key": ["ragPlugin", "RagChatWidget"]
   },
   {
     "path": "frontend/packages/backstage-plugin-rag/test/",
@@ -3712,9 +3156,7 @@
     "type": "file",
     "summary": "Checks that each plugin tarball installs in a host with no access to this repository.",
     "details": "It packs both plugins, unpacks them in a temporary folder and fails on an undeclared package or a missing file such as the stylesheet. It runs offline through pnpm run pack:check.",
-    "key": [
-      "checkPlugin"
-    ]
+    "key": ["checkPlugin"]
   },
   {
     "path": "frontend/tsconfig.base.json",
@@ -3761,13 +3203,7 @@
     "type": "file",
     "summary": "The optional Eval judge: builds 3 spans per answered case and scores them with 4 AgentCore built-in judges.",
     "details": "The judges are faithfulness, correctness, relevance and refusal, 1 call each to Evaluate. The spans hold the question and answer, the passages as a tool result and the model call. It runs only with --judge agentcore.",
-    "key": [
-      "agentcoreSpans",
-      "referenceAnswer",
-      "FAITHFULNESS",
-      "CORRECTNESS",
-      "RELEVANCE"
-    ]
+    "key": ["agentcoreSpans", "referenceAnswer", "FAITHFULNESS", "CORRECTNESS", "RELEVANCE"]
   },
   {
     "path": "eval/draft-evaluation-set.test.ts",
@@ -3787,13 +3223,7 @@
     "type": "file",
     "summary": "Offline helper that asks a model to draft new evaluation cases from corpus pages for the Owner to review.",
     "details": "It reads Markdown and HTML pages, asks an eu. model for candidates, runs a second critique call and writes a draft file marked not approved. It never writes the evaluation set itself. Run it by hand with pnpm run eval:draft.",
-    "key": [
-      "checkModelArn",
-      "checkOutPath",
-      "loadPages",
-      "htmlText",
-      "parseReply"
-    ]
+    "key": ["checkModelArn", "checkOutPath", "loadPages", "htmlText", "parseReply"]
   },
   {
     "path": "eval/evaluation_set.json",
@@ -3842,25 +3272,14 @@
     "type": "file",
     "summary": "Type declarations for the live runner, so TypeScript code can import it.",
     "details": "It types the cases, observations and results, and the exported functions. The runner Lambda and the tests use it.",
-    "key": [
-      "EvalCase",
-      "CaseObservation",
-      "LiveEvalResult",
-      "AuditReader"
-    ]
+    "key": ["EvalCase", "CaseObservation", "LiveEvalResult", "AuditReader"]
   },
   {
     "path": "eval/live-runner.mjs",
     "type": "file",
     "summary": "The live evaluation runner: sends each case to the running /query API and reads its audit record from CloudWatch Logs.",
     "details": "It checks the evaluation set before any request and names each fault. It also holds the 1 copy of parseBaseUrl, the request timeout, diagnose and citesSource that other scripts import, and picks the company set and pass marks when eval/company holds them. Each case uses 1 unit of the daily cap. The scheduled runner Lambda uses the same module.",
-    "key": [
-      "runLiveEval",
-      "parseBaseUrl",
-      "evalSetFiles",
-      "diagnose",
-      "citesSource"
-    ]
+    "key": ["runLiveEval", "parseBaseUrl", "evalSetFiles", "diagnose", "citesSource"]
   },
   {
     "path": "eval/pass_marks.json",
@@ -3874,9 +3293,7 @@
     "type": "file",
     "summary": "Command line for a live Evaluation run against a running /query endpoint.",
     "details": "It reports citation recall and refusal correctness per category and exits 0, 1 or 2. It can write an observations file for the offline scorer. Run it by hand with pnpm run eval:live.",
-    "key": [
-      "CLI main"
-    ]
+    "key": ["CLI main"]
   },
   {
     "path": "eval/score-cli.test.ts",
@@ -3895,35 +3312,21 @@
     "type": "file",
     "summary": "Offline scoring command that scores a saved run against the evaluation set and pass marks.",
     "details": "It exits 0 at the pass marks, 1 below one and 2 when inconclusive. It makes no AWS call unless --judge agentcore is set. The CI eval-gate job runs it with the fixtures.",
-    "key": [
-      "main",
-      "ScoreDeps"
-    ]
+    "key": ["main", "ScoreDeps"]
   },
   {
     "path": "eval/scoring.test.ts",
     "type": "file",
     "summary": "Unit tests for the scoring rules.",
     "details": "It covers the citation rule, case scoring, the faithfulness check, per-category totals with unrounded judge comparisons and whole-run scoring including inconclusive runs. It runs with pnpm run check.",
-    "key": [
-      "citation rule",
-      "scoreCase",
-      "faithfulness check",
-      "aggregate",
-      "scoreRun"
-    ]
+    "key": ["citation rule", "scoreCase", "faithfulness check", "aggregate", "scoreRun"]
   },
   {
     "path": "eval/scoring.ts",
     "type": "file",
     "summary": "The scoring rules: citation recall, refusal correctness, the faithfulness check and per-category totals.",
     "details": "It has no AWS call, so it is fully testable. A case fails when its faithfulness is 0.75 or lower. Correctness and relevance count only where a pass mark exists.",
-    "key": [
-      "scoreCase",
-      "aggregate",
-      "FAITHFULNESS_FAILS_AT",
-      "Report"
-    ]
+    "key": ["scoreCase", "aggregate", "FAITHFULNESS_FAILS_AT", "Report"]
   },
   {
     "path": "tests/",
@@ -4005,19 +3408,14 @@
     "type": "file",
     "summary": "Allows only the importer handlers to read process.env.",
     "details": "Core code, AWS adapters and source clients get every setting as an argument, so tests can pass their own environment. The test scans the source text of the ingestion folder.",
-    "key": [
-      "handlers read process.env",
-      "no other production file reads it"
-    ]
+    "key": ["handlers read process.env", "no other production file reads it"]
   },
   {
     "path": "tests/architecture/interface-fake-coverage.architecture.test.ts",
     "type": "file",
     "summary": "Requires a fake implementation for every interface that declares a method.",
     "details": "It reads the interfaces folder and the fake folder and compares them, so a new interface without a fake fails. Interfaces that hold only fields need no fake.",
-    "key": [
-      "finds a fake implementing every interface that declares a method"
-    ]
+    "key": ["finds a fake implementing every interface that declares a method"]
   },
   {
     "path": "tests/architecture/no-aws-in-core.architecture.test.ts",
@@ -4084,18 +3482,14 @@
     "type": "file",
     "summary": "Requires every CDK stack to be placed in eu-west-1.",
     "details": "This pins the EU-only rule, so no stack can move to another Region by accident.",
-    "key": [
-      "every stack in the app is eu-west-1"
-    ]
+    "key": ["every stack in the app is eu-west-1"]
   },
   {
     "path": "tests/architecture/runtime-upgrade.architecture.test.ts",
     "type": "file",
     "summary": "Pins the Lambda runtime baseline to Node.js 24.",
     "details": "The test fails on any function in the target stacks that runs an older runtime. A runtime change needs a recorded decision.",
-    "key": [
-      "uses Node.js 24 for target-stack functions"
-    ]
+    "key": ["uses Node.js 24 for target-stack functions"]
   },
   {
     "path": "tests/architecture/source-record.architecture.test.ts",
@@ -4192,11 +3586,7 @@
     "type": "file",
     "summary": "Tests the hook script that stops an agent from running a non-dev release command.",
     "details": "The test feeds the hook the same JSON that Claude Code sends and checks exit code 2 for blocked commands and 0 for allowed ones. The hook sees only the typed command, so production protection stays in CI.",
-    "key": [
-      "blocks non-dev commands",
-      "allows dev commands",
-      "allows a call with no command and ignores bad input"
-    ]
+    "key": ["blocks non-dev commands", "allows dev commands", "allows a call with no command and ignores bad input"]
   },
   {
     "path": "tests/bruno-collection.test.ts",
@@ -4319,10 +3709,7 @@
     "type": "file",
     "summary": "Fails when a live doc uses a retired word that the glossary replaces.",
     "details": "Each listed word has no other meaning in the repo, so a match is always the old term. The test also checks that the docs holding the most terms are scanned.",
-    "key": [
-      "has no retired word outside the glossary",
-      "checks the docs that hold the most terms"
-    ]
+    "key": ["has no retired word outside the glossary", "checks the docs that hold the most terms"]
   },
   {
     "path": "tests/grounding-guardrail-check.test.ts",
@@ -4364,10 +3751,7 @@
     "type": "file",
     "summary": "Checks that no IAM statement allows redriving a sync machine execution.",
     "details": "CDK adds a redrive action to the import workflow policy, and we deny it. The test checks that only Start, Describe and Stop remain for the child executions.",
-    "key": [
-      "no statement allows states:RedriveExecution",
-      "Map policy keeps Start, Describe and Stop"
-    ]
+    "key": ["no statement allows states:RedriveExecution", "Map policy keeps Start, Describe and Stop"]
   },
   {
     "path": "tests/import-error-routes.test.ts",
@@ -4393,9 +3777,7 @@
     "type": "file",
     "summary": "Checks the knowledge base service role trust policy against confused-deputy misuse.",
     "details": "The role trusts Bedrock only for this account and only for knowledge bases in this Region and account, using aws:SourceAccount and aws:SourceArn conditions.",
-    "key": [
-      "requires aws:SourceAccount and an aws:SourceArn ArnLike"
-    ]
+    "key": ["requires aws:SourceAccount and an aws:SourceArn ArnLike"]
   },
   {
     "path": "tests/lambda-handler-targets.test.ts",
@@ -4449,58 +3831,42 @@
     "type": "file",
     "summary": "Scans every tracked file for credential patterns.",
     "details": "The patterns need enough entropy that documented placeholders do not match. It is an in-repo check, weaker than a dedicated secrets scanner.",
-    "key": [
-      "finds tracked files to scan",
-      "contains no credential of each pattern"
-    ]
+    "key": ["finds tracked files to scan", "contains no credential of each pattern"]
   },
   {
     "path": "tests/no-env-reads-in-src.test.ts",
     "type": "file",
     "summary": "Allows only the wiring file to read process.env in src.",
     "details": "The query Lambda reads its environment once, in createProductionApp, through the settings reader. Any other read would skip the settings checks. The test reads source text.",
-    "key": [
-      "only the wiring file reads process.env",
-      "compose.ts reads it once as a default argument"
-    ]
+    "key": ["only the wiring file reads process.env", "compose.ts reads it once as a default argument"]
   },
   {
     "path": "tests/no-python-eval.test.ts",
     "type": "file",
     "summary": "Fails when a Python file appears under eval/.",
     "details": "The Evaluation is TypeScript only.",
-    "key": [
-      "no file under eval/ ends in .py"
-    ]
+    "key": ["no file under eval/ ends in .py"]
   },
   {
     "path": "tests/no-python-ingestion.test.ts",
     "type": "file",
     "summary": "Fails when a Python file appears under ingestion/.",
     "details": "The ingestion Lambdas are TypeScript only.",
-    "key": [
-      "no file under ingestion/ ends in .py"
-    ]
+    "key": ["no file under ingestion/ ends in .py"]
   },
   {
     "path": "tests/one-home-constants.test.ts",
     "type": "file",
     "summary": "Fails when a constant that must have 1 definition is copied into another file.",
     "details": "It reads the files that could repeat a value and checks that they import it. It covers the Spend stop key, the shared Bedrock client, retrieval settings, the Corpus bucket prefixes, the allowlist file names and the ingestion Lambda setting names.",
-    "key": [
-      "does not repeat a listed literal",
-      "builds 1 Bedrock runtime client",
-      "Budget watcher imports the key"
-    ]
+    "key": ["does not repeat a listed literal", "builds 1 Bedrock runtime client", "Budget watcher imports the key"]
   },
   {
     "path": "tests/ops-alerts-delivery.test.ts",
     "type": "file",
     "summary": "Checks that CloudWatch alarms can publish to the ops alerts topic.",
     "details": "The topic has its own policy that replaces the SNS default, so alarms publish only if the policy names them. The test allows this account and Region and nothing else from CloudWatch.",
-    "key": [
-      "lets CloudWatch alarms of this account and Region publish"
-    ]
+    "key": ["lets CloudWatch alarms of this account and Region publish"]
   },
   {
     "path": "tests/production-data-protection.test.ts",
@@ -4581,9 +3947,7 @@
     "type": "file",
     "summary": "Requires every synthesized stack name to start with Rag.",
     "details": "Another project shares the dev account, and a stack with the same name would update that project's live stack without an error. The rule is a prefix, so new Rag stacks pass.",
-    "key": [
-      "gives every stack the Rag prefix"
-    ]
+    "key": ["gives every stack the Rag prefix"]
   },
   {
     "path": "tests/static-stacks.test.ts",
@@ -4622,19 +3986,14 @@
     "type": "file",
     "summary": "Interpreter that runs a synthesized Step Functions definition with mocked task results.",
     "details": "It follows Next, Choice, Retry, Catch and Map, and reads JSONata states only, so a test can assert the exact path of an execution. An unsupported field throws. Its own tests are in tests/asl-simulator.test.ts.",
-    "key": [
-      "definitions",
-      "simulate"
-    ]
+    "key": ["definitions", "simulate"]
   },
   {
     "path": "tests/support/deployment-fixture.ts",
     "type": "file",
     "summary": "Writes production deployment configs for tests.",
     "details": "Tests never read deployment/production.json, because the Owner fills it in. This file holds a config that passes every check and writes variants of it to a temporary folder.",
-    "key": [
-      "FILLED_CONFIG"
-    ]
+    "key": ["FILLED_CONFIG"]
   },
   {
     "path": "tests/alarm-log-terms.test.ts",
@@ -4652,104 +4011,70 @@
     "type": "file",
     "summary": "Builds the ingestion stack with real esbuild bundling and runs a bundled Lambda the way Lambda does.",
     "details": "Tests that read a bundle (the allowlist files next to index.js) use it. Other synth tests skip bundling.",
-    "key": [
-      "synth",
-      "coldStart",
-      "IMPORT_ENV"
-    ]
+    "key": ["synth", "coldStart", "IMPORT_ENV"]
   },
   {
     "path": "tests/support/fake-answer-path.ts",
     "type": "file",
     "summary": "Builds the query answer path on fakes for tests.",
     "details": "The shared test builder wires generation, cost guard, freshness, Conversation and Answer policy without AWS. Tests can set grounding, the daily cap and the freshness state. Production composition imports none of these fakes.",
-    "key": [
-      "createFakeAnswerPath",
-      "FakeAppOptions"
-    ]
+    "key": ["createFakeAnswerPath", "FakeAppOptions"]
   },
   {
     "path": "tests/support/live-docs.ts",
     "type": "file",
     "summary": "Lists the Markdown files that describe the system now, for the doc checks.",
     "details": "The ADRs are dated records and are excluded by path. Doc tests read this list.",
-    "key": [
-      "LIVE_DOCS",
-      "readDoc"
-    ]
+    "key": ["LIVE_DOCS", "readDoc"]
   },
   {
     "path": "tests/support/query-test-values.ts",
     "type": "file",
     "summary": "Values that the query module tests share for the facts the Lambda edge always sets.",
     "details": "It holds the test request deadline, so a test passes a deadline like the Lambda does.",
-    "key": [
-      "TEST_DEADLINE_MS"
-    ]
+    "key": ["TEST_DEADLINE_MS"]
   },
   {
     "path": "tests/support/repo.ts",
     "type": "file",
     "summary": "Repo path helpers and the 1 directory walk that the repo-scanning tests share.",
     "details": "Tests use it to find files without each writing their own walk.",
-    "key": [
-      "REPO",
-      "repoPath",
-      "walkFiles"
-    ]
+    "key": ["REPO", "repoPath", "walkFiles"]
   },
   {
     "path": "tests/support/spawn-timeout.ts",
     "type": "file",
     "summary": "Sets the timeout for tests that start a real process.",
     "details": "Starting node or bash can pass the default 20 seconds on a loaded machine. A test file calls it once at the top.",
-    "key": [
-      "useSpawnTimeout"
-    ]
+    "key": ["useSpawnTimeout"]
   },
   {
     "path": "tests/support/synth.ts",
     "type": "file",
     "summary": "Builds the 2 target stacks for tests and finds the query Lambda and IAM statements in a template.",
     "details": "The query Lambda is the only function with CONVERSATION_TABLE_NAME, and the finder requires exactly 1, so a rename cannot make a test check nothing.",
-    "key": [
-      "synthStacks",
-      "synthRetrieval",
-      "synthIngestion",
-      "queryLambda",
-      "queryLambdaEnv"
-    ]
+    "key": ["synthStacks", "synthRetrieval", "synthIngestion", "queryLambda", "queryLambdaEnv"]
   },
   {
     "path": "tests/support/test-app.ts",
     "type": "file",
     "summary": "The 1 way a test makes a CDK App, with its own output folder removed after the test file ends.",
     "details": "It avoids leaving large temporary folders and stops parallel workers from sharing one. NO_BUNDLING skips the Lambda bundling step to save time.",
-    "key": [
-      "testApp",
-      "testOutdir",
-      "NO_BUNDLING"
-    ]
+    "key": ["testApp", "testOutdir", "NO_BUNDLING"]
   },
   {
     "path": "tests/sync-machine-trust-synth.test.ts",
     "type": "file",
     "summary": "Checks that each sync machine has its fixed name and that its execution role trusts Step Functions only for that machine.",
     "details": "The fixed names let each role's trust policy name 1 machine ARN in aws:SourceArn, with aws:SourceAccount, which guards against the confused deputy problem.",
-    "key": [
-      "fixed name per machine",
-      "trust policy has aws:SourceArn and aws:SourceAccount"
-    ]
+    "key": ["fixed name per machine", "trust policy has aws:SourceArn and aws:SourceAccount"]
   },
   {
     "path": "tests/test-app-outdir.test.ts",
     "type": "file",
     "summary": "Fails when a test creates a CDK App without an outdir.",
     "details": "An App without an outdir leaves a large temporary folder that nothing removes. Tests must use testApp from tests/support. The test reads source text.",
-    "key": [
-      "flags a planted App without an outdir",
-      "no test file calls new App( without an outdir"
-    ]
+    "key": ["flags a planted App without an outdir", "no test file calls new App( without an outdir"]
   },
   {
     "path": "tests/three-table-architecture.test.ts",
@@ -4777,11 +4102,7 @@
     "type": "file",
     "summary": "Checks that the repo uses pnpm with a pinned version and that pins agree with CI.",
     "details": "npm lock files must not exist, pnpm lock files must, the root and frontend must pin the same pnpm version and workspaces are declared in pnpm-workspace.yaml.",
-    "key": [
-      "no package-lock.json files",
-      "pnpm-lock.yaml files exist",
-      "root and frontend pin the same pnpm version"
-    ]
+    "key": ["no package-lock.json files", "pnpm-lock.yaml files exist", "root and frontend pin the same pnpm version"]
   },
   {
     "path": "tests/toolchain-version.test.ts",
@@ -4811,9 +4132,7 @@
     "type": "file",
     "summary": "Checks that every response field the browser client reads exists on the server's /query response.",
     "details": "The frontend and backend share no types, so the test reads both sources as text. A missing field would fall back silently, for example refused would become false.",
-    "key": [
-      "server still sends each field the client reads"
-    ]
+    "key": ["server still sends each field the client reads"]
   },
   {
     "path": "docs/domain-model.md",
@@ -4845,11 +4164,7 @@
     "type": "file",
     "summary": "Reference for each import source (GitLab and Confluence): its token and how the sync flows.",
     "details": "Explains how to put a token into its secret, and links the settings that are not tokens to the configuration reference. The Owner and developer read it; it is not a deploy procedure.",
-    "key": [
-      "GitLab",
-      "Confluence",
-      "Put a token into its secret"
-    ]
+    "key": ["GitLab", "Confluence", "Put a token into its secret"]
   },
   {
     "path": "docs/quality-roadmap.md",
@@ -4870,185 +4185,119 @@
     "type": "file",
     "summary": "ADR-0007: 3 independent layers control the cost of the whole project.",
     "details": "We control the cost of this project as a whole with 3 independent layers: a daily question cap, a Spend stop and monthly and daily budgets that filter on the project cost tag. There is no per-team cost logic and no per-call cost reserve.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0008-every-answer-passes-1-grounding-check-and-a-refusal-is-a-normal-reply.md",
     "type": "file",
     "summary": "ADR-0008: Every answer passes 1 grounding check, and a refusal is a normal reply.",
     "details": "Every answer passes 1 grounding check (a check that the cited text supports the answer), and a refusal is a normal reply. The ADR describes the check, threshold, non-answer check and guardrail.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0010-the-corpus-holds-only-content-that-every-employee-can-read.md",
     "type": "file",
     "summary": "ADR-0010: The corpus holds only content that every employee can read.",
     "details": "The system indexes only content every employee may read, on purpose, and has no document-level access control. A restricted source is either left out or opened to all.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0011-an-aws-claim-needs-live-evidence-before-code-relies-on-it.md",
     "type": "file",
     "summary": "ADR-0011: An AWS claim needs live evidence before code relies on it.",
     "details": "An AWS claim needs live evidence from the target account or the bill before code relies on it; documentation and research notes are only a starting point.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md",
     "type": "file",
     "summary": "ADR-0012: A port is a real seam only with 2 production adapters.",
     "details": "The adapter rule splits into 2 checks: boundary ports, and real seams, the places where a different implementation can plug in.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0014-a-library-must-remove-more-code-than-it-adds.md",
     "type": "file",
     "summary": "ADR-0014: A library must remove more code than it adds.",
     "details": "A library is added only when it removes more code than it adds or does work the platform already does, and the Owner is asked first. Only the small Result type is hand-written.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0016-the-system-is-2-stacks-around-a-knowledge-base-on-our-own-s3-vector-bucket.md",
     "type": "file",
     "summary": "ADR-0016: The system is 2 stacks around a Knowledge Base on our own S3 vector bucket.",
     "details": "The system builds 2 stacks, ingestion and retrieval, with a 1-way dependency from retrieval to ingestion, around a Knowledge Base whose vectors live in an S3 vector bucket we own. Step Functions runs the sync, and every answer comes from hybrid search and 1 model call.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0020-the-api-is-public-unless-a-shared-secret-header-protects-it.md",
     "type": "file",
     "summary": "ADR-0020: The API is public unless a shared secret header protects it.",
     "details": "The API has no resource policy, authorizer, WAF or IP allowlist. Mode none, the default, has no authentication; mode secret-header needs a shared secret header and binds follow-up sessions to a user header.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0021-both-knowledge-base-data-sources-use-semantic-chunking.md",
     "type": "file",
     "summary": "ADR-0021: Both Knowledge Base data sources use semantic chunking.",
     "details": "Both Knowledge Base data sources use semantic chunking (splitting text where the meaning shifts) with 3 settings.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0022-each-source-import-ends-with-a-queued-index-request.md",
     "type": "file",
     "summary": "ADR-0022: Each source import ends with a queued index request.",
     "details": "Each source runs its own scheduled import, and a finished import hands over to indexing through a queue. The design rests on one lock owner per source, recovery that inspects Bedrock, and conditional writes.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0024-the-application-keeps-its-data-in-3-dynamodb-tables.md",
     "type": "file",
     "summary": "ADR-0024: The application keeps its data in 3 DynamoDB tables.",
     "details": "The application uses 3 DynamoDB tables, each keeping its resource identity.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0025-ingestion-runs-on-nodejs.md",
     "type": "file",
     "summary": "ADR-0025: Ingestion runs on Node.js.",
     "details": "The ingestion Lambdas, 6 kinds that make 7 functions, run on Node.js 24, written in TypeScript and bundled like every other Lambda, for consistency with the rest of the system.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0026-ingestion-keeps-the-state-of-each-project-or-space-in-1-file.md",
     "type": "file",
     "summary": "ADR-0026: Ingestion keeps the state of each project or space in 1 file.",
     "details": "Ingestion keeps everything it remembers about one GitLab project or Confluence space in 1 state file, and every write to that file and the corpus is conditional.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0027-a-stale-or-unreadable-index-still-answers-and-says-so.md",
     "type": "file",
     "summary": "ADR-0027: A stale or unreadable index still answers and says so.",
     "details": "The index status read never stops an answer. Every answer and refusal carries the age of the index, and a failed status read reports an unknown age.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/0028-every-knowledge-base-is-a-native-cloudformation-resource.md",
     "type": "file",
     "summary": "ADR-0028: Every Knowledge Base is a native CloudFormation resource.",
     "details": "Every Bedrock Knowledge Base and data source is declared as a native CloudFormation resource, never as a custom resource.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/adr/index.md",
     "type": "file",
     "summary": "The ADR index: every ADR grouped by theme, with the rule it sets.",
     "details": "Start here to find an ADR. It also says why ADR numbers have gaps: a number is never reused.",
-    "key": [
-      "Architecture decision records"
-    ]
+    "key": ["Architecture decision records"]
   },
   {
     "path": "docs/adr/template.md",
     "type": "file",
     "summary": "Template for a new ADR (architecture decision record).",
     "details": "Starts with a 1-sentence Decision field, then Context, Decision and Consequences. Authors of an ADR copy it.",
-    "key": [
-      "Decision",
-      "Context",
-      "Consequences"
-    ]
+    "key": ["Decision", "Context", "Consequences"]
   },
   {
     "path": "docs/agent-rules.md",
@@ -5377,11 +4626,7 @@
     "type": "file",
     "summary": "Reference for the GitLab CI pipeline: each job, the checks on production jobs and the CI variables.",
     "details": "CI (continuous integration) means checks that run automatically on every change. The Owner reads it to set variables and the developer to run the same checks locally.",
-    "key": [
-      "Job graph",
-      "Rules for the production jobs",
-      "The project and its variables"
-    ]
+    "key": ["Job graph", "Rules for the production jobs", "The project and its variables"]
   },
   {
     "path": "docs/current-decisions.md",
@@ -5549,11 +4794,7 @@
     "type": "file",
     "summary": "The commands that show a failure on purpose on the dev deployment, and how to restore after each.",
     "details": "Each recipe has an R id that the failure pages cite. It also holds the deploy and cost probe commands.",
-    "key": [
-      "R0 Setup",
-      "R1 100-question burst",
-      "Deploy and cost checks"
-    ]
+    "key": ["R0 Setup", "R1 100-question burst", "Deploy and cost checks"]
   },
   {
     "path": "docs/release-checks.md",
@@ -5651,11 +4892,7 @@
     "type": "file",
     "summary": "Lists every kind of data the system stores, where it lives and how long it stays.",
     "details": "The Owner uses it to answer questions on personal data, retention and EU residency.",
-    "key": [
-      "Where personal data goes",
-      "EU residency",
-      "Inventory"
-    ]
+    "key": ["Where personal data goes", "EU residency", "Inventory"]
   },
   {
     "path": "docs/system/answering.md",
@@ -5676,66 +4913,42 @@
     "type": "file",
     "summary": "Developer reference for the code: the 4 rules of structure, what each folder owns, how the code depends on itself and the extension points.",
     "details": "It links to the code tour, the domain model and the Files and Code path map views of the repo explorer.",
-    "key": [
-      "The shape of the code",
-      "How the code depends on itself",
-      "Extension points"
-    ]
+    "key": ["The shape of the code", "How the code depends on itself", "Extension points"]
   },
   {
     "path": "docs/system/failure-modes.md",
     "type": "file",
     "summary": "The overview of where the system can fail and what each failure returns, with the security and operations failures and the top 10.",
     "details": "It explains the failure ids, gap types and severity levels that the 2 path pages use.",
-    "key": [
-      "Error overview",
-      "How to read this page",
-      "Security",
-      "Top 10 real-world failures"
-    ]
+    "key": ["Error overview", "How to read this page", "Security", "Top 10 real-world failures"]
   },
   {
     "path": "docs/system/failure-modes-document-path.md",
     "type": "file",
     "summary": "Lists where the sync can fail (D1 to D7), what it does then, what the Owner sees and how to probe each failure in dev.",
     "details": "1 section per sync stage, from the schedule to the last complete sync, each ending with a table of reports, probes and gaps.",
-    "key": [
-      "How 1 source run ends",
-      "D2. Source lock",
-      "D6. Index request and ingestion job"
-    ]
+    "key": ["How 1 source run ends", "D2. Source lock", "D6. Index request and ingestion job"]
   },
   {
     "path": "docs/system/failure-modes-question-path.md",
     "type": "file",
     "summary": "Lists where a question can fail (Q1 to Q10), the status and error kind the reader gets, and how to probe each failure in dev.",
     "details": "1 section per question stage, from the chat client to the response.",
-    "key": [
-      "Q5. Cost guard",
-      "Q7. Generation",
-      "Q8. Answer policy"
-    ]
+    "key": ["Q5. Cost guard", "Q7. Generation", "Q8. Answer policy"]
   },
   {
     "path": "docs/system/journey-content-owner.md",
     "type": "file",
     "summary": "How a content owner publishes, changes or removes a page and when it reaches answers.",
     "details": "Also covers deprecated pages, failed syncs and content that must disappear now.",
-    "key": [
-      "How a change reaches answers",
-      "Content that must disappear now"
-    ]
+    "key": ["How a change reaches answers", "Content that must disappear now"]
   },
   {
     "path": "docs/system/journey-employee.md",
     "type": "file",
     "summary": "How an employee asks a question in the Backstage chat, reads cited answers and gives feedback.",
     "details": "Shows a screenshot of an answer and explains the daily cap; every message and warning, and when each shows, is on docs/system/chat-messages.md.",
-    "key": [
-      "Ask and read the answer",
-      "Give feedback",
-      "When the chat cannot answer"
-    ]
+    "key": ["Ask and read the answer", "Give feedback", "When the chat cannot answer"]
   },
   {
     "path": "docs/system/system-map.md",
@@ -5749,11 +4962,7 @@
     "type": "file",
     "summary": "Writing rules for ADRs and docs pages: sentences, flow, page layout and how to rewrite a page.",
     "details": "The archive, research notes and agent rule files keep their own form.",
-    "key": [
-      "Sentences",
-      "Pages",
-      "ADRs"
-    ]
+    "key": ["Sentences", "Pages", "ADRs"]
   },
   {
     "path": "presentation/README.md",
@@ -5774,11 +4983,7 @@
     "type": "file",
     "summary": "How to run, edit and present the Slidev deck, with the slide list and the live demo checklist.",
     "details": "Slidev is a tool that turns Markdown into slides.",
-    "key": [
-      "Run it",
-      "The slides",
-      "The live demo"
-    ]
+    "key": ["Run it", "The slides", "The live demo"]
   },
   {
     "path": "presentation/slidev/components/anim/ACount.vue",
@@ -6023,11 +5228,7 @@
     "type": "file",
     "summary": "The standing list of everything the Owner asked for on the deck: rules, narrative order and feedback by slide.",
     "details": "Read it before any slide change and append new feedback.",
-    "key": [
-      "Standing rules",
-      "The talk narrative, in order",
-      "Feedback by slide"
-    ]
+    "key": ["Standing rules", "The talk narrative, in order", "Feedback by slide"]
   },
   {
     "path": "presentation/slidev/package.json",
@@ -6202,11 +5403,7 @@
     "type": "file",
     "summary": "Presenter Q&A: likely questions from 5 audience groups with a short answer, evidence and status.",
     "details": "Groups: architecture, engineers new to RAG, principal engineers, platform engineers.",
-    "key": [
-      "Architecture additions",
-      "Engineers new to RAG",
-      "Platform engineers"
-    ]
+    "key": ["Architecture additions", "Engineers new to RAG", "Platform engineers"]
   },
   {
     "path": "presentation/slidev/reference/owner-images/aws-style-reference-sync.png",
@@ -6528,10 +5725,7 @@
     "type": "file",
     "summary": "The Owner's own outline of the talk, then its breakdown into sections.",
     "details": "It sets the order the slides follow.",
-    "key": [
-      "The outline, in the owner words",
-      "The outline, broken into the talk"
-    ]
+    "key": ["The outline, in the owner words", "The outline, broken into the talk"]
   },
   {
     "path": "sample-confluence/README.md",
@@ -6986,22 +6180,14 @@
     "type": "file",
     "summary": "Lists every message the HIBA chat shows: answers, refusals, index warnings and errors, and when each shows.",
     "details": "Each trigger comes from the chat, backend plugin and API code, with the reader's next step and who fixes the cause.",
-    "key": [
-      "Replies",
-      "Warnings and the age line",
-      "Errors"
-    ]
+    "key": ["Replies", "Warnings and the age line", "Errors"]
   },
   {
     "path": "docs/system/chat-widget.md",
     "type": "file",
     "summary": "How the Backstage chat widget is built: the 2 plugins, what the backend plugin does, the layout and the keyboard use.",
     "details": "It explains why the backend plugin exists in each API protection mode, the theme bridge, how the chat behaves before, during and after a question, and what is not checked in a host. The wording of each message is on chat-messages.md. Developers read it before changing the frontend.",
-    "key": [
-      "Why the backend plugin exists",
-      "Layout",
-      "Keyboard and screen reader"
-    ]
+    "key": ["Why the backend plugin exists", "Layout", "Keyboard and screen reader"]
   },
   {
     "path": "docs/system/importing-and-indexing.md",
@@ -7183,28 +6369,21 @@
     "type": "file",
     "summary": "Names every environment variable the 7 ingestion Lambdas read, in 1 place.",
     "details": "The infrastructure constructs write these names into each Lambda's settings, and the handlers in ingestion/handlers/ read them. Both sides import this file, so a renamed setting cannot pass the tests and then fail at cold start.",
-    "key": [
-      "INGESTION_ENV"
-    ]
+    "key": ["INGESTION_ENV"]
   },
   {
     "path": "tests/backstage-plugin-wire-contract.test.ts",
     "type": "file",
     "summary": "Checks that the 2 Backstage plugins use the same header names and error kinds as the API contract.",
     "details": "The plugins must install on their own, so they cannot import contracts/. This test reads their source as text and compares the header names with contracts/http-headers.ts and the error kinds with contracts/query-response.contract.json. It runs with pnpm run check.",
-    "key": [
-      "header names match the contract",
-      "error kinds are in the contract"
-    ]
+    "key": ["header names match the contract", "error kinds are in the contract"]
   },
   {
     "path": "tests/ci-dependency-audit.test.ts",
     "type": "file",
     "summary": "Checks that CI scans the production dependencies of both workspaces for known security problems.",
     "details": "It reads .gitlab-ci.yml and requires a validate job named dependency-audit that runs pnpm audit --prod --audit-level=high at the root and in frontend/.",
-    "key": [
-      "dependency-audit job"
-    ]
+    "key": ["dependency-audit job"]
   },
   {
     "path": "assets/",
@@ -7323,6 +6502,76 @@
     "type": "file",
     "summary": "Screenshot of the chat: the feedback row after a report was sent.",
     "details": "Shown on the \"Chat messages and when they show\" page (docs/system/chat-messages.md). Taken from the chat widget against the dev deployment; error states use the API's own error replies.",
+    "key": []
+  },
+  {
+    "path": ".cfnlintrc.yaml",
+    "type": "file",
+    "summary": "CloudFormation linter configuration targeting eu-west-1.",
+    "details": "Pins cfn-lint to eu-west-1 (AGENTS.md rule 1) and ignores W3005 (CDK DependsOn alongside Fn::GetAtt).",
+    "key": []
+  },
+  {
+    "path": "biome.json",
+    "type": "file",
+    "summary": "Biome formatter and linter configuration for the root workspace.",
+    "details": "Formats the root workspace, bans AWS SDK and CDK imports in core/modules, and loads rules/no-function-declaration.grit.",
+    "key": []
+  },
+  {
+    "path": "frontend/biome.json",
+    "type": "file",
+    "summary": "Biome formatter and linter configuration for the frontend workspace.",
+    "details": "Formats the frontend workspace and enforces accessibility, React hook rules, and arrow functions via rules/no-function-declaration.grit.",
+    "key": []
+  },
+  {
+    "path": "requirements-cfn.txt",
+    "type": "file",
+    "summary": "Pinned Python package for CloudFormation template linting.",
+    "details": "Pins cfn-lint with == for local runs (pnpm run lint:cfn) and the cfn-lint GitLab CI job.",
+    "key": []
+  },
+  {
+    "path": "rules/",
+    "type": "folder",
+    "summary": "Custom Biome GritQL lint rules shared across workspaces.",
+    "details": "Holds repo-local GritQL rules loaded directly by Biome with zero extra npm dependencies.",
+    "key": []
+  },
+  {
+    "path": "rules/no-function-declaration.grit",
+    "type": "file",
+    "summary": "Biome GritQL plugin rule requiring arrow functions instead of function declarations.",
+    "details": "Flags JsFunctionDeclaration nodes across root and frontend workspaces; safe declarations can be converted automatically with pnpm run fix:functions.",
+    "key": []
+  },
+  {
+    "path": "scripts/fix-function-declarations.mjs",
+    "type": "file",
+    "summary": "Automated TypeScript AST codemod converting safe function declarations to arrow functions.",
+    "details": "Uses the installed TypeScript compiler API to convert safe function and export function declarations while skipping generators, overloads, this/arguments, and eager hoisted calls.",
+    "key": []
+  },
+  {
+    "path": "scripts/lint-cfn.mjs",
+    "type": "file",
+    "summary": "Synthesizes the 3 CDK contexts and runs cfn-lint over their CloudFormation templates.",
+    "details": "Synthesizes default, configured, and protected-eval stacks into cdk.out-cfn/ and runs cfn-lint (or --synth-only in CI before the python:3.14 cfn-lint job).",
+    "key": []
+  },
+  {
+    "path": "tests/cfn-lint.test.ts",
+    "type": "file",
+    "summary": "Verifies cfn-lint configuration, CI job wiring, and real template validation.",
+    "details": "Checks .cfnlintrc.yaml, requirements-cfn.txt, scripts/lint-cfn.mjs contexts, .gitlab-ci.yml cfn-lint job, and real cfn-lint pass/fail behaviour.",
+    "key": []
+  },
+  {
+    "path": "tests/fix-function-declarations.test.ts",
+    "type": "file",
+    "summary": "Unit tests for the automated function-declaration AST codemod.",
+    "details": "Verifies conversion of exported/local/async/generic/TSX/never functions and skipping of unsafe declarations.",
     "key": []
   }
 ]

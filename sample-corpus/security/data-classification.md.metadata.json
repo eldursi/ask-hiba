@@ -1,1 +1,15 @@
-{"metadataAttributes":{"commit":{"value":{"stringValue":"seed0000000000000000000000000000000000000","type":"STRING"}},"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},"modified_at":{"value":{"numberValue":1726444800,"type":"NUMBER"}},"source":{"value":{"stringValue":"gitlab","type":"STRING"}},"title":{"value":{"stringValue":"Data Classification Policy","type":"STRING"}},"url":{"value":{"stringValue":"https://gitlab.example.com/meridian/handbook/-/blob/main/security/data-classification.md","type":"STRING"}}}}
+{
+  "metadataAttributes": {
+    "commit": { "value": { "stringValue": "seed0000000000000000000000000000000000000", "type": "STRING" } },
+    "deprecated": { "value": { "booleanValue": false, "type": "BOOLEAN" } },
+    "modified_at": { "value": { "numberValue": 1726444800, "type": "NUMBER" } },
+    "source": { "value": { "stringValue": "gitlab", "type": "STRING" } },
+    "title": { "value": { "stringValue": "Data Classification Policy", "type": "STRING" } },
+    "url": {
+      "value": {
+        "stringValue": "https://gitlab.example.com/meridian/handbook/-/blob/main/security/data-classification.md",
+        "type": "STRING"
+      }
+    }
+  }
+}

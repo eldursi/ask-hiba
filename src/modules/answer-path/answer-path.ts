@@ -111,7 +111,7 @@ export class AnswerPath {
 
 // Rejects when the signal aborts. `cleanup` removes the listener once the run settles, so a
 // long-lived signal does not keep one listener per finished run.
-function rejectOnAbort(signal: AbortSignal): { promise: Promise<never>; cleanup: () => void } {
+const rejectOnAbort = (signal: AbortSignal): { promise: Promise<never>; cleanup: () => void } => {
   let onAbort: (() => void) | undefined;
   const promise = new Promise<never>((_, reject) => {
     if (signal.aborted) {
@@ -127,4 +127,4 @@ function rejectOnAbort(signal: AbortSignal): { promise: Promise<never>; cleanup:
       if (onAbort) signal.removeEventListener('abort', onAbort);
     },
   };
-}
+};

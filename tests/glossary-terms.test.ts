@@ -44,8 +44,7 @@ const RETIRED: Record<string, RegExp> = {
 const SKIP = ['GLOSSARY.md'];
 
 /** `file:word` → why the old word stays there. Keep this short: each entry quotes history. */
-const ALLOWED: Record<string, string> = {
-};
+const ALLOWED: Record<string, string> = {};
 
 describe('live docs use the glossary words', () => {
   it('has no retired word outside the glossary', () => {
@@ -56,7 +55,8 @@ describe('live docs use the glossary words', () => {
         .split('\n')
         .forEach((line, i) => {
           for (const [word, re] of Object.entries(RETIRED)) {
-            if (re.test(line) && !ALLOWED[`${doc}:${word}`]) hits.push(`${doc}:${i + 1} "${word}": ${line.trim().slice(0, 90)}`);
+            if (re.test(line) && !ALLOWED[`${doc}:${word}`])
+              hits.push(`${doc}:${i + 1} "${word}": ${line.trim().slice(0, 90)}`);
           }
         });
     }
@@ -64,18 +64,31 @@ describe('live docs use the glossary words', () => {
   });
 
   it('checks the docs that hold the most terms', () => {
-    for (const doc of ['AGENTS.md', 'docs/RUNBOOK.md', 'docs/system/architecture.md', 'docs/glossary.md', 'presentation/slidev/slides.md']) expect(LIVE_DOCS).toContain(doc);
+    for (const doc of [
+      'AGENTS.md',
+      'docs/RUNBOOK.md',
+      'docs/system/architecture.md',
+      'docs/glossary.md',
+      'presentation/slidev/slides.md',
+    ])
+      expect(LIVE_DOCS).toContain(doc);
   });
 
   it('names the same terms, in the same order, in the agent file and the reader glossary', () => {
     const agentTerms = [...readDoc('GLOSSARY.md').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]);
-    const readerTerms = [...readDoc('docs/glossary.md').matchAll(/^\?\?\? note "(.+)"$/gm)].map((m) => m[1].split(': ')[0]); // title is "Term: short definition"
+    const readerTerms = [...readDoc('docs/glossary.md').matchAll(/^\?\?\? note "(.+)"$/gm)].map(
+      (m) => m[1].split(': ')[0],
+    ); // title is "Term: short definition"
     expect(agentTerms.length).toBeGreaterThan(0);
     expect(agentTerms).toEqual(readerTerms);
   });
 
   it('gives every glossary term its own <a id="..."> anchor in docs/glossary.md', () => {
-    const slug = (term: string) => term.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const slug = (term: string) =>
+      term
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
     const glossary = readDoc('docs/glossary.md');
     const terms = [...readDoc('GLOSSARY.md').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]!);
     const missing = terms.filter((term) => !glossary.includes(`<a id="${slug(term)}"></a>`));

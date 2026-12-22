@@ -39,12 +39,25 @@ export class BedrockNonAnswerCheck implements NonAnswerCheck {
         new ConverseCommand({
           modelId: this.config.modelArn,
           system: [{ text: SYSTEM_PROMPT }],
-          messages: [{ role: 'user', content: [{ text: `<question boundary="${boundary}">\n${question}\n</question boundary="${boundary}">\n\n<reply boundary="${boundary}">\n${answerText}\n</reply boundary="${boundary}">\n\nVerdict:` }] }],
+          messages: [
+            {
+              role: 'user',
+              content: [
+                {
+                  text: `<question boundary="${boundary}">\n${question}\n</question boundary="${boundary}">\n\n<reply boundary="${boundary}">\n${answerText}\n</reply boundary="${boundary}">\n\nVerdict:`,
+                },
+              ],
+            },
+          ],
           inferenceConfig: { maxTokens: 8, temperature: 0 },
         }),
       )) as ConverseCommandOutput;
 
-      const verdict = (out.output?.message?.content ?? []).map((block) => ('text' in block ? block.text ?? '' : '')).join('').trim().toUpperCase();
+      const verdict = (out.output?.message?.content ?? [])
+        .map((block) => ('text' in block ? (block.text ?? '') : ''))
+        .join('')
+        .trim()
+        .toUpperCase();
       // Default toward ANSWERED on an ambiguous verdict: Grounding already passed, so we
       // only refuse on an EXPLICIT non-answer signal, never on an unsure verdict (never over-refuse).
       const answerable = !/^NO_ANSWER\b/.test(verdict);

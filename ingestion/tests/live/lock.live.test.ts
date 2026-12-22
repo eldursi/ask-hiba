@@ -21,23 +21,38 @@ const NOW = new Date();
 const HOUR = 3600_000;
 
 const client = DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION ?? 'eu-west-1' }));
-const lock = new DynamoSourceLock(client, TABLE ?? 'unset', { importSeconds: 45000, indexSeconds: 86400, drainSeconds: 960 });
+const lock = new DynamoSourceLock(client, TABLE ?? 'unset', {
+  importSeconds: 45000,
+  indexSeconds: 86400,
+  drainSeconds: 960,
+});
 
 const run = (name: string, machine: string, start = NOW): Execution => ({
-  Name: name, Id: `arn:aws:states:eu-west-1:000000000000:execution:${machine}:${name}`, StartTime: start.toISOString(),
+  Name: name,
+  Id: `arn:aws:states:eu-west-1:000000000000:execution:${machine}:${name}`,
+  StartTime: start.toISOString(),
 });
 const request = (snapshotCapturedAt: string) => ({
-  source: SOURCE, importId: 'live-1', snapshotCapturedAt, importComplete: true, partial: false,
+  source: SOURCE,
+  importId: 'live-1',
+  snapshotCapturedAt,
+  importComplete: true,
+  partial: false,
 });
 const read = async (pk: string): Promise<Record<string, unknown> | undefined> =>
-  ((await client.send(new GetCommand({ TableName: TABLE, Key: { pk }, ConsistentRead: true }))) as { Item?: Record<string, unknown> }).Item;
+  (
+    (await client.send(new GetCommand({ TableName: TABLE, Key: { pk }, ConsistentRead: true }))) as {
+      Item?: Record<string, unknown>;
+    }
+  ).Item;
 const never = (): never => {
   throw new Error('no inspection is needed');
 };
 
 describe.skipIf(!TABLE)('the source lock against the dev table (live)', () => {
   afterAll(async () => {
-    for (const pk of [`lock#${SOURCE}`, `source#${SOURCE}`]) await client.send(new DeleteCommand({ TableName: TABLE, Key: { pk } }));
+    for (const pk of [`lock#${SOURCE}`, `source#${SOURCE}`])
+      await client.send(new DeleteCommand({ TableName: TABLE, Key: { pk } }));
   });
 
   it('acquire, take over, commit landed, commit retried', async () => {
@@ -49,7 +64,9 @@ describe.skipIf(!TABLE)('the source lock against the dev table (live)', () => {
     const expires = await lock.takeOver(SOURCE, 'live-1', run('live-index-1', 'IndexSource'), NOW);
     expect(expires).toMatch(/Z$/);
     expect((await read(`lock#${SOURCE}`))?.lockOwner).toBe('index#live-index-1');
-    await expect(lock.takeOver(SOURCE, 'other-import', run('live-index-2', 'IndexSource'), NOW)).rejects.toBeInstanceOf(SourceLocked);
+    await expect(lock.takeOver(SOURCE, 'other-import', run('live-index-2', 'IndexSource'), NOW)).rejects.toBeInstanceOf(
+      SourceLocked,
+    );
 
     const landed = await lock.commit(SOURCE, 'index#live-index-1', request('2026-12-02T03:00:00Z'), 'JOBLIVE01');
     expect(landed.jobId).toBe('JOBLIVE01');
@@ -64,13 +81,28 @@ describe.skipIf(!TABLE)('the source lock against the dev table (live)', () => {
 
   it('commit superseded, lock lost, release', async () => {
     // Superseded: the Last complete sync is newer than the request; the real reason 0 is ConditionalCheckFailed.
-    await client.send(new PutCommand({ TableName: TABLE, Item: { pk: `lock#${SOURCE}`, lockOwner: 'index#live-old', executionArn: 'arn:x', lockExpiresAt: new Date(NOW.getTime() + HOUR).toISOString().slice(0, 19) + 'Z', acquiredAt: 'x' } }));
-    await expect(lock.commit(SOURCE, 'index#live-old', request('2026-12-01T03:00:00Z'), 'JOBLIVE00')).rejects.toBeInstanceOf(CommitSuperseded);
+    await client.send(
+      new PutCommand({
+        TableName: TABLE,
+        Item: {
+          pk: `lock#${SOURCE}`,
+          lockOwner: 'index#live-old',
+          executionArn: 'arn:x',
+          lockExpiresAt: new Date(NOW.getTime() + HOUR).toISOString().slice(0, 19) + 'Z',
+          acquiredAt: 'x',
+        },
+      }),
+    );
+    await expect(
+      lock.commit(SOURCE, 'index#live-old', request('2026-12-01T03:00:00Z'), 'JOBLIVE00'),
+    ).rejects.toBeInstanceOf(CommitSuperseded);
     expect((await read(`source#${SOURCE}`))?.jobId).toBe('JOBLIVE01');
     expect((await read(`lock#${SOURCE}`))?.lockOwner).toBe('index#live-old'); // left for the release step
 
     // Lock lost: another run holds the source; the retry of an older job is not reported as committed.
-    await expect(lock.commit(SOURCE, 'index#someone-else', request('2026-12-03T03:00:00Z'), 'JOBLIVE02')).rejects.toBeInstanceOf(LockLost);
+    await expect(
+      lock.commit(SOURCE, 'index#someone-else', request('2026-12-03T03:00:00Z'), 'JOBLIVE02'),
+    ).rejects.toBeInstanceOf(LockLost);
     expect((await read(`source#${SOURCE}`))?.jobId).toBe('JOBLIVE01');
 
     // Release by a non-owner leaves the lock; release by the owner clears it.

@@ -16,12 +16,12 @@ const names = (context?: Record<string, unknown>) =>
     .sort();
 
 const created: string[] = [];
-function fakeBuild(dir: string) {
+const fakeBuild = (dir: string) => {
   if (existsSync(dir)) return; // never touch a real build folder
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'index.html'), '<html></html>');
   created.push(dir);
-}
+};
 afterEach(() => {
   while (created.length) rmSync(created.pop()!, { recursive: true, force: true });
 });

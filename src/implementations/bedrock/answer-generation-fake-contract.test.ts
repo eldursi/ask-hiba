@@ -14,14 +14,19 @@ const throwing = (name: string) => failingClient(name, `${name} boom`);
 // Converse call is faked by the client (Rerank is off here; its own tests are in
 // converse-generation.test.ts). "An answer with zero references" is a retrieval that finds nothing: the
 // implementation then calls no model. The citation spans the answer text before the marker.
-function converseFake(converse: unknown) {
+const converseFake = (converse: unknown) => {
   return {
     async send(): Promise<unknown> {
       return converse;
     },
   };
-}
-const FREEZE_PASSAGE: Passage = { text: 'Freeze policy text', sourceUri: SOURCE, key: 'gitlab/policy.md', title: 'Policy' };
+};
+const FREEZE_PASSAGE: Passage = {
+  text: 'Freeze policy text',
+  sourceUri: SOURCE,
+  key: 'gitlab/policy.md',
+  title: 'Policy',
+};
 const converse = (client: { send(c: unknown): Promise<unknown> }, retrieved: Passage[] = [FREEZE_PASSAGE]) =>
   new ConverseGeneration(client, {
     modelArn: MODEL,
@@ -30,11 +35,14 @@ const converse = (client: { send(c: unknown): Promise<unknown> }, retrieved: Pas
     passagesToModel: 20,
   });
 
-const generation = (converseResponse: unknown, retrieved?: Passage[]) => converse(converseFake(converseResponse), retrieved);
+const generation = (converseResponse: unknown, retrieved?: Passage[]) =>
+  converse(converseFake(converseResponse), retrieved);
 
 describe('ConverseGeneration: the Draft', () => {
   it('a cited answer becomes a Draft: text, keyed Evidence and a cited retrieved-sources list', async () => {
-    const res = await generation({ output: { message: { role: 'assistant', content: [{ text: `${ANSWER} [1]` }] } } }).generate({ text: 'when is the freeze?' }, []);
+    const res = await generation({
+      output: { message: { role: 'assistant', content: [{ text: `${ANSWER} [1]` }] } },
+    }).generate({ text: 'when is the freeze?' }, []);
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.value.text).toBe(ANSWER);
@@ -49,7 +57,10 @@ describe('ConverseGeneration: the Draft', () => {
   // An answer with nothing to cite is not a backend failure: the service worked and found
   // nothing citable, and an uncited answer must not ship, so it becomes a Refusal downstream.
   it('an answer with ZERO references is a refusal-eligible Draft, not an error', async () => {
-    const res = await generation({ output: { message: { content: [{ text: 'an unsupported claim' }] } } }, []).generate({ text: 'q' }, []);
+    const res = await generation({ output: { message: { content: [{ text: 'an unsupported claim' }] } } }, []).generate(
+      { text: 'q' },
+      [],
+    );
     expect(res.ok, 'must not be an error').toBe(true);
     if (!res.ok) return;
     // Load-bearing: keeping the text would ship ungrounded prose; '' makes the Answer policy refuse.

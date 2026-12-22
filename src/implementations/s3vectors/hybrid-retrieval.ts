@@ -38,7 +38,11 @@ const QUERY_TEXT_LIMIT = 1024; // S3 Vectors: "Query text length per queryTexts 
 // deliberately narrow.
 const TEXT_FIELD_NOT_READY = /BUILDING|not (yet )?active|text search configuration/i;
 
-export function hybridRetriever(embedder: AwsSendClient, vectors: AwsSendClient, settings: HybridSettings): Retriever {
+export const hybridRetriever = (
+  embedder: AwsSendClient,
+  vectors: AwsSendClient,
+  settings: HybridSettings,
+): Retriever => {
   return async (question) => {
     try {
       const queryVector = await embed(embedder, settings.embeddingModelArn, question.text);
@@ -65,38 +69,42 @@ export function hybridRetriever(embedder: AwsSendClient, vectors: AwsSendClient,
       return err(toRetrievalError(e));
     }
   };
-}
+};
 
-async function embed(client: AwsSendClient, modelId: string, text: string): Promise<number[]> {
+const embed = async (client: AwsSendClient, modelId: string, text: string): Promise<number[]> => {
   const out = (await client.send(
     new InvokeModelCommand({
       modelId,
       contentType: 'application/json',
       accept: 'application/json',
-      body: new TextEncoder().encode(JSON.stringify({ inputText: text, dimensions: EMBEDDING_DIMENSIONS, normalize: true })),
+      body: new TextEncoder().encode(
+        JSON.stringify({ inputText: text, dimensions: EMBEDDING_DIMENSIONS, normalize: true }),
+      ),
     }),
   )) as { body?: Uint8Array };
   const parsed = JSON.parse(new TextDecoder().decode(out.body ?? new Uint8Array())) as { embedding?: unknown };
   if (!Array.isArray(parsed.embedding) || parsed.embedding.length !== EMBEDDING_DIMENSIONS) {
-    throw Object.assign(new Error('the embedding model returned no 1024-dimension vector'), { name: 'EmbeddingMalformed' });
+    throw Object.assign(new Error('the embedding model returned no 1024-dimension vector'), {
+      name: 'EmbeddingMalformed',
+    });
   }
   return parsed.embedding as number[];
-}
+};
 
-async function search(client: AwsSendClient, input: QueryVectorsCommandInput): Promise<QueryOutputVector[]> {
+const search = async (client: AwsSendClient, input: QueryVectorsCommandInput): Promise<QueryOutputVector[]> => {
   const out = (await client.send(new QueryVectorsCommand(input))) as { vectors?: QueryOutputVector[] };
   return out.vectors ?? [];
-}
+};
 
-function retrieved(vectors: readonly QueryOutputVector[]): Retrieved {
+const retrieved = (vectors: readonly QueryOutputVector[]): Retrieved => {
   return { passages: vectors.map(toPassage).filter((p) => p.text.trim() !== '') };
-}
+};
 
 // The S3 object key of an `s3://bucket/key` URI; any other URI is its own key.
-export function objectKey(uri: string): string {
+export const objectKey = (uri: string): string => {
   const match = /^s3:\/\/[^/]+\/(.+)$/.exec(uri);
   return match ? match[1]! : uri;
-}
+};
 
 // A vector -> a Passage. 2 pointers per passage:
 //   - `sourceUri`, the reader's link: the page URL the importer writes to the metadata `url`, else the
@@ -104,7 +112,7 @@ export function objectKey(uri: string): string {
 //   - `key`, the internal id (retrieved-sources list): the S3 object key of the source location in the
 //     Knowledge Base metadata JSON, else the metadata file source URI, else the `url` itself.
 // The Knowledge Base metadata JSON's other fields (the parent text among them) are not read.
-export function toPassage(vector: QueryOutputVector): Passage {
+export const toPassage = (vector: QueryOutputVector): Passage => {
   const meta = (vector.metadata ?? {}) as Record<string, unknown>;
   const text = meta[TEXT_KEY];
   const location = sourceLocation(meta[KB_METADATA_KEY]) ?? asString(meta['x-amz-bedrock-kb-source-uri']);
@@ -121,9 +129,9 @@ export function toPassage(vector: QueryOutputVector): Passage {
     ...(modifiedAt !== undefined ? { modifiedAt } : {}),
     ...(typeof score === 'number' ? { score } : {}),
   };
-}
+};
 
-function sourceLocation(kbMetadata: unknown): string | undefined {
+const sourceLocation = (kbMetadata: unknown): string | undefined => {
   if (typeof kbMetadata !== 'string') return undefined;
   try {
     const uri = (JSON.parse(kbMetadata) as { source?: { sourceLocation?: unknown } }).source?.sourceLocation;
@@ -131,20 +139,20 @@ function sourceLocation(kbMetadata: unknown): string | undefined {
   } catch {
     return undefined;
   }
-}
+};
 
-function asString(v: unknown): string | undefined {
+const asString = (v: unknown): string | undefined => {
   return typeof v === 'string' && v.trim() !== '' ? v : undefined;
-}
+};
 
 // Tolerant numeric coercion for modified_at: a NUMBER may surface as a number or a numeric string.
 // Anything non-numeric -> undefined (the field is simply absent).
-function asNumber(v: unknown): number | undefined {
+const asNumber = (v: unknown): number | undefined => {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) return Number(v);
   return undefined;
-}
+};
 
-function isTextFieldNotReady(e: unknown): boolean {
+const isTextFieldNotReady = (e: unknown): boolean => {
   return errorName(e) === 'ValidationException' && TEXT_FIELD_NOT_READY.test(errorMessage(e));
-}
+};

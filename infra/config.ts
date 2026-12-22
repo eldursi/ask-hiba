@@ -12,25 +12,26 @@ export interface ModelUnitPrice {
 
 // Unit prices for the dashboard cost widgets, from deployment/unit-prices.json.
 // Checked here so a typo in the file fails synth instead of drawing a wrong cost.
-export function unitPrices(): { readonly models: Readonly<Record<string, ModelUnitPrice>> } {
+export const unitPrices = (): { readonly models: Readonly<Record<string, ModelUnitPrice>> } => {
   const models: unknown = (unitPricesFile as { models?: unknown }).models;
   if (!models || typeof models !== 'object') throw new Error('deployment/unit-prices.json: "models" must be an object');
   for (const [key, value] of Object.entries(models)) {
     for (const field of ['inputUsdPerMillion', 'outputUsdPerMillion'] as const) {
       const n = (value as Partial<ModelUnitPrice>)[field];
-      if (typeof n !== 'number' || !(n > 0)) throw new Error(`deployment/unit-prices.json: ${key}.${field} must be a positive number`);
+      if (typeof n !== 'number' || !(n > 0))
+        throw new Error(`deployment/unit-prices.json: ${key}.${field} must be a positive number`);
     }
   }
   return { models: models as Record<string, ModelUnitPrice> };
-}
+};
 
 // The unit-prices.json key of a model ARN: the part after the last '/', for example
 // 'eu.anthropic.claude-haiku-4-5-20251001-v1:0'. An application inference profile ARN names no
 // model, so it has no key.
-export function priceKeyOf(modelArn: string): string | undefined {
+export const priceKeyOf = (modelArn: string): string | undefined => {
   if (modelArn.includes(':application-inference-profile/')) return undefined;
   return modelArn.split('/').pop() || undefined;
-}
+};
 
 // A 12-digit AWS account ID. One definition for the deploy config, the deploy script and the Budget watcher.
 export const ACCOUNT_ID = /^\d{12}$/;
@@ -82,64 +83,68 @@ export const EU_INFERENCE_REGIONS = [
   'eu-central-1',
 ] as const;
 
-export function assertEuModelArn(arn: string, name: string): void {
+export const assertEuModelArn = (arn: string, name: string): void => {
   const profile = /:inference-profile\/([a-z-]+)\.[a-z0-9-]+\.[^/]+$/.exec(arn); // <geo>.<provider>.<model>
   if (profile && profile[1] !== 'eu') {
     throw new Error(`${name} must stay in the EU: use an eu. inference profile, not ${profile[1]}. (got ${arn})`);
   }
-}
+};
 
 // The KB embedding model (context `embeddingModelArn`, required). Ingestion sends every
 // document chunk to it, so it must be a foundation model in the stack's own region: an embedding
 // call does not go through an inference profile.
-export function parseEmbeddingModelArn(value: unknown, name = 'embeddingModelArn'): string {
+export const parseEmbeddingModelArn = (value: unknown, name = 'embeddingModelArn'): string => {
   const arn = String(value ?? '').trim();
   if (!new RegExp(`^arn:aws:bedrock:${ENV.region}::foundation-model/[^/]+$`).test(arn)) {
-    throw new Error(`${name} must be a Bedrock foundation-model ARN in ${ENV.region} (got ${JSON.stringify(value ?? '')})`);
+    throw new Error(
+      `${name} must be a Bedrock foundation-model ARN in ${ENV.region} (got ${JSON.stringify(value ?? '')})`,
+    );
   }
   return arn;
-}
+};
 
 // The optional reranker (context `rerankerModelArn`): a Bedrock foundation model in RERANK_REGION. The Rerank
 // client calls only that Region, the only EU Region with Rerank, so an ARN in another Region (the EU ones
 // included) would pass review and then fail every reranked request. The synth, the production config and the
 // deploy-time model Region check (infra/model-region-check.ts) all refuse it.
-export function parseRerankerModelArn(value: unknown, name = 'rerankerModelArn'): string {
+export const parseRerankerModelArn = (value: unknown, name = 'rerankerModelArn'): string => {
   const arn = String(value ?? '').trim();
   if (new RegExp(`^arn:aws:bedrock:${RERANK_REGION}::foundation-model/.+$`).test(arn)) return arn;
-  throw new Error(`${name} must be a Bedrock foundation-model ARN in ${RERANK_REGION}, the only EU Region with Rerank (got ${JSON.stringify(value ?? '')})`);
-}
+  throw new Error(
+    `${name} must be a Bedrock foundation-model ARN in ${RERANK_REGION}, the only EU Region with Rerank (got ${JSON.stringify(value ?? '')})`,
+  );
+};
 
 // A positive integer or unset (undefined), for knobs that fall back to a default elsewhere
 // (the budgets). 0, negatives and fractions are refused.
-export function parseOptionalPositiveInteger(value: unknown, name: string): number | undefined {
+export const parseOptionalPositiveInteger = (value: unknown, name: string): number | undefined => {
   if (value === undefined || value === null || value === '') return undefined;
   const n = typeof value === 'number' ? value : Number(String(value).trim());
   if (!Number.isInteger(n) || n <= 0) {
     throw new Error(`${name} must be a positive integer (got ${JSON.stringify(value)})`);
   }
   return n;
-}
+};
 
-export function parseCsv(value: unknown): string[] {
+export const parseCsv = (value: unknown): string[] => {
   if (value === undefined || value === null) return [];
   const parts = Array.isArray(value) ? value : String(value).split(',');
   return parts.map((v) => String(v).trim()).filter((v) => v.length > 0);
-}
+};
 
 // Boolean context is opt-in: omitted means the supplied fallback. Accept only explicit boolean
 // spellings so a typo cannot silently enable a data-capture path.
-export function parseBoolean(value: unknown, fallback: boolean, name = 'boolean config'): boolean {
+export const parseBoolean = (value: unknown, fallback: boolean, name = 'boolean config'): boolean => {
   if (value === undefined || value === null || value === '') return fallback;
   if (value === true || String(value).trim().toLowerCase() === 'true') return true;
   if (value === false || String(value).trim().toLowerCase() === 'false') return false;
   throw new Error(`${name} must be true or false (got ${JSON.stringify(value)})`);
-}
+};
 
 // An optional `on`/`off` context switch: unset stays undefined so the code default applies.
-export function parseOnOff(value: unknown, name: string): boolean | undefined {
+export const parseOnOff = (value: unknown, name: string): boolean | undefined => {
   if (value === undefined) return undefined;
   if (value === 'on') return true;
   if (value === 'off') return false;
   throw new Error(`${name} context must be on or off (got ${JSON.stringify(value)})`);
-}
+};

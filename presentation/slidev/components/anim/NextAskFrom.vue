@@ -8,42 +8,108 @@
 // AWS services use the official icons (public/aws-icons/; no AgentCore icon is in the repo, so the gateway uses
 // the Amazon Bedrock icon with the full service name); products outside AWS use a neutral NGlyph and their
 // name as text, never a brand logo. Dashed = an option, nothing built.
-import AnimStage from './AnimStage.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import NGlyph, { type Glyph } from './NGlyph.vue'
-import { useAutoStep } from './useAutoStep'
+import AnimStage from './AnimStage.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import NGlyph, { type Glyph } from './NGlyph.vue';
+import { useAutoStep } from './useAutoStep';
 
-const LAST = 4
-const s = useAutoStep(LAST, 15000)
+const LAST = 4;
+const s = useAutoStep(LAST, 15000);
 
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
 // The AWS Cloud group in the middle.
-const AX1 = 290, AX2 = 680, AY1 = 30, AY2 = 380
-const IY = 160 // the API row
-const APIGW = 385, LAMBDA = 505
-const GX = 560, GY = 290 // the gateway
+const AX1 = 290,
+  AX2 = 680,
+  AY1 = 30,
+  AY2 = 380;
+const IY = 160; // the API row
+const APIGW = 385,
+  LAMBDA = 505;
+const GX = 560,
+  GY = 290; // the gateway
 
-type C = { id: string, at: number, x1: number, x2: number, y: number, glyph: Glyph, name: string, sub: string[], today: boolean, d: string }
+type C = {
+  id: string;
+  at: number;
+  x1: number;
+  x2: number;
+  y: number;
+  glyph: Glyph;
+  name: string;
+  sub: string[];
+  today: boolean;
+  d: string;
+};
 const cards: C[] = [
-  { id: 'backstage', at: 1, x1: 14, x2: 256, y: 110, glyph: 'browser', name: 'Backstage', sub: ['the HIBA', 'plugin'], today: true,
-    d: `M258,110 C290,110 300,152 ${APIGW - 28},156` },
-  { id: 'skill', at: 1, x1: 14, x2: 256, y: 250, glyph: 'terminal', name: 'Agent skill', sub: ['ask-hiba,', 'in a coding agent'], today: true,
-    d: `M258,250 C292,250 300,172 ${APIGW - 28},166` },
-  { id: 'agents', at: 2, x1: 714, x2: 954, y: 110, glyph: 'mcp', name: 'Coding agents', sub: ['Cursor, Kiro or', 'any MCP agent'], today: false,
-    d: `M712,110 C640,110 650,276 ${GX + 30},282` },
-  { id: 'slack', at: 3, x1: 714, x2: 954, y: 230, glyph: 'chat', name: 'Slackbot', sub: ['through Slack\'s', 'own MCP client'], today: false,
-    d: `M712,230 C650,230 650,288 ${GX + 30},290` },
-  { id: 'copilot', at: 4, x1: 714, x2: 954, y: 340, glyph: 'chats', name: 'Copilot Studio agent', sub: ['in Teams or', 'Microsoft 365 Copilot'], today: false,
-    d: `M712,340 C650,340 650,302 ${GX + 30},298` },
-]
-const H2 = 44 // half a card's height
-const shown = (c: C) => s.value >= c.at
-const lit = (c: C) => s.value === c.at
+  {
+    id: 'backstage',
+    at: 1,
+    x1: 14,
+    x2: 256,
+    y: 110,
+    glyph: 'browser',
+    name: 'Backstage',
+    sub: ['the HIBA', 'plugin'],
+    today: true,
+    d: `M258,110 C290,110 300,152 ${APIGW - 28},156`,
+  },
+  {
+    id: 'skill',
+    at: 1,
+    x1: 14,
+    x2: 256,
+    y: 250,
+    glyph: 'terminal',
+    name: 'Agent skill',
+    sub: ['ask-hiba,', 'in a coding agent'],
+    today: true,
+    d: `M258,250 C292,250 300,172 ${APIGW - 28},166`,
+  },
+  {
+    id: 'agents',
+    at: 2,
+    x1: 714,
+    x2: 954,
+    y: 110,
+    glyph: 'mcp',
+    name: 'Coding agents',
+    sub: ['Cursor, Kiro or', 'any MCP agent'],
+    today: false,
+    d: `M712,110 C640,110 650,276 ${GX + 30},282`,
+  },
+  {
+    id: 'slack',
+    at: 3,
+    x1: 714,
+    x2: 954,
+    y: 230,
+    glyph: 'chat',
+    name: 'Slackbot',
+    sub: ["through Slack's", 'own MCP client'],
+    today: false,
+    d: `M712,230 C650,230 650,288 ${GX + 30},290`,
+  },
+  {
+    id: 'copilot',
+    at: 4,
+    x1: 714,
+    x2: 954,
+    y: 340,
+    glyph: 'chats',
+    name: 'Copilot Studio agent',
+    sub: ['in Teams or', 'Microsoft 365 Copilot'],
+    today: false,
+    d: `M712,340 C650,340 650,302 ${GX + 30},298`,
+  },
+];
+const H2 = 44; // half a card's height
+const shown = (c: C) => s.value >= c.at;
+const lit = (c: C) => s.value === c.at;
 // Each new route moves on its own step; on the last step every route moves.
-const fl = (c: C) => [c.at, LAST]
+const fl = (c: C) => [c.at, LAST];
 // The gateway into the API: 1 call, POST /query.
-const GW_EDGE = `M${GX - 28},${GY} H${APIGW} V${IY + 28}`
+const GW_EDGE = `M${GX - 28},${GY} H${APIGW} V${IY + 28}`;
 
 const captions = [
   'Every answer comes from 1 API, with the same checks',
@@ -51,7 +117,7 @@ const captions = [
   'Option: AgentCore Gateway as our MCP server, in front of the same API',
   'Option: Slackbot uses the same MCP server',
   '1 MCP server, many places to ask; the same checks on every answer',
-]
+];
 </script>
 
 <template>

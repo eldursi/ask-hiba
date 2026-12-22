@@ -31,7 +31,10 @@ import type { ListOutcome, ReadResult, Ref } from './scope-adapter.js';
 import type { Cursor, HeldBackReason, HeldBackRecord, ScopeState, StoredObject } from './state.js';
 
 /** The import run: `id` is the import owner string (`import#<run id>`); `at` is now (`utcIso`). */
-export interface Run { readonly id: string; readonly at: string }
+export interface Run {
+  readonly id: string;
+  readonly at: string;
+}
 
 /** Failed reads in this many runs in a row hold a document back. */
 const FAILED_RUNS_TO_HOLD = 3;
@@ -50,13 +53,22 @@ interface Plan {
 }
 
 /** The new text of 1 object, with its SHA-256. `null` in a `write` change: the gate says unchanged. */
-interface ObjectWrite { readonly text: string; readonly sha: string }
+interface ObjectWrite {
+  readonly text: string;
+  readonly sha: string;
+}
 type HoldReason = Exclude<HeldBackReason, 'unread-3-runs'>;
 
 /** What to do with 1 document. */
 export type Change =
-  | { readonly kind: 'write'; readonly key: string; readonly v: string; readonly deprecated: boolean;
-      readonly body: ObjectWrite | null; readonly meta: ObjectWrite | null }
+  | {
+      readonly kind: 'write';
+      readonly key: string;
+      readonly v: string;
+      readonly deprecated: boolean;
+      readonly body: ObjectWrite | null;
+      readonly meta: ObjectWrite | null;
+    }
   /**
    * Rule 7: a held-back new version of a stored document. The stored pair stays; its metadata file gets `deprecated: true`.
    * Also a stored document held back after 3 failed reads.
@@ -81,31 +93,36 @@ export type Operation =
   | { readonly action: 'deprecate'; readonly object: 'meta' };
 
 /** A state after 1 document's result. `heldBack`: it became held back now, so log `RAG_INGEST_HELD_BACK`. */
-interface Settled { readonly state: ScopeState; readonly heldBack: boolean }
+interface Settled {
+  readonly state: ScopeState;
+  readonly heldBack: boolean;
+}
 
 /** Every record holds a real version identity. A result with none is a bug in the adapter. */
-function checkVersion(v: string): void {
+const checkVersion = (v: string): void => {
   if (v === '' || v === 'commit:') throw new RangeError(`not a version identity: ${JSON.stringify(v)}`);
-}
+};
 
 /** Rule 3: only a real listed identity can equal a record's. Unknown, empty and `commit:` values never match. */
 const sameVersion = (record: string, listed: string | null): boolean =>
   listed !== null && record !== '' && !record.startsWith('commit:') && record === listed;
 
-function without<T>(map: Readonly<Record<string, T>>, drop: (key: string) => boolean): Record<string, T> {
+const without = <T>(map: Readonly<Record<string, T>>, drop: (key: string) => boolean): Record<string, T> => {
   return Object.fromEntries(Object.entries(map).filter(([key]) => !drop(key)));
-}
+};
 
 /** Rule 9: the `unread-3-runs` keys not yet tried in this run. */
-export function retryHeldBack(state: ScopeState, run: Run): string[] {
-  return Object.entries(state.heldBack).filter(([, r]) => r.reason === 'unread-3-runs' && r.run !== run.id).map(([key]) => key);
-}
+export const retryHeldBack = (state: ScopeState, run: Run): string[] => {
+  return Object.entries(state.heldBack)
+    .filter(([, r]) => r.reason === 'unread-3-runs' && r.run !== run.id)
+    .map(([key]) => key);
+};
 
 /**
  * Plan 1 listing: rules 1 to 4 and the due retries of rule 9. A paused listing plans nothing and keeps
  * every record (rule 1). A failed listing never gets here: the adapter throws `ListingUnavailable`.
  */
-export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
+export const plan = (state: ScopeState, outcome: ListOutcome, run: Run): Plan => {
   if (!('done' in outcome)) return { state, removals: [], refs: [], retries: [], target: null };
   const { kind, target, refs: listed, removals: named } = outcome.done;
   const listedKeys = new Set(listed.map((r) => r.key));
@@ -124,7 +141,8 @@ export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
     if (kind !== 'inventory' || held === undefined) return true;
     // Rule 9: an `unread-3-runs` key is read once per import, so a call that lists again inside the same import
     // skips it. A listed version that differs from the record's real one is a new version: read it at once.
-    if (held.reason === 'unread-3-runs') return held.run !== run.id || !(held.v.startsWith('commit:') || held.v === r.v);
+    if (held.reason === 'unread-3-runs')
+      return held.run !== run.id || !(held.v.startsWith('commit:') || held.v === r.v);
     return !sameVersion(held.v, r.v);
   });
   const plannedRefKeys = new Set(refs.map((r) => r.key));
@@ -144,13 +162,13 @@ export function plan(state: ScopeState, outcome: ListOutcome, run: Run): Plan {
     retries: retryHeldBack(state, run).filter((key) => !listedKeys.has(key) && !drop(key)),
     target,
   };
-}
+};
 
 /**
  * Rule 8: 1 unread result, with the `v` the adapter gave. Counts once per run. In the third run the document
  * is held back (`unread-3-runs`). A failed held-back retry keeps its record, sets its `run` and is no event.
  */
-export function countFailure(state: ScopeState, key: string, v: string, run: Run): Settled {
+export const countFailure = (state: ScopeState, key: string, v: string, run: Run): Settled => {
   checkVersion(v);
   const held = state.heldBack[key];
   if (held?.reason === 'unread-3-runs') {
@@ -164,22 +182,26 @@ export function countFailure(state: ScopeState, key: string, v: string, run: Run
   }
   const record: HeldBackRecord = { v, reason: 'unread-3-runs', at: run.at, run: run.id };
   return {
-    state: { ...state, failures: without(state.failures, (k) => k === key), heldBack: { ...state.heldBack, [key]: record } },
+    state: {
+      ...state,
+      failures: without(state.failures, (k) => k === key),
+      heldBack: { ...state.heldBack, [key]: record },
+    },
     heldBack: true,
   };
-}
+};
 
-function isDeprecated(metadata: string): boolean {
+const isDeprecated = (metadata: string): boolean => {
   const parsed = JSON.parse(metadata) as { metadataAttributes?: Record<string, { value: { booleanValue?: unknown } }> };
   return parsed.metadataAttributes?.deprecated?.value.booleanValue === true;
-}
+};
 
 /**
  * Rules 5, 6 and 7 for 1 read or permanent result. Held back: not UTF-8 (the reader's result), metadata
  * malformed or over the budget (`checkBudget`). Otherwise each object is written when it has no stored SHA,
  * a different SHA, or the key is in `refetch`.
  */
-export function classify(key: string, result: ReadOutcome, state: ScopeState): DocChange {
+export const classify = (key: string, result: ReadOutcome, state: ScopeState): DocChange => {
   checkVersion(result.v);
   const record = state.docs[key];
   const hold = (reason: HoldReason): DocChange => ({ kind: record ? 'withdraw' : 'hold', key, v: result.v, reason });
@@ -192,34 +214,48 @@ export function classify(key: string, result: ReadOutcome, state: ScopeState): D
     const sha = contentSha(text);
     return refetch || stored?.sha !== sha ? { text, sha } : null;
   };
-  return { kind: 'write', key, v: result.v, deprecated: isDeprecated(metadata), body: gate(body, record?.body), meta: gate(metadata, record?.meta) };
-}
+  return {
+    kind: 'write',
+    key,
+    v: result.v,
+    deprecated: isDeprecated(metadata),
+    body: gate(body, record?.body),
+    meta: gate(metadata, record?.meta),
+  };
+};
 
 /** Removal body first; a deprecated new version metadata file first; otherwise body first. */
-export function operationsFor(change: Change): Operation[] {
+export const operationsFor = (change: Change): Operation[] => {
   switch (change.kind) {
-    case 'remove': return [{ action: 'delete', object: 'body' }, { action: 'delete', object: 'meta' }];
-    case 'hold': return [];
-    case 'withdraw': return [{ action: 'deprecate', object: 'meta' }];
+    case 'remove':
+      return [
+        { action: 'delete', object: 'body' },
+        { action: 'delete', object: 'meta' },
+      ];
+    case 'hold':
+      return [];
+    case 'withdraw':
+      return [{ action: 'deprecate', object: 'meta' }];
     case 'write': {
-      const put = (object: ObjectName, w: ObjectWrite | null): Operation[] => (w ? [{ action: 'put', object, text: w.text, sha: w.sha }] : []);
+      const put = (object: ObjectName, w: ObjectWrite | null): Operation[] =>
+        w ? [{ action: 'put', object, text: w.text, sha: w.sha }] : [];
       const [first, second] = change.deprecated ? (['meta', 'body'] as const) : (['body', 'meta'] as const);
       return [...put(first, change[first]), ...put(second, change[second])];
     }
   }
-}
+};
 
 /**
  * Record 1 settled change. `written` holds the SHA and ETag of each object the run wrote or adopted. A write
  * releases the document (no `heldBack`, no `failures`, out of `refetch`). A hold or withdrawal keeps the key
  * in `refetch` until a write: its stored bytes stay unknown.
  */
-export function recordChange(
+export const recordChange = (
   state: ScopeState,
   change: DocChange,
   run: Run,
   written: { readonly body?: StoredObject; readonly meta?: StoredObject },
-): Settled {
+): Settled => {
   const { key, v } = change;
   const record = state.docs[key];
   const object = (name: ObjectName): StoredObject => {
@@ -241,22 +277,32 @@ export function recordChange(
     };
   }
   const old = state.heldBack[key];
-  const docs = change.kind === 'withdraw' && record ? { ...state.docs, [key]: { ...record, meta: object('meta') } } : state.docs;
+  const docs =
+    change.kind === 'withdraw' && record ? { ...state.docs, [key]: { ...record, meta: object('meta') } } : state.docs;
   return {
-    state: { ...state, docs, failures, heldBack: { ...state.heldBack, [key]: { v, reason: change.reason, at: run.at, run: run.id } } },
+    state: {
+      ...state,
+      docs,
+      failures,
+      heldBack: { ...state.heldBack, [key]: { v, reason: change.reason, at: run.at, run: run.id } },
+    },
     heldBack: !(old && old.reason === change.reason && old.v === v),
   };
-}
+};
 
 /**
  * Rules 10 and 11 at the end of a listing. `unread`: the keys whose read failed in this call. The cursor
  * moves to `target` only when each of them is held back as `unread-3-runs`. The saved listing goes either way.
  */
-export function finish(state: ScopeState, target: Cursor, unread: readonly string[]): { state: ScopeState; complete: boolean; partial: boolean } {
+export const finish = (
+  state: ScopeState,
+  target: Cursor,
+  unread: readonly string[],
+): { state: ScopeState; complete: boolean; partial: boolean } => {
   const complete = unread.every((key) => state.heldBack[key]?.reason === 'unread-3-runs');
   return {
     state: { ...state, cursor: complete ? target : state.cursor, listing: null },
     complete,
     partial: Object.keys(state.heldBack).length > 0,
   };
-}
+};

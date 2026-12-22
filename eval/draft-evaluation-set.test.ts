@@ -38,8 +38,13 @@ const reply = (text: string, inp = 100, out = 20) => ({
 
 /** Answers like `BedrockRuntimeClient.send(ConverseCommand)`. `drafts` maps a page path to its draft reply text,
  * `pair` is the reply to every pair prompt, and `critiques` maps a query to its critique reply (default: keep). */
-function fakeClient(drafts: Record<string, string>, pair = '', critiques: Record<string, string> = {}) {
-  const calls: { modelId: string; system: { text: string }[]; messages: { content: { text: string }[] }[]; inferenceConfig: Record<string, unknown> }[] = [];
+const fakeClient = (drafts: Record<string, string>, pair = '', critiques: Record<string, string> = {}) => {
+  const calls: {
+    modelId: string;
+    system: { text: string }[];
+    messages: { content: { text: string }[] }[];
+    inferenceConfig: Record<string, unknown>;
+  }[] = [];
   const client = {
     async send(command: { input: (typeof calls)[number] }) {
       const input = command.input;
@@ -56,24 +61,31 @@ function fakeClient(drafts: Record<string, string>, pair = '', critiques: Record
     },
   };
   return { client, calls };
-}
+};
 
-function writeCorpus(root: string): void {
+const writeCorpus = (root: string): void => {
   mkdirSync(join(root, 'services'), { recursive: true });
   writeFileSync(join(root, 'README.md'), '# About this corpus\nA sample corpus for tests.\n');
-  writeFileSync(join(root, 'services', 'alpha.md'), '---\ntitle: alpha\nidentifiers: route:/api/alpha\n---\n# alpha\nOwner: Team Red. Tokens last 15 minutes.\n');
+  writeFileSync(
+    join(root, 'services', 'alpha.md'),
+    '---\ntitle: alpha\nidentifiers: route:/api/alpha\n---\n# alpha\nOwner: Team Red. Tokens last 15 minutes.\n',
+  );
   writeFileSync(join(root, 'services', 'beta.md'), '# beta\nOwner: Team Blue. Logs are kept 90 days.\n');
   writeFileSync(join(root, 'services', 'old.md'), '---\ntitle: old\nstatus: deprecated\n---\n# old\nGone.\n');
   writeFileSync(
     join(root, 'services', 'beta.md.metadata.json'),
-    JSON.stringify({ metadataAttributes: { identifiers: { value: { stringListValue: ['feature-flag#beta_flag'], type: 'STRING_LIST' } } } }),
+    JSON.stringify({
+      metadataAttributes: {
+        identifiers: { value: { stringListValue: ['feature-flag#beta_flag'], type: 'STRING_LIST' } },
+      },
+    }),
   );
-}
+};
 
 const CONFLUENCE_URL = 'https://example.atlassian.net/wiki/spaces/ENG/pages/98004/Auth+token+lifetimes';
 
 /** A Confluence page as the exporter stores it in the Corpus bucket: rendered HTML plus a metadata file. */
-function writeHtmlPage(root: string, deprecated = false, name = '98004'): void {
+const writeHtmlPage = (root: string, deprecated = false, name = '98004'): void => {
   mkdirSync(join(root, 'confluence', 'ENG'), { recursive: true });
   writeFileSync(
     join(root, 'confluence', 'ENG', `${name}.html`),
@@ -89,9 +101,14 @@ function writeHtmlPage(root: string, deprecated = false, name = '98004'): void {
       },
     }),
   );
-}
+};
 
-const cand = (kind: string, query: string, answer: string, rationale = 'tests 1 fact') => ({ kind, query, expectAnswerContains: answer, rationale });
+const cand = (kind: string, query: string, answer: string, rationale = 'tests 1 fact') => ({
+  kind,
+  query,
+  expectAnswerContains: answer,
+  rationale,
+});
 
 describe('loadPages', () => {
   it('reads content pages with paths relative to the corpus root', () => {
@@ -133,7 +150,16 @@ describe('loadPages', () => {
     writeFileSync(join(dir, 'deploy.md'), '# deploy\nRollback takes 10 minutes.\n');
     writeFileSync(
       join(dir, 'deploy.md.metadata.json'),
-      JSON.stringify({ metadataAttributes: { url: { value: { stringValue: 'https://gitlab.example.com/acme/handbook/-/blob/main/runbooks/deploy.md', type: 'STRING' } } } }),
+      JSON.stringify({
+        metadataAttributes: {
+          url: {
+            value: {
+              stringValue: 'https://gitlab.example.com/acme/handbook/-/blob/main/runbooks/deploy.md',
+              type: 'STRING',
+            },
+          },
+        },
+      }),
     );
     expect(loadPages(root).map((p) => p.path)).toEqual(['runbooks/deploy.md']);
   });
@@ -148,7 +174,10 @@ describe('loadPages', () => {
   it('reads Markdown saved with CRLF line endings: front matter still works', () => {
     const root = tmp();
     mkdirSync(join(root, 's'), { recursive: true });
-    writeFileSync(join(root, 's', 'win.md'), '---\r\ntitle: win\r\nidentifiers: route:/api/win\r\n---\r\n# win\r\nOwner: Team Green.\r\n');
+    writeFileSync(
+      join(root, 's', 'win.md'),
+      '---\r\ntitle: win\r\nidentifiers: route:/api/win\r\n---\r\n# win\r\nOwner: Team Green.\r\n',
+    );
     writeFileSync(join(root, 's', 'old.md'), '---\r\nstatus: deprecated\r\n---\r\n# old\r\nGone.\r\n');
     const pages = loadPages(root);
     expect(pages.map((p) => p.path)).toEqual(['s/win.md']);
@@ -159,7 +188,9 @@ describe('loadPages', () => {
 
 describe('htmlText', () => {
   it('keeps decoded text, skips script and style bodies, and joins entity fragments', () => {
-    const text = htmlText("<p>We don&#39;t <b>retry</b>.</p><script>var a = '<p>';</script><style>p{x:y}</style><p>a &lt; b &amp; c</p>");
+    const text = htmlText(
+      "<p>We don&#39;t <b>retry</b>.</p><script>var a = '<p>';</script><style>p{x:y}</style><p>a &lt; b &amp; c</p>",
+    );
     expect(text).toBe("We don't retry. a < b & c");
   });
   it('puts a space at every tag and removes a space before closing punctuation', () => {
@@ -172,7 +203,8 @@ describe('htmlText', () => {
     for (const file of files) {
       const text = htmlText(readFileSync(join(dir, file), 'utf8'));
       expect(text.length, file).toBeGreaterThan(0);
-      for (const markup of ['<p', '<div', '<span', '<script', '<style']) expect(text, `${file} ${markup}`).not.toContain(markup);
+      for (const markup of ['<p', '<div', '<span', '<script', '<style'])
+        expect(text, `${file} ${markup}`).not.toContain(markup);
     }
     const failover = htmlText(readFileSync(join(dir, '99002.html'), 'utf8'));
     expect(failover).toContain('replay_lsn) < 16'); // the SQL comparison survives, decoded
@@ -186,12 +218,23 @@ describe('sampling', () => {
 
   it.each([0, 5])('samples 10,000 pages with %i pairs within a 128 MiB heap', (count) => {
     // A separate process bounds memory without risking the test runner's heap.
-    const output = execFileSync(process.execPath, ['--max-old-space-size=128', '--import', 'tsx', '--input-type=module', '--eval', `
+    const output = execFileSync(
+      process.execPath,
+      [
+        '--max-old-space-size=128',
+        '--import',
+        'tsx',
+        '--input-type=module',
+        '--eval',
+        `
       import { sample, seededRng } from ${JSON.stringify(new URL('./draft-evaluation-set.ts', import.meta.url).href)};
       const pages = Array.from({ length: 10_000 }, (_, i) => ({ path: i + '.md', text: '', identifiers: [] }));
       const result = sample(pages, { pagesCap: null, pairs: ${count}, rng: seededRng(7) });
       console.log(JSON.stringify({ pages: result.pages.length, pairs: result.pairs.map(([a, b]) => [a.path, b.path]) }));
-    `], { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    `,
+      ],
+      { encoding: 'utf8', timeout: 10_000, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
     const result = JSON.parse(output) as { pages: number; pairs: [string, string][] };
     expect(result.pages).toBe(10_000);
     expect(result.pairs).toHaveLength(count);
@@ -206,7 +249,9 @@ describe('sampling', () => {
   it.each([0, 1, 4])('returns every distinct pair once for a %i-page corpus', (size) => {
     const { pairs } = sample(PAGES.slice(0, size), { pagesCap: null, pairs: 100, rng: seededRng(7) });
     const keys = pairs.map(([a, b]) => `${a.path}|${b.path}`).sort();
-    expect(keys).toEqual(size < 2 ? [] : ['p0.md|p1.md', 'p0.md|p2.md', 'p0.md|p3.md', 'p1.md|p2.md', 'p1.md|p3.md', 'p2.md|p3.md']);
+    expect(keys).toEqual(
+      size < 2 ? [] : ['p0.md|p1.md', 'p0.md|p2.md', 'p0.md|p3.md', 'p1.md|p2.md', 'p1.md|p3.md', 'p2.md|p3.md'],
+    );
   });
 
   it('the same seed gives the same pages and pairs', () => {
@@ -239,14 +284,29 @@ describe('parseReply', () => {
     expect(parseReply('```\n{"a": 1}\n```')).toEqual({ a: 1 });
   });
   it('rejects malformed or wrapped replies', () => {
-    for (const bad of ['', 'Sure! Here it is:', 'Here: {"a": 1}', '{"a": 1} hope this helps', '{"a": 1', '```json\n{"a": 1}', '[1, 2]', 'null', '"text"', '```json\nnot json\n```']) {
+    for (const bad of [
+      '',
+      'Sure! Here it is:',
+      'Here: {"a": 1}',
+      '{"a": 1} hope this helps',
+      '{"a": 1',
+      '```json\n{"a": 1}',
+      '[1, 2]',
+      'null',
+      '"text"',
+      '```json\nnot json\n```',
+    ]) {
       expect(parseReply(bad), bad).toBeNull();
     }
   });
 });
 
 describe('end to end', () => {
-  async function runMain(client: { send(c: never): Promise<unknown> }, extra: string[] = [], envArn: string | null = EU_ARN) {
+  const runMain = async (
+    client: { send(c: never): Promise<unknown> },
+    extra: string[] = [],
+    envArn: string | null = EU_ARN,
+  ) => {
     const root = tmp();
     writeCorpus(join(root, 'corpus'));
     const out = join(root, 'candidates.md');
@@ -260,16 +320,31 @@ describe('end to end', () => {
       err: (l) => errs.push(l),
       today: '2026-12-11',
     });
-    return { code, text: existsSync(out) ? readFileSync(out, 'utf8') : null, stdout: lines.join('\n'), stderr: errs.join('\n') };
-  }
+    return {
+      code,
+      text: existsSync(out) ? readFileSync(out, 'utf8') : null,
+      stdout: lines.join('\n'),
+      stderr: errs.join('\n'),
+    };
+  };
 
   it('writes the candidates file with keeps first and drops last', async () => {
     const { client, calls } = fakeClient(
       {
-        'services/alpha.md': JSON.stringify({ candidates: [cand('factual', 'how long do alpha tokens last?', '15 minutes'), cand('exact-identifier', 'what serves /api/alpha?', 'Team Red')] }),
+        'services/alpha.md': JSON.stringify({
+          candidates: [
+            cand('factual', 'how long do alpha tokens last?', '15 minutes'),
+            cand('exact-identifier', 'what serves /api/alpha?', 'Team Red'),
+          ],
+        }),
         'services/beta.md':
           '```json\n' +
-          JSON.stringify({ candidates: [cand('factual', 'how long do we keep beta logs?', '90 days'), cand('exact-identifier', 'what is beta_flag for?', 'a phrase that is not on the page')] }) +
+          JSON.stringify({
+            candidates: [
+              cand('factual', 'how long do we keep beta logs?', '90 days'),
+              cand('exact-identifier', 'what is beta_flag for?', 'a phrase that is not on the page'),
+            ],
+          }) +
           '\n```',
       },
       JSON.stringify(cand('comparison', 'who owns alpha and who owns beta?', 'Team Blue', 'needs both')),
@@ -282,11 +357,15 @@ describe('end to end', () => {
     expect(text).toContain('Made by `eval/draft-evaluation-set.ts` on 2026-12-11');
     expect(text).toContain('model profile `eu.anthropic.small-model-v1:0`');
     expect(text).not.toContain('111122223333'); // the account id stays out of the file
-    expect(text).toContain('| id | category | query | expectSource | expectAnswerContains | rationale | verdict | critique |');
+    expect(text).toContain(
+      '| id | category | query | expectSource | expectAnswerContains | rationale | verdict | critique |',
+    );
     const rows = lines.filter((l) => l.startsWith('| c'));
     expect(rows.map((r) => r.split('|')[1]!.trim())).toEqual(['cf1', 'ce1', 'cm1 (comparison)', 'cf2', 'ce2']);
     expect(rows.map((r) => r.split('|')[7]!.trim())).toEqual(['keep', 'keep', 'keep', 'drop', 'drop']);
-    expect(text).toContain('| cm1 (comparison) | multi-hop | who owns alpha and who owns beta? | services/alpha.md; services/beta.md | Team Blue | needs both | keep |');
+    expect(text).toContain(
+      '| cm1 (comparison) | multi-hop | who owns alpha and who owns beta? | services/alpha.md; services/beta.md | Team Blue | needs both | keep |',
+    );
     expect(rows[3]).toContain('trivial: copies the heading');
     expect(rows[4]).toContain('answer text not found in the cited page');
     // 2 page drafts + 1 pair draft + 4 critiques: ce2 fails the literal check, so it gets no critique call.
@@ -300,20 +379,32 @@ describe('end to end', () => {
 
   it('drafts from an HTML page with its text, not its markup', async () => {
     const path = 'spaces/ENG/pages/98004/Auth+token+lifetimes';
-    const { client, calls } = fakeClient({ [path]: JSON.stringify({ candidates: [cand('factual', 'how long is a refresh token good for?', '30 days')] }) });
+    const { client, calls } = fakeClient({
+      [path]: JSON.stringify({ candidates: [cand('factual', 'how long is a refresh token good for?', '30 days')] }),
+    });
     const root = tmp();
     writeHtmlPage(join(root, 'corpus'));
     const out = join(root, 'candidates.md');
-    const code = await main(['--corpus', join(root, 'corpus'), '--out', out, '--pairs', '0'], { env: { [MODEL_ENV]: EU_ARN }, client: client as never, out: () => {}, err: () => {} });
+    const code = await main(['--corpus', join(root, 'corpus'), '--out', out, '--pairs', '0'], {
+      env: { [MODEL_ENV]: EU_ARN },
+      client: client as never,
+      out: () => {},
+      err: () => {},
+    });
     expect(code).toBe(0);
     expect(calls).toHaveLength(2); // 1 draft, 1 critique: "30 days" is in the page text
     expect(calls[0]!.messages[0]!.content[0]!.text).not.toContain('<td>');
-    expect(readFileSync(out, 'utf8')).toContain(`| cf1 | factual | how long is a refresh token good for? | ${path} | 30 days | tests 1 fact | keep |`);
+    expect(readFileSync(out, 'utf8')).toContain(
+      `| cf1 | factual | how long is a refresh token good for? | ${path} | 30 days | tests 1 fact | keep |`,
+    );
   });
 
   it('an unparseable reply is skipped and counted, with no retry', async () => {
     const { client, calls } = fakeClient(
-      { 'services/alpha.md': 'I cannot help with that.', 'services/beta.md': JSON.stringify({ candidates: [cand('factual', 'beta logs?', '90 days')] }) },
+      {
+        'services/alpha.md': 'I cannot help with that.',
+        'services/beta.md': JSON.stringify({ candidates: [cand('factual', 'beta logs?', '90 days')] }),
+      },
       '',
       { 'beta logs?': 'keep it' },
     );
@@ -321,7 +412,9 @@ describe('end to end', () => {
     expect(code).toBe(0);
     expect(calls).toHaveLength(3); // 2 drafts, 1 critique, no retry
     expect(stdout).toContain('unparseable replies: 2');
-    expect(text).toContain('| cf1 | factual | beta logs? | services/beta.md | 90 days | tests 1 fact | drop | no critique: the reply was not JSON |');
+    expect(text).toContain(
+      '| cf1 | factual | beta logs? | services/beta.md | 90 days | tests 1 fact | drop | no critique: the reply was not JSON |',
+    );
   });
 
   it('a candidate with missing fields counts as unparseable', async () => {
@@ -351,7 +444,12 @@ describe('end to end', () => {
     const root = tmp();
     writeCorpus(join(root, 'corpus'));
     const target = resolve(root, 'evaluation_set.json');
-    const code = await main(['--corpus', join(root, 'corpus'), '--out', target], { env: { [MODEL_ENV]: EU_ARN }, client: client as never, out: () => {}, err: () => {} });
+    const code = await main(['--corpus', join(root, 'corpus'), '--out', target], {
+      env: { [MODEL_ENV]: EU_ARN },
+      client: client as never,
+      out: () => {},
+      err: () => {},
+    });
     expect(code).toBe(2);
     expect(existsSync(target)).toBe(false);
     expect(calls).toEqual([]);

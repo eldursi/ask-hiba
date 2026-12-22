@@ -10,13 +10,16 @@ useSpawnTimeout();
 
 const SCRIPT = fileURLToPath(new URL('../scripts/quick-check.mjs', import.meta.url));
 
-interface Reply { status: number; body?: unknown }
+interface Reply {
+  status: number;
+  body?: unknown;
+}
 
 /** A stub /query API. `plan` maps a path to the reply, so each test states only what it changes. */
-async function withStub(
+const withStub = async (
   plan: { query?: Reply | ((n: number) => Reply); feedback?: Reply },
   run: (baseUrl: string) => Promise<void>,
-): Promise<void> {
+): Promise<void> => {
   let queryCount = 0;
   const server: Server = createServer((req, res) => {
     const path = (req.url ?? '/').split('?')[0]!;
@@ -43,9 +46,12 @@ async function withStub(
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-}
+};
 
-function runQuickCheck(baseUrl: string | undefined, extraEnv: Record<string, string> = {}): Promise<{ code: number; out: string }> {
+const runQuickCheck = (
+  baseUrl: string | undefined,
+  extraEnv: Record<string, string> = {},
+): Promise<{ code: number; out: string }> => {
   return new Promise((resolve) => {
     const env = { ...process.env, ...extraEnv };
     if (baseUrl === undefined) delete env.RAG_BASE_URL;
@@ -54,12 +60,18 @@ function runQuickCheck(baseUrl: string | undefined, extraEnv: Record<string, str
       resolve({ code: (error as { code?: number } | null)?.code ?? 0, out: `${stdout}${stderr}` });
     });
   });
-}
+};
 
 const GROUNDED = {
   status: 200,
-  body: { answer: 'The on-call engineer owns it.', citations: [{ snippet: 'x' }], refused: false,
-          contextUsagePercent: 50, latencyMs: 120, traceId: 't-1' },
+  body: {
+    answer: 'The on-call engineer owns it.',
+    citations: [{ snippet: 'x' }],
+    refused: false,
+    contextUsagePercent: 50,
+    latencyMs: 120,
+    traceId: 't-1',
+  },
 };
 
 describe('quick check script: it tells you how to run it', () => {
@@ -85,8 +97,14 @@ describe('quick check script: it tells you how to run it', () => {
 describe('quick check script: it reports what a healthy deployment looks like', () => {
   it('passes every check and states the budget it spent', async () => {
     await withStub(
-      { query: (n) => (n === 2 ? { status: 200, body: { ...GROUNDED.body, refused: true, citations: [] } }
-                                : n === 3 ? { status: 400, body: {} } : GROUNDED) },
+      {
+        query: (n) =>
+          n === 2
+            ? { status: 200, body: { ...GROUNDED.body, refused: true, citations: [] } }
+            : n === 3
+              ? { status: 400, body: {} }
+              : GROUNDED,
+      },
       async (base) => {
         const { code, out } = await runQuickCheck(base);
         expect(out).toContain('QUICK CHECK OK');
@@ -168,7 +186,10 @@ describe('quick check script: a corpus mismatch is not a deploy failure', () => 
 
   it('asks the question the Owner supplied, and names both in the output', async () => {
     const asked: string[] = [];
-    await withStub({ query: { status: 200, body: { refused: false, citations: [{ snippet: 'x' }], latencyMs: 10, traceId: 't-2' } } },
+    await withStub(
+      {
+        query: { status: 200, body: { refused: false, citations: [{ snippet: 'x' }], latencyMs: 10, traceId: 't-2' } },
+      },
       async (baseUrl) => {
         const { out } = await runQuickCheck(baseUrl, {
           RAG_QUICK_CHECK_GROUNDED_Q: 'What is our VPN split-tunnel policy?',
@@ -185,7 +206,10 @@ describe('quick check script: a corpus mismatch is not a deploy failure', () => 
   });
 
   it('falls back to the dev-seed default when the override is blank, not to an empty question', async () => {
-    await withStub({ query: { status: 200, body: { refused: false, citations: [{ snippet: 'x' }], latencyMs: 10, traceId: 't-3' } } },
+    await withStub(
+      {
+        query: { status: 200, body: { refused: false, citations: [{ snippet: 'x' }], latencyMs: 10, traceId: 't-3' } },
+      },
       async (baseUrl) => {
         const { out } = await runQuickCheck(baseUrl, { RAG_QUICK_CHECK_GROUNDED_Q: '   ' });
 

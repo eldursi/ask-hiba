@@ -10,12 +10,9 @@ const read = (path: string) => readFileSync(repoPath(path), 'utf8');
 const PNPM_PIN = /^pnpm@12\.\d+\.\d+\+sha512\.[0-9a-f]{128}$/;
 
 describe('pnpm replaces npm', () => {
-  it.each(['pnpm-lock.yaml', 'frontend/pnpm-lock.yaml'])(
-    '%s exists',
-    (file) => {
-      expect(existsSync(repoPath(file)), `${file} is missing; run pnpm install`).toBe(true);
-    },
-  );
+  it.each(['pnpm-lock.yaml', 'frontend/pnpm-lock.yaml'])('%s exists', (file) => {
+    expect(existsSync(repoPath(file)), `${file} is missing; run pnpm install`).toBe(true);
+  });
 
   it.each(['package.json', 'frontend/package.json'])('%s pins an exact pnpm version in packageManager', (file) => {
     const pkg = JSON.parse(read(file)) as { packageManager?: string };
@@ -64,18 +61,17 @@ describe('pnpm replaces npm', () => {
   it('CI activates pnpm with Corepack and never pipes a downloaded installer to a shell', () => {
     const ci = read('.gitlab-ci.yml');
     const commands = ci.split('\n').filter((line) => !line.trim().startsWith('#'));
-    expect(commands.filter((line) => /(curl|wget)\b.*\|\s*(env\s+\S+\s+)*(ba|z)?sh\b/.test(line)), 'no curl | sh in CI').toEqual([]);
+    expect(
+      commands.filter((line) => /(curl|wget)\b.*\|\s*(env\s+\S+\s+)*(ba|z)?sh\b/.test(line)),
+      'no curl | sh in CI',
+    ).toEqual([]);
     expect(commands.join('\n')).toContain('corepack enable');
     expect(commands.join('\n')).not.toContain('get.pnpm.io');
   });
 
   it('no current file tells anyone to run npm or npx', () => {
     // History (ADRs, review logs, handoffs, plans) keeps the wording of its day.
-    const history = [
-      'docs/adr',
-      '.claude',
-      'tests/toolchain-pnpm.test.ts',
-    ];
+    const history = ['docs/adr', '.claude', 'tests/toolchain-pnpm.test.ts'];
     const out = spawnSync(
       'git',
       [
@@ -100,20 +96,26 @@ describe('Python and Node pins agree with CI', () => {
     expect([...new Set(images)]).toEqual([pin]);
   });
 
-  it('requirements-docs.txt pins exact versions', () => {
-    const lines = read('requirements-docs.txt').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+  it.each(['requirements-docs.txt', 'requirements-cfn.txt'])('%s pins exact versions', (file) => {
+    const lines = read(file)
+      .split('\n')
+      .filter((l) => l.trim() && !l.startsWith('#'));
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(line, 'pin with ==').toMatch(/^[A-Za-z0-9._-]+==\d+(\.\d+)*$/);
   });
 
   it('uses Zensical for documentation builds', () => {
-    const lines = read('requirements-docs.txt').split('\n').filter((l) => l.trim() && !l.startsWith('#'));
+    const lines = read('requirements-docs.txt')
+      .split('\n')
+      .filter((l) => l.trim() && !l.startsWith('#'));
     expect(lines.some((line) => line.startsWith('zensical=='))).toBe(true);
   });
 
   it('AGENTS.md lists the toolchain check as the first command', () => {
     const commands = read('AGENTS.md').split('## Commands')[1] ?? '';
-    const firstCommand = commands.split('\n').find((l) => l.startsWith('./scripts/') || l.startsWith('pnpm ') || l.startsWith('cd '));
+    const firstCommand = commands
+      .split('\n')
+      .find((l) => l.startsWith('./scripts/') || l.startsWith('pnpm ') || l.startsWith('cd '));
     expect(firstCommand).toMatch(/^\.\/scripts\/toolchain-check\.sh/);
   });
 });

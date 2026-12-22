@@ -1,11 +1,6 @@
 import { createHash } from 'node:crypto';
 import express from 'express';
-import type {
-  HttpAuthService,
-  LoggerService,
-  RootConfigService,
-  UserInfoService,
-} from '@backstage/backend-plugin-api';
+import type { HttpAuthService, LoggerService, RootConfigService, UserInfoService } from '@backstage/backend-plugin-api';
 
 // The outgoing headers. Every change to what the plugin sends the API happens in this file.
 /** Sent with the value of `rag.sharedSecret` when it is set: the API's `secret-header` mode checks it. */
@@ -76,9 +71,9 @@ const LAMBDA_MAY_RUN_MS = 30_000;
 
 // "Busy, try again in a few seconds": the client titles it "HIBA is busy".
 const BUSY_KIND = 'request/rate-limited';
-function busy(status: number, error: string): Outcome {
+const busy = (status: number, error: string): Outcome => {
   return { status, body: JSON.stringify({ error, kind: BUSY_KIND }) };
-}
+};
 const BUSY_TEXT = 'HIBA is busy. Try again in a few seconds.';
 const USER_BUSY = busy(429, 'You already have a question in progress. Wait for its answer, then ask again.');
 const USER_RATE = busy(429, 'You asked many questions in a short time. Wait a few seconds, then ask again.');
@@ -93,30 +88,36 @@ const THROTTLE_RETRY_MIN_MS = 1_000;
 const THROTTLE_RETRY_JITTER_MS = 1_000;
 const STILL_BUSY = busy(503, BUSY_TEXT);
 
-function waitOrAbort(ms: number, signal: AbortSignal): Promise<void> {
+const waitOrAbort = (ms: number, signal: AbortSignal): Promise<void> => {
   return new Promise((resolve) => {
     // An `abort` event does not fire again for a signal that is already aborted.
     if (signal.aborted) return resolve();
-    const onAbort = (): void => { clearTimeout(timer); resolve(); };
-    const timer = setTimeout(() => { signal.removeEventListener('abort', onAbort); resolve(); }, ms);
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
     signal.addEventListener('abort', onAbort, { once: true });
   });
-}
+};
 
 /**
  * In-memory limits for 1 backend process. With several Backstage replicas, each replica keeps its
  * own counts, so the real limits are the numbers above times the replica count. The maps hold only
  * the users with a question in flight or a bucket that is not full, so they stay small.
  */
-function createQueryLimiter() {
+const createQueryLimiter = () => {
   const inFlight = new Map<string, number>();
   const buckets = new Map<string, { tokens: number; at: number }>();
   let total = 0;
 
-  function tokensNow(user: string, now: number): number {
+  const tokensNow = (user: string, now: number): number => {
     const b = buckets.get(user);
     return b ? Math.min(BUCKET_BURST, b.tokens + (now - b.at) * BUCKET_REFILL_PER_MS) : BUCKET_BURST;
-  }
+  };
 
   return {
     /** Takes a slot and a token, or returns the 429 outcome. Call `releaseUser` and `releaseTotal` once each after an admit. */
@@ -143,26 +144,28 @@ function createQueryLimiter() {
       total -= 1;
     },
   };
-}
+};
 
 /**
  * Builds the `/query` and `/feedback` routes. Each route accepts only a Backstage user credential
  * and forwards the JSON body to the RAG API at `rag.apiBaseUrl`.
  */
-export function createRouter(options: RagRouterOptions): express.Router {
+export const createRouter = (options: RagRouterOptions): express.Router => {
   const { httpAuth, userInfo, logger, config } = options;
   const apiBaseUrl = config.getString('rag.apiBaseUrl').replace(/\/+$/, '');
   const timeoutMs = config.getOptionalNumber('rag.timeoutMs') ?? DEFAULT_TIMEOUT_MS;
   // AbortSignal.timeout throws on a fraction, a negative value, Infinity or more than 2^32 - 1, and
   // above 2^31 - 1 it waits 1 ms: each would turn every call into a bare 500 or a false timeout.
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS) {
-    throw new Error(`rag.timeoutMs ${timeoutMs} is not supported (allowed: a whole number from 1 to ${MAX_TIMEOUT_MS} milliseconds)`);
+    throw new Error(
+      `rag.timeoutMs ${timeoutMs} is not supported (allowed: a whole number from 1 to ${MAX_TIMEOUT_MS} milliseconds)`,
+    );
   }
   // For the API's secret-header mode. A Backstage secret: never logged.
   const sharedSecret = config.getOptionalString('rag.sharedSecret');
   const limiter = createQueryLimiter();
 
-  async function forward(route: Route, req: express.Request, res: express.Response): Promise<void> {
+  const forward = async (route: Route, req: express.Request, res: express.Response): Promise<void> => {
     // A closed tab aborts the upstream fetch. API Gateway does not stop a Lambda that is already
     // running, so that Lambda still holds a slot and still spends Bedrock cost.
     // `res` closes after every response; only a close before the end is the client's.
@@ -173,7 +176,10 @@ export function createRouter(options: RagRouterOptions): express.Router {
       if (res.writableFinished) return;
       clientGone.abort();
       // Free the user at once: the chat client aborts the old question when the user asks a new one.
-      if (userHeld) { limiter.releaseUser(user); userHeld = false; }
+      if (userHeld) {
+        limiter.releaseUser(user);
+        userHeld = false;
+      }
     });
 
     const credentials = await httpAuth.credentials(req, { allow: ['user'] });
@@ -211,9 +217,13 @@ export function createRouter(options: RagRouterOptions): express.Router {
       }
     } finally {
       if (route === '/query') {
-        if (userHeld) { limiter.releaseUser(user); userHeld = false; }
+        if (userHeld) {
+          limiter.releaseUser(user);
+          userHeld = false;
+        }
         // Closed or timed out: the Lambda may still run, so keep its place in the total.
-        if (clientGone.signal.aborted || outcome === TIMED_OUT) setTimeout(() => limiter.releaseTotal(), LAMBDA_MAY_RUN_MS).unref();
+        if (clientGone.signal.aborted || outcome === TIMED_OUT)
+          setTimeout(() => limiter.releaseTotal(), LAMBDA_MAY_RUN_MS).unref();
         else limiter.releaseTotal();
       }
     }
@@ -228,15 +238,15 @@ export function createRouter(options: RagRouterOptions): express.Router {
     if (clientGone.signal.aborted) return;
     if (outcome === STILL_BUSY) res.set('Retry-After', RETRY_AFTER_SECONDS);
     res.status(outcome.status).type('application/json').send(outcome.body);
-  }
+  };
 
   /** Calls the RAG API. Its status and JSON body pass through unchanged; failures map to contract kinds. */
-  async function callApi(
+  const callApi = async (
     route: Route,
     headers: Record<string, string>,
     body: unknown,
     clientGone: AbortSignal,
-  ): Promise<Outcome> {
+  ): Promise<Outcome> => {
     // One deadline covers the whole exchange, including reading the body.
     const deadline = AbortSignal.timeout(timeoutMs);
     const signal = AbortSignal.any([deadline, clientGone]);
@@ -254,8 +264,11 @@ export function createRouter(options: RagRouterOptions): express.Router {
       // Only API Gateway's exact body: an object whose single field is that message.
       const gatewayThrottle =
         response.status === 500 &&
-        typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) &&
-        Object.keys(parsed).length === 1 && (parsed as { message?: unknown }).message === GATEWAY_THROTTLE_BODY;
+        typeof parsed === 'object' &&
+        parsed !== null &&
+        !Array.isArray(parsed) &&
+        Object.keys(parsed).length === 1 &&
+        (parsed as { message?: unknown }).message === GATEWAY_THROTTLE_BODY;
       return {
         status: response.status,
         body: text,
@@ -277,7 +290,7 @@ export function createRouter(options: RagRouterOptions): express.Router {
       });
       return deadline.aborted ? TIMED_OUT : UNREACHABLE;
     }
-  }
+  };
 
   const router = express.Router();
   router.use(express.json());
@@ -289,4 +302,4 @@ export function createRouter(options: RagRouterOptions): express.Router {
     });
   }
   return router;
-}
+};

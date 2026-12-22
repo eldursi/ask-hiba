@@ -58,38 +58,51 @@ export class IngestionStack extends Stack {
     const opsTopic = new Topic(this, 'OpsAlerts', { displayName: 'rag-ops-alerts' });
     // The topic has its own policy for CloudWatch, Budgets and Cost Anomaly Detection, which replaces
     // the SNS default policy. CloudWatch alarms then publish only when this statement names them. On dev every alarm action failed with "CloudWatch Alarms is not authorized to perform: SNS:Publish".
-    opsTopic.addToResourcePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      principals: [new ServicePrincipal('cloudwatch.amazonaws.com')],
-      actions: ['sns:Publish'],
-      resources: [opsTopic.topicArn],
-      conditions: {
-        StringEquals: { 'aws:SourceAccount': this.account },
-        ArnLike: { 'aws:SourceArn': this.formatArn({ service: 'cloudwatch', resource: 'alarm', resourceName: '*', arnFormat: ArnFormat.COLON_RESOURCE_NAME }) },
-      },
-    }));
+    opsTopic.addToResourcePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        principals: [new ServicePrincipal('cloudwatch.amazonaws.com')],
+        actions: ['sns:Publish'],
+        resources: [opsTopic.topicArn],
+        conditions: {
+          StringEquals: { 'aws:SourceAccount': this.account },
+          ArnLike: {
+            'aws:SourceArn': this.formatArn({
+              service: 'cloudwatch',
+              resource: 'alarm',
+              resourceName: '*',
+              arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+            }),
+          },
+        },
+      }),
+    );
     const opsAccount = Stack.of(opsTopic).account;
 
     // This stack owns the policy that lets Budgets and Cost Anomaly Detection publish for this
     // account only (confused-deputy prevention). The ops topic stays unencrypted for these services.
     // https://docs.aws.amazon.com/cost-management/latest/userguide/ad-SNS.html
-    opsTopic.addToResourcePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      principals: [new ServicePrincipal('budgets.amazonaws.com')],
-      actions: ['SNS:Publish'],
-      resources: [opsTopic.topicArn],
-      conditions: {
-        StringEquals: { 'aws:SourceAccount': opsAccount },
-        ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${opsAccount}:budget/*` },
-      },
-    }));
-    opsTopic.addToResourcePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      principals: [new ServicePrincipal('costalerts.amazonaws.com')],
-      actions: ['SNS:Publish'],
-      resources: [opsTopic.topicArn],
-      conditions: { StringEquals: { 'aws:SourceAccount': opsAccount } },
-    }));
+    opsTopic.addToResourcePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        principals: [new ServicePrincipal('budgets.amazonaws.com')],
+        actions: ['SNS:Publish'],
+        resources: [opsTopic.topicArn],
+        conditions: {
+          StringEquals: { 'aws:SourceAccount': opsAccount },
+          ArnLike: { 'aws:SourceArn': `arn:aws:budgets::${opsAccount}:budget/*` },
+        },
+      }),
+    );
+    opsTopic.addToResourcePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        principals: [new ServicePrincipal('costalerts.amazonaws.com')],
+        actions: ['SNS:Publish'],
+        resources: [opsTopic.topicArn],
+        conditions: { StringEquals: { 'aws:SourceAccount': opsAccount } },
+      }),
+    );
 
     this.opsTopic = opsTopic;
     const opsAlertEmail = this.node.tryGetContext('opsAlertEmail');
@@ -159,25 +172,35 @@ export class IngestionStack extends Stack {
     // Dev only: fake GitLab and Confluence APIs, so a sync can run end to end without real credentials.
     const mock = parseBoolean(this.node.tryGetContext('sourceMock'), false, 'sourceMock')
       ? new SourceMock(this, 'SourceMock', {
-        slowGitlab: parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false, 'sourceMockSlowGitlab'),
-        latencyMs: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockLatencyMs'), 'sourceMockLatencyMs'),
-        retryAfterSeconds: parseOptionalPositiveInteger(this.node.tryGetContext('sourceMockRetryAfterSeconds'), 'sourceMockRetryAfterSeconds'),
-      })
+          slowGitlab: parseBoolean(this.node.tryGetContext('sourceMockSlowGitlab'), false, 'sourceMockSlowGitlab'),
+          latencyMs: parseOptionalPositiveInteger(
+            this.node.tryGetContext('sourceMockLatencyMs'),
+            'sourceMockLatencyMs',
+          ),
+          retryAfterSeconds: parseOptionalPositiveInteger(
+            this.node.tryGetContext('sourceMockRetryAfterSeconds'),
+            'sourceMockRetryAfterSeconds',
+          ),
+        })
       : undefined;
     if (mock && removalPolicy !== RemovalPolicy.DESTROY) throw new Error('context sourceMock=true is for dev only');
 
     // The real source credentials, populated by hand by the owner, manual rotation. Without the mock both exist, also
     // for a source with nothing configured; with the mock the importers read the mock's secrets instead.
-    const gitlabToken = mock?.gitlabSecret ?? new Secret(this, 'GitlabToken', {
-      description: 'GitLab personal access token (read_api) for the importer Lambda (IngestionStack)',
-      // Populated by hand from a source owner, so losing it costs a conversation with GitLab admins,
-      // not a re-sync. It follows the same removalPolicy as every other stateful resource here.
-      removalPolicy,
-    });
-    const confluenceSecret = mock?.confluenceSecret ?? new Secret(this, 'ConfluenceToken', {
-      description: 'Confluence Cloud credentials JSON {"email","token"} for the importer Lambda (IngestionStack)',
-      removalPolicy,
-    });
+    const gitlabToken =
+      mock?.gitlabSecret ??
+      new Secret(this, 'GitlabToken', {
+        description: 'GitLab personal access token (read_api) for the importer Lambda (IngestionStack)',
+        // Populated by hand from a source owner, so losing it costs a conversation with GitLab admins,
+        // not a re-sync. It follows the same removalPolicy as every other stateful resource here.
+        removalPolicy,
+      });
+    const confluenceSecret =
+      mock?.confluenceSecret ??
+      new Secret(this, 'ConfluenceToken', {
+        description: 'Confluence Cloud credentials JSON {"email","token"} for the importer Lambda (IngestionStack)',
+        removalPolicy,
+      });
 
     // Shared by both importers: 1 lock item per source in the freshness table.
     const importerBase = {
@@ -196,7 +219,8 @@ export class IngestionStack extends Stack {
       source: 'gitlab',
       settings: settings.gitlab,
       environment: {
-        [INGESTION_ENV.GITLAB_BASE_URL]: mock?.gitlabBaseUrl ?? this.node.tryGetContext('gitlabBaseUrl') ?? 'https://gitlab.com',
+        [INGESTION_ENV.GITLAB_BASE_URL]:
+          mock?.gitlabBaseUrl ?? this.node.tryGetContext('gitlabBaseUrl') ?? 'https://gitlab.com',
         [INGESTION_ENV.GITLAB_TOKEN_SECRET_ARN]: gitlabToken.secretArn,
       },
       allowlist: allowedProjects,
@@ -208,7 +232,8 @@ export class IngestionStack extends Stack {
       source: 'confluence',
       settings: settings.confluence,
       environment: {
-        [INGESTION_ENV.CONFLUENCE_BASE_URL]: mock?.confluenceBaseUrl ?? this.node.tryGetContext('confluenceBaseUrl') ?? 'https://example.atlassian.net',
+        [INGESTION_ENV.CONFLUENCE_BASE_URL]:
+          mock?.confluenceBaseUrl ?? this.node.tryGetContext('confluenceBaseUrl') ?? 'https://example.atlassian.net',
         [INGESTION_ENV.CONFLUENCE_SECRET_ARN]: confluenceSecret.secretArn,
       },
       allowlist: allowedSpaces,
@@ -235,14 +260,37 @@ export class IngestionStack extends Stack {
       });
       // The schedules stay off until the deployer turns them on with real credentials, and always with
       // the source mock.
-      const schedulesEnabled = parseBoolean(this.node.tryGetContext('syncSchedulesEnabled'), false, 'syncSchedulesEnabled');
-      if (schedulesEnabled && mock) throw new Error('context syncSchedulesEnabled=true cannot be used with sourceMock=true');
+      const schedulesEnabled = parseBoolean(
+        this.node.tryGetContext('syncSchedulesEnabled'),
+        false,
+        'syncSchedulesEnabled',
+      );
+      if (schedulesEnabled && mock)
+        throw new Error('context syncSchedulesEnabled=true cannot be used with sourceMock=true');
       const importSource = new ImportSource(this, 'ImportSource', {
         sources: [
-          ...(allowedProjects.length > 0 ? [{ source: 'gitlab' as const, importFn: gitlabImport.fn,
-            cleanupFn: gitlabImport.cleanupFn, projectsOrSpaces: allowedProjects, settings: settings.gitlab }] : []),
-          ...(allowedSpaces.length > 0 ? [{ source: 'confluence' as const, importFn: confluenceImport.fn,
-            cleanupFn: confluenceImport.cleanupFn, projectsOrSpaces: allowedSpaces, settings: settings.confluence }] : []),
+          ...(allowedProjects.length > 0
+            ? [
+                {
+                  source: 'gitlab' as const,
+                  importFn: gitlabImport.fn,
+                  cleanupFn: gitlabImport.cleanupFn,
+                  projectsOrSpaces: allowedProjects,
+                  settings: settings.gitlab,
+                },
+              ]
+            : []),
+          ...(allowedSpaces.length > 0
+            ? [
+                {
+                  source: 'confluence' as const,
+                  importFn: confluenceImport.fn,
+                  cleanupFn: confluenceImport.cleanupFn,
+                  projectsOrSpaces: allowedSpaces,
+                  settings: settings.confluence,
+                },
+              ]
+            : []),
         ],
         topic: this.opsTopic,
         requestQueue: indexSource.queue,
@@ -261,26 +309,35 @@ export class IngestionStack extends Stack {
 // guarantee (a hold lasts at most 1 machine timeout). Step Functions has no resource-based policy, so
 // the deny is a managed policy attached to every role that can redrive the sync (docs/deploy/hand-over.md).
 // RedriveExecution is authorized on the execution ARN.
-function denyRedrive(stack: Stack, machines: readonly StateMachine[]): void {
+const denyRedrive = (stack: Stack, machines: readonly StateMachine[]): void => {
   new ManagedPolicy(stack, 'SyncNoRedrive', {
     description: 'Attach to every role that can redrive the RAG sync machines - redrive is not allowed',
-    statements: [new PolicyStatement({
-      effect: Effect.DENY,
-      actions: ['states:RedriveExecution'],
-      // `<machine>:*` the executions; `<machine>/*` the Distributed Map child executions of ImportSource.
-      resources: machines.flatMap((m) => [':*', '/*'].map((tail) => stack.formatArn({
-        service: 'states', resource: 'execution', resourceName: `${m.stateMachineName}${tail}`, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
-      }))),
-    })],
+    statements: [
+      new PolicyStatement({
+        effect: Effect.DENY,
+        actions: ['states:RedriveExecution'],
+        // `<machine>:*` the executions; `<machine>/*` the Distributed Map child executions of ImportSource.
+        resources: machines.flatMap((m) =>
+          [':*', '/*'].map((tail) =>
+            stack.formatArn({
+              service: 'states',
+              resource: 'execution',
+              resourceName: `${m.stateMachineName}${tail}`,
+              arnFormat: ArnFormat.COLON_RESOURCE_NAME,
+            }),
+          ),
+        ),
+      }),
+    ],
   });
-}
+};
 
 // Kept separate from buildApp() so tests can build ONLY this stack cheaply.
-export function buildIngestionStack(app: App, isProd: boolean): IngestionStack {
+export const buildIngestionStack = (app: App, isProd: boolean): IngestionStack => {
   // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
   return new IngestionStack(app, 'RagIngestionStack', {
     env: ENV,
     terminationProtection: isProd,
     removalPolicy: isProd ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
   });
-}
+};

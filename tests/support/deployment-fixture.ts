@@ -44,8 +44,8 @@ export const PLACEHOLDER_CONFIG = {
 };
 
 /** Writes a config to a new temporary folder and returns its path. */
-export function writeConfig(config: unknown = FILLED_CONFIG): string {
+export const writeConfig = (config: unknown = FILLED_CONFIG): string => {
   const path = join(mkdtempSync(join(tmpdir(), 'rag-config-')), 'production.json');
   writeFileSync(path, JSON.stringify(config));
   return path;
-}
+};

@@ -9,10 +9,7 @@
 // succeeds every request fails, which refuses the request: no request passes without a known secret.
 const DEFAULT_EXTENSION_PORT = '2773';
 
-export function extensionSecret(
-  secretId: string,
-  env: NodeJS.ProcessEnv,
-): () => Promise<string> {
+export const extensionSecret = (secretId: string, env: NodeJS.ProcessEnv): (() => Promise<string>) => {
   let value: Promise<string> | undefined;
   const read = async (): Promise<string> => {
     const port = env.PARAMETERS_SECRETS_EXTENSION_HTTP_PORT || DEFAULT_EXTENSION_PORT;
@@ -31,4 +28,4 @@ export function extensionSecret(
     });
     return value;
   };
-}
+};

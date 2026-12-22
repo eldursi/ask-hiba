@@ -4,16 +4,17 @@
 // illustrative; the owner's reference picture shows a query and its nearest chunks highlighted.
 // Steps: 0 model A embeds the chunks · 1 the question through model A lands by the payment chunks ·
 // 2 the same question through model B lands among unrelated chunks.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const MA = { x: 400, y: 120 }, MB = { x: 400, y: 318 }
+const MA = { x: 400, y: 120 },
+  MB = { x: 400, y: 318 };
 // Chunk points in model A's space; labels left or right so none collides with a link.
 const pts = [
   { t: 'PayPal', x: 640, y: 112, side: 'start' },
@@ -23,21 +24,24 @@ const pts = [
   { t: 'Rollback', x: 728, y: 318, side: 'end' },
   { t: 'On-call rota', x: 900, y: 252, side: 'end' },
   { t: 'Deploy approval', x: 806, y: 368, side: 'end' },
-]
-const QA = { x: 664, y: 166 } // the question through model A
-const QB = { x: 806, y: 316 } // the question through model B
-const nearA = [0, 1, 2], nearB = [4, 5, 6]
-const link = (q: { x: number, y: number }, p: { x: number, y: number }) => {
-  const dx = p.x - q.x, dy = p.y - q.y, l = Math.hypot(dx, dy)
-  return `M${q.x + dx * 14 / l},${q.y + dy * 14 / l} L${p.x - dx * 9 / l},${p.y - dy * 9 / l}`
-}
-const lx = (p: typeof pts[number]) => p.side === 'start' ? p.x + 13 : p.x - 13
+];
+const QA = { x: 664, y: 166 }; // the question through model A
+const QB = { x: 806, y: 316 }; // the question through model B
+const nearA = [0, 1, 2],
+  nearB = [4, 5, 6];
+const link = (q: { x: number; y: number }, p: { x: number; y: number }) => {
+  const dx = p.x - q.x,
+    dy = p.y - q.y,
+    l = Math.hypot(dx, dy);
+  return `M${q.x + (dx * 14) / l},${q.y + (dy * 14) / l} L${p.x - (dx * 9) / l},${p.y - (dy * 9) / l}`;
+};
+const lx = (p: (typeof pts)[number]) => (p.side === 'start' ? p.x + 13 : p.x - 13);
 
 const captions = [
   'Model A embeds every chunk into its own vector space',
   'Through model A, the same model, the question lands next to the payment chunks',
   'Through a different model B, the same question lands among unrelated chunks',
-]
+];
 </script>
 
 <template>

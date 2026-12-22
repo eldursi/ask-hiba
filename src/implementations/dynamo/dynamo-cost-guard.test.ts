@@ -13,10 +13,10 @@ type Input = Record<string, any>;
 const isGet = (input: Input): boolean => input.UpdateExpression === undefined;
 
 // A mock doc client: `onGet` answers the Spend stop read, `onUpdate` the counter update.
-function mockClient(
+const mockClient = (
   onGet: (input: Input) => unknown = () => ({}),
   onUpdate: (input: Input) => unknown = () => ({}),
-): AwsSendClient & { inputs: Input[]; gets: Input[]; updates: Input[] } {
+): AwsSendClient & { inputs: Input[]; gets: Input[]; updates: Input[] } => {
   const inputs: Input[] = [];
   const gets: Input[] = [];
   const updates: Input[] = [];
@@ -34,13 +34,19 @@ function mockClient(
       return onUpdate(c.input);
     },
   };
-}
+};
 
 const engaged = (value: unknown) => () => ({ Item: { pk: 'spend-stop', engaged: value } });
 
 describe('DynamoCostGuard (mock client, no AWS calls)', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW_MS); });
-  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW_MS);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it('reads the Spend stop with a strongly consistent GetItem, then updates the counter', async () => {
     const client = mockClient();
@@ -75,7 +81,9 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
 
   // The Spend stop item lives under pk=spend-stop: an item there stops answering.
   it('blocks on a Spend stop item stored under pk=spend-stop', async () => {
-    const client = mockClient((input) => (input.Key.pk === 'spend-stop' ? { Item: { pk: 'spend-stop', engaged: true } } : {}));
+    const client = mockClient((input) =>
+      input.Key.pk === 'spend-stop' ? { Item: { pk: 'spend-stop', engaged: true } } : {},
+    );
     const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/spend-stop', reason: 'Spend stop set' } });
     expect(client.updates).toHaveLength(0);
@@ -97,14 +105,18 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   });
 
   it('maps a failed Spend stop read to cost/backend-unavailable and does not touch the counter', async () => {
-    const client = mockClient(() => { throw awsError('InternalServerError'); });
+    const client = mockClient(() => {
+      throw awsError('InternalServerError');
+    });
     const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
     expect(client.updates).toHaveLength(0);
   });
 
   it('blocks when the org-wide daily cap is reached (ConditionalCheckFailedException)', async () => {
-    const client = mockClient(undefined, () => { throw awsError('ConditionalCheckFailedException'); });
+    const client = mockClient(undefined, () => {
+      throw awsError('ConditionalCheckFailedException');
+    });
     const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     expect(res).toEqual({ ok: false, error: { kind: 'cost/over-cap', reason: 'org-wide daily cap reached' } });
     expect(client.updates).toHaveLength(1); // a failed condition is never retried
@@ -148,7 +160,9 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   );
 
   it('gives up after 2 throttling retries with cost/backend-unavailable', async () => {
-    const client = mockClient(undefined, () => { throw awsError('ThrottlingException'); });
+    const client = mockClient(undefined, () => {
+      throw awsError('ThrottlingException');
+    });
     const pending = new DynamoCostGuard(client, CFG, client).authorizeAnswer();
     await vi.runAllTimersAsync();
     const res = await pending;
@@ -161,7 +175,9 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
   it.each(['InternalServerError', 'TimeoutError', 'TransactionConflictException'])(
     'does not retry a counter update that failed with %s',
     async (name) => {
-      const client = mockClient(undefined, () => { throw awsError(name); });
+      const client = mockClient(undefined, () => {
+        throw awsError(name);
+      });
       const res = await new DynamoCostGuard(client, CFG, client).authorizeAnswer();
       expect(client.updates).toHaveLength(1);
       expect(!res.ok && res.error.kind).toBe('cost/backend-unavailable');
@@ -170,9 +186,13 @@ describe('DynamoCostGuard (mock client, no AWS calls)', () => {
 
   it('aborts throttle backoff sleep immediately when the request deadline fires and skips further retries', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.99);
-    const client = mockClient(undefined, () => { throw awsError('ThrottlingException'); });
+    const client = mockClient(undefined, () => {
+      throw awsError('ThrottlingException');
+    });
     const controller = new AbortController();
-    const pending = withRequestDeadline(controller.signal, () => new DynamoCostGuard(client, CFG, client).authorizeAnswer());
+    const pending = withRequestDeadline(controller.signal, () =>
+      new DynamoCostGuard(client, CFG, client).authorizeAnswer(),
+    );
     // Flush the SDK rejection without advancing past the 49 ms backoff.
     await vi.advanceTimersByTimeAsync(0);
     expect(client.updates).toHaveLength(1);

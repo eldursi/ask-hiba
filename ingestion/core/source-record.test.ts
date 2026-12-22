@@ -7,9 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException } from '@aws-sdk/client-dynamodb';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from '../aws/source-lock.js';
 import type { IndexRequest } from './index-request.js';
-import {
-  CommitSuperseded, InvalidEvent, LockLost, lastCompleteSyncItem,
-} from './source-record.js';
+import { CommitSuperseded, InvalidEvent, LockLost, lastCompleteSyncItem } from './source-record.js';
 import { FakeControlTable, SOURCE_RECORD, cancelled, quietLogs, seedLock } from '../tests/support/fake-control.js';
 
 const NOW = new Date('2026-11-18T03:00:00Z');
@@ -20,14 +18,20 @@ const LATER = new Date('2026-11-18T03:40:00Z');
  * documents were held back or a project or space was unreadable; not complete while a document was
  * unread. The scope run produces these flags.
  */
-function exported({ heldBack = false, unread = false } = {}): IndexRequest {
-  return { source: 'gitlab', importId: 'run-1', snapshotCapturedAt: '2026-11-18T03:00:00Z', importComplete: !unread, partial: heldBack };
-}
+const exported = ({ heldBack = false, unread = false } = {}): IndexRequest => {
+  return {
+    source: 'gitlab',
+    importId: 'run-1',
+    snapshotCapturedAt: '2026-11-18T03:00:00Z',
+    importComplete: !unread,
+    partial: heldBack,
+  };
+};
 
-async function locked(table: FakeControlTable, owner = 'exec-1'): Promise<DynamoSourceLock> {
+const locked = async (table: FakeControlTable, owner = 'exec-1'): Promise<DynamoSourceLock> => {
   await seedLock(table, 'gitlab', owner, NOW);
   return new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES);
-}
+};
 
 beforeEach(() => {
   quietLogs();
@@ -47,14 +51,28 @@ describe('contract', () => {
     // the 1 that IndexSource's native RecordIndexJob sets.
     const table = new FakeControlTable();
     const run = { Name: 'run-1', Id: 'arn:execution:run-1', StartTime: '2026-11-18T03:00:00.000Z' };
-    const never = (): never => { throw new Error('no inspection'); };
-    expect(await new DynamoSourceLock(table, table.name, { ...NO_ACQUIRE_TIMES, importSeconds: 45000 }).acquireImport('gitlab', run, never, never, NOW)).toBe(true);
-    expect([...Object.keys(table.get('lock#gitlab')!), 'drainUntil', 'draining', 'indexJobId'].sort())
-      .toEqual([...SOURCE_RECORD.lock.attributes].sort());
+    const never = (): never => {
+      throw new Error('no inspection');
+    };
+    expect(
+      await new DynamoSourceLock(table, table.name, { ...NO_ACQUIRE_TIMES, importSeconds: 45000 }).acquireImport(
+        'gitlab',
+        run,
+        never,
+        never,
+        NOW,
+      ),
+    ).toBe(true);
+    expect([...Object.keys(table.get('lock#gitlab')!), 'drainUntil', 'draining', 'indexJobId'].sort()).toEqual(
+      [...SOURCE_RECORD.lock.attributes].sort(),
+    );
     // The item equals the contract's attribute names with these values.
     expect(table.get('lock#gitlab')).toEqual({
-      pk: 'lock#gitlab', lockOwner: 'import#run-1', executionArn: 'arn:execution:run-1',
-      lockExpiresAt: '2026-11-18T15:30:00Z', acquiredAt: '2026-11-18T03:00:00Z',
+      pk: 'lock#gitlab',
+      lockOwner: 'import#run-1',
+      executionArn: 'arn:execution:run-1',
+      lockExpiresAt: '2026-11-18T15:30:00Z',
+      acquiredAt: '2026-11-18T03:00:00Z',
     });
   });
 
@@ -72,15 +90,20 @@ describe('commit through the scope run', () => {
 
     await (await locked(table, 'exec-2')).commit('gitlab', 'exec-2', exported(), 'job-2', LATER);
     expect(table.get('source#gitlab')).toEqual({
-      pk: 'source#gitlab', partial: false, jobId: 'job-2',
-      snapshotCapturedAt: '2026-11-18T03:00:00Z', indexedAt: '2026-11-18T03:40:00Z',
+      pk: 'source#gitlab',
+      partial: false,
+      jobId: 'job-2',
+      snapshotCapturedAt: '2026-11-18T03:00:00Z',
+      indexedAt: '2026-11-18T03:40:00Z',
     });
   });
 
   it('an incomplete export is never committed', async () => {
     const table = new FakeControlTable();
     const lock = await locked(table);
-    await expect(lock.commit('gitlab', 'exec-1', exported({ unread: true }), 'job-1', LATER)).rejects.toThrow(InvalidEvent);
+    await expect(lock.commit('gitlab', 'exec-1', exported({ unread: true }), 'job-1', LATER)).rejects.toThrow(
+      InvalidEvent,
+    );
     expect(table.get('source#gitlab')).toBeUndefined();
     expect(table.transactions).toBe(0);
     expect(table.get('lock#gitlab')).toBeDefined(); // left for the release step
@@ -98,14 +121,18 @@ describe('commit refuses another owner', () => {
   it('a lock owned by another run refuses and writes nothing', async () => {
     const table = new FakeControlTable();
     table.items.set('lock#gitlab', { pk: 'lock#gitlab', lockOwner: 'exec-2', lockExpiresAt: 'x', acquiredAt: 'x' });
-    await expect(new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toThrow(LockLost);
+    await expect(
+      new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'exec-1', exported(), 'job-1', LATER),
+    ).rejects.toThrow(LockLost);
     expect(table.get('source#gitlab')).toBeUndefined();
     expect(table.get('lock#gitlab')?.lockOwner).toBe('exec-2');
   });
 
   it('a lock that is gone refuses', async () => {
     const table = new FakeControlTable();
-    await expect(new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toThrow(LockLost);
+    await expect(
+      new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'exec-1', exported(), 'job-1', LATER),
+    ).rejects.toThrow(LockLost);
     expect(table.items.size).toBe(0);
   });
 
@@ -126,7 +153,9 @@ describe('commit refuses another owner', () => {
     await (await locked(table, 'old')).commit('gitlab', 'old', exported(), 'job-old', LATER);
     await locked(table, 'new');
     const before = table.snapshot();
-    await expect(new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'old', exported(), 'job-old', LATER)).rejects.toThrow(LockLost);
+    await expect(
+      new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'old', exported(), 'job-old', LATER),
+    ).rejects.toThrow(LockLost);
     expect(table.snapshot()).toEqual(before);
     expect(table.get('lock#gitlab')?.lockOwner).toBe('new');
   });
@@ -139,7 +168,9 @@ describe('commit refuses another owner', () => {
     const older = { ...exported(), snapshotCapturedAt: '2026-11-18T03:00:00Z' };
     await (await locked(table, 'new')).commit('gitlab', 'new', newer, 'job-new', LATER);
     await locked(table, 'old');
-    await expect(new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'old', older, 'job-old', LATER)).rejects.toThrow(CommitSuperseded);
+    await expect(
+      new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'old', older, 'job-old', LATER),
+    ).rejects.toThrow(CommitSuperseded);
     expect(table.get('source#gitlab')?.jobId).toBe('job-new');
     expect(table.get('lock#gitlab')?.lockOwner).toBe('old');
   });
@@ -148,7 +179,9 @@ describe('commit refuses another owner', () => {
     const table = new FakeControlTable();
     const lock = await locked(table);
     table.failNext(cancelled(['TransactionConflict', 'None']), 'TransactWrite');
-    await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toMatchObject({ name: 'TransactionCanceledException' });
+    await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toMatchObject({
+      name: 'TransactionCanceledException',
+    });
   });
 
   // Only reason 0, the Put of the Last complete sync, means superseded.
@@ -170,7 +203,9 @@ describe('commit refuses another owner', () => {
     const table = new FakeControlTable();
     const lock = await locked(table);
     table.failNext(new ThrottlingException({ message: 'slow down', $metadata: {} }), 'TransactWrite');
-    await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toBeInstanceOf(ThrottlingException);
+    await expect(lock.commit('gitlab', 'exec-1', exported(), 'job-1', LATER)).rejects.toBeInstanceOf(
+      ThrottlingException,
+    );
   });
 });
 
@@ -178,8 +213,19 @@ describe('locks', () => {
   it('commit by the ingest owner writes the last complete sync and removes the lock in 1 transaction', async () => {
     const table = new FakeControlTable();
     await seedLock(table, 'gitlab', 'index#run-1');
-    const request = { source: 'gitlab', importId: 'run-1', snapshotCapturedAt: '2026-11-19T03:00:04Z', importComplete: true, partial: false };
-    const item = await new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit('gitlab', 'index#run-1', request, 'job-1');
+    const request = {
+      source: 'gitlab',
+      importId: 'run-1',
+      snapshotCapturedAt: '2026-11-19T03:00:04Z',
+      importComplete: true,
+      partial: false,
+    };
+    const item = await new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES).commit(
+      'gitlab',
+      'index#run-1',
+      request,
+      'job-1',
+    );
     expect(item.partial).toBe(false);
     expect(table.transactions).toBe(1);
     expect(table.get('source#gitlab')?.snapshotCapturedAt).toBe('2026-11-19T03:00:04Z');

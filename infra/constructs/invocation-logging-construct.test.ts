@@ -12,7 +12,9 @@ const retrieval = (context: Record<string, unknown> = {}): Template => synthRetr
 describe('Bedrock model invocation logging', () => {
   it('keeps the account logging configuration when its log group and key are retained', () => {
     const t = synthRetrieval({ invocationLogging: 'on' }, true);
-    const configs = Object.values(t.findResources('Custom::AWS')).filter((r) => JSON.stringify(r.Properties.Create).includes('PutModelInvocationLoggingConfiguration'));
+    const configs = Object.values(t.findResources('Custom::AWS')).filter((r) =>
+      JSON.stringify(r.Properties.Create).includes('PutModelInvocationLoggingConfiguration'),
+    );
     expect(configs).toHaveLength(1);
     expect(configs[0]!.Properties).not.toHaveProperty('Delete');
     expect(configs[0]!.Properties.Update).toEqual(configs[0]!.Properties.Create);
@@ -47,16 +49,18 @@ describe('Bedrock model invocation logging', () => {
       t.hasResourceProperties('AWS::KMS::Key', { EnableKeyRotation: true });
     });
 
-    it('lets only this account\'s Bedrock assume the delivery role', () => {
+    it("lets only this account's Bedrock assume the delivery role", () => {
       t.hasResourceProperties('AWS::IAM::Role', {
         AssumeRolePolicyDocument: Match.objectLike({
-          Statement: Match.arrayWith([Match.objectLike({
-            Principal: { Service: 'bedrock.amazonaws.com' },
-            Condition: Match.objectLike({
-              StringEquals: { 'aws:SourceAccount': Match.anyValue() },
-              ArnLike: { 'aws:SourceArn': Match.anyValue() },
+          Statement: Match.arrayWith([
+            Match.objectLike({
+              Principal: { Service: 'bedrock.amazonaws.com' },
+              Condition: Match.objectLike({
+                StringEquals: { 'aws:SourceAccount': Match.anyValue() },
+                ArnLike: { 'aws:SourceArn': Match.anyValue() },
+              }),
             }),
-          })]),
+          ]),
         }),
       });
     });

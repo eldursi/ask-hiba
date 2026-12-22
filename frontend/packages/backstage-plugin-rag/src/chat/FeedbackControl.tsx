@@ -17,7 +17,7 @@ interface FeedbackControlProps {
  * opens 1-click category chips (optional; a 2nd click clears the choice) and a short comment,
  * and "Send report" posts verdict 'down' with both. Either path ends in "Thanks, reported.".
  */
-export function FeedbackControl({ client, traceId }: FeedbackControlProps): React.JSX.Element {
+export const FeedbackControl = ({ client, traceId }: FeedbackControlProps): React.JSX.Element => {
   const { submit, state } = useRagFeedback(client);
   const [reportOpen, setReportOpen] = useState(false);
   const [category, setCategory] = useState<FeedbackCategory | ''>('');
@@ -109,6 +109,7 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
           <p className="rag-chat__feedback-heading" id={categoryLabelId}>
             {FEEDBACK.categoryHeading}
           </p>
+          {/* biome-ignore lint/a11y/useSemanticElements: styled flex chip group with aria-labelledby */}
           <div className="rag-chat__feedback-chips" role="group" aria-labelledby={categoryLabelId}>
             {FEEDBACK_CATEGORIES.map((chip) => (
               <button
@@ -117,7 +118,9 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
                 className="rag-chat__chip"
                 aria-pressed={category === chip}
                 aria-disabled={sending}
-                onClick={() => { if (!sending) setCategory(category === chip ? '' : chip); }}
+                onClick={() => {
+                  if (!sending) setCategory(category === chip ? '' : chip);
+                }}
               >
                 {feedbackCategoryLabel(chip)}
               </button>
@@ -152,4 +155,4 @@ export function FeedbackControl({ client, traceId }: FeedbackControlProps): Reac
       )}
     </div>
   );
-}
+};

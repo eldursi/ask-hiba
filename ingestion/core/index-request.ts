@@ -28,7 +28,7 @@ export class RequestRejected extends Error {
 const nonEmptyString = (value: unknown): boolean => typeof value === 'string' && value.length > 0;
 
 /** The request when it has exactly the 5 contract keys with valid values; otherwise `RequestRejected`. */
-export function parseIndexRequest(request: unknown): IndexRequest {
+export const parseIndexRequest = (request: unknown): IndexRequest => {
   if (request === null || typeof request !== 'object' || Array.isArray(request)) {
     throw new RequestRejected(`an indexing request has exactly the keys ${REQUEST_KEYS.join(', ')}`);
   }
@@ -52,18 +52,21 @@ export function parseIndexRequest(request: unknown): IndexRequest {
     throw new RequestRejected('importComplete and partial must be booleans');
   }
   return request as IndexRequest;
-}
+};
 
 /**
  * The IndexSource execution name for one import: `<source>-<importId>`. Past 80 characters it is the source and
  * the leading hex of the SHA-256 of the importId, and for a source of 48 or more characters its first 47
  * characters and 32 hex characters of the SHA-256 of source and importId. The same request always gives the same name.
  */
-export function executionName(source: string, importId: string): string {
+export const executionName = (source: string, importId: string): string => {
   const name = `${source}-${importId}`;
   if (name.length <= NAME_LIMIT) return name;
   const room = NAME_LIMIT - source.length - 1;
   if (room >= 32) return `${source}-${createHash('sha256').update(importId, 'utf8').digest('hex').slice(0, room)}`;
-  const digest = createHash('sha256').update(JSON.stringify([source, importId]), 'utf8').digest('hex').slice(0, 32);
+  const digest = createHash('sha256')
+    .update(JSON.stringify([source, importId]), 'utf8')
+    .digest('hex')
+    .slice(0, 32);
   return `${[...source].slice(0, NAME_LIMIT - 33).join('')}-${digest}`;
-}
+};

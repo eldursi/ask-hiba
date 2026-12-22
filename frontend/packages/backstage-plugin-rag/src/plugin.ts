@@ -23,5 +23,5 @@ export const RagChatWidget = ragPlugin.provide(
     component: {
       lazy: () => import('./components/RagChatWidget/RagChatWidget.js').then((m) => m.RagChatWidget),
     },
-  })
+  }),
 );

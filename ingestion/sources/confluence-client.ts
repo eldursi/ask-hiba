@@ -18,18 +18,27 @@ import { ListingUnavailable, errorMessage } from '../core/errors.js';
 import type { ConfluencePage } from '../core/confluence-content.js';
 import type { DeprecatedLabelPage, LabelPagesPage, ConfluenceSource, PageSummary } from '../core/confluence-source.js';
 import type { RetryPolicy } from '../core/retry.js';
-import { asObject, getJson, isReadError, MalformedResponse, quote, requiredText, urlencode, validatedHttpsBase } from './http.js';
+import {
+  asObject,
+  getJson,
+  isReadError,
+  MalformedResponse,
+  quote,
+  requiredText,
+  urlencode,
+  validatedHttpsBase,
+} from './http.js';
 
 const PAGE_LIMIT = 250; // the v2 maximum per listing page
 const NEXT_LINK = /<([^>]+)>\s*;\s*rel="?next"?/;
 
-
 /** A listing answer without a well-formed `results` list is malformed, not empty: empty would mark real pages removed. */
-function requireResults(payload: unknown, what: string): unknown[] {
+const requireResults = (payload: unknown, what: string): unknown[] => {
   const results = asObject(payload, what).results;
-  if (!Array.isArray(results)) throw new MalformedResponse(`malformed Confluence response for ${what}: missing 'results' list`);
+  if (!Array.isArray(results))
+    throw new MalformedResponse(`malformed Confluence response for ${what}: missing 'results' list`);
   return results;
-}
+};
 
 interface ConfluenceHttpSourceOptions {
   readonly baseUrl: string;
@@ -86,17 +95,26 @@ export class ConfluenceHttpSource implements ConfluenceSource {
    * 1 page of the space's current pages (no labels) and the cursor URL of the next page (`null` when done).
    * `url` null starts the listing; a saved cursor URL resumes it.
    */
-  async listSpacePage(space: string, spaceId: string, url: string | null): Promise<readonly [readonly PageSummary[], string | null]> {
+  async listSpacePage(
+    space: string,
+    spaceId: string,
+    url: string | null,
+  ): Promise<readonly [readonly PageSummary[], string | null]> {
     const query = urlencode({ status: 'current', limit: PAGE_LIMIT });
     try {
-      const { body, headers } = await this.getJson(url ?? `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/pages?${query}`);
+      const { body, headers } = await this.getJson(
+        url ?? `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/pages?${query}`,
+      );
       const pages = requireResults(body, `space ${space}`).map((raw): PageSummary => {
         const item = asObject(raw, 'page');
         const number = Number(asObject(item.version, 'page version').number);
         if (!Number.isInteger(number)) throw new MalformedResponse('page version is not a whole number');
         return {
-          space, pageId: requiredText(item, 'id', 'page'), version: number,
-          title: String(item.title ?? ''), deprecated: false,
+          space,
+          pageId: requiredText(item, 'id', 'page'),
+          version: number,
+          title: String(item.title ?? ''),
+          deprecated: false,
         };
       });
       return [pages, this.next(headers.get('Link'))];
@@ -111,8 +129,10 @@ export class ConfluenceHttpSource implements ConfluenceSource {
       const first = `${this.base}/wiki/api/v2/spaces/${quote(spaceId)}/content/labels?${urlencode({ limit: PAGE_LIMIT })}`;
       const { body, headers } = await this.getJson(cursor ?? first);
       // Every label named `deprecated` counts, whatever its prefix (`global`, `my`, `team`).
-      const labelIds = requireResults(body, `labels of space ${space}`).map((l) => asObject(l, 'label'))
-        .filter((l) => String(l.name ?? '').toLowerCase() === 'deprecated').map((l) => requiredText(l, 'id', 'label'));
+      const labelIds = requireResults(body, `labels of space ${space}`)
+        .map((l) => asObject(l, 'label'))
+        .filter((l) => String(l.name ?? '').toLowerCase() === 'deprecated')
+        .map((l) => requiredText(l, 'id', 'label'));
       return { labelIds, next: this.next(headers.get('Link')) };
     } catch (e) {
       return this.unavailable(e, `list labels of Confluence space ${space}`);
@@ -123,8 +143,12 @@ export class ConfluenceHttpSource implements ConfluenceSource {
   async labelPagesPage(labelId: string, spaceId: string, cursor: string | null): Promise<LabelPagesPage> {
     try {
       const query = urlencode({ 'space-id': spaceId, limit: PAGE_LIMIT });
-      const { body, headers } = await this.getJson(cursor ?? `${this.base}/wiki/api/v2/labels/${quote(labelId)}/pages?${query}`);
-      const pageIds = requireResults(body, `pages of label ${labelId}`).map((p) => requiredText(asObject(p, 'page'), 'id', 'page'));
+      const { body, headers } = await this.getJson(
+        cursor ?? `${this.base}/wiki/api/v2/labels/${quote(labelId)}/pages?${query}`,
+      );
+      const pageIds = requireResults(body, `pages of label ${labelId}`).map((p) =>
+        requiredText(asObject(p, 'page'), 'id', 'page'),
+      );
       return { pageIds, next: this.next(headers.get('Link')) };
     } catch (e) {
       return this.unavailable(e, `list pages of label ${labelId}`);
@@ -173,7 +197,8 @@ export class ConfluenceHttpSource implements ConfluenceSource {
     if (!match) return null;
     const link = match[1]!;
     if (link.startsWith('https://')) {
-      if (new URL(link).host !== new URL(this.origin).host) throw new MalformedResponse(`next link leaves the Confluence host: ${link}`);
+      if (new URL(link).host !== new URL(this.origin).host)
+        throw new MalformedResponse(`next link leaves the Confluence host: ${link}`);
       return link;
     }
     if (this.basePath && link.startsWith(`${this.basePath}/`)) return `${this.origin}${link}`;

@@ -5,7 +5,13 @@ import type { AddressInfo } from 'node:net';
 import { DynamoDBClient, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  CLIENT_CONFIG, bedrockAgentClient, cloudWatchClient, dynamoDocumentClient, s3Client, secretsClient, stepFunctionsClient,
+  CLIENT_CONFIG,
+  bedrockAgentClient,
+  cloudWatchClient,
+  dynamoDocumentClient,
+  s3Client,
+  secretsClient,
+  stepFunctionsClient,
 } from './clients.js';
 
 type Resolved = {
@@ -33,12 +39,17 @@ describe.each([
     try {
       expect(await (make() as unknown as Resolved).config.region()).toBe('eu-west-1');
     } finally {
-      if (saved === undefined) delete process.env.AWS_REGION; else process.env.AWS_REGION = saved;
+      if (saved === undefined) delete process.env.AWS_REGION;
+      else process.env.AWS_REGION = saved;
     }
   });
 
   it(`has a ${connectionTimeout} ms connection timeout and a ${requestTimeout} ms request timeout that throws`, async () => {
-    expect(await handlerConfig(make())).toMatchObject({ connectionTimeout, requestTimeout, throwOnRequestTimeout: true });
+    expect(await handlerConfig(make())).toMatchObject({
+      connectionTimeout,
+      requestTimeout,
+      throwOnRequestTimeout: true,
+    });
   });
 });
 
@@ -49,7 +60,10 @@ describe('requestTimeout aborts the request only with throwOnRequestTimeout (the
   beforeAll(async () => {
     // Accepts the connection and the request, and never answers.
     server = createServer(() => {});
-    server.on('connection', (socket) => { sockets.add(socket); socket.on('close', () => sockets.delete(socket)); });
+    server.on('connection', (socket) => {
+      sockets.add(socket);
+      socket.on('close', () => sockets.delete(socket));
+    });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     endpoint = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
@@ -58,10 +72,18 @@ describe('requestTimeout aborts the request only with throwOnRequestTimeout (the
     await new Promise((resolve) => server.close(resolve));
   });
 
-  const client = (throwOnRequestTimeout: boolean | undefined) => new DynamoDBClient({
-    region: 'eu-west-1', endpoint, maxAttempts: 1, credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
-    requestHandler: { connectionTimeout: 1_000, requestTimeout: 200, ...(throwOnRequestTimeout === undefined ? {} : { throwOnRequestTimeout }) },
-  });
+  const client = (throwOnRequestTimeout: boolean | undefined) =>
+    new DynamoDBClient({
+      region: 'eu-west-1',
+      endpoint,
+      maxAttempts: 1,
+      credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
+      requestHandler: {
+        connectionTimeout: 1_000,
+        requestTimeout: 200,
+        ...(throwOnRequestTimeout === undefined ? {} : { throwOnRequestTimeout }),
+      },
+    });
   const get = (c: DynamoDBClient) => c.send(new GetItemCommand({ TableName: 't', Key: { pk: { S: 'k' } } }));
 
   it('with throwOnRequestTimeout the call fails with a TimeoutError after about the timeout', async () => {
@@ -73,7 +95,10 @@ describe('requestTimeout aborts the request only with throwOnRequestTimeout (the
   it('the settings of the real clients abort the same way (their handler options with a short timeout)', async () => {
     const real = CLIENT_CONFIG.control.requestHandler;
     const c = new DynamoDBClient({
-      region: 'eu-west-1', endpoint, maxAttempts: 1, credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
+      region: 'eu-west-1',
+      endpoint,
+      maxAttempts: 1,
+      credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
       requestHandler: { ...real, requestTimeout: 200 },
     });
     await expect(get(c)).rejects.toMatchObject({ name: 'TimeoutError' });
@@ -82,13 +107,22 @@ describe('requestTimeout aborts the request only with throwOnRequestTimeout (the
   it('without it the request is still pending long after the timeout (the SDK only logs a warning)', async () => {
     const warnings: string[] = [];
     const c = new DynamoDBClient({
-      region: 'eu-west-1', endpoint, maxAttempts: 1, credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
+      region: 'eu-west-1',
+      endpoint,
+      maxAttempts: 1,
+      credentials: { accessKeyId: 'dummy', secretAccessKey: 'dummy' },
       requestHandler: { connectionTimeout: 1_000, requestTimeout: 200 },
       logger: { debug() {}, info() {}, warn: (m: unknown) => warnings.push(String(m)), error() {} },
     });
     const controller = new AbortController();
     const outcome = get2(c, controller);
-    const winner = await Promise.race([outcome.then(() => 'settled', () => 'settled'), new Promise((r) => setTimeout(() => r('pending'), 800))]);
+    const winner = await Promise.race([
+      outcome.then(
+        () => 'settled',
+        () => 'settled',
+      ),
+      new Promise((r) => setTimeout(() => r('pending'), 800)),
+    ]);
     controller.abort();
     await outcome.catch(() => undefined);
     expect(winner).toBe('pending');

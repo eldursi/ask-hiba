@@ -113,10 +113,11 @@ Call scripts as `pnpm run <name>`: pnpm built-ins such as `pnpm deploy` win over
 
 Green checkpoint, both, one at a time (the suite is not parallel-safe):
 ```bash
-pnpm run check                                        # tsc, eslint, mermaid lint, vitest, cdk synth
+pnpm run check                                        # biome format:check, tsc, biome lint, mermaid lint, vitest, cdk synth
+pnpm run lint:cfn                                     # cfn-lint over default, configured and protected-eval templates (eu-west-1)
 zensical build --strict                               # the only check of documentation links
 ```
-Frontend changes: `cd frontend && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
+Frontend changes: `cd frontend && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
 Backstage plugins: `frontend/AGENTS.md`.
 
 Gotchas:

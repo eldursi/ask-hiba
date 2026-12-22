@@ -2,14 +2,27 @@
 // A Step Functions Task state, drawn like the console graph: the official icon of the service the state
 // calls (public/aws-icons/<icon>.svg) at the left, then the state name. Wraps ANode, so it shows,
 // highlights and fades the same way. States that call no service (Choice, Wait, Succeed, Fail) use ANode.
-import ANode from './ANode.vue'
-import type { Hi, Kind } from './step'
+import ANode from './ANode.vue';
+import type { Hi, Kind } from './step';
 
-const props = withDefaults(defineProps<{
-  x: number, y: number, w: number, h?: number, label: string, sub?: string, icon: string,
-  kind?: Kind, at?: number, hi?: Hi, dim?: Hi, size?: number,
-}>(), { h: 40, kind: 'x', at: 0, size: 15 })
-const ICON = 18
+const props = withDefaults(
+  defineProps<{
+    x: number;
+    y: number;
+    w: number;
+    h?: number;
+    label: string;
+    sub?: string;
+    icon: string;
+    kind?: Kind;
+    at?: number;
+    hi?: Hi;
+    dim?: Hi;
+    size?: number;
+  }>(),
+  { h: 40, kind: 'x', at: 0, size: 15 },
+);
+const ICON = 18;
 </script>
 
 <template>

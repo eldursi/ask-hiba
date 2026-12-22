@@ -14,7 +14,7 @@ const PROVIDER_REFUSAL = /marked by provider as legacy/i;
 
 type FailureClass = 'backend-unavailable' | 'invalid-input' | 'permanent';
 
-function classify(e: unknown): { failure: FailureClass; message: string } {
+const classify = (e: unknown): { failure: FailureClass; message: string } => {
   const name = errorName(e);
   const message = errorMessage(e);
   // Permanent (config/permission/quota): the Owner must change config. Quota exhaustion is
@@ -32,24 +32,30 @@ function classify(e: unknown): { failure: FailureClass; message: string } {
   // ThrottlingException, InternalServerException, DependencyFailedException, BadGatewayException,
   // timeouts, network errors, ... -> transient (a retry may succeed).
   return { failure: 'backend-unavailable', message };
-}
+};
 
 // Never throws.
-export function toRetrievalError(e: unknown): RetrievalError {
+export const toRetrievalError = (e: unknown): RetrievalError => {
   const { failure, message } = classify(e);
   switch (failure) {
-    case 'permanent': return { kind: 'retrieval/permanent', message };
-    case 'invalid-input': return { kind: 'retrieval/invalid-input', message };
-    case 'backend-unavailable': return { kind: 'retrieval/backend-unavailable', message };
+    case 'permanent':
+      return { kind: 'retrieval/permanent', message };
+    case 'invalid-input':
+      return { kind: 'retrieval/invalid-input', message };
+    case 'backend-unavailable':
+      return { kind: 'retrieval/backend-unavailable', message };
   }
-}
+};
 
 // Never throws.
-export function toGenerationError(e: unknown): GenerationError {
+export const toGenerationError = (e: unknown): GenerationError => {
   const { failure, message } = classify(e);
   switch (failure) {
-    case 'permanent': return { kind: 'generation/permanent', message };
-    case 'invalid-input': return { kind: 'generation/invalid-input', message };
-    case 'backend-unavailable': return { kind: 'generation/backend-unavailable', message };
+    case 'permanent':
+      return { kind: 'generation/permanent', message };
+    case 'invalid-input':
+      return { kind: 'generation/invalid-input', message };
+    case 'backend-unavailable':
+      return { kind: 'generation/backend-unavailable', message };
   }
-}
+};

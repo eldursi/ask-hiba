@@ -3,7 +3,12 @@ import { contentSha } from '../../core/formats.js';
 import { fakeFetch, jsonResponse, type FakeFetch } from './fake-http.js';
 
 /** A file as the fake serves it: text or bytes, a blob id with its bytes, or any other value, sent as-is. */
-export type FileContent = string | Uint8Array | { readonly blobId: string; readonly raw: string | Uint8Array } | unknown[] | Record<string, unknown>;
+export type FileContent =
+  | string
+  | Uint8Array
+  | { readonly blobId: string; readonly raw: string | Uint8Array }
+  | unknown[]
+  | Record<string, unknown>;
 
 export interface GitLabApiOptions {
   readonly branch?: string;
@@ -36,7 +41,10 @@ export class GitLabApi {
   /** Mutable, so a test can move HEAD or change the compare answer between runs. */
   readonly options: { -readonly [K in keyof GitLabApiOptions]: GitLabApiOptions[K] };
 
-  constructor(readonly projects: Record<string, Record<string, FileContent>>, options: GitLabApiOptions = {}) {
+  constructor(
+    readonly projects: Record<string, Record<string, FileContent>>,
+    options: GitLabApiOptions = {},
+  ) {
     this.options = { ...options };
     this.fake = fakeFetch((url) => this.route(url));
   }
@@ -73,7 +81,10 @@ export class GitLabApi {
     }
     const files = this.projects[project]!;
     if (!tail) {
-      return jsonResponse({ default_branch: this.options.branch ?? 'main', web_url: `https://gitlab.example.com/${project}` });
+      return jsonResponse({
+        default_branch: this.options.branch ?? 'main',
+        web_url: `https://gitlab.example.com/${project}`,
+      });
     }
     if (tail.startsWith('repository/branches/')) {
       return jsonResponse({ name: this.options.branch ?? 'main', commit: { id: this.headSha(project) } });
@@ -82,7 +93,9 @@ export class GitLabApi {
       const sha = decodeURIComponent(tail.slice('repository/commits/'.length));
       this.commitReads.push(sha);
       const commit = this.commits.get(sha) ?? DEFAULT_COMMIT_DATE;
-      return typeof commit === 'number' ? new Response('error', { status: commit }) : jsonResponse({ id: sha, committed_date: commit });
+      return typeof commit === 'number'
+        ? new Response('error', { status: commit })
+        : jsonResponse({ id: sha, committed_date: commit });
     }
     if (tail === 'repository/compare') {
       const compare = this.options.compare ?? 404;
@@ -93,7 +106,9 @@ export class GitLabApi {
       const size = this.options.pageSize;
       if (!size) return jsonResponse(tree, { 'x-next-page': '' });
       const page = Number(url.searchParams.get('page') ?? '1');
-      return jsonResponse(tree.slice((page - 1) * size, page * size), { 'x-next-page': page * size < tree.length ? String(page + 1) : '' });
+      return jsonResponse(tree.slice((page - 1) * size, page * size), {
+        'x-next-page': page * size < tree.length ? String(page + 1) : '',
+      });
     }
     const path = decodeURIComponent(tail.slice('repository/files/'.length));
     this.fileReads.push(path);
@@ -102,19 +117,29 @@ export class GitLabApi {
       if (queue === null) return new Response('error', { status: 503 });
       const next = queue!.shift();
       if (next) {
-        return new Response('error', { status: next[0], headers: next[1] === undefined ? {} : { 'retry-after': String(next[1]) } });
+        return new Response('error', {
+          status: next[0],
+          headers: next[1] === undefined ? {} : { 'retry-after': String(next[1]) },
+        });
       }
     }
     const content = files[path]!;
-    if (typeof content === 'object' && !(content instanceof Uint8Array) && !isBlob(content)) return jsonResponse(content);
+    if (typeof content === 'object' && !(content instanceof Uint8Array) && !isBlob(content))
+      return jsonResponse(content);
     const raw = isBlob(content) ? content.raw : (content as string | Uint8Array);
     const bytes = typeof raw === 'string' ? Buffer.from(raw, 'utf-8') : Buffer.from(raw);
-    return jsonResponse({ content: bytes.toString('base64'), blob_id: GitLabApi.blob(content), last_commit_id: this.lastCommits.get(path) ?? this.headSha(project) });
+    return jsonResponse({
+      content: bytes.toString('base64'),
+      blob_id: GitLabApi.blob(content),
+      last_commit_id: this.lastCommits.get(path) ?? this.headSha(project),
+    });
   }
 
   /** Each request so far as "project", "branches", "compare", "tree" or "files". */
   kinds(): string[] {
-    return this.urls.map((u) => ['branches', 'compare', 'tree', 'files', 'commits'].find((k) => u.includes(`/repository/${k}`)) ?? 'project');
+    return this.urls.map(
+      (u) =>
+        ['branches', 'compare', 'tree', 'files', 'commits'].find((k) => u.includes(`/repository/${k}`)) ?? 'project',
+    );
   }
 }
-

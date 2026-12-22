@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Toolchain check: one PASS or FAIL line per tool, the exact fix under each FAIL, exit 1 on any FAIL.
 # Read-only. It needs no AWS access and changes nothing on the machine.
-# Pins come from the repo: .nvmrc, package.json "packageManager", .python-version, requirements-docs.txt.
+# Pins come from the repo: .nvmrc, package.json "packageManager", .python-version, requirements-docs.txt, requirements-cfn.txt.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -48,6 +48,18 @@ while IFS= read -r line; do
 done < requirements-docs.txt
 if [ -z "$missing" ]; then pass "docs packages (requirements-docs.txt)"
 else fail "docs packages missing or wrong version:$missing" "python3 -m pip install -r requirements-docs.txt"; fi
+
+# cfn-lint packages: every name==version line in requirements-cfn.txt must be installed at that version.
+missing_cfn=""
+while IFS= read -r line; do
+  case "$line" in ''|\#*) continue ;; esac
+  name=${line%%==*}
+  version=${line##*==}
+  got=$(python3 -m pip show "$name" 2>/dev/null | sed -n 's/^Version: //p')
+  [ "$got" = "$version" ] || missing_cfn="$missing_cfn $name==$version"
+done < requirements-cfn.txt
+if [ -z "$missing_cfn" ]; then pass "cfn-lint packages (requirements-cfn.txt)"
+else fail "cfn-lint packages missing or wrong version:$missing_cfn" "python3 -m pip install -r requirements-cfn.txt"; fi
 
 # aws: a CLI new enough to have the s3vectors and bedrock commands (help pages are offline).
 if have aws && aws s3vectors help </dev/null >/dev/null 2>&1 && aws bedrock help </dev/null >/dev/null 2>&1; then

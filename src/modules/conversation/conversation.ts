@@ -35,7 +35,13 @@ export class Conversation {
     if (sessionId !== undefined && SESSION_ID.test(sessionId)) {
       const read = await this.store.recent(sessionId);
       if (read.ok && read.value.length > 0) {
-        return { id: sessionId, restarted: false, history: read.value.filter((t) => t.answer !== ''), steps, turns: read.value };
+        return {
+          id: sessionId,
+          restarted: false,
+          history: read.value.filter((t) => t.answer !== ''),
+          steps,
+          turns: read.value,
+        };
       }
       if (!read.ok) steps.push({ step: 0, type: 'session-read-failed' });
     }
@@ -54,8 +60,17 @@ export class Conversation {
     const answered = result.ok && !result.value.refused;
     const answer = answered ? result.value.text : '';
     const sources = answered && cited.length > 0 ? { sources: toSources(cited) } : {};
-    const turn: RecordedTurn = { turnNumber: (opened.turns.at(-1)?.turnNumber ?? 0) + 1, question, answer, createdAt: new Date().toISOString(), ...sources };
-    const saved = await this.store.save(opened.id, capTurns([...opened.turns, turn].slice(-this.windowTurns), opened.id));
+    const turn: RecordedTurn = {
+      turnNumber: (opened.turns.at(-1)?.turnNumber ?? 0) + 1,
+      question,
+      answer,
+      createdAt: new Date().toISOString(),
+      ...sources,
+    };
+    const saved = await this.store.save(
+      opened.id,
+      capTurns([...opened.turns, turn].slice(-this.windowTurns), opened.id),
+    );
     return { saveFailed: !saved.ok };
   }
 }

@@ -18,13 +18,13 @@ const CREDENTIALS: ReadonlyArray<readonly [string, RegExp]> = [
   ['Slack token', /\bxox[baprs]-[A-Za-z0-9-]{10,}/],
 ];
 
-function trackedFiles(): string[] {
+const trackedFiles = (): string[] => {
   // git ls-files IS the definition of "would be pushed" - it honours .gitignore, so a local .env
   // is out of scope and anything staged is in.
   return execFileSync('git', ['ls-files'], { cwd: repoPath('.'), encoding: 'utf8' })
     .split('\n')
     .filter(Boolean);
-}
+};
 
 const FILES = trackedFiles();
 

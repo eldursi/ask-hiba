@@ -8,7 +8,11 @@
 //   document over the budget with no identifiers is held back.
 import { describe, expect, it } from 'vitest';
 import {
-  MAX_METADATA_IDENTIFIERS, buildMetadata, identifierKey, parseIdentifiers, type SourceDoc,
+  MAX_METADATA_IDENTIFIERS,
+  buildMetadata,
+  identifierKey,
+  parseIdentifiers,
+  type SourceDoc,
 } from './gitlab-content.js';
 import { METADATA_MAX_BYTES, checkBudget } from './metadata.js';
 
@@ -18,16 +22,20 @@ const REPO = 'company/platform/core-services/identity/auth-platform';
 const PATH = 'documentation/operations/runbooks/incidents/authentication/token-audience-mismatch-auth-4031.md';
 const TITLE = 'Token Audience Mismatch (AUTH-4031): Diagnosis, Mitigation and Escalation Runbook';
 
-function doc(identifiers = '', { repo = 'g/r', path = 'docs/a.md', title = 'T' } = {}): SourceDoc {
+const doc = (identifiers = '', { repo = 'g/r', path = 'docs/a.md', title = 'T' } = {}): SourceDoc => {
   let front = `---\ntitle: ${title}\ndate: 2026-09-24\n`;
   if (identifiers) front += `identifiers: ${identifiers}\n`;
   return {
-    path, repo, commitSha: SHA, content: `${front}---\nbody`,
-    url: `https://gitlab.example.com/${repo}/-/blob/${SHA}/${path}`, title,
+    path,
+    repo,
+    commitSha: SHA,
+    content: `${front}---\nbody`,
+    url: `https://gitlab.example.com/${repo}/-/blob/${SHA}/${path}`,
+    title,
     // The production reader parses identifiers the same way.
     identifiers: identifiers ? parseIdentifiers(identifiers) : [],
   };
-}
+};
 
 type Attrs = Record<string, { value: { type: string; stringListValue?: string[] } }>;
 const attrs = (source: SourceDoc): Attrs =>
@@ -36,10 +44,12 @@ const attrs = (source: SourceDoc): Attrs =>
 describe('IdentifiersAttribute', () => {
   it('declared identifiers become a string list of exact keys', () => {
     const source = doc('service-repo:payments/checkout-api, route:/api/payments, feature-flag:new_checkout_v2');
-    expect(attrs(source).identifiers).toEqual({ value: {
-      stringListValue: ['service-repo#payments/checkout-api', 'route#/api/payments', 'feature-flag#new_checkout_v2'],
-      type: 'STRING_LIST',
-    } });
+    expect(attrs(source).identifiers).toEqual({
+      value: {
+        stringListValue: ['service-repo#payments/checkout-api', 'route#/api/payments', 'feature-flag#new_checkout_v2'],
+        type: 'STRING_LIST',
+      },
+    });
     // One source of truth: the elements are exactly the identifier keys.
     expect(attrs(source).identifiers!.value.stringListValue).toEqual(source.identifiers!.map(identifierKey));
   });
@@ -52,7 +62,9 @@ describe('IdentifiersAttribute', () => {
     const source = doc(Array.from({ length: 12 }, (_, i) => `jira-key:ABC-${i + 1}`).join(', '));
     expect(source.identifiers).toHaveLength(12); // the source declares all 12; the metadata file keeps 10
     expect(MAX_METADATA_IDENTIFIERS).toBe(10);
-    expect(attrs(source).identifiers!.value.stringListValue).toEqual(Array.from({ length: 10 }, (_, i) => `jira-key#ABC-${i + 1}`));
+    expect(attrs(source).identifiers!.value.stringListValue).toEqual(
+      Array.from({ length: 10 }, (_, i) => `jira-key#ABC-${i + 1}`),
+    );
   });
 
   it('the attribute costs 1 key', () => {
@@ -63,7 +75,10 @@ describe('IdentifiersAttribute', () => {
 
 describe('IdentifiersFitTheBudget', () => {
   it('a near budget document drops identifiers from the end and is not held back', () => {
-    const declared = Array.from({ length: 10 }, (_, n) => `service-repo:company/platform/core-services/svc-${String(n).padStart(2, '0')}`).join(', ');
+    const declared = Array.from(
+      { length: 10 },
+      (_, n) => `service-repo:company/platform/core-services/svc-${String(n).padStart(2, '0')}`,
+    ).join(', ');
     const source = doc(declared, { repo: REPO, path: PATH, title: TITLE });
     const metadataJson = buildMetadata(source, 1793491200);
     expect(Buffer.byteLength(metadataJson, 'utf8')).toBeLessThanOrEqual(METADATA_MAX_BYTES);
@@ -75,7 +90,9 @@ describe('IdentifiersFitTheBudget', () => {
   });
 
   it('10 typical identifiers fit a typical document', () => {
-    const source = doc(Array.from({ length: 10 }, (_, n) => `jira-key:PAY-${1000 + n}`).join(', '), { path: 'docs/runbooks/a.md' });
+    const source = doc(Array.from({ length: 10 }, (_, n) => `jira-key:PAY-${1000 + n}`).join(', '), {
+      path: 'docs/runbooks/a.md',
+    });
     expect(attrs(source).identifiers!.value.stringListValue).toHaveLength(10);
     expect(checkBudget(buildMetadata(source, 1793491200))).toBeNull();
   });

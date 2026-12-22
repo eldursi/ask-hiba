@@ -3,16 +3,23 @@
 import { readFileSync } from 'node:fs';
 import { vi } from 'vitest';
 import {
-  BedrockAgentServiceException, GetIngestionJobCommand, ListIngestionJobsCommand,
+  BedrockAgentServiceException,
+  GetIngestionJobCommand,
+  ListIngestionJobsCommand,
   ResourceNotFoundException as BedrockResourceNotFound,
 } from '@aws-sdk/client-bedrock-agent';
 import { PutMetricDataCommand, type PutMetricDataCommandInput } from '@aws-sdk/client-cloudwatch';
 import {
-  ConditionalCheckFailedException, DynamoDBServiceException, TransactionCanceledException,
+  ConditionalCheckFailedException,
+  DynamoDBServiceException,
+  TransactionCanceledException,
 } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import {
-  DescribeExecutionCommand, ExecutionAlreadyExists, ExecutionDoesNotExist, StartExecutionCommand,
+  DescribeExecutionCommand,
+  ExecutionAlreadyExists,
+  ExecutionDoesNotExist,
+  StartExecutionCommand,
   type StartExecutionCommandInput,
 } from '@aws-sdk/client-sfn';
 import type { SendClient } from '../../aws/send-client.js';
@@ -21,33 +28,39 @@ export type Item = Record<string, unknown>;
 type Values = Record<string, unknown> | undefined;
 
 /** Silence the control path's log lines in a test file; returns the spies so a test can read them. */
-export function quietLogs(): { info: ReturnType<typeof vi.spyOn>; warn: ReturnType<typeof vi.spyOn>; error: ReturnType<typeof vi.spyOn> } {
+export const quietLogs = (): {
+  info: ReturnType<typeof vi.spyOn>;
+  warn: ReturnType<typeof vi.spyOn>;
+  error: ReturnType<typeof vi.spyOn>;
+} => {
   return {
     info: vi.spyOn(console, 'info').mockImplementation(() => {}),
     warn: vi.spyOn(console, 'warn').mockImplementation(() => {}),
     error: vi.spyOn(console, 'error').mockImplementation(() => {}),
   };
-}
+};
 
-export function conditionalFailure(): ConditionalCheckFailedException {
+export const conditionalFailure = (): ConditionalCheckFailedException => {
   return new ConditionalCheckFailedException({ message: 'The conditional request failed', $metadata: {} });
-}
+};
 
-export function cancelled(reasons: readonly string[]): TransactionCanceledException {
+export const cancelled = (reasons: readonly string[]): TransactionCanceledException => {
   return new TransactionCanceledException({
     message: `Transaction cancelled, please refer cancellation reasons for specific reasons [${reasons.join(', ')}]`,
     $metadata: {},
     CancellationReasons: reasons.map((Code) => ({ Code })),
   });
-}
+};
 
 /** DynamoDB's answer to an empty ExpressionAttributeValues map ("must not be empty"). */
-export function emptyValueMap(): DynamoDBServiceException {
+export const emptyValueMap = (): DynamoDBServiceException => {
   return new DynamoDBServiceException({
-    name: 'ValidationException', $fault: 'client', $metadata: {},
+    name: 'ValidationException',
+    $fault: 'client',
+    $metadata: {},
     message: 'ExpressionAttributeValues must not be empty',
   });
-}
+};
 
 /**
  * EVALUATES a condition expression against `item` (or no item), so the tests check the expression the
@@ -55,7 +68,7 @@ export function emptyValueMap(): DynamoDBServiceException {
  * comparison against an absent attribute is false. Supports `attribute_not_exists(x)`, `a op :v`,
  * `OR` and `AND` (AND binds the whole expression).
  */
-export function evaluate(item: Item | undefined, expression: string | undefined, values: Values): boolean {
+export const evaluate = (item: Item | undefined, expression: string | undefined, values: Values): boolean => {
   if (expression === undefined) return true;
   if (expression.includes(' AND ')) return expression.split(' AND ').every((part) => evaluate(item, part, values));
   for (const clause of expression.split(' OR ').map((c) => c.trim())) {
@@ -71,14 +84,20 @@ export function evaluate(item: Item | undefined, expression: string | undefined,
     if (!values || !(placeholder in values)) throw new Error(`no value for ${placeholder}`);
     const actual = item[attr] as string;
     const expected = values[placeholder] as string;
-    const holds = op === '=' ? actual === expected
-      : op === '<=' ? actual <= expected
-        : op === '>=' ? actual >= expected
-          : op === '<' ? actual < expected : actual > expected;
+    const holds =
+      op === '='
+        ? actual === expected
+        : op === '<='
+          ? actual <= expected
+          : op === '>='
+            ? actual >= expected
+            : op === '<'
+              ? actual < expected
+              : actual > expected;
     if (holds) return true;
   }
   return false;
-}
+};
 
 type CommandKind = 'Get' | 'Put' | 'Delete' | 'TransactWrite';
 
@@ -112,10 +131,16 @@ export class FakeControlTable implements SendClient {
   }
 
   async send(command: unknown): Promise<unknown> {
-    const kind: CommandKind | undefined = command instanceof GetCommand ? 'Get'
-      : command instanceof PutCommand ? 'Put'
-        : command instanceof DeleteCommand ? 'Delete'
-          : command instanceof TransactWriteCommand ? 'TransactWrite' : undefined;
+    const kind: CommandKind | undefined =
+      command instanceof GetCommand
+        ? 'Get'
+        : command instanceof PutCommand
+          ? 'Put'
+          : command instanceof DeleteCommand
+            ? 'Delete'
+            : command instanceof TransactWriteCommand
+              ? 'TransactWrite'
+              : undefined;
     if (!kind) throw new Error(`FakeControlTable does not answer ${String((command as object)?.constructor?.name)}`);
     const failure = this.failures.findIndex((f) => f.kind === undefined || f.kind === kind);
     if (failure >= 0) throw this.failures.splice(failure, 1)[0]!.error;
@@ -155,11 +180,16 @@ export class FakeControlTable implements SendClient {
     const reasons: string[] = [];
     for (const action of actions) {
       const body = action.Put ?? action.Delete;
-      if (!body || Object.keys(action).length !== 1) throw new Error('FakeControlTable answers only Put and Delete actions');
+      if (!body || Object.keys(action).length !== 1)
+        throw new Error('FakeControlTable answers only Put and Delete actions');
       if (body.TableName !== this.name) throw new Error(`unexpected table ${body.TableName}`);
       const pk = ((action.Put?.Item ?? action.Delete?.Key) as Item).pk as string;
       pks.push(pk);
-      reasons.push(this.check(pk, body.ConditionExpression, body.ExpressionAttributeValues, false) ? 'None' : 'ConditionalCheckFailed');
+      reasons.push(
+        this.check(pk, body.ConditionExpression, body.ExpressionAttributeValues, false)
+          ? 'None'
+          : 'ConditionalCheckFailed',
+      );
     }
     if (new Set(pks).size !== pks.length) throw new Error('DynamoDB refuses two actions on one item in a transaction');
     if (reasons.includes('ConditionalCheckFailed')) throw cancelled(reasons);
@@ -207,9 +237,9 @@ export const bedrockNotFound = (): BedrockResourceNotFound =>
   new BedrockResourceNotFound({ message: 'not found', $metadata: {} });
 
 /** An AWS error of the given name with no modelled class (e.g. a 5xx), on the Bedrock base class. */
-export function bedrockError(name: string): BedrockAgentServiceException {
+export const bedrockError = (name: string): BedrockAgentServiceException => {
   return new BedrockAgentServiceException({ name, $fault: 'server', $metadata: {}, message: name });
-}
+};
 
 /**
  * Bedrock agent: GetIngestionJob answers `job` (a status, or an error), ListIngestionJobs answers
@@ -218,7 +248,10 @@ export function bedrockError(name: string): BedrockAgentServiceException {
 export class FakeBedrock implements SendClient {
   readonly calls: Array<{ op: 'get' | 'list'; input: Record<string, unknown> }> = [];
 
-  constructor(public pages: Array<readonly string[] | Error> = [], public job?: string | Error) {}
+  constructor(
+    public pages: Array<readonly string[] | Error> = [],
+    public job?: string | Error,
+  ) {}
 
   async send(command: unknown): Promise<unknown> {
     if (command instanceof GetIngestionJobCommand) {
@@ -261,16 +294,33 @@ export class FakeMetrics implements SendClient {
  * Seed `source` as held by `owner`, for tests of the commit, release and owner checks. It writes through the table with the same condition, so it fails when another owner holds
  * it. The acquisition rules are tested through `DynamoSourceLock.acquireImport`.
  */
-export async function seedLock(table: FakeControlTable, source: string, owner: string, now = new Date(), seconds = 14400): Promise<void> {
+export const seedLock = async (
+  table: FakeControlTable,
+  source: string,
+  owner: string,
+  now = new Date(),
+  seconds = 14400,
+): Promise<void> => {
   const iso = (d: Date): string => `${d.toISOString().slice(0, 19)}Z`;
-  await table.send(new PutCommand({
-    TableName: table.name,
-    Item: { pk: `lock#${source}`, lockOwner: owner, lockExpiresAt: iso(new Date(now.getTime() + seconds * 1000)), acquiredAt: iso(now) },
-    ConditionExpression: 'attribute_not_exists(pk) OR lockOwner = :me',
-    ExpressionAttributeValues: { ':me': owner },
-  }));
-}
+  await table.send(
+    new PutCommand({
+      TableName: table.name,
+      Item: {
+        pk: `lock#${source}`,
+        lockOwner: owner,
+        lockExpiresAt: iso(new Date(now.getTime() + seconds * 1000)),
+        acquiredAt: iso(now),
+      },
+      ConditionExpression: 'attribute_not_exists(pk) OR lockOwner = :me',
+      ExpressionAttributeValues: { ':me': owner },
+    }),
+  );
+};
 
 /** The contract files, parsed. */
-export const SOURCE_RECORD = JSON.parse(readFileSync(new URL('../../../contracts/source-record.contract.json', import.meta.url), 'utf8'));
-export const SYNC_PROTOCOL = JSON.parse(readFileSync(new URL('../../../contracts/sync-protocol.contract.json', import.meta.url), 'utf8'));
+export const SOURCE_RECORD = JSON.parse(
+  readFileSync(new URL('../../../contracts/source-record.contract.json', import.meta.url), 'utf8'),
+);
+export const SYNC_PROTOCOL = JSON.parse(
+  readFileSync(new URL('../../../contracts/sync-protocol.contract.json', import.meta.url), 'utf8'),
+);

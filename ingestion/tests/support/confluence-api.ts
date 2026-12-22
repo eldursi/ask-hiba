@@ -95,16 +95,29 @@ export class ConfluenceApi {
     const inSpace = /^\/spaces\/([^/]+)\/(pages|content\/labels)$/.exec(path);
     if (inSpace) {
       const space = this.spaceById(inSpace[1]!);
-      if (inSpace[2] === 'content/labels') return this.list(url, this.labelsOf(space).map(({ id, name, prefix }) => ({ id, name, prefix })));
-      const current = Object.entries(space.pages).filter(([, p]) => (p.status ?? 'current') === url.searchParams.get('status'));
-      return this.list(url, current.map(([id, p]) => ({ id, title: p.title, version: { number: p.version }, parentId: p.parentId ?? '' })));
+      if (inSpace[2] === 'content/labels')
+        return this.list(
+          url,
+          this.labelsOf(space).map(({ id, name, prefix }) => ({ id, name, prefix })),
+        );
+      const current = Object.entries(space.pages).filter(
+        ([, p]) => (p.status ?? 'current') === url.searchParams.get('status'),
+      );
+      return this.list(
+        url,
+        current.map(([id, p]) => ({ id, title: p.title, version: { number: p.version }, parentId: p.parentId ?? '' })),
+      );
     }
     const labelPages = /^\/labels\/([^/]+)\/pages$/.exec(path);
     if (labelPages) {
       const space = this.spaceById(url.searchParams.get('space-id')!);
       const label = this.labelsOf(space).find((l) => l.id === labelPages[1]);
       const ids = Object.entries(space.pages)
-        .filter(([, p]) => (p.status ?? 'current') === 'current' && (p.labels ?? []).some((spec) => `label-${labelOf(spec).prefix}-${labelOf(spec).name}` === label?.id))
+        .filter(
+          ([, p]) =>
+            (p.status ?? 'current') === 'current' &&
+            (p.labels ?? []).some((spec) => `label-${labelOf(spec).prefix}-${labelOf(spec).name}` === label?.id),
+        )
         .map(([id]) => ({ id }));
       return this.list(url, ids);
     }
@@ -112,17 +125,27 @@ export class ConfluenceApi {
     this.reads.push(id);
     const failure = this.readFailures.get(id);
     if (failure !== undefined) return new Response('error', { status: failure });
-    const page = Object.values(this.spaces).map((s) => s.pages[id]).find((p) => p !== undefined)!;
+    const page = Object.values(this.spaces)
+      .map((s) => s.pages[id])
+      .find((p) => p !== undefined)!;
     return jsonResponse({
-      id, title: page.title, parentId: page.parentId ?? '',
+      id,
+      title: page.title,
+      parentId: page.parentId ?? '',
       version: { number: page.version, createdAt: '2026-01-02T03:04:05.000Z' },
       body: { export_view: { value: page.html ?? `<p>${page.title} v${page.version}</p>` } },
       // Confluence include fields return at most 50 items; see D-316.
-      ...(url.searchParams.get('include-labels') === 'true' ? { labels: {
-        results: (page.labels ?? []).slice(0, 50).map((spec) => ({ name: labelOf(spec).name, prefix: labelOf(spec).prefix })),
-        meta: { hasMore: (page.labels?.length ?? 0) > 50 },
-        _links: { self: `${SITE}/wiki/api/v2/pages/${id}/labels` },
-      } } : {}),
+      ...(url.searchParams.get('include-labels') === 'true'
+        ? {
+            labels: {
+              results: (page.labels ?? [])
+                .slice(0, 50)
+                .map((spec) => ({ name: labelOf(spec).name, prefix: labelOf(spec).prefix })),
+              meta: { hasMore: (page.labels?.length ?? 0) > 50 },
+              _links: { self: `${SITE}/wiki/api/v2/pages/${id}/labels` },
+            },
+          }
+        : {}),
       _links: { base: `${SITE}/wiki`, webui: `/spaces/X/pages/${id}` },
     });
   }

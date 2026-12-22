@@ -44,7 +44,7 @@ variables:
     # Offline command check. `aws <service> help` needs groff, which the image may not have.
     - aws bedrock list-foundation-models --generate-cli-skeleton >/dev/null && aws s3vectors list-vector-buckets --generate-cli-skeleton >/dev/null
 
-# Typecheck, lint, all vitest tests (architecture tests included) and an AWS-free CDK synth.
+# Format, typecheck, lint, all vitest tests (architecture tests included) and AWS-free CDK synth.
 backend:
   stage: validate
   image: node:24-bookworm
@@ -53,11 +53,24 @@ backend:
   script:
     - pnpm install --frozen-lockfile
     - pnpm run check
+    - pnpm run synth:cfn
   artifacts:
-    when: on_failure
+    when: always
     paths:
       - cdk.out/
+      - cdk.out-cfn/*/*.template.json
     expire_in: 1 day
+
+# Synthesized CloudFormation template validation (eu-west-1 across default, configured and protected-eval contexts).
+cfn-lint:
+  stage: validate
+  image: python:3.14
+  needs:
+    - job: backend
+      artifacts: true
+  script:
+    - python -m pip install --disable-pip-version-check -r requirements-cfn.txt
+    - cfn-lint cdk.out-cfn/*/*.template.json
 
 # The quality gate: the offline scorer fails when any category is below its bar. First it proves the
 # gate trips on a below-pass-mark fixture. Then, when EVAL_OBSERVATIONS names a live run's observations
@@ -92,7 +105,8 @@ frontend:
   script:
     - cd frontend
     - pnpm install --frozen-lockfile
-    # The lint script uses `--max-warnings 0`: react-hooks/exhaustive-deps is a warning by default.
+    - pnpm run format:check
+    # The lint script uses `--error-on-warnings`: Biome hook and a11y diagnostics fail CI.
     - pnpm run lint
     - pnpm run typecheck
     - pnpm run test

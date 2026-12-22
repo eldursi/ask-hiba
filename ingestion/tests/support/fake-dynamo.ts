@@ -10,7 +10,8 @@ export class FakeDynamo {
   constructor(readonly table = 'control') {}
 
   readonly send = (async (command: unknown): Promise<unknown> => {
-    if (!(command instanceof GetCommand)) throw new Error(`FakeDynamo does not answer ${(command as object).constructor.name}`);
+    if (!(command instanceof GetCommand))
+      throw new Error(`FakeDynamo does not answer ${(command as object).constructor.name}`);
     const { TableName, Key, ConsistentRead } = command.input;
     this.reads.push({ TableName, Key, ConsistentRead });
     if (TableName !== this.table) throw new Error(`unknown table ${TableName}`);

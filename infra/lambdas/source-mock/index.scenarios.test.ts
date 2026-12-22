@@ -19,7 +19,11 @@ const raw = (rawPath: string, query: Record<string, string> = {}) =>
   handler({ rawPath, queryStringParameters: query, requestContext: { domainName: HOST } });
 const call = async (rawPath: string, query: Record<string, string> = {}) => {
   const res = await raw(rawPath, query);
-  return { status: res.statusCode, headers: res.headers, body: JSON.parse(res.body) as Record<string, unknown> & unknown[] };
+  return {
+    status: res.statusCode,
+    headers: res.headers,
+    body: JSON.parse(res.body) as Record<string, unknown> & unknown[],
+  };
 };
 
 const fakeFetch = (async (input: string | URL | Request) => {
@@ -28,12 +32,19 @@ const fakeFetch = (async (input: string | URL | Request) => {
   return new Response(res.body, { status: res.statusCode, headers: res.headers });
 }) as typeof fetch;
 const quick = () => new RetryPolicy({ sleepBudget: () => 0 });
-const gitlabClient = () => new GitLabHttpSource({
-  baseUrl: `https://${HOST}/gitlab`, token: 'x', retry: quick(),
-});
-const confluenceClient = () => new ConfluenceHttpSource({
-  baseUrl: `https://${HOST}/confluence`, email: 'a@b.c', apiToken: 'x', retry: quick(),
-});
+const gitlabClient = () =>
+  new GitLabHttpSource({
+    baseUrl: `https://${HOST}/gitlab`,
+    token: 'x',
+    retry: quick(),
+  });
+const confluenceClient = () =>
+  new ConfluenceHttpSource({
+    baseUrl: `https://${HOST}/confluence`,
+    email: 'a@b.c',
+    apiToken: 'x',
+    retry: quick(),
+  });
 const readme = async (client: GitLabHttpSource) => {
   const head = await client.head('meridian/handbook');
   const files = await gitlabFiles(client, 'meridian/handbook', head);
@@ -83,12 +94,19 @@ describe('SourceMock GitLab scenarios', () => {
       },
     });
     const diffs = await gitlabClient().compare('meridian/handbook', OLD_SHA, NEW_SHA);
-    expect(diffs).toEqual([{ oldPath: 'docs/onboarding.md', newPath: 'docs/welcome.md', renamedFile: true, deletedFile: false }]);
+    expect(diffs).toEqual([
+      { oldPath: 'docs/onboarding.md', newPath: 'docs/welcome.md', renamedFile: true, deletedFile: false },
+    ]);
     expect((await readme(gitlabClient())).files.map((f) => f.path)).toEqual(['README.md', 'docs/welcome.md']);
   });
 
   it('answers a delete in compare', async () => {
-    scenario({ gitlab: { files: { 'README.md': null }, compare: { diffs: [{ old_path: 'README.md', new_path: 'README.md', deleted_file: true }] } } });
+    scenario({
+      gitlab: {
+        files: { 'README.md': null },
+        compare: { diffs: [{ old_path: 'README.md', new_path: 'README.md', deleted_file: true }] },
+      },
+    });
     expect(await gitlabClient().compare('meridian/handbook', OLD_SHA, OLD_SHA)).toEqual([
       { oldPath: 'README.md', newPath: 'README.md', renamedFile: false, deletedFile: true },
     ]);
@@ -110,7 +128,9 @@ describe('SourceMock GitLab scenarios', () => {
 
   it('answers compare_timeout and the client falls back to null', async () => {
     scenario({ gitlab: { compare: { timeout: true } } });
-    expect((await call(`${PROJECT}/repository/compare`, { from: 'a', to: 'b' })).body).toMatchObject({ compare_timeout: true });
+    expect((await call(`${PROJECT}/repository/compare`, { from: 'a', to: 'b' })).body).toMatchObject({
+      compare_timeout: true,
+    });
     expect(await gitlabClient().compare('meridian/handbook', OLD_SHA, NEW_SHA)).toBeNull();
   });
 
@@ -139,7 +159,9 @@ describe('SourceMock Confluence scenarios', () => {
   };
 
   it('bumps a page version and changes a title', async () => {
-    scenario({ confluence: { pages: { '1001': { version: 2, title: 'Engineering summary', html: '<p>Changed.</p>' } } } });
+    scenario({
+      confluence: { pages: { '1001': { version: 2, title: 'Engineering summary', html: '<p>Changed.</p>' } } },
+    });
     const pages = await summaries();
     expect(pages.find((p) => p.pageId === '1001')).toMatchObject({ version: 2, title: 'Engineering summary' });
     expect(pages.find((p) => p.pageId === '1002')).toMatchObject({ version: 1, title: 'On-call rota' });

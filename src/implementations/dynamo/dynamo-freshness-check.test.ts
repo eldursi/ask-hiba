@@ -12,18 +12,28 @@ const CFG = {
 
 const clientWith = (items: Record<string, unknown>[]) => recordingClient(() => ({ Responses: { freshness: items } }));
 
-function lastCompleteSync(source: string, capturedAt = '2026-09-23T11:00:00.000Z'): Record<string, unknown> {
-  return { pk: `source#${source}`, snapshotCapturedAt: capturedAt, indexedAt: '2026-09-23T11:30:00.000Z', jobId: 'job-1' };
-}
+const lastCompleteSync = (source: string, capturedAt = '2026-09-23T11:00:00.000Z'): Record<string, unknown> => {
+  return {
+    pk: `source#${source}`,
+    snapshotCapturedAt: capturedAt,
+    indexedAt: '2026-09-23T11:30:00.000Z',
+    jobId: 'job-1',
+  };
+};
 
-async function admit(items: Record<string, unknown>[], cfg: Partial<typeof CFG> = {}) {
+const admit = async (items: Record<string, unknown>[], cfg: Partial<typeof CFG> = {}) => {
   return new DynamoFreshnessCheck(clientWith(items), { ...CFG, ...cfg }).readIndex();
-}
+};
 
 // Every state answers and reports `index`.
 describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it.each([1, 30_000])('accepts source clocks up to 30 seconds ahead (%i ms)', async (skew) => {
     const capturedAt = new Date(NOW + skew).toISOString();
@@ -59,13 +69,17 @@ describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
     });
     expect(client.inputs).toHaveLength(1);
     expect((client.inputs[0] as any).RequestItems.freshness.Keys).toEqual([
-      { pk: 'source#gitlab' }, { pk: 'source#confluence' },
+      { pk: 'source#gitlab' },
+      { pk: 'source#confluence' },
     ]);
     expect((client.inputs[0] as any).RequestItems.freshness.ConsistentRead).toBe(true);
   });
 
   it('reports the OLDEST source capture as the index age', async () => {
-    const result = await admit([lastCompleteSync('gitlab', '2026-09-22T20:00:00.000Z'), lastCompleteSync('confluence')]);
+    const result = await admit([
+      lastCompleteSync('gitlab', '2026-09-22T20:00:00.000Z'),
+      lastCompleteSync('confluence'),
+    ]);
     expect(result).toEqual({
       index: { updatedAt: '2026-09-22T20:00:00.000Z', stale: false, partial: false },
     });
@@ -73,14 +87,20 @@ describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
 
   it('answers from a last complete sync older than the threshold and marks it stale', async () => {
     // 48 hours and 1 second before NOW.
-    const result = await admit([lastCompleteSync('gitlab', '2026-09-21T11:59:59.000Z'), lastCompleteSync('confluence')]);
+    const result = await admit([
+      lastCompleteSync('gitlab', '2026-09-21T11:59:59.000Z'),
+      lastCompleteSync('confluence'),
+    ]);
     expect(result).toEqual({
       index: { updatedAt: '2026-09-21T11:59:59.000Z', stale: true, partial: false },
     });
   });
 
   it('measures the age from snapshot capture time, not job completion time', async () => {
-    const oldSnapshot = { ...lastCompleteSync('gitlab', '2026-09-21T07:59:59.000Z'), indexedAt: '2026-09-23T11:59:00.000Z' };
+    const oldSnapshot = {
+      ...lastCompleteSync('gitlab', '2026-09-21T07:59:59.000Z'),
+      indexedAt: '2026-09-23T11:59:00.000Z',
+    };
     const result = await admit([oldSnapshot, lastCompleteSync('confluence')]);
     expect(result).toEqual({ index: expect.objectContaining({ stale: true }) });
   });
@@ -94,7 +114,8 @@ describe('DynamoFreshnessCheck (mock client, no AWS calls)', () => {
 
   it('treats an unreadable last complete sync like a missing one: no date, stale, still answering', async () => {
     const result = await admit([
-      { pk: 'source#gitlab', snapshotCapturedAt: '2026-09-23T11:00:00.000Z' }, lastCompleteSync('confluence'),
+      { pk: 'source#gitlab', snapshotCapturedAt: '2026-09-23T11:00:00.000Z' },
+      lastCompleteSync('confluence'),
     ]);
     expect(result).toEqual({
       index: { updatedAt: null, stale: true, partial: false },

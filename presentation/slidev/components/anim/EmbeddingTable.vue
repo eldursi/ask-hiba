@@ -5,19 +5,19 @@
 // the 1,024 is real (contracts/runtime-constants.ts EMBEDDING_DIMENSIONS).
 // Steps: 0 text in, 1,024 numbers out · 1 the simplified table fills in · 2 the rows become 2D points ·
 // 3 directions carry meaning (young, female).
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import ACount from './ACount.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import ACount from './ACount.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const features = ['animal', 'cat-like', 'young', 'female']
-type Group = 'animal' | 'person'
+const features = ['animal', 'cat-like', 'young', 'female'];
+type Group = 'animal' | 'person';
 // v: the 4 feature scores; (x, y): the illustrative 2D position on the right.
-const words: { w: string, g: Group, v: number[], x: number, y: number }[] = [
+const words: { w: string; g: Group; v: number[]; x: number; y: number }[] = [
   { w: 'cat', g: 'animal', v: [0.9, 0.9, 0.1, 0.0], x: 634, y: 228 },
   { w: 'kitten', g: 'animal', v: [0.9, 0.9, 0.9, 0.0], x: 678, y: 164 },
   { w: 'dog', g: 'animal', v: [0.9, -0.8, 0.1, 0.0], x: 648, y: 354 },
@@ -26,44 +26,58 @@ const words: { w: string, g: Group, v: number[], x: number, y: number }[] = [
   { w: 'woman', g: 'person', v: [-0.9, 0.0, 0.1, 0.8], x: 874, y: 344 },
   { w: 'boy', g: 'person', v: [-0.9, 0.0, 0.9, -0.8], x: 804, y: 280 },
   { w: 'girl', g: 'person', v: [-0.9, 0.0, 0.9, 0.8], x: 918, y: 280 },
-]
-const by = Object.fromEntries(words.map(w => [w.w, w]))
+];
+const by = Object.fromEntries(words.map((w) => [w.w, w]));
 
 // Table geometry: word column, then 4 feature columns.
 // Plot origin, bottom left of the vector-space panel.
-const OX = 580, OY = 392
-const TX = 24, WC = 112, FC = 92, TY = 146, RH = 32
-const rowY = (i: number) => TY + i * RH
-const colX = (j: number) => TX + WC + j * FC
-const num = (v: number) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1)
+const OX = 580,
+  OY = 392;
+const TX = 24,
+  WC = 112,
+  FC = 92,
+  TY = 146,
+  RH = 32;
+const rowY = (i: number) => TY + i * RH;
+const colX = (j: number) => TX + WC + j * FC;
+const num = (v: number) => (v < 0 ? '−' : '') + Math.abs(v).toFixed(1);
 
-const colour = (g: Group) => (g === 'animal' ? 'var(--green)' : 'var(--blue)')
+const colour = (g: Group) => (g === 'animal' ? 'var(--green)' : 'var(--blue)');
 // Each word sits in its table row until step 2, then moves to its 2D point (CSS transition on transform).
-const place = (w: typeof words[number], i: number) => s.value >= 2
-  ? `translate(${w.x}px, ${w.y}px)`
-  : `translate(${TX + 14}px, ${rowY(i) + RH / 2}px)`
+const place = (w: (typeof words)[number], i: number) =>
+  s.value >= 2 ? `translate(${w.x}px, ${w.y}px)` : `translate(${TX + 14}px, ${rowY(i) + RH / 2}px)`;
 
 // Step 3: pairs that differ by 1 feature lie along the same direction.
 const pairs = [
-  { a: 'cat', b: 'kitten', t: 'young' }, { a: 'dog', b: 'puppy', t: 'young' },
-  { a: 'man', b: 'woman', t: 'female' }, { a: 'boy', b: 'girl', t: 'female' },
-]
+  { a: 'cat', b: 'kitten', t: 'young' },
+  { a: 'dog', b: 'puppy', t: 'young' },
+  { a: 'man', b: 'woman', t: 'female' },
+  { a: 'boy', b: 'girl', t: 'female' },
+];
 // From the origin to just short of a word's point.
 const vec = (w: string) => {
-  const q = by[w], dx = q.x - OX, dy = q.y - OY, k = 1 - 11 / Math.hypot(dx, dy)
-  return `M${OX},${OY} L${OX + dx * k},${OY + dy * k}`
-}
+  const q = by[w],
+    dx = q.x - OX,
+    dy = q.y - OY,
+    k = 1 - 11 / Math.hypot(dx, dy);
+  return `M${OX},${OY} L${OX + dx * k},${OY + dy * k}`;
+};
 const seg = (a: string, b: string) => {
-  const p = by[a], q = by[b], dx = q.x - p.x, dy = q.y - p.y, l = Math.hypot(dx, dy), k = 12 / l
-  return `M${p.x + dx * k},${p.y + dy * k} L${q.x - dx * k},${q.y - dy * k}`
-}
+  const p = by[a],
+    q = by[b],
+    dx = q.x - p.x,
+    dy = q.y - p.y,
+    l = Math.hypot(dx, dy),
+    k = 12 / l;
+  return `M${p.x + dx * k},${p.y + dy * k} L${q.x - dx * k},${q.y - dy * k}`;
+};
 
 const captions = [
   'Any text in, a vector out: a fixed list of 1,024 numbers',
   'A simplified example: 4 numbers instead of 1,024, each one scores a feature',
   'Each row is a vector, a point in space: similar numbers land close together',
   'Directions carry meaning too: man to woman runs parallel to boy to girl',
-]
+];
 </script>
 
 <template>

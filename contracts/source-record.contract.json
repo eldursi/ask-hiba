@@ -21,7 +21,16 @@
   "partitionKey": "pk",
   "lock": {
     "pkPrefix": "lock#",
-    "attributes": ["pk", "lockOwner", "executionArn", "lockExpiresAt", "acquiredAt", "draining", "drainUntil", "indexJobId"],
+    "attributes": [
+      "pk",
+      "lockOwner",
+      "executionArn",
+      "lockExpiresAt",
+      "acquiredAt",
+      "draining",
+      "drainUntil",
+      "indexJobId"
+    ],
     "_conditions": "The native writers (release, MarkDraining) send `release`; ingestion/aws/source-lock.ts sends it too. Both sides test against this string.",
     "conditions": {
       "release": "lockOwner = :me"
@@ -34,7 +43,13 @@
       "commit": {
         "jobId": "JOB12345AB",
         "indexedAt": "2026-11-18T03:40:00Z",
-        "request": {"source": "gitlab", "importId": "run-1", "snapshotCapturedAt": "2026-11-18T03:00:00Z", "importComplete": true, "partial": true}
+        "request": {
+          "source": "gitlab",
+          "importId": "run-1",
+          "snapshotCapturedAt": "2026-11-18T03:00:00Z",
+          "importComplete": true,
+          "partial": true
+        }
       },
       "item": {
         "pk": "source#gitlab",

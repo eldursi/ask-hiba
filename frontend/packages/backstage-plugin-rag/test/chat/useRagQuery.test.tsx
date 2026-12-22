@@ -10,37 +10,37 @@ import type { RagAnswer, RagResult } from '../../src/chat/types.js';
  * pinned once, here.
  */
 
-function answer(text: string, traceId: string): RagAnswer {
+const answer = (text: string, traceId: string): RagAnswer => {
   return {
     answer: text,
     citations: [],
     refused: false,
     traceId,
   };
-}
+};
 
-function jsonResponse(body: unknown): Response {
+const jsonResponse = (body: unknown): Response => {
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: { 'content-type': 'application/json' },
   });
-}
+};
 
 interface Deferred {
   promise: Promise<Response>;
   resolve: (r: Response) => void;
 }
 
-function deferred(): Deferred {
+const deferred = (): Deferred => {
   let resolve!: (r: Response) => void;
   const promise = new Promise<Response>((res) => {
     resolve = res;
   });
   return { promise, resolve };
-}
+};
 
 /** A fetch that never settles by itself but honours abort, like the real one. */
-function hangingClient(): { client: RagClient; signals: AbortSignal[] } {
+const hangingClient = (): { client: RagClient; signals: AbortSignal[] } => {
   const signals: AbortSignal[] = [];
   const fetchImpl = ((_input: RequestInfo | URL, init?: RequestInit) => {
     const signal = init?.signal;
@@ -55,7 +55,7 @@ function hangingClient(): { client: RagClient; signals: AbortSignal[] } {
     });
   }) as typeof fetch;
   return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), signals };
-}
+};
 
 /**
  * Let a settled request walk the rest of its promise chain into React state.
@@ -65,11 +65,11 @@ function hangingClient(): { client: RagClient; signals: AbortSignal[] } {
  * `result.current` is frozen for the whole poll and the wait can only ever time out. Flushing
  * explicitly, then asserting outside, is both correct and deterministic.
  */
-async function settle(): Promise<void> {
+const settle = async (): Promise<void> => {
   await act(async () => {
     for (let i = 0; i < 20; i += 1) await Promise.resolve();
   });
-}
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -158,7 +158,7 @@ describe('useRagQuery request ordering', () => {
    * fetch wrapper - Backstage's, a proxy, a polyfill - need not honour abort at all, and the id
    * guard has to hold even when nothing was actually torn down.
    */
-  function deafClient(): { client: RagClient; pending: Map<string, Deferred> } {
+  const deafClient = (): { client: RagClient; pending: Map<string, Deferred> } => {
     const pending = new Map<string, Deferred>();
     const fetchImpl = ((_input: RequestInfo | URL, init?: RequestInit) => {
       const { text } = JSON.parse(String(init?.body)) as { text: string };
@@ -167,7 +167,7 @@ describe('useRagQuery request ordering', () => {
       return d.promise;
     }) as typeof fetch;
     return { client: new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }), pending };
-  }
+  };
 
   /**
    * Two Enter keypresses in the same frame both observe `loading === false` - `setLoading(true)`

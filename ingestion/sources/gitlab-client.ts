@@ -13,7 +13,17 @@ import { ListingUnavailable, PermanentDocumentError, errorMessage } from '../cor
 import type { Diff, GitLabFile, GitLabSource, ProjectHead } from '../core/gitlab-source.js';
 import { inScope, parseFrontMatter, parseIdentifiers, titleFor, type SourceDoc } from '../core/gitlab-content.js';
 import type { RetryPolicy } from '../core/retry.js';
-import { asArray, asObject, getJson, isReadError, MalformedResponse, quote, requiredText, urlencode, validatedHttpsBase } from './http.js';
+import {
+  asArray,
+  asObject,
+  getJson,
+  isReadError,
+  MalformedResponse,
+  quote,
+  requiredText,
+  urlencode,
+  validatedHttpsBase,
+} from './http.js';
 
 const PER_PAGE = 100; // the GitLab REST maximum per page: fewest calls for a full tree walk
 // Strict base64 (standard alphabet, padding, no whitespace): `Buffer.from` alone accepts garbage.
@@ -54,11 +64,16 @@ export class GitLabHttpSource implements GitLabSource {
       // An empty repository has no default branch: `null` [VERIFY: the GitLab Projects API page lists default_branch as a
       // string and does not say it is null for an empty repository; it only lists `empty_repo` as "Whether the repository is empty."].
       // It has no commit to read, so no files are listed and nothing is removed: the project is reported unreadable and its state is kept.
-      if (info.default_branch === null) throw new MalformedResponse('the project has no default branch (an empty repository)');
-      if (typeof info.default_branch !== 'string' || !info.default_branch) throw new MalformedResponse('default_branch is not text');
+      if (info.default_branch === null)
+        throw new MalformedResponse('the project has no default branch (an empty repository)');
+      if (typeof info.default_branch !== 'string' || !info.default_branch)
+        throw new MalformedResponse('default_branch is not text');
       const branch = info.default_branch;
       if (typeof info.web_url !== 'string' || !info.web_url) throw new MalformedResponse('web_url is not text');
-      const ref = asObject((await this.getJson(`/projects/${pid}/repository/branches/${quote(branch)}`)).body, 'branch');
+      const ref = asObject(
+        (await this.getJson(`/projects/${pid}/repository/branches/${quote(branch)}`)).body,
+        'branch',
+      );
       const sha = asObject(ref.commit, 'branch commit').id;
       if (typeof sha !== 'string' || !sha) throw new MalformedResponse(`branch ${branch} has no commit id`);
       return { branch, sha, webUrl: info.web_url };
@@ -90,7 +105,9 @@ export class GitLabHttpSource implements GitLabSource {
   async compare(project: string, fromSha: string, toSha: string): Promise<readonly Diff[] | null> {
     try {
       const { body } = await this.getJson(`/projects/${quote(project)}/repository/compare`, {
-        from: fromSha, to: toSha, straight: 'true',
+        from: fromSha,
+        to: toSha,
+        straight: 'true',
       });
       const reply = asObject(body, 'compare');
       if (reply.compare_timeout) {
@@ -117,17 +134,31 @@ export class GitLabHttpSource implements GitLabSource {
    * 1 page of the tree at the fixed commit `head.sha`, and the next page ("" when done). The tree of a commit
    * never changes, so a page number saved in a listing continuation resumes it exactly.
    */
-  async listTreePage(project: string, head: ProjectHead, page: string): Promise<readonly [readonly GitLabFile[], string]> {
+  async listTreePage(
+    project: string,
+    head: ProjectHead,
+    page: string,
+  ): Promise<readonly [readonly GitLabFile[], string]> {
     try {
       const { body, headers } = await this.getJson(`/projects/${quote(project)}/repository/tree`, {
-        recursive: 'true', ref: head.sha, per_page: String(PER_PAGE), page,
+        recursive: 'true',
+        ref: head.sha,
+        per_page: String(PER_PAGE),
+        page,
       });
       const files = asArray(body, 'tree page')
         .map((item) => asObject(item, 'tree item'))
         .filter((item) => item.type === 'blob' && inScope(String(item.path ?? '')))
-        .map((item): GitLabFile => ({
-          repo: project, path: String(item.path ?? ''), blobId: requiredText(item, 'id', 'tree item'), ref: head.branch, webUrl: head.webUrl, commit: head.sha,
-        }));
+        .map(
+          (item): GitLabFile => ({
+            repo: project,
+            path: String(item.path ?? ''),
+            blobId: requiredText(item, 'id', 'tree item'),
+            ref: head.branch,
+            webUrl: head.webUrl,
+            commit: head.sha,
+          }),
+        );
       return [files, headers.get('X-Next-Page') || '']; // GitLab pagination: empty when done
     } catch (e) {
       if (!isReadError(e)) throw e;

@@ -31,7 +31,7 @@ interface FakeApi {
 
 type Reply = { status: number; body: string; contentType?: string } | 'hang';
 
-async function startFakeApi(reply: (seen: Seen) => Reply): Promise<FakeApi> {
+const startFakeApi = async (reply: (seen: Seen) => Reply): Promise<FakeApi> => {
   const seen: Seen[] = [];
   let closedEarly = 0;
   const server: Server = createServer((req, res) => {
@@ -62,7 +62,7 @@ async function startFakeApi(reply: (seen: Seen) => Reply): Promise<FakeApi> {
         server.close(() => resolve());
       }),
   };
-}
+};
 
 // --- A Backstage-like host around the router. ----------------------------------------------------
 // The fake httpAuth mirrors DefaultHttpAuthService.credentials in @backstage/backend-defaults:
@@ -71,11 +71,11 @@ async function startFakeApi(reply: (seen: Seen) => Reply): Promise<FakeApi> {
 // `{ error: { name, message } }`. Test credentials ride in `x-test-principal`: `user:<ref>` or
 // `service:<subject>`.
 
-function backstageError(name: string, message: string): Error {
+const backstageError = (name: string, message: string): Error => {
   const e = new Error(message);
   e.name = name;
   return e;
-}
+};
 
 const fakeHttpAuth = {
   async credentials(req: express.Request, options?: { allow?: string[] }) {
@@ -103,7 +103,7 @@ interface LogLine {
   meta?: unknown;
 }
 
-function recordingLogger(lines: LogLine[]): LoggerService {
+const recordingLogger = (lines: LogLine[]): LoggerService => {
   const logger: LoggerService = {
     error: (message, meta) => lines.push({ level: 'error', message, meta }),
     warn: (message, meta) => lines.push({ level: 'warn', message, meta }),
@@ -112,14 +112,14 @@ function recordingLogger(lines: LogLine[]): LoggerService {
     child: () => logger,
   };
   return logger;
-}
+};
 
 const STATUS_BY_NAME: Record<string, number> = { AuthenticationError: 401, NotAllowedError: 403 };
 const backstageErrorHandler: ErrorRequestHandler = (err: Error, _req, res, _next) => {
   res.status(STATUS_BY_NAME[err.name] ?? 500).json({ error: { name: err.name, message: err.message } });
 };
 
-function fakeConfig(values: Record<string, unknown>): RagRouterConfig {
+const fakeConfig = (values: Record<string, unknown>): RagRouterConfig => {
   return {
     getString: (key) => {
       const v = values[key];
@@ -129,7 +129,7 @@ function fakeConfig(values: Record<string, unknown>): RagRouterConfig {
     getOptionalString: (key) => values[key] as string | undefined,
     getOptionalNumber: (key) => values[key] as number | undefined,
   };
-}
+};
 
 interface Host {
   url: string;
@@ -142,7 +142,7 @@ afterEach(async () => {
   while (cleanups.length) await cleanups.pop()!();
 });
 
-async function startHost(config: Record<string, unknown>): Promise<Host> {
+const startHost = async (config: Record<string, unknown>): Promise<Host> => {
   const logs: LogLine[] = [];
   const router = createRouter({
     httpAuth: fakeHttpAuth,
@@ -168,52 +168,62 @@ async function startHost(config: Record<string, unknown>): Promise<Host> {
   };
   cleanups.push(host.close);
   return host;
-}
+};
 
-async function withApi(reply: (seen: Seen) => Reply, extraConfig: Record<string, unknown> = {}) {
+const withApi = async (reply: (seen: Seen) => Reply, extraConfig: Record<string, unknown> = {}) => {
   const api = await startFakeApi(reply);
   cleanups.push(api.close);
   const host = await startHost({ 'rag.apiBaseUrl': api.baseUrl, ...extraConfig });
   return { api, host };
-}
+};
 
 const USER_REF = 'user:default/jane.doe';
 const USER_HASH = createHash('sha256').update(USER_REF).digest('hex');
 const QUESTION = 'How do I rotate the payments-api TLS certificate?';
 const ANSWER = JSON.stringify({ answer: 'Use the runbook.', citations: [], traceId: 'trace-123' });
 
-function post(host: Host, path: string, body: unknown, headers: Record<string, string>) {
+const post = (host: Host, path: string, body: unknown, headers: Record<string, string>) => {
   return fetch(`${host.url}${path}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
-}
+};
 
 // --- Tests -------------------------------------------------------------------------------------
 
 describe('rag.timeoutMs at startup', () => {
-  it.each([1.5, Number.POSITIVE_INFINITY, Number.NaN, 2 ** 31, 0.5])('rejects %s and names the setting', async (value) => {
-    await expect(
-      startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value }),
-    ).rejects.toThrow(/rag\.timeoutMs/);
-  });
+  it.each([1.5, Number.POSITIVE_INFINITY, Number.NaN, 2 ** 31, 0.5])(
+    'rejects %s and names the setting',
+    async (value) => {
+      await expect(startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value })).rejects.toThrow(
+        /rag\.timeoutMs/,
+      );
+    },
+  );
 
   it.each([1, 35_000, 2 ** 31 - 1])('accepts %s', async (value) => {
-    await expect(startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value })).resolves.toBeDefined();
+    await expect(
+      startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': value }),
+    ).resolves.toBeDefined();
   });
 });
 
 describe('POST /query', () => {
-  it('forwards a signed-in user\'s question to {apiBaseUrl}/query and returns the answer unchanged', async () => {
+  it("forwards a signed-in user's question to {apiBaseUrl}/query and returns the answer unchanged", async () => {
     const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-      origin: 'https://backstage.example.com',
-      cookie: 'session=abc',
-      authorization: 'Bearer backstage-token',
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+        origin: 'https://backstage.example.com',
+        cookie: 'session=abc',
+        authorization: 'Bearer backstage-token',
+      },
+    );
 
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(ANSWER);
@@ -235,7 +245,12 @@ describe('POST /query', () => {
   it('forwards x-rag-session-id on /query and keeps it out of the log', async () => {
     const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
-    await post(host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${USER_REF}`, 'x-rag-session-id': 'sess-1' });
+    await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      { 'x-test-principal': `user:${USER_REF}`, 'x-rag-session-id': 'sess-1' },
+    );
 
     expect(api.seen[0]!.headers['x-rag-session-id']).toBe('sess-1');
     expect(JSON.stringify(host.logs)).not.toContain('sess-1');
@@ -252,7 +267,12 @@ describe('POST /query', () => {
   it('does not forward the session header on /feedback', async () => {
     const { api, host } = await withApi(() => ({ status: 202, body: JSON.stringify({ ok: true }) }));
 
-    await post(host, '/feedback', { traceId: 't', verdict: 'up' }, { 'x-test-principal': `user:${USER_REF}`, 'x-rag-session-id': 'sess-1' });
+    await post(
+      host,
+      '/feedback',
+      { traceId: 't', verdict: 'up' },
+      { 'x-test-principal': `user:${USER_REF}`, 'x-rag-session-id': 'sess-1' },
+    );
 
     expect(api.seen[0]!.headers['x-rag-session-id']).toBeUndefined();
   });
@@ -300,9 +320,14 @@ describe('credentials', () => {
     it(`${route}: a service-only credential is refused with 403 and the RAG API is not called`, async () => {
       const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
-      const res = await post(host, route, { text: QUESTION }, {
-        'x-test-principal': 'service:plugin:catalog',
-      });
+      const res = await post(
+        host,
+        route,
+        { text: QUESTION },
+        {
+          'x-test-principal': 'service:plugin:catalog',
+        },
+      );
 
       expect(res.status).toBe(403);
       expect(api.seen).toHaveLength(0);
@@ -323,9 +348,14 @@ describe('API errors pass through unchanged', () => {
     it(c.name, async () => {
       const { host } = await withApi(() => ({ status: c.status, body: c.body }));
 
-      const res = await post(host, '/query', { text: QUESTION }, {
-        'x-test-principal': `user:${USER_REF}`,
-      });
+      const res = await post(
+        host,
+        '/query',
+        { text: QUESTION },
+        {
+          'x-test-principal': `user:${USER_REF}`,
+        },
+      );
 
       expect(res.status).toBe(c.status);
       expect(res.headers.get('content-type')).toMatch(/^application\/json/);
@@ -340,11 +370,18 @@ const GATEWAY_500 = '{"message": "Internal server error"}';
 describe('a throttled Lambda behind API Gateway', () => {
   it('retries a gateway 500 once and returns the answer', async () => {
     let calls = 0;
-    const { api, host } = await withApi(() => (++calls === 1 ? { status: 500, body: GATEWAY_500 } : { status: 200, body: ANSWER }));
+    const { api, host } = await withApi(() =>
+      ++calls === 1 ? { status: 500, body: GATEWAY_500 } : { status: 200, body: ANSWER },
+    );
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(200);
     expect(await res.text()).toBe(ANSWER);
@@ -354,9 +391,14 @@ describe('a throttled Lambda behind API Gateway', () => {
   it('a second gateway 500: 503 with Retry-After 5 and a contract kind', async () => {
     const { api, host } = await withApi(() => ({ status: 500, body: GATEWAY_500 }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(503);
     expect(res.headers.get('retry-after')).toBe('5');
@@ -371,9 +413,14 @@ describe('a throttled Lambda behind API Gateway', () => {
     const body = '{"error":"Something went wrong.","kind":"serving/unexpected"}';
     const { api, host } = await withApi(() => ({ status: 500, body }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(500);
     expect(await res.text()).toBe(body);
@@ -384,9 +431,14 @@ describe('a throttled Lambda behind API Gateway', () => {
     const body = '{"message":"Internal server error","kind":"serving/unexpected"}';
     const { api, host } = await withApi(() => ({ status: 500, body }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(500);
     expect(await res.text()).toBe(body);
@@ -396,9 +448,14 @@ describe('a throttled Lambda behind API Gateway', () => {
   it('a gateway 502 (the Lambda ran and crashed) is not retried', async () => {
     const { api, host } = await withApi(() => ({ status: 502, body: GATEWAY_500 }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(502);
     expect(api.seen).toHaveLength(1);
@@ -416,9 +473,14 @@ describe('failures of the plugin itself use contract kinds', () => {
     await api.close(); // nothing listens on this port any more
     const host = await startHost({ 'rag.apiBaseUrl': api.baseUrl });
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual(UNREACHABLE);
@@ -427,9 +489,14 @@ describe('failures of the plugin itself use contract kinds', () => {
   it('a non-JSON body from the API: 502 with the unreachable body', async () => {
     const { host } = await withApi(() => ({ status: 502, body: '<html>Bad Gateway</html>', contentType: 'text/html' }));
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual(UNREACHABLE);
@@ -438,9 +505,14 @@ describe('failures of the plugin itself use contract kinds', () => {
   it('no answer within rag.timeoutMs: 504 answering/timeout', async () => {
     const { host } = await withApi(() => 'hang', { 'rag.timeoutMs': 100 });
 
-    const res = await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    const res = await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(res.status).toBe(504);
     expect(await res.json()).toEqual({
@@ -450,9 +522,9 @@ describe('failures of the plugin itself use contract kinds', () => {
   });
 
   it('a timeout below 1 ms fails at init and names the setting', async () => {
-    await expect(
-      startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': -1 }),
-    ).rejects.toThrow(/rag\.timeoutMs.*-1/);
+    await expect(startHost({ 'rag.apiBaseUrl': 'http://127.0.0.1:9/prod', 'rag.timeoutMs': -1 })).rejects.toThrow(
+      /rag\.timeoutMs.*-1/,
+    );
   });
 });
 
@@ -475,10 +547,15 @@ describe('rag.sharedSecret', () => {
   it('sends no secret header when unset, even if the browser supplies one', async () => {
     const { api, host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
-    await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-      'x-rag-shared-secret': 'from-the-browser',
-    });
+    await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+        'x-rag-shared-secret': 'from-the-browser',
+      },
+    );
 
     expect(api.seen[0]!.headers).not.toHaveProperty('x-rag-shared-secret');
   });
@@ -530,9 +607,14 @@ describe('logging', () => {
   it('logs the hashed user, route, status and traceId, never the question or the entity ref', async () => {
     const { host } = await withApi(() => ({ status: 200, body: ANSWER }));
 
-    await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(host.logs).toContainEqual(
       expect.objectContaining({
@@ -548,9 +630,14 @@ describe('logging', () => {
   it('logs a failed call without the question or the entity ref', async () => {
     const { host } = await withApi(() => ({ status: 200, body: 'not json' }));
 
-    await post(host, '/query', { text: QUESTION }, {
-      'x-test-principal': `user:${USER_REF}`,
-    });
+    await post(
+      host,
+      '/query',
+      { text: QUESTION },
+      {
+        'x-test-principal': `user:${USER_REF}`,
+      },
+    );
 
     expect(host.logs).toContainEqual(
       expect.objectContaining({ meta: expect.objectContaining({ user: USER_HASH, route: '/query', status: 502 }) }),
@@ -565,19 +652,19 @@ describe('logging', () => {
 // 1 question in flight per user, a token bucket of 10/min with burst 5 per user, 18 in flight in
 // total. Over a limit: 429 with Retry-After: 5, and the RAG API is not called.
 
-async function until(check: () => boolean, ms = 3_000): Promise<void> {
+const until = async (check: () => boolean, ms = 3_000): Promise<void> => {
   const end = performance.now() + ms;
   while (!check()) {
     if (performance.now() > end) throw new Error('condition not met in time');
     await new Promise((r) => setTimeout(r, 10));
   }
-}
+};
 
 const HANG = 'hang please';
 const replyOrHang = (seen: Seen): Reply => (seen.body.includes(HANG) ? 'hang' : { status: 200, body: ANSWER });
 
 /** Starts a question that the fake API never answers; returns its abort handle. */
-function startHanging(host: Host, userRef: string): AbortController {
+const startHanging = (host: Host, userRef: string): AbortController => {
   const controller = new AbortController();
   fetch(`${host.url}/query`, {
     method: 'POST',
@@ -586,9 +673,9 @@ function startHanging(host: Host, userRef: string): AbortController {
     signal: controller.signal,
   }).catch(() => undefined);
   return controller;
-}
+};
 
-async function expectLimited(res: Response): Promise<void> {
+const expectLimited = async (res: Response): Promise<void> => {
   expect(res.status).toBe(429);
   expect(res.headers.get('retry-after')).toBe('5');
   expect(res.headers.get('content-type')).toMatch(/^application\/json/);
@@ -596,7 +683,7 @@ async function expectLimited(res: Response): Promise<void> {
   expect(typeof body.error).toBe('string');
   // "Busy, try again", not "Something went wrong".
   expect(body.kind).toBe('request/rate-limited');
-}
+};
 
 const ask = (host: Host, userRef: string) =>
   post(host, '/query', { text: QUESTION }, { 'x-test-principal': `user:${userRef}` });
@@ -697,7 +784,12 @@ describe('limits on /query', () => {
   it('does not limit /feedback', async () => {
     const { api, host } = await withApi(() => ({ status: 202, body: JSON.stringify({ ok: true }) }));
     for (let i = 0; i < 7; i += 1) {
-      const res = await post(host, '/feedback', { traceId: 't', verdict: 'up' }, { 'x-test-principal': `user:${USER_REF}` });
+      const res = await post(
+        host,
+        '/feedback',
+        { traceId: 't', verdict: 'up' },
+        { 'x-test-principal': `user:${USER_REF}` },
+      );
       expect(res.status).toBe(202);
     }
     expect(api.seen).toHaveLength(7);

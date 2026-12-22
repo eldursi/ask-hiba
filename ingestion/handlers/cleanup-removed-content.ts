@@ -23,7 +23,7 @@ interface CleanupEvent {
 }
 
 /** The Lambda body: the allowlist of the configured source reaches the cleanup. */
-async function run(event: CleanupEvent, context: LambdaCall, env: Env) {
+const run = async (event: CleanupEvent, context: LambdaCall, env: Env) => {
   const source = required(INGESTION_ENV.SOURCE_NAME, env) as SyncSource;
   if (!SYNC_SOURCES.includes(source)) throw new Error(`cleanup source ${source} is not a source`);
   const allowlist = loadAllowlist(ALLOWLIST_FILES[source], bundleDir(env));
@@ -37,7 +37,11 @@ async function run(event: CleanupEvent, context: LambdaCall, env: Env) {
   const clock = (): Date => new Date();
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const s3 = s3Client();
-  const lock = new DynamoSourceLock(dynamoDocumentClient(), required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), NO_ACQUIRE_TIMES);
+  const lock = new DynamoSourceLock(
+    dynamoDocumentClient(),
+    required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env),
+    NO_ACQUIRE_TIMES,
+  );
 
   const ownerCheck = (): Promise<void> => assertOwner(lock, source, owner, clock);
 
@@ -54,6 +58,6 @@ async function run(event: CleanupEvent, context: LambdaCall, env: Env) {
     shouldStop: () => context.getRemainingTimeInMillis() <= CLEANUP_TIME_MARGIN_MS,
     log: consoleLogger,
   });
-}
+};
 
 export const handler = (event: CleanupEvent, context: LambdaCall) => run(event, context, process.env);

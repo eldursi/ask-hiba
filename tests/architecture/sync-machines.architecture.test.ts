@@ -12,7 +12,14 @@ import { Topic } from 'aws-cdk-lib/aws-sns';
 import { ImportSource } from '../../infra/constructs/import-machine.js';
 import { IMPORT_LOCK, INDEX_LOCK, SOURCE_IMPORT_DEFAULTS, SYNC_TIMING } from '../../infra/constructs/sync-timing.js';
 import { synthIngestion } from '../support/synth.js';
-import { definitions, simulate, TaskFailure, type AslDefinition, type AslState, type TaskCall } from '../support/asl-simulator.js';
+import {
+  definitions,
+  simulate,
+  TaskFailure,
+  type AslDefinition,
+  type AslState,
+  type TaskCall,
+} from '../support/asl-simulator.js';
 import { testApp } from '../support/test-app.js';
 import syncProtocol from '../../contracts/sync-protocol.contract.json' with { type: 'json' };
 import sourceRecord from '../../contracts/source-record.contract.json' with { type: 'json' };
@@ -35,9 +42,11 @@ new ImportSource(stack, 'ImportSource', {
   controlTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   acceptFn: LambdaFunction.fromFunctionArn(stack, 'Accept', ACCEPT),
   sources: SOURCES.map((source) => ({
-    source, importFn: LambdaFunction.fromFunctionArn(stack, `Fn-${source}`, FN(source)),
+    source,
+    importFn: LambdaFunction.fromFunctionArn(stack, `Fn-${source}`, FN(source)),
     cleanupFn: LambdaFunction.fromFunctionArn(stack, `Cl-${source}`, CL(source)),
-    projectsOrSpaces: ITEMS[source], settings: SOURCE_IMPORT_DEFAULTS[source],
+    projectsOrSpaces: ITEMS[source],
+    settings: SOURCE_IMPORT_DEFAULTS[source],
   })),
   schedulesEnabled: false,
 });
@@ -48,7 +57,7 @@ const CHILD = DEF.States.ImportProjectsOrSpaces!.ItemProcessor!;
 const payloadOf = (c: TaskCall) => (c.input as { Payload: Record<string, unknown> }).Payload;
 const COMPLETE = { status: 'complete', partial: false };
 // A green acceptance Lambda, importer, cleanup and table; `override` answers 1 call first (throw a TaskFailure to fail it).
-function handler(override: (call: TaskCall) => unknown = () => undefined) {
+const handler = (override: (call: TaskCall) => unknown = () => undefined) => {
   return (call: TaskCall): unknown => {
     const answer = override(call);
     if (answer !== undefined) return answer;
@@ -57,32 +66,52 @@ function handler(override: (call: TaskCall) => unknown = () => undefined) {
     if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
     return {};
   };
-}
+};
 const run = (source: string, override?: (call: TaskCall) => unknown, input: Record<string, unknown> = {}) =>
   simulate(DEF, handler(override), { input: { source, ...input } });
 const calls = (r: { calls: TaskCall[] }, state: string) => r.calls.filter((c) => c.state === state);
 const states = (r: { calls: TaskCall[] }) => r.calls.map((c) => c.state);
-const request = (r: { calls: TaskCall[] }) => (calls(r, 'SendIndexRequest')[0]?.input as { MessageBody: Record<string, unknown> } | undefined)?.MessageBody;
-const email = (r: { calls: TaskCall[] }) => (calls(r, 'NotifyFailure')[0]?.input as { Message: { source: string; error: string; execution: string } } | undefined)?.Message;
+const request = (r: { calls: TaskCall[] }) =>
+  (calls(r, 'SendIndexRequest')[0]?.input as { MessageBody: Record<string, unknown> } | undefined)?.MessageBody;
+const email = (r: { calls: TaskCall[] }) =>
+  (calls(r, 'NotifyFailure')[0]?.input as { Message: { source: string; error: string; execution: string } } | undefined)
+    ?.Message;
 const itemOf = (c: TaskCall) => payloadOf(c).projectOrSpace;
 // Answers `item`'s worker calls with `answer`.
 const answerFor = (item: string, answer: Record<string, unknown>) => (c: TaskCall) =>
-  (c.state === 'ImportBatch' && itemOf(c) === item ? { Payload: answer } : undefined);
+  c.state === 'ImportBatch' && itemOf(c) === item ? { Payload: answer } : undefined;
 const failItem = (item: string, error: string) => (c: TaskCall) => {
   if (c.state === 'ImportBatch' && itemOf(c) === item) throw new TaskFailure(error);
   return undefined;
 };
 const cleanupAnswers = (...answers: Record<string, unknown>[]) => {
   let n = 0;
-  return (c: TaskCall) => (c.state === 'CleanupRemovedContent' ? { Payload: answers[Math.min(n++, answers.length - 1)] } : undefined);
+  return (c: TaskCall) =>
+    c.state === 'CleanupRemovedContent' ? { Payload: answers[Math.min(n++, answers.length - 1)] } : undefined;
 };
-const both = (...fs: ((c: TaskCall) => unknown)[]) => (c: TaskCall) => fs.reduce<unknown>((a, f) => a ?? f(c), undefined);
+const both =
+  (...fs: ((c: TaskCall) => unknown)[]) =>
+  (c: TaskCall) =>
+    fs.reduce<unknown>((a, f) => a ?? f(c), undefined);
 
 describe('ImportSource: 1 execution per source (D-265)', () => {
   it('has the 15 approved top-level states and the 5-state child, whatever the number of sources', () => {
     expect(Object.keys(DEF.States).sort()).toEqual([
-      'AcquireImport', 'Acquired?', 'CleanupRemovedContent', 'DrainBeforeRelease', 'ImportFailed', 'ImportProjectsOrSpaces',
-      'ImportResult?', 'ImportSafe?', 'MarkDraining', 'NotifyFailure', 'Release', 'RequestSent', 'SelectSource', 'SendIndexRequest', 'Skipped',
+      'AcquireImport',
+      'Acquired?',
+      'CleanupRemovedContent',
+      'DrainBeforeRelease',
+      'ImportFailed',
+      'ImportProjectsOrSpaces',
+      'ImportResult?',
+      'ImportSafe?',
+      'MarkDraining',
+      'NotifyFailure',
+      'Release',
+      'RequestSent',
+      'SelectSource',
+      'SendIndexRequest',
+      'Skipped',
     ]);
     expect(Object.keys(CHILD.States)).toHaveLength(5);
     expect(DEF.StartAt).toBe('SelectSource');
@@ -92,21 +121,47 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   it('ok: checks ownership through the acceptance Lambda, imports every item, cleans up, sends 1 request with the contract keys', () => {
     const r = run('gitlab');
     expect(r.end).toEqual({ state: 'RequestSent', type: 'Succeed' });
-    expect(states(r)).toEqual(['AcquireImport', 'ImportBatch', 'ImportBatch', 'ImportBatch', 'CleanupRemovedContent', 'SendIndexRequest']);
+    expect(states(r)).toEqual([
+      'AcquireImport',
+      'ImportBatch',
+      'ImportBatch',
+      'ImportBatch',
+      'CleanupRemovedContent',
+      'SendIndexRequest',
+    ]);
     expect(calls(r, 'AcquireImport')[0]!.input).toEqual({
       FunctionName: ACCEPT,
-      Payload: { action: 'acquireImport', source: 'gitlab', execution: { Id: EXECUTION, Name: 'exec-1', StartTime: STARTED } },
+      Payload: {
+        action: 'acquireImport',
+        source: 'gitlab',
+        execution: { Id: EXECUTION, Name: 'exec-1', StartTime: STARTED },
+      },
     });
-    expect(calls(r, 'ImportBatch').map((c) => c.input))
-      .toEqual(ITEMS.gitlab.map((projectOrSpace) => ({ FunctionName: FN('gitlab'), Payload: { source: 'gitlab', projectOrSpace, owner: OWNER } })));
-    expect(calls(r, 'CleanupRemovedContent')[0]!.input).toEqual({ FunctionName: CL('gitlab'), Payload: { source: 'gitlab', owner: OWNER } });
-    expect(request(r)).toEqual({ source: 'gitlab', importId: 'exec-1', snapshotCapturedAt: CAPTURED, importComplete: true, partial: false });
+    expect(calls(r, 'ImportBatch').map((c) => c.input)).toEqual(
+      ITEMS.gitlab.map((projectOrSpace) => ({
+        FunctionName: FN('gitlab'),
+        Payload: { source: 'gitlab', projectOrSpace, owner: OWNER },
+      })),
+    );
+    expect(calls(r, 'CleanupRemovedContent')[0]!.input).toEqual({
+      FunctionName: CL('gitlab'),
+      Payload: { source: 'gitlab', owner: OWNER },
+    });
+    expect(request(r)).toEqual({
+      source: 'gitlab',
+      importId: 'exec-1',
+      snapshotCapturedAt: CAPTURED,
+      importComplete: true,
+      partial: false,
+    });
     expect(Object.keys(request(r)!).sort()).toEqual([...syncProtocol.indexRequest.keys].sort());
   });
 
   it('each source calls only its own importer and cleanup; the other source runs the same definition', () => {
     const r = run('confluence');
-    expect(calls(r, 'ImportBatch').map((c) => c.input)).toEqual([{ FunctionName: FN('confluence'), Payload: { source: 'confluence', projectOrSpace: 'SPACE', owner: OWNER } }]);
+    expect(calls(r, 'ImportBatch').map((c) => c.input)).toEqual([
+      { FunctionName: FN('confluence'), Payload: { source: 'confluence', projectOrSpace: 'SPACE', owner: OWNER } },
+    ]);
     expect(calls(r, 'CleanupRemovedContent')[0]!.input).toMatchObject({ FunctionName: CL('confluence') });
     expect(payloadOf(calls(r, 'AcquireImport')[0]!)).toMatchObject({ source: 'confluence' });
     expect(request(r)).toMatchObject({ source: 'confluence', importComplete: true });
@@ -125,7 +180,11 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   it('an unknown or missing source fails before any call', () => {
     for (const input of [{ source: 'jira' }, {}]) {
       const r = simulate(DEF, handler(), { input });
-      expect(r).toMatchObject({ status: 'FAILED', error: 'States.QueryEvaluationError', end: { state: 'SelectSource' } });
+      expect(r).toMatchObject({
+        status: 'FAILED',
+        error: 'States.QueryEvaluationError',
+        end: { state: 'SelectSource' },
+      });
       expect(r.calls).toEqual([]);
     }
   });
@@ -151,7 +210,9 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   });
 
   it('an acquisition that fails: release (an earlier attempt may have written), no drain, 1 email', () => {
-    const r = run('gitlab', (c) => { if (c.state === 'AcquireImport') throw new TaskFailure('KeyError'); });
+    const r = run('gitlab', (c) => {
+      if (c.state === 'AcquireImport') throw new TaskFailure('KeyError');
+    });
     expect(states(r)).toEqual(['AcquireImport', 'Release', 'NotifyFailure']);
     expect(r.visited).not.toContain('DrainBeforeRelease');
     expect(email(r)).toEqual({ source: 'gitlab', error: 'KeyError', execution: EXECUTION });
@@ -159,35 +220,61 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   });
 
   it('the release is native, conditional on this owner, for this source only', () => {
-    const r = run('gitlab', (c) => { if (c.state === 'AcquireImport') throw new TaskFailure('KeyError'); });
+    const r = run('gitlab', (c) => {
+      if (c.state === 'AcquireImport') throw new TaskFailure('KeyError');
+    });
     expect(calls(r, 'Release')[0]!.input).toEqual({
-      TableName: 'TOKEN', Key: { pk: { S: 'lock#gitlab' } },
-      ConditionExpression: sourceRecord.lock.conditions.release, ExpressionAttributeValues: { ':me': { S: OWNER } },
+      TableName: 'TOKEN',
+      Key: { pk: { S: 'lock#gitlab' } },
+      ConditionExpression: sourceRecord.lock.conditions.release,
+      ExpressionAttributeValues: { ':me': { S: OWNER } },
     });
   });
 
   // A request sent near the 12 h timeout keeps the import ownership for the queue handoff.
   it('near-timeout queue handoff: a request sent at 11 h 59 min keeps ownership for IndexSource; nothing releases it', () => {
-    const r = simulate(DEF, handler(), { input: { source: 'gitlab' }, context: {
-      Execution: { Name: 'exec-1', Id: EXECUTION, StartTime: '2026-11-19T00:00:59.000Z' }, State: { EnteredTime: '2026-11-19T11:59:59.000Z' },
-    } });
+    const r = simulate(DEF, handler(), {
+      input: { source: 'gitlab' },
+      context: {
+        Execution: { Name: 'exec-1', Id: EXECUTION, StartTime: '2026-11-19T00:00:59.000Z' },
+        State: { EnteredTime: '2026-11-19T11:59:59.000Z' },
+      },
+    });
     expect(r.end.state).toBe('RequestSent');
     expect(states(r).at(-1)).toBe('SendIndexRequest');
     expect(states(r)).not.toContain('Release');
     expect(states(r)).not.toContain('MarkDraining');
     // The expiry is fixed from the start the acceptance Lambda receives: start + 12 h + 30 min.
-    expect(payloadOf(calls(r, 'AcquireImport')[0]!)).toMatchObject({ execution: { StartTime: '2026-11-19T00:00:59.000Z' } });
+    expect(payloadOf(calls(r, 'AcquireImport')[0]!)).toMatchObject({
+      execution: { StartTime: '2026-11-19T00:00:59.000Z' },
+    });
     expect(IMPORT_LOCK.toSeconds()).toBe(SYNC_TIMING.importTimeout.toSeconds() + SYNC_TIMING.queueHandoff.toSeconds());
-    expect((DEF as AslDefinition & { TimeoutSeconds: number }).TimeoutSeconds).toBe(SYNC_TIMING.importTimeout.toSeconds());
+    expect((DEF as AslDefinition & { TimeoutSeconds: number }).TimeoutSeconds).toBe(
+      SYNC_TIMING.importTimeout.toSeconds(),
+    );
   });
 
-  for (const error of ['LockLost', 'ScopeOwned', 'CorpusWriteRefused', 'StateCorruptError', 'Sandbox.Timedout', 'States.Timeout', 'Lambda.ServiceException']) {
+  for (const error of [
+    'LockLost',
+    'ScopeOwned',
+    'CorpusWriteRefused',
+    'StateCorruptError',
+    'Sandbox.Timedout',
+    'States.Timeout',
+    'Lambda.ServiceException',
+  ]) {
     it(`an item whose call ends in ${error}: other items run; mark draining, drain ${SYNC_TIMING.drainWait.toSeconds()} s, release, 1 email naming it`, () => {
       const r = run('gitlab', failItem('group/b', error));
       expect(calls(r, 'ImportBatch')).toHaveLength(3);
       expect(states(r).slice(-3)).toEqual(['MarkDraining', 'Release', 'NotifyFailure']);
       expect(states(r)).not.toContain('CleanupRemovedContent'); // cleanup runs only after a clean Map
-      expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
+      expect(r.visited.slice(-5)).toEqual([
+        'MarkDraining',
+        'DrainBeforeRelease',
+        'Release',
+        'NotifyFailure',
+        'ImportFailed',
+      ]);
       expect(email(r)!.error).toBe(error);
       expect(request(r)).toBeUndefined();
     });
@@ -196,27 +283,43 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   it('MarkDraining sets draining and drainUntil (now + 960 s, whole seconds) on the owner condition', () => {
     const r = run('gitlab', failItem('group/b', 'LockLost'));
     expect(calls(r, 'MarkDraining')[0]!.input).toEqual({
-      TableName: 'TOKEN', Key: { pk: { S: 'lock#gitlab' } }, UpdateExpression: 'SET draining = :true, drainUntil = :until',
+      TableName: 'TOKEN',
+      Key: { pk: { S: 'lock#gitlab' } },
+      UpdateExpression: 'SET draining = :true, drainUntil = :until',
       ConditionExpression: sourceRecord.lock.conditions.release,
-      ExpressionAttributeValues: { ':me': { S: OWNER }, ':true': { BOOL: true }, ':until': { S: '2026-11-19T03:56:00Z' } },
+      ExpressionAttributeValues: {
+        ':me': { S: OWNER },
+        ':true': { BOOL: true },
+        ':until': { S: '2026-11-19T03:56:00Z' },
+      },
     });
     expect(DEF.States.DrainBeforeRelease!.Seconds).toBe(SYNC_TIMING.drainWait.toSeconds());
-    expect(Number(DEF.States.DrainBeforeRelease!.Seconds)).toBeGreaterThan(SYNC_TIMING.importerLambdaTimeout.toSeconds());
+    expect(Number(DEF.States.DrainBeforeRelease!.Seconds)).toBeGreaterThan(
+      SYNC_TIMING.importerLambdaTimeout.toSeconds(),
+    );
   });
 
   // Without the draining flag a 960 s wait fences no importer call that
   // starts late, so a failed MarkDraining keeps ownership; the next schedule recovers after expiry + drain.
   for (const error of ['DynamoDB.ConditionalCheckFailedException', 'DynamoDB.ThrottlingException', 'States.Timeout']) {
     it(`MarkDraining fails (${error}): no drain, no release, 1 email, ImportFailed`, () => {
-      const r = run('gitlab', both((c) => {
-        if (c.state === 'MarkDraining') throw new TaskFailure(error);
-        return undefined;
-      }, failItem('group/b', 'LockLost')));
+      const r = run(
+        'gitlab',
+        both(
+          (c) => {
+            if (c.state === 'MarkDraining') throw new TaskFailure(error);
+            return undefined;
+          },
+          failItem('group/b', 'LockLost'),
+        ),
+      );
       expect(states(r)).not.toContain('Release');
       expect(r.visited).not.toContain('DrainBeforeRelease');
       expect(r.visited.slice(-2)).toEqual(['NotifyFailure', 'ImportFailed']);
       // The email keeps the original error and says that MarkDraining failed, so the lock stays held.
-      expect(email(r)!.error).toBe(`LockLost (MarkDraining failed with ${error}: the source lock stays held until its expiry plus ${SYNC_TIMING.drainWait.toSeconds()} s)`);
+      expect(email(r)!.error).toBe(
+        `LockLost (MarkDraining failed with ${error}: the source lock stays held until its expiry plus ${SYNC_TIMING.drainWait.toSeconds()} s)`,
+      );
       expect(request(r)).toBeUndefined();
     });
   }
@@ -226,20 +329,38 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
   it('cleanup continuation surviving termination: no index request, no release, the same owner on every call', () => {
     const seen: TaskCall[] = [];
     const terminated = new Error('ExecutionFailed: history limit');
-    expect(() => simulate(DEF, (c) => {
-      seen.push(c);
-      if (c.state === 'CleanupRemovedContent' && seen.filter((x) => x.state === c.state).length > 200) throw terminated;
-      return handler(cleanupAnswers({ status: 'more', deferred: 0 }))(c);
-    }, { input: { source: 'gitlab' } })).toThrow(terminated);
+    expect(() =>
+      simulate(
+        DEF,
+        (c) => {
+          seen.push(c);
+          if (c.state === 'CleanupRemovedContent' && seen.filter((x) => x.state === c.state).length > 200)
+            throw terminated;
+          return handler(cleanupAnswers({ status: 'more', deferred: 0 }))(c);
+        },
+        { input: { source: 'gitlab' } },
+      ),
+    ).toThrow(terminated);
     const names = seen.map((c) => c.state);
     expect(names.filter((n) => n === 'CleanupRemovedContent')).toHaveLength(201);
-    for (const absent of ['SendIndexRequest', 'Release', 'MarkDraining', 'NotifyFailure']) expect(names).not.toContain(absent);
-    expect(new Set(seen.filter((c) => c.state === 'CleanupRemovedContent').map((c) => JSON.stringify(c.input))).size).toBe(1);
+    for (const absent of ['SendIndexRequest', 'Release', 'MarkDraining', 'NotifyFailure'])
+      expect(names).not.toContain(absent);
+    expect(
+      new Set(seen.filter((c) => c.state === 'CleanupRemovedContent').map((c) => JSON.stringify(c.input))).size,
+    ).toBe(1);
   });
 
   it('a failed cleanup: drain, release, 1 email, no request', () => {
-    const r = run('gitlab', (c) => { if (c.state === 'CleanupRemovedContent') throw new TaskFailure('ValueError'); });
-    expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
+    const r = run('gitlab', (c) => {
+      if (c.state === 'CleanupRemovedContent') throw new TaskFailure('ValueError');
+    });
+    expect(r.visited.slice(-5)).toEqual([
+      'MarkDraining',
+      'DrainBeforeRelease',
+      'Release',
+      'NotifyFailure',
+      'ImportFailed',
+    ]);
     expect(email(r)!.error).toBe('ValueError');
     expect(request(r)).toBeUndefined();
   });
@@ -248,27 +369,52 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     const r = run('gitlab', cleanupAnswers({ status: 'done', deferred: 1 }));
     expect(request(r)).toBeUndefined();
     expect(calls(r, 'SendIndexRequest')).toHaveLength(0);
-    expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
+    expect(r.visited.slice(-5)).toEqual([
+      'MarkDraining',
+      'DrainBeforeRelease',
+      'Release',
+      'NotifyFailure',
+      'ImportFailed',
+    ]);
     expect(email(r)!.error).toBe('CleanupDeferred');
     expect(r.end.state).toBe('ImportFailed');
   });
 
   it('cleanup answers more twice, then done: it loops, then proceeds', () => {
-    const r = run('gitlab', cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'more', deferred: 0 }, { status: 'done', deferred: 0 }));
+    const r = run(
+      'gitlab',
+      cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'more', deferred: 0 }, { status: 'done', deferred: 0 }),
+    );
     expect(calls(r, 'CleanupRemovedContent')).toHaveLength(3);
     expect(r.end.state).toBe('RequestSent');
   });
 
   it('a Map with complete, failed DocumentReadFailed and unsafe children: the failure path, cleanup never entered', () => {
-    const r = run('gitlab', both(answerFor('group/b', { status: 'failed', error: 'DocumentReadFailed' }), failItem('group/c', 'ScopeOwned')));
+    const r = run(
+      'gitlab',
+      both(answerFor('group/b', { status: 'failed', error: 'DocumentReadFailed' }), failItem('group/c', 'ScopeOwned')),
+    );
     expect(calls(r, 'ImportBatch')).toHaveLength(3);
     expect(states(r)).not.toContain('CleanupRemovedContent');
-    expect(r.visited.slice(-5)).toEqual(['MarkDraining', 'DrainBeforeRelease', 'Release', 'NotifyFailure', 'ImportFailed']);
+    expect(r.visited.slice(-5)).toEqual([
+      'MarkDraining',
+      'DrainBeforeRelease',
+      'Release',
+      'NotifyFailure',
+      'ImportFailed',
+    ]);
     expect(email(r)!.error).toBe('ScopeOwned');
   });
 
   it('a malformed cleanup result: release without drain, 1 email, no request', () => {
-    for (const bad of [{ status: 'done', deferred: 'x' }, { status: 'done', deferred: -1 }, { status: 'done', deferred: 1.5 }, { status: 'odd', deferred: 0 }, { status: 'done' }, { deferred: 0 }]) {
+    for (const bad of [
+      { status: 'done', deferred: 'x' },
+      { status: 'done', deferred: -1 },
+      { status: 'done', deferred: 1.5 },
+      { status: 'odd', deferred: 0 },
+      { status: 'done' },
+      { deferred: 0 },
+    ]) {
       const r = run('gitlab', cleanupAnswers(bad));
       expect(request(r)).toBeUndefined();
       expect(r.visited.slice(-4)).toEqual(['ImportResult?', 'Release', 'NotifyFailure', 'ImportFailed']);
@@ -282,17 +428,28 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     const unread = { status: 'failed', error: 'DocumentReadFailed' };
 
     it('1 unreadable project: the import is complete and partial', () => {
-      expect(request(run('gitlab', answerFor('group/a', listing)))).toMatchObject({ importComplete: true, partial: true });
+      expect(request(run('gitlab', answerFor('group/a', listing)))).toMatchObject({
+        importComplete: true,
+        partial: true,
+      });
     });
 
     it('a complete item that excluded documents makes the import partial', () => {
-      expect(request(run('gitlab', answerFor('group/a', { status: 'complete', partial: true })))).toMatchObject({ importComplete: true, partial: true });
+      expect(request(run('gitlab', answerFor('group/a', { status: 'complete', partial: true })))).toMatchObject({
+        importComplete: true,
+        partial: true,
+      });
     });
 
     it('a document that could not be read: incomplete; the request still goes (indexing what was written)', () => {
-      expect(request(run('gitlab', answerFor('group/b', unread)))).toMatchObject({ importComplete: false, partial: false });
-      expect(request(run('gitlab', both(answerFor('group/a', listing), answerFor('group/b', unread)))))
-        .toMatchObject({ importComplete: false, partial: true });
+      expect(request(run('gitlab', answerFor('group/b', unread)))).toMatchObject({
+        importComplete: false,
+        partial: false,
+      });
+      expect(request(run('gitlab', both(answerFor('group/a', listing), answerFor('group/b', unread))))).toMatchObject({
+        importComplete: false,
+        partial: true,
+      });
     });
 
     it('every project unreadable is a source outage: no request, release without drain, 1 email', () => {
@@ -303,7 +460,13 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     });
 
     it('an unreadable project beside unfinished cleanup sends nothing yet', () => {
-      const r = run('gitlab', both(answerFor('group/a', listing), cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'done', deferred: 0 })));
+      const r = run(
+        'gitlab',
+        both(
+          answerFor('group/a', listing),
+          cleanupAnswers({ status: 'more', deferred: 0 }, { status: 'done', deferred: 0 }),
+        ),
+      );
       expect(calls(r, 'CleanupRemovedContent')).toHaveLength(2);
       expect(request(r)).toMatchObject({ importComplete: true, partial: true });
     });
@@ -311,15 +474,20 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
 
   it('a Retry-After wait inside a child resumes the same item; the parent still sends', () => {
     let n = 0;
-    const r = run('gitlab', (c) => (c.state === 'ImportBatch' && itemOf(c) === 'group/a' && n++ === 0
-      ? { Payload: { status: 'retry', retryAfterSeconds: 900 } } : undefined));
+    const r = run('gitlab', (c) =>
+      c.state === 'ImportBatch' && itemOf(c) === 'group/a' && n++ === 0
+        ? { Payload: { status: 'retry', retryAfterSeconds: 900 } }
+        : undefined,
+    );
     expect(r.visited).toContain('WaitForRetryAfter');
     expect(calls(r, 'ImportBatch').filter((c) => itemOf(c) === 'group/a')).toHaveLength(2);
     expect(request(r)).toMatchObject({ importComplete: true });
   });
 
   it('a request whose send result stays unknown: 4 identical sends, then release without drain and 1 email', () => {
-    const r = run('gitlab', (c) => { if (c.state === 'SendIndexRequest') throw new TaskFailure('SQS.SdkClientException'); });
+    const r = run('gitlab', (c) => {
+      if (c.state === 'SendIndexRequest') throw new TaskFailure('SQS.SdkClientException');
+    });
     const sends = calls(r, 'SendIndexRequest');
     expect(sends).toHaveLength(4);
     expect(new Set(sends.map((c) => JSON.stringify(c.input))).size).toBe(1);
@@ -348,8 +516,10 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
 
   describe('structure', () => {
     const flatten = (def: AslDefinition): [string, AslState][] =>
-      Object.entries(def.States).flatMap(([n, s]): [string, AslState][] =>
-        [[n, s], ...(s.ItemProcessor ? [s.ItemProcessor] : []).flatMap(flatten)]);
+      Object.entries(def.States).flatMap(([n, s]): [string, AslState][] => [
+        [n, s],
+        ...(s.ItemProcessor ? [s.ItemProcessor] : []).flatMap(flatten),
+      ]);
     const all = flatten(DEF);
     const lambdaTasks = all.filter(([, s]) => s.Type === 'Task' && String(s.Resource).includes(':lambda:'));
 
@@ -358,7 +528,10 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
       for (const name of ['ImportBatch', 'CleanupRemovedContent']) {
         const s = all.find(([n]) => n === name)![1];
         expect(s.TimeoutSeconds, name).toBe(960);
-        expect(s.Retry!.map((r) => r.ErrorEquals), name).toEqual([['Lambda.TooManyRequestsException']]);
+        expect(
+          s.Retry!.map((r) => r.ErrorEquals),
+          name,
+        ).toEqual([['Lambda.TooManyRequestsException']]);
       }
       expect(DEF.States.AcquireImport!.TimeoutSeconds).toBe(30);
     });
@@ -373,7 +546,9 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
     });
 
     it('no round, deadline, renewal, busy or search state or field remains', () => {
-      expect(JSON.stringify(DEF)).not.toMatch(/maxRounds|deadline|cleanupRound|busy|RenewLock|ListIngestionJobs|SOURCE_LOCK/i);
+      expect(JSON.stringify(DEF)).not.toMatch(
+        /maxRounds|deadline|cleanupRound|busy|RenewLock|ListIngestionJobs|SOURCE_LOCK/i,
+      );
     });
 
     it('1 email in the definition, with exactly source, error and execution', () => {
@@ -385,12 +560,27 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
 
     it('may invoke only the importers, cleanups and the acceptance Lambda, write only the ownership records, send only to the queue', () => {
       const machineRef = { Ref: Object.keys(template.findResources('AWS::StepFunctions::StateMachine'))[0] };
-      expect(startExecutionGrants(template).filter((g) => g.role.startsWith('ImportSourceMachineRole')).map((g) => g.resource)).toEqual([machineRef]);
-      const statements = Object.values(template.findResources('AWS::IAM::Policy')).flatMap((p) =>
-        p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown; Condition?: unknown }[]);
+      expect(
+        startExecutionGrants(template)
+          .filter((g) => g.role.startsWith('ImportSourceMachineRole'))
+          .map((g) => g.resource),
+      ).toEqual([machineRef]);
+      const statements = Object.values(template.findResources('AWS::IAM::Policy')).flatMap(
+        (p) =>
+          p.Properties.PolicyDocument.Statement as {
+            Action: string | string[];
+            Resource: unknown;
+            Condition?: unknown;
+          }[],
+      );
       const invokes = statements.filter((st) => [st.Action].flat().includes('lambda:InvokeFunction'));
-      expect(invokes.flatMap((st) => [st.Resource].flat()).map(String).filter((a) => !a.endsWith(':*')).sort())
-        .toEqual([ACCEPT, ...SOURCES.flatMap((s) => [FN(s), CL(s)])].sort());
+      expect(
+        invokes
+          .flatMap((st) => [st.Resource].flat())
+          .map(String)
+          .filter((a) => !a.endsWith(':*'))
+          .sort(),
+      ).toEqual([ACCEPT, ...SOURCES.flatMap((s) => [FN(s), CL(s)])].sort());
       const dynamo = statements.filter((st) => [st.Action].flat().some((a) => a.startsWith('dynamodb:')));
       expect(dynamo).toHaveLength(1);
       expect([dynamo[0]!.Action].flat().sort()).toEqual(['dynamodb:DeleteItem', 'dynamodb:UpdateItem']);
@@ -399,7 +589,10 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
         Null: { 'dynamodb:LeadingKeys': 'false' },
       });
       const sends = statements.filter((st) => [st.Action].flat().includes('sqs:SendMessage'));
-      expect(sends.map((st) => JSON.stringify(st.Resource)).sort()).toEqual([expect.stringContaining('ImportSourceScheduleDlq'), expect.stringContaining('Requests')]);
+      expect(sends.map((st) => JSON.stringify(st.Resource)).sort()).toEqual([
+        expect.stringContaining('ImportSourceScheduleDlq'),
+        expect.stringContaining('Requests'),
+      ]);
       expect(JSON.stringify(statements)).not.toContain('s3:PutObject');
     });
   });
@@ -409,24 +602,34 @@ describe('ImportSource: 1 execution per source (D-265)', () => {
 // test reads every StartExecution grant in the stack.
 describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
   const wired = synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
-  const machineId = (prefix: string) => Object.keys(wired.findResources('AWS::StepFunctions::StateMachine')).find((id) => id.startsWith(prefix))!;
+  const machineId = (prefix: string) =>
+    Object.keys(wired.findResources('AWS::StepFunctions::StateMachine')).find((id) => id.startsWith(prefix))!;
   // Every ingestion function has the handler `index.handler` (ADR-0025): find it by its construct id.
-  const functionNamed = (idPrefix: string) => Object.entries(wired.findResources('AWS::Lambda::Function'))
-    .find(([id]) => id.startsWith(idPrefix))!;
-  const statementsOf = (role: string) => Object.values(wired.findResources('AWS::IAM::Policy'))
-    .filter((p) => (p.Properties.Roles as { Ref: string }[]).some((r) => r.Ref === role))
-    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
+  const functionNamed = (idPrefix: string) =>
+    Object.entries(wired.findResources('AWS::Lambda::Function')).find(([id]) => id.startsWith(idPrefix))!;
+  const statementsOf = (role: string) =>
+    Object.values(wired.findResources('AWS::IAM::Policy'))
+      .filter((p) => (p.Properties.Roles as { Ref: string }[]).some((r) => r.Ref === role))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[]);
 
   it('only the queue consumer may start IndexSource; the schedule role and its own Distributed Map may start ImportSource', () => {
     const grants = startExecutionGrants(wired);
     expect(grants).toHaveLength(3);
-    expect(grants.filter((g) => g.role.startsWith('ImportSourceMachineRole')).map((g) => g.resource))
-      .toEqual([{ Ref: machineId('ImportSource') }]);
-    expect(grants.find((g) => JSON.stringify(g.resource) === JSON.stringify({ Ref: machineId('IndexSource') }))?.role)
-      .toMatch(/^IndexSourceConsumerServiceRole/);
-    expect(grants.filter((g) => JSON.stringify(g.resource) === JSON.stringify({ Ref: machineId('ImportSource') })).map((g) => g.role).sort())
-      .toEqual([expect.stringMatching(/^ImportSourceMachineRole/), expect.stringMatching(/^ImportSourceScheduleRole/)]);
-    const trust = Object.entries(wired.findResources('AWS::IAM::Role')).find(([id]) => id.startsWith('ImportSourceScheduleRole'))![1];
+    expect(grants.filter((g) => g.role.startsWith('ImportSourceMachineRole')).map((g) => g.resource)).toEqual([
+      { Ref: machineId('ImportSource') },
+    ]);
+    expect(
+      grants.find((g) => JSON.stringify(g.resource) === JSON.stringify({ Ref: machineId('IndexSource') }))?.role,
+    ).toMatch(/^IndexSourceConsumerServiceRole/);
+    expect(
+      grants
+        .filter((g) => JSON.stringify(g.resource) === JSON.stringify({ Ref: machineId('ImportSource') }))
+        .map((g) => g.role)
+        .sort(),
+    ).toEqual([expect.stringMatching(/^ImportSourceMachineRole/), expect.stringMatching(/^ImportSourceScheduleRole/)]);
+    const trust = Object.entries(wired.findResources('AWS::IAM::Role')).find(([id]) =>
+      id.startsWith('ImportSourceScheduleRole'),
+    )![1];
     expect(JSON.stringify(trust.Properties.AssumeRolePolicyDocument)).toContain('scheduler.amazonaws.com');
     expect(JSON.stringify(trust.Properties.AssumeRolePolicyDocument)).toContain('aws:SourceAccount');
   });
@@ -435,7 +638,8 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
   it('the acceptance Lambda checks ownership: fixed expiries, the holder executions of both machines, the source jobs', () => {
     const [, accept] = functionNamed('IndexSourceAcceptFn');
     expect(accept.Properties.Environment.Variables).toMatchObject({
-      IMPORT_OWNERSHIP_SECONDS: String(IMPORT_LOCK.toSeconds()), INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
+      IMPORT_OWNERSHIP_SECONDS: String(IMPORT_LOCK.toSeconds()),
+      INDEX_OWNERSHIP_SECONDS: String(INDEX_LOCK.toSeconds()),
       DRAIN_SECONDS: String(SYNC_TIMING.drainWait.toSeconds()),
     });
     const role = (accept.Properties.Role as { 'Fn::GetAtt': [string] })['Fn::GetAtt'][0];
@@ -445,32 +649,47 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
     for (const prefix of ['ImportSource', 'IndexSource']) expect(text).toContain(machineId(prefix));
     expect(text.match(/:execution:/g)).toHaveLength(2);
     expect(statements.some((st) => [st.Action].flat().includes('bedrock:ListIngestionJobs'))).toBe(true);
-    expect(statements.filter((st) => [st.Action].flat().some((a) => a.startsWith('dynamodb:'))).flatMap((st) => [st.Action].flat()).sort())
-      .toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
+    expect(
+      statements
+        .filter((st) => [st.Action].flat().some((a) => a.startsWith('dynamodb:')))
+        .flatMap((st) => [st.Action].flat())
+        .sort(),
+    ).toEqual(['dynamodb:GetItem', 'dynamodb:PutItem']);
   });
 
   // A batch is retried only when the importer refused it; reserved concurrency 1 makes a 2nd call a refusal.
   it('each importer has reserved concurrency 1, and may read but not write its ownership record', () => {
-    const importers = Object.entries(wired.findResources('AWS::Lambda::Function'))
-      .filter(([, fn]) => fn.Properties?.Environment?.Variables?.REQUESTS_PER_MINUTE !== undefined); // the 2 importers
+    const importers = Object.entries(wired.findResources('AWS::Lambda::Function')).filter(
+      ([, fn]) => fn.Properties?.Environment?.Variables?.REQUESTS_PER_MINUTE !== undefined,
+    ); // the 2 importers
     expect(importers.map(([, fn]) => fn.Properties.ReservedConcurrentExecutions)).toEqual([1, 1]);
     const roles = importers.map(([, fn]) => (fn.Properties.Role as { 'Fn::GetAtt': [string] })['Fn::GetAtt'][0]);
     const statements = roles.flatMap(statementsOf);
     const actions = statements.flatMap((st) => [st.Action].flat()).filter((a) => a.startsWith('dynamodb:'));
     expect(actions).toContain('dynamodb:GetItem');
-    expect(statements.filter((st) => JSON.stringify(st).includes('lock#')).flatMap((st) => [st.Action].flat())).toEqual(['dynamodb:GetItem', 'dynamodb:GetItem']);
+    expect(statements.filter((st) => JSON.stringify(st).includes('lock#')).flatMap((st) => [st.Action].flat())).toEqual(
+      ['dynamodb:GetItem', 'dynamodb:GetItem'],
+    );
   });
 
   it('the corpus bucket has no event notification; the request travels by SQS only', () => {
-    const [bucket] = Object.entries(wired.findResources('AWS::S3::Bucket')).filter(([id]) => id.startsWith('CorpusBucket'));
+    const [bucket] = Object.entries(wired.findResources('AWS::S3::Bucket')).filter(([id]) =>
+      id.startsWith('CorpusBucket'),
+    );
     expect(bucket![1].Properties.NotificationConfiguration).toBeUndefined();
     expect(wired.findResources('Custom::S3BucketNotifications')).toEqual({});
   });
 
   it('SyncNoRedrive denies states:RedriveExecution on the executions and Distributed Map child executions of both machines', () => {
-    const [policy] = Object.entries(wired.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) => id.startsWith('SyncNoRedrive'));
+    const [policy] = Object.entries(wired.findResources('AWS::IAM::ManagedPolicy')).filter(([id]) =>
+      id.startsWith('SyncNoRedrive'),
+    );
     expect(policy, 'the SyncNoRedrive managed policy').toBeDefined();
-    const statements = policy![1].Properties.PolicyDocument.Statement as { Effect: string; Action: string; Resource: unknown[] }[];
+    const statements = policy![1].Properties.PolicyDocument.Statement as {
+      Effect: string;
+      Action: string;
+      Resource: unknown[];
+    }[];
     expect(statements).toHaveLength(1);
     expect(statements[0]).toMatchObject({ Effect: 'Deny', Action: 'states:RedriveExecution' });
     const resources = JSON.stringify(statements[0]!.Resource);
@@ -481,11 +700,11 @@ describe('ImportSource and IndexSource wired into RagIngestionStack', () => {
 });
 
 // Every IAM statement that allows states:StartExecution, with the role its policy is attached to.
-function startExecutionGrants(t: Template): { resource: unknown; role: string }[] {
+const startExecutionGrants = (t: Template): { resource: unknown; role: string }[] => {
   return Object.values(t.findResources('AWS::IAM::Policy')).flatMap((p) => {
     const role = (p.Properties.Roles as { Ref: string }[])[0]!.Ref;
     return (p.Properties.PolicyDocument.Statement as { Action: string | string[]; Resource: unknown }[])
       .filter((st) => [st.Action].flat().includes('states:StartExecution'))
       .map((st) => ({ resource: st.Resource, role }));
   });
-}
+};

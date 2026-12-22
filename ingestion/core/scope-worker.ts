@@ -44,11 +44,17 @@ export interface ScopeCallDeps {
   readonly log?: Logger;
 }
 
-export async function scopeCall(event: ImportEvent, context: LambdaCall, deps: ScopeCallDeps): Promise<ScopeRunResult> {
+export const scopeCall = async (
+  event: ImportEvent,
+  context: LambdaCall,
+  deps: ScopeCallDeps,
+): Promise<ScopeRunResult> => {
   const { source, lock } = deps;
   const { projectOrSpace: scope, owner } = event;
   if (event.source !== source) {
-    throw new ImportRequestInvalid(`event source ${JSON.stringify(event.source)} is not this Lambda's SOURCE_NAME ${JSON.stringify(source)}`);
+    throw new ImportRequestInvalid(
+      `event source ${JSON.stringify(event.source)} is not this Lambda's SOURCE_NAME ${JSON.stringify(source)}`,
+    );
   }
   if (!isImportOwner(owner)) throw new ImportRequestInvalid('a project or space call needs the import owner');
   if (typeof scope !== 'string' || !deps.allowlist.includes(scope)) {
@@ -56,19 +62,22 @@ export async function scopeCall(event: ImportEvent, context: LambdaCall, deps: S
   }
 
   const clock = (): Date => new Date();
-  return runScope({
-    source,
-    invocation: context.awsRequestId,
-    states: deps.states,
-    corpus: deps.corpus,
-    adapter: deps.adapterFor(scope),
-    assertOwner: () => assertOwner(lock, source, owner, clock),
-    clock,
-    remainingMs: () => context.getRemainingTimeInMillis(),
-    shouldStop: () => context.getRemainingTimeInMillis() <= TIME_MARGIN_MS,
-    // `""` means no complete sync yet.
-    lastGoodSync: async () => (await lock.lastSnapshot(source)) || null,
-    log: deps.log ?? consoleLogger,
-    stats: deps.stats,
-  }, { scope, owner });
-}
+  return runScope(
+    {
+      source,
+      invocation: context.awsRequestId,
+      states: deps.states,
+      corpus: deps.corpus,
+      adapter: deps.adapterFor(scope),
+      assertOwner: () => assertOwner(lock, source, owner, clock),
+      clock,
+      remainingMs: () => context.getRemainingTimeInMillis(),
+      shouldStop: () => context.getRemainingTimeInMillis() <= TIME_MARGIN_MS,
+      // `""` means no complete sync yet.
+      lastGoodSync: async () => (await lock.lastSnapshot(source)) || null,
+      log: deps.log ?? consoleLogger,
+      stats: deps.stats,
+    },
+    { scope, owner },
+  );
+};

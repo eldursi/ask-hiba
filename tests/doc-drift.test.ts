@@ -76,7 +76,10 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
         continue;
       }
       if (!inDefaultTable) continue;
-      const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+      const cells = line
+        .split('|')
+        .slice(1, -1)
+        .map((c) => c.trim());
       const key = /^`([^`]+)`$/.exec(cells[0] ?? '')?.[1];
       if (key && cells[1] !== undefined) out.set(key, cells[1].replace(/^`|`$/g, ''));
     }
@@ -89,7 +92,9 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
     expect(PRODUCTION_CONTEXT_KEYS.length).toBeGreaterThan(20);
 
     const missingQuery = queryKeys.filter((key) => !doc.includes(`\`${key}\``));
-    expect(missingQuery, 'Add missing QUERY_SETTINGS context keys to docs/deploy/configuration-reference.md').toEqual([]);
+    expect(missingQuery, 'Add missing QUERY_SETTINGS context keys to docs/deploy/configuration-reference.md').toEqual(
+      [],
+    );
 
     const sectionOf = (heading: string): string => {
       const start = doc.indexOf(`### ${heading}`);
@@ -102,15 +107,15 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
 
     const misplaced = PRODUCTION_CONTEXT_KEYS.flatMap(({ key, required }) => {
       const section = required ? requiredSection : optionalSection;
-      return section.includes(`| \`${key}\` |`) ? [] : [`${key} (expected under ${required ? 'Required' : 'Optional'} context keys)`];
+      return section.includes(`| \`${key}\` |`)
+        ? []
+        : [`${key} (expected under ${required ? 'Required' : 'Optional'} context keys)`];
     });
     expect(misplaced).toEqual([]);
   });
 
   it('states the code default for every defaulted QUERY_SETTINGS context key', () => {
-    const cliToProdKey = new Map(
-      PRODUCTION_CONTEXT_KEYS.filter((k) => k.cli).map((k) => [k.cli!, k.key]),
-    );
+    const cliToProdKey = new Map(PRODUCTION_CONTEXT_KEYS.filter((k) => k.cli).map((k) => [k.cli!, k.key]));
     const defaults = documentedDefaults();
     expect(defaults.size).toBeGreaterThan(10);
 
@@ -129,7 +134,8 @@ describe('docs/deploy/configuration-reference.md matches QUERY_SETTINGS and PROD
       const docKey = cliToProdKey.get(row.context) ?? row.context;
       const actual = defaults.get(docKey);
       const expected = String(rawDefault);
-      if (actual !== expected) mismatches.push(`${docKey}: doc=${JSON.stringify(actual)} code=${JSON.stringify(expected)}`);
+      if (actual !== expected)
+        mismatches.push(`${docKey}: doc=${JSON.stringify(actual)} code=${JSON.stringify(expected)}`);
     }
     expect(mismatches).toEqual([]);
   });
@@ -219,9 +225,7 @@ describe('documented config examples, audit queries, and code fences match code'
     expect(validFields.size).toBeGreaterThan(10);
 
     const ops = readDoc('docs/operations.md');
-    const queries = [
-      ...ops.matchAll(/^\s*(?:stats|filter)\s+.+$/gm),
-    ].map((m) => m[0]!);
+    const queries = [...ops.matchAll(/^\s*(?:stats|filter)\s+.+$/gm)].map((m) => m[0]!);
     expect(queries.length).toBeGreaterThan(3);
 
     const referenced = new Set<string>();
@@ -235,7 +239,8 @@ describe('documented config examples, audit queries, and code fences match code'
         }
       }
       for (const [, field] of q.matchAll(/\bby\s+([a-zA-Z][a-zA-Z0-9_]*)/g)) referenced.add(field!);
-      for (const [, field] of q.matchAll(/\bfilter\s+([a-zA-Z][a-zA-Z0-9_]*)\s*(?:=|>=|<=|>|<)/g)) referenced.add(field!);
+      for (const [, field] of q.matchAll(/\bfilter\s+([a-zA-Z][a-zA-Z0-9_]*)\s*(?:=|>=|<=|>|<)/g))
+        referenced.add(field!);
     }
     expect(referenced.size).toBeGreaterThan(5);
     const unknown = [...referenced].filter((f) => !validFields.has(f));
@@ -246,17 +251,21 @@ describe('documented config examples, audit queries, and code fences match code'
     const unlabeled: string[] = [];
     for (const docPath of LIVE_DOCS.filter((p) => p.startsWith('docs/'))) {
       let inFence = false;
-      readDoc(docPath).split('\n').forEach((line, i) => {
-        const m = /^(\s*)```(.*)$/.exec(line);
-        if (!m) return;
-        if (!inFence) {
-          inFence = true;
-          if (!m[2]!.trim()) unlabeled.push(`${docPath}:${i + 1}`);
-        } else {
-          inFence = false;
-        }
-      });
+      readDoc(docPath)
+        .split('\n')
+        .forEach((line, i) => {
+          const m = /^(\s*)```(.*)$/.exec(line);
+          if (!m) return;
+          if (!inFence) {
+            inFence = true;
+            if (!m[2]!.trim()) unlabeled.push(`${docPath}:${i + 1}`);
+          } else {
+            inFence = false;
+          }
+        });
     }
-    expect(unlabeled, 'Add a language tag (e.g. text, bash, json, sql) to every opening ``` fence in docs/').toEqual([]);
+    expect(unlabeled, 'Add a language tag (e.g. text, bash, json, sql) to every opening ``` fence in docs/').toEqual(
+      [],
+    );
   });
 });

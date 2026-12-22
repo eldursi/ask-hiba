@@ -15,7 +15,7 @@ const SKIP = new Set(['node_modules', 'cdk.out', 'dist', 'build', 'site', '__pyc
  * (.git, .venv, worktrees) and symlinks; a virtualenv's broken symlinks would throw on stat().
  * A missing `dir` throws, so a moved root cannot make a scan pass with 0 files.
  */
-export function walkFiles(dir: string, keep: (name: string) => boolean = () => true): string[] {
+export const walkFiles = (dir: string, keep: (name: string) => boolean = () => true): string[] => {
   const out: string[] = [];
   for (const name of readdirSync(dir)) {
     if (name.startsWith('.') || SKIP.has(name)) continue;
@@ -26,4 +26,4 @@ export function walkFiles(dir: string, keep: (name: string) => boolean = () => t
     else if (keep(name)) out.push(path);
   }
   return out;
-}
+};

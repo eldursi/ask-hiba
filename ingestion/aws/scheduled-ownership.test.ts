@@ -6,7 +6,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { PutCommand } from '@aws-sdk/lib-dynamodb';
 import { DynamoSourceLock } from './source-lock.js';
 import { utcIso } from '../core/formats.js';
-import { EXECUTION_MISSING, InspectionFailed, LockRecordInvalid, SourceLocked, type Execution } from '../core/source-record.js';
+import {
+  EXECUTION_MISSING,
+  InspectionFailed,
+  LockRecordInvalid,
+  SourceLocked,
+  type Execution,
+} from '../core/source-record.js';
 import { FakeControlTable, quietLogs, type Item } from '../tests/support/fake-control.js';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
@@ -19,13 +25,13 @@ const HOUR = 60 * MINUTE;
 const at = (offsetMs: number): Date => new Date(NOW.getTime() + offsetMs);
 
 /** Step Functions context times carry milliseconds; the lock stores whole seconds. */
-function execution(name: string, start: Date, machine = 'ImportSource'): Execution {
+const execution = (name: string, start: Date, machine = 'ImportSource'): Execution => {
   return {
     Name: name,
     Id: `arn:aws:states:eu-west-1:111111111111:execution:${machine}:${name}`,
     StartTime: `${start.toISOString().slice(0, 19)}.123Z`,
   };
-}
+};
 
 const never = (): never => {
   throw new Error('no inspection is needed');
@@ -37,43 +43,60 @@ let lock: DynamoSourceLock;
 beforeEach(() => {
   quietLogs();
   table = new FakeControlTable();
-  lock = new DynamoSourceLock(table, table.name, { importSeconds: IMPORT_SECONDS, indexSeconds: INDEX_SECONDS, drainSeconds: DRAIN_SECONDS });
+  lock = new DynamoSourceLock(table, table.name, {
+    importSeconds: IMPORT_SECONDS,
+    indexSeconds: INDEX_SECONDS,
+    drainSeconds: DRAIN_SECONDS,
+  });
 });
 
 const held = (source = 'gitlab'): Item => table.get(`lock#${source}`)!;
 
 /** An import that acquired a free source at its start. */
-async function imported(name = 'old', start = at(-14 * HOUR), source = 'gitlab'): Promise<Execution> {
+const imported = async (name = 'old', start = at(-14 * HOUR), source = 'gitlab'): Promise<Execution> => {
   const run = execution(name, start);
   expect(await lock.acquireImport(source, run, never, never, start)).toBe(true);
   return run;
-}
+};
 
 /** An import whose request IndexSource accepted at `start`. */
-async function indexed(importName = 'old', start = at(-13 * HOUR)): Promise<Execution> {
+const indexed = async (importName = 'old', start = at(-13 * HOUR)): Promise<Execution> => {
   await imported(importName, new Date(start.getTime() - HOUR));
   const run = execution(`gitlab-${importName}`, start, 'IndexSource');
   await lock.takeOver('gitlab', importName, run, start);
   return run;
-}
+};
 
-function markDraining(until: Date): void {
+const markDraining = (until: Date): void => {
   table.items.set('lock#gitlab', { ...held(), draining: true, drainUntil: utcIso(until) });
-}
+};
 
-function recordJob(jobId: string): void {
+const recordJob = (jobId: string): void => {
   table.items.set('lock#gitlab', { ...held(), indexJobId: jobId });
-}
+};
 
-function schedule({ status = 'FAILED', active = false, name = 'scheduled-2', source = 'gitlab' } = {}): Promise<boolean> {
-  return lock.acquireImport(source, execution(name, NOW), () => status, () => active, NOW);
-}
+const schedule = ({
+  status = 'FAILED',
+  active = false,
+  name = 'scheduled-2',
+  source = 'gitlab',
+} = {}): Promise<boolean> => {
+  return lock.acquireImport(
+    source,
+    execution(name, NOW),
+    () => status,
+    () => active,
+    NOW,
+  );
+};
 
 describe('acquire import', () => {
   it('absent record acquires fixed import and handoff ownership', async () => {
     expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), never, never, NOW)).toBe(true);
     expect(held()).toEqual({
-      pk: 'lock#gitlab', lockOwner: 'import#scheduled-2', acquiredAt: '2026-12-02T12:00:00Z',
+      pk: 'lock#gitlab',
+      lockOwner: 'import#scheduled-2',
+      acquiredAt: '2026-12-02T12:00:00Z',
       executionArn: 'arn:aws:states:eu-west-1:111111111111:execution:ImportSource:scheduled-2',
       lockExpiresAt: '2026-12-03T00:30:00Z', // start + 12 h + the 30 min queue handoff
     });
@@ -82,9 +105,16 @@ describe('acquire import', () => {
   it('the table double refuses an empty value map like dynamodb', async () => {
     // DynamoDB: "ExpressionAttributeValues must not be empty" (ValidationException), so every writer must
     // omit the argument when it has no values; the double enforces it suite-wide.
-    await expect(table.send(new PutCommand({
-      TableName: table.name, Item: { pk: 'lock#gitlab' }, ConditionExpression: 'attribute_not_exists(pk)', ExpressionAttributeValues: {},
-    }))).rejects.toMatchObject({ name: 'ValidationException' });
+    await expect(
+      table.send(
+        new PutCommand({
+          TableName: table.name,
+          Item: { pk: 'lock#gitlab' },
+          ConditionExpression: 'attribute_not_exists(pk)',
+          ExpressionAttributeValues: {},
+        }),
+      ),
+    ).rejects.toMatchObject({ name: 'ValidationException' });
   });
 
   it('repeated acquisition preserves the first expiry', async () => {
@@ -128,7 +158,12 @@ describe('acquire import', () => {
 
   // An owner that is neither an import nor an index fails loudly, after an ended execution.
   it('an unknown owner prefix fails loudly and is kept', async () => {
-    table.items.set('lock#gitlab', { pk: 'lock#gitlab', lockOwner: 'manual#x', executionArn: 'arn:x', lockExpiresAt: '2000-01-01T00:00:00Z' });
+    table.items.set('lock#gitlab', {
+      pk: 'lock#gitlab',
+      lockOwner: 'manual#x',
+      executionArn: 'arn:x',
+      lockExpiresAt: '2000-01-01T00:00:00Z',
+    });
     await expect(schedule()).rejects.toThrow(LockRecordInvalid);
     expect(held().lockOwner).toBe('manual#x');
   });
@@ -155,7 +190,9 @@ describe('uncertain start scheduled recovery', () => {
     const unavailable = (): never => {
       throw new InspectionFailed('ListIngestionJobs failed');
     };
-    expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), () => 'FAILED', unavailable, NOW)).toBe(false);
+    expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), () => 'FAILED', unavailable, NOW)).toBe(
+      false,
+    );
     expect(held().lockOwner).toBe('index#gitlab-old');
   });
 
@@ -171,10 +208,16 @@ describe('uncertain start scheduled recovery', () => {
   it('the index execution arn is inspected not the import arn', async () => {
     const indexRun = await indexed();
     const seen: string[] = [];
-    await lock.acquireImport('gitlab', execution('scheduled-2', NOW), (arn) => {
-      seen.push(arn);
-      return 'RUNNING';
-    }, never, NOW);
+    await lock.acquireImport(
+      'gitlab',
+      execution('scheduled-2', NOW),
+      (arn) => {
+        seen.push(arn);
+        return 'RUNNING';
+      },
+      never,
+      NOW,
+    );
     expect(seen).toEqual([indexRun.Id]);
   });
 
@@ -183,7 +226,9 @@ describe('uncertain start scheduled recovery', () => {
     const broken = (): never => {
       throw new TypeError("Cannot read properties of undefined (reading 'status')");
     };
-    await expect(lock.acquireImport('gitlab', execution('scheduled-2', NOW), broken, never, NOW)).rejects.toThrow(TypeError);
+    await expect(lock.acquireImport('gitlab', execution('scheduled-2', NOW), broken, never, NOW)).rejects.toThrow(
+      TypeError,
+    );
     expect(held().lockOwner).toBe('index#gitlab-old');
   });
 });
@@ -191,14 +236,20 @@ describe('uncertain start scheduled recovery', () => {
 describe('known index job', () => {
   // RecordIndexJob saves the job id, so the check reads that 1 job; it lists the data source's active
   // jobs only when no id was saved.
-  async function inspected(active = false): Promise<[boolean, Array<string | undefined>]> {
+  const inspected = async (active = false): Promise<[boolean, Array<string | undefined>]> => {
     const seen: Array<string | undefined> = [];
-    const acquired = await lock.acquireImport('gitlab', execution('scheduled-2', NOW), () => 'FAILED', (job) => {
-      seen.push(job);
-      return active;
-    }, NOW);
+    const acquired = await lock.acquireImport(
+      'gitlab',
+      execution('scheduled-2', NOW),
+      () => 'FAILED',
+      (job) => {
+        seen.push(job);
+        return active;
+      },
+      NOW,
+    );
     return [acquired, seen];
-  }
+  };
 
   it('a recorded job is inspected by its id and a finished job recovers', async () => {
     await indexed();
@@ -308,10 +359,20 @@ describe('acquisition race', () => {
     await indexed();
     const inspection = async (): Promise<boolean> => {
       // another schedule recovers while this one inspects Bedrock
-      expect(await lock.acquireImport('gitlab', execution('manual-3', NOW), () => 'FAILED', () => false, NOW)).toBe(true);
+      expect(
+        await lock.acquireImport(
+          'gitlab',
+          execution('manual-3', NOW),
+          () => 'FAILED',
+          () => false,
+          NOW,
+        ),
+      ).toBe(true);
       return false;
     };
-    expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), () => 'FAILED', inspection, NOW)).toBe(false);
+    expect(await lock.acquireImport('gitlab', execution('scheduled-2', NOW), () => 'FAILED', inspection, NOW)).toBe(
+      false,
+    );
     expect(held().lockOwner).toBe('import#manual-3');
   });
 
@@ -350,8 +411,11 @@ describe('index acceptance', () => {
     const expires = await lock.takeOver('gitlab', 'old', indexRun, new Date(indexStart.getTime() + 3000));
     expect(expires).toBe('2026-12-03T12:20:00Z');
     expect(held()).toEqual({
-      pk: 'lock#gitlab', lockOwner: 'index#gitlab-old', executionArn: indexRun.Id,
-      lockExpiresAt: '2026-12-03T12:20:00Z', acquiredAt: '2026-12-02T12:20:00Z',
+      pk: 'lock#gitlab',
+      lockOwner: 'index#gitlab-old',
+      executionArn: indexRun.Id,
+      lockExpiresAt: '2026-12-03T12:20:00Z',
+      acquiredAt: '2026-12-02T12:20:00Z',
     });
   });
 
@@ -366,19 +430,25 @@ describe('index acceptance', () => {
     await imported('old', at(-(12 * HOUR + 50 * MINUTE)));
     expect(await schedule({ status: 'SUCCEEDED' })).toBe(true); // the handoff allowance and drain passed
     const before = held();
-    await expect(lock.takeOver('gitlab', 'old', execution('gitlab-old', NOW, 'IndexSource'), NOW)).rejects.toThrow(SourceLocked);
+    await expect(lock.takeOver('gitlab', 'old', execution('gitlab-old', NOW, 'IndexSource'), NOW)).rejects.toThrow(
+      SourceLocked,
+    );
     expect(held()).toEqual(before);
   });
 
   it('a request for a released source is rejected', async () => {
-    await expect(lock.takeOver('gitlab', 'old', execution('gitlab-old', NOW, 'IndexSource'), NOW)).rejects.toThrow(SourceLocked);
+    await expect(lock.takeOver('gitlab', 'old', execution('gitlab-old', NOW, 'IndexSource'), NOW)).rejects.toThrow(
+      SourceLocked,
+    );
     expect(table.items.size).toBe(0);
   });
 
   it('a second index execution for the same import is rejected', async () => {
     await indexed();
     const before = held();
-    await expect(lock.takeOver('gitlab', 'old', execution('replay-1', NOW, 'IndexSource'), NOW)).rejects.toThrow(SourceLocked);
+    await expect(lock.takeOver('gitlab', 'old', execution('replay-1', NOW, 'IndexSource'), NOW)).rejects.toThrow(
+      SourceLocked,
+    );
     expect(held()).toEqual(before);
   });
 

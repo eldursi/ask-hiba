@@ -24,7 +24,7 @@
   --rag-chat-hover: color-mix(in srgb, var(--rag-chat-fg) 6%, transparent);
   --rag-chat-ok: #2e7d32;
   --rag-chat-radius: 10px;
-  --rag-chat-font: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --rag-chat-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   /* A column: the thread scrolls, the question box stays at the bottom. The host gives the height
    * (the widget panel); without one, the chat grows with its thread. */
@@ -59,7 +59,6 @@
     --rag-chat-focus-ring: #5b9cff;
   }
 }
-
 
 .rag-chat *,
 .rag-chat *::before,
@@ -179,16 +178,31 @@
   animation: rag-chat-dot 1.2s infinite ease-in-out;
 }
 
-.rag-chat__dots i:nth-child(2) { animation-delay: 0.15s; }
-.rag-chat__dots i:nth-child(3) { animation-delay: 0.3s; }
+.rag-chat__dots i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.rag-chat__dots i:nth-child(3) {
+  animation-delay: 0.3s;
+}
 
 @keyframes rag-chat-dot {
-  0%, 80%, 100% { opacity: 0.25; transform: translateY(0); }
-  40% { opacity: 1; transform: translateY(-3px); }
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rag-chat__dots i { animation: none; opacity: 0.6; }
+  .rag-chat__dots i {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 /* ---------- answer ---------- */
@@ -205,12 +219,23 @@
   overflow-wrap: anywhere;
 }
 
-.rag-chat__answer-body > :first-child { margin-top: 0; }
-.rag-chat__answer-body > :last-child { margin-bottom: 0; }
-.rag-chat__answer-body p { margin: 0 0 0.6rem; }
+.rag-chat__answer-body > :first-child {
+  margin-top: 0;
+}
+.rag-chat__answer-body > :last-child {
+  margin-bottom: 0;
+}
+.rag-chat__answer-body p {
+  margin: 0 0 0.6rem;
+}
 .rag-chat__answer-body ol,
-.rag-chat__answer-body ul { margin: 0 0 0.6rem; padding-left: 1.4rem; }
-.rag-chat__answer-body li { margin: 0.25rem 0; }
+.rag-chat__answer-body ul {
+  margin: 0 0 0.6rem;
+  padding-left: 1.4rem;
+}
+.rag-chat__answer-body li {
+  margin: 0.25rem 0;
+}
 
 .rag-chat__answer-body code {
   font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -346,17 +371,17 @@ a.rag-chat__citation-title:hover {
   cursor: pointer;
 }
 
-.rag-chat__icon-button:hover:not(:disabled, [aria-disabled='true']) {
+.rag-chat__icon-button:hover:not(:disabled, [aria-disabled="true"]) {
   color: var(--rag-chat-fg);
   background: var(--rag-chat-hover);
 }
 
-.rag-chat__icon-button[aria-expanded='true'] {
+.rag-chat__icon-button[aria-expanded="true"] {
   color: var(--rag-chat-accent);
 }
 
 .rag-chat__icon-button:disabled,
-.rag-chat__icon-button[aria-disabled='true'] {
+.rag-chat__icon-button[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
@@ -383,7 +408,7 @@ a.rag-chat__citation-title:hover {
 }
 
 .rag-chat__index-age::before {
-  content: '';
+  content: "";
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -503,7 +528,7 @@ a.rag-chat__citation-title:hover {
   border-color: var(--rag-chat-accent);
 }
 
-.rag-chat__chip[aria-pressed='true'] {
+.rag-chat__chip[aria-pressed="true"] {
   font-weight: 600;
   color: var(--rag-chat-accent);
   background: var(--rag-chat-accent-soft);
@@ -550,8 +575,8 @@ a.rag-chat__citation-title:hover {
   background: transparent;
 }
 
-.rag-chat__primary-button[aria-disabled='true'],
-.rag-chat__text-button[aria-disabled='true'] {
+.rag-chat__primary-button[aria-disabled="true"],
+.rag-chat__text-button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
 }

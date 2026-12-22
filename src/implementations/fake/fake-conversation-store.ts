@@ -19,12 +19,14 @@ export class FakeConversationStore implements ConversationStore {
 
   async recent(sessionId: string): Promise<Result<readonly RecordedTurn[], ConversationStoreError>> {
     this.reads.push(sessionId);
-    if (this.fail.recent) return err({ kind: 'conversation/backend-unavailable', message: 'fake conversation read outage' });
+    if (this.fail.recent)
+      return err({ kind: 'conversation/backend-unavailable', message: 'fake conversation read outage' });
     return ok(this.windows.get(sessionId) ?? []);
   }
 
   async save(sessionId: string, turns: readonly RecordedTurn[]): Promise<Result<void, ConversationStoreError>> {
-    if (this.fail.save) return err({ kind: 'conversation/backend-unavailable', message: 'fake conversation write outage' });
+    if (this.fail.save)
+      return err({ kind: 'conversation/backend-unavailable', message: 'fake conversation write outage' });
     this.saved.push({ sessionId, turns });
     this.windows.set(sessionId, turns);
     return ok(undefined);

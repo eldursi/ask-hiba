@@ -24,7 +24,9 @@ describe('sync consumer', () => {
   it('a request starts 1 run named after source and export with the request as input', async () => {
     const sfn = sfnWith();
     await handle(message(REQUEST), sfn, ARN);
-    expect(sfn.starts).toEqual([{ stateMachineArn: ARN, name: 'gitlab-run-1', input: stableJson({ request: REQUEST }) }]);
+    expect(sfn.starts).toEqual([
+      { stateMachineArn: ARN, name: 'gitlab-run-1', input: stableJson({ request: REQUEST }) },
+    ]);
   });
 
   it('a duplicate message gives the same name and input', async () => {
@@ -59,7 +61,9 @@ describe('sync consumer', () => {
     const { source: _source, ...withoutSource } = REQUEST;
     for (const request of [withoutSource, { ...REQUEST, importId: '' }, [REQUEST]]) {
       const sfn = sfnWith();
-      await expect(handle(message(request), sfn, ARN), JSON.stringify(request)).rejects.toMatchObject({ name: 'RequestRejected' });
+      await expect(handle(message(request), sfn, ARN), JSON.stringify(request)).rejects.toMatchObject({
+        name: 'RequestRejected',
+      });
       expect(sfn.starts).toEqual([]);
     }
   });
@@ -86,10 +90,18 @@ describe('sync consumer', () => {
   it('names for the current sources keep their exact form', () => {
     expect(executionName('gitlab', 'run-1')).toBe('gitlab-run-1');
     expect(executionName('confluence', 'run-2')).toBe('confluence-run-2');
-    expect(executionName('gitlab', 'x'.repeat(74))).toBe('gitlab-0e72fa9b833e39a1e739e0fc0e1a430ee8e51db1dd1951236a62111496b0c2d5');
-    expect(executionName('gitlab', 'x'.repeat(75))).toBe('gitlab-81d23bf0aae040edffc4225f82292b19c3904fcc3dbdb60646dc54920c0fb1c6');
-    expect(executionName('confluence', 'x'.repeat(80))).toBe('confluence-d929cdeea7e6a0f46b59448d36a6fd491df8647cf292040508162ee5f6435ab8');
-    expect(executionName('s'.repeat(30), 'x'.repeat(60))).toBe(`${'s'.repeat(30)}-42f2d97335669f86846b721a8aa58551a46564eaf6977e3b4`);
+    expect(executionName('gitlab', 'x'.repeat(74))).toBe(
+      'gitlab-0e72fa9b833e39a1e739e0fc0e1a430ee8e51db1dd1951236a62111496b0c2d5',
+    );
+    expect(executionName('gitlab', 'x'.repeat(75))).toBe(
+      'gitlab-81d23bf0aae040edffc4225f82292b19c3904fcc3dbdb60646dc54920c0fb1c6',
+    );
+    expect(executionName('confluence', 'x'.repeat(80))).toBe(
+      'confluence-d929cdeea7e6a0f46b59448d36a6fd491df8647cf292040508162ee5f6435ab8',
+    );
+    expect(executionName('s'.repeat(30), 'x'.repeat(60))).toBe(
+      `${'s'.repeat(30)}-42f2d97335669f86846b721a8aa58551a46564eaf6977e3b4`,
+    );
   });
 
   it('a long source gives unique, stable names within 80 characters', () => {
@@ -108,7 +120,9 @@ describe('sync consumer', () => {
   });
 
   it('a body that is not json is refused', async () => {
-    await expect(handle({ Records: [{ body: '{nope' }] }, sfnWith(), ARN)).rejects.toMatchObject({ name: 'RequestRejected' });
+    await expect(handle({ Records: [{ body: '{nope' }] }, sfnWith(), ARN)).rejects.toMatchObject({
+      name: 'RequestRejected',
+    });
   });
 
   it('every record of a batch starts its own run', async () => {

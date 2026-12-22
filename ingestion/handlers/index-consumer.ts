@@ -30,7 +30,7 @@ export class RunConflict extends Error {
 
 const nonEmptyString = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 
-function parseBody(body: string): { source: string; importId: string } & Record<string, unknown> {
+const parseBody = (body: string): { source: string; importId: string } & Record<string, unknown> => {
   let request: unknown;
   try {
     request = JSON.parse(body);
@@ -38,14 +38,19 @@ function parseBody(body: string): { source: string; importId: string } & Record<
     throw new RequestRejected(`the message body is not JSON: ${(error as Error).message}`);
   }
   // Only what the run name needs; IndexSource's acceptance checks the whole request.
-  if (typeof request !== 'object' || request === null || Array.isArray(request)
-    || !nonEmptyString((request as Record<string, unknown>).source) || !nonEmptyString((request as Record<string, unknown>).importId)) {
+  if (
+    typeof request !== 'object' ||
+    request === null ||
+    Array.isArray(request) ||
+    !nonEmptyString((request as Record<string, unknown>).source) ||
+    !nonEmptyString((request as Record<string, unknown>).importId)
+  ) {
     throw new RequestRejected('an indexing request needs a source and an importId');
   }
   return request as { source: string; importId: string };
-}
+};
 
-export async function handle(event: SqsEvent, sfn: SendClient, stateMachineArn: string): Promise<void> {
+export const handle = async (event: SqsEvent, sfn: SendClient, stateMachineArn: string): Promise<void> => {
   for (const record of event.Records) {
     const request = parseBody(record.body);
     const name = executionName(request.source, request.importId);
@@ -59,11 +64,12 @@ export async function handle(event: SqsEvent, sfn: SendClient, stateMachineArn: 
       // fails the message, so it reaches the DLQ and its alarm.
       const arn = `${stateMachineArn.replace(':stateMachine:', ':execution:')}:${name}`;
       const existing = (await sfn.send(new DescribeExecutionCommand({ executionArn: arn }))) as { input: string };
-      if (stableJson(JSON.parse(existing.input)) !== input) throw new RunConflict(`run ${name} exists with a different request`);
+      if (stableJson(JSON.parse(existing.input)) !== input)
+        throw new RunConflict(`run ${name} exists with a different request`);
       console.info(`indexing ${name} already exists; duplicate request`);
     }
   }
-}
+};
 
 let sfnClient: SendClient | undefined;
 

@@ -10,19 +10,20 @@ export class ConfigError extends Error {
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
-export function required(name: string, env: Env): string {
+export const required = (name: string, env: Env): string => {
   const value = env[name];
   if (!value) throw new ConfigError(`missing required env var: ${name}`);
   return value;
-}
+};
 
 /** A required whole number of at least 0 (seconds, a rate): a bad value fails at the first call. */
-export function requiredInt(name: string, env: Env): number {
+export const requiredInt = (name: string, env: Env): number => {
   const text = required(name, env);
   const value = Number(text);
-  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value)) throw new ConfigError(`env var ${name} must be a whole number of at least 0, got ${JSON.stringify(text)}`);
+  if (!/^\d+$/.test(text) || !Number.isSafeInteger(value))
+    throw new ConfigError(`env var ${name} must be a whole number of at least 0, got ${JSON.stringify(text)}`);
   return value;
-}
+};
 
 /**
  * The allowlist file as a list: the GitLab project list or the Confluence space list, bundled in the
@@ -34,8 +35,9 @@ export function requiredInt(name: string, env: Env): number {
  * missing, empty or malformed file throws at cold start. There is no fallback that means "everything".
  * `text` is null when the file is missing.
  */
-export function parseAllowlist(filename: string, text: string | null): readonly string[] {
-  if (text === null) throw new ConfigError(`${filename} is missing from the deployment package (ADR-0010: no list, no import)`);
+export const parseAllowlist = (filename: string, text: string | null): readonly string[] => {
+  if (text === null)
+    throw new ConfigError(`${filename} is missing from the deployment package (ADR-0010: no list, no import)`);
   let entries: unknown;
   try {
     entries = JSON.parse(text);
@@ -52,7 +54,8 @@ export function parseAllowlist(filename: string, text: string | null): readonly 
   // delete the other's objects. `a/b` and `a/bc` share only a name start: no overlap.
   for (const path of paths) {
     const inner = paths.find((other) => other.startsWith(`${path}/`));
-    if (inner !== undefined) throw new ConfigError(`${filename}: ${JSON.stringify(path)} is a /-prefix of ${JSON.stringify(inner)}`);
+    if (inner !== undefined)
+      throw new ConfigError(`${filename}: ${JSON.stringify(path)} is a /-prefix of ${JSON.stringify(inner)}`);
   }
   return paths;
-}
+};

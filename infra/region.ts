@@ -4,8 +4,8 @@
 // bundled into the Budget watcher Lambda and must not import aws-cdk-lib.
 import { Token, type Stack } from 'aws-cdk-lib';
 
-export function assertEuWest1(stack: Stack): void {
+export const assertEuWest1 = (stack: Stack): void => {
   if (!Token.isUnresolved(stack.region) && stack.region !== 'eu-west-1') {
     throw new Error(`${stack.node.id} must deploy to eu-west-1 (AGENTS.md rule 1); got ${stack.region}`);
   }
-}
+};

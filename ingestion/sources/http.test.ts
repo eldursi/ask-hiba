@@ -10,10 +10,21 @@ describe('validated https base', () => {
   });
 
   it('refuses anything else', () => {
-    for (const bad of ['http://h', 'https://u:p@h', 'https://u@h', 'https://h?q=1', 'https://h#f', 'https://', 'not a url', 'ftp://h']) {
+    for (const bad of [
+      'http://h',
+      'https://u:p@h',
+      'https://u@h',
+      'https://h?q=1',
+      'https://h#f',
+      'https://',
+      'not a url',
+      'ftp://h',
+    ]) {
       expect(() => validatedHttpsBase(bad, 'SETTING'), bad).toThrow(InvalidSettingError);
     }
-    expect(() => validatedHttpsBase('http://h', 'SETTING')).toThrow('SETTING must be a plain https URL, got "http://h"');
+    expect(() => validatedHttpsBase('http://h', 'SETTING')).toThrow(
+      'SETTING must be a plain https URL, got "http://h"',
+    );
   });
 });
 
@@ -56,7 +67,11 @@ describe('get json', () => {
   it('an error status throws HttpError with the headers after the retries', async () => {
     const api = fakeFetch(() => new Response('no', { status: 404, headers: { 'retry-after': '3' } }));
     vi.stubGlobal('fetch', api.fetch);
-    await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toMatchObject({ name: 'HttpError', status: 404, url: 'https://h/x' });
+    await expect(getJson('https://h/x', {}, noWaitRetry())).rejects.toMatchObject({
+      name: 'HttpError',
+      status: 404,
+      url: 'https://h/x',
+    });
     expect(api.urls).toHaveLength(1);
     const down = fakeFetch(() => new Response('no', { status: 502 }));
     vi.stubGlobal('fetch', down.fetch);

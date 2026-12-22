@@ -14,9 +14,10 @@ import { opsAlarm } from './ops-alarm.js';
 // The email body: data only. A missing optional field (category, comment) becomes "".
 // The Pipes docs page contradicts itself on escaping a `<$.path>` value inside JSON. Measured on dev:
 // a comment with quotes, a backslash and a newline arrived as valid, escaped JSON.
-export const FEEDBACK_EMAIL_TEMPLATE = '{"report": "thumbs-down", "traceId": <$.dynamodb.NewImage.pk.S>, '
-  + '"timestamp": <$.dynamodb.NewImage.timestamp.S>, "category": <$.dynamodb.NewImage.category.S>, '
-  + '"comment": <$.dynamodb.NewImage.comment.S>}';
+export const FEEDBACK_EMAIL_TEMPLATE =
+  '{"report": "thumbs-down", "traceId": <$.dynamodb.NewImage.pk.S>, ' +
+  '"timestamp": <$.dynamodb.NewImage.timestamp.S>, "category": <$.dynamodb.NewImage.category.S>, ' +
+  '"comment": <$.dynamodb.NewImage.comment.S>}';
 
 /** What `FeedbackNotifyConstruct` reads from and sends to. */
 export interface FeedbackNotifyConstructProps {
@@ -64,7 +65,9 @@ export class FeedbackNotifyConstruct extends Construct {
           deadLetterConfig: { arn: dlq.queueArn },
         },
         // 1 filter: a repeated down on the same answer sends again.
-        filterCriteria: { filters: [{ pattern: JSON.stringify({ dynamodb: { NewImage: { verdict: { S: ['down'] } } } }) }] },
+        filterCriteria: {
+          filters: [{ pattern: JSON.stringify({ dynamodb: { NewImage: { verdict: { S: ['down'] } } } }) }],
+        },
       },
       targetParameters: { inputTemplate: FEEDBACK_EMAIL_TEMPLATE },
       logConfiguration: { level: 'ERROR', cloudwatchLogsLogDestination: { logGroupArn: logs.logGroupArn } },
@@ -76,7 +79,8 @@ export class FeedbackNotifyConstruct extends Construct {
       topic: props.opsTopic,
       metric: dlq.metricApproximateNumberOfMessagesVisible({ period: Duration.minutes(5), statistic: 'Maximum' }),
       threshold: 1,
-      alarmDescription: 'A thumbs-down email failed 3 times or was over 1 hour old. The report stays in FeedbackTable; the email is lost.',
+      alarmDescription:
+        'A thumbs-down email failed 3 times or was over 1 hour old. The report stays in FeedbackTable; the email is lost.',
     });
   }
 }

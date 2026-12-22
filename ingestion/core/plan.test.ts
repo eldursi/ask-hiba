@@ -3,12 +3,24 @@ import { describe, expect, it } from 'vitest';
 import { contentSha } from './formats.js';
 import { METADATA_MAX_BYTES, fit, serializeMetadata, type Attributes } from './metadata.js';
 import {
-  classify, countFailure, finish, operationsFor, plan, recordChange, retryHeldBack,
-  type ReadOutcome, type Run,
+  classify,
+  countFailure,
+  finish,
+  operationsFor,
+  plan,
+  recordChange,
+  retryHeldBack,
+  type ReadOutcome,
+  type Run,
 } from './plan.js';
 import type { ListOutcome, Listing, Ref } from './scope-adapter.js';
 import {
-  emptyState, type DocRecord, type GitlabCursor, type HeldBackReason, type ListingStage, type ScopeState,
+  emptyState,
+  type DocRecord,
+  type GitlabCursor,
+  type HeldBackReason,
+  type ListingStage,
+  type ScopeState,
 } from './state.js';
 
 const RUN_A: Run = { id: 'import#A', at: '2026-12-01T03:00:00Z' };
@@ -21,16 +33,37 @@ const COMMIT = `commit:${TARGET.sha}`;
 
 const meta = (attributes: Attributes = { title: 'T' }): string => serializeMetadata(attributes);
 const stored = (v: string, body = 'body', metadata = meta()): DocRecord => ({
-  v, body: { sha: contentSha(body), etag: `e-${body}` }, meta: { sha: contentSha(metadata), etag: `e-${metadata.length}` },
+  v,
+  body: { sha: contentSha(body), etag: `e-${body}` },
+  meta: { sha: contentSha(metadata), etag: `e-${metadata.length}` },
 });
 const held = (v: string, reason: HeldBackReason, run = RUN_A.id) => ({ v, reason, at: RUN_A.at, run });
 const failure = (v: string, count: number, run: string) => ({ v, count, run });
-const state = (patch: Partial<ScopeState> = {}): ScopeState => ({ ...emptyState('gitlab', 'g/p'), cursor: OLD, ...patch });
+const state = (patch: Partial<ScopeState> = {}): ScopeState => ({
+  ...emptyState('gitlab', 'g/p'),
+  cursor: OLD,
+  ...patch,
+});
 const ref = (key: string, v: string | null = null): Ref => ({ key, path: key, v });
-const inventory = (refs: Ref[], removals: string[] = []): ListOutcome => ({ done: { kind: 'inventory', target: TARGET, refs, removals } });
-const delta = (refs: Ref[], removals: string[] = []): ListOutcome => ({ done: { kind: 'delta', target: TARGET, refs, removals } });
-const saved: ListingStage = { stage: 'listing', kind: 'inventory', target: TARGET, phase: 'tree', next: 'page-2', found: [['a.md', 'blob-a']] };
-const read = (v: string, body = 'body', metadata = meta()): ReadOutcome => ({ kind: 'read', doc: { body, metadata }, v });
+const inventory = (refs: Ref[], removals: string[] = []): ListOutcome => ({
+  done: { kind: 'inventory', target: TARGET, refs, removals },
+});
+const delta = (refs: Ref[], removals: string[] = []): ListOutcome => ({
+  done: { kind: 'delta', target: TARGET, refs, removals },
+});
+const saved: ListingStage = {
+  stage: 'listing',
+  kind: 'inventory',
+  target: TARGET,
+  phase: 'tree',
+  next: 'page-2',
+  found: [['a.md', 'blob-a']],
+};
+const read = (v: string, body = 'body', metadata = meta()): ReadOutcome => ({
+  kind: 'read',
+  doc: { body, metadata },
+  v,
+});
 const refKeys = (outcome: ReturnType<typeof plan>): string[] => outcome.refs.map((r) => r.key);
 
 describe('rule 1: removal only on a finished listing', () => {
@@ -259,7 +292,10 @@ describe('rule 8: the failure count', () => {
 
   it('a success resets the count', () => {
     const s = countFailure(countFailure(state(), 'x.md', 'blob-x', RUN_A).state, 'x.md', 'blob-x', RUN_B).state;
-    const after = recordChange(s, classify('x.md', read('blob-x'), s), RUN_C, { body: stored('b').body, meta: stored('b').meta }).state;
+    const after = recordChange(s, classify('x.md', read('blob-x'), s), RUN_C, {
+      body: stored('b').body,
+      meta: stored('b').meta,
+    }).state;
     expect(after.failures).toEqual({});
     expect(countFailure(after, 'x.md', 'blob-x', RUN_D).state.failures['x.md']?.count).toBe(1);
   });
@@ -350,11 +386,13 @@ describe('rule 9 and a call that lists again inside the same import', () => {
   const tried = state({ heldBack: { 'kept.md': held(COMMIT, 'unread-3-runs', RUN_B.id) } });
 
   it('an inventory ref of an unread-3-runs key already tried by this import is not read again', () => {
-    expect(refKeys(plan(tried, inventory([ref('kept.md', 'blob-k'), ref('new.md', 'blob-n')]), RUN_B))).toEqual(['new.md']);
+    expect(refKeys(plan(tried, inventory([ref('kept.md', 'blob-k'), ref('new.md', 'blob-n')]), RUN_B))).toEqual([
+      'new.md',
+    ]);
     expect(plan(tried, inventory([ref('kept.md', 'blob-k')]), RUN_B).retries).toEqual([]);
   });
 
-  it('a listed version that differs from the record\'s real one is a new version: read at once; a commit: record cannot tell, so it waits', () => {
+  it("a listed version that differs from the record's real one is a new version: read at once; a commit: record cannot tell, so it waits", () => {
     const real = state({ heldBack: { 'kept.md': held('blob-k', 'unread-3-runs', RUN_B.id) } });
     expect(refKeys(plan(real, inventory([ref('kept.md', 'blob-k')]), RUN_B))).toEqual([]);
     expect(refKeys(plan(real, inventory([ref('kept.md', 'blob-k2')]), RUN_B))).toEqual(['kept.md']);
@@ -404,7 +442,9 @@ describe('rule 5: the write gate, per object', () => {
   it('a new version with the same body writes only the metadata file', () => {
     const s = state({ docs: { 'd.md': stored('blob-1', 'same', meta({ title: 'Old' })) } });
     const change = classify('d.md', read('blob-2', 'same', meta({ title: 'New' })), s);
-    expect(operationsFor(change)).toEqual([{ action: 'put', object: 'meta', text: meta({ title: 'New' }), sha: contentSha(meta({ title: 'New' })) }]);
+    expect(operationsFor(change)).toEqual([
+      { action: 'put', object: 'meta', text: meta({ title: 'New' }), sha: contentSha(meta({ title: 'New' })) },
+    ]);
   });
 
   it('a changed body with the same metadata writes only the body; nothing changed writes nothing but records the new v', () => {
@@ -434,7 +474,11 @@ describe('rule 6: held back for the metadata budget', () => {
   const base = Buffer.byteLength(meta({ title: '' }), 'utf8');
   const sized = (bytes: number): string => meta({ title: 'x'.repeat(bytes - base) });
 
-  it.each([[920, 'write'], [921, 'write'], [922, 'hold']])('metadata of %i bytes: %s', (bytes, kind) => {
+  it.each([
+    [920, 'write'],
+    [921, 'write'],
+    [922, 'hold'],
+  ])('metadata of %i bytes: %s', (bytes, kind) => {
     const text = sized(bytes);
     expect(Buffer.byteLength(text, 'utf8')).toBe(bytes);
     const change = classify('m.md', read('blob-1', 'b', text), state());
@@ -447,7 +491,10 @@ describe('rule 6: held back for the metadata budget', () => {
     const text = meta({ title });
     expect(text.length).toBeLessThanOrEqual(METADATA_MAX_BYTES);
     expect(Buffer.byteLength(text, 'utf8')).toBeGreaterThan(METADATA_MAX_BYTES);
-    expect(classify('m.md', read('blob-1', 'b', text), state())).toMatchObject({ kind: 'hold', reason: 'metadata-over-budget' });
+    expect(classify('m.md', read('blob-1', 'b', text), state())).toMatchObject({
+      kind: 'hold',
+      reason: 'metadata-over-budget',
+    });
   });
 
   it('identifiers dropped by fit never hold a document back', () => {
@@ -458,13 +505,24 @@ describe('rule 6: held back for the metadata budget', () => {
   });
 
   it('a malformed metadata file is held back', () => {
-    expect(classify('m.md', read('v', 'b', '{"metadataAttributes":{"a":"flat"}}'), state())).toMatchObject({ kind: 'hold', reason: 'metadata-malformed' });
-    expect(classify('m.md', read('v', 'b', 'not json'), state())).toMatchObject({ kind: 'hold', reason: 'metadata-malformed' });
+    expect(classify('m.md', read('v', 'b', '{"metadataAttributes":{"a":"flat"}}'), state())).toMatchObject({
+      kind: 'hold',
+      reason: 'metadata-malformed',
+    });
+    expect(classify('m.md', read('v', 'b', 'not json'), state())).toMatchObject({
+      kind: 'hold',
+      reason: 'metadata-malformed',
+    });
   });
 
   it('not UTF-8 (raised by the reader) is held back with the v of the result; an empty v is rejected', () => {
     const permanent: ReadOutcome = { kind: 'permanent', v: 'blob-latin1', reason: 'not-utf8' };
-    expect(classify('n.md', permanent, state())).toEqual({ kind: 'hold', key: 'n.md', v: 'blob-latin1', reason: 'not-utf8' });
+    expect(classify('n.md', permanent, state())).toEqual({
+      kind: 'hold',
+      key: 'n.md',
+      v: 'blob-latin1',
+      reason: 'not-utf8',
+    });
     expect(() => classify('n.md', { ...permanent, v: '' }, state())).toThrow(RangeError);
     expect(() => classify('n.md', read(''), state())).toThrow(RangeError);
   });
@@ -484,7 +542,10 @@ describe('rule 7: withdrawal', () => {
   const s = state({ docs: { 'w.md': stored('blob-1') } });
 
   it('a held-back new version of a stored document yields 1 metadata-only operation that marks it deprecated', () => {
-    for (const result of [{ kind: 'permanent', v: 'blob-2', reason: 'not-utf8' }, read('blob-2', 'b', 'not json')] as ReadOutcome[]) {
+    for (const result of [
+      { kind: 'permanent', v: 'blob-2', reason: 'not-utf8' },
+      read('blob-2', 'b', 'not json'),
+    ] as ReadOutcome[]) {
       const change = classify('w.md', result, s);
       expect(change).toMatchObject({ kind: 'withdraw', key: 'w.md', v: 'blob-2' });
       expect(operationsFor(change)).toEqual([{ action: 'deprecate', object: 'meta' }]);
@@ -507,14 +568,21 @@ describe('rule 7: withdrawal', () => {
     });
     const change = classify('w.md', read('blob-3', 'body', meta({ title: 'T' })), withdrawn);
     expect(change).toMatchObject({ kind: 'write', deprecated: false });
-    expect(operationsFor(change)).toEqual([{ action: 'put', object: 'meta', text: meta({ title: 'T' }), sha: contentSha(meta({ title: 'T' })) }]);
+    expect(operationsFor(change)).toEqual([
+      { action: 'put', object: 'meta', text: meta({ title: 'T' }), sha: contentSha(meta({ title: 'T' })) },
+    ]);
     expect(recordChange(withdrawn, change, RUN_B, { meta: stored('x').meta }).state.heldBack).toEqual({});
   });
 });
 
 describe('a listing as the port returns it', () => {
   it('passes the refs through in listing order and reports the target', () => {
-    const listing: Listing = { kind: 'inventory', target: TARGET, refs: [ref('b.md', 'blob-b'), ref('a.md', 'blob-a')], removals: [] };
+    const listing: Listing = {
+      kind: 'inventory',
+      target: TARGET,
+      refs: [ref('b.md', 'blob-b'), ref('a.md', 'blob-a')],
+      removals: [],
+    };
     const p = plan(state(), { done: listing }, RUN_A);
     expect(p.refs).toEqual(listing.refs);
     expect(p.target).toBe(TARGET);

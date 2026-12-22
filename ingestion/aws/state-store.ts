@@ -10,7 +10,10 @@ import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js'
 
 /** The state files of the scope run (`StateStorePort`). Keys come from `stateKey` (core/state.ts), their 1 home. */
 export class StateStore implements StateStorePort {
-  constructor(private readonly s3: S3Sender, private readonly bucket: string) {}
+  constructor(
+    private readonly s3: S3Sender,
+    private readonly bucket: string,
+  ) {}
 
   private prefix(source: string): string {
     return `${STATE_ROOT}${source}/`;
@@ -35,10 +38,15 @@ export class StateStore implements StateStorePort {
   /** Write the state file: `If-Match: etag`, or `If-None-Match: *` when `etag` is `null`. Returns the new ETag. */
   async write(source: string, scope: string, body: string, etag: string | null): Promise<string> {
     try {
-      const out = await this.s3.send(new PutObjectCommand({
-        Bucket: this.bucket, Key: this.key(source, scope), Body: body, ContentType: 'application/json',
-        ...(etag !== null ? { IfMatch: etag } : { IfNoneMatch: '*' }),
-      }));
+      const out = await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: this.key(source, scope),
+          Body: body,
+          ContentType: 'application/json',
+          ...(etag !== null ? { IfMatch: etag } : { IfNoneMatch: '*' }),
+        }),
+      );
       return out.ETag!;
     } catch (e) {
       if (refusalStatus(e, etag !== null) !== null) throw new StateConflict(source, scope, { cause: e });
@@ -65,7 +73,9 @@ export class StateStore implements StateStorePort {
     const prefix = this.prefix(source);
     let token: string | undefined;
     do {
-      const page = await this.s3.send(new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }));
+      const page = await this.s3.send(
+        new ListObjectsV2Command({ Bucket: this.bucket, Prefix: prefix, ContinuationToken: token }),
+      );
       for (const item of page.Contents ?? []) {
         const scope = this.scopeOf(source, item.Key!);
         yield scope === null ? { invalidKey: item.Key! } : { scope };
@@ -80,7 +90,12 @@ export class StateStore implements StateStorePort {
     let scope = '';
     let roundTrip = '';
     // A malformed escape, or a scope name that `stateKey` refuses: the key is invalid, below.
-    try { scope = decodeURIComponent(encoded); roundTrip = this.key(source, scope); } catch { /* invalid */ }
+    try {
+      scope = decodeURIComponent(encoded);
+      roundTrip = this.key(source, scope);
+    } catch {
+      /* invalid */
+    }
     // A key that does not round-trip is not one of ours (wrong extension, a nested path, a bad escape, no name).
     if (!key.endsWith('.json') || roundTrip !== key) return null;
     return scope;

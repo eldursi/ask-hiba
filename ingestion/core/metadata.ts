@@ -28,7 +28,7 @@ type TypedAttribute =
  * `{value: {type, <typed>Value}}`, not a flat key to string map. An absent value is left out (an
  * unknown `modified_at` is omitted).
  */
-export function typedAttributes(attributes: Attributes): Record<string, TypedAttribute> {
+export const typedAttributes = (attributes: Attributes): Record<string, TypedAttribute> => {
   const typed: Record<string, TypedAttribute> = {};
   for (const [key, value] of Object.entries(attributes)) {
     if (value === null || value === undefined) continue;
@@ -38,20 +38,23 @@ export function typedAttributes(attributes: Attributes): Record<string, TypedAtt
     else typed[key] = { value: { type: 'STRING_LIST', stringListValue: [...value] } };
   }
   return typed;
-}
+};
 
 // `YYYY-MM-DD`, optionally followed by `T` or a space and `hh:mm[:ss[.fraction]]` and an offset (`Z`, `+hh:mm`, `+hhmm`).
-const ISO_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
+const ISO_DATE_TIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/i;
 
 /**
  * An ISO date or date-time string as epoch seconds (UTC), or null when it does not match the form above (the letters T and Z in either case) or names an
  * impossible date or time zone offset. A value without an offset is UTC; a fraction of a second is dropped. The same input
  * always gives the same number, so it never changes the metadata SHA by itself.
  */
-export function parseEpoch(raw: string): number | null {
+export const parseEpoch = (raw: string): number | null => {
   const m = ISO_DATE_TIME.exec(raw.trim());
   if (!m) return null;
-  const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0', m[6] ?? '0'].map(Number) as [number, number, number, number, number, number];
+  const [year, month, day, hour, minute, second] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0', m[6] ?? '0'].map(
+    Number,
+  ) as [number, number, number, number, number, number];
   if (hour > 23 || minute > 59 || second > 59) return null;
   const at = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
   if (at.getUTCFullYear() !== year || at.getUTCMonth() !== month - 1 || at.getUTCDate() !== day) return null;
@@ -61,15 +64,15 @@ export function parseEpoch(raw: string): number | null {
   if (zoneHours > 23 || zoneMinutes > 59) return null;
   const offsetMinutes = (zone?.startsWith('-') ? -1 : 1) * (zoneHours * 60 + zoneMinutes);
   return at.getTime() / 1000 - offsetMinutes * 60;
-}
+};
 
 /**
  * The metadata file text: typed `metadataAttributes`, keys sorted, compact (`stableJson`). Identical
  * metadata always gives identical text (the metadata SHA must be stable).
  */
-export function serializeMetadata(attributes: Attributes): string {
+export const serializeMetadata = (attributes: Attributes): string => {
   return stableJson({ metadataAttributes: typedAttributes(attributes) });
-}
+};
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -78,7 +81,7 @@ const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typ
  * exact text written. A file that is not a JSON object, or whose `metadataAttributes` is not an object
  * of typed values, is `metadata-malformed`.
  */
-export function checkBudget(text: string): BudgetReason | null {
+export const checkBudget = (text: string): BudgetReason | null => {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -87,20 +90,22 @@ export function checkBudget(text: string): BudgetReason | null {
   }
   if (!isObject(raw)) return 'metadata-malformed';
   const attributes = raw.metadataAttributes;
-  if (!isObject(attributes)
-    || !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)) {
+  if (
+    !isObject(attributes) ||
+    !Object.values(attributes).every((v) => isObject(v) && isObject(v.value) && 'type' in v.value)
+  ) {
     return 'metadata-malformed'; // not the typed shape `serializeMetadata` writes
   }
   if (Buffer.byteLength(text, 'utf8') > METADATA_MAX_BYTES) return 'metadata-over-budget';
   return null;
-}
+};
 
 /**
  * Serialize `attributes`, dropping items from the end of the list `attributes[listKey]` until the
  * file fits the budget; an empty list is absent. A file still over the budget without the list is
  * returned as is: `checkBudget` then holds the document back.
  */
-export function fit(attributes: Attributes, listKey: string): string {
+export const fit = (attributes: Attributes, listKey: string): string => {
   const list = attributes[listKey];
   const items = Array.isArray(list) ? [...(list as readonly string[])] : [];
   for (;;) {
@@ -108,11 +113,11 @@ export function fit(attributes: Attributes, listKey: string): string {
     if (items.length === 0 || checkBudget(text) === null) return text;
     items.pop();
   }
-}
+};
 
 /** The stored metadata file `text` with `deprecated: true`, in the `serializeMetadata` format. */
-export function markDeprecated(text: string): string {
+export const markDeprecated = (text: string): string => {
   const data = JSON.parse(text) as Record<string, unknown>;
   const attributes = isObject(data.metadataAttributes) ? data.metadataAttributes : {};
   return stableJson({ ...data, metadataAttributes: { ...attributes, ...typedAttributes({ deprecated: true }) } });
-}
+};

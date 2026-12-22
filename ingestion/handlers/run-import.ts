@@ -27,15 +27,22 @@ export type BuildWiring = (input: { env: Env; secrets: SecretsSender; retry: Ret
  * The rate-limited policy of 1 call. A `Retry-After` longer than the call can sleep before its time margin
  * becomes `WaitRequired`.
  */
-function workerRetry(env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>): RetryPolicy {
-  const rate = requiredInt(INGESTION_ENV.REQUESTS_PER_MINUTE, env) / (env[INGESTION_ENV.CONCURRENCY] ? requiredInt(INGESTION_ENV.CONCURRENCY, env) : 1);
+const workerRetry = (env: Env, context: Pick<LambdaCall, 'getRemainingTimeInMillis'>): RetryPolicy => {
+  const rate =
+    requiredInt(INGESTION_ENV.REQUESTS_PER_MINUTE, env) /
+    (env[INGESTION_ENV.CONCURRENCY] ? requiredInt(INGESTION_ENV.CONCURRENCY, env) : 1);
   return new RetryPolicy({
     callsPerMinute: rate,
     sleepBudget: () => (context.getRemainingTimeInMillis() - TIME_MARGIN_MS) / 1000,
   });
-}
+};
 
-export async function runImport(event: ImportEvent, context: LambdaCall, env: Env, build: BuildWiring): Promise<ScopeRunResult> {
+export const runImport = async (
+  event: ImportEvent,
+  context: LambdaCall,
+  env: Env,
+  build: BuildWiring,
+): Promise<ScopeRunResult> => {
   const source = required(INGESTION_ENV.SOURCE_NAME, env);
   const bucket = required(INGESTION_ENV.S3_BUCKET, env);
   const table = required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env);
@@ -52,4 +59,4 @@ export async function runImport(event: ImportEvent, context: LambdaCall, env: En
     corpus: new CorpusStore(s3, bucket),
     stats: () => ({ calls: retry.calls, http429: retry.http429, rateRemaining: retry.rateRemaining }),
   });
-}
+};

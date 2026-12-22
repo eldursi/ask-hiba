@@ -7,17 +7,37 @@ import { buildPageMetadata } from './confluence-content.js';
 import { IDENTIFIER_KINDS, buildMetadata } from './gitlab-content.js';
 
 type Attrs = Record<string, { value: { type: string } }>;
-const attributes = (metadataJson: string): Attrs => (JSON.parse(metadataJson) as { metadataAttributes: Attrs }).metadataAttributes;
+const attributes = (metadataJson: string): Attrs =>
+  (JSON.parse(metadataJson) as { metadataAttributes: Attrs }).metadataAttributes;
 
-const GITLAB = attributes(buildMetadata({
-  path: 'p.md', repo: 'group/repo', commitSha: 'sha', content: '---\nupdated: 2026-11-01\n---\nbody',
-  url: 'https://gitlab.example/p.md', title: 'Title',
-}, 1793491200));
-const CONFLUENCE = attributes(buildPageMetadata({
-  space: 'ENG', pageId: '1', title: 'Page', version: 3, url: 'https://wiki.example/pages/1', bodyHtml: '<p>x</p>',
-  updatedAt: '2026-11-01T10:00:00.000Z',
-}));
-const WRITERS = [['gitlab', GITLAB], ['confluence', CONFLUENCE]] as const;
+const GITLAB = attributes(
+  buildMetadata(
+    {
+      path: 'p.md',
+      repo: 'group/repo',
+      commitSha: 'sha',
+      content: '---\nupdated: 2026-11-01\n---\nbody',
+      url: 'https://gitlab.example/p.md',
+      title: 'Title',
+    },
+    1793491200,
+  ),
+);
+const CONFLUENCE = attributes(
+  buildPageMetadata({
+    space: 'ENG',
+    pageId: '1',
+    title: 'Page',
+    version: 3,
+    url: 'https://wiki.example/pages/1',
+    bodyHtml: '<p>x</p>',
+    updatedAt: '2026-11-01T10:00:00.000Z',
+  }),
+);
+const WRITERS = [
+  ['gitlab', GITLAB],
+  ['confluence', CONFLUENCE],
+] as const;
 
 describe('document metadata contract', () => {
   it('both importers write every always written key', () => {

@@ -25,12 +25,16 @@ interface AcceptClients {
 }
 
 /** Move the import's ownership record to the IndexSource execution; the request is checked first. */
-export async function accept(
-  event: { request: unknown; execution: unknown }, dataSources: Readonly<Record<string, string>>, lock: DynamoSourceLock, now?: Date,
-): Promise<{ source: string; dataSourceId: string }> {
+export const accept = async (
+  event: { request: unknown; execution: unknown },
+  dataSources: Readonly<Record<string, string>>,
+  lock: DynamoSourceLock,
+  now?: Date,
+): Promise<{ source: string; dataSourceId: string }> => {
   const request = parseIndexRequest(event.request);
   const { source } = request;
-  if (!Object.hasOwn(dataSources, source)) throw new RequestRejected(`source ${JSON.stringify(source)} is not configured`);
+  if (!Object.hasOwn(dataSources, source))
+    throw new RequestRejected(`source ${JSON.stringify(source)} is not configured`);
   try {
     await lock.takeOver(source, request.importId, parseExecution(event.execution), now);
   } catch (error) {
@@ -38,31 +42,42 @@ export async function accept(
     throw error;
   }
   return { source, dataSourceId: dataSources[source] as string };
-}
+};
 
 /**
  * `previousExecution(arn)` returns a DescribeExecution status; `activeJob(dataSourceId, jobId)` returns whether
  * that recorded job (or, for `undefined`, any job of that data source) is active. Both throw `InspectionFailed`
  * when they cannot complete (`executionStatus`, `bedrockHasActiveJob`).
  */
-export async function acquire(
-  event: { source: unknown; execution: unknown }, dataSources: Readonly<Record<string, string>>, lock: DynamoSourceLock,
+export const acquire = async (
+  event: { source: unknown; execution: unknown },
+  dataSources: Readonly<Record<string, string>>,
+  lock: DynamoSourceLock,
   previousExecution: (arn: string) => Awaitable<string>,
-  activeJob: (dataSourceId: string, jobId: string | undefined) => Awaitable<boolean>, now?: Date,
-): Promise<{ acquired: boolean }> {
+  activeJob: (dataSourceId: string, jobId: string | undefined) => Awaitable<boolean>,
+  now?: Date,
+): Promise<{ acquired: boolean }> => {
   const { source } = event;
   if (typeof source !== 'string' || !Object.hasOwn(dataSources, source)) {
     throw new InvalidEvent(`source ${JSON.stringify(source)} is not configured`);
   }
   const dataSourceId = dataSources[source] as string;
   const acquired = await lock.acquireImport(
-    source, parseExecution(event.execution), previousExecution, (jobId) => activeJob(dataSourceId, jobId), now,
+    source,
+    parseExecution(event.execution),
+    previousExecution,
+    (jobId) => activeJob(dataSourceId, jobId),
+    now,
   );
   return { acquired };
-}
+};
 
 /** The handler body over given clients, for tests; `handler` passes the real ones. */
-export async function handleAcceptance(event: Record<string, unknown>, env: Env, clients: AcceptClients): Promise<unknown> {
+export const handleAcceptance = async (
+  event: Record<string, unknown>,
+  env: Env,
+  clients: AcceptClients,
+): Promise<unknown> => {
   const dataSources = JSON.parse(required(INGESTION_ENV.DATA_SOURCES, env)) as Record<string, string>;
   const lock = new DynamoSourceLock(clients.dynamo, required(INGESTION_ENV.SYSTEM_STATE_TABLE_NAME, env), {
     importSeconds: requiredInt(INGESTION_ENV.IMPORT_OWNERSHIP_SECONDS, env),
@@ -70,18 +85,24 @@ export async function handleAcceptance(event: Record<string, unknown>, env: Env,
     drainSeconds: requiredInt(INGESTION_ENV.DRAIN_SECONDS, env),
   });
   if (event.action === 'acceptIndexRequest') {
-    return retryableAsTransient(() => accept({ request: event.request, execution: event.execution }, dataSources, lock));
+    return retryableAsTransient(() =>
+      accept({ request: event.request, execution: event.execution }, dataSources, lock),
+    );
   }
   if (event.action === 'acquireImport') {
     const knowledgeBaseId = required(INGESTION_ENV.KNOWLEDGE_BASE_ID, env);
-    return retryableAsTransient(() => acquire(
-      { source: event.source, execution: event.execution }, dataSources, lock,
-      (arn) => executionStatus(clients.sfn, arn),
-      (dataSource, jobId) => bedrockHasActiveJob(clients.bedrock, knowledgeBaseId, dataSource, jobId),
-    ));
+    return retryableAsTransient(() =>
+      acquire(
+        { source: event.source, execution: event.execution },
+        dataSources,
+        lock,
+        (arn) => executionStatus(clients.sfn, arn),
+        (dataSource, jobId) => bedrockHasActiveJob(clients.bedrock, knowledgeBaseId, dataSource, jobId),
+      ),
+    );
   }
   throw new InvalidEvent(`unknown action ${JSON.stringify(event.action)}`);
-}
+};
 
 let clients: AcceptClients | undefined;
 

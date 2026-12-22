@@ -22,14 +22,19 @@ const FIXTURES = fileURLToPath(new URL('./fixtures/', import.meta.url));
 const fixture = (name: string): string => join(FIXTURES, name);
 const BASE = ['--set', fixture('evaluation_set.json'), '--pass-marks', fixture('pass_marks.json')];
 
-async function run(args: string[], deps: Parameters<typeof main>[1] = {}) {
+const run = async (args: string[], deps: Parameters<typeof main>[1] = {}) => {
   const out: string[] = [];
   const err: string[] = [];
   const code = await main(args, { env: {}, out: (l) => out.push(l), err: (l) => err.push(l), ...deps });
   return { code, out: out.join('\n'), err: err.join('\n') };
-}
+};
 
-const score = (faithfulness: number, refusal = 'No'): JudgeScore => ({ faithfulness, correctness: 1, relevance: 0.5, refusal });
+const score = (faithfulness: number, refusal = 'No'): JudgeScore => ({
+  faithfulness,
+  correctness: 1,
+  relevance: 0.5,
+  refusal,
+});
 
 describe('offline scorer', () => {
   it('a run at its bars passes', async () => {
@@ -87,7 +92,13 @@ describe('offline scorer', () => {
   });
 
   it('an unknown --judge-model-arn flag is a usage error', async () => {
-    const r = await run([...BASE, '--observations', fixture('observations-at-pass-mark.json'), '--judge-model-arn', 'arn:x']);
+    const r = await run([
+      ...BASE,
+      '--observations',
+      fixture('observations-at-pass-mark.json'),
+      '--judge-model-arn',
+      'arn:x',
+    ]);
     expect(r.code).toBe(2);
   });
 
@@ -142,7 +153,8 @@ describe('agentcore judge run', () => {
 
 describe('company set', () => {
   // The deployer's company set at `eval/company/` wins over the sample set when it exists.
-  const runIn = async (evalDir: string) => (await run(['--observations', fixture('observations-at-pass-mark.json')], { evalDir })).code;
+  const runIn = async (evalDir: string) =>
+    (await run(['--observations', fixture('observations-at-pass-mark.json')], { evalDir })).code;
 
   it('the scorer uses the company set and pass marks when they exist', async () => {
     const evalDir = tempDir('score-eval-');

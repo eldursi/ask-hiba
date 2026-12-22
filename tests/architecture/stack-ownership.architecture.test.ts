@@ -80,7 +80,9 @@ describe('architecture: stack ownership', () => {
     });
     template.hasResourceProperties('AWS::Lambda::Function', importerProperties('confluence'));
     // With sources: the IndexSource request queue and its DLQ, and the DLQ of the ImportSource schedule.
-    const queues = Object.keys(configuredTemplate().findResources('AWS::SQS::Queue')).map((id) => id.replace(/[0-9A-F]{8}$/, ''));
+    const queues = Object.keys(configuredTemplate().findResources('AWS::SQS::Queue')).map((id) =>
+      id.replace(/[0-9A-F]{8}$/, ''),
+    );
     expect(queues.sort()).toEqual(['ImportSourceScheduleDlq', 'IndexSourceDlq', 'IndexSourceRequests']);
   });
 
@@ -94,9 +96,7 @@ describe('architecture: stack ownership', () => {
     });
     retrievalTemplate.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: Match.objectLike({
-        Statement: Match.arrayWith([
-          Match.objectLike({ Action: Match.arrayWith(['bedrock:InvokeModel']) }),
-        ]),
+        Statement: Match.arrayWith([Match.objectLike({ Action: Match.arrayWith(['bedrock:InvokeModel']) })]),
       }),
     });
   });
@@ -104,11 +104,14 @@ describe('architecture: stack ownership', () => {
   // Raw feedback must age out, and the target audit sink must share the same one-month
   // retention policy as operational logs. Collection alone is not a retention implementation.
   it('enforces one-month audit and feedback retention in the target stack', () => {
-    const feedback = Object.entries(retrievalTemplate.findResources('AWS::DynamoDB::Table'))
-      .find(([id]) => id.includes('FeedbackTable'))?.[1];
+    const feedback = Object.entries(retrievalTemplate.findResources('AWS::DynamoDB::Table')).find(([id]) =>
+      id.includes('FeedbackTable'),
+    )?.[1];
     expect(feedback).toBeDefined();
-    expect((feedback?.Properties as { TimeToLiveSpecification?: unknown }).TimeToLiveSpecification)
-      .toEqual({ AttributeName: 'ttl', Enabled: true });
+    expect((feedback?.Properties as { TimeToLiveSpecification?: unknown }).TimeToLiveSpecification).toEqual({
+      AttributeName: 'ttl',
+      Enabled: true,
+    });
     retrievalTemplate.hasResourceProperties('AWS::Logs::LogGroup', {
       LogGroupName: '/rag/audit-retrieval',
       RetentionInDays: 30,
@@ -134,7 +137,11 @@ describe('architecture: stack ownership', () => {
       expect(machine.Properties.StateMachineType ?? 'STANDARD').toBe('STANDARD'); // Express caps at 5 min
     }
     // The construct ids are ImportSource and IndexSource, the names the docs use.
-    expect(Object.keys(definitions(t)).map((id) => /^(ImportSource|IndexSource)/.exec(id)?.[1]).sort()).toEqual(['ImportSource', 'IndexSource']);
+    expect(
+      Object.keys(definitions(t))
+        .map((id) => /^(ImportSource|IndexSource)/.exec(id)?.[1])
+        .sort(),
+    ).toEqual(['ImportSource', 'IndexSource']);
   });
 
   // Each importer writes only its
@@ -146,8 +153,13 @@ describe('architecture: stack ownership', () => {
     const policies = Object.entries(configuredTemplate().findResources('AWS::IAM::Policy'));
     const writes = policies.flatMap(([id, policy]) =>
       ((policy.Properties.PolicyDocument.Statement ?? []) as unknown[])
-        .filter((st) => /dynamodb:(PutItem|UpdateItem|DeleteItem)/.test(JSON.stringify(st)) && JSON.stringify(st).includes('FreshnessTable'))
-        .map((st) => ({ id, text: JSON.stringify(st) })));
+        .filter(
+          (st) =>
+            /dynamodb:(PutItem|UpdateItem|DeleteItem)/.test(JSON.stringify(st)) &&
+            JSON.stringify(st).includes('FreshnessTable'),
+        )
+        .map((st) => ({ id, text: JSON.stringify(st) })),
+    );
     expect(writes.filter((w) => /^(GitLab|Confluence)ImportFn/.test(w.id))).toEqual([]);
     for (const prefix of ['ImportSourceMachineRole', 'IndexSourceAcceptFn']) {
       const owned = writes.filter((w) => w.id.startsWith(prefix));

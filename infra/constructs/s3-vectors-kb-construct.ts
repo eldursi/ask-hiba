@@ -10,7 +10,13 @@ import { AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId } from '
 import { CfnKnowledgeBase, CfnDataSource } from 'aws-cdk-lib/aws-bedrock';
 import { CfnVectorBucket, CfnIndex } from 'aws-cdk-lib/aws-s3vectors';
 import { Role, ServicePrincipal, PolicyStatement } from 'aws-cdk-lib/aws-iam';
-import { CfnDeliverySource, CfnDeliveryDestination, CfnDelivery, MetricFilter, FilterPattern } from 'aws-cdk-lib/aws-logs';
+import {
+  CfnDeliverySource,
+  CfnDeliveryDestination,
+  CfnDelivery,
+  MetricFilter,
+  FilterPattern,
+} from 'aws-cdk-lib/aws-logs';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { IBucket } from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
@@ -38,13 +44,7 @@ import { EMBEDDING_DIMENSIONS, TEXT_KEY } from '../../contracts/runtime-constant
 // (S3 Vectors allows ≤10 non-filterable keys).
 // Hybrid search: the KB's chunk-text key, made full-text searchable.
 
-const NON_FILTERABLE_METADATA_KEYS = [
-  'AMAZON_BEDROCK_TEXT',
-  'AMAZON_BEDROCK_METADATA',
-  'url',
-  'title',
-  'commit',
-];
+const NON_FILTERABLE_METADATA_KEYS = ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA', 'url', 'title', 'commit'];
 
 export interface S3VectorsKbConstructProps {
   readonly knowledgeBaseName: string;
@@ -137,7 +137,9 @@ export class S3VectorsKbConstruct extends Construct {
         // A wildcard id: the exact KB id would make the role depend on the KB that uses it (circular).
         conditions: {
           StringEquals: { 'aws:SourceAccount': stack.account },
-          ArnLike: { 'aws:SourceArn': stack.formatArn({ service: 'bedrock', resource: 'knowledge-base', resourceName: '*' }) },
+          ArnLike: {
+            'aws:SourceArn': stack.formatArn({ service: 'bedrock', resource: 'knowledge-base', resourceName: '*' }),
+          },
         },
       }),
     });

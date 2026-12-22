@@ -16,7 +16,7 @@ import { FakeFreshnessCheck } from '../fake/fake-freshness-check.js';
 import { FakeNonAnswerCheck } from '../fake/fake-non-answer-check.js';
 import { TEST_DEADLINE_MS } from '../../../tests/support/query-test-values.js';
 
-function mockClient(handler: (input: any) => unknown): GuardrailClient & { inputs: any[] } {
+const mockClient = (handler: (input: any) => unknown): GuardrailClient & { inputs: any[] } => {
   const inputs: any[] = [];
   return {
     inputs,
@@ -25,7 +25,7 @@ function mockClient(handler: (input: any) => unknown): GuardrailClient & { input
       return handler(command.input);
     },
   };
-}
+};
 
 const CFG = { guardrailIdentifier: 'gr-1', guardrailVersion: 'DRAFT' };
 
@@ -36,10 +36,14 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
     const client = mockClient(() => ({
       action: 'NONE',
       assessments: [
-        { contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.95, action: 'NONE', detected: false }] } },
+        {
+          contextualGroundingPolicy: {
+            filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.95, action: 'NONE', detected: false }],
+          },
+        },
       ],
     }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','answer', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'answer', 'evidence');
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.grounded).toBe(true);
     // verify the contextual-grounding request shape
@@ -62,14 +66,12 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
       assessments: [
         {
           contextualGroundingPolicy: {
-            filters: [
-              { type: 'GROUNDING', threshold: 0.8, score: 0.2, action: 'BLOCKED', detected: true },
-            ],
+            filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.2, action: 'BLOCKED', detected: true }],
           },
         },
       ],
     }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','ungrounded answer', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'ungrounded answer', 'evidence');
     expect(res.ok).toBe(true);
     if (res.ok) {
       expect(res.value.grounded).toBe(false);
@@ -84,9 +86,15 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
   it('returns grounded=false when the GROUNDING filter detected ungroundedness despite action=NONE', async () => {
     const client = mockClient(() => ({
       action: 'NONE',
-      assessments: [{ contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.1, action: 'NONE', detected: true }] } }],
+      assessments: [
+        {
+          contextualGroundingPolicy: {
+            filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.1, action: 'NONE', detected: true }],
+          },
+        },
+      ],
     }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','ungrounded', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'ungrounded', 'evidence');
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.grounded).toBe(false);
   });
@@ -95,9 +103,11 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
   it('returns grounded=false when the GROUNDING score is below its threshold', async () => {
     const client = mockClient(() => ({
       action: 'NONE',
-      assessments: [{ contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.5, action: 'NONE' }] } }],
+      assessments: [
+        { contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.5, action: 'NONE' }] } },
+      ],
     }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','weak', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'weak', 'evidence');
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.value.grounded).toBe(false);
   });
@@ -106,7 +116,7 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
   // must NOT be reported as grounded - it surfaces a config error instead of failing open.
   it('refuses the request (error) when action=NONE but contextual grounding did not run', async () => {
     const client = mockClient(() => ({ action: 'NONE', assessments: [] }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','answer', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'answer', 'evidence');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.kind).toBe('grounding/backend-unavailable');
   });
@@ -116,9 +126,11 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
   it('refuses the request when only a RELEVANCE filter ran (no GROUNDING)', async () => {
     const client = mockClient(() => ({
       action: 'NONE',
-      assessments: [{ contextualGroundingPolicy: { filters: [{ type: 'RELEVANCE', threshold: 0.5, score: 0.9, action: 'NONE' }] } }],
+      assessments: [
+        { contextualGroundingPolicy: { filters: [{ type: 'RELEVANCE', threshold: 0.5, score: 0.9, action: 'NONE' }] } },
+      ],
     }));
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','answer', 'evidence');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'answer', 'evidence');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.kind).toBe('grounding/backend-unavailable');
   });
@@ -130,7 +142,7 @@ describe('GuardrailsGrounding (mock client, no AWS calls)', () => {
         throw Object.assign(new Error('guardrail down'), { name: 'InternalServerException' });
       },
     };
-    const res = await new GuardrailsGrounding(client, CFG).check('the user question','a', 'e');
+    const res = await new GuardrailsGrounding(client, CFG).check('the user question', 'a', 'e');
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.kind).toBe('grounding/backend-unavailable');
   });
@@ -163,7 +175,11 @@ describe('contextual-grounding input limits', () => {
   const okResponse = () => ({
     action: 'NONE',
     assessments: [
-      { contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.95, action: 'NONE', detected: false }] } },
+      {
+        contextualGroundingPolicy: {
+          filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.95, action: 'NONE', detected: false }],
+        },
+      },
     ],
   });
   const sent = (client: any) => ({
@@ -177,7 +193,9 @@ describe('contextual-grounding input limits', () => {
     const res = await new GuardrailsGrounding(client, CFG).check('q'.repeat(4000), 'answer', 'evidence');
     expect(sent(client).query).toHaveLength(1000);
     // The truncation is recorded in the steps, so a weakened check is never silent.
-    expect(res.ok && (res.value.steps ?? []).find((t) => t.type === 'grounding:input-truncated')?.detail).toContain('query');
+    expect(res.ok && (res.value.steps ?? []).find((t) => t.type === 'grounding:input-truncated')?.detail).toContain(
+      'query',
+    );
   });
 
   // The limit depends on the Region, and the number the user-guide prose page quotes is the wrong one for us.
@@ -215,7 +233,11 @@ describe('contextual-grounding input limits', () => {
     const client = mockClient(() => ({
       action: 'GUARDRAIL_INTERVENED',
       assessments: [
-        { contextualGroundingPolicy: { filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.2, action: 'BLOCKED', detected: true }] } },
+        {
+          contextualGroundingPolicy: {
+            filters: [{ type: 'GROUNDING', threshold: 0.8, score: 0.2, action: 'BLOCKED', detected: true }],
+          },
+        },
       ],
     }));
     const res = await new GuardrailsGrounding(client, CFG).check('q'.repeat(4000), 'answer', 'evidence');
@@ -242,21 +264,28 @@ describe('contextual-grounding input limits', () => {
 
   it.each([
     { label: 'accepted answer', nonAnswerCheck: new FakeNonAnswerCheck(true), outcome: 'answered' },
-    { label: 'non-answer refusal', nonAnswerCheck: new FakeNonAnswerCheck(false, [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }]), outcome: 'refused' },
+    {
+      label: 'non-answer refusal',
+      nonAnswerCheck: new FakeNonAnswerCheck(false, [{ step: 0, type: 'non-answer-check', detail: 'NO_ANSWER' }]),
+      outcome: 'refused',
+    },
     { label: 'non-answer outage', nonAnswerCheck: new FakeNonAnswerCheck(true, [], true), outcome: 'answered' },
-  ])('records grounding:input-truncated in the audit log through handleQuery on a >1,000-char question ($label)', async ({ nonAnswerCheck, outcome }) => {
-    const audit = new FakeAuditLog();
-    const answerPath = new AnswerPath({
-      generation: new FakeAnswerGeneration(),
-      costGuard: new FakeCostGuard(),
-      freshnessCheck: new FakeFreshnessCheck(),
-      conversation: new Conversation(new FakeConversationStore(), 6),
-      answerPolicy: new AnswerPolicy(new GuardrailsGrounding(mockClient(okResponse), CFG), nonAnswerCheck),
-    });
-    const res = await handleQuery(answerPath, audit, { text: 'q'.repeat(1500) }, { deadlineMs: TEST_DEADLINE_MS });
-    expect(res.status).toBe(200);
-    expect(audit.events[0]?.outcome).toBe(outcome);
-    const truncation = (audit.events[0]?.steps ?? []).find((s) => s.type === 'grounding:input-truncated');
-    expect(truncation?.detail).toContain('query');
-  });
+  ])(
+    'records grounding:input-truncated in the audit log through handleQuery on a >1,000-char question ($label)',
+    async ({ nonAnswerCheck, outcome }) => {
+      const audit = new FakeAuditLog();
+      const answerPath = new AnswerPath({
+        generation: new FakeAnswerGeneration(),
+        costGuard: new FakeCostGuard(),
+        freshnessCheck: new FakeFreshnessCheck(),
+        conversation: new Conversation(new FakeConversationStore(), 6),
+        answerPolicy: new AnswerPolicy(new GuardrailsGrounding(mockClient(okResponse), CFG), nonAnswerCheck),
+      });
+      const res = await handleQuery(answerPath, audit, { text: 'q'.repeat(1500) }, { deadlineMs: TEST_DEADLINE_MS });
+      expect(res.status).toBe(200);
+      expect(audit.events[0]?.outcome).toBe(outcome);
+      const truncation = (audit.events[0]?.steps ?? []).find((s) => s.type === 'grounding:input-truncated');
+      expect(truncation?.detail).toContain('query');
+    },
+  );
 });

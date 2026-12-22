@@ -15,11 +15,11 @@ export interface FetchCall {
 const registry = new Map<string, unknown>();
 
 /** Replaces `useApi`: returns the fake registered for the ref's id, and fails loudly otherwise. */
-export function fakeUseApi(ref: { id: string }): unknown {
+export const fakeUseApi = (ref: { id: string }): unknown => {
   const api = registry.get(ref.id);
   if (!api) throw new Error(`no fake Backstage API registered for ${ref.id}`);
   return api;
-}
+};
 
 export const DISCOVERY_ORIGIN = 'http://backstage.test';
 
@@ -29,7 +29,7 @@ export interface BackstageSetup {
 }
 
 /** Registers fresh fakes and returns the list every `fetchApi.fetch` call is recorded in. */
-export function setUpBackstage({ respond }: BackstageSetup): { calls: FetchCall[] } {
+export const setUpBackstage = ({ respond }: BackstageSetup): { calls: FetchCall[] } => {
   const calls: FetchCall[] = [];
   registry.clear();
   registry.set('core.discovery', {
@@ -43,16 +43,16 @@ export function setUpBackstage({ respond }: BackstageSetup): { calls: FetchCall[
     },
   });
   return { calls };
-}
+};
 
-export function json(status: number, body: unknown): Response {
+export const json = (status: number, body: unknown): Response => {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
   });
-}
+};
 
 /** Renders inside a Material-UI v4 theme, as the Backstage app shell does. */
-export function renderInTheme(ui: ReactElement, theme: Theme = createTheme()): RenderResult {
+export const renderInTheme = (ui: ReactElement, theme: Theme = createTheme()): RenderResult => {
   return render(<ThemeProvider theme={theme}>{ui}</ThemeProvider>);
-}
+};

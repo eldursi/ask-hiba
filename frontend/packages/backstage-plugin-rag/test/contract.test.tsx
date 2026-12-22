@@ -25,12 +25,12 @@ interface Contract {
 // A path, not `new URL(..., import.meta.url)`: Vite rewrites that pattern into an asset URL.
 const contractPath = join(
   dirname(fileURLToPath(import.meta.url)),
-  '../../../../contracts/query-response.contract.json'
+  '../../../../contracts/query-response.contract.json',
 );
 const contract = JSON.parse(readFileSync(contractPath, 'utf8')) as Contract;
 
 /** Renders the widget, asks once with `body` as the 200 response, and returns the open panel. */
-async function renderAnswer(body: unknown): Promise<HTMLElement> {
+const renderAnswer = async (body: unknown): Promise<HTMLElement> => {
   setUpBackstage({ respond: () => json(200, body) });
   renderInTheme(<RagChatWidget />);
   const user = userEvent.setup();
@@ -40,7 +40,7 @@ async function renderAnswer(body: unknown): Promise<HTMLElement> {
   await user.keyboard('{Enter}');
   await waitFor(() => expect(panel.querySelector('.rag-chat__answer')).not.toBeNull());
   return panel;
-}
+};
 
 describe('query response contract (plugin half)', () => {
   it('the fixture carries exactly the contract index fields', () => {
@@ -55,7 +55,7 @@ describe('query response contract (plugin half)', () => {
     // `index` is rebuilt from the contract's field list: rename a field there and the client drops
     // the whole object (all-or-nothing), so the index line below disappears.
     const index = Object.fromEntries(
-      contract.indexFields.map((field) => [field, (fixture.index as Record<string, unknown>)[field]])
+      contract.indexFields.map((field) => [field, (fixture.index as Record<string, unknown>)[field]]),
     );
     const panel = await renderAnswer({ ...fixture, index });
 

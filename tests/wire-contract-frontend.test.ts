@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { repoPath } from './support/repo.js';
 
 /** Field names declared by the /query response interfaces in the serving module. */
-function serverResponseFields(): Set<string> {
+const serverResponseFields = (): Set<string> => {
   const src = readFileSync(repoPath(join('src/modules/serving/query-handler.ts')), 'utf8');
   const names = new Set<string>();
   for (const iface of ['ResponseDiagnostics', 'AnswerBody', 'ErrorBody']) {
@@ -17,15 +17,15 @@ function serverResponseFields(): Set<string> {
   }
   expect(names.size, 'no response fields parsed out of query-handler.ts').toBeGreaterThan(5);
   return names;
-}
+};
 
 /** Field names the browser client reads off the parsed body. */
-function clientReadFields(): string[] {
+const clientReadFields = (): string[] => {
   const src = readFileSync(repoPath(join('frontend/packages/backstage-plugin-rag/src/chat/client.ts')), 'utf8');
   const names = [...new Set([...src.matchAll(/\bbody\.(\w+)/g)].map((m) => m[1]!))];
   expect(names.length, 'no `body.<field>` reads found - client.ts changed shape').toBeGreaterThan(5);
   return names.sort();
-}
+};
 
 describe('the browser client and the serving response agree on field names', () => {
   it.each(clientReadFields())('server still sends `%s`', (field) => {

@@ -3,7 +3,12 @@
 // Tests: infra/constructs/sync-timing.test.ts, tests/architecture/sync-cadence.architecture.test.ts.
 import { Duration } from 'aws-cdk-lib';
 import { JitterType, type RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
-import { BATCH_SIZE, TIME_MARGIN_MS, TRANSIENT_ERROR_NAME, type SyncSource } from '../../contracts/runtime-constants.js';
+import {
+  BATCH_SIZE,
+  TIME_MARGIN_MS,
+  TRANSIENT_ERROR_NAME,
+  type SyncSource,
+} from '../../contracts/runtime-constants.js';
 
 export const SYNC_TIMING = {
   /** The Lambda maximum. `importerFunction` sets it on both importers. */
@@ -30,7 +35,9 @@ export const SYNC_TIMING = {
   getJobTimeout: Duration.seconds(30),
 } as const;
 /** Import ownership: execution start + the import timeout + the queue handoff (ADR-0022). */
-export const IMPORT_LOCK = Duration.seconds(SYNC_TIMING.importTimeout.toSeconds() + SYNC_TIMING.queueHandoff.toSeconds());
+export const IMPORT_LOCK = Duration.seconds(
+  SYNC_TIMING.importTimeout.toSeconds() + SYNC_TIMING.queueHandoff.toSeconds(),
+);
 /** Index ownership: the IndexSource start + its timeout. */
 export const INDEX_LOCK = SYNC_TIMING.indexTimeout;
 
@@ -43,16 +50,17 @@ export const SYNC_SCHEDULE_HOURS_UTC = [3, 12] as const;
 /** The EventBridge Scheduler expression of `SYNC_SCHEDULE_HOURS_UTC`. */
 export const SYNC_SCHEDULE_EXPRESSION = `cron(0 ${SYNC_SCHEDULE_HOURS_UTC.join(',')} * * ? *)`;
 
-function longestScheduleGapHours(hours: readonly number[]): number {
+const longestScheduleGapHours = (hours: readonly number[]): number => {
   const sorted = [...hours].sort((a, b) => a - b);
   return Math.max(...sorted.map((h, i) => (i === sorted.length - 1 ? sorted[0]! + 24 - h : sorted[i + 1]! - h)));
-}
+};
 
 /**
  * The longest silence a healthy system can produce: the longest schedule gap plus 1 healthy run.
  * With [3, 12] the gaps are 9 h and 15 h, so 15 + 4 = 19 h.
  */
-export const MAX_HEALTHY_LAST_COMPLETE_SYNC_SILENCE_HOURS = longestScheduleGapHours(SYNC_SCHEDULE_HOURS_UTC) + HEALTHY_RUN_HOURS;
+export const MAX_HEALTHY_LAST_COMPLETE_SYNC_SILENCE_HOURS =
+  longestScheduleGapHours(SYNC_SCHEDULE_HOURS_UTC) + HEALTHY_RUN_HOURS;
 // 2-hour periods: CloudWatch caps an alarm's evaluation range at 1 day when the period is under 1 h,
 // and at 7 days otherwise (PutMetricAlarm, `Period`).
 export const FRESHNESS_ALARM_PERIOD = Duration.hours(2);
@@ -83,33 +91,67 @@ export const IMPORT_STEP_HEADROOM_SECONDS =
 // Native retriers. A retry repeats a refused or idempotent call, never a call that may have written documents.
 /** A refused call never ran (reserved concurrency). No jitter: the total wait outlasts 1 importer call. */
 export const IMPORT_THROTTLE_RETRY: RetryProps = {
-  errors: ['Lambda.TooManyRequestsException'], maxAttempts: 6,
-  interval: Duration.seconds(30), backoffRate: 2, maxDelay: Duration.seconds(300), jitterStrategy: JitterType.NONE,
+  errors: ['Lambda.TooManyRequestsException'],
+  maxAttempts: 6,
+  interval: Duration.seconds(30),
+  backoffRate: 2,
+  maxDelay: Duration.seconds(300),
+  jitterStrategy: JitterType.NONE,
 };
 /** The acceptance and finalisation Lambdas: each call is idempotent (the same item, the same commit). `TransientAwsError` is the name the handlers give a transient SDK failure. */
 export const CONTROL_RETRY: RetryProps = {
-  errors: ['Lambda.ServiceException', 'Lambda.AWSLambdaException', 'Lambda.SdkClientException',
-    'Lambda.TooManyRequestsException', 'States.Timeout', 'Sandbox.Timedout', TRANSIENT_ERROR_NAME],
-  maxAttempts: 3, interval: Duration.seconds(2), backoffRate: 2, jitterStrategy: JitterType.FULL,
+  errors: [
+    'Lambda.ServiceException',
+    'Lambda.AWSLambdaException',
+    'Lambda.SdkClientException',
+    'Lambda.TooManyRequestsException',
+    'States.Timeout',
+    'Sandbox.Timedout',
+    TRANSIENT_ERROR_NAME,
+  ],
+  maxAttempts: 3,
+  interval: Duration.seconds(2),
+  backoffRate: 2,
+  jitterStrategy: JitterType.FULL,
 };
 /** The native ownership writes. `ConditionalCheckFailed` is an answer, never retried. */
 export const DYNAMO_LOCK_RETRY: RetryProps = {
-  errors: ['DynamoDB.ProvisionedThroughputExceededException', 'DynamoDB.RequestLimitExceeded',
-    'DynamoDB.ThrottlingException', 'DynamoDB.InternalServerErrorException', 'States.Timeout'],
-  maxAttempts: 4, interval: Duration.seconds(2), backoffRate: 2, jitterStrategy: JitterType.FULL,
+  errors: [
+    'DynamoDB.ProvisionedThroughputExceededException',
+    'DynamoDB.RequestLimitExceeded',
+    'DynamoDB.ThrottlingException',
+    'DynamoDB.InternalServerErrorException',
+    'States.Timeout',
+  ],
+  maxAttempts: 4,
+  interval: Duration.seconds(2),
+  backoffRate: 2,
+  jitterStrategy: JitterType.FULL,
 };
 /** SQS and SNS sends. A repeated indexing request has the same body; the consumer's fixed run name absorbs it. */
 export const SEND_RETRY: RetryProps = {
-  errors: ['States.TaskFailed'], maxAttempts: 3, interval: Duration.seconds(5), backoffRate: 2, jitterStrategy: JitterType.FULL,
+  errors: ['States.TaskFailed'],
+  maxAttempts: 3,
+  interval: Duration.seconds(5),
+  backoffRate: 2,
+  jitterStrategy: JitterType.FULL,
 };
 /** StartIngestionJob refusals that prove no job started (the AWS sample waits 300 s). */
 export const INDEX_CAPACITY_RETRY: RetryProps = {
-  errors: ['BedrockAgent.ConflictException', 'BedrockAgent.ServiceQuotaExceededException', 'BedrockAgent.ThrottlingException'],
-  maxAttempts: 3, interval: Duration.seconds(300), backoffRate: 1,
+  errors: [
+    'BedrockAgent.ConflictException',
+    'BedrockAgent.ServiceQuotaExceededException',
+    'BedrockAgent.ThrottlingException',
+  ],
+  maxAttempts: 3,
+  interval: Duration.seconds(300),
+  backoffRate: 1,
 };
 /** GetIngestionJob errors that the next 60 s poll retries (ADR-0022): no immediate retry. */
 export const TRANSIENT_INDEX_READ_ERRORS = [
-  'States.Timeout', 'BedrockAgent.InternalServerException', 'BedrockAgent.ServiceUnavailableException',
+  'States.Timeout',
+  'BedrockAgent.InternalServerException',
+  'BedrockAgent.ServiceUnavailableException',
   'BedrockAgent.ThrottlingException',
 ];
 
@@ -128,34 +170,46 @@ export const SOURCE_IMPORT_DEFAULTS: Readonly<Record<SyncSource, SourceImportSet
  */
 export const IMPORT_REQUESTS_PER_DOCUMENT: Readonly<Record<SyncSource, number>> = { gitlab: 2, confluence: 1 };
 /** Worst-case seconds of 1 step: each call is paced at requestsPerMinute / concurrency (`workerRetry` in ingestion/handlers/run-import.ts). */
-export function importStepSeconds(source: SyncSource, settings: SourceImportSettings): number {
+export const importStepSeconds = (source: SyncSource, settings: SourceImportSettings): number => {
   return (BATCH_SIZE * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60 * settings.concurrency) / settings.requestsPerMinute;
-}
+};
 export const MAX_IMPORT_CONCURRENCY = 40; // Application cost cap, not the Distributed Map service limit.
-export function sourceImportSettings(raw: unknown, source: SyncSource): SourceImportSettings {
+export const sourceImportSettings = (raw: unknown, source: SyncSource): SourceImportSettings => {
   const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
   const given = (parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>)[source] : undefined) ?? {};
-  if (typeof given !== 'object' || given === null || Array.isArray(given)) throw new Error(`context sourceImport.${source} must be an object`);
+  if (typeof given !== 'object' || given === null || Array.isArray(given))
+    throw new Error(`context sourceImport.${source} must be an object`);
   const merged = { ...SOURCE_IMPORT_DEFAULTS[source], ...given } as Record<string, unknown>;
   for (const [key, value] of Object.entries(merged)) {
-    if (!(key in SOURCE_IMPORT_DEFAULTS[source])) throw new Error(`context sourceImport.${source}.${key} is not a setting`);
-    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) throw new Error(`context sourceImport.${source}.${key} must be a positive integer`);
+    if (!(key in SOURCE_IMPORT_DEFAULTS[source]))
+      throw new Error(`context sourceImport.${source}.${key} is not a setting`);
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1)
+      throw new Error(`context sourceImport.${source}.${key} must be a positive integer`);
   }
   const settings = merged as unknown as SourceImportSettings;
-  if (settings.concurrency > MAX_IMPORT_CONCURRENCY) throw new Error(`context sourceImport.${source}.concurrency exceeds the application cap ${MAX_IMPORT_CONCURRENCY}`);
+  if (settings.concurrency > MAX_IMPORT_CONCURRENCY)
+    throw new Error(`context sourceImport.${source}.concurrency exceeds the application cap ${MAX_IMPORT_CONCURRENCY}`);
   const step = importStepSeconds(source, settings);
   if (step > IMPORT_STEP_HEADROOM_SECONDS) {
-    const maxConcurrency = Math.floor((IMPORT_STEP_HEADROOM_SECONDS * settings.requestsPerMinute) / (BATCH_SIZE * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60));
-    throw new Error(`context sourceImport.${source}.concurrency ${settings.concurrency} at requestsPerMinute ${settings.requestsPerMinute} makes 1 step of ` +
-      `${BATCH_SIZE} documents take ${step} s, over the ${IMPORT_STEP_HEADROOM_SECONDS} s left below the importer Duration alarm; ` +
-      (maxConcurrency >= 1 ? `use concurrency ${maxConcurrency} or less, or raise requestsPerMinute` : 'raise requestsPerMinute'));
+    const maxConcurrency = Math.floor(
+      (IMPORT_STEP_HEADROOM_SECONDS * settings.requestsPerMinute) /
+        (BATCH_SIZE * IMPORT_REQUESTS_PER_DOCUMENT[source] * 60),
+    );
+    throw new Error(
+      `context sourceImport.${source}.concurrency ${settings.concurrency} at requestsPerMinute ${settings.requestsPerMinute} makes 1 step of ` +
+        `${BATCH_SIZE} documents take ${step} s, over the ${IMPORT_STEP_HEADROOM_SECONDS} s left below the importer Duration alarm; ` +
+        (maxConcurrency >= 1
+          ? `use concurrency ${maxConcurrency} or less, or raise requestsPerMinute`
+          : 'raise requestsPerMinute'),
+    );
   }
   return settings;
-}
+};
 // The list and the per-item results share the 256 KiB state-data quota, a hard Step Functions quota.
 // The Map output drops the list, so the state data holds the names once. Keep headroom for service outputs.
 export const STATE_DATA_LIMIT_BYTES = 200_000;
-export function checkImportPayload(source: SyncSource, projectsOrSpaces: readonly string[]): void {
+export const checkImportPayload = (source: SyncSource, projectsOrSpaces: readonly string[]): void => {
   const bytes = 4096 + Buffer.byteLength(JSON.stringify(projectsOrSpaces)) + projectsOrSpaces.length * 120;
-  if (bytes > STATE_DATA_LIMIT_BYTES) throw new Error(`${source}: import state data needs about ${bytes} bytes, over ${STATE_DATA_LIMIT_BYTES}`);
-}
+  if (bytes > STATE_DATA_LIMIT_BYTES)
+    throw new Error(`${source}: import state data needs about ${bytes} bytes, over ${STATE_DATA_LIMIT_BYTES}`);
+};

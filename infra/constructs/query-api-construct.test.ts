@@ -18,8 +18,9 @@ describe('QueryApiConstruct', () => {
 
   // Inference on an inference profile needs only bedrock:InvokeModel; no runtime code reads the profile.
   it('grants the query role no bedrock:GetInferenceProfile', () => {
-    const policies = Object.entries(template.findResources('AWS::IAM::Policy'))
-      .filter(([id]) => id.startsWith('QueryApiQueryFn'));
+    const policies = Object.entries(template.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('QueryApiQueryFn'),
+    );
     expect(policies.length).toBeGreaterThan(0);
     expect(JSON.stringify(policies)).toContain('bedrock:InvokeModel');
     expect(JSON.stringify(policies)).not.toContain('bedrock:GetInferenceProfile');

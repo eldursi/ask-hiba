@@ -28,7 +28,7 @@ export interface OpsAlarmProps {
 
 // Notifies on both breach AND recovery (addAlarmAction + addOkAction) so a resolved incident is
 // visible in the same channel, not just the raising of it.
-export function opsAlarm(scope: Construct, id: string, props: OpsAlarmProps): Alarm {
+export const opsAlarm = (scope: Construct, id: string, props: OpsAlarmProps): Alarm => {
   const alarm = new Alarm(scope, id, {
     metric: props.metric,
     threshold: props.threshold,
@@ -41,23 +41,36 @@ export function opsAlarm(scope: Construct, id: string, props: OpsAlarmProps): Al
   alarm.addAlarmAction(action);
   alarm.addOkAction(action);
   return alarm;
-}
+};
 
 // The 2 execution alarms of 1 sync machine: `TimedOutExecutionsAlarm` and `AbortedExecutionsAlarm`. A
 // machine timeout or a manual stop is not catchable in-machine, so without them a stuck run would page nobody.
-export function executionAlarms(scope: Construct, machine: StateMachine, topic: ITopic, name: string): void {
+export const executionAlarms = (scope: Construct, machine: StateMachine, topic: ITopic, name: string): void => {
   const period = { period: Duration.hours(6) };
   // No failed-execution alarm: every failure path of the sync machines sends its own email,
   // which names the source and the error, so an alarm would be a 2nd email for the same failure. A
   // timeout or an abort ends the run without that email, so both keep an alarm.
   const alarms = [
-    { id: 'TimedOutExecutionsAlarm', metric: machine.metricTimedOut(period), what: 'an execution that hit its timeout (not catchable in-machine)' },
-    { id: 'AbortedExecutionsAlarm', metric: machine.metricAborted(period), what: 'an aborted execution (a manual stop leaves its source locks until they expire)' },
+    {
+      id: 'TimedOutExecutionsAlarm',
+      metric: machine.metricTimedOut(period),
+      what: 'an execution that hit its timeout (not catchable in-machine)',
+    },
+    {
+      id: 'AbortedExecutionsAlarm',
+      metric: machine.metricAborted(period),
+      what: 'an aborted execution (a manual stop leaves its source locks until they expire)',
+    },
   ];
   for (const a of alarms) {
-    opsAlarm(scope, a.id, { topic, metric: a.metric, threshold: 1, alarmDescription: `${name} state machine had ${a.what}` });
+    opsAlarm(scope, a.id, {
+      topic,
+      metric: a.metric,
+      threshold: 1,
+      alarmDescription: `${name} state machine had ${a.what}`,
+    });
   }
-}
+};
 
 export interface LogEventAlarmProps {
   readonly topic: ITopic;
@@ -75,7 +88,7 @@ export interface LogEventAlarmProps {
 
 // A metric filter `<id>Filter` that counts 1 logged event, and an alarm `<id>Alarm` on any
 // occurrence. Returns the metric so a dashboard can draw it.
-export function logEventAlarm(scope: Construct, id: string, props: LogEventAlarmProps): IMetric {
+export const logEventAlarm = (scope: Construct, id: string, props: LogEventAlarmProps): IMetric => {
   const filter = new MetricFilter(scope, `${id}Filter`, {
     logGroup: props.logGroup,
     filterPattern: FilterPattern.literal(`"${props.event}"`),
@@ -87,4 +100,4 @@ export function logEventAlarm(scope: Construct, id: string, props: LogEventAlarm
   const metric = filter.metric({ statistic: 'Sum', period: props.period });
   opsAlarm(scope, `${id}Alarm`, { topic: props.topic, metric, threshold: 1, alarmDescription: props.alarmDescription });
   return metric;
-}
+};

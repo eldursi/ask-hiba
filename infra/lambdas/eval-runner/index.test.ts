@@ -9,7 +9,13 @@ import { handler } from './index.js';
 
 const SET = {
   cases: [
-    { id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'security/retention.md', expectAnswerContains: '90 days' },
+    {
+      id: 'f1',
+      category: 'factual',
+      query: 'how long are logs kept?',
+      expectSource: 'security/retention.md',
+      expectAnswerContains: '90 days',
+    },
     { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
   ],
 };
@@ -43,9 +49,15 @@ const stubQuery = (reply: (text: string) => unknown): string[] => {
 
 describe('scheduled evaluation runner', () => {
   it('runs the bundled cases against /query and logs the result with exit code 0', async () => {
-    const asked = stubQuery((text) => (text.includes('CEO')
-      ? { refused: true, answer: '', citations: [] }
-      : { refused: false, answer: 'logs are kept 90 days', citations: [{ sourceUri: 's3://corpus/gitlab/security/retention.md' }] }));
+    const asked = stubQuery((text) =>
+      text.includes('CEO')
+        ? { refused: true, answer: '', citations: [] }
+        : {
+            refused: false,
+            answer: 'logs are kept 90 days',
+            citations: [{ sourceUri: 's3://corpus/gitlab/security/retention.md' }],
+          },
+    );
     expect(await handler()).toEqual({ exitCode: 0 });
     expect(asked).toEqual(SET.cases.map((c) => c.query));
     const lines = vi.mocked(console.log).mock.calls.map((c) => String(c[0]));

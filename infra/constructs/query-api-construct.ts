@@ -4,7 +4,15 @@
 import { Duration } from 'aws-cdk-lib';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
 import { Runtime, Tracing, ParamsAndSecretsLayerVersion, ParamsAndSecretsVersions } from 'aws-cdk-lib/aws-lambda';
-import { RestApi, CfnRestApi, EndpointType, LambdaIntegration, AuthorizationType, Cors, ResponseType } from 'aws-cdk-lib/aws-apigateway';
+import {
+  RestApi,
+  CfnRestApi,
+  EndpointType,
+  LambdaIntegration,
+  AuthorizationType,
+  Cors,
+  ResponseType,
+} from 'aws-cdk-lib/aws-apigateway';
 import { PolicyStatement, Effect } from 'aws-cdk-lib/aws-iam';
 import type { ITable } from 'aws-cdk-lib/aws-dynamodb';
 import type { ILogGroup } from 'aws-cdk-lib/aws-logs';
@@ -22,7 +30,15 @@ import { createQueryGuardrails } from './query-guardrails.js';
 import { toQueryLambdaEnv, type QueryContext } from '../../contracts/query-settings.js';
 import { leadingKeysCondition } from './leading-keys.js';
 
-const ENTRY = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src', 'implementations', 'serving', 'entry.ts');
+const ENTRY = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+  'src',
+  'implementations',
+  'serving',
+  'entry.ts',
+);
 
 // Query Lambda memory. Sized for cold-start CPU (the whole SDK is bundled), not for throughput.
 const QUERY_MEMORY_MB = 512;
@@ -116,7 +132,9 @@ export class QueryApiConstruct extends Construct {
       logGroup: opsLogGroup(this, 'QueryFnLogs'), // bounded retention
       // secret-header only: the AWS Parameters and Secrets Lambda Extension serves the secret on
       // localhost, so the bundle needs no Secrets Manager SDK client (src/implementations/secrets).
-      ...(sharedSecret ? { paramsAndSecrets: ParamsAndSecretsLayerVersion.fromVersion(ParamsAndSecretsVersions.V1_0_103) } : {}),
+      ...(sharedSecret
+        ? { paramsAndSecrets: ParamsAndSecretsLayerVersion.fromVersion(ParamsAndSecretsVersions.V1_0_103) }
+        : {}),
       environment: toQueryLambdaEnv(settings, {
         systemStateTableName: systemStateTable.tableName,
         freshnessRequiredSources: freshnessSources,
@@ -133,24 +151,31 @@ export class QueryApiConstruct extends Construct {
 
     // Shared physical storage, independent access patterns and key-restricted actions.
     for (const [actions, keys] of [
-      [['dynamodb:BatchGetItem'], freshnessSources.map(source => `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`)],
+      [['dynamodb:BatchGetItem'], freshnessSources.map((source) => `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`)],
       [['dynamodb:GetItem'], [SPEND_STOP_KEY]],
       [['dynamodb:UpdateItem'], ['count#*']],
     ]) {
       if (keys.length === 0) continue;
-      queryFn.addToRolePolicy(new PolicyStatement({
-        actions, resources: [systemStateTable.tableArn],
-        conditions: leadingKeysCondition(keys, 'StringLike'),
-      }));
+      queryFn.addToRolePolicy(
+        new PolicyStatement({
+          actions,
+          resources: [systemStateTable.tableArn],
+          conditions: leadingKeysCondition(keys, 'StringLike'),
+        }),
+      );
     }
     props.auditLogGroup.grantWrite(queryFn); // CreateLogStream + PutLogEvents on the audit group
-    queryFn.addToRolePolicy(new PolicyStatement({ actions: ['dynamodb:PutItem'], resources: [props.feedbackTable.tableArn] }));
+    queryFn.addToRolePolicy(
+      new PolicyStatement({ actions: ['dynamodb:PutItem'], resources: [props.feedbackTable.tableArn] }),
+    );
     // Only the 2 calls DynamoConversationStore makes (a strongly consistent GetItem, a PutItem).
-    queryFn.addToRolePolicy(new PolicyStatement({
-      effect: Effect.ALLOW,
-      actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
-      resources: [props.conversationTable.tableArn],
-    }));
+    queryFn.addToRolePolicy(
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ['dynamodb:GetItem', 'dynamodb:PutItem'],
+        resources: [props.conversationTable.tableArn],
+      }),
+    );
     sharedSecret?.grantRead(queryFn); // GetSecretValue on the shared secret only (secret-header mode)
 
     // Bedrock grants: ApplyGuardrail (grounding, and the in-call
@@ -163,10 +188,7 @@ export class QueryApiConstruct extends Construct {
     queryFn.addToRolePolicy(
       new PolicyStatement({
         effect: Effect.ALLOW,
-        actions: [
-          'bedrock:ApplyGuardrail',
-          'bedrock:InvokeModel',
-        ],
+        actions: ['bedrock:ApplyGuardrail', 'bedrock:InvokeModel'],
         resources: [
           ...guardrails.applyResources,
           ...EU_INFERENCE_REGIONS.map((region) => `arn:aws:bedrock:${region}::foundation-model/*`),
@@ -180,13 +202,19 @@ export class QueryApiConstruct extends Construct {
     // eu-central-1 is covered by the EU foundation-model grant above). bedrock:Rerank has no resource
     // type, so '*' is its only possible scope.
     if (settings.rerankerModelArn) {
-      queryFn.addToRolePolicy(new PolicyStatement({ effect: Effect.ALLOW, actions: ['bedrock:Rerank'], resources: ['*'] }));
+      queryFn.addToRolePolicy(
+        new PolicyStatement({ effect: Effect.ALLOW, actions: ['bedrock:Rerank'], resources: ['*'] }),
+      );
     }
     // The hybrid retriever's QueryVectors (with a filter and returnMetadata, which also need
     // GetVectors) on the 1 index, never a wildcard. The query embedding is
     // InvokeModel on the KB's model in eu-west-1, covered by the EU foundation-model grant above.
     queryFn.addToRolePolicy(
-      new PolicyStatement({ effect: Effect.ALLOW, actions: ['s3vectors:QueryVectors', 's3vectors:GetVectors'], resources: [vectorIndexArn] }),
+      new PolicyStatement({
+        effect: Effect.ALLOW,
+        actions: ['s3vectors:QueryVectors', 's3vectors:GetVectors'],
+        resources: [vectorIndexArn],
+      }),
     );
 
     // REST API, with no authorizer. Cost and abuse are bounded by the stage throttle
@@ -219,7 +247,11 @@ export class QueryApiConstruct extends Construct {
     cfnApi.endpointAccessMode = 'BASIC';
     // The deployment hash covers methods and resources, not these API properties. Salt it so the
     // stage gets a new deployment when they change.
-    api.latestDeployment?.addToLogicalId({ endpointTypes: ['REGIONAL'], securityPolicy: cfnApi.securityPolicy, endpointAccessMode: cfnApi.endpointAccessMode });
+    api.latestDeployment?.addToLogicalId({
+      endpointTypes: ['REGIONAL'],
+      securityPolicy: cfnApi.securityPolicy,
+      endpointAccessMode: cfnApi.endpointAccessMode,
+    });
     this.api = api;
     this.queryFn = queryFn;
     this.guardrails = guardrails.versions;
@@ -238,12 +270,14 @@ export class QueryApiConstruct extends Construct {
     });
     // CORS is a read control only; the Lambda repeats this exact policy before it parses or routes
     // a browser request. No configured origin means no OPTIONS route and no direct browser use.
-    const cors = settings.allowedOrigins.length ? {
-      allowOrigins: [...settings.allowedOrigins],
-      allowMethods: ['POST', 'OPTIONS'],
-      // x-rag-session-id: the conversation header.
-      allowHeaders: [...Cors.DEFAULT_HEADERS, SESSION_HEADER],
-    } : undefined;
+    const cors = settings.allowedOrigins.length
+      ? {
+          allowOrigins: [...settings.allowedOrigins],
+          allowMethods: ['POST', 'OPTIONS'],
+          // x-rag-session-id: the conversation header.
+          allowHeaders: [...Cors.DEFAULT_HEADERS, SESSION_HEADER],
+        }
+      : undefined;
     const queryResource = cors
       ? api.root.addResource('query', { defaultCorsPreflightOptions: cors })
       : api.root.addResource('query');

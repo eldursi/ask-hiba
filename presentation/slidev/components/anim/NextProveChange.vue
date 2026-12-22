@@ -5,32 +5,83 @@
 // (built-in judges, today run by hand: pnpm run eval:score --judge agentcore, D-154, D-155) · 3 compare the scores before
 // and after · 4 keep the change or drop it, then the next change. Today the scores block nothing (D-213).
 // No official AgentCore icon is in the repo: AgentCore Evaluations uses the Amazon Bedrock icon, with its full name.
-import { useAutoStep } from './useAutoStep'
-import AnimStage from './AnimStage.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import NGlyph, { type Glyph } from './NGlyph.vue'
+import { useAutoStep } from './useAutoStep';
+import AnimStage from './AnimStage.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import NGlyph, { type Glyph } from './NGlyph.vue';
 
 // It plays on its own when the slide is shown, 1 step every 7 s (about 28 s in all); print and export show the last step.
-const s = useAutoStep(4, 7000)
-const LAST = 4
+const s = useAutoStep(4, 7000);
+const LAST = 4;
 
-const T = 92, B = 290 // card row centres
-const L1 = 20, L2 = 340, R1 = 628, R2 = 948 // card columns
-const H2 = 50
-const MX = 484, MY = 190 // the change, in the middle
+const T = 92,
+  B = 290; // card row centres
+const L1 = 20,
+  L2 = 340,
+  R1 = 628,
+  R2 = 948; // card columns
+const H2 = 50;
+const MX = 484,
+  MY = 190; // the change, in the middle
 
-type C = { id: string, at: number, x1: number, x2: number, y: number, glyph?: Glyph, icon?: string, name: string[], sub: string }
+type C = {
+  id: string;
+  at: number;
+  x1: number;
+  x2: number;
+  y: number;
+  glyph?: Glyph;
+  icon?: string;
+  name: string[];
+  sub: string;
+};
 const cards: C[] = [
-  { id: 'set', at: 1, x1: L1, x2: L2, y: T, glyph: 'checklist', name: ['Test set from our pages'], sub: 'questions with known answers' },
-  { id: 'eval', at: 2, x1: R1, x2: R2, y: T, icon: 'AmazonBedrock', name: ['Amazon Bedrock AgentCore', 'Evaluations'], sub: 'scores each answer' },
-  { id: 'compare', at: 3, x1: R1, x2: R2, y: B, glyph: 'bars', name: ['Compare scores'], sub: 'before and after the change' },
-  { id: 'decide', at: 4, x1: L1, x2: L2, y: B, glyph: 'decide', name: ['Keep it or drop it'], sub: 'keep it if answers improve' },
-]
-const shown = (c: C) => s.value >= c.at
-const lit = (c: C) => s.value === c.at
+  {
+    id: 'set',
+    at: 1,
+    x1: L1,
+    x2: L2,
+    y: T,
+    glyph: 'checklist',
+    name: ['Test set from our pages'],
+    sub: 'questions with known answers',
+  },
+  {
+    id: 'eval',
+    at: 2,
+    x1: R1,
+    x2: R2,
+    y: T,
+    icon: 'AmazonBedrock',
+    name: ['Amazon Bedrock AgentCore', 'Evaluations'],
+    sub: 'scores each answer',
+  },
+  {
+    id: 'compare',
+    at: 3,
+    x1: R1,
+    x2: R2,
+    y: B,
+    glyph: 'bars',
+    name: ['Compare scores'],
+    sub: 'before and after the change',
+  },
+  {
+    id: 'decide',
+    at: 4,
+    x1: L1,
+    x2: L2,
+    y: B,
+    glyph: 'decide',
+    name: ['Keep it or drop it'],
+    sub: 'keep it if answers improve',
+  },
+];
+const shown = (c: C) => s.value >= c.at;
+const lit = (c: C) => s.value === c.at;
 // Text block: name lines, then the sub-line, centred on the card's middle.
-const lineY = (c: C, i: number) => c.y - (c.name.length * 20) / 2 + 4 + i * 20
+const lineY = (c: C, i: number) => c.y - (c.name.length * 20) / 2 + 4 + i * 20;
 
 // The loop, in order. Dashed = control (a change starts a run, a decision starts the next change).
 const hops = [
@@ -39,7 +90,7 @@ const hops = [
   { at: 3, d: `M788,${T + H2 + 2} L788,${B - H2 - 4}`, dashed: false, tok: 'scores' },
   { at: 4, d: `M${R1 - 2},${B} L${L2 + 4},${B}`, dashed: false, tok: 'before / after' },
   { at: 4, d: `M250,${B - H2 - 2} C250,212 300,${MY + 16} ${MX - 110},${MY + 16}`, dashed: true, tok: 'next change' },
-]
+];
 
 const captions = [
   'Each change: a prompt, a model or a search setting',
@@ -47,7 +98,7 @@ const captions = [
   'AgentCore Evaluations scores each answer against the known answer',
   'Compare the scores before and after the change',
   'Keep the change only if the answers get better',
-]
+];
 </script>
 
 <template>

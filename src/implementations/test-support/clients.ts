@@ -4,15 +4,15 @@ import type { AwsSendClient } from '../aws-send-client.js';
 export const TEST_MODEL_ARN = 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test-model';
 
 // An SDK-shaped error: the AWS SDK v3 signals the failure class through `name`.
-export function namedError(name: string, message = `${name} boom`): Error {
+export const namedError = (name: string, message = `${name} boom`): Error => {
   return Object.assign(new Error(message), { name });
-}
+};
 
 // A client that records each command and each command's input, and answers with `reply`.
 // A thrown reply is a failed call.
-export function recordingClient(
+export const recordingClient = (
   reply: (input: any, command: unknown) => unknown = () => ({}),
-): AwsSendClient & { inputs: any[]; commands: unknown[] } {
+): AwsSendClient & { inputs: any[]; commands: unknown[] } => {
   const inputs: any[] = [];
   const commands: unknown[] = [];
   return {
@@ -25,11 +25,11 @@ export function recordingClient(
       return reply(input, command);
     },
   };
-}
+};
 
 // A client that returns `response` to every call, or throws it when it is an Error. Sent commands
 // go into `sent`.
-export function clientReturning(response: unknown, sent: unknown[] = []): AwsSendClient & { sent: unknown[] } {
+export const clientReturning = (response: unknown, sent: unknown[] = []): AwsSendClient & { sent: unknown[] } => {
   return {
     sent,
     async send(command: unknown): Promise<unknown> {
@@ -38,9 +38,13 @@ export function clientReturning(response: unknown, sent: unknown[] = []): AwsSen
       return response;
     },
   };
-}
+};
 
 // A client whose every call fails with an SDK-shaped error.
-export function failingClient(name = 'Error', message = 'DynamoDB unavailable'): AwsSendClient {
-  return { async send() { throw namedError(name, message); } };
-}
+export const failingClient = (name = 'Error', message = 'DynamoDB unavailable'): AwsSendClient => {
+  return {
+    async send() {
+      throw namedError(name, message);
+    },
+  };
+};

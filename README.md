@@ -26,9 +26,11 @@ The tools are Node.js 24 or newer, pnpm at the version that `packageManager` in 
 ```bash
 pnpm install --frozen-lockfile
 python3 -m pip install -r requirements-docs.txt                 # the docs tools, zensical among them
-pnpm run check    # typecheck -> eslint -> mermaid lint -> vitest (unit + architecture) -> cdk synth
+python3 -m pip install -r requirements-cfn.txt                  # cfn-lint for synthesized CloudFormation templates
+pnpm run check    # format:check -> typecheck -> biome lint -> mermaid lint -> vitest (unit + architecture) -> cdk synth
+pnpm run lint:cfn                                               # cfn-lint across default, configured and protected-eval stacks
 zensical build --strict                                         # the only check on documentation links
-(cd frontend  && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check)
+(cd frontend  && pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check)
 ```
 
 - None of these commands needs AWS credentials: the CDK synth in `pnpm run check` makes no AWS call.

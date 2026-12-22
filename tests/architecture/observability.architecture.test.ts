@@ -73,7 +73,14 @@ describe('architecture: observability - alarms + log retention', () => {
     };
     const filtersOn = (logGroupRef: unknown) =>
       Object.values(retrievalT.findResources('AWS::Logs::MetricFilter'))
-        .map((f) => f.Properties as { LogGroupName: unknown; FilterPattern: string; MetricTransformations: { MetricName: string; MetricValue: string }[] })
+        .map(
+          (f) =>
+            f.Properties as {
+              LogGroupName: unknown;
+              FilterPattern: string;
+              MetricTransformations: { MetricName: string; MetricValue: string }[];
+            },
+        )
         .filter((p) => JSON.stringify(p.LogGroupName) === JSON.stringify(logGroupRef));
 
     it('derives latency, Refusal, error and context-usage metrics from the audit record', () => {
@@ -87,8 +94,9 @@ describe('architecture: observability - alarms + log retention', () => {
     });
 
     it('counts failed rejected-request audit writes from the query Lambda log', () => {
-      const all = Object.values(retrievalT.findResources('AWS::Logs::MetricFilter'))
-        .map((f) => f.Properties as { FilterPattern: string; MetricTransformations: { MetricName: string }[] });
+      const all = Object.values(retrievalT.findResources('AWS::Logs::MetricFilter')).map(
+        (f) => f.Properties as { FilterPattern: string; MetricTransformations: { MetricName: string }[] },
+      );
       const failed = all.find((f) => f.MetricTransformations[0]!.MetricName === 'AuditDeliveryFailed');
       expect(failed?.FilterPattern).toContain(AUDIT_DELIVERY_FAILED);
     });
@@ -150,7 +158,11 @@ describe('architecture: observability - alarms + log retention', () => {
       const filters = filtersOn({ Ref: auditGroupId() });
       for (const [metricName, errorKind, pattern] of [
         ['CapReached', 'cost/over-cap', '{ $.errorKind = "cost/over-cap" }'],
-        ['PermanentFailures', 'permanent', '{ ($.errorKind = "retrieval/permanent") || ($.errorKind = "generation/permanent") }'],
+        [
+          'PermanentFailures',
+          'permanent',
+          '{ ($.errorKind = "retrieval/permanent") || ($.errorKind = "generation/permanent") }',
+        ],
         ['GroundingUnavailable', 'grounding/backend-unavailable', '{ $.errorKind = "grounding/backend-unavailable" }'],
       ] as const) {
         const filter = filters.find((f) => f.MetricTransformations[0]!.MetricName === metricName);

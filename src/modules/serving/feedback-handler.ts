@@ -1,7 +1,12 @@
 // Feedback handler: transport-agnostic /feedback logic. Validates a user's verdict on an answer and
 // records it through Feedback. It validates every field of the decoded body itself; the Lambda
 // implementation owns HTTP parsing only.
-import { FEEDBACK_CATEGORIES, type FeedbackCategory, type Feedback, type FeedbackVerdict } from '../interfaces/feedback.js';
+import {
+  FEEDBACK_CATEGORIES,
+  type FeedbackCategory,
+  type Feedback,
+  type FeedbackVerdict,
+} from '../interfaces/feedback.js';
 
 // Bound on the optional comment on the unauthenticated endpoint. Generous for a real note, well
 // under the DynamoDB 400 KB item limit.
@@ -16,24 +21,26 @@ interface FeedbackResponse {
   readonly body: { ok: true } | { error: string };
 }
 
-function isVerdict(v: unknown): v is FeedbackVerdict {
+const isVerdict = (v: unknown): v is FeedbackVerdict => {
   return v === 'up' || v === 'down';
-}
+};
 
-function isCategory(v: unknown): v is FeedbackCategory {
+const isCategory = (v: unknown): v is FeedbackCategory => {
   return typeof v === 'string' && (FEEDBACK_CATEGORIES as readonly string[]).includes(v);
-}
+};
 
 // One field of the decoded body; undefined when the body is not an object or lacks the field.
-function field(body: unknown, name: string): unknown {
-  return typeof body === 'object' && body !== null ? Object.entries(body).find(([key]) => key === name)?.[1] : undefined;
-}
+const field = (body: unknown, name: string): unknown => {
+  return typeof body === 'object' && body !== null
+    ? Object.entries(body).find(([key]) => key === name)?.[1]
+    : undefined;
+};
 
 // Records one feedback verdict from the decoded request body. 400 on a malformed request (no
 // traceId, bad verdict, unknown category, a category on an up-vote, a comment that is not a string
 // or is over-long); 502 if the store is unavailable; 200 on success. Feedback never blocks or alters
 // an answer, so failures here are isolated to this endpoint.
-export async function handleFeedback(feedback: Feedback, body: unknown): Promise<FeedbackResponse> {
+export const handleFeedback = async (feedback: Feedback, body: unknown): Promise<FeedbackResponse> => {
   const traceId = field(body, 'traceId');
   const verdict = field(body, 'verdict');
   const category = field(body, 'category');
@@ -69,4 +76,4 @@ export async function handleFeedback(feedback: Feedback, body: unknown): Promise
 
   if (!recorded.ok) return { status: 502, body: { error: 'could not record feedback' } };
   return { status: 200, body: { ok: true } };
-}
+};

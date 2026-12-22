@@ -38,15 +38,15 @@ const show = (n: number | null): string => (n === null ? 'null' : String(round3(
 
 class InputError extends Error {}
 
-function readJson(path: string): { cases?: never } & Record<string, unknown> {
+const readJson = (path: string): { cases?: never } & Record<string, unknown> => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (e) {
     throw new InputError(`cannot read ${path}: ${e instanceof Error ? e.message : String(e)}`);
   }
-}
+};
 
-export async function main(argv: string[], deps: ScoreDeps = {}): Promise<number> {
+export const main = async (argv: string[], deps: ScoreDeps = {}): Promise<number> => {
   const env = deps.env ?? process.env;
   const out = deps.out ?? console.log;
   const err = deps.err ?? console.error;
@@ -100,13 +100,20 @@ export async function main(argv: string[], deps: ScoreDeps = {}): Promise<number
     out(`  [${r.passed ? 'PASS' : 'FAIL'}] ${r.caseId} (${r.category}): ${r.detail}`);
     if (r.judge) {
       const j = r.judge;
-      out(`         faithfulness=${j.faithfulness}  correctness=${j.correctness}  relevance=${j.relevance}  refusal=${j.refusal}`);
+      out(
+        `         faithfulness=${j.faithfulness}  correctness=${j.correctness}  relevance=${j.relevance}  refusal=${j.refusal}`,
+      );
     }
   }
   out('\n=== per-category ===');
   for (const [cat, c] of Object.entries(report.categories)) {
-    const judged = c.faithfulness === null ? '' : `  faithfulness=${show(c.faithfulness)}  correctness=${show(c.correctness)}  relevance=${show(c.relevance)}`;
-    out(`  ${cat.padEnd(18)} ${c.passed}/${c.total}  acc=${show(c.accuracy)}  pass_mark=${c.passMark ?? '-'}${judged}  ${c.ok ? 'OK' : 'BELOW PASS MARK'}`);
+    const judged =
+      c.faithfulness === null
+        ? ''
+        : `  faithfulness=${show(c.faithfulness)}  correctness=${show(c.correctness)}  relevance=${show(c.relevance)}`;
+    out(
+      `  ${cat.padEnd(18)} ${c.passed}/${c.total}  acc=${show(c.accuracy)}  pass_mark=${c.passMark ?? '-'}${judged}  ${c.ok ? 'OK' : 'BELOW PASS MARK'}`,
+    );
   }
   if (report.inconclusive.length > 0) {
     out(`\nINCONCLUSIVE: no scorable answer for ${report.inconclusive.join(', ')}.`);
@@ -115,7 +122,7 @@ export async function main(argv: string[], deps: ScoreDeps = {}): Promise<number
   }
   out(`\nGATE: ${report.passed ? 'PASSED' : 'FAILED'}`);
   return report.passed ? 0 : 1;
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = await main(process.argv.slice(2));

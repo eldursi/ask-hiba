@@ -74,7 +74,9 @@ describe('load allowlist', () => {
   // configured scope's objects, or the reverse. A shared name start (`a/b`, `a/bc`) is no overlap.
   it('a path that is a /-prefix of another fails loudly', () => {
     write(JSON.stringify(['team/repo-a', 'team', 'other']));
-    expect(load).toThrow(expect.objectContaining({ name: 'ConfigError', message: expect.stringMatching(/"team".*"team\/repo-a"/) }));
+    expect(load).toThrow(
+      expect.objectContaining({ name: 'ConfigError', message: expect.stringMatching(/"team".*"team\/repo-a"/) }),
+    );
     write(JSON.stringify(['a/b/c', 'a/b']));
     expect(load).toThrow(expect.objectContaining({ name: 'ConfigError' }));
     write(JSON.stringify(['a/b', 'a/bc']));

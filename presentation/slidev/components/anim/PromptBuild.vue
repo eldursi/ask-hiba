@@ -12,25 +12,37 @@
 // call (7), model (5-6, clicks 1). The slide passes its own click count.
 // Scene 7 is the ConverseCommand in converse-generation.ts (answer call), simplified: inferenceConfig() and the
 // guardrail condition are shown with their values (contracts/query-settings.ts).
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
 
-type Part = 'search' | 'system' | 'user' | 'call' | 'model'
-const props = withDefaults(defineProps<{ step?: number, part?: Part }>(), { step: 0, part: 'search' })
-const FIRST: Record<Part, number> = { search: 0, system: 3, user: 4, call: 7, model: 5 }
-const s = computed(() => FIRST[props.part] + props.step)
+type Part = 'search' | 'system' | 'user' | 'call' | 'model';
+const props = withDefaults(defineProps<{ step?: number; part?: Part }>(), { step: 0, part: 'search' });
+const FIRST: Record<Part, number> = { search: 0, system: 3, user: 4, call: 7, model: 5 };
+const s = computed(() => FIRST[props.part] + props.step);
 // 1 scene at a time: the scene for this click is full strength, every other one is gone.
-const on = (k: number) => (s.value === k ? 1 : 0)
+const on = (k: number) => (s.value === k ? 1 : 0);
 
-const QUESTION = 'What is the rollback time expectation for a deployment?'
+const QUESTION = 'What is the rollback time expectation for a deployment?';
 const chunks = [
-  { n: 1, title: 'Deployment and Rollback Runbook', text: 'Rollbacks are expected to complete within 10 minutes. If a rollback itself fails, page the on-call…' },
-  { n: 2, title: 'Deployment and Rollback Runbook', text: 'To roll back, re-run the deployer pointing at the previous released image tag…' },
-  { n: 3, title: 'System Architecture Overview', text: 'Deploys flow through platform/deployer; rollbacks re-deploy the last-good tag.' },
-]
+  {
+    n: 1,
+    title: 'Deployment and Rollback Runbook',
+    text: 'Rollbacks are expected to complete within 10 minutes. If a rollback itself fails, page the on-call…',
+  },
+  {
+    n: 2,
+    title: 'Deployment and Rollback Runbook',
+    text: 'To roll back, re-run the deployer pointing at the previous released image tag…',
+  },
+  {
+    n: 3,
+    title: 'System Architecture Overview',
+    text: 'Deploys flow through platform/deployer; rollbacks re-deploy the last-good tag.',
+  },
+];
 
 const captions = [
   'Anyone in the company asks a question',
@@ -41,7 +53,7 @@ const captions = [
   'The model writes an answer that cites the chunks it used',
   '',
   '1 Converse call sends the system prompt and the user prompt together',
-]
+];
 </script>
 
 <template>

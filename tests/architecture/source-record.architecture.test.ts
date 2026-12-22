@@ -26,41 +26,55 @@ const template = synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpace
 
 // The states of 1 machine, Parallel branches flattened in. Each CloudFormation token becomes its own
 // JSON text (quotes swapped), so 2 states that name the same function compare equal.
-function states(machine: 'ImportSource' | 'IndexSource'): Record<string, State> {
-  const found = Object.entries(template.findResources('AWS::StepFunctions::StateMachine')).filter(([id]) => id.startsWith(machine));
+const states = (machine: 'ImportSource' | 'IndexSource'): Record<string, State> => {
+  const found = Object.entries(template.findResources('AWS::StepFunctions::StateMachine')).filter(([id]) =>
+    id.startsWith(machine),
+  );
   expect(found.length).toBe(1);
   const parts = (found[0]![1].Properties.DefinitionString as { 'Fn::Join': [string, unknown[]] })['Fn::Join'][1];
   const text = parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p).replace(/"/g, "'"))).join('');
   const flat = (all: Record<string, State>): Record<string, State> =>
-    Object.assign({}, all, ...Object.values(all).flatMap((s) => [...(s.Branches ?? []), ...(s.ItemProcessor ? [s.ItemProcessor] : [])].map((b) => flat(b.States))));
+    Object.assign(
+      {},
+      all,
+      ...Object.values(all).flatMap((s) =>
+        [...(s.Branches ?? []), ...(s.ItemProcessor ? [s.ItemProcessor] : [])].map((b) => flat(b.States)),
+      ),
+    );
   return flat((JSON.parse(text) as { States: Record<string, State> }).States);
-}
+};
 
 // Every state that can transition into `target`, with the transition that does it.
-function into(all: Record<string, State>, target: string): string[] {
+const into = (all: Record<string, State>, target: string): string[] => {
   const from: string[] = [];
   for (const [name, s] of Object.entries(all)) {
     if (s.Next === target) from.push(`${name}.Next`);
     if (s.Default === target) from.push(`${name}.Default`);
-    s.Choices?.forEach((c, i) => { if (c.Next === target) from.push(`${name}.Choices[${i}]`); });
-    s.Catch?.forEach((c, i) => { if (c.Next === target) from.push(`${name}.Catch[${i}]`); });
+    s.Choices?.forEach((c, i) => {
+      if (c.Next === target) from.push(`${name}.Choices[${i}]`);
+    });
+    s.Catch?.forEach((c, i) => {
+      if (c.Next === target) from.push(`${name}.Catch[${i}]`);
+    });
   }
   return from;
-}
+};
 
 const IMPORT_OWNER = "{% 'import#' & $states.context.Execution.Name %}";
 
 describe('architecture: the writers of the source record', () => {
   const indexSource = states('IndexSource');
   const importSource = states('ImportSource');
-  const dynamo = (all: Record<string, State>) => Object.entries(all).filter(([, s]) => (s.Resource ?? '').includes(':dynamodb:'));
+  const dynamo = (all: Record<string, State>) =>
+    Object.entries(all).filter(([, s]) => (s.Resource ?? '').includes(':dynamodb:'));
 
   it('IndexSource only records its job id; ImportSource only marks draining and releases; all on the contract condition', () => {
     expect(dynamo(indexSource).map(([n]) => n)).toEqual(['RecordIndexJob']);
     const record = indexSource.RecordIndexJob!;
     expect(record.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
     expect(record.Arguments).toMatchObject({
-      UpdateExpression: 'SET indexJobId = :job', ConditionExpression: sourceRecord.lock.conditions.release,
+      UpdateExpression: 'SET indexJobId = :job',
+      ConditionExpression: sourceRecord.lock.conditions.release,
       ExpressionAttributeValues: { ':me': { S: "{% 'index#' & $states.context.Execution.Name %}" } },
     });
     expect(into(indexSource, 'RecordIndexJob')).toEqual(['StartIngestionJob.Next']);
@@ -69,7 +83,10 @@ describe('architecture: the writers of the source record', () => {
     expect(writes.MarkDraining!.Resource).toBe('arn:aws:states:::dynamodb:updateItem');
     expect(writes.Release!.Resource).toBe('arn:aws:states:::dynamodb:deleteItem');
     for (const name of ['MarkDraining', 'Release']) {
-      const args = writes[name]!.Arguments as { ConditionExpression: string; ExpressionAttributeValues: { ':me': unknown } };
+      const args = writes[name]!.Arguments as {
+        ConditionExpression: string;
+        ExpressionAttributeValues: { ':me': unknown };
+      };
       expect(args.ConditionExpression, name).toBe(sourceRecord.lock.conditions.release);
       expect(args.ExpressionAttributeValues[':me'], name).toEqual({ S: IMPORT_OWNER });
     }
@@ -77,19 +94,31 @@ describe('architecture: the writers of the source record', () => {
   });
 
   it('IndexSource has 2 Lambda steps; only FinaliseResult can commit, and it runs only after the 1 start or a job read', () => {
-    const lambdas = Object.entries(indexSource).filter(([, s]) => s.Type === 'Task' && (s.Resource ?? '').includes(':lambda:'));
+    const lambdas = Object.entries(indexSource).filter(
+      ([, s]) => s.Type === 'Task' && (s.Resource ?? '').includes(':lambda:'),
+    );
     expect(lambdas.map(([n]) => n).sort()).toEqual(['AcceptIndexRequest', 'FinaliseResult']);
-    expect(into(indexSource, 'FinaliseResult').sort()).toEqual(['Finished?.Choices[2]', 'GetJob.Catch[1]', 'StartIngestionJob.Catch[0]']);
+    expect(into(indexSource, 'FinaliseResult').sort()).toEqual([
+      'Finished?.Choices[2]',
+      'GetJob.Catch[1]',
+      'StartIngestionJob.Catch[0]',
+    ]);
     expect(into(indexSource, 'StartIngestionJob')).toEqual(['AcceptIndexRequest.Next']);
     expect(indexSource.Notify!.Next).toBe('Failed');
   });
 
   it('ImportSource releases only after an error; a request that was sent keeps ownership for IndexSource', () => {
     expect(into(importSource, 'Release').sort()).toEqual([
-      'AcquireImport.Catch[0]', 'DrainBeforeRelease.Next', 'ImportResult?.Default', 'SendIndexRequest.Catch[0]',
+      'AcquireImport.Catch[0]',
+      'DrainBeforeRelease.Next',
+      'ImportResult?.Default',
+      'SendIndexRequest.Catch[0]',
     ]);
     expect(into(importSource, 'MarkDraining').sort()).toEqual([
-      'CleanupRemovedContent.Catch[0]', 'ImportProjectsOrSpaces.Catch[0]', 'ImportResult?.Choices[1]', 'ImportSafe?.Choices[0]',
+      'CleanupRemovedContent.Catch[0]',
+      'ImportProjectsOrSpaces.Catch[0]',
+      'ImportResult?.Choices[1]',
+      'ImportSafe?.Choices[0]',
     ]);
     expect(into(importSource, 'DrainBeforeRelease')).toEqual(['MarkDraining.Next']); // a failed mark keeps ownership
     expect(importSource.MarkDraining!.Catch!.map((c) => c.Next)).toEqual(['NotifyFailure']);

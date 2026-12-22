@@ -37,18 +37,18 @@ const unifyLineEnds = (text: string): string => text.replace(/\r\n?/g, '\n');
  * Canonical text, so that CRLF, trailing spaces and trailing blank lines never look like a content
  * change and cause a re-embed.
  */
-export function normalize(text: string): string {
+export const normalize = (text: string): string => {
   // After the per-line strip, only newlines can trail; the outer trimTextEnd drops them in linear time.
   const body = trimTextEnd(unifyLineEnds(text).split('\n').map(trimTextEnd).join('\n'));
   return body ? `${body}\n` : '';
-}
+};
 
 /**
  * A deliberately tiny front-matter subset, NOT general YAML: a first line `---`, then `key: value`
  * lines, then a closing `---` line. Authors use it to declare `title:` and `identifiers:`. A leading
  * BOM and CRLF line ends do not hide the fence. An unclosed fence is plain body.
  */
-export function parseFrontMatter(markdown: string): { meta: ReadonlyMap<string, string>; body: string } {
+export const parseFrontMatter = (markdown: string): { meta: ReadonlyMap<string, string>; body: string } => {
   const text = unifyLineEnds(markdown.startsWith('﻿') ? markdown.slice(1) : markdown);
   const lines = text.split('\n');
   if (trimText(lines[0]!) !== '---') return { meta: new Map(), body: text };
@@ -61,14 +61,14 @@ export function parseFrontMatter(markdown: string): { meta: ReadonlyMap<string, 
     meta.set(trimText(line.slice(0, colon)), trimText(line.slice(colon + 1)));
   }
   return { meta, body: lines.slice(close + 1).join('\n') };
-}
+};
 
 /**
  * A front-matter `identifiers` value: a comma-separated list of `kind:value` (for example
  * `service-repo:payments-api, route:/checkout`). Unknown kinds are dropped; duplicates are dropped,
  * first one kept, order kept.
  */
-export function parseIdentifiers(value: string): readonly Identifier[] {
+export const parseIdentifiers = (value: string): readonly Identifier[] => {
   const out: Identifier[] = [];
   const seen = new Set<string>();
   for (const raw of value.split(',')) {
@@ -81,7 +81,7 @@ export function parseIdentifiers(value: string): readonly Identifier[] {
     out.push(identifier);
   }
   return out;
-}
+};
 
 /**
  * The text written to S3 and embedded by the KB: front matter removed (it is metadata, not content)
@@ -93,7 +93,7 @@ export const cleanMarkdown = (markdown: string): string => normalize(parseFrontM
 export const inScope = (path: string): boolean => path.toLowerCase().endsWith('.md');
 
 /** The title: front matter `title`, else the first level-1 heading outside a fenced code block, else the file name. */
-export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: string): string {
+export const titleFor = (meta: ReadonlyMap<string, string>, body: string, path: string): string => {
   const title = meta.get('title');
   if (title) return title;
   let fence: string | null = null; // the opening marker of a fenced code block we are inside, else null
@@ -108,7 +108,7 @@ export function titleFor(meta: ReadonlyMap<string, string>, body: string, path: 
     if (fence === null && line.startsWith('# ')) return trimText(line.slice(2));
   }
   return path.split('/').pop()!;
-}
+};
 
 // Front-matter values that mean "this document is deprecated" (case-insensitive).
 const DEPRECATED_TRUE = new Set(['true', 'yes', '1', 'deprecated']);
@@ -119,11 +119,11 @@ const lowerKeys = (meta: ReadonlyMap<string, string>): ReadonlyMap<string, strin
  * True when the document declares deprecation (`deprecated: true` or `status: deprecated`). Written on
  * EVERY document (default false), so the retrieval filter keeps live documents.
  */
-function frontMatterDeprecated(meta: ReadonlyMap<string, string>): boolean {
+const frontMatterDeprecated = (meta: ReadonlyMap<string, string>): boolean => {
   const lowered = lowerKeys(meta);
   if (DEPRECATED_TRUE.has((lowered.get('deprecated') ?? '').toLowerCase())) return true;
   return (lowered.get('status') ?? '').toLowerCase() === 'deprecated';
-}
+};
 
 /**
  * The KB metadata file (`<file>.metadata.json`): `source`, `commit`, `url`, `title`, `deprecated`
@@ -138,15 +138,18 @@ function frontMatterDeprecated(meta: ReadonlyMap<string, string>): boolean {
  *
  * `modifiedAt` (epoch seconds) is the last commit date of the file (D-282), supplied by the scope adapter.
  */
-export function buildMetadata(doc: SourceDoc, modifiedAt: number): string {
+export const buildMetadata = (doc: SourceDoc, modifiedAt: number): string => {
   const { meta } = parseFrontMatter(doc.content);
-  return fit({
-    source: 'gitlab',
-    commit: doc.commitSha,
-    url: doc.url,
-    title: doc.title,
-    deprecated: frontMatterDeprecated(meta),
-    modified_at: modifiedAt,
-    identifiers: (doc.identifiers ?? []).slice(0, MAX_METADATA_IDENTIFIERS).map(identifierKey),
-  }, 'identifiers');
-}
+  return fit(
+    {
+      source: 'gitlab',
+      commit: doc.commitSha,
+      url: doc.url,
+      title: doc.title,
+      deprecated: frontMatterDeprecated(meta),
+      modified_at: modifiedAt,
+      identifiers: (doc.identifiers ?? []).slice(0, MAX_METADATA_IDENTIFIERS).map(identifierKey),
+    },
+    'identifiers',
+  );
+};

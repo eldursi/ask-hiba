@@ -5,7 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { CorpusStore } from '../aws/corpus-store.js';
 import { StateStore } from '../aws/state-store.js';
 import {
-  CleanupUnsafe, cleanupByPrefix, type CleanupDeps, type CleanupResult, type CleanupStatePort, type CorpusPrefixPort,
+  CleanupUnsafe,
+  cleanupByPrefix,
+  type CleanupDeps,
+  type CleanupResult,
+  type CleanupStatePort,
+  type CorpusPrefixPort,
 } from './cleanup-by-prefix.js';
 import { ConfigError } from './env.js';
 import { ScopeOwned, StateCorruptError } from './errors.js';
@@ -25,16 +30,22 @@ const CLEANUP_EXPIRES = '2026-12-03T03:03:00Z'; // start + 120 s + 60 s
 const AFTER = (iso: string) => new Date(Date.parse(iso) + 1000);
 const bytes = (text: string) => new TextEncoder().encode(text);
 
-function putObject(s3: FakeS3, key: string, text = key): void {
+const putObject = (s3: FakeS3, key: string, text = key): void => {
   const body = bytes(text);
   s3.objects.set(key, { body, etag: md5Etag(body) });
-}
+};
 
 /** A scope with `n` documents (body and metadata file count as 2 objects each) and its state file. */
-function seed(s3: FakeS3, source: SyncSource, scope: string, objects: number, ownerMark: OwnerMark | null = null): void {
+const seed = (
+  s3: FakeS3,
+  source: SyncSource,
+  scope: string,
+  objects: number,
+  ownerMark: OwnerMark | null = null,
+): void => {
   for (let i = 0; i < objects; i += 1) putObject(s3, `${source}/${scope}/d${String(i).padStart(5, '0')}.md`);
   putObject(s3, stateKey(source, scope), serializeState({ ...emptyState(source, scope), ownerMark }));
-}
+};
 
 const objectsUnder = (s3: FakeS3, prefix: string) => [...s3.objects.keys()].filter((k) => k.startsWith(prefix));
 const stateOf = (s3: FakeS3, source: SyncSource, scope: string) => {
@@ -48,12 +59,17 @@ class States implements CleanupStatePort {
   crashOnDelete = false;
   readonly writes: { scope: string; ownerMark: OwnerMark | null }[] = [];
   constructor(readonly store: StateStore) {}
-  read(source: SyncSource, scope: string): Promise<StoredState> { return this.store.read(source, scope); }
+  read(source: SyncSource, scope: string): Promise<StoredState> {
+    return this.store.read(source, scope);
+  }
   write(source: SyncSource, scope: string, body: string, etag: string | null): Promise<string> {
     this.writes.push({ scope, ownerMark: (JSON.parse(body) as { ownerMark: OwnerMark | null }).ownerMark });
     return this.store.write(source, scope, body, etag);
   }
-  listStateFiles(source: SyncSource) { this.lists += 1; return this.store.listStateFiles(source); }
+  listStateFiles(source: SyncSource) {
+    this.lists += 1;
+    return this.store.listStateFiles(source);
+  }
   deleteIfMatch(source: SyncSource, scope: string, etag: string): Promise<boolean> {
     if (this.crashOnDelete) throw new Error('crash: the Lambda stopped here');
     return this.store.deleteIfMatch(source, scope, etag);
@@ -65,7 +81,10 @@ class Corpus implements CorpusPrefixPort {
   lists = 0;
   crashOnDelete = false;
   constructor(readonly store: CorpusStore) {}
-  listPrefix(prefix: string) { this.lists += 1; return this.store.listPrefix(prefix); }
+  listPrefix(prefix: string) {
+    this.lists += 1;
+    return this.store.listPrefix(prefix);
+  }
   deleteMany(keys: string[]): Promise<void> {
     if (this.crashOnDelete) throw new Error('crash: the Lambda stopped here');
     return this.store.deleteMany(keys);
@@ -73,30 +92,51 @@ class Corpus implements CorpusPrefixPort {
 }
 
 interface Call {
-  readonly deps: CleanupDeps; readonly states: States; readonly corpus: Corpus
-  readonly info: string[]; readonly errors: string[]
+  readonly deps: CleanupDeps;
+  readonly states: States;
+  readonly corpus: Corpus;
+  readonly info: string[];
+  readonly errors: string[];
 }
 
-function call(s3: FakeS3, options: {
-  allowlist?: readonly string[]; owner?: string; source?: SyncSource; now?: Date
-  shouldStop?: () => boolean; assertOwner?: (n: number) => void
-} = {}): Call {
+const call = (
+  s3: FakeS3,
+  options: {
+    allowlist?: readonly string[];
+    owner?: string;
+    source?: SyncSource;
+    now?: Date;
+    shouldStop?: () => boolean;
+    assertOwner?: (n: number) => void;
+  } = {},
+): Call => {
   const states = new States(new StateStore(s3, 'corpus'));
   const corpus = new Corpus(new CorpusStore(s3, 'corpus'));
   const info: string[] = [];
   const errors: string[] = [];
   let owned = 0;
   return {
-    states, corpus, info, errors,
+    states,
+    corpus,
+    info,
+    errors,
     deps: {
-      source: options.source ?? 'gitlab', owner: options.owner ?? OWNER, allowlist: options.allowlist ?? ['g/kept'],
-      states, corpus,
-      assertOwner: async () => { owned += 1; options.assertOwner?.(owned); },
-      clock: () => options.now ?? START, remainingMs: () => REMAINING_MS, shouldStop: options.shouldStop ?? (() => false),
+      source: options.source ?? 'gitlab',
+      owner: options.owner ?? OWNER,
+      allowlist: options.allowlist ?? ['g/kept'],
+      states,
+      corpus,
+      assertOwner: async () => {
+        owned += 1;
+        options.assertOwner?.(owned);
+      },
+      clock: () => options.now ?? START,
+      remainingMs: () => REMAINING_MS,
+      shouldStop: options.shouldStop ?? (() => false),
       log: { info: (l) => info.push(l), error: (l) => errors.push(l) },
     },
   };
-}
+};
 
 const run = (c: Call): Promise<CleanupResult> => cleanupByPrefix(c.deps);
 /** Stops the call once `n` batch deletes went out (the time check between batches). */
@@ -106,27 +146,47 @@ const stopAfter = (s3: FakeS3, n: number) => () => s3.deleteBatches.length >= n;
  * An importer call of the scope run (invocation `req-1`) on the scope `g/removed`. It reads the state file, then waits in its
  * listing until `proceed()`; its next state write then carries the ETag it read. `result` settles after `proceed()`.
  */
-function lateImporter(s3: FakeS3, now: Date): { reading: Promise<void>; proceed: () => void; result: Promise<ScopeRunResult | unknown> } {
+const lateImporter = (
+  s3: FakeS3,
+  now: Date,
+): { reading: Promise<void>; proceed: () => void; result: Promise<ScopeRunResult | unknown> } => {
   let entered!: () => void;
-  const reading = new Promise<void>((resolve) => { entered = resolve; });
+  const reading = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
   let proceed!: () => void;
-  const gate = new Promise<void>((resolve) => { proceed = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    proceed = resolve;
+  });
   const adapter: ScopeAdapter = {
     async list(): Promise<ListOutcome> {
       entered();
       await gate;
       return { done: { kind: 'delta', target: { branch: 'main', sha: 'b'.repeat(40) }, refs: [], removals: [] } };
     },
-    async read() { throw new Error('the importer reads no document here'); },
+    async read() {
+      throw new Error('the importer reads no document here');
+    },
     retryRef: (key) => ({ key, path: key, v: null }),
   };
-  const result = runScope({
-    source: 'gitlab', invocation: 'req-1', states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'), adapter,
-    assertOwner: async () => {}, clock: () => now, remainingMs: () => REMAINING_MS, shouldStop: () => false,
-    lastGoodSync: async () => null, log: { info: () => {}, error: () => {} },
-  }, { scope: 'g/removed', owner: 'import#late' }).catch((error: unknown) => error);
+  const result = runScope(
+    {
+      source: 'gitlab',
+      invocation: 'req-1',
+      states: new StateStore(s3, 'corpus'),
+      corpus: new CorpusStore(s3, 'corpus'),
+      adapter,
+      assertOwner: async () => {},
+      clock: () => now,
+      remainingMs: () => REMAINING_MS,
+      shouldStop: () => false,
+      lastGoodSync: async () => null,
+      log: { info: () => {}, error: () => {} },
+    },
+    { scope: 'g/removed', owner: 'import#late' },
+  ).catch((error: unknown) => error);
   return { reading, proceed, result };
-}
+};
 
 describe('cleanup by prefix: removed scopes', () => {
   it('a removed scope loses its objects and then its state file; a configured scope is never touched', async () => {
@@ -142,7 +202,9 @@ describe('cleanup by prefix: removed scopes', () => {
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toEqual([]);
     expect(s3.objects.has(stateKey('gitlab', 'g/removed'))).toBe(false);
     // The owner mark came first: 1 conditional state write naming `cleanup:<import owner>`, then the deletes.
-    expect(c.states.writes).toEqual([{ scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES } }]);
+    expect(c.states.writes).toEqual([
+      { scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES } },
+    ]);
     expect(s3.deletes).toEqual([{ Key: stateKey('gitlab', 'g/removed'), IfMatch: expect.any(String) }]);
     // The configured scope: not read, not written, not deleted.
     expect(new Map(objectsUnder(s3, 'gitlab/g/kept/').map((k) => [k, s3.objects.get(k)!.etag]))).toEqual(kept);
@@ -162,7 +224,11 @@ describe('cleanup by prefix: removed scopes', () => {
   it('the source lock is checked before the owner mark and before every batch delete', async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'g/removed', 3);
-    const c = call(s3, { assertOwner: (n) => { if (n === 2) throw new LockLost('lost'); } });
+    const c = call(s3, {
+      assertOwner: (n) => {
+        if (n === 2) throw new LockLost('lost');
+      },
+    });
     await expect(run(c)).rejects.toBeInstanceOf(LockLost);
     expect(s3.deleteBatches).toEqual([]);
     expect(objectsUnder(s3, 'gitlab/g/removed/')).toHaveLength(3);
@@ -225,7 +291,10 @@ describe('cleanup by prefix: owner marks', () => {
 
     expect(await run(call(s3, { shouldStop: stopAfter(s3, 1) }))).toEqual({ status: 'more', deferred: 0 });
     expect(s3.deleteBatches.map((b) => b.length)).toEqual([1000]);
-    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark).toEqual({ invocation: `cleanup:${OWNER}`, expiresAt: CLEANUP_EXPIRES });
+    expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark).toEqual({
+      invocation: `cleanup:${OWNER}`,
+      expiresAt: CLEANUP_EXPIRES,
+    });
 
     // Another import owner during the pause: the live owner mark is not its own.
     expect(await run(call(s3, { owner: OTHER_OWNER }))).toEqual({ status: 'done', deferred: 1 });
@@ -234,7 +303,9 @@ describe('cleanup by prefix: owner marks', () => {
     // The very next call of the same owner, a little later: resumes, renews the owner mark, finishes.
     const next = call(s3, { now: new Date('2026-12-03T03:01:00Z') });
     expect(await run(next)).toEqual({ status: 'done', deferred: 0 });
-    expect(next.states.writes).toEqual([{ scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: '2026-12-03T03:04:00Z' } }]);
+    expect(next.states.writes).toEqual([
+      { scope: 'g/removed', ownerMark: { invocation: `cleanup:${OWNER}`, expiresAt: '2026-12-03T03:04:00Z' } },
+    ]);
     expect(s3.deleteBatches.map((b) => b.length)).toEqual([1000, 1000, 500]);
     expect(s3.objects.size).toBe(0);
   });
@@ -279,7 +350,10 @@ describe('cleanup by prefix: owner marks', () => {
     expect(stateOf(s3, 'gitlab', 'g/removed')!.ownerMark!.invocation).toBe(`cleanup:${OWNER}`);
 
     // The next import, after the crashed call's owner mark expired.
-    expect(await run(call(s3, { owner: OTHER_OWNER, now: AFTER(CLEANUP_EXPIRES) }))).toEqual({ status: 'done', deferred: 0 });
+    expect(await run(call(s3, { owner: OTHER_OWNER, now: AFTER(CLEANUP_EXPIRES) }))).toEqual({
+      status: 'done',
+      deferred: 0,
+    });
     expect(s3.objects.size).toBe(0);
   });
 
@@ -352,7 +426,7 @@ describe('cleanup by prefix: guards', () => {
     expect(s3.objects.size).toBe(3);
   });
 
-  it('the 2 sources never see each other\'s prefixes', async () => {
+  it("the 2 sources never see each other's prefixes", async () => {
     const s3 = new FakeS3();
     seed(s3, 'gitlab', 'ENG', 2);
     seed(s3, 'confluence', 'ENG', 2);
@@ -365,6 +439,8 @@ describe('cleanup by prefix: guards', () => {
     expect(await run(call(s3, { source: 'confluence', allowlist: ['ENG'] }))).toEqual({ status: 'done', deferred: 0 });
     expect(objectsUnder(s3, 'confluence/ENG/')).toHaveLength(2);
     expect(objectsUnder(s3, 'confluence/OPS/')).toEqual([]);
-    expect([...s3.objects.keys()].filter((k) => k.startsWith('ingestion-state/'))).toEqual([stateKey('confluence', 'ENG')]);
+    expect([...s3.objects.keys()].filter((k) => k.startsWith('ingestion-state/'))).toEqual([
+      stateKey('confluence', 'ENG'),
+    ]);
   });
 });

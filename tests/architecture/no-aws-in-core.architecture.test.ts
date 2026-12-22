@@ -1,5 +1,5 @@
 // Architecture test (AGENTS.md rule 3, ADR-0012, ADR-0025): src/core, src/modules and ingestion/core import
-// no AWS SDK or CDK, and their production code imports nothing from src/implementations. ESLint mirrors
+// no AWS SDK or CDK, and their production code imports nothing from src/implementations. Biome mirrors
 // the first rule only. Both rules read production code: the tests next to it may import the SDK for its error classes and types.
 // Static `from '...'` clauses only: a dynamic import would slip through.
 import { describe, it, expect } from 'vitest';
@@ -59,7 +59,14 @@ const IMPORT_CLAUSE = /(?:import|export)\s+([^;]*?)\s+from\s+['"]([^'"]+)['"]/g;
 const typeOnly = (clause: string): boolean => {
   if (/^type\s/.test(clause)) return true;
   const named = /^\{([^}]*)\}$/.exec(clause.trim());
-  return named !== null && named[1]!.split(',').map((s) => s.trim()).filter(Boolean).every((s) => s.startsWith('type '));
+  return (
+    named !== null &&
+    named[1]!
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .every((s) => s.startsWith('type '))
+  );
 };
 
 const srcValueImports = (file: string): string[] => {

@@ -2,21 +2,33 @@
 // An arrow on an animated diagram, drawn along the SVG path `d`. Data flow is solid; control flow
 // (`dashed`) is dashed, so the 2 differ without colour. Draws itself in on step `at`.
 // `flow`: steps on which dots march along the arrow, to show data moving through it now.
-import { computed } from 'vue'
-import { useAnimStep, isHi, stroke, type Hi, type Kind } from './step'
+import { computed } from 'vue';
+import { useAnimStep, isHi, stroke, type Hi, type Kind } from './step';
 
-const props = withDefaults(defineProps<{
-  d: string, kind?: Kind, at?: number, hi?: Hi, dim?: Hi, dashed?: boolean,
-  label?: string, lx?: number, ly?: number, anchor?: 'start' | 'middle' | 'end', size?: number,
-  flow?: Hi,
-}>(), { kind: 'x', at: 0, anchor: 'middle', size: 16 })
+const props = withDefaults(
+  defineProps<{
+    d: string;
+    kind?: Kind;
+    at?: number;
+    hi?: Hi;
+    dim?: Hi;
+    dashed?: boolean;
+    label?: string;
+    lx?: number;
+    ly?: number;
+    anchor?: 'start' | 'middle' | 'end';
+    size?: number;
+    flow?: Hi;
+  }>(),
+  { kind: 'x', at: 0, anchor: 'middle', size: 16 },
+);
 
-const step = useAnimStep()
-const shown = computed(() => step.value >= props.at)
-const lit = computed(() => isHi(step.value, props.hi))
-const faded = computed(() => isHi(step.value, props.dim))
+const step = useAnimStep();
+const shown = computed(() => step.value >= props.at);
+const lit = computed(() => isHi(step.value, props.hi));
+const faded = computed(() => isHi(step.value, props.dim));
 // diagram-animation skill: data moving along the active arrow shows as marching dashes.
-const flowing = computed(() => shown.value && isHi(step.value, props.flow))
+const flowing = computed(() => shown.value && isHi(step.value, props.flow));
 </script>
 
 <template>

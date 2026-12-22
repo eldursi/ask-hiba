@@ -14,10 +14,11 @@ import { IMPORT_THROTTLE_RETRY, SYNC_TIMING } from './sync-timing.js';
 const WORKER = syncProtocol.worker;
 const errors = JSON.stringify(WORKER.failureErrors);
 
-export function buildImportProcessor(scope: Construct): IChainable {
+export const buildImportProcessor = (scope: Construct): IChainable => {
   const returnUnsafe = Succeed.jsonata(scope, 'ReturnUnsafeWrites', {
     outputs: {
-      projectOrSpace: '{% $states.input.projectOrSpace %}', status: 'unsafe',
+      projectOrSpace: '{% $states.input.projectOrSpace %}',
+      status: 'unsafe',
       error: "{% $exists($states.input.error) ? $states.input.error : 'InvalidImportResult' %}",
     },
   });
@@ -25,23 +26,41 @@ export function buildImportProcessor(scope: Construct): IChainable {
     outputs: '{% $merge([{"projectOrSpace": $states.input.projectOrSpace}, $states.input.worker]) %}',
   });
   const batch = jsonataState(scope, 'ImportBatch', {
-    Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke',
-    Arguments: { FunctionName: '{% $states.input.functionArn %}', Payload: {
-      source: '{% $states.input.source %}', projectOrSpace: '{% $states.input.projectOrSpace %}', owner: '{% $states.input.owner %}',
-    } },
+    Type: 'Task',
+    Resource: 'arn:aws:states:::lambda:invoke',
+    Arguments: {
+      FunctionName: '{% $states.input.functionArn %}',
+      Payload: {
+        source: '{% $states.input.source %}',
+        projectOrSpace: '{% $states.input.projectOrSpace %}',
+        owner: '{% $states.input.owner %}',
+      },
+    },
     TimeoutSeconds: SYNC_TIMING.importBatchTaskTimeout.toSeconds(),
     Output: '{% $merge([$states.input, {"worker": $states.result.Payload}]) %}',
   });
   batch.addRetry(IMPORT_THROTTLE_RETRY);
   batch.addCatch(returnUnsafe, { outputs: '{% $merge([$states.input, {"error": $states.errorOutput.Error}]) %}' });
-  const wait = Wait.jsonata(scope, 'WaitForRetryAfter', { time: WaitTime.seconds('{% $states.input.worker.retryAfterSeconds %}') });
+  const wait = Wait.jsonata(scope, 'WaitForRetryAfter', {
+    time: WaitTime.seconds('{% $states.input.worker.retryAfterSeconds %}'),
+  });
   const w = '$states.input.worker';
   const decide = Choice.jsonata(scope, 'ImportComplete?')
     .when(Condition.jsonata(`{% ${w}.status = "more" %}`), batch)
-    .when(Condition.jsonata(`{% ${w}.status = "retry" and $type(${w}.retryAfterSeconds) = "number" and ${w}.retryAfterSeconds > 0 and ${w}.retryAfterSeconds = $floor(${w}.retryAfterSeconds) %}`), wait)
-    .when(Condition.jsonata(`{% (${w}.status = "complete" and $type(${w}.partial) = "boolean") or (${w}.status = "failed" and ${w}.error in ${errors}) %}`), returnResult)
+    .when(
+      Condition.jsonata(
+        `{% ${w}.status = "retry" and $type(${w}.retryAfterSeconds) = "number" and ${w}.retryAfterSeconds > 0 and ${w}.retryAfterSeconds = $floor(${w}.retryAfterSeconds) %}`,
+      ),
+      wait,
+    )
+    .when(
+      Condition.jsonata(
+        `{% (${w}.status = "complete" and $type(${w}.partial) = "boolean") or (${w}.status = "failed" and ${w}.error in ${errors}) %}`,
+      ),
+      returnResult,
+    )
     .otherwise(returnUnsafe);
   wait.next(batch);
   batch.next(decide);
   return batch;
-}
+};

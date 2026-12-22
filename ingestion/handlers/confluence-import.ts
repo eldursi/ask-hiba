@@ -15,4 +15,5 @@ const buildConfluence: BuildWiring = async ({ env, secrets, retry }) => {
   return { allowlist: config.spaces, adapterFor: (space) => new ConfluenceScopeAdapter(source, space) };
 };
 
-export const handler = (event: ImportEvent, context: LambdaCall) => runImport(event, context, process.env, buildConfluence);
+export const handler = (event: ImportEvent, context: LambdaCall) =>
+  runImport(event, context, process.env, buildConfluence);

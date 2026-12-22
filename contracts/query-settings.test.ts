@@ -2,7 +2,12 @@
 // starts the Lambda with the same value, and a bad value fails both with the same message.
 import { describe, expect, it } from 'vitest';
 import {
-  QUERY_SETTINGS, parseQueryContext, readQuerySettings, toQueryLambdaEnv, type QueryContext, type QueryResources,
+  QUERY_SETTINGS,
+  parseQueryContext,
+  readQuerySettings,
+  toQueryLambdaEnv,
+  type QueryContext,
+  type QueryResources,
   type QuerySettingKey,
 } from './query-settings.js';
 
@@ -28,7 +33,10 @@ const VALID: Partial<Record<QuerySettingKey, [string, unknown]>> = {
   dailyCap: ['125', 125],
   indexWarnAfterHours: ['72', 72],
   conversationWindowTurns: ['2', 2],
-  allowedOrigins: ['https://a.example.test, https://b.example.test', ['https://a.example.test', 'https://b.example.test']],
+  allowedOrigins: [
+    'https://a.example.test, https://b.example.test',
+    ['https://a.example.test', 'https://b.example.test'],
+  ],
   modelArn: [MODEL, MODEL],
   nonAnswerCheckModelArn: [MODEL, MODEL],
   nonAnswerCheck: ['off', false],
@@ -38,7 +46,10 @@ const VALID: Partial<Record<QuerySettingKey, [string, unknown]>> = {
   passagesToModel: ['5', 5],
   generationTemperature: ['0', 0],
   generationMaxTokens: ['4096', 4096],
-  rerankerModelArn: ['arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0', 'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0'],
+  rerankerModelArn: [
+    'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0',
+    'arn:aws:bedrock:eu-central-1::foundation-model/cohere.rerank-v3-5:0',
+  ],
   apiProtection: ['secret-header', 'secret-header'],
   groundingThreshold: ['1', 1],
   guardrailTier: ['standard', 'standard'],
@@ -64,16 +75,25 @@ const BAD: Partial<Record<QuerySettingKey, string[]>> = {
 const ROWS = Object.entries(QUERY_SETTINGS) as [QuerySettingKey, { env?: string; context?: string }][];
 const contextRows = ROWS.filter(([, r]) => r.context);
 // Every context has a model: the Lambda cannot start without MODEL_ARN.
-const contextOf = (values: Record<string, unknown>) => (key: string): unknown => ({ modelArn: MODEL, ...values })[key];
+const contextOf =
+  (values: Record<string, unknown>) =>
+  (key: string): unknown =>
+    ({ modelArn: MODEL, ...values })[key];
 const envOf = (settings: QueryContext): Record<string, string> => toQueryLambdaEnv(settings, RESOURCES);
 const thrown = (fn: () => unknown): string => {
-  try { fn(); } catch (e) { return (e as Error).message; }
+  try {
+    fn();
+  } catch (e) {
+    return (e as Error).message;
+  }
   throw new Error('expected a throw');
 };
 
 describe('query settings: 1 row per setting', () => {
   it('has a reader for every row: a setting nothing reads is not a setting', () => {
-    const unread = Object.entries(QUERY_SETTINGS).filter(([, r]) => /^none\b/.test(r.readBy)).map(([k]) => k);
+    const unread = Object.entries(QUERY_SETTINGS)
+      .filter(([, r]) => /^none\b/.test(r.readBy))
+      .map(([k]) => k);
     expect(unread).toEqual([]);
   });
 
@@ -107,17 +127,35 @@ describe('query settings: 1 row per setting', () => {
   it('applies the synth defaults and writes them', () => {
     const settings = parseQueryContext(contextOf({}));
     expect(settings).toMatchObject({
-      dailyCap: 40, indexWarnAfterHours: 48, conversationWindowTurns: 6, generationTemperature: 0.2, generationMaxTokens: 800,
-      allowedOrigins: [], apiProtection: 'none', groundingThreshold: 0.7, guardrailTier: 'classic',
+      dailyCap: 40,
+      indexWarnAfterHours: 48,
+      conversationWindowTurns: 6,
+      generationTemperature: 0.2,
+      generationMaxTokens: 800,
+      allowedOrigins: [],
+      apiProtection: 'none',
+      groundingThreshold: 0.7,
+      guardrailTier: 'classic',
     });
     const env = envOf(settings);
-    expect(env).toMatchObject({ DAILY_CAP: '40', INDEX_WARN_AFTER_HOURS: '48', CONVERSATION_WINDOW_TURNS: '6', GENERATION_TEMPERATURE: '0.2', GENERATION_MAX_TOKENS: '800' });
+    expect(env).toMatchObject({
+      DAILY_CAP: '40',
+      INDEX_WARN_AFTER_HOURS: '48',
+      CONVERSATION_WINDOW_TURNS: '6',
+      GENERATION_TEMPERATURE: '0.2',
+      GENERATION_MAX_TOKENS: '800',
+    });
     // The default mode and an empty origin list write no variable.
     expect(env).not.toHaveProperty('API_PROTECTION');
     expect(env).not.toHaveProperty('TRUSTED_ORIGINS');
     // An unset optional switch writes nothing; cold start applies its default.
     expect(env).not.toHaveProperty('NON_ANSWER_CHECK');
-    expect(readQuerySettings(env)).toMatchObject({ nonAnswerCheck: true, suppressDeprecated: true, apiProtection: 'none', allowedOrigins: [] });
+    expect(readQuerySettings(env)).toMatchObject({
+      nonAnswerCheck: true,
+      suppressDeprecated: true,
+      apiProtection: 'none',
+      allowedOrigins: [],
+    });
   });
 
   it('defaults to 100 candidates and 20 passages to the model, written to the env and read back', () => {
@@ -137,7 +175,14 @@ describe('query settings: 1 row per setting', () => {
 
   it('names a missing required variable at cold start', () => {
     const env = envOf(parseQueryContext(contextOf({})));
-    for (const name of ['SYSTEM_STATE_TABLE_NAME', 'DAILY_CAP', 'INDEX_WARN_AFTER_HOURS', 'CONVERSATION_WINDOW_TURNS', 'MODEL_ARN', 'IO_GUARDRAIL_VERSION']) {
+    for (const name of [
+      'SYSTEM_STATE_TABLE_NAME',
+      'DAILY_CAP',
+      'INDEX_WARN_AFTER_HOURS',
+      'CONVERSATION_WINDOW_TURNS',
+      'MODEL_ARN',
+      'IO_GUARDRAIL_VERSION',
+    ]) {
       const { [name]: _omit, ...partial } = env;
       expect(() => readQuerySettings(partial)).toThrow(`missing required env var: ${name}`);
     }

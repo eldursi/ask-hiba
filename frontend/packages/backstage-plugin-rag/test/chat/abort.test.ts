@@ -8,12 +8,12 @@ import type { RagAnswer } from '../../src/chat/types.js';
  * from a cancellation and both told apart from a dead network.
  */
 
-function jsonResponse(status: number, body: unknown): Response {
+const jsonResponse = (status: number, body: unknown): Response => {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
   });
-}
+};
 
 const sampleAnswer: RagAnswer = {
   answer: 'ok',
@@ -27,10 +27,12 @@ interface RecordedCall {
   init: RequestInit | undefined;
 }
 
-function recordingFetch(handler: (call: RecordedCall) => Response | Promise<Response>): {
+const recordingFetch = (
+  handler: (call: RecordedCall) => Response | Promise<Response>,
+): {
   fetchImpl: typeof fetch;
   calls: RecordedCall[];
-} {
+} => {
   const calls: RecordedCall[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const call: RecordedCall = { url: String(input), init };
@@ -38,14 +40,14 @@ function recordingFetch(handler: (call: RecordedCall) => Response | Promise<Resp
     return handler(call);
   }) as typeof fetch;
   return { fetchImpl, calls };
-}
+};
 
 /**
  * A fetch that behaves like the real one under abort: it never settles on its own, and rejects
  * with the signal's own `reason` the moment the signal fires (the WHATWG behaviour the abort
  * mapping relies on).
  */
-function abortableFetch(): typeof fetch {
+const abortableFetch = (): typeof fetch => {
   return ((_input: RequestInfo | URL, init?: RequestInit) =>
     new Promise<Response>((_resolve, reject) => {
       const signal = init?.signal;
@@ -56,7 +58,7 @@ function abortableFetch(): typeof fetch {
       }
       signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     })) as typeof fetch;
-}
+};
 
 describe('RagQueryOptions.signal', () => {
   it('threads the caller signal into the /query fetch', async () => {
@@ -154,7 +156,7 @@ describe('RagClient abort error kinds', () => {
     expect(result.error.kind).toBe(RAG_ERROR_KIND.cancelled);
   });
 
-  it("reports the host fetch's own TimeoutError as kind \"timeout\"", async () => {
+  it('reports the host fetch\'s own TimeoutError as kind "timeout"', async () => {
     const fetchImpl = (async () => {
       throw new DOMException('The operation timed out.', 'TimeoutError');
     }) as typeof fetch;

@@ -7,72 +7,143 @@
 // base) · 4 option: page attachments (the default parser reads PDF, Word and Excel text; D-210) · 5 option: images
 // and diagrams (a foundation-model parser, a Claude or Nova vision model, turns each picture into text; a new data source).
 // AWS services use the official icons; products outside AWS use a neutral NGlyph and their name as text.
-import { useAutoStep } from './useAutoStep'
-import AnimStage from './AnimStage.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import NGlyph, { type Glyph } from './NGlyph.vue'
+import { useAutoStep } from './useAutoStep';
+import AnimStage from './AnimStage.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import NGlyph, { type Glyph } from './NGlyph.vue';
 
 // It plays on its own when the slide is shown, 1 step every 9 s (about 45 s in all); print and export show the last step.
-const s = useAutoStep(5, 9000)
-const LAST = 5
+const s = useAutoStep(5, 9000);
+const LAST = 5;
 
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
-const CX1 = 390, CX2 = 962, CY1 = 4 // the AWS Cloud group
-const PY = 166 // pipeline row
-const IMP = 500, S3 = 634, KB = 772, VEC = 906
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
+const CX1 = 390,
+  CX2 = 962,
+  CY1 = 4; // the AWS Cloud group
+const PY = 166; // pipeline row
+const IMP = 500,
+  S3 = 634,
+  KB = 772,
+  VEC = 906;
 
-type C = { id: string, at: number, y: number, glyph: Glyph, name: string, sub: string, today: boolean, tok: string }
-const X1 = 6, X2 = 330, H2 = 28
+type C = { id: string; at: number; y: number; glyph: Glyph; name: string; sub: string; today: boolean; tok: string };
+const X1 = 6,
+  X2 = 330,
+  H2 = 28;
 const cards: C[] = [
   { id: 'gitlab', at: 1, y: 34, glyph: 'repo', name: 'GitLab', sub: 'Markdown in projects', today: true, tok: 'page' },
-  { id: 'confluence', at: 1, y: 98, glyph: 'pages', name: 'Confluence', sub: 'pages in spaces', today: true, tok: 'page' },
-  { id: 'lucid', at: 2, y: 162, glyph: 'diagram', name: 'Lucid diagrams', sub: 'from Lucidchart', today: false, tok: 'diagram' },
-  { id: 'sharepoint', at: 3, y: 226, glyph: 'folder', name: 'SharePoint', sub: 'sites and libraries', today: false, tok: 'page' },
-  { id: 'attach', at: 4, y: 290, glyph: 'clip', name: 'Page attachments', sub: 'Confluence, GitLab files', today: false, tok: 'file' },
-  { id: 'images', at: 5, y: 354, glyph: 'image', name: 'Images and diagrams', sub: 'pictures on our pages', today: false, tok: 'image' },
-]
+  {
+    id: 'confluence',
+    at: 1,
+    y: 98,
+    glyph: 'pages',
+    name: 'Confluence',
+    sub: 'pages in spaces',
+    today: true,
+    tok: 'page',
+  },
+  {
+    id: 'lucid',
+    at: 2,
+    y: 162,
+    glyph: 'diagram',
+    name: 'Lucid diagrams',
+    sub: 'from Lucidchart',
+    today: false,
+    tok: 'diagram',
+  },
+  {
+    id: 'sharepoint',
+    at: 3,
+    y: 226,
+    glyph: 'folder',
+    name: 'SharePoint',
+    sub: 'sites and libraries',
+    today: false,
+    tok: 'page',
+  },
+  {
+    id: 'attach',
+    at: 4,
+    y: 290,
+    glyph: 'clip',
+    name: 'Page attachments',
+    sub: 'Confluence, GitLab files',
+    today: false,
+    tok: 'file',
+  },
+  {
+    id: 'images',
+    at: 5,
+    y: 354,
+    glyph: 'image',
+    name: 'Images and diagrams',
+    sub: 'pictures on our pages',
+    today: false,
+    tok: 'image',
+  },
+];
 // Each source's arrow ends at the importers icon; the ends are spread over the icon's height, 9 apart,
 // so the arrowheads do not stack.
-type P = [number, number]
+type P = [number, number];
 const curve = (c: C, i: number): P[] => {
-  const y = PY + (i - (cards.length - 1) / 2) * 9
-  return [[X2 + 2, c.y], [X2 + 44, c.y], [IMP - 80, y], [IMP - 30, y]]
-}
-const toD = (p: P[]) => `M${p[0][0]},${p[0][1]} C${p[1][0]},${p[1][1]} ${p[2][0]},${p[2][1]} ${p[3][0]},${p[3][1]}`
-const edge = (c: C, i: number) => toD(curve(c, i))
+  const y = PY + (i - (cards.length - 1) / 2) * 9;
+  return [
+    [X2 + 2, c.y],
+    [X2 + 44, c.y],
+    [IMP - 80, y],
+    [IMP - 30, y],
+  ];
+};
+const toD = (p: P[]) => `M${p[0][0]},${p[0][1]} C${p[1][0]},${p[1][1]} ${p[2][0]},${p[2][1]} ${p[3][0]},${p[3][1]}`;
+const edge = (c: C, i: number) => toD(curve(c, i));
 // The chip's path: the same curve, cut (de Casteljau) where the chip's right edge is 6 left of the importers
 // label (x IMP - 50), so the resting chip covers neither the icon nor its name (as tokenPath in FeedbackWalk.vue).
 const tokenPath = (c: C, i: number) => {
-  const p = curve(c, i)
-  const stopX = IMP - 50 - 6 - (c.tok.length * 14 * 0.6 + 22) / 2
-  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
-  const xAt = (t: number) => (1 - t) ** 3 * p[0][0] + 3 * (1 - t) ** 2 * t * p[1][0] + 3 * (1 - t) * t * t * p[2][0] + t ** 3 * p[3][0]
-  let lo = 0, hi = 1
-  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (xAt(m) < stopX) lo = m; else hi = m }
-  const t = lo
-  const a = lerp(p[0], p[1], t), b = lerp(p[1], p[2], t), d = lerp(a, b, t)
-  const e = lerp(b, lerp(p[2], p[3], t), t)
-  return toD([p[0], a, d, lerp(d, e, t)])
-}
-const shown = (c: C) => s.value >= c.at
-const lit = (c: C) => s.value === c.at
-const fl = (c: C) => [c.at, LAST]
+  const p = curve(c, i);
+  const stopX = IMP - 50 - 6 - (c.tok.length * 14 * 0.6 + 22) / 2;
+  const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  const xAt = (t: number) =>
+    (1 - t) ** 3 * p[0][0] + 3 * (1 - t) ** 2 * t * p[1][0] + 3 * (1 - t) * t * t * p[2][0] + t ** 3 * p[3][0];
+  let lo = 0,
+    hi = 1;
+  for (let k = 0; k < 30; k++) {
+    const m = (lo + hi) / 2;
+    if (xAt(m) < stopX) lo = m;
+    else hi = m;
+  }
+  const t = lo;
+  const a = lerp(p[0], p[1], t),
+    b = lerp(p[1], p[2], t),
+    d = lerp(a, b, t);
+  const e = lerp(b, lerp(p[2], p[3], t), t);
+  return toD([p[0], a, d, lerp(d, e, t)]);
+};
+const shown = (c: C) => s.value >= c.at;
+const lit = (c: C) => s.value === c.at;
+const fl = (c: C) => [c.at, LAST];
 
 // AWS resources on the pipeline: official icon, official service name, our resource name.
 const res = [
   { x: IMP, icon: 'AWSLambda', name: ['AWS Lambda'], sub: 'our importers', hi: [1, 2, 3, 4] },
   { x: S3, icon: 'AmazonSimpleStorageService', name: ['Amazon S3'], sub: 'corpus bucket', hi: [] as number[] },
   { x: KB, icon: 'AmazonBedrock', name: ['Amazon Bedrock', 'Knowledge Bases'], sub: 'indexing', hi: [5] },
-  { x: VEC, icon: 'AmazonSimpleStorageServiceS3Vectors', name: ['Amazon', 'S3 Vectors'], sub: 'vector index', hi: [] as number[] },
-]
+  {
+    x: VEC,
+    icon: 'AmazonSimpleStorageServiceS3Vectors',
+    name: ['Amazon', 'S3 Vectors'],
+    sub: 'vector index',
+    hi: [] as number[],
+  },
+];
 // What each option changes in the pipeline: a tag under the resource it touches.
 const tags = [
   { at: 2, x: IMP, y: 282, w: 200, text: '+ 1 importer each', kind: 'p' },
   { at: 4, x: IMP, y: 318, w: 200, text: '+ files, not only text', kind: 'p' },
   { at: 5, x: KB, y: 282, w: 266, text: 'a vision model reads pictures', kind: 'p' },
   { at: 5, x: KB, y: 318, w: 266, text: '⚠ 1 model call per picture', kind: 'r' },
-] as { at: number, x: number, y: number, w: number, text: string, kind: 'p' | 'r' }[]
+] as { at: number; x: number; y: number; w: number; text: string; kind: 'p' | 'r' }[];
 
 const captions = [
   'Everything we answer from goes through 1 import and indexing pipeline',
@@ -81,7 +152,7 @@ const captions = [
   'Option: SharePoint, through our own importer',
   'Option: attachments; Bedrock already reads PDF, Word and Excel text',
   'Option: images and diagrams; a vision model turns each picture into text',
-]
+];
 </script>
 
 <template>

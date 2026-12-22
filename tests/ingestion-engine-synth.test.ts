@@ -8,17 +8,27 @@ const CONFLUENCE_STATE = 'ingestion-state/confluence/';
 
 type Resource = { Type: string; Properties: Record<string, unknown> };
 
-const resources = (synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' }).toJSON() as
-  { Resources: Record<string, Resource> }).Resources;
+const resources = (
+  synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' }).toJSON() as {
+    Resources: Record<string, Resource>;
+  }
+).Resources;
 // The role's default policy, found by its id prefix: policy ids may change without replacing state.
-const policyOf = (fnId: string): Resource | undefined => Object.entries(resources)
-  .find(([id, r]) => r.Type === 'AWS::IAM::Policy' && id.startsWith(`${fnId.replace(/[0-9A-F]{8}$/, '')}ServiceRoleDefaultPolicy`))?.[1];
+const policyOf = (fnId: string): Resource | undefined =>
+  Object.entries(resources).find(
+    ([id, r]) =>
+      r.Type === 'AWS::IAM::Policy' && id.startsWith(`${fnId.replace(/[0-9A-F]{8}$/, '')}ServiceRoleDefaultPolicy`),
+  )?.[1];
 
 // An importer is the importer Lambda whose environment names its source.
 const importerId = (source: string): string => {
   const ids = Object.entries(resources)
-    .filter(([id, r]) => r.Type === 'AWS::Lambda::Function' && /^(GitLab|Confluence)ImportFn/.test(id)
-      && (r.Properties.Environment as { Variables: Record<string, unknown> }).Variables.SOURCE_NAME === source)
+    .filter(
+      ([id, r]) =>
+        r.Type === 'AWS::Lambda::Function' &&
+        /^(GitLab|Confluence)ImportFn/.test(id) &&
+        (r.Properties.Environment as { Variables: Record<string, unknown> }).Variables.SOURCE_NAME === source,
+    )
     .map(([id]) => id);
   expect(ids, `1 importer for ${source}`).toHaveLength(1);
   return ids[0]!;
@@ -76,11 +86,23 @@ describe('shared importer code: one deployment per source', () => {
       // ListBucket has no prefix condition: S3 answers a GET or HEAD of a missing key with 404 only to a caller
       // that may list the bucket, and a HEAD request carries no prefix.
       it('lists the bucket and only gets, puts and deletes objects on its prefixes: no other S3 action', () => {
-        const doc = policyOf(e.fn)!.Properties.PolicyDocument as { Statement: { Action: string | string[]; Resource: unknown; Condition?: unknown }[] };
+        const doc = policyOf(e.fn)!.Properties.PolicyDocument as {
+          Statement: { Action: string | string[]; Resource: unknown; Condition?: unknown }[];
+        };
         const s3 = doc.Statement.filter((st) => [st.Action].flat().some((a) => a.startsWith('s3:')));
-        expect(s3.map((st) => ({ actions: [st.Action].flat().sort(), resource: JSON.stringify(st.Resource), condition: st.Condition }))).toEqual([
+        expect(
+          s3.map((st) => ({
+            actions: [st.Action].flat().sort(),
+            resource: JSON.stringify(st.Resource),
+            condition: st.Condition,
+          })),
+        ).toEqual([
           { actions: ['s3:ListBucket'], resource: expect.not.stringContaining('/*'), condition: undefined },
-          { actions: ['s3:DeleteObject', 's3:GetObject', 's3:PutObject'], resource: expect.any(String), condition: undefined },
+          {
+            actions: ['s3:DeleteObject', 's3:GetObject', 's3:PutObject'],
+            resource: expect.any(String),
+            condition: undefined,
+          },
         ]);
         expect(s3[1]!.Resource as unknown[]).toHaveLength(e.prefixes.length);
         for (const prefix of e.prefixes) expect(JSON.stringify(s3[1]!.Resource)).toContain(prefix);
@@ -99,8 +121,12 @@ describe('shared importer code: one deployment per source', () => {
   // The importer compares the S3 ETag with the MD5 of the body. That holds only for SSE-S3 (AES256) and
   // single-part uploads; SSE-KMS or a multipart upload gives an ETag that is not an MD5. Versioning keeps the state objects.
   it('the corpus bucket is SSE-S3 and versioned (ETag = MD5)', () => {
-    const buckets = Object.values(resources).filter((r) => r.Type === 'AWS::S3::Bucket'
-      && JSON.stringify(r.Properties).includes('AES256') && (r.Properties.VersioningConfiguration as { Status?: string } | undefined)?.Status === 'Enabled');
+    const buckets = Object.values(resources).filter(
+      (r) =>
+        r.Type === 'AWS::S3::Bucket' &&
+        JSON.stringify(r.Properties).includes('AES256') &&
+        (r.Properties.VersioningConfiguration as { Status?: string } | undefined)?.Status === 'Enabled',
+    );
     expect(buckets).toHaveLength(1);
     expect(JSON.stringify(buckets[0]!.Properties.BucketEncryption)).not.toContain('aws:kms');
   });
@@ -108,13 +134,25 @@ describe('shared importer code: one deployment per source', () => {
   // With the dev source mock, the importers read the mock's secrets, so the stack creates no real token secret.
   // Without the mock, both real secrets exist, also for a source with no configured projects or spaces.
   it('creates the 2 real token secrets without the source mock, and none with it', () => {
-    const realSecrets = (r: Record<string, Resource>) => Object.entries(r)
-      .filter(([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && /^(GitlabToken|ConfluenceToken)/.test(id)).map(([id]) => id.replace(/[0-9A-F]{8}$/, ''));
+    const realSecrets = (r: Record<string, Resource>) =>
+      Object.entries(r)
+        .filter(([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && /^(GitlabToken|ConfluenceToken)/.test(id))
+        .map(([id]) => id.replace(/[0-9A-F]{8}$/, ''));
     expect(realSecrets(resources).sort()).toEqual(['ConfluenceToken', 'GitlabToken']);
-    expect(realSecrets((synthIngestion({}).toJSON() as { Resources: Record<string, Resource> }).Resources).sort()).toEqual(['ConfluenceToken', 'GitlabToken']);
-    const mocked = (synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG', sourceMock: 'true' }).toJSON() as { Resources: Record<string, Resource> }).Resources;
+    expect(
+      realSecrets((synthIngestion({}).toJSON() as { Resources: Record<string, Resource> }).Resources).sort(),
+    ).toEqual(['ConfluenceToken', 'GitlabToken']);
+    const mocked = (
+      synthIngestion({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG', sourceMock: 'true' }).toJSON() as {
+        Resources: Record<string, Resource>;
+      }
+    ).Resources;
     expect(realSecrets(mocked)).toEqual([]);
-    expect(Object.entries(mocked).filter(([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && id.startsWith('SourceMock'))).toHaveLength(2);
+    expect(
+      Object.entries(mocked).filter(
+        ([id, res]) => res.Type === 'AWS::SecretsManager::Secret' && id.startsWith('SourceMock'),
+      ),
+    ).toHaveLength(2);
   });
 
   it('no importer writes a DynamoDB item: no exact index exists (D-268)', () => {

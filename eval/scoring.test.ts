@@ -1,11 +1,23 @@
 // Unit tests for the offline scorer: no AWS.
 import { describe, expect, it } from 'vitest';
 import { JudgeError, type Judge, type JudgeScore } from './agentcore-judges.js';
-import { aggregate, FAITHFULNESS_FAILS_AT, scoreCase, scoreRun, type CaseResult, type ObservationEntry } from './scoring.js';
+import {
+  aggregate,
+  FAITHFULNESS_FAILS_AT,
+  scoreCase,
+  scoreRun,
+  type CaseResult,
+  type ObservationEntry,
+} from './scoring.js';
 
 const EVALUATION_SET = {
   cases: [
-    { id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'security/data-classification.md' },
+    {
+      id: 'f1',
+      category: 'factual',
+      query: 'how long are logs kept?',
+      expectSource: 'security/data-classification.md',
+    },
     { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
   ],
 };
@@ -20,14 +32,19 @@ const answered = (cited = ['s3://corpus/gitlab/security/data-classification.md']
 
 const REFUSED = { httpStatus: 200, traceId: 't-2', refused: true, answer: '', citations: [] };
 
-const verdict = (faithfulness: number, correctness: number | null = 1, relevance: number | null = 1, refusal = 'No'): JudgeScore => ({
+const verdict = (
+  faithfulness: number,
+  correctness: number | null = 1,
+  relevance: number | null = 1,
+  refusal = 'No',
+): JudgeScore => ({
   faithfulness,
   correctness,
   relevance,
   refusal,
 });
 
-function fakeJudge(score: JudgeScore = verdict(1), error?: Error) {
+const fakeJudge = (score: JudgeScore = verdict(1), error?: Error) => {
   const calls: [string, string, string[]][] = [];
   const judge: Judge = async (c, o) => {
     calls.push([c.query ?? '', o.answer ?? '', (o.citations ?? []).map((x) => x.snippet ?? '')]);
@@ -35,13 +52,15 @@ function fakeJudge(score: JudgeScore = verdict(1), error?: Error) {
     return score;
   };
   return { judge, calls };
-}
+};
 
 describe('scoreCase', () => {
   const exact = { id: 'e1', category: 'exact-identifier', expectSource: 'services/checkout-api.md' };
 
   it('expected source cited passes', () => {
-    expect(scoreCase(exact, { citedUris: ['s3://b/gitlab/x/services/checkout-api.md'], refused: false }).passed).toBe(true);
+    expect(scoreCase(exact, { citedUris: ['s3://b/gitlab/x/services/checkout-api.md'], refused: false }).passed).toBe(
+      true,
+    );
   });
   it('expected source not cited fails', () => {
     expect(scoreCase(exact, { citedUris: ['s3://b/other.md'], refused: false }).passed).toBe(false);
@@ -51,10 +70,14 @@ describe('scoreCase', () => {
     expect(scoreCase(c, { citedUris: ['s3://b/a.md'], refused: true }).passed).toBe(false);
   });
   it('refusal correct', () => {
-    expect(scoreCase({ id: 'r1', category: 'refusal', shouldRefuse: true }, { citedUris: [], refused: true }).passed).toBe(true);
+    expect(
+      scoreCase({ id: 'r1', category: 'refusal', shouldRefuse: true }, { citedUris: [], refused: true }).passed,
+    ).toBe(true);
   });
   it('refusal answered fails', () => {
-    expect(scoreCase({ id: 'r1', category: 'refusal', shouldRefuse: true }, { citedUris: [], refused: false }).passed).toBe(false);
+    expect(
+      scoreCase({ id: 'r1', category: 'refusal', shouldRefuse: true }, { citedUris: [], refused: false }).passed,
+    ).toBe(false);
   });
 });
 
@@ -135,17 +158,24 @@ describe('scoreRun', () => {
   const run = (...cases: ObservationEntry[]) => ({ cases });
 
   it('scores citation recall and refusal per category', async () => {
-    const rep = await scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1, refusal: 1 });
+    const rep = await scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {
+      factual: 1,
+      refusal: 1,
+    });
     expect(rep.inconclusive).toEqual([]);
     expect(rep.passed).toBe(true);
     expect(rep.categories.factual?.passed).toBe(1);
   });
   it('a case without an answer makes the run inconclusive', async () => {
-    const rep = await scoreRun(run({ id: 'f1', httpStatus: 429 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1 });
+    const rep = await scoreRun(run({ id: 'f1', httpStatus: 429 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {
+      factual: 1,
+    });
     expect(rep.inconclusive).toEqual(['f1']);
   });
   it('an HTTP 200 reply with an unreadable body is inconclusive, as in the live runner', async () => {
-    const rep = await scoreRun(run({ id: 'f1', httpStatus: 200 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1 });
+    const rep = await scoreRun(run({ id: 'f1', httpStatus: 200 }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {
+      factual: 1,
+    });
     expect(rep.inconclusive).toEqual(['f1']);
     expect(rep.results.map((r) => r.caseId)).toEqual(['r1']);
   });
@@ -156,12 +186,19 @@ describe('scoreRun', () => {
   it('the judge scores answered cases only, with the cited snippets', async () => {
     const { judge, calls } = fakeJudge();
     const rep = await scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, {}, judge);
-    expect(calls).toEqual([['how long are logs kept?', '90 days.', ['snippet of s3://corpus/gitlab/security/data-classification.md']]]);
+    expect(calls).toEqual([
+      ['how long are logs kept?', '90 days.', ['snippet of s3://corpus/gitlab/security/data-classification.md']],
+    ]);
     expect(rep.categories.factual?.faithfulness).toBe(1);
   });
   it('a faithfulness of 0.75 fails the case and the run', async () => {
     const { judge } = fakeJudge(verdict(0.75));
-    const rep = await scoreRun(run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }), EVALUATION_SET, { factual: 1, refusal: 1 }, judge);
+    const rep = await scoreRun(
+      run({ id: 'f1', ...answered() }, { id: 'r1', ...REFUSED }),
+      EVALUATION_SET,
+      { factual: 1, refusal: 1 },
+      judge,
+    );
     expect(rep.results.map((x) => x.passed)).toEqual([false, true]);
     expect(rep.passed).toBe(false);
   });

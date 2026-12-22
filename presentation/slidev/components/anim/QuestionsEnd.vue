@@ -2,15 +2,15 @@
 // The last slide, "Any questions?" (owner 2026-12-03, option "chat bubbles"): 3 chat bubbles pop up with
 // typing dots, as if people are typing, then they merge into 1 big bubble that says "Any questions?".
 // It plays on its own when the slide is shown (useAutoStep, 1 step every 0.8 s); print and export show the big bubble.
-import { useAutoStep } from './useAutoStep'
+import { useAutoStep } from './useAutoStep';
 
-const s = useAutoStep(4, 800)
+const s = useAutoStep(4, 800);
 // Where each small bubble sits before the merge (offset from the centre, px) and which side its tail is on.
 const small = [
   { x: -300, y: -150, tail: 'l', at: 1 },
   { x: 290, y: -110, tail: 'r', at: 2 },
   { x: -210, y: 140, tail: 'l', at: 3 },
-]
+];
 </script>
 
 <template>

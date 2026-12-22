@@ -26,8 +26,9 @@ describe('architecture: /query IAM + Guardrail', () => {
 
   it('grants no status read when no source is configured', () => {
     const t = template();
-    const policies = Object.entries(t.findResources('AWS::IAM::Policy'))
-      .filter(([id]) => id.startsWith('QueryApiQueryFn'));
+    const policies = Object.entries(t.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('QueryApiQueryFn'),
+    );
     expect(JSON.stringify(policies)).not.toContain('dynamodb:BatchGetItem');
   });
 
@@ -42,12 +43,24 @@ describe('architecture: /query IAM + Guardrail', () => {
       .filter(([id]) => id.startsWith('QueryApiQueryFn'))
       .flatMap(([, p]) => (p as any).Properties.PolicyDocument.Statement as any[]);
     const onStateTable = queryRole.filter((s) => JSON.stringify(s.Resource).includes('FreshnessTable'));
-    const keysOf = (action: string) => onStateTable
-      .filter((s) => [s.Action].flat().includes(action))
-      .map((s) => ({ keys: Object.values(s.Condition ?? {}).map((c: any) => c['dynamodb:LeadingKeys']).find(Array.isArray), nullCheck: s.Condition?.Null }));
-    expect(keysOf('dynamodb:BatchGetItem')).toEqual([{ keys: ['source#gitlab', 'source#confluence'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
-    expect(keysOf('dynamodb:GetItem')).toEqual([{ keys: ['spend-stop'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
-    expect(keysOf('dynamodb:UpdateItem')).toEqual([{ keys: ['count#*'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } }]);
+    const keysOf = (action: string) =>
+      onStateTable
+        .filter((s) => [s.Action].flat().includes(action))
+        .map((s) => ({
+          keys: Object.values(s.Condition ?? {})
+            .map((c: any) => c['dynamodb:LeadingKeys'])
+            .find(Array.isArray),
+          nullCheck: s.Condition?.Null,
+        }));
+    expect(keysOf('dynamodb:BatchGetItem')).toEqual([
+      { keys: ['source#gitlab', 'source#confluence'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } },
+    ]);
+    expect(keysOf('dynamodb:GetItem')).toEqual([
+      { keys: ['spend-stop'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } },
+    ]);
+    expect(keysOf('dynamodb:UpdateItem')).toEqual([
+      { keys: ['count#*'], nullCheck: { 'dynamodb:LeadingKeys': 'false' } },
+    ]);
     const actions = new Set(onStateTable.flatMap((s) => [s.Action].flat()));
     expect(actions).toEqual(new Set(['dynamodb:BatchGetItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']));
   });

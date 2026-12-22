@@ -29,10 +29,16 @@ export class Bucket {
 
   deps(adapter: ScopeAdapter, options: RunOptions = {}): RunScopeDeps {
     return {
-      source: this.source, invocation: options.invocation ?? 'call-1', adapter,
-      states: new StateStore(this.s3, 'corpus'), corpus: new CorpusStore(this.s3, 'corpus'),
-      assertOwner: async () => undefined, clock: () => START, remainingMs: () => 900_000,
-      shouldStop: options.shouldStop ?? (() => false), lastGoodSync: async () => null,
+      source: this.source,
+      invocation: options.invocation ?? 'call-1',
+      adapter,
+      states: new StateStore(this.s3, 'corpus'),
+      corpus: new CorpusStore(this.s3, 'corpus'),
+      assertOwner: async () => undefined,
+      clock: () => START,
+      remainingMs: () => 900_000,
+      shouldStop: options.shouldStop ?? (() => false),
+      lastGoodSync: async () => null,
       log: { info: (line) => this.info.push(line), error: (line) => this.errors.push(line) },
     };
   }
@@ -43,7 +49,11 @@ export class Bucket {
   }
 
   state(scope: string): ScopeState {
-    return parseState(this.source, scope, new TextDecoder().decode(this.s3.objects.get(stateKey(this.source, scope))!.body));
+    return parseState(
+      this.source,
+      scope,
+      new TextDecoder().decode(this.s3.objects.get(stateKey(this.source, scope))!.body),
+    );
   }
 
   /** Seed a state file as if an earlier call wrote it. */
@@ -64,6 +74,9 @@ export class Bucket {
 
   /** The PutObject calls so far, not the state files. */
   corpusPuts(from = 0): string[] {
-    return this.s3.puts.slice(from).filter((p) => !p.Key.startsWith('ingestion-state/')).map((p) => p.Key);
+    return this.s3.puts
+      .slice(from)
+      .filter((p) => !p.Key.startsWith('ingestion-state/'))
+      .map((p) => p.Key);
   }
 }

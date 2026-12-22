@@ -4,16 +4,26 @@ import { PutMetricDataCommand } from '@aws-sdk/client-cloudwatch';
 import type { SendClient } from './send-client.js';
 
 /** Publish 1 count on `<namespace>/<name>` for `source`. Returns false (and logs) when CloudWatch fails. */
-export async function publishFreshness(cloudwatch: SendClient, namespace: string, name: string, source: string): Promise<boolean> {
+export const publishFreshness = async (
+  cloudwatch: SendClient,
+  namespace: string,
+  name: string,
+  source: string,
+): Promise<boolean> => {
   try {
-    await cloudwatch.send(new PutMetricDataCommand({
-      Namespace: namespace,
-      MetricData: [{ MetricName: name, Dimensions: [{ Name: 'Source', Value: source }], Value: 1, Unit: 'Count' }],
-    }));
+    await cloudwatch.send(
+      new PutMetricDataCommand({
+        Namespace: namespace,
+        MetricData: [{ MetricName: name, Dimensions: [{ Name: 'Source', Value: source }], Value: 1, Unit: 'Count' }],
+      }),
+    );
   } catch (error) {
     // The term RAG_SYNC_METRIC_FAILED starts the line so a log search finds it; no metric filter reads it.
-    console.error(`RAG_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`, error);
+    console.error(
+      `RAG_SYNC_METRIC_FAILED ${source}: the last complete sync is committed; the ${name} metric is not`,
+      error,
+    );
     return false;
   }
   return true;
-}
+};

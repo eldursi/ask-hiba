@@ -25,8 +25,13 @@ export interface LiveEvalResult {
 export type AuditReader = (traceId: string) => Promise<unknown>;
 
 export const REQUEST_TIMEOUT_MS: number;
-export function evalSetFiles(evalDir: string, exists: (path: string) => boolean): { evaluationSet: string; passMarks: string };
-export function parseBaseUrl(raw: string | undefined): { baseUrl: string; error?: undefined } | { error: string; baseUrl?: undefined };
+export function evalSetFiles(
+  evalDir: string,
+  exists: (path: string) => boolean,
+): { evaluationSet: string; passMarks: string };
+export function parseBaseUrl(
+  raw: string | undefined,
+): { baseUrl: string; error?: undefined } | { error: string; baseUrl?: undefined };
 export function diagnose(status: number, kind?: string): string;
 export function citesSource(uri: string | null | undefined, expectSource: string): boolean;
 export function cloudWatchAuditReader(

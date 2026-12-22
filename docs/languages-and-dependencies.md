@@ -1,6 +1,6 @@
 # Languages and dependencies
 
-In order to know what the code is written in, what it depends on and what each dependency risks, we list the languages, the packages the code depends on directly and the risks of each dependency. We write everything we run in TypeScript, and Python only builds the docs site. The lock files hold the exact resolved versions, so we name a version here only where we hold a package back on purpose.
+In order to know what the code is written in, what it depends on and what each dependency risks, we list the languages, the packages the code depends on directly and the risks of each dependency. We write everything we run in TypeScript, and Python runs only the docs builder and CloudFormation template linter. The lock files hold the exact resolved versions, so we name a version here only where we hold a package back on purpose.
 
 ## The languages
 
@@ -9,7 +9,7 @@ We write the query Lambda, the ingestion Lambdas, the CDK stacks, the scripts an
 | Language | Where | Runtime |
 |---|---|---|
 | TypeScript | The query Lambda, the ingestion ([ingestion runs on Node.js](adr/0025-ingestion-runs-on-nodejs.md)), the infrastructure, the scripts and the frontend | Node.js 24: `engines` in `package.json`, and the runtime of every Node Lambda |
-| Python | The docs builder (`requirements-docs.txt`) | Python 3.14 (`.python-version`, used by pyenv and the CI image); the docs builder needs 3.11 or newer, and the toolchain check accepts any of those |
+| Python | The docs builder (`requirements-docs.txt`) and CloudFormation template linter (`requirements-cfn.txt`) | Python 3.14 (`.python-version`, used by pyenv and the CI image); both tools need 3.11 or newer, and the toolchain check accepts any of those |
 
 ### Why TypeScript
 
@@ -21,7 +21,7 @@ TypeScript lets 1 language hold the contracts, the infrastructure and the layeri
 - CDK is TypeScript first. Other languages reach CDK through a translation layer (jsii), and the CDK tests synthesise the stacks in the same run as the Lambda tests.
 - Backstage is built with TypeScript and React, so its plugins are TypeScript.
 
-Python stays only because Zensical, which builds this site, is a Python package, so we keep 2 toolchains, and 1 script (`./scripts/toolchain-check.sh`) checks both and prints the fix for each failure.
+Python stays only because Zensical (which builds this site) and `cfn-lint` (which validates synthesized CloudFormation templates) are Python packages, so we keep 2 toolchains, and 1 script (`./scripts/toolchain-check.sh`) checks both and prints the fix for each failure.
 
 ### The rule for a new dependency
 
@@ -46,6 +46,7 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 | Backend and infra | `package.json`, `pnpm-lock.yaml` | The query Lambda, ingestion, infrastructure, evaluation and scripts code |
 | Frontend | `frontend/package.json`, `frontend/pnpm-workspace.yaml`, `frontend/pnpm-lock.yaml` | Both Backstage plugins |
 | Docs | `requirements-docs.txt` (pip, no lock file) | The Zensical docs site |
+| CloudFormation lint | `requirements-cfn.txt` (pip, no lock file) | `cfn-lint` template validation for synthesized CDK stacks |
 
 | Concern | Choice | Declared in |
 |---|---|---|
@@ -54,10 +55,11 @@ In order to install the code and its tools, we use pnpm with 2 independent insta
 | Node | `node:24-bookworm` image in CI; `engines.node >= 24` in the frontend; the Node.js 24 runtime on every Lambda | `.gitlab-ci.yml`, `frontend/package.json`, the Lambda constructs |
 | TypeScript | `target ES2022`, `module` and `moduleResolution` `NodeNext`, `strict`, `noUnusedLocals` and `noUnusedParameters` | `tsconfig.json` |
 | Test runner | Vitest | `vitest.config.ts` |
-| Linter | ESLint flat config with `typescript-eslint`. The root config has 1 rule, `no-restricted-imports`, which bans AWS SDK and CDK imports in the core, the modules and the ingestion core; an architecture test covers the rest of the layering. Root lint excludes `frontend/**`, which has its own config with the `jsx-a11y` and `react-hooks` plugins | `eslint.config.mjs`, `frontend/eslint.config.mjs` |
+| Linter and formatter | Biome (`@biomejs/biome`), formatting and linting both workspaces with 1 tool. The root config enforces `noRestrictedImports` (banning AWS SDK and CDK imports in the core, the modules and the ingestion core) and loads `rules/no-function-declaration.grit` to require arrow functions; an architecture test covers the rest of the layering. Root Biome excludes `frontend/**`, which has its own config enabling `a11y`, React hook rules (`useExhaustiveDependencies`, `useHookAtTopLevel`) and the same GritQL rule | `biome.json`, `frontend/biome.json`, `rules/no-function-declaration.grit` |
+| CloudFormation linter | `cfn-lint` targeting `eu-west-1` across `default`, `configured` and `protected-eval` CDK contexts (`W3005` ignored for CDK `DependsOn` + `GetAtt`) | `.cfnlintrc.yaml`, `requirements-cfn.txt`, `scripts/lint-cfn.mjs` |
 | Infrastructure | AWS CDK v2; the app runs through `tsx`, with no compile step for synth | `cdk.json` |
 | Docs generator | Zensical, classic theme, Mermaid through `pymdownx.superfences`, `theme.font: false` | `mkdocs.yml`, `requirements-docs.txt` |
-| CI | GitLab CI: 5 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
+| CI | GitLab CI: 6 `validate` jobs, then the manual review and production deploy | `.gitlab-ci.yml`, [CI pipeline](ci-pipeline.md) |
 
 ## Backend and infrastructure packages
 
@@ -87,16 +89,16 @@ The development dependencies build, test and lint the code.
 | `aws-cdk-lib`, `constructs` | All infrastructure constructs; to see the AWS services they create, read [AWS resources](system/aws-resources.md) |
 | `aws-cdk` | The `cdk` command line (`pnpm run synth`, the deploy scripts) |
 | `esbuild` | Bundles each Node Lambda at synth |
-| `typescript` | `pnpm run typecheck`. Held at version 6: `typescript-eslint` does not support 7 yet |
+| `typescript` | `pnpm run typecheck` and the `scripts/fix-function-declarations.mjs` AST codemod. Held at version 6 for compatibility with the project toolchain |
 | `tsx` | Runs the CDK app directly |
 | `vitest`, `@vitest/coverage-v8` | Unit and architecture tests; coverage of the ingestion tests (`pnpm run test:coverage:ingestion`) |
-| `eslint`, `typescript-eslint` | The flat-config lint |
+| `@biomejs/biome` | Formatting and linting (`pnpm run format`, `pnpm run format:check`, `pnpm run lint`) |
 | `jsonata` | Evaluates the JSONata expressions of the sync step functions in the test simulator that runs those step functions locally. Held at version 1: version 2 makes `evaluate` async, which needs a rewrite of the simulator |
 | `@types/node` | Matches the Node 24 Lambda runtime (`types: ["node"]` in `tsconfig.json`) |
 
 ## Frontend packages
 
-The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScript, Vitest, ESLint and its React plugins for lint and tests. To see what each plugin does, read the [chat widget](system/chat-widget.md) page.
+The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScript, Vitest and Biome for formatting, linting (React hooks and accessibility) and tests. To see what each plugin does, read the [chat widget](system/chat-widget.md) page.
 
 | Package | Plugin | Why we use it |
 |---|---|---|
@@ -109,13 +111,15 @@ The frontend workspace holds the 2 Backstage plugins, and its root adds TypeScri
 | `@backstage/backend-plugin-api` | backend | Backend plugin registration and the sign-in check |
 | `express` (exact pin) | backend | The Backstage backend router |
 
-## Python package
+<a id="python-package"></a>
+## Python packages
 
-The Python docs builder is a pip requirements file with no lock file; it pins each package with `==`.
+The Python tooling uses pip requirements files with no lock file; each file pins exact versions with `==`.
 
 | Package | Pin | Why we use it |
 |---|---|---|
 | `zensical` | `==0.1.4` | Builds `docs/` into `site/`, with the classic theme and the Markdown extensions. CI installs it from `requirements-docs.txt` in the `documentation` job |
+| `cfn-lint` | `==1.64.0` | Validates synthesized CloudFormation templates against `eu-west-1` (`.cfnlintrc.yaml`). CI installs it from `requirements-cfn.txt` in the `cfn-lint` job |
 
 ## Code we store in the repository
 

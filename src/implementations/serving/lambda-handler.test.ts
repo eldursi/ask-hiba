@@ -21,21 +21,24 @@ import { EMBEDDING_DIMENSIONS } from '../../../contracts/runtime-constants.js';
 const NO_ORIGINS = { trustedOrigins: [] };
 const LAMBDA_CONTEXT = { getRemainingTimeInMillis: () => 25_000 };
 
-function handlerWith(grounded = true, trustedOrigins: readonly string[] = []) {
+const handlerWith = (grounded = true, trustedOrigins: readonly string[] = []) => {
   return makeQueryHandler(createFakeAnswerPath({ grounded }), new FakeAuditLog(), { trustedOrigins });
-}
+};
 
-function event(body: string | null, headers: Record<string, string> = {}): ApiGatewayProxyEvent {
+const event = (body: string | null, headers: Record<string, string> = {}): ApiGatewayProxyEvent => {
   return {
     body,
     headers: { 'content-type': 'application/json', ...headers },
     requestContext: { identity: { sourceIp: '10.0.0.1' } },
   };
-}
+};
 
 describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('answers a well-formed query as 200', async () => {
-    const res = await handlerWith()(event(JSON.stringify({ text: 'how do services depend on each other?' })), LAMBDA_CONTEXT);
+    const res = await handlerWith()(
+      event(JSON.stringify({ text: 'how do services depend on each other?' })),
+      LAMBDA_CONTEXT,
+    );
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).refused).toBe(false);
   });
@@ -43,11 +46,14 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   // Response v2: the API Gateway request id flows through as the response traceId for log
   // correlation.
   it('echoes the API Gateway request id as the response traceId', async () => {
-    const res = await handlerWith()({
-      body: JSON.stringify({ text: 'how do services depend on each other?' }),
-      headers: { 'content-type': 'application/json' },
-      requestContext: { identity: { sourceIp: '10.0.0.1' }, requestId: 'apigw-req-42' },
-    }, LAMBDA_CONTEXT);
+    const res = await handlerWith()(
+      {
+        body: JSON.stringify({ text: 'how do services depend on each other?' }),
+        headers: { 'content-type': 'application/json' },
+        requestContext: { identity: { sourceIp: '10.0.0.1' }, requestId: 'apigw-req-42' },
+      },
+      LAMBDA_CONTEXT,
+    );
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).traceId).toBe('apigw-req-42');
   });
@@ -64,7 +70,9 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
       answerPolicy: new AnswerPolicy(new FakeGrounding()),
     });
     const handler = makeQueryHandler(hung, audit, NO_ORIGINS);
-    const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_005 });
+    const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), {
+      getRemainingTimeInMillis: () => 4_005,
+    });
     expect(res.statusCode).toBe(504);
     expect(JSON.parse(res.body).kind).toBe('answering/timeout');
     expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }));
@@ -72,59 +80,78 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
 
   // The deadline reaches the SDK: the call the answer path is waiting on gets the abort signal, the
   // reply is the typed 504, and the audit record is still written.
-  it.each(['embedding', 'converse'] as const)('aborts the in-flight SDK %s call at the deadline, answers 504 and audits it', async (hangsOn) => {
-    let aborted = false;
-    const hang = (signal?: AbortSignal) => new Promise<never>((_, reject) => {
-      signal?.addEventListener('abort', () => { aborted = true; reject(new Error('aborted')); }, { once: true });
-    });
-    const bedrock = deadlineAwareClient({
-      async send(command, options) {
-        if (command instanceof InvokeModelCommand) {
-          if (hangsOn === 'embedding') return hang(options?.abortSignal);
-          return { body: new TextEncoder().encode(JSON.stringify({ embedding: Array(EMBEDDING_DIMENSIONS).fill(0.1) })) };
-        }
-        if (command instanceof ConverseCommand) return hang(options?.abortSignal);
-        throw new Error('unexpected command');
-      },
-    });
-    const vectors = deadlineAwareClient({
-      async send() {
-        return { vectors: [{ key: 'k', scores: { fused: 1 }, metadata: { AMAZON_BEDROCK_TEXT: 'text', source: 'gitlab' } }] };
-      },
-    });
-    const retriever = hybridRetriever(bedrock, vectors, {
-      indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/vb/index/ix',
-      embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
-      numberOfResults: 5,
-      suppressDeprecated: false,
-    });
-    const audit = new FakeAuditLog();
-    const answerPath = new AnswerPath({
-      conversation: new Conversation(new FakeConversationStore(), 6),
-      freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: false, partial: false } }) },
-      generation: new ConverseGeneration(bedrock, {
-        inputOutputGuardrail: { guardrailId: 'g', guardrailVersion: '1' },
-        modelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test-model',
-        retriever,
-        passagesToModel: 5,
-      }),
-      costGuard: new FakeCostGuard(),
-      answerPolicy: new AnswerPolicy(new FakeGrounding()),
-    });
-    const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS);
-    const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), { getRemainingTimeInMillis: () => 4_050 });
-    expect(res.statusCode).toBe(504);
-    expect(JSON.parse(res.body).kind).toBe('answering/timeout');
-    await vi.waitFor(() => expect(aborted).toBe(true));
-    expect(audit.events).toContainEqual(expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }));
-  });
+  it.each(['embedding', 'converse'] as const)(
+    'aborts the in-flight SDK %s call at the deadline, answers 504 and audits it',
+    async (hangsOn) => {
+      let aborted = false;
+      const hang = (signal?: AbortSignal) =>
+        new Promise<never>((_, reject) => {
+          signal?.addEventListener(
+            'abort',
+            () => {
+              aborted = true;
+              reject(new Error('aborted'));
+            },
+            { once: true },
+          );
+        });
+      const bedrock = deadlineAwareClient({
+        async send(command, options) {
+          if (command instanceof InvokeModelCommand) {
+            if (hangsOn === 'embedding') return hang(options?.abortSignal);
+            return {
+              body: new TextEncoder().encode(JSON.stringify({ embedding: Array(EMBEDDING_DIMENSIONS).fill(0.1) })),
+            };
+          }
+          if (command instanceof ConverseCommand) return hang(options?.abortSignal);
+          throw new Error('unexpected command');
+        },
+      });
+      const vectors = deadlineAwareClient({
+        async send() {
+          return {
+            vectors: [{ key: 'k', scores: { fused: 1 }, metadata: { AMAZON_BEDROCK_TEXT: 'text', source: 'gitlab' } }],
+          };
+        },
+      });
+      const retriever = hybridRetriever(bedrock, vectors, {
+        indexArn: 'arn:aws:s3vectors:eu-west-1:111122223333:bucket/vb/index/ix',
+        embeddingModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.titan-embed-text-v2:0',
+        numberOfResults: 5,
+        suppressDeprecated: false,
+      });
+      const audit = new FakeAuditLog();
+      const answerPath = new AnswerPath({
+        conversation: new Conversation(new FakeConversationStore(), 6),
+        freshnessCheck: { readIndex: async () => ({ index: { updatedAt: null, stale: false, partial: false } }) },
+        generation: new ConverseGeneration(bedrock, {
+          inputOutputGuardrail: { guardrailId: 'g', guardrailVersion: '1' },
+          modelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.test-model',
+          retriever,
+          passagesToModel: 5,
+        }),
+        costGuard: new FakeCostGuard(),
+        answerPolicy: new AnswerPolicy(new FakeGrounding()),
+      });
+      const handler = makeQueryHandler(answerPath, audit, NO_ORIGINS);
+      const res = await handler(event(JSON.stringify({ text: 'how does billing work?' })), {
+        getRemainingTimeInMillis: () => 4_050,
+      });
+      expect(res.statusCode).toBe(504);
+      expect(JSON.parse(res.body).kind).toBe('answering/timeout');
+      await vi.waitFor(() => expect(aborted).toBe(true));
+      expect(audit.events).toContainEqual(
+        expect.objectContaining({ outcome: 'error', errorKind: 'answering/timeout' }),
+      );
+    },
+  );
 
   it('allows a configured browser origin and mirrors it on the response', async () => {
     const res = await handlerWith(true, ['https://backstage.example.test'])(
       event(JSON.stringify({ text: 'how do services depend on each other?' }), {
         origin: 'https://backstage.example.test',
       }),
-    LAMBDA_CONTEXT,
+      LAMBDA_CONTEXT,
     );
     expect(res.statusCode).toBe(200);
     expect(res.headers['access-control-allow-origin']).toBe('https://backstage.example.test');
@@ -140,7 +167,7 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
       event(JSON.stringify({ text: 'how do services depend on each other?' }), {
         origin: 'https://untrusted.example.test',
       }),
-    LAMBDA_CONTEXT,
+      LAMBDA_CONTEXT,
     );
     expect(res.statusCode).toBe(403);
     expect(JSON.parse(res.body).kind).toBe('request/disallowed-origin');
@@ -151,15 +178,18 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('permits an originless Backstage backend plugin request', async () => {
     const res = await handlerWith(true, ['https://backstage.example.test'])(
       event(JSON.stringify({ text: 'how do services depend on each other?' })),
-    LAMBDA_CONTEXT,
+      LAMBDA_CONTEXT,
     );
     expect(res.statusCode).toBe(200);
   });
 
   it('rejects a non-JSON content type before query work', async () => {
-    const res = await handlerWith()(event(JSON.stringify({ text: 'a real question' }), {
-      'content-type': 'text/plain',
-    }), LAMBDA_CONTEXT);
+    const res = await handlerWith()(
+      event(JSON.stringify({ text: 'a real question' }), {
+        'content-type': 'text/plain',
+      }),
+      LAMBDA_CONTEXT,
+    );
     expect(res.statusCode).toBe(415);
     expect(JSON.parse(res.body).kind).toBe('request/unsupported-media-type');
   });
@@ -173,7 +203,15 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   // A base64-encoded body (API Gateway binary handling) is decoded before parsing.
   it('decodes a base64-encoded body', async () => {
     const body = Buffer.from(JSON.stringify({ text: 'how do services depend on each other?' })).toString('base64');
-    const res = await handlerWith()({ body, isBase64Encoded: true, headers: { 'content-type': 'application/json' }, requestContext: { identity: { sourceIp: '10.0.0.1' } } }, LAMBDA_CONTEXT);
+    const res = await handlerWith()(
+      {
+        body,
+        isBase64Encoded: true,
+        headers: { 'content-type': 'application/json' },
+        requestContext: { identity: { sourceIp: '10.0.0.1' } },
+      },
+      LAMBDA_CONTEXT,
+    );
     expect(res.statusCode).toBe(200);
   });
 
@@ -193,9 +231,20 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   // (that would let malformed-request floods amplify into an outage).
   it.each([
     ['fails', new FakeAuditLog(true)],
-    ['throws', { recordQuery: async () => { throw new Error('sink down'); } }],
+    [
+      'throws',
+      {
+        recordQuery: async () => {
+          throw new Error('sink down');
+        },
+      },
+    ],
   ])('still returns 400 (not 500) if the audit write for a rejected request %s', async (_name, audit) => {
-    const res = await makeQueryHandler(createFakeAnswerPath({}), audit, NO_ORIGINS)(event(JSON.stringify({ text: '   ' })), LAMBDA_CONTEXT);
+    const res = await makeQueryHandler(
+      createFakeAnswerPath({}),
+      audit,
+      NO_ORIGINS,
+    )(event(JSON.stringify({ text: '   ' })), LAMBDA_CONTEXT);
     expect(res.statusCode).toBe(400);
   });
 
@@ -219,7 +268,10 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const handler = makeQueryHandler(createFakeAnswerPath({}), new FakeAuditLog(true), NO_ORIGINS);
-      const res = await handler(event(JSON.stringify({ text: 'how do services depend on each other?' })), LAMBDA_CONTEXT);
+      const res = await handler(
+        event(JSON.stringify({ text: 'how do services depend on each other?' })),
+        LAMBDA_CONTEXT,
+      );
       expect(res.statusCode).toBeGreaterThanOrEqual(500);
       expect(logged.mock.calls.some((call) => String(call[0]).includes('audit-delivery-failed'))).toBe(true);
     } finally {
@@ -230,7 +282,11 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('logs no audit-delivery failure when the rejected-request audit is written', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await makeQueryHandler(createFakeAnswerPath({}), new FakeAuditLog(), NO_ORIGINS)(event('{not json'), LAMBDA_CONTEXT);
+      await makeQueryHandler(
+        createFakeAnswerPath({}),
+        new FakeAuditLog(),
+        NO_ORIGINS,
+      )(event('{not json'), LAMBDA_CONTEXT);
       expect(logged).not.toHaveBeenCalled();
     } finally {
       logged.mockRestore();
@@ -240,7 +296,9 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('passes a feedback category from the JSON body to the store', async () => {
     const feedback = new FakeFeedback();
     const handler = makeFeedbackHandler(feedback, NO_ORIGINS);
-    const res = await handler(event(JSON.stringify({ traceId: 'trace-1', verdict: 'down', category: 'missing-source' })));
+    const res = await handler(
+      event(JSON.stringify({ traceId: 'trace-1', verdict: 'down', category: 'missing-source' })),
+    );
     expect(res.statusCode).toBe(200);
     expect(feedback.recorded[0]).toMatchObject({ verdict: 'down', category: 'missing-source' });
   });
@@ -248,9 +306,11 @@ describe('makeQueryHandler (fakes, no AWS calls)', () => {
   it('rejects an untrusted browser origin before writing feedback', async () => {
     const feedback = new FakeFeedback();
     const handler = makeFeedbackHandler(feedback, { trustedOrigins: ['https://backstage.example.test'] });
-    const res = await handler(event(JSON.stringify({ traceId: 'trace-1', verdict: 'up' }), {
-      origin: 'https://untrusted.example.test',
-    }));
+    const res = await handler(
+      event(JSON.stringify({ traceId: 'trace-1', verdict: 'up' }), {
+        origin: 'https://untrusted.example.test',
+      }),
+    );
     expect(res.statusCode).toBe(403);
     expect(feedback.recorded).toHaveLength(0);
   });
@@ -264,9 +324,9 @@ describe('secret-header API protection', () => {
   const sharedSecret = async () => SECRET;
   const question = JSON.stringify({ text: 'how do services depend on each other?' });
 
-  function guarded(audit = new FakeAuditLog()) {
+  const guarded = (audit = new FakeAuditLog()) => {
     return makeQueryHandler(createFakeAnswerPath({}), audit, { trustedOrigins: [] }, sharedSecret);
-  }
+  };
 
   it.each([
     ['without the header', {}],
@@ -315,15 +375,18 @@ describe('secret-header API protection', () => {
 // The caller continues a conversation with the `x-rag-session-id` header. The
 // edge only carries it to the AnswerPath; a bad value is never a 4xx or a 5xx.
 describe('x-rag-session-id, the conversation header', () => {
-  async function sessionSeenBy(headers: Record<string, string>): Promise<{ status: number; sessionId: string | undefined }> {
+  const sessionSeenBy = async (
+    headers: Record<string, string>,
+  ): Promise<{ status: number; sessionId: string | undefined }> => {
     const answerPath = createFakeAnswerPath();
     const run = vi.spyOn(answerPath, 'run');
-    const res = await makeQueryHandler(answerPath, new FakeAuditLog(), NO_ORIGINS)(
-      event(JSON.stringify({ text: 'and for production?' }), headers),
-      LAMBDA_CONTEXT,
-    );
+    const res = await makeQueryHandler(
+      answerPath,
+      new FakeAuditLog(),
+      NO_ORIGINS,
+    )(event(JSON.stringify({ text: 'and for production?' }), headers), LAMBDA_CONTEXT);
     return { status: res.statusCode, sessionId: run.mock.calls[0]?.[0].sessionId };
-  }
+  };
 
   it('carries the header, trimmed and in any case, to the answer path', async () => {
     expect(await sessionSeenBy({ 'X-Rag-Session-Id': ' sess-1 ' })).toEqual({ status: 200, sessionId: 'sess-1' });
@@ -345,18 +408,19 @@ describe('the session is bound to x-rag-user in mode secret-header', () => {
   const SECRET = 'the-shared-secret';
 
   // A fake pipeline whose every turn ends in the Bedrock session 'sess-1'.
-  function sessionAnswerPath() {
+  const sessionAnswerPath = () => {
     const answerPath = createFakeAnswerPath();
     const original = answerPath.run.bind(answerPath);
-    const run = vi
-      .spyOn(answerPath, 'run')
-      .mockImplementation(async (question, signal) => ({ ...(await original(question, signal)), session: { id: 'sess-1', restarted: false } }));
+    const run = vi.spyOn(answerPath, 'run').mockImplementation(async (question, signal) => ({
+      ...(await original(question, signal)),
+      session: { id: 'sess-1', restarted: false },
+    }));
     return { answerPath, run };
-  }
+  };
 
-  function ask(handler: ReturnType<typeof makeQueryHandler>, headers: Record<string, string>) {
+  const ask = (handler: ReturnType<typeof makeQueryHandler>, headers: Record<string, string>) => {
     return handler(event(JSON.stringify({ text: 'and for production?' }), headers), LAMBDA_CONTEXT);
-  }
+  };
 
   it("continues the owner's session and starts a new one for another user's token (200, counted in the audit record)", async () => {
     const { answerPath, run } = sessionAnswerPath();

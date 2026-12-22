@@ -68,12 +68,12 @@ export interface ErrorView {
   index?: IndexView;
 }
 
-function formatDate(epochSeconds: number): string {
+const formatDate = (epochSeconds: number): string => {
   return new Date(epochSeconds * 1000).toLocaleDateString(undefined, { dateStyle: 'medium' });
-}
+};
 
 /** True for an http(s) URL. Anything else - an s3:// URI, a bare path, junk - is not a link. */
-function isHttpUrl(value: string | undefined): value is string {
+const isHttpUrl = (value: string | undefined): value is string => {
   if (!value) return false;
   try {
     const url = new URL(value);
@@ -81,17 +81,17 @@ function isHttpUrl(value: string | undefined): value is string {
   } catch {
     return false;
   }
-}
+};
 
 /** The source card for citation number `index` (1-based). */
-export function toCitationView(citation: RagCitation, index: number): CitationView {
+export const toCitationView = (citation: RagCitation, index: number): CitationView => {
   return {
     index,
     label: citation.title?.trim() || citation.sourceUri || `Source ${index}`,
     href: isHttpUrl(citation.sourceUri) ? citation.sourceUri : null,
     ...(citation.modifiedAt === undefined ? {} : { updated: `updated ${formatDate(citation.modifiedAt)}` }),
   };
-}
+};
 
 /** The empty chat, before the first question. No example questions: they could name docs a company does not have. */
 export const EMPTY_STATE = {
@@ -127,10 +127,10 @@ export const THINKING = 'Thinking…';
  * The line the chat's status region reads when a turn arrives. An error has none: its own
  * `role="alert"` box reads itself.
  */
-export function turnAnnouncement(result: RagResult): string {
+export const turnAnnouncement = (result: RagResult): string => {
   if (!result.ok) return '';
   return result.answer.refused ? 'No answer found' : 'Answer ready';
-}
+};
 
 /** The name of the list of source chips under an answer. */
 export const CITATIONS_LABEL = 'Citations';
@@ -158,15 +158,15 @@ export const FEEDBACK = {
 } as const;
 
 /** The link title of a `[n]` marker, which is also its screen-reader name: "Source n". */
-function markerTitle(sourceNumber: number | string): string {
+const markerTitle = (sourceNumber: number | string): string => {
   return `Source ${sourceNumber}`;
-}
+};
 
 /** The attribute `citationLinker` puts on each link it makes: text written in an answer cannot set it. */
 export const MARKER_ATTRIBUTE = 'data-rag-marker';
 
 /** True for an `http:` or `https:` URL: the only links an answer may draw as links. */
-export function isWebLink(href: string | undefined): boolean {
+export const isWebLink = (href: string | undefined): boolean => {
   if (!href) return false;
   try {
     const { protocol } = new URL(href);
@@ -174,7 +174,7 @@ export function isWebLink(href: string | undefined): boolean {
   } catch {
     return false;
   }
-}
+};
 
 const NOT_FOUND_HINT = 'Try other words, or name the project or space.';
 
@@ -201,7 +201,7 @@ const NO_MARKERS_INSIDE = new Set(['link', 'linkReference', 'definition', 'code'
  * Splits one text into text and link nodes: each `[n]` whose source n has a web link becomes a
  * link to it, titled `markerTitle(n)`. Other text, and a marker with no link, stays text.
  */
-function splitMarkers(text: string, hrefFor: (sourceNumber: number) => string | null): MarkdownNode[] {
+const splitMarkers = (text: string, hrefFor: (sourceNumber: number) => string | null): MarkdownNode[] => {
   const nodes: MarkdownNode[] = [];
   let textStart = 0;
   for (const match of text.matchAll(/\[(\d+)\]/g)) {
@@ -209,22 +209,28 @@ function splitMarkers(text: string, hrefFor: (sourceNumber: number) => string | 
     const href = hrefFor(Number(sourceNumber));
     if (!href) continue;
     if (match.index > textStart) nodes.push({ type: 'text', value: text.slice(textStart, match.index) });
-    nodes.push({ type: 'link', url: href, title: markerTitle(sourceNumber), data: { hProperties: { [MARKER_ATTRIBUTE]: 'true' } }, children: [{ type: 'text', value: sourceNumber }] });
+    nodes.push({
+      type: 'link',
+      url: href,
+      title: markerTitle(sourceNumber),
+      data: { hProperties: { [MARKER_ATTRIBUTE]: 'true' } },
+      children: [{ type: 'text', value: sourceNumber }],
+    });
     textStart = match.index + marker.length;
   }
   if (textStart < text.length) nodes.push({ type: 'text', value: text.slice(textStart) });
   return nodes;
-}
+};
 
 /** Replaces each text node under `node` with its `splitMarkers` pieces, skipping `NO_MARKERS_INSIDE`. */
-function linkMarkersUnder(node: MarkdownNode, hrefFor: (sourceNumber: number) => string | null): void {
+const linkMarkersUnder = (node: MarkdownNode, hrefFor: (sourceNumber: number) => string | null): void => {
   if (!node.children || NO_MARKERS_INSIDE.has(node.type)) return;
   node.children = node.children.flatMap((child) => {
     if (child.type === 'text') return splitMarkers(child.value ?? '', hrefFor);
     linkMarkersUnder(child, hrefFor);
     return [child];
   });
-}
+};
 
 /**
  * A remark plugin (for react-markdown's `remarkPlugins`) that links each `[n]` marker in the
@@ -232,32 +238,32 @@ function linkMarkersUnder(node: MarkdownNode, hrefFor: (sourceNumber: number) =>
  * existing links, reference links and their definitions keep their `[n]` as written. The URL is
  * normalised by `new URL`, which percent-encodes a space or a quote.
  */
-export function citationLinker(citations: CitationView[]): () => (tree: MarkdownNode) => void {
+export const citationLinker = (citations: CitationView[]): (() => (tree: MarkdownNode) => void) => {
   const hrefFor = (sourceNumber: number): string | null => {
     const href = citations[sourceNumber - 1]?.href;
     return href ? new URL(href).href : null;
   };
   return () => (tree) => linkMarkersUnder(tree, hrefFor);
-}
+};
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
 /** A duration in words: "just now", "1 minute ago", "3 hours ago", "2 days ago". */
-function ago(ms: number): string {
+const ago = (ms: number): string => {
   const unitsAgo = (count: number, unit: string) => `${count} ${unit}${count === 1 ? '' : 's'} ago`;
   if (ms < MINUTE_MS) return 'just now';
   if (ms < HOUR_MS) return unitsAgo(Math.floor(ms / MINUTE_MS), 'minute');
   if (ms < DAY_MS) return unitsAgo(Math.floor(ms / HOUR_MS), 'hour');
   return unitsAgo(Math.floor(ms / DAY_MS), 'day');
-}
+};
 
 /**
  * The index line and warnings, in words an employee reads. Undefined when the backend sent no
  * `index`: showing nothing is better than showing a guess.
  */
-function toIndexView(index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined {
+const toIndexView = (index: RagIndexStatus | undefined, now: number = Date.now()): IndexView | undefined => {
   if (!index) return undefined;
   const updatedAt = index.updatedAt === null ? Number.NaN : Date.parse(index.updatedAt);
   const age = Number.isNaN(updatedAt)
@@ -269,16 +275,16 @@ function toIndexView(index: RagIndexStatus | undefined, now: number = Date.now()
   }
   if (index.partial) warnings.push('Some docs could not be refreshed.');
   return { age, warnings, warn: warnings.length > 0 };
-}
+};
 
 /** Spread target: the key is absent, not undefined, when there is no index to show. */
-function indexField(index: RagIndexStatus | undefined, now: number): { index?: IndexView } {
+const indexField = (index: RagIndexStatus | undefined, now: number): { index?: IndexView } => {
   const view = toIndexView(index, now);
   return view ? { index: view } : {};
-}
+};
 
 /** Every display decision for one `/query` answer: a refusal view or an answer view. */
-export function toAnswerView(answer: RagAnswer, now: number = Date.now()): AnswerViewModel {
+export const toAnswerView = (answer: RagAnswer, now: number = Date.now()): AnswerViewModel => {
   // A Refusal is its own view, never the answer body with citations.
   if (answer.refused) {
     // A guardrail block has no wire flag; its fixed text is the signal (contract `guardrailBlockText`).
@@ -301,7 +307,7 @@ export function toAnswerView(answer: RagAnswer, now: number = Date.now()): Answe
     ...indexField(answer.index, now),
     traceId: answer.traceId,
   };
-}
+};
 
 /**
  * What kind of problem this is, from the reader's point of view. Exhaustive on purpose: a new
@@ -310,7 +316,7 @@ export function toAnswerView(answer: RagAnswer, now: number = Date.now()): Answe
 type RagErrorTone = 'budget' | 'paused' | 'broken' | 'stopped' | 'rejected' | 'blocked';
 
 /** The tone of an error kind: what sort of problem the reader sees. */
-export function errorTone(kind: RagErrorKind): RagErrorTone {
+export const errorTone = (kind: RagErrorKind): RagErrorTone => {
   switch (kind) {
     // A budget, not a fault. The user needs to know it resets, not that something failed.
     case 'cost/over-cap':
@@ -357,7 +363,7 @@ export function errorTone(kind: RagErrorKind): RagErrorTone {
     case 'unknown_error':
       return 'broken';
   }
-}
+};
 
 /** The heading of a busy service; `client.ts` builds its fallback sentence from it. */
 export const BUSY_TITLE = 'HIBA is busy';
@@ -366,7 +372,7 @@ export const BUSY_TITLE = 'HIBA is busy';
  * The heading a user reads above the message: it says which kind of problem this is before
  * they read the backend's own sentence.
  */
-export function errorTitle(kind: RagErrorKind): string {
+export const errorTitle = (kind: RagErrorKind): string => {
   // Same tone as a pause, but the reader must not think answering was switched off.
   if (kind === 'request/rate-limited') return BUSY_TITLE;
   // The Spend stop stays on until an Owner resets it (it is not the daily cap).
@@ -385,10 +391,10 @@ export function errorTitle(kind: RagErrorKind): string {
     case 'broken':
       return 'Something went wrong';
   }
-}
+};
 
 /** What the category picker shows for a wire key. */
-export function feedbackCategoryLabel(category: FeedbackCategory): string {
+export const feedbackCategoryLabel = (category: FeedbackCategory): string => {
   switch (category) {
     case 'not-factually-correct':
       return 'Not factually correct';
@@ -399,7 +405,7 @@ export function feedbackCategoryLabel(category: FeedbackCategory): string {
     case 'other':
       return 'Other';
   }
-}
+};
 
 /**
  * The sentence to show a user for a given error.
@@ -413,7 +419,7 @@ export function feedbackCategoryLabel(category: FeedbackCategory): string {
  * invariant lives at the serving boundary and is pinned by `query-handler.test.ts` ("does not leak
  * internal detail to the caller").
  */
-export function ragErrorMessage(error: RagError): string {
+export const ragErrorMessage = (error: RagError): string => {
   switch (error.kind) {
     case RAG_ERROR_KIND.timeout:
       return (
@@ -433,14 +439,14 @@ export function ragErrorMessage(error: RagError): string {
     default:
       return error.error;
   }
-}
+};
 
 /** Cap, pause, broken backend, client abort and an access refusal all come through here. */
-export function toErrorView(error: RagError, now: number = Date.now()): ErrorView {
+export const toErrorView = (error: RagError, now: number = Date.now()): ErrorView => {
   return {
     tone: errorTone(error.kind),
     title: errorTitle(error.kind),
     message: ragErrorMessage(error),
     ...indexField(error.index, now),
   };
-}
+};

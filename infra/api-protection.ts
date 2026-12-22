@@ -21,11 +21,12 @@ const MODES = {
     // Logical id `ProxySecret`. CDK fills it with a random value; the Owner may keep that value
     // or replace it with put-secret-value, then sets the same value as `rag.sharedSecret` in Backstage.
     sharedSecret: new Secret(scope, 'ProxySecret', {
-      description: 'RAG API shared secret: the x-rag-shared-secret header value (apiProtection secret-header, ADR-0020)',
+      description:
+        'RAG API shared secret: the x-rag-shared-secret header value (apiProtection secret-header, ADR-0020)',
     }),
   }),
 } as const satisfies Record<ApiProtectionMode, (scope: Construct) => ApiProtection>;
 
-export function apiProtection(mode: ApiProtectionMode, scope: Construct): ApiProtection {
+export const apiProtection = (mode: ApiProtectionMode, scope: Construct): ApiProtection => {
   return (MODES as Record<ApiProtectionMode, (scope: Construct) => ApiProtection>)[mode](scope);
-}
+};

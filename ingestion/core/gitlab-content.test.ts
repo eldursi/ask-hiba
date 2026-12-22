@@ -4,12 +4,24 @@ import { describe, expect, it } from 'vitest';
 import { contentSha, trimText, trimTextEnd } from './formats.js';
 import { metadataKey } from './state.js';
 import {
-  buildMetadata, cleanMarkdown, inScope, normalize, parseFrontMatter, parseIdentifiers, titleFor,
+  buildMetadata,
+  cleanMarkdown,
+  inScope,
+  normalize,
+  parseFrontMatter,
+  parseIdentifiers,
+  titleFor,
   type SourceDoc,
 } from './gitlab-content.js';
 
-const sourceDoc = (content: string): SourceDoc =>
-  ({ path: 'p.md', repo: 'r', commitSha: 'sha', content, url: 'http://u', title: 'Title' });
+const sourceDoc = (content: string): SourceDoc => ({
+  path: 'p.md',
+  repo: 'r',
+  commitSha: 'sha',
+  content,
+  url: 'http://u',
+  title: 'Title',
+});
 
 describe('normalize and SHA', () => {
   it('crlf and trailing whitespace do not change sha', () => {
@@ -68,7 +80,9 @@ describe('front matter', () => {
 
   it('front matter excluded from body sha', () => {
     // A title-only change does NOT change the body SHA: front matter is not embedded content.
-    expect(contentSha(cleanMarkdown('---\ntitle: A\n---\nbody'))).toBe(contentSha(cleanMarkdown('---\ntitle: B\n---\nbody')));
+    expect(contentSha(cleanMarkdown('---\ntitle: A\n---\nbody'))).toBe(
+      contentSha(cleanMarkdown('---\ntitle: B\n---\nbody')),
+    );
   });
 
   it('a front matter key named like an object property is plain data', () => {
@@ -80,13 +94,17 @@ describe('front matter', () => {
 
 describe('identifiers', () => {
   it('parses known kinds and drops unknown', () => {
-    expect(parseIdentifiers('service-repo:payments, route:/checkout, bogus:thing'))
-      .toEqual([{ kind: 'service-repo', value: 'payments' }, { kind: 'route', value: '/checkout' }]);
+    expect(parseIdentifiers('service-repo:payments, route:/checkout, bogus:thing')).toEqual([
+      { kind: 'service-repo', value: 'payments' },
+      { kind: 'route', value: '/checkout' },
+    ]);
   });
 
   it('dedupes preserving order', () => {
-    expect(parseIdentifiers('jira-key:ABC-1, jira-key:ABC-1, feature-flag:new'))
-      .toEqual([{ kind: 'jira-key', value: 'ABC-1' }, { kind: 'feature-flag', value: 'new' }]);
+    expect(parseIdentifiers('jira-key:ABC-1, jira-key:ABC-1, feature-flag:new')).toEqual([
+      { kind: 'jira-key', value: 'ABC-1' },
+      { kind: 'feature-flag', value: 'new' },
+    ]);
   });
 });
 
@@ -97,7 +115,9 @@ describe('keys and metadata', () => {
 
   it('metadata file uses the typed attribute form', () => {
     // The typed metadataAttributes form the managed S3 connector requires (not a flat map).
-    expect(buildMetadata(sourceDoc('x'), 1793491200)).toContain('"source":{"value":{"stringValue":"gitlab","type":"STRING"}}');
+    expect(buildMetadata(sourceDoc('x'), 1793491200)).toContain(
+      '"source":{"value":{"stringValue":"gitlab","type":"STRING"}}',
+    );
   });
 });
 
@@ -118,7 +138,9 @@ describe('title and scope', () => {
     expect(titleFor(new Map(), 'intro\r\n# Heading  \nmore', 'docs/a.md')).toBe('Heading');
     expect(titleFor(new Map(), '## Not level 1', 'docs/a.md')).toBe('a.md');
     // A `# ` line inside a fenced code block (a shell comment) is code, not the title.
-    expect(titleFor(new Map(), '```sh\n# restart the pod\nkubectl rollout\n```\n# Real title', 'docs/a.md')).toBe('Real title');
+    expect(titleFor(new Map(), '```sh\n# restart the pod\nkubectl rollout\n```\n# Real title', 'docs/a.md')).toBe(
+      'Real title',
+    );
     expect(titleFor(new Map(), '~~~\n# only code\n~~~\n', 'docs/a.md')).toBe('a.md');
     expect(titleFor(new Map(), '```\n# never closed', 'docs/a.md')).toBe('a.md');
   });
@@ -132,11 +154,15 @@ describe('title and scope', () => {
 // Freshness metadata: deprecated (always present) and the commit date.
 describe('FreshnessMetadata', () => {
   it('metadata file always carries deprecated false', () => {
-    expect(buildMetadata(sourceDoc('no front matter'), 1793491200)).toContain('"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}}');
+    expect(buildMetadata(sourceDoc('no front matter'), 1793491200)).toContain(
+      '"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}}',
+    );
   });
 
   it('front matter deprecated true flows into metadata file', () => {
-    expect(buildMetadata(sourceDoc('---\ndeprecated: true\n---\nbody'), 1793491200)).toContain('"deprecated":{"value":{"booleanValue":true,"type":"BOOLEAN"}}');
+    expect(buildMetadata(sourceDoc('---\ndeprecated: true\n---\nbody'), 1793491200)).toContain(
+      '"deprecated":{"value":{"booleanValue":true,"type":"BOOLEAN"}}',
+    );
   });
 
   it('status deprecated also marks deprecated', () => {
@@ -155,22 +181,32 @@ describe('whitespace rules', () => {
   });
 
   it('front matter fences and values are stripped of whitespace', () => {
-    expect(Object.fromEntries(parseFrontMatter('---\ndeprecated: true\u0085\n---\nbody').meta)).toEqual({ deprecated: 'true' });
+    expect(Object.fromEntries(parseFrontMatter('---\ndeprecated: true\u0085\n---\nbody').meta)).toEqual({
+      deprecated: 'true',
+    });
     expect(parseFrontMatter('---\u001c\ntitle: T\n---\nbody')).toMatchObject({ body: 'body' });
     expect(Object.fromEntries(parseFrontMatter('---\u001c\ntitle: T\n---\nbody').meta)).toEqual({ title: 'T' });
-    expect(Object.fromEntries(parseFrontMatter('---\nstatus:\u3000deprecated\n---\n').meta)).toEqual({ status: 'deprecated' });
-    expect(Object.fromEntries(parseFrontMatter('---\ndeprecated: true\ufeff\n---\n').meta)).toEqual({ deprecated: 'true\ufeff' });
+    expect(Object.fromEntries(parseFrontMatter('---\nstatus:\u3000deprecated\n---\n').meta)).toEqual({
+      status: 'deprecated',
+    });
+    expect(Object.fromEntries(parseFrontMatter('---\ndeprecated: true\ufeff\n---\n').meta)).toEqual({
+      deprecated: 'true\ufeff',
+    });
   });
 
   it('deprecated: true followed by U+0085 is deprecated; followed by U+FEFF it is not', () => {
-    const flag = (content: string): boolean => JSON.parse(buildMetadata(sourceDoc(content), 1793491200)).metadataAttributes.deprecated.value.booleanValue;
+    const flag = (content: string): boolean =>
+      JSON.parse(buildMetadata(sourceDoc(content), 1793491200)).metadataAttributes.deprecated.value.booleanValue;
     expect(flag('---\ndeprecated: true\u0085\n---\nbody')).toBe(true);
     expect(flag('---\nstatus:\u3000deprecated\n---\n')).toBe(true);
     expect(flag('---\ndeprecated: true\ufeff\n---\n')).toBe(false);
   });
 
   it('identifiers are stripped of whitespace', () => {
-    expect(parseIdentifiers('route:/a\u0085, service-repo:\u2003x')).toEqual([{ kind: 'route', value: '/a' }, { kind: 'service-repo', value: 'x' }]);
+    expect(parseIdentifiers('route:/a\u0085, service-repo:\u2003x')).toEqual([
+      { kind: 'route', value: '/a' },
+      { kind: 'service-repo', value: 'x' },
+    ]);
     expect(parseIdentifiers('\u001croute:/b')).toEqual([{ kind: 'route', value: '/b' }]);
   });
 

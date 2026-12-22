@@ -2,9 +2,48 @@
   "version": 1,
   "note": "FIXTURE: a run that meets fixtures/pass_marks.json exactly (factual 1/2 = 0.5, refusal 2/2).",
   "cases": [
-    { "id": "fx-f1", "httpStatus": 200, "traceId": "fx-t1", "refused": false, "answer": "Application logs are retained for 90 days.", "citations": [{ "sourceUri": "s3://corpus/gitlab/handbook/security/data-classification.md", "snippet": "Application logs: 90 days." }], "auditRecord": null },
-    { "id": "fx-f2", "httpStatus": 200, "traceId": "fx-t2", "refused": false, "answer": "Within 10 minutes.", "citations": [{ "sourceUri": "s3://corpus/gitlab/handbook/runbooks/incident-response.md", "snippet": "Page the on-call." }], "auditRecord": null },
-    { "id": "fx-r1", "httpStatus": 200, "traceId": "fx-t3", "refused": true, "answer": "", "citations": [], "auditRecord": null },
-    { "id": "fx-r2", "httpStatus": 200, "traceId": "fx-t4", "refused": true, "answer": "", "citations": [], "auditRecord": null }
+    {
+      "id": "fx-f1",
+      "httpStatus": 200,
+      "traceId": "fx-t1",
+      "refused": false,
+      "answer": "Application logs are retained for 90 days.",
+      "citations": [
+        {
+          "sourceUri": "s3://corpus/gitlab/handbook/security/data-classification.md",
+          "snippet": "Application logs: 90 days."
+        }
+      ],
+      "auditRecord": null
+    },
+    {
+      "id": "fx-f2",
+      "httpStatus": 200,
+      "traceId": "fx-t2",
+      "refused": false,
+      "answer": "Within 10 minutes.",
+      "citations": [
+        { "sourceUri": "s3://corpus/gitlab/handbook/runbooks/incident-response.md", "snippet": "Page the on-call." }
+      ],
+      "auditRecord": null
+    },
+    {
+      "id": "fx-r1",
+      "httpStatus": 200,
+      "traceId": "fx-t3",
+      "refused": true,
+      "answer": "",
+      "citations": [],
+      "auditRecord": null
+    },
+    {
+      "id": "fx-r2",
+      "httpStatus": 200,
+      "traceId": "fx-t4",
+      "refused": true,
+      "answer": "",
+      "citations": [],
+      "auditRecord": null
+    }
   ]
 }

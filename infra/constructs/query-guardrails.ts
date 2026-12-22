@@ -7,7 +7,11 @@ import { Stack } from 'aws-cdk-lib';
 import { CfnGuardrail, CfnGuardrailVersion } from 'aws-cdk-lib/aws-bedrock';
 import { PolicyStatement } from 'aws-cdk-lib/aws-iam';
 import {
-  AwsCustomResource, AwsCustomResourcePolicy, PhysicalResourceId, PhysicalResourceIdReference, type AwsSdkCall,
+  AwsCustomResource,
+  AwsCustomResourcePolicy,
+  PhysicalResourceId,
+  PhysicalResourceIdReference,
+  type AwsSdkCall,
 } from 'aws-cdk-lib/custom-resources';
 import type { Construct } from 'constructs';
 import { COST_TAG_KEY, COST_TAG_VALUE, ENV } from '../config.js';
@@ -21,13 +25,21 @@ import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-cons
 // VIOLENCE, INSULTS and MISCONDUCT are MEDIUM: on HIGH they trip on ordinary ops words
 // ("kill the process", "attack surface") from employees.
 const INPUT_CONTENT_FILTERS = {
-  SEXUAL: 'HIGH', HATE: 'HIGH', VIOLENCE: 'MEDIUM', INSULTS: 'MEDIUM', MISCONDUCT: 'MEDIUM',
+  SEXUAL: 'HIGH',
+  HATE: 'HIGH',
+  VIOLENCE: 'MEDIUM',
+  INSULTS: 'MEDIUM',
+  MISCONDUCT: 'MEDIUM',
 } as const;
 const PROMPT_ATTACK_STRENGTH = 'HIGH';
 // PII the input-output guardrail masks in the answer (ANONYMIZE, output only): credentials and
 // personal identifiers that have no place in an answer.
 const OUTPUT_PII_ENTITIES = [
-  'ADDRESS', 'PASSWORD', 'AWS_ACCESS_KEY', 'AWS_SECRET_KEY', 'CREDIT_DEBIT_CARD_NUMBER',
+  'ADDRESS',
+  'PASSWORD',
+  'AWS_ACCESS_KEY',
+  'AWS_SECRET_KEY',
+  'CREDIT_DEBIT_CARD_NUMBER',
   'UK_NATIONAL_INSURANCE_NUMBER',
 ] as const;
 // NAME is not masked: team names double as first names and came back as `{NAME}`.
@@ -40,22 +52,29 @@ const OUTPUT_PII_ENTITIES = [
 // swapping them changes the description. Only letters, digits,
 // spaces, commas, dots and hyphens are used; the Bedrock limit is 1-200 characters
 // (https://docs.aws.amazon.com/AWSCloudFormation/latest/TemplateReference/aws-resource-bedrock-guardrailversion.html).
-export function ioGuardrailVersionDescription(
-  tier: GuardrailTier, policy: readonly string[], blockedInputMessage: string, blockedOutputMessage: string,
-): string {
+export const ioGuardrailVersionDescription = (
+  tier: GuardrailTier,
+  policy: readonly string[],
+  blockedInputMessage: string,
+  blockedOutputMessage: string,
+): string => {
   const fingerprint = createHash('sha256')
     .update([...policy].sort().join(',') + `\ninput:${blockedInputMessage}\noutput:${blockedOutputMessage}`)
-    .digest('hex').slice(0, 8);
+    .digest('hex')
+    .slice(0, 8);
   return `Input filters and output PII masking, tier ${tier}, policy ${fingerprint}, D-125. New version cut per tier, filter, PII list or message change.`;
-}
+};
 
 // The grounding version description: the literal threshold (so the console shows what a version holds),
 // the tier, and a fingerprint of the rest of the policy (the 2 messages and the guardrail profile). A
 // change to any of them updates only the draft, so it must change the description to cut a new version.
-export function groundingGuardrailVersionDescription(threshold: number, policy: readonly string[]): string {
-  const fingerprint = createHash('sha256').update([...policy].sort().join('\n')).digest('hex').slice(0, 8);
+export const groundingGuardrailVersionDescription = (threshold: number, policy: readonly string[]): string => {
+  const fingerprint = createHash('sha256')
+    .update([...policy].sort().join('\n'))
+    .digest('hex')
+    .slice(0, 8);
   return `Contextual grounding threshold ${threshold}, tier standard, policy ${fingerprint} (ADR-0008, D-291). New version cut per policy change.`;
-}
+};
 
 export interface QueryGuardrails {
   // The query Lambda env values (GUARDRAIL_ID, GUARDRAIL_VERSION, IO_GUARDRAIL_ID, IO_GUARDRAIL_VERSION).
@@ -72,10 +91,10 @@ export interface QueryGuardrails {
   readonly versions: ReadonlyArray<{ readonly arn: string; readonly version: string }>;
 }
 
-export function createQueryGuardrails(
+export const createQueryGuardrails = (
   scope: Construct,
   settings: Pick<QueryContext, 'groundingThreshold' | 'guardrailTier'>,
-): QueryGuardrails {
+): QueryGuardrails => {
   const stack = Stack.of(scope);
   // Guardrail: contextual grounding, BLOCK-only (rule 5). The threshold is a placeholder
   // until the eval harness calibrates it. Bound once and used by both the guardrail and the version
@@ -86,9 +105,8 @@ export function createQueryGuardrails(
   // verifies (infra/model-region-check.ts).
   const guardrailTier = settings.guardrailTier;
   const profileArn = guardrailProfileArn(ENV.region, stack.account);
-  const crossRegionConfig = guardrailTier === 'standard'
-    ? { crossRegionConfig: { guardrailProfileArn: profileArn } }
-    : {};
+  const crossRegionConfig =
+    guardrailTier === 'standard' ? { crossRegionConfig: { guardrailProfileArn: profileArn } } : {};
 
   // The grounding guardrail always runs on the Standard tier (ADR-0008 amendment, D-291): it passes
   // answers with a small reasoning step that Classic refuses, and still blocks wrong facts (dev
@@ -117,26 +135,41 @@ export function createQueryGuardrails(
   const outputPaths = ['guardrailId', 'guardrailArn'];
   const physicalResourceId = PhysicalResourceId.fromResponse('guardrailId');
   const onCreate: AwsSdkCall = {
-    service: 'Bedrock', action: 'createGuardrail', outputPaths, physicalResourceId,
+    service: 'Bedrock',
+    action: 'createGuardrail',
+    outputPaths,
+    physicalResourceId,
     // Stack tags do not reach a resource made by an API call; the cost tag must.
     parameters: { ...groundingPolicy, tags: [{ key: COST_TAG_KEY, value: COST_TAG_VALUE }] },
   };
   const onUpdate: AwsSdkCall = {
-    service: 'Bedrock', action: 'updateGuardrail', outputPaths, physicalResourceId,
+    service: 'Bedrock',
+    action: 'updateGuardrail',
+    outputPaths,
+    physicalResourceId,
     parameters: { guardrailIdentifier: new PhysicalResourceIdReference(), ...groundingPolicy },
   };
   const onDelete: AwsSdkCall = {
-    service: 'Bedrock', action: 'deleteGuardrail',
+    service: 'Bedrock',
+    action: 'deleteGuardrail',
     parameters: { guardrailIdentifier: new PhysicalResourceIdReference() },
     ignoreErrorCodesMatching: 'ResourceNotFoundException',
   };
   const grounding = new AwsCustomResource(scope, 'GroundingGuardrail', {
-    onCreate, onUpdate, onDelete,
+    onCreate,
+    onUpdate,
+    onDelete,
     policy: AwsCustomResourcePolicy.fromStatements([
       // AWS "Permissions for using cross-Region inference with Amazon Bedrock Guardrails": the guardrail
       // and the profile in the source Region. TagResource for the cost tag on create.
       new PolicyStatement({
-        actions: ['bedrock:CreateGuardrail', 'bedrock:UpdateGuardrail', 'bedrock:DeleteGuardrail', 'bedrock:GetGuardrail', 'bedrock:TagResource'],
+        actions: [
+          'bedrock:CreateGuardrail',
+          'bedrock:UpdateGuardrail',
+          'bedrock:DeleteGuardrail',
+          'bedrock:GetGuardrail',
+          'bedrock:TagResource',
+        ],
         resources: [stack.formatArn({ service: 'bedrock', resource: 'guardrail', resourceName: '*' }), profileArn],
       }),
     ]),
@@ -158,7 +191,11 @@ export function createQueryGuardrails(
   const guardrailVersion = new CfnGuardrailVersion(scope, 'GuardrailVersion', {
     guardrailIdentifier: groundingId,
     description: groundingGuardrailVersionDescription(groundingThreshold, [
-      blockedInputMessaging, blockedOutputsMessaging, EU_GUARDRAIL_PROFILE_ID, 'GROUNDING', 'BLOCK',
+      blockedInputMessaging,
+      blockedOutputsMessaging,
+      EU_GUARDRAIL_PROFILE_ID,
+      'GROUNDING',
+      'BLOCK',
     ]),
   });
 
@@ -175,29 +212,51 @@ export function createQueryGuardrails(
       contentFiltersTierConfig: { tierName: guardrailTier === 'standard' ? 'STANDARD' : 'CLASSIC' },
       filtersConfig: [
         // A prompt-attack filter applies to input only; AWS requires its output strength NONE.
-        { type: 'PROMPT_ATTACK', inputStrength: PROMPT_ATTACK_STRENGTH, outputStrength: 'NONE', inputAction: 'BLOCK', inputEnabled: true },
+        {
+          type: 'PROMPT_ATTACK',
+          inputStrength: PROMPT_ATTACK_STRENGTH,
+          outputStrength: 'NONE',
+          inputAction: 'BLOCK',
+          inputEnabled: true,
+        },
         ...Object.entries(INPUT_CONTENT_FILTERS).map(([type, inputStrength]) => ({
-          type, inputStrength, inputAction: 'BLOCK', inputEnabled: true, outputStrength: 'NONE', outputEnabled: false,
+          type,
+          inputStrength,
+          inputAction: 'BLOCK',
+          inputEnabled: true,
+          outputStrength: 'NONE',
+          outputEnabled: false,
         })),
       ],
     },
     sensitiveInformationPolicyConfig: {
       piiEntitiesConfig: OUTPUT_PII_ENTITIES.map((type) => ({
-        type, action: 'ANONYMIZE', inputEnabled: false, outputEnabled: true, outputAction: 'ANONYMIZE',
+        type,
+        action: 'ANONYMIZE',
+        inputEnabled: false,
+        outputEnabled: true,
+        outputAction: 'ANONYMIZE',
       })),
     },
   });
   const ioGuardrailVersion = new CfnGuardrailVersion(scope, 'InputOutputGuardrailVersion', {
     guardrailIdentifier: ioGuardrail.attrGuardrailId,
-    description: ioGuardrailVersionDescription(guardrailTier, [
-      ...OUTPUT_PII_ENTITIES,
-      `PROMPT_ATTACK=${PROMPT_ATTACK_STRENGTH}`,
-      ...Object.entries(INPUT_CONTENT_FILTERS).map(([type, strength]) => `${type}=${strength}`),
-    ], IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE, ioBlockedOutputMessage),
+    description: ioGuardrailVersionDescription(
+      guardrailTier,
+      [
+        ...OUTPUT_PII_ENTITIES,
+        `PROMPT_ATTACK=${PROMPT_ATTACK_STRENGTH}`,
+        ...Object.entries(INPUT_CONTENT_FILTERS).map(([type, strength]) => `${type}=${strength}`),
+      ],
+      IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE,
+      ioBlockedOutputMessage,
+    ),
   });
   // Grounding calls (always) and input-output calls (on `standard`) may run in each documented
   // destination Region of the EU profile, and the role needs ApplyGuardrail on the profile ARN in every one.
-  const guardrailProfileResources = guardrailProfileDestinations(ENV.region).map((region) => guardrailProfileArn(region, stack.account));
+  const guardrailProfileResources = guardrailProfileDestinations(ENV.region).map((region) =>
+    guardrailProfileArn(region, stack.account),
+  );
 
   return {
     env: {
@@ -212,4 +271,4 @@ export function createQueryGuardrails(
       { arn: ioGuardrail.attrGuardrailArn, version: ioGuardrailVersion.attrVersion },
     ],
   };
-}
+};

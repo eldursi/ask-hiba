@@ -8,15 +8,20 @@ const actions = (s: { Action: string | string[] }) => [s.Action].flat();
 
 describe('ImportSource machine role', () => {
   it('no IAM policy statement allows states:RedriveExecution', () => {
-    const allows = policyStatements(template).filter((s) => s.Effect === 'Allow' && actions(s).includes('states:RedriveExecution'));
+    const allows = policyStatements(template).filter(
+      (s) => s.Effect === 'Allow' && actions(s).includes('states:RedriveExecution'),
+    );
     expect(allows).toEqual([]);
   });
 
   it('the Distributed Map policy still allows Start, Describe and Stop on the child executions', () => {
-    const [entry] = Object.entries(template.findResources('AWS::IAM::Policy')).filter(([id]) => id.startsWith('ImportSourceMachineDistributedMapPolicy'));
+    const [entry] = Object.entries(template.findResources('AWS::IAM::Policy')).filter(([id]) =>
+      id.startsWith('ImportSourceMachineDistributedMapPolicy'),
+    );
     expect(entry, 'the Distributed Map policy').toBeDefined();
     const allowed = (entry![1].Properties.PolicyDocument.Statement as { Effect: string; Action: string | string[] }[])
-      .filter((s) => s.Effect === 'Allow').flatMap(actions);
+      .filter((s) => s.Effect === 'Allow')
+      .flatMap(actions);
     expect(allowed.sort()).toEqual(['states:DescribeExecution', 'states:StartExecution', 'states:StopExecution']);
   });
 });

@@ -6,29 +6,48 @@
 // hierarchical, which AWS does not recommend with an S3 vector bucket (kb-chunking.html, checked 2026-12-03).
 // Step 4: what HIBA uses (infra/constructs/s3-vectors-kb-construct.ts: SEMANTIC, maxTokens 512,
 // bufferSize 1, breakpoint 95).
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
 // The fixed-size phase: 1 cuts, 2 the split fact, 3 overlap. Arriving at step 1 from step 0 plays the
 // phases on timers; any later step, or going back to step 1, shows phase 3 at once.
-const PHASE_AT = [0, 3000, 6500] // ms after arriving at step 1
-const phase = ref(0)
-let timers: ReturnType<typeof setTimeout>[] = []
-const clear = () => { timers.forEach(clearTimeout); timers = [] }
-watch(s, (now, before) => {
-  clear()
-  if (now !== 1) { phase.value = now > 1 ? 3 : 0; return }
-  if (before !== undefined && before > 1) { phase.value = 3; return }
-  phase.value = 0
-  PHASE_AT.forEach((ms, i) => timers.push(setTimeout(() => { phase.value = i + 1 }, ms)))
-}, { immediate: true })
-onBeforeUnmount(clear)
+const PHASE_AT = [0, 3000, 6500]; // ms after arriving at step 1
+const phase = ref(0);
+let timers: ReturnType<typeof setTimeout>[] = [];
+const clear = () => {
+  timers.forEach(clearTimeout);
+  timers = [];
+};
+watch(
+  s,
+  (now, before) => {
+    clear();
+    if (now !== 1) {
+      phase.value = now > 1 ? 3 : 0;
+      return;
+    }
+    if (before !== undefined && before > 1) {
+      phase.value = 3;
+      return;
+    }
+    phase.value = 0;
+    PHASE_AT.forEach((ms, i) =>
+      timers.push(
+        setTimeout(() => {
+          phase.value = i + 1;
+        }, ms),
+      ),
+    );
+  },
+  { immediate: true },
+);
+onBeforeUnmount(clear);
 
-const lines: { t: string, h?: boolean }[] = [
+const lines: { t: string; h?: boolean }[] = [
   { t: 'Payment methods', h: true },
   { t: 'We take Visa, Mastercard and' },
   { t: 'Amex. PayPal works too.' },
@@ -39,14 +58,14 @@ const lines: { t: string, h?: boolean }[] = [
   { t: 'Refunds', h: true },
   { t: 'Refunds go back to the card' },
   { t: 'within 5 working days.' },
-]
-const COL = [20, 335, 650] // left edge of each column
-const CW = 290 // column width
-const PAGE_Y = 104 // top of the page
-const Y0 = PAGE_Y + 30 // baseline of the first line
-const LH = 25 // line height
-const top = (i: number) => Y0 + i * LH - 19 // top of line i
-const bot = (i: number) => Y0 + i * LH + 9 // bottom of line i
+];
+const COL = [20, 335, 650]; // left edge of each column
+const CW = 290; // column width
+const PAGE_Y = 104; // top of the page
+const Y0 = PAGE_Y + 30; // baseline of the first line
+const LH = 25; // line height
+const top = (i: number) => Y0 + i * LH - 19; // top of line i
+const bot = (i: number) => Y0 + i * LH + 9; // bottom of line i
 
 // The 4 Bedrock chunking strategies. `col`: the column that shows it on the page below.
 const options = [
@@ -54,52 +73,66 @@ const options = [
   { t: 'Hierarchical', sub: 'overlap tokens', kind: 'x' as const, hi: 3 },
   { t: 'Semantic', sub: 'no overlap setting', kind: 'p' as const, hi: [2, 4] },
   { t: 'None', sub: '1 file is 1 chunk', kind: 'x' as const },
-]
-const OW = 225
-const ox = (i: number) => OW / 2 + i * (OW + 20)
+];
+const OW = 225;
+const ox = (i: number) => OW / 2 + i * (OW + 20);
 
 // Fixed size: a cut every 3 lines, whatever the text says. Chunks without overlap, then each later
 // chunk starts 1 line earlier (overlap). The refund sentence (lines 8 and 9) crosses the last cut.
-const fixedCuts = [3, 6, 9] // cut above line index
-const chunks = [[0, 2], [3, 5], [6, 8], [9, 9]]
-const bx = (c: number) => COL[0] + 256 + (c % 2) * 14 // x of the bracket of chunk c
-const fact = [8, 9]
-const overlapLines = [2, 5, 8]
+const fixedCuts = [3, 6, 9]; // cut above line index
+const chunks = [
+  [0, 2],
+  [3, 5],
+  [6, 8],
+  [9, 9],
+];
+const bx = (c: number) => COL[0] + 256 + (c % 2) * 14; // x of the bracket of chunk c
+const fact = [8, 9];
+const overlapLines = [2, 5, 8];
 // Semantic: chunks end where the topic changes.
-const semantic = [[0, 2], [3, 4], [5, 6], [7, 9]]
+const semantic = [
+  [0, 2],
+  [3, 4],
+  [5, 6],
+  [7, 9],
+];
 // Hierarchical: parent sections, child chunks inside.
-const parents = [[0, 6], [7, 9]]
-const children = [[1, 2], [3, 4], [5, 6], [8, 9]]
+const parents = [
+  [0, 6],
+  [7, 9],
+];
+const children = [
+  [1, 2],
+  [3, 4],
+  [5, 6],
+  [8, 9],
+];
 
 const heads = [
   { t: 'Fixed size', at: 1, end: 1, c: 'var(--amber)' },
   { t: 'Semantic', at: 2, end: 2, c: 'var(--green)' },
   { t: 'Hierarchical', at: 3, end: 3, c: 'var(--slate)' },
-]
-const notes = [
-  'cuts every N tokens',
-  'cuts where the meaning changes',
-  'AWS: not recommended with S3 Vectors',
-]
+];
+const notes = ['cuts every N tokens', 'cuts where the meaning changes', 'AWS: not recommended with S3 Vectors'];
 
 // Focus + context: a column is full strength while it is explained, then fades back to 0.35.
 // The final step compares all 3 at full strength.
-const colOp = (c: number) => s.value < heads[c].at ? 0 : s.value < 4 && s.value > heads[c].end ? 0.35 : 1
+const colOp = (c: number) => (s.value < heads[c].at ? 0 : s.value < 4 && s.value > heads[c].end ? 0.35 : 1);
 // Siblings appear 60 ms apart.
-const delay = (on: boolean, ms: number) => ({ transitionDelay: on ? `${ms}ms` : '0ms' })
+const delay = (on: boolean, ms: number) => ({ transitionDelay: on ? `${ms}ms` : '0ms' });
 
 const fixedCaptions = [
   'Fixed size cuts every N tokens, wherever that lands',
   'A fact across a cut is split in 2: neither half answers "How long do refunds take?"',
   'Overlap repeats the end of each chunk in the next, so the fact is whole in 1 chunk',
-]
+];
 const captions = computed(() => [
   'A Bedrock Knowledge Base offers 4 chunking strategies',
   fixedCaptions[Math.max(phase.value, 1) - 1],
   'Semantic cuts where the meaning changes, so a chunk tends to hold 1 topic',
   'Hierarchical searches small child chunks and returns their parent section',
   'HIBA uses semantic chunking, configured in the Knowledge Base',
-])
+]);
 </script>
 
 <template>

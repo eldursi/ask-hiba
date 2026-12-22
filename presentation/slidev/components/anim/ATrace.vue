@@ -5,32 +5,36 @@
 // trip (chunks back, answer back) is its own hop with a path drawn in the return direction.
 // Before `at` nothing shows; going back resets; print and reduced motion show every hop drawn and
 // numbered, without movement.
-import { computed } from 'vue'
-import AToken from './AToken.vue'
-import { useAnimStep, stroke, tint, type Kind } from './step'
+import { computed } from 'vue';
+import AToken from './AToken.vue';
+import { useAnimStep, stroke, tint, type Kind } from './step';
 
 export type Hop = {
-  d: string // SVG path, drawn in the direction of travel
-  kind?: Kind
-  token?: string // label on the travelling chip, e.g. "question", "12 chunks"
-  label?: string // short text beside the badge, e.g. "embed"
-  bx?: number // badge position (default: path start)
-  by?: number
-  lx?: number // label position (default: right of the badge)
-  ly?: number
-}
+  d: string; // SVG path, drawn in the direction of travel
+  kind?: Kind;
+  token?: string; // label on the travelling chip, e.g. "question", "12 chunks"
+  label?: string; // short text beside the badge, e.g. "embed"
+  bx?: number; // badge position (default: path start)
+  by?: number;
+  lx?: number; // label position (default: right of the badge)
+  ly?: number;
+};
 // `rest`: ms each token rests at the end of its hop before the next hop starts (default 0: no pause).
-const props = withDefaults(defineProps<{ hops: Hop[], at: number, until?: number, ms?: number, rest?: number }>(), { until: 999, ms: 900, rest: 0 })
+const props = withDefaults(defineProps<{ hops: Hop[]; at: number; until?: number; ms?: number; rest?: number }>(), {
+  until: 999,
+  ms: 900,
+  rest: 0,
+});
 
-const step = useAnimStep()
-const shown = computed(() => step.value >= props.at && step.value < props.until)
-const playing = computed(() => step.value === props.at)
+const step = useAnimStep();
+const shown = computed(() => step.value >= props.at && step.value < props.until);
+const playing = computed(() => step.value === props.at);
 const start = (d: string) => {
-  const m = /M\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(d)
-  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 }
-}
-const badge = (h: Hop) => ({ x: h.bx ?? start(h.d).x, y: h.by ?? start(h.d).y })
-const delay = (i: number) => (playing.value ? i * (props.ms + props.rest) : 0)
+  const m = /M\s*([-\d.]+)[ ,]+([-\d.]+)/.exec(d);
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 0, y: 0 };
+};
+const badge = (h: Hop) => ({ x: h.bx ?? start(h.d).x, y: h.by ?? start(h.d).y });
+const delay = (i: number) => (playing.value ? i * (props.ms + props.rest) : 0);
 </script>
 
 <template>

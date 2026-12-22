@@ -9,12 +9,17 @@ import { REPO, repoPath, walkFiles } from '../support/repo.js';
 
 const production = (name: string): boolean => name.endsWith('.ts') && !name.endsWith('.test.ts');
 const readers = (dir: string): string[] =>
-  walkFiles(repoPath(dir), production).filter((file) => /process\.env/.test(readFileSync(file, 'utf8'))).map((file) => relative(REPO, file));
+  walkFiles(repoPath(dir), production)
+    .filter((file) => /process\.env/.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(REPO, file));
 
 describe('process.env is read only under ingestion/handlers', () => {
   for (const dir of ['ingestion/core', 'ingestion/aws', 'ingestion/sources']) {
     it(`${dir} reads no process.env`, () => {
-      expect(walkFiles(repoPath(dir), production).length, `${dir} has no .ts files: the scan would pass on nothing`).toBeGreaterThan(0);
+      expect(
+        walkFiles(repoPath(dir), production).length,
+        `${dir} has no .ts files: the scan would pass on nothing`,
+      ).toBeGreaterThan(0);
       expect(readers(dir)).toEqual([]);
     });
   }
@@ -27,8 +32,13 @@ describe('process.env is read only under ingestion/handlers', () => {
   it('no other production file under ingestion/ reads it', () => {
     const outside = walkFiles(repoPath('ingestion'), production)
       .map((file) => relative(REPO, file))
-      
-      .filter((file) => !file.startsWith('ingestion/handlers/') && !file.startsWith('ingestion/tests/') && /process\.env/.test(readFileSync(repoPath(file), 'utf8')));
+
+      .filter(
+        (file) =>
+          !file.startsWith('ingestion/handlers/') &&
+          !file.startsWith('ingestion/tests/') &&
+          /process\.env/.test(readFileSync(repoPath(file), 'utf8')),
+      );
     expect(outside).toEqual([]);
   });
 });

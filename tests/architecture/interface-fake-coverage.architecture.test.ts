@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { repoPath } from '../support/repo.js';
 
 /** Interfaces under src/modules/interfaces that declare at least 1 method. */
-function serviceInterfaces(): string[] {
+const serviceInterfaces = (): string[] => {
   const dir = repoPath(join('src', 'modules', 'interfaces'));
   const names = readdirSync(dir)
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
@@ -20,17 +20,20 @@ function serviceInterfaces(): string[] {
     );
   expect(names.length, 'no interfaces with methods found - src/modules/interfaces changed shape').toBeGreaterThan(0);
   return [...new Set(names)].sort();
-}
+};
 
 /** Interfaces some fake declares it implements. */
-function interfacesWithAFake(): Set<string> {
+const interfacesWithAFake = (): Set<string> => {
   const dir = repoPath(join('src', 'implementations', 'fake'));
   const implemented = readdirSync(dir)
     .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
     .flatMap((f) => [...readFileSync(join(dir, f), 'utf8').matchAll(/implements (\w+)\b/g)].map((m) => m[1]!));
-  expect(implemented.length, 'no fake declares `implements <Interface>` - src/implementations/fake changed shape').toBeGreaterThan(0);
+  expect(
+    implemented.length,
+    'no fake declares `implements <Interface>` - src/implementations/fake changed shape',
+  ).toBeGreaterThan(0);
   return new Set(implemented);
-}
+};
 
 describe('Every interface has a fake, as a rule rather than a list', () => {
   it('finds a fake implementing every interface that declares a method', () => {

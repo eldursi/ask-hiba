@@ -5,7 +5,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DynamoSourceLock, NO_ACQUIRE_TIMES } from './source-lock.js';
 import { RELEASE_CONDITION } from '../core/source-record.js';
-import { FakeControlTable, SOURCE_RECORD, conditionalFailure, quietLogs, seedLock } from '../tests/support/fake-control.js';
+import {
+  FakeControlTable,
+  SOURCE_RECORD,
+  conditionalFailure,
+  quietLogs,
+  seedLock,
+} from '../tests/support/fake-control.js';
 
 const NOW = new Date('2026-09-23T03:00:00Z');
 const lockOf = (table: FakeControlTable): DynamoSourceLock => new DynamoSourceLock(table, table.name, NO_ACQUIRE_TIMES);

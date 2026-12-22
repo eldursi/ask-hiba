@@ -4,10 +4,10 @@ import { describe, it, expect } from 'vitest';
 import type { Template } from 'aws-cdk-lib/assertions';
 import { importerProperties, synthRetrieval, synthStacks } from '../support/synth.js';
 
-function templates(context: Record<string, unknown> = {}): { ingestion: Template; retrieval: Template } {
+const templates = (context: Record<string, unknown> = {}): { ingestion: Template; retrieval: Template } => {
   const { ingestionTemplate, retrievalTemplate } = synthStacks(context);
   return { ingestion: ingestionTemplate, retrieval: retrievalTemplate };
-}
+};
 
 const dev = templates();
 const configured = templates({ gitlabProjects: 'team/repo-a' });
@@ -24,8 +24,8 @@ describe('architecture: corpus → KB data source → ingestion wiring', () => {
   });
 
   it('calls Bedrock from a custom resource only for the grounding guardrail, and for invocation logging when it is on', () => {
-    const bedrockCalls = (t: Template) => Object.values(t.findResources('Custom::AWS'))
-      .filter((r) => JSON.stringify(r).includes('Bedrock'));
+    const bedrockCalls = (t: Template) =>
+      Object.values(t.findResources('Custom::AWS')).filter((r) => JSON.stringify(r).includes('Bedrock'));
     expect(bedrockCalls(dev.ingestion)).toHaveLength(0);
     const devCalls = bedrockCalls(dev.retrieval);
     expect(devCalls).toHaveLength(1);
@@ -46,10 +46,12 @@ describe('architecture: corpus → KB data source → ingestion wiring', () => {
       dev.ingestion.hasResourceProperties('AWS::Lambda::Function', importerProperties(source));
     }
     const sources = templates({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' }).ingestion;
-    const importers = Object.entries(sources.findResources('AWS::Lambda::Function'))
-      .filter(([id]) => /^(GitLab|Confluence)Import(Cleanup)?Fn/.test(id));
+    const importers = Object.entries(sources.findResources('AWS::Lambda::Function')).filter(([id]) =>
+      /^(GitLab|Confluence)Import(Cleanup)?Fn/.test(id),
+    );
     expect(importers).toHaveLength(4);
-    for (const [id, fn] of importers) expect((fn.Properties as { DeadLetterConfig?: unknown }).DeadLetterConfig, id).toBeUndefined();
+    for (const [id, fn] of importers)
+      expect((fn.Properties as { DeadLetterConfig?: unknown }).DeadLetterConfig, id).toBeUndefined();
   });
 
   // No source (dev seed path): no schedule, so no scheduled run that is sure to fail.

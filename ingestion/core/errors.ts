@@ -25,7 +25,11 @@ export class ListingUnavailable extends Error {
  * of the bytes read, so the held-back record can name it.
  */
 export class PermanentDocumentError extends Error {
-  constructor(scope: string, path: string, readonly version: string) {
+  constructor(
+    scope: string,
+    path: string,
+    readonly version: string,
+  ) {
     super(`${scope}/${path}: not UTF-8`);
     this.name = 'PermanentDocumentError';
   }
@@ -36,7 +40,12 @@ export class PermanentDocumentError extends Error {
  * whose answer was lost. The call stops and writes nothing more; the child result is `unsafe`.
  */
 export class ScopeOwned extends Error {
-  constructor(readonly source: string, readonly scope: string, why: string, options?: { cause?: unknown }) {
+  constructor(
+    readonly source: string,
+    readonly scope: string,
+    why: string,
+    options?: { cause?: unknown },
+  ) {
     super(`${source} scope ${scope}: ${why}`, options);
     this.name = 'ScopeOwned';
   }
@@ -44,7 +53,11 @@ export class ScopeOwned extends Error {
 
 /** The state file changed under this call, was deleted, or already exists: another writer got there first. */
 export class StateConflict extends Error {
-  constructor(readonly source: string, readonly scope: string, options?: { cause?: unknown }) {
+  constructor(
+    readonly source: string,
+    readonly scope: string,
+    options?: { cause?: unknown },
+  ) {
     super(`state of ${source} scope ${scope} changed under this call`, options);
     this.name = 'StateConflict';
   }
@@ -61,7 +74,11 @@ export const refusedBeforeApply = (error: unknown): boolean =>
 
 /** S3 refused a conditional write or delete: the object is not in the state the caller expected. */
 export class PreconditionRefused extends Error {
-  constructor(readonly key: string, readonly status: number, options?: { cause?: unknown }) {
+  constructor(
+    readonly key: string,
+    readonly status: number,
+    options?: { cause?: unknown },
+  ) {
     super(`S3 refused the condition on ${key} (HTTP ${status})`, options);
     this.name = 'PreconditionRefused';
   }
@@ -73,7 +90,10 @@ export class PreconditionRefused extends Error {
  * result is `unsafe`. The message names the object key, never document text.
  */
 export class CorpusWriteRefused extends Error {
-  constructor(readonly key: string, options?: { cause?: unknown }) {
+  constructor(
+    readonly key: string,
+    options?: { cause?: unknown },
+  ) {
     super(`corpus object ${key} changed under this call; writing nothing more`, options);
     this.name = 'CorpusWriteRefused';
   }

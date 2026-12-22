@@ -16,11 +16,17 @@ vi.mock('@aws-sdk/client-s3', async (original) => {
   const { aws, clientTo } = await import('../tests/support/aws-world.js');
   return { ...(await original<typeof import('@aws-sdk/client-s3')>()), S3Client: clientTo(() => aws.s3) };
 });
-vi.mock('@aws-sdk/client-dynamodb', async (original) => ({ ...(await original<typeof import('@aws-sdk/client-dynamodb')>()), DynamoDBClient: class {} }));
+vi.mock('@aws-sdk/client-dynamodb', async (original) => ({
+  ...(await original<typeof import('@aws-sdk/client-dynamodb')>()),
+  DynamoDBClient: class {},
+}));
 vi.mock('@aws-sdk/lib-dynamodb', async (original) => {
   const { aws, clientTo } = await import('../tests/support/aws-world.js');
   const DocumentClient = clientTo(() => aws.dynamo);
-  return { ...(await original<typeof import('@aws-sdk/lib-dynamodb')>()), DynamoDBDocumentClient: { from: () => new DocumentClient() } };
+  return {
+    ...(await original<typeof import('@aws-sdk/lib-dynamodb')>()),
+    DynamoDBDocumentClient: { from: () => new DocumentClient() },
+  };
 });
 
 const OWNER = 'import#exec-1';
@@ -30,20 +36,27 @@ let dir: string;
 let s3: FakeS3;
 let dynamo: FakeDynamo;
 
-function seed(source: SyncSource, scope: string): void {
-  const put = (key: string, text: string) => s3.objects.set(key, { body: new TextEncoder().encode(text), etag: md5Etag(new TextEncoder().encode(text)) });
+const seed = (source: SyncSource, scope: string): void => {
+  const put = (key: string, text: string) =>
+    s3.objects.set(key, { body: new TextEncoder().encode(text), etag: md5Etag(new TextEncoder().encode(text)) });
   put(`${source}/${scope}/doc.md`, 'body');
   put(`${source}/${scope}/doc.md.metadata.json`, '{}');
   put(stateKey(source, scope), serializeState(emptyState(source, scope)));
-}
+};
 const holds = (source: SyncSource, owner = OWNER, patch: Record<string, unknown> = {}) => {
-  dynamo.items[`lock#${source}`] = { pk: `lock#${source}`, lockOwner: owner, lockExpiresAt: '2999-01-01T00:00:00Z', ...patch };
+  dynamo.items[`lock#${source}`] = {
+    pk: `lock#${source}`,
+    lockOwner: owner,
+    lockExpiresAt: '2999-01-01T00:00:00Z',
+    ...patch,
+  };
 };
 const env = (source: SyncSource) => {
   const vars = { SOURCE_NAME: source, S3_BUCKET: 'corpus', SYSTEM_STATE_TABLE_NAME: 'control', LAMBDA_TASK_ROOT: dir };
   for (const [name, value] of Object.entries(vars)) vi.stubEnv(name, value);
 };
-const keysOf = (source: SyncSource, scope: string) => [...s3.objects.keys()].filter((k) => k.startsWith(`${source}/${scope}/`) || k === stateKey(source, scope));
+const keysOf = (source: SyncSource, scope: string) =>
+  [...s3.objects.keys()].filter((k) => k.startsWith(`${source}/${scope}/`) || k === stateKey(source, scope));
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'cleanup-handler-'));
@@ -92,7 +105,9 @@ describe('the cleanup Lambda', () => {
     holds('gitlab');
     env('gitlab');
 
-    await expect(handler({ source: 'confluence', owner: OWNER }, context())).rejects.toThrow('cleanup source must match');
+    await expect(handler({ source: 'confluence', owner: OWNER }, context())).rejects.toThrow(
+      'cleanup source must match',
+    );
     for (const owner of ['import#', 'index#run-1', undefined]) {
       await expect(handler({ source: 'gitlab', owner }, context())).rejects.toThrow('cleanup requires an import owner');
     }
@@ -110,7 +125,9 @@ describe('the cleanup Lambda', () => {
     seed('gitlab', 'g/removed');
     holds('gitlab');
     env('gitlab');
-    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toThrow(/allowed-projects\.json is missing/);
+    await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toThrow(
+      /allowed-projects\.json is missing/,
+    );
     writeFileSync(join(dir, 'allowed-projects.json'), '[]');
     await expect(handler({ source: 'gitlab', owner: OWNER }, context())).rejects.toThrow(/is empty/);
     expect(keysOf('gitlab', 'g/removed')).toHaveLength(3);

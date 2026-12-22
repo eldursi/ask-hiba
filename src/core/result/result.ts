@@ -9,7 +9,5 @@ export const ok = <T>(value: T): Ok<T> => ({ ok: true, value });
 
 export const err = <E>(error: E): Err<E> => ({ ok: false, error });
 
-export const match = <T, E, A>(
-  r: Result<T, E>,
-  on: { ok: (v: T) => A; err: (e: E) => A },
-): A => (r.ok ? on.ok(r.value) : on.err(r.error));
+export const match = <T, E, A>(r: Result<T, E>, on: { ok: (v: T) => A; err: (e: E) => A }): A =>
+  r.ok ? on.ok(r.value) : on.err(r.error);

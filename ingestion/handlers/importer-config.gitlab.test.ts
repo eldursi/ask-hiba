@@ -6,7 +6,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { gitlabConfig } from './importer-config.js';
 
-const ENV = { GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x', GITLAB_BASE_URL: 'https://gitlab.example.com' };
+const ENV = {
+  GITLAB_TOKEN_SECRET_ARN: 'arn:aws:secretsmanager:eu-west-1:1:secret:x',
+  GITLAB_BASE_URL: 'https://gitlab.example.com',
+};
 
 describe('GitLab config allowlist', () => {
   let dir: string;

@@ -63,10 +63,16 @@ interface Report {
   readonly inconclusive: string[];
 }
 
-export function scoreCase(testCase: ScoredCase, obs: Observation, judge: JudgeScore | null = null): CaseResult {
+export const scoreCase = (testCase: ScoredCase, obs: Observation, judge: JudgeScore | null = null): CaseResult => {
   const { id: caseId, category } = testCase;
   if (testCase.shouldRefuse) {
-    return { caseId, category, passed: obs.refused === true, detail: `refused=${obs.refused} (want true)`, judge: null };
+    return {
+      caseId,
+      category,
+      passed: obs.refused === true,
+      detail: `refused=${obs.refused} (want true)`,
+      judge: null,
+    };
   }
   if (obs.refused) return { caseId, category, passed: false, detail: 'refused an answerable question', judge };
   const expect = testCase.expectSource ?? '';
@@ -77,17 +83,21 @@ export function scoreCase(testCase: ScoredCase, obs: Observation, judge: JudgeSc
     detail += `; faithfulness=${judge.faithfulness} (fails at ${FAITHFULNESS_FAILS_AT} or lower)`;
   }
   return { caseId, category, passed: hit, detail, judge };
-}
+};
 
 const METRICS = ['faithfulness', 'correctness', 'relevance'] as const;
 
-const mean = (values: number[]): number | null => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
+const mean = (values: number[]): number | null =>
+  values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 
 /**
  * Per-category accuracy (and judge means) against pass marks. A category with no pass mark is reported but does not
  * fail the run (explicit: don't silently pass a category with no pass mark). Means and accuracy are compared unrounded.
  */
-export function aggregate(results: readonly CaseResult[], passMarks: PassMarks): { categories: Record<string, CategoryReport>; passed: boolean } {
+export const aggregate = (
+  results: readonly CaseResult[],
+  passMarks: PassMarks,
+): { categories: Record<string, CategoryReport>; passed: boolean } => {
   const judgeMarks = (passMarks.judge ?? {}) as Record<string, unknown>;
   const byCategory = new Map<string, CaseResult[]>();
   for (const r of results) byCategory.set(r.category, [...(byCategory.get(r.category) ?? []), r]);
@@ -110,7 +120,7 @@ export function aggregate(results: readonly CaseResult[], passMarks: PassMarks):
     categories[category] = { passed, total: rs.length, accuracy, passMark, ok, ...means };
   }
   return { categories, passed: gatingPassed };
-}
+};
 
 export interface ObservationEntry {
   readonly id: string;
@@ -121,12 +131,12 @@ export interface ObservationEntry {
 }
 
 /** Score a live run's observations file against the evaluation set and pass marks. */
-export async function scoreRun(
+export const scoreRun = async (
   observations: { cases?: readonly ObservationEntry[] },
   evaluationSet: { cases: readonly ScoredCase[] },
   passMarks: PassMarks,
   judge: Judge | null = null,
-): Promise<Report> {
+): Promise<Report> => {
   const byId = new Map((observations.cases ?? []).map((o) => [o.id, o]));
   const results: CaseResult[] = [];
   const inconclusive: string[] = [];
@@ -153,4 +163,4 @@ export async function scoreRun(
     results.push(scoreCase(testCase, obs, verdict));
   }
   return { ...aggregate(results, passMarks), results, inconclusive };
-}
+};

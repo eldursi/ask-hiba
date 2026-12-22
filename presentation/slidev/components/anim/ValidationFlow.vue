@@ -14,28 +14,28 @@
 // Steps: 0 overview, the 3 Guardrails points lit · 1 question screen · 2 the model's answer ·
 // 3 PII masking · 4 citation check · 5 grounding · 6 non-answer · 7 answer · 8 every refusal.
 // It plays on its own when the slide is shown (useAutoStep), 1 step every 6 s; print and export show step 8.
-import { useAutoStep } from './useAutoStep'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import { isHi, type Hi } from './step'
+import { useAutoStep } from './useAutoStep';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import { isHi, type Hi } from './step';
 
-const s = useAutoStep(8, 6000)
+const s = useAutoStep(8, 6000);
 
-const Y1 = 104 // Converse row
-const Y2 = 276 // Query Lambda row
-const G = { w: 190, h: 92 } // a Guardrails node
-const BLOCKED = "I can't help with this request."
-const REFUSAL = "I couldn't find an answer to this in the docs."
-const OWN_REPLY = "The model's own reply"
+const Y1 = 104; // Converse row
+const Y2 = 276; // Query Lambda row
+const G = { w: 190, h: 92 }; // a Guardrails node
+const BLOCKED = "I can't help with this request.";
+const REFUSAL = "I couldn't find an answer to this in the docs.";
+const OWN_REPLY = "The model's own reply";
 
 // The 3 places Amazon Bedrock Guardrails acts. Lit on arrival and on its own step.
 const guards = [
   { x: 276, y: Y1, label: 'Screens the question', sub: 'attacks, harmful content', hi: [0, 1] },
   { x: 734, y: Y1, label: 'Masks sensitive data', sub: 'in the answer', hi: [0, 3] },
   { x: 604, y: Y2, label: 'Grounding check', sub: 'score 0.6 or more', hi: [0, 5] },
-]
-const lit = (hi: Hi) => isHi(s.value, hi)
+];
+const lit = (hi: Hi) => isHi(s.value, hi);
 
 const captions = [
   'Amazon Bedrock Guardrails acts at 3 points; our code adds 2 checks',
@@ -47,7 +47,7 @@ const captions = [
   'Non-answer check: 1 more model call asks if it really answers',
   'All checks pass: the answer goes out with citations',
   "Every failed check refuses; only a non-answer shows the model's own reply",
-]
+];
 </script>
 
 <template>

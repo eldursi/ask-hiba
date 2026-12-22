@@ -29,7 +29,11 @@ export interface ConfluenceSource {
    * 1 page of the listing from the cursor `url` (null: the first page): its pages and the cursor URL of the
    * next page (null on the last one). May throw `WaitRequired`.
    */
-  listSpacePage(space: string, spaceId: string, url: string | null): Promise<readonly [readonly PageSummary[], string | null]>;
+  listSpacePage(
+    space: string,
+    spaceId: string,
+    url: string | null,
+  ): Promise<readonly [readonly PageSummary[], string | null]>;
 
   /**
    * Phase 1 of the label read: 1 request for 1 page of the space's labels from the cursor URL (null: the first

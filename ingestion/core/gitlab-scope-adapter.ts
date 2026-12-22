@@ -22,7 +22,15 @@ import type { Diff, GitLabFile, GitLabSource, ProjectHead } from './gitlab-sourc
 import { parseEpoch } from './metadata.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
-import type { Cursor, FoundFile, GitlabCursor, GitlabRef, GitlabTreeListing, ListingStage, ScopeState } from './state.js';
+import type {
+  Cursor,
+  FoundFile,
+  GitlabCursor,
+  GitlabRef,
+  GitlabTreeListing,
+  ListingStage,
+  ScopeState,
+} from './state.js';
 
 /**
  * A compare of more paths than this walks the tree instead. GitLab cuts a compare at 1000 changed files, so a
@@ -30,16 +38,30 @@ import type { Cursor, FoundFile, GitlabCursor, GitlabRef, GitlabTreeListing, Lis
  */
 export const COMPARE_MAX_PATHS = 500;
 
-const treeStage = (target: GitlabCursor, found: readonly FoundFile[], next: string): GitlabTreeListing =>
-  ({ stage: 'listing', kind: 'inventory', target, phase: 'tree', next, found });
+const treeStage = (target: GitlabCursor, found: readonly FoundFile[], next: string): GitlabTreeListing => ({
+  stage: 'listing',
+  kind: 'inventory',
+  target,
+  phase: 'tree',
+  next,
+  found,
+});
 
 export class GitLabScopeAdapter implements ScopeAdapter {
   private webUrl: string | null = null;
   private readonly commitEpochs = new Map<string, number>();
 
-  constructor(private readonly source: GitLabSource, private readonly project: string) {}
+  constructor(
+    private readonly source: GitLabSource,
+    private readonly project: string,
+  ) {}
 
-  async list(state: ScopeState, scope: string, resume: ListingStage | null, shouldStop: () => boolean): Promise<ListOutcome> {
+  async list(
+    state: ScopeState,
+    scope: string,
+    resume: ListingStage | null,
+    shouldStop: () => boolean,
+  ): Promise<ListOutcome> {
     if (scope !== this.project) throw new RangeError(`this adapter reads ${this.project}, not ${scope}`);
     try {
       if (resume !== null) {
@@ -51,7 +73,12 @@ export class GitLabScopeAdapter implements ScopeAdapter {
       const target: GitlabCursor = { branch: head.branch, sha: head.sha };
       const cursor = state.cursor as GitlabCursor | null;
       // A refetch or failure record needs an inventory: only a tree can show the file at its stored version.
-      if (cursor !== null && cursor.branch === target.branch && state.refetch.length === 0 && Object.keys(state.failures).length === 0) {
+      if (
+        cursor !== null &&
+        cursor.branch === target.branch &&
+        state.refetch.length === 0 &&
+        Object.keys(state.failures).length === 0
+      ) {
         if (cursor.sha === target.sha) return { done: { kind: 'delta', target: cursor, refs: [], removals: [] } };
         const diffs = await this.source.compare(this.project, cursor.sha, target.sha);
         if (diffs !== null && diffs.length <= COMPARE_MAX_PATHS) return { done: this.delta(target, diffs) };
@@ -76,7 +103,13 @@ export class GitLabScopeAdapter implements ScopeAdapter {
   }
 
   /** The tree at the fixed head, page by page, from `first`. The first request of a call is never skipped. */
-  private async walk(state: ScopeState, target: GitlabCursor, first: string, found: readonly FoundFile[], shouldStop: () => boolean): Promise<ListOutcome> {
+  private async walk(
+    state: ScopeState,
+    target: GitlabCursor,
+    first: string,
+    found: readonly FoundFile[],
+    shouldStop: () => boolean,
+  ): Promise<ListOutcome> {
     const head: ProjectHead = { branch: target.branch, sha: target.sha, webUrl: '' };
     const files = [...found];
     let page = first;
@@ -133,13 +166,18 @@ export class GitLabScopeAdapter implements ScopeAdapter {
     try {
       doc = await this.source.readFile(file);
     } catch (error) {
-      if (error instanceof PermanentDocumentError) return { kind: 'permanent', v: error.version || tried, reason: 'not-utf8' };
+      if (error instanceof PermanentDocumentError)
+        return { kind: 'permanent', v: error.version || tried, reason: 'not-utf8' };
       throw error;
     }
     if (doc === null) return unread('file read failed after retries');
     const modifiedAt = await this.modifiedAt(doc.commitSha);
     if (modifiedAt === null) return unread('commit date unavailable');
-    return { kind: 'read', doc: { body: cleanMarkdown(doc.content), metadata: buildMetadata(doc, modifiedAt) }, v: doc.blobId || tried };
+    return {
+      kind: 'read',
+      doc: { body: cleanMarkdown(doc.content), metadata: buildMetadata(doc, modifiedAt) },
+      v: doc.blobId || tried,
+    };
   }
 
   /** The epoch of the commit's date, read once per commit and call. `null`: no usable date (never made up). */

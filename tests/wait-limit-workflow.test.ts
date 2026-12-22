@@ -21,45 +21,66 @@ const fn = (name: string) => `arn:aws:lambda:eu-west-1:111111111111:function:${n
 
 const stack = new Stack(testApp(), 'WaitLimitWorkflowTest', { env: { account: '111111111111', region: 'eu-west-1' } });
 new ImportSource(stack, 'ImportSource', {
-  topic: new Topic(stack, 'Ops'), requestQueue: new Queue(stack, 'Requests'),
+  topic: new Topic(stack, 'Ops'),
+  requestQueue: new Queue(stack, 'Requests'),
   controlTable: new Table(stack, 'Control', { partitionKey: { name: 'pk', type: AttributeType.STRING } }),
   acceptFn: LambdaFunction.fromFunctionArn(stack, 'Accept', fn('accept')),
   sources: SOURCES.map((source) => ({
-    source, importFn: LambdaFunction.fromFunctionArn(stack, `Fn-${source}`, fn(source)),
+    source,
+    importFn: LambdaFunction.fromFunctionArn(stack, `Fn-${source}`, fn(source)),
     cleanupFn: LambdaFunction.fromFunctionArn(stack, `Cl-${source}`, fn(`cleanup-${source}`)),
-    projectsOrSpaces: ITEMS[source], settings: SOURCE_IMPORT_DEFAULTS[source],
+    projectsOrSpaces: ITEMS[source],
+    settings: SOURCE_IMPORT_DEFAULTS[source],
   })),
   schedulesEnabled: false,
 });
 const DEF = Object.values(definitions(Template.fromStack(stack)))[0]!;
 
 /** The answer of the real scope run when the source asks for a 2 hour wait in a listing or in a read. */
-async function workerAnswer(source: 'gitlab' | 'confluence', where: 'listing' | 'read'): Promise<Record<string, unknown>> {
+const workerAnswer = async (
+  source: 'gitlab' | 'confluence',
+  where: 'listing' | 'read',
+): Promise<Record<string, unknown>> => {
   const refs: Ref[] = [{ key: 'a.md', path: 'a.md', v: null }];
   const adapter: ScopeAdapter = {
     async list(): Promise<ListOutcome> {
-      return where === 'listing' ? { wait: 7200, saved: null } : { done: { kind: 'delta', target: { branch: 'main', sha: 'c'.repeat(40) }, refs, removals: [] } };
+      return where === 'listing'
+        ? { wait: 7200, saved: null }
+        : { done: { kind: 'delta', target: { branch: 'main', sha: 'c'.repeat(40) }, refs, removals: [] } };
     },
-    async read(): Promise<ReadResult> { throw new WaitRequired(7200); },
+    async read(): Promise<ReadResult> {
+      throw new WaitRequired(7200);
+    },
     retryRef: (key) => ({ key, path: key, v: null }),
   };
   return { ...(await new Bucket(source).run(adapter, ITEMS[source][0], 1)) };
-}
+};
 
 const payloadOf = (c: TaskCall) => (c.input as { Payload: Record<string, unknown> }).Payload;
 const calls = (r: { calls: TaskCall[] }, state: string) => r.calls.filter((c) => c.state === state);
-const request = (r: { calls: TaskCall[] }) => (calls(r, 'SendIndexRequest')[0]?.input as { MessageBody: Record<string, unknown> } | undefined)?.MessageBody;
-const email = (r: { calls: TaskCall[] }) => (calls(r, 'NotifyFailure')[0]?.input as { Message: { error: string } } | undefined)?.Message;
+const request = (r: { calls: TaskCall[] }) =>
+  (calls(r, 'SendIndexRequest')[0]?.input as { MessageBody: Record<string, unknown> } | undefined)?.MessageBody;
+const email = (r: { calls: TaskCall[] }) =>
+  (calls(r, 'NotifyFailure')[0]?.input as { Message: { error: string } } | undefined)?.Message;
 
 /** The machine with `slow` items answered by `answer` and every other item complete. */
-function execute(source: 'gitlab' | 'confluence', slow: readonly string[], answer: Record<string, unknown>) {
-  return simulate(DEF, (call) => {
-    if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
-    if (call.state === 'ImportBatch') return { Payload: slow.includes(payloadOf(call).projectOrSpace as string) ? answer : { status: 'complete', partial: false } };
-    if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
-    return {};
-  }, { input: { source } });
-}
+const execute = (source: 'gitlab' | 'confluence', slow: readonly string[], answer: Record<string, unknown>) => {
+  return simulate(
+    DEF,
+    (call) => {
+      if (call.state === 'AcquireImport') return { Payload: { acquired: true } };
+      if (call.state === 'ImportBatch')
+        return {
+          Payload: slow.includes(payloadOf(call).projectOrSpace as string)
+            ? answer
+            : { status: 'complete', partial: false },
+        };
+      if (call.state === 'CleanupRemovedContent') return { Payload: { status: 'done', deferred: 0 } };
+      return {};
+    },
+    { input: { source } },
+  );
+};
 
 describe('a Retry-After over 1 hour in a listing', () => {
   it('fails that project; the others finish; no wait; the request goes with a partial import', async () => {
@@ -73,14 +94,17 @@ describe('a Retry-After over 1 hour in a listing', () => {
     expect(r.visited).not.toContain('Release'); // the lock goes to indexing
   });
 
-  it.each(SOURCES)('every %s item over the limit is the all-unreadable case: no request, release, 1 email', async (source) => {
-    const answer = await workerAnswer(source, 'listing');
-    const r = execute(source, ITEMS[source], answer);
-    expect(r.visited).not.toContain('WaitForRetryAfter');
-    expect(request(r)).toBeUndefined();
-    expect(r.visited.slice(-4)).toEqual(['ImportResult?', 'Release', 'NotifyFailure', 'ImportFailed']);
-    expect(email(r)!.error).toBe('ListingUnavailable');
-  });
+  it.each(SOURCES)(
+    'every %s item over the limit is the all-unreadable case: no request, release, 1 email',
+    async (source) => {
+      const answer = await workerAnswer(source, 'listing');
+      const r = execute(source, ITEMS[source], answer);
+      expect(r.visited).not.toContain('WaitForRetryAfter');
+      expect(request(r)).toBeUndefined();
+      expect(r.visited.slice(-4)).toEqual(['ImportResult?', 'Release', 'NotifyFailure', 'ImportFailed']);
+      expect(email(r)!.error).toBe('ListingUnavailable');
+    },
+  );
 });
 
 describe('a Retry-After over 1 hour in a document read', () => {
@@ -95,10 +119,13 @@ describe('a Retry-After over 1 hour in a document read', () => {
     expect(r.visited).not.toContain('Release');
   });
 
-  it.each(SOURCES)('every %s item over the limit still sends the request, with importComplete false', async (source) => {
-    const r = execute(source, ITEMS[source], await workerAnswer(source, 'read'));
-    expect(r.visited).not.toContain('WaitForRetryAfter');
-    expect(request(r)).toMatchObject({ importComplete: false });
-    expect(r.end).toEqual({ state: 'RequestSent', type: 'Succeed' });
-  });
+  it.each(SOURCES)(
+    'every %s item over the limit still sends the request, with importComplete false',
+    async (source) => {
+      const r = execute(source, ITEMS[source], await workerAnswer(source, 'read'));
+      expect(r.visited).not.toContain('WaitForRetryAfter');
+      expect(request(r)).toMatchObject({ importComplete: false });
+      expect(r.end).toEqual({ state: 'RequestSent', type: 'Succeed' });
+    },
+  );
 });

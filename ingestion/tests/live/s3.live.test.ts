@@ -7,7 +7,11 @@
 // Each test prints a line `LIVE-FACT <n>: ...` with the real error name and status. Copy them into the notes of the run.
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  DeleteObjectCommand, DeleteObjectsCommand, ListObjectVersionsCommand, PutObjectCommand, S3Client,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  S3Client,
 } from '@aws-sdk/client-s3';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CorpusStore } from '../../aws/corpus-store.js';
@@ -25,22 +29,37 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
 
   /** The raw SDK error (name and status) of a request, to record what S3 really answers. */
   const rawFailure = async (call: Promise<unknown>) => {
-    try { await call; } catch (e) {
+    try {
+      await call;
+    } catch (e) {
       const { name, $metadata } = e as { name: string; $metadata?: { httpStatusCode?: number } };
       return { name, status: $metadata?.httpStatusCode };
     }
     return null;
   };
   const rawPut = (Key: string, body: string, condition: { IfMatch?: string; IfNoneMatch?: string }) =>
-    s3.send(new PutObjectCommand({ Bucket: BUCKET, Key, Body: bytes(body), ContentType: 'application/json', ...condition }));
+    s3.send(
+      new PutObjectCommand({ Bucket: BUCKET, Key, Body: bytes(body), ContentType: 'application/json', ...condition }),
+    );
   const fact = (n: number, text: string) => console.log(`LIVE-FACT ${n}: ${text}`);
 
   afterAll(async () => {
     try {
-      for (let token: string | undefined, keyMarker: string | undefined, more = true; more;) {
-        const page = await s3.send(new ListObjectVersionsCommand({ Bucket: BUCKET, Prefix: PREFIX, KeyMarker: keyMarker, VersionIdMarker: token }));
-        const objects = [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])].map((v) => ({ Key: v.Key!, VersionId: v.VersionId! }));
-        if (objects.length > 0) await s3.send(new DeleteObjectsCommand({ Bucket: BUCKET, Delete: { Objects: objects, Quiet: true } }));
+      for (let token: string | undefined, keyMarker: string | undefined, more = true; more; ) {
+        const page = await s3.send(
+          new ListObjectVersionsCommand({
+            Bucket: BUCKET,
+            Prefix: PREFIX,
+            KeyMarker: keyMarker,
+            VersionIdMarker: token,
+          }),
+        );
+        const objects = [...(page.Versions ?? []), ...(page.DeleteMarkers ?? [])].map((v) => ({
+          Key: v.Key!,
+          VersionId: v.VersionId!,
+        }));
+        if (objects.length > 0)
+          await s3.send(new DeleteObjectsCommand({ Bucket: BUCKET, Delete: { Objects: objects, Quiet: true } }));
         more = page.IsTruncated === true;
         keyMarker = page.NextKeyMarker;
         token = page.NextVersionIdMarker;
@@ -63,11 +82,17 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     const one = await store.put(k, bytes('one'), { ifNoneMatch: true });
     const raw = await rawFailure(rawPut(k, 'two', { IfNoneMatch: '*' }));
     expect(raw).toEqual({ name: 'PreconditionFailed', status: 412 });
-    await expect(store.put(k, bytes('two'), { ifNoneMatch: true })).rejects.toMatchObject({ name: 'PreconditionRefused', status: 412 });
+    await expect(store.put(k, bytes('two'), { ifNoneMatch: true })).rejects.toMatchObject({
+      name: 'PreconditionRefused',
+      status: 412,
+    });
     await store.delete(k, { ifMatch: one });
     expect(await store.head(k)).toBeNull();
     await store.put(k, bytes('three'), { ifNoneMatch: true });
-    fact(2, `If-None-Match on an existing object: ${raw!.name} ${raw!.status}; after delete (delete marker) the put succeeded`);
+    fact(
+      2,
+      `If-None-Match on an existing object: ${raw!.name} ${raw!.status}; after delete (delete marker) the put succeeded`,
+    );
   });
 
   it('3: If-Match with a stale ETag fails with 412; on a deleted object it fails with 404 or 409 (recorded)', async () => {
@@ -82,7 +107,10 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     expect([404, 409]).toContain(onDeleted!.status);
     const viaStore = await store.put(k, bytes('four'), { ifMatch: second }).catch((e: unknown) => e);
     expect(viaStore).toBeInstanceOf(PreconditionRefused);
-    fact(3, `If-Match stale: ${stale!.name} ${stale!.status}; If-Match on a deleted object: ${onDeleted!.name} ${onDeleted!.status}`);
+    fact(
+      3,
+      `If-Match stale: ${stale!.name} ${stale!.status}; If-Match on a deleted object: ${onDeleted!.name} ${onDeleted!.status}`,
+    );
   });
 
   it('4: a conditional delete with If-Match works and refuses a stale ETag', async () => {
@@ -95,7 +123,10 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     await store.delete(k, { ifMatch: current });
     expect(await store.head(k)).toBeNull();
     const onMissing = await rawFailure(s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: k, IfMatch: current })));
-    fact(4, `If-Match delete with a stale ETag: ${stale!.name} ${stale!.status}; If-Match delete of a missing object: ${onMissing ? `${onMissing.name} ${onMissing.status}` : 'succeeded'}`);
+    fact(
+      4,
+      `If-Match delete with a stale ETag: ${stale!.name} ${stale!.status}; If-Match delete of a missing object: ${onMissing ? `${onMissing.name} ${onMissing.status}` : 'succeeded'}`,
+    );
     await expect(store.delete(k, { ifMatch: current })).rejects.toBeInstanceOf(PreconditionRefused);
   });
 
@@ -104,7 +135,9 @@ describe.skipIf(!BUCKET)('corpus and state stores on real S3', () => {
     for (let round = 0; round < 5; round += 1) {
       const k = key(`two-writers-${round}.json`);
       const first = await store.put(k, bytes('{"n":0}'), { ifNoneMatch: true });
-      const results = await Promise.allSettled(['a', 'b'].map((w) => store.put(k, bytes(`{"writer":"${w}"}`), { ifMatch: first })));
+      const results = await Promise.allSettled(
+        ['a', 'b'].map((w) => store.put(k, bytes(`{"writer":"${w}"}`), { ifMatch: first })),
+      );
       const won = results.filter((r) => r.status === 'fulfilled');
       const lost = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
       expect(won).toHaveLength(1);

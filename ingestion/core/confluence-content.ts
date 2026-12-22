@@ -18,19 +18,25 @@ export interface ConfluencePage {
   readonly deprecated?: boolean;
 }
 
-const HTML_ESCAPES: Readonly<Record<string, string>> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#x27;' };
+const HTML_ESCAPES: Readonly<Record<string, string>> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#x27;',
+};
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]!);
 
 /**
  * A fixed HTML document around the rendered body, with the escaped title as `<title>` and as an `<h1>`,
  * unless the body already starts with that heading.
  */
-export function pageText(page: ConfluencePage): string {
+export const pageText = (page: ConfluencePage): string => {
   const title = escapeHtml(page.title);
   const heading = `<h1>${title}</h1>`;
   const body = trimTextStart(page.bodyHtml).startsWith(heading) ? page.bodyHtml : `${heading}\n${page.bodyHtml}`;
   return `<!DOCTYPE html>\n<html><head><meta charset="utf-8"><title>${title}</title></head>\n<body>\n${body}\n</body></html>\n`;
-}
+};
 
 /**
  * The typed metadata file, the same form as GitLab's. Keys shared with GitLab (source, url, title,
@@ -41,7 +47,7 @@ export function pageText(page: ConfluencePage): string {
  * title again, percent-encoded). In this order: the page's own address; its short id address (`shortUrl`); the title cut
  * at a character boundary and ended with `…`. The result depends only on the page, so the metadata SHA is stable.
  */
-export function buildPageMetadata(page: ConfluencePage): string {
+export const buildPageMetadata = (page: ConfluencePage): string => {
   const attributes = (url: string, title: string): Attributes => ({
     source: 'confluence',
     space: page.space,
@@ -64,4 +70,4 @@ export function buildPageMetadata(page: ConfluencePage): string {
     if (checkBudget(text) !== 'metadata-over-budget') return text;
   }
   return whole; // still over without a title: checkBudget holds the page back
-}
+};

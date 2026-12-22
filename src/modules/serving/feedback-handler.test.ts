@@ -37,12 +37,15 @@ describe('handleFeedback', () => {
     expect(feedback.recorded[0]).not.toHaveProperty('category');
   });
 
-  it.each(['wrong', '', 'Outdated', 5, null])('400s the category %j, which is not one of the 4 keys', async (category) => {
-    const feedback = new FakeFeedback();
-    const res = await handleFeedback(feedback, { traceId: 't', verdict: 'down', category });
-    expect(res.status).toBe(400);
-    expect(feedback.recorded).toHaveLength(0);
-  });
+  it.each(['wrong', '', 'Outdated', 5, null])(
+    '400s the category %j, which is not one of the 4 keys',
+    async (category) => {
+      const feedback = new FakeFeedback();
+      const res = await handleFeedback(feedback, { traceId: 't', verdict: 'down', category });
+      expect(res.status).toBe(400);
+      expect(feedback.recorded).toHaveLength(0);
+    },
+  );
 
   it('400s a category on an up-vote, even a valid one', async () => {
     const feedback = new FakeFeedback();

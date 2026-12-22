@@ -4,7 +4,10 @@
 // the working draft are not automatically reflected in existing versions").
 import { describe, it, expect } from 'vitest';
 import { type Template } from 'aws-cdk-lib/assertions';
-import { groundingGuardrailVersionDescription, ioGuardrailVersionDescription } from '../../infra/constructs/query-guardrails.js';
+import {
+  groundingGuardrailVersionDescription,
+  ioGuardrailVersionDescription,
+} from '../../infra/constructs/query-guardrails.js';
 import { EU_GUARDRAIL_PROFILE_ID } from '../../infra/model-region-check.js';
 import { IO_GUARDRAIL_BLOCKED_INPUT_MESSAGE } from '../../contracts/runtime-constants.js';
 import { groundingGuardrailCalls, queryLambdaEnv, synthRetrieval } from '../support/synth.js';
@@ -14,18 +17,18 @@ type CfnProps = Record<string, unknown>;
 // The single GROUNDING GuardrailVersion resource synthesized at a given threshold, as CloudFormation
 // sees it. The stack also has an input-output guardrail, so the grounding version is picked by its
 // description; there must be exactly one.
-function guardrailVersionProps(template: Template): CfnProps {
+const guardrailVersionProps = (template: Template): CfnProps => {
   const found = template.findResources('AWS::Bedrock::GuardrailVersion');
   const grounding = Object.values(found)
     .map((r) => (r as { Properties: CfnProps }).Properties)
     .filter((p) => String(p.Description).startsWith('Contextual grounding'));
   expect(grounding, 'exactly one grounding AWS::Bedrock::GuardrailVersion per stack').toHaveLength(1);
   return grounding[0];
-}
+};
 
-function retrievalStackVersion(threshold: string): CfnProps {
+const retrievalStackVersion = (threshold: string): CfnProps => {
   return guardrailVersionProps(synthRetrieval({ groundingThreshold: threshold }));
-}
+};
 
 // The grounding threshold is a deploy-time knob; if tuning it does not cut a new version, it does nothing.
 describe('architecture: grounding threshold cuts a new guardrail version', () => {
@@ -67,10 +70,17 @@ describe('architecture: grounding threshold cuts a new guardrail version', () =>
     // the construct lists them: a policy field dropped from the production list would not change the fingerprint.
     const params = groundingGuardrailCalls(synthRetrieval()).update.parameters;
     expect(JSON.stringify(params.crossRegionConfig)).toContain(EU_GUARDRAIL_PROFILE_ID);
-    const threshold = (params.contextualGroundingPolicyConfig as { filtersConfig: { threshold: number }[] }).filtersConfig[0].threshold;
-    expect(description).toEqual(groundingGuardrailVersionDescription(threshold, [
-      params.blockedInputMessaging as string, params.blockedOutputsMessaging as string, EU_GUARDRAIL_PROFILE_ID, 'GROUNDING', 'BLOCK',
-    ]));
+    const threshold = (params.contextualGroundingPolicyConfig as { filtersConfig: { threshold: number }[] })
+      .filtersConfig[0].threshold;
+    expect(description).toEqual(
+      groundingGuardrailVersionDescription(threshold, [
+        params.blockedInputMessaging as string,
+        params.blockedOutputsMessaging as string,
+        EU_GUARDRAIL_PROFILE_ID,
+        'GROUNDING',
+        'BLOCK',
+      ]),
+    );
   });
 
   // An unset threshold states the value it snapshots, so a deploy that adds an explicit
@@ -94,12 +104,12 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
 
   const retrievalTemplate = (context: Record<string, string> = {}): Template => synthRetrieval(context);
   // The input-output guardrail is the only native guardrail; the grounding guardrail is a Custom::AWS.
-  function guardrails(template: Template): { io: CfnProps } {
+  const guardrails = (template: Template): { io: CfnProps } => {
     const all = Object.values(template.findResources('AWS::Bedrock::Guardrail')).map((r) => (r as Resource).Properties);
     expect(all, 'only the input-output guardrail is native').toHaveLength(1);
     expect(all[0].ContextualGroundingPolicyConfig).toBeUndefined();
     return { io: all[0] };
-  }
+  };
   const filters = (io: CfnProps) =>
     (io.ContentPolicyConfig as { FiltersConfig: Record<string, unknown>[] }).FiltersConfig;
 
@@ -137,7 +147,8 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
   });
 
   it('changes the Update call when the threshold changes, so CloudFormation sends the new policy', () => {
-    const update = (threshold: string) => JSON.stringify(groundingGuardrailCalls(retrievalTemplate({ groundingThreshold: threshold })).update);
+    const update = (threshold: string) =>
+      JSON.stringify(groundingGuardrailCalls(retrievalTemplate({ groundingThreshold: threshold })).update);
     expect(update('0.95')).not.toEqual(update('0.7'));
     expect(update('0.95')).toContain('0.95');
   });
@@ -147,9 +158,12 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
     const { logicalId } = groundingGuardrailCalls(template);
     const env = queryLambdaEnv(template);
     expect(env.GUARDRAIL_ID).toEqual({ 'Fn::GetAtt': [logicalId, 'guardrailId'] });
-    const version = Object.entries(template.findResources('AWS::Bedrock::GuardrailVersion'))
-      .find(([, r]) => String((r as Resource).Properties.Description).startsWith('Contextual grounding'))!;
-    expect((version[1] as Resource).Properties.GuardrailIdentifier).toEqual({ 'Fn::GetAtt': [logicalId, 'guardrailId'] });
+    const version = Object.entries(template.findResources('AWS::Bedrock::GuardrailVersion')).find(([, r]) =>
+      String((r as Resource).Properties.Description).startsWith('Contextual grounding'),
+    )!;
+    expect((version[1] as Resource).Properties.GuardrailIdentifier).toEqual({
+      'Fn::GetAtt': [logicalId, 'guardrailId'],
+    });
     expect(env.GUARDRAIL_VERSION).toEqual({ 'Fn::GetAtt': [version[0], 'Version'] });
   });
 
@@ -164,18 +178,35 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
     const byType = Object.fromEntries(filters(io).map((f) => [f.Type, f]));
     expect(byType.PROMPT_ATTACK).toMatchObject({ InputStrength: 'HIGH', OutputStrength: 'NONE' });
     // MEDIUM for the 3 filters that trip on ordinary ops words ("kill the process").
-    const strengths: Record<string, string> = { SEXUAL: 'HIGH', HATE: 'HIGH', VIOLENCE: 'MEDIUM', INSULTS: 'MEDIUM', MISCONDUCT: 'MEDIUM' };
+    const strengths: Record<string, string> = {
+      SEXUAL: 'HIGH',
+      HATE: 'HIGH',
+      VIOLENCE: 'MEDIUM',
+      INSULTS: 'MEDIUM',
+      MISCONDUCT: 'MEDIUM',
+    };
     for (const [type, strength] of Object.entries(strengths)) {
-      expect(byType[type], type).toMatchObject({ InputStrength: strength, InputEnabled: true, OutputStrength: 'NONE', OutputEnabled: false });
+      expect(byType[type], type).toMatchObject({
+        InputStrength: strength,
+        InputEnabled: true,
+        OutputStrength: 'NONE',
+        OutputEnabled: false,
+      });
     }
   });
 
   it('masks PII in the answer (ANONYMIZE on output only) and carries no grounding filter', () => {
     const { io } = guardrails(retrievalTemplate());
-    const pii = (io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: Record<string, unknown>[] }).PiiEntitiesConfig;
+    const pii = (io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: Record<string, unknown>[] })
+      .PiiEntitiesConfig;
     expect(pii.length).toBeGreaterThan(0);
     for (const entity of pii) {
-      expect(entity).toMatchObject({ Action: 'ANONYMIZE', InputEnabled: false, OutputEnabled: true, OutputAction: 'ANONYMIZE' });
+      expect(entity).toMatchObject({
+        Action: 'ANONYMIZE',
+        InputEnabled: false,
+        OutputEnabled: true,
+        OutputAction: 'ANONYMIZE',
+      });
     }
     expect(io.ContextualGroundingPolicyConfig).toBeUndefined();
   });
@@ -193,13 +224,17 @@ describe('architecture: guardrail tier, EU guardrail profile and input-output fi
   });
 
   it('cuts a new input-output version when guardrailTier changes; the grounding version always names Standard', () => {
-    const versions = (t: Template) => Object.values(t.findResources('AWS::Bedrock::GuardrailVersion'))
-      .map((r) => String((r as Resource).Properties.Description));
+    const versions = (t: Template) =>
+      Object.values(t.findResources('AWS::Bedrock::GuardrailVersion')).map((r) =>
+        String((r as Resource).Properties.Description),
+      );
     const io = (t: Template) => versions(t).filter((d) => d.startsWith('Input filters'));
     expect(io(retrievalTemplate())[0]).toContain('tier classic');
     expect(io(retrievalTemplate({ guardrailTier: 'standard' }))[0]).toContain('tier standard');
     for (const tier of ['classic', 'standard']) {
-      const grounding = versions(retrievalTemplate({ guardrailTier: tier })).filter((d) => d.startsWith('Contextual grounding'));
+      const grounding = versions(retrievalTemplate({ guardrailTier: tier })).filter((d) =>
+        d.startsWith('Contextual grounding'),
+      );
       expect(grounding[0]).toContain('tier standard');
     }
   });
@@ -242,11 +277,16 @@ describe('architecture: output PII list and its version fingerprint', () => {
     const io = Object.values(template.findResources('AWS::Bedrock::Guardrail'))
       .map((r) => (r as { Properties: CfnProps }).Properties)
       .find((p) => p.ContextualGroundingPolicyConfig === undefined)!;
-    const types = (io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: { Type: string }[] })
-      .PiiEntitiesConfig.map((e) => e.Type).sort();
+    const types = (
+      io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: { Type: string }[] }
+    ).PiiEntitiesConfig.map((e) => e.Type).sort();
     expect(types).toEqual([
-      'ADDRESS', 'AWS_ACCESS_KEY', 'AWS_SECRET_KEY', 'CREDIT_DEBIT_CARD_NUMBER',
-      'PASSWORD', 'UK_NATIONAL_INSURANCE_NUMBER',
+      'ADDRESS',
+      'AWS_ACCESS_KEY',
+      'AWS_SECRET_KEY',
+      'CREDIT_DEBIT_CARD_NUMBER',
+      'PASSWORD',
+      'UK_NATIONAL_INSURANCE_NUMBER',
     ]);
   });
 
@@ -265,15 +305,23 @@ describe('architecture: output PII list and its version fingerprint', () => {
     const io = Object.values(template.findResources('AWS::Bedrock::Guardrail'))
       .map((r) => (r as { Properties: CfnProps }).Properties)
       .find((p) => p.ContextualGroundingPolicyConfig === undefined)!;
-    const pii = (io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: { Type: string }[] })
-      .PiiEntitiesConfig.map((e) => e.Type);
-    const filterItems = (io.ContentPolicyConfig as { FiltersConfig: { Type: string; InputStrength: string }[] })
-      .FiltersConfig.map((f) => `${f.Type}=${f.InputStrength}`);
+    const pii = (
+      io.SensitiveInformationPolicyConfig as { PiiEntitiesConfig: { Type: string }[] }
+    ).PiiEntitiesConfig.map((e) => e.Type);
+    const filterItems = (
+      io.ContentPolicyConfig as { FiltersConfig: { Type: string; InputStrength: string }[] }
+    ).FiltersConfig.map((f) => `${f.Type}=${f.InputStrength}`);
     expect(ioVersionDescription()).toEqual(
-      ioGuardrailVersionDescription('classic', [...pii, ...filterItems], io.BlockedInputMessaging as string, io.BlockedOutputsMessaging as string),
+      ioGuardrailVersionDescription(
+        'classic',
+        [...pii, ...filterItems],
+        io.BlockedInputMessaging as string,
+        io.BlockedOutputsMessaging as string,
+      ),
     );
-    expect(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=HIGH'], 'in', 'out'))
-      .not.toEqual(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=MEDIUM'], 'in', 'out'));
+    expect(ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=HIGH'], 'in', 'out')).not.toEqual(
+      ioGuardrailVersionDescription('classic', ['EMAIL', 'VIOLENCE=MEDIUM'], 'in', 'out'),
+    );
   });
 
   // The 2 blocked messages are part of the guardrail, so editing either must cut a new version. They are

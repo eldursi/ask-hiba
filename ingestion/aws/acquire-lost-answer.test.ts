@@ -10,17 +10,24 @@ import { FakeControlTable, quietLogs, type Item } from '../tests/support/fake-co
 const NOW = new Date('2026-12-02T12:00:00Z');
 const IMPORT_SECONDS = 45000;
 const run = (name: string): Execution => ({
-  Name: name, Id: `arn:aws:states:eu-west-1:111111111111:execution:ImportSource:${name}`, StartTime: '2026-12-02T12:00:00.123Z',
+  Name: name,
+  Id: `arn:aws:states:eu-west-1:111111111111:execution:ImportSource:${name}`,
+  StartTime: '2026-12-02T12:00:00.123Z',
 });
 const NEW = run('scheduled-2');
-const never = (): never => { throw new Error('no inspection is needed'); };
+const never = (): never => {
+  throw new Error('no inspection is needed');
+};
 const ended = () => 'FAILED';
-const conditionalFailure = () => Object.assign(new Error('The conditional request failed'), { name: 'ConditionalCheckFailedException' });
+const conditionalFailure = () =>
+  Object.assign(new Error('The conditional request failed'), { name: 'ConditionalCheckFailedException' });
 
 /** The first PutItem is applied (then `after` may change the stored item), and its answer is a conditional failure, as the SDK retry would report. */
 class AppliedThenRefused extends FakeControlTable {
   puts = 0;
-  constructor(private readonly after: (items: Map<string, Item>) => void = () => {}) { super(); }
+  constructor(private readonly after: (items: Map<string, Item>) => void = () => {}) {
+    super();
+  }
   override async send(command: unknown): Promise<unknown> {
     if (command instanceof PutCommand && (this.puts += 1) === 1) {
       await super.send(command);
@@ -32,18 +39,27 @@ class AppliedThenRefused extends FakeControlTable {
 }
 
 let table: FakeControlTable;
-const lockOf = (t: FakeControlTable) => new DynamoSourceLock(t, t.name, { importSeconds: IMPORT_SECONDS, indexSeconds: 86400, drainSeconds: 960 });
+const lockOf = (t: FakeControlTable) =>
+  new DynamoSourceLock(t, t.name, { importSeconds: IMPORT_SECONDS, indexSeconds: 86400, drainSeconds: 960 });
 beforeEach(() => quietLogs());
 const held = () => table.get('lock#gitlab')!;
 const old = (patch: Item = {}): Item => ({
-  pk: 'lock#gitlab', lockOwner: 'import#old', executionArn: run('old').Id, lockExpiresAt: '2026-12-01T00:00:00Z', ...patch,
+  pk: 'lock#gitlab',
+  lockOwner: 'import#old',
+  executionArn: run('old').Id,
+  lockExpiresAt: '2026-12-01T00:00:00Z',
+  ...patch,
 });
 
 describe('a PutItem that was applied and then refused on retry', () => {
   it('a fresh acquire is acquired, once', async () => {
     table = new AppliedThenRefused();
     expect(await lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).toBe(true);
-    expect(held()).toMatchObject({ lockOwner: 'import#scheduled-2', executionArn: NEW.Id, lockExpiresAt: '2026-12-03T00:30:00Z' });
+    expect(held()).toMatchObject({
+      lockOwner: 'import#scheduled-2',
+      executionArn: NEW.Id,
+      lockExpiresAt: '2026-12-03T00:30:00Z',
+    });
     expect((table as AppliedThenRefused).puts).toBe(1);
     expect(table.gets.at(-1)).toEqual({ pk: 'lock#gitlab', consistent: true });
   });
@@ -59,14 +75,17 @@ describe('a PutItem that was applied and then refused on retry', () => {
 describe('guards: every other record after a refused put is a lost race', () => {
   it('another run really won: false, its record untouched', async () => {
     // The source was free when read; another run's record is there when the put is checked, so the condition fails for real.
-    table = new class extends FakeControlTable {
+    table = new (class extends FakeControlTable {
       override async send(command: unknown): Promise<unknown> {
         if (command instanceof PutCommand) {
-          this.items.set('lock#gitlab', old({ lockOwner: 'import#other', executionArn: run('other').Id, lockExpiresAt: '2026-12-03T00:00:00Z' }));
+          this.items.set(
+            'lock#gitlab',
+            old({ lockOwner: 'import#other', executionArn: run('other').Id, lockExpiresAt: '2026-12-03T00:00:00Z' }),
+          );
         }
         return super.send(command);
       }
-    }();
+    })();
     expect(await lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).toBe(false);
     expect(held().lockOwner).toBe('import#other');
   });
@@ -77,23 +96,33 @@ describe('guards: every other record after a refused put is a lost race', () => 
   });
 
   it('the same owner name with another execution ARN: false', async () => {
-    table = new AppliedThenRefused((items) => items.set('lock#gitlab', { ...items.get('lock#gitlab')!, executionArn: run('elsewhere').Id }));
+    table = new AppliedThenRefused((items) =>
+      items.set('lock#gitlab', { ...items.get('lock#gitlab')!, executionArn: run('elsewhere').Id }),
+    );
     expect(await lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).toBe(false);
   });
 
   it('a draining record: false', async () => {
-    table = new AppliedThenRefused((items) => items.set('lock#gitlab', { ...items.get('lock#gitlab')!, draining: true, drainUntil: '2026-12-02T12:16:00Z' }));
+    table = new AppliedThenRefused((items) =>
+      items.set('lock#gitlab', { ...items.get('lock#gitlab')!, draining: true, drainUntil: '2026-12-02T12:16:00Z' }),
+    );
     expect(await lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).toBe(false);
   });
 
   it('an expired own record: false', async () => {
-    table = new AppliedThenRefused((items) => items.set('lock#gitlab', { ...items.get('lock#gitlab')!, lockExpiresAt: '2026-12-02T11:59:59Z' }));
+    table = new AppliedThenRefused((items) =>
+      items.set('lock#gitlab', { ...items.get('lock#gitlab')!, lockExpiresAt: '2026-12-02T11:59:59Z' }),
+    );
     expect(await lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).toBe(false);
   });
 
   it('a corrupt record on the re-read: LockRecordInvalid, never acquired', async () => {
-    table = new AppliedThenRefused((items) => items.set('lock#gitlab', { ...items.get('lock#gitlab')!, lockExpiresAt: 'yesterday' }));
-    await expect(lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).rejects.toBeInstanceOf(LockRecordInvalid);
+    table = new AppliedThenRefused((items) =>
+      items.set('lock#gitlab', { ...items.get('lock#gitlab')!, lockExpiresAt: 'yesterday' }),
+    );
+    await expect(lockOf(table).acquireImport('gitlab', NEW, never, never, NOW)).rejects.toBeInstanceOf(
+      LockRecordInvalid,
+    );
   });
 
   it('an error in the re-read propagates and is never read as acquired', async () => {
@@ -112,7 +141,9 @@ describe('guards: every other record after a refused put is a lost race', () => 
   it('2 concurrent acquirers of a free source: exactly 1 true', async () => {
     table = new FakeControlTable();
     const lock = lockOf(table);
-    const results = await Promise.all([run('a'), run('b')].map((r) => lock.acquireImport('gitlab', r, never, never, NOW)));
+    const results = await Promise.all(
+      [run('a'), run('b')].map((r) => lock.acquireImport('gitlab', r, never, never, NOW)),
+    );
     expect(results.filter(Boolean)).toHaveLength(1);
     expect(held().lockOwner).toBe(results[0] ? 'import#a' : 'import#b');
   });

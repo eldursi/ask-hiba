@@ -23,13 +23,26 @@ useSpawnTimeout();
 // fixture set, so it does not depend on the sample set or on a company set in `eval/company/`.
 const FIXTURE_SET = {
   cases: [
-    { id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'security/retention.md', expectAnswerContains: '90 days' },
-    { id: 'f2', category: 'factual', query: 'who owns the pager?', expectSource: 'ops/oncall.md', expectAnswerContains: 'on-call engineer' },
+    {
+      id: 'f1',
+      category: 'factual',
+      query: 'how long are logs kept?',
+      expectSource: 'security/retention.md',
+      expectAnswerContains: '90 days',
+    },
+    {
+      id: 'f2',
+      category: 'factual',
+      query: 'who owns the pager?',
+      expectSource: 'ops/oncall.md',
+      expectAnswerContains: 'on-call engineer',
+    },
     { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
   ],
 };
 const EVAL_DIR = mkdtempSync(join(tmpdir(), 'rag-live-eval-'));
-for (const file of ['run_live_eval.mjs', 'live-runner.mjs']) copyFileSync(fileURLToPath(new URL(`../eval/${file}`, import.meta.url)), join(EVAL_DIR, file));
+for (const file of ['run_live_eval.mjs', 'live-runner.mjs'])
+  copyFileSync(fileURLToPath(new URL(`../eval/${file}`, import.meta.url)), join(EVAL_DIR, file));
 writeFileSync(join(EVAL_DIR, 'evaluation_set.json'), JSON.stringify(FIXTURE_SET));
 writeFileSync(join(EVAL_DIR, 'pass_marks.json'), JSON.stringify({ factual: 0.8, refusal: 1 }));
 afterAll(() => rmSync(EVAL_DIR, { recursive: true, force: true }));
@@ -44,10 +57,10 @@ const EVALUATION_SET = FIXTURE_SET as {
 };
 
 /** A stub /query. `reply` may vary by call number so a test can exhaust a budget mid-run. */
-async function withStub(
+const withStub = async (
   reply: (call: number) => { status: number; body?: unknown },
   run: (baseUrl: string) => Promise<void>,
-): Promise<void> {
+): Promise<void> => {
   let calls = 0;
   const server: Server = createServer((req, res) => {
     calls += 1;
@@ -65,9 +78,9 @@ async function withStub(
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
-}
+};
 
-function runEval(baseUrl: string | undefined): Promise<{ code: number; out: string }> {
+const runEval = (baseUrl: string | undefined): Promise<{ code: number; out: string }> => {
   return new Promise((resolve) => {
     const env = { ...process.env };
     if (baseUrl === undefined) delete env.RAG_BASE_URL;
@@ -76,14 +89,14 @@ function runEval(baseUrl: string | undefined): Promise<{ code: number; out: stri
       resolve({ code: (error as { code?: number } | null)?.code ?? 0, out: `${stdout}${stderr}` });
     });
   });
-}
+};
 
 /**
  * An answer built FROM each case's own expectations, so a healthy run reaches 100%.
  * Derived rather than hardcoded: a case added to the evaluation set is satisfied automatically, and
  * the test keeps asserting the runner's behaviour rather than a frozen copy of the set.
  */
-function answerFor(call: number): { status: number; body: unknown } {
+const answerFor = (call: number): { status: number; body: unknown } => {
   const c = EVALUATION_SET.cases[call - 1];
   if (c?.shouldRefuse) return { status: 200, body: { refused: true, answer: '', citations: [] } };
   return {
@@ -94,7 +107,7 @@ function answerFor(call: number): { status: number; body: unknown } {
       citations: c?.expectSource ? [{ sourceUri: `s3://corpus/${c.expectSource}` }] : [],
     },
   };
-}
+};
 
 describe('live eval: it tells you how to run it', () => {
   it('prints usage and exits 2 when RAG_BASE_URL is unset', async () => {
@@ -102,7 +115,6 @@ describe('live eval: it tells you how to run it', () => {
     expect(code).toBe(2);
     expect(out).toContain('RAG_BASE_URL is required');
   });
-
 });
 
 describe('live eval: an outage is not an answer-quality result', () => {
@@ -119,7 +131,17 @@ describe('live eval: an outage is not an answer-quality result', () => {
   });
 
   it.each([
-    ['rejected body read', () => new Response(new ReadableStream({ start(controller) { controller.error(new Error('body read failed')); } }))],
+    [
+      'rejected body read',
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.error(new Error('body read failed'));
+            },
+          }),
+        ),
+    ],
     ['invalid JSON', () => new Response('{')],
     ['missing answer fields', () => Response.json({})],
     ['missing answer text', () => Response.json({ refused: false, citations: [] })],
@@ -225,7 +247,9 @@ describe('live eval: a malformed evaluation set', () => {
       },
       log: () => {},
     });
-    await expect(run).rejects.toThrow(/f1: an answered case needs an expectSource[\s\S]*f1: the id is used twice[\s\S]*r1: a refusal case needs "shouldRefuse": true/);
+    await expect(run).rejects.toThrow(
+      /f1: an answered case needs an expectSource[\s\S]*f1: the id is used twice[\s\S]*r1: a refusal case needs "shouldRefuse": true/,
+    );
     expect(requests).toBe(0);
   });
 });
@@ -243,9 +267,10 @@ describe('live eval: a complete run still scores', () => {
   it('fails when ONE category drops below its pass mark, and names it', async () => {
     // Every case answers correctly except the refusal cases, which answer instead of refusing.
     await withStub(
-      (call) => (EVALUATION_SET.cases[call - 1]?.shouldRefuse
-        ? { status: 200, body: { refused: false, answer: 'a guess', citations: [] } }
-        : answerFor(call)),
+      (call) =>
+        EVALUATION_SET.cases[call - 1]?.shouldRefuse
+          ? { status: 200, body: { refused: false, answer: 'a guess', citations: [] } }
+          : answerFor(call),
       async (baseUrl) => {
         const { code, out } = await runEval(baseUrl);
         expect(out).toMatch(/refusal: 0\/\d+ +pass_mark=1 +BELOW PASS MARK/);
@@ -270,7 +295,12 @@ describe('live eval: a complete run still scores', () => {
 // The runner module itself, with a fake /query and a fake audit log.
 describe('live eval: the audit record is read by traceId', () => {
   const cases = [
-    { id: 'f1', category: 'factual', query: 'how long are logs kept?', expectSource: 'security/data-classification.md' },
+    {
+      id: 'f1',
+      category: 'factual',
+      query: 'how long are logs kept?',
+      expectSource: 'security/data-classification.md',
+    },
     { id: 'r1', category: 'refusal', query: 'the CEO home address?', shouldRefuse: true },
   ];
   const replies: Record<string, unknown> = {
@@ -287,9 +317,12 @@ describe('live eval: the audit record is read by traceId', () => {
     return new Response(JSON.stringify(replies[text]), { status: 200 });
   }) as unknown as typeof fetch;
 
-  it('attaches each request\'s audit record, with its retrieved-sources list, to the observations', async () => {
+  it("attaches each request's audit record, with its retrieved-sources list, to the observations", async () => {
     const asked: string[] = [];
-    const record = (traceId: string) => ({ traceId, retrievedSources: [{ key: 'gitlab/security/data-classification.md', cited: true }] });
+    const record = (traceId: string) => ({
+      traceId,
+      retrievedSources: [{ key: 'gitlab/security/data-classification.md', cited: true }],
+    });
     const { exitCode, observations } = await runLiveEval({
       baseUrl: 'https://api.test/',
       cases,
@@ -325,7 +358,10 @@ describe('live eval: the audit record is read by traceId', () => {
     );
     expect(await read('trace-9')).toEqual({ traceId: 'trace-9' });
     expect(calls).toHaveLength(2);
-    expect(calls[0]).toMatchObject({ logGroupName: '/rag/audit-retrieval', filterPattern: '{ $.traceId = "trace-9" }' });
+    expect(calls[0]).toMatchObject({
+      logGroupName: '/rag/audit-retrieval',
+      filterPattern: '{ $.traceId = "trace-9" }',
+    });
   });
 
   it('follows nextToken within 1 attempt: an empty page with a token is not a miss', async () => {

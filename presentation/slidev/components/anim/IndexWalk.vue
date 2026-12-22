@@ -9,49 +9,133 @@
 // Lambda (AcceptIndexRequest, FinaliseResult), Bedrock (StartIngestionJob, GetJob), DynamoDB (RecordIndexJob),
 // SNS (Notify). Resources: SQS IndexSourceRequests -> consumer Lambda (SQS event source) -> StartExecution;
 // the lock table (DynamoDB); the OpsAlerts topic (SNS); Knowledge Base rag-s3v-kb on S3 Vectors (Titan V2, 1,024).
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import ACount from './ACount.vue'
-import { isHi, range, type Hi } from './step'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import ACount from './ACount.vue';
+import { isHi, range, type Hi } from './step';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
 // Step Functions panel and its 3 rows; the Bedrock panel on the right. Compact: the diagram must sit
 // between the slide title and the caption with clear space (owner R5-10).
-const H = 392
-const PX = 140, PR = 760, PT = 46, PB = 292
-const A = 98, B = 178, C = 258
-const C1 = 235, C2 = 425, C3 = 615
-const BX = 775, BI = 812 // Bedrock panel left edge; x of its icons and arrows
+const H = 392;
+const PX = 140,
+  PR = 760,
+  PT = 46,
+  PB = 292;
+const A = 98,
+  B = 178,
+  C = 258;
+const C1 = 235,
+  C2 = 425,
+  C3 = 615;
+const BX = 775,
+  BI = 812; // Bedrock panel left edge; x of its icons and arrows
 
 // Focus + context: finished parts fade back; the last step shows everything at full strength.
-const START = range(4, 8) // the start of the run is done once polling starts
-const POLL = [5, 6] // the poll waits while Bedrock works
-const BED = [7, 8] // Bedrock's part is done once the job ends
+const START = range(4, 8); // the start of the run is done once polling starts
+const POLL = [5, 6]; // the poll waits while Bedrock works
+const BED = [7, 8]; // Bedrock's part is done once the job ends
 
 // AWS resources outside the state machine: icon, official name lines, our role.
 // `side`: labels to the right of the icon instead of below it.
-type R = { id: string, x: number, y: number, icon: string, name: string[], sub: string[], at: number, hi?: Hi, dim?: Hi, outline?: boolean, side?: boolean }
+type R = {
+  id: string;
+  x: number;
+  y: number;
+  icon: string;
+  name: string[];
+  sub: string[];
+  at: number;
+  hi?: Hi;
+  dim?: Hi;
+  outline?: boolean;
+  side?: boolean;
+};
 const res: R[] = [
-  { id: 'sqs', x: 68, y: 76, icon: 'AmazonSimpleQueueService', name: ['Amazon SQS'], sub: ['index requests'], at: 0, hi: [0, 1], dim: START },
+  {
+    id: 'sqs',
+    x: 68,
+    y: 76,
+    icon: 'AmazonSimpleQueueService',
+    name: ['Amazon SQS'],
+    sub: ['index requests'],
+    at: 0,
+    hi: [0, 1],
+    dim: START,
+  },
   { id: 'fn', x: 68, y: 176, icon: 'AWSLambda', name: ['AWS Lambda'], sub: ['consumer'], at: 1, hi: 1, dim: START },
-  { id: 'ddb', x: 68, y: 284, icon: 'AmazonDynamoDB', name: ['Amazon DynamoDB'], sub: ['Source lock'], at: 1, hi: [1, 3, 8], dim: [2, 4, 5, 6, 7] },
-  { id: 'sns', x: 535, y: 346, icon: 'AmazonSimpleNotificationService', name: ['Amazon SNS'], sub: ['OpsAlerts topic email'], at: 9, hi: 9, side: true },
-  { id: 's3', x: BI, y: 104, icon: 'AmazonSimpleStorageService', name: ['Amazon S3'], sub: ['corpus bucket'], at: 5, hi: 5, dim: BED, side: true },
-  { id: 'titan', x: BI, y: 248, icon: 'AmazonBedrock', name: ['Titan Text', 'Embeddings V2'], sub: [], at: 6, hi: 6, dim: BED, side: true },
-  { id: 'vec', x: BI, y: 322, icon: 'AmazonSimpleStorageServiceS3Vectors', name: ['Amazon S3 Vectors'], sub: ['vector index'], at: 6, hi: 6, dim: BED, outline: true, side: true },
-]
-const op = (r: { at: number, dim?: Hi }) => s.value < r.at ? 0 : isHi(s.value, r.dim) ? 0.35 : 1
-const lines = (r: R) => r.name.length + r.sub.length + (r.id === 'titan' ? 1 : 0)
+  {
+    id: 'ddb',
+    x: 68,
+    y: 284,
+    icon: 'AmazonDynamoDB',
+    name: ['Amazon DynamoDB'],
+    sub: ['Source lock'],
+    at: 1,
+    hi: [1, 3, 8],
+    dim: [2, 4, 5, 6, 7],
+  },
+  {
+    id: 'sns',
+    x: 535,
+    y: 346,
+    icon: 'AmazonSimpleNotificationService',
+    name: ['Amazon SNS'],
+    sub: ['OpsAlerts topic email'],
+    at: 9,
+    hi: 9,
+    side: true,
+  },
+  {
+    id: 's3',
+    x: BI,
+    y: 104,
+    icon: 'AmazonSimpleStorageService',
+    name: ['Amazon S3'],
+    sub: ['corpus bucket'],
+    at: 5,
+    hi: 5,
+    dim: BED,
+    side: true,
+  },
+  {
+    id: 'titan',
+    x: BI,
+    y: 248,
+    icon: 'AmazonBedrock',
+    name: ['Titan Text', 'Embeddings V2'],
+    sub: [],
+    at: 6,
+    hi: 6,
+    dim: BED,
+    side: true,
+  },
+  {
+    id: 'vec',
+    x: BI,
+    y: 322,
+    icon: 'AmazonSimpleStorageServiceS3Vectors',
+    name: ['Amazon S3 Vectors'],
+    sub: ['vector index'],
+    at: 6,
+    hi: 6,
+    dim: BED,
+    outline: true,
+    side: true,
+  },
+];
+const op = (r: { at: number; dim?: Hi }) => (s.value < r.at ? 0 : isHi(s.value, r.dim) ? 0.35 : 1);
+const lines = (r: R) => r.name.length + r.sub.length + (r.id === 'titan' ? 1 : 0);
 // Below the icon: name lines, then sub lines. Beside it: the whole block centred on the icon.
-const ty = (r: R, i: number) => r.side ? r.y - (lines(r) - 1) * 8 + 5 + i * 16 : r.y + 37 + i * 16
-const tx = (r: R) => r.side ? r.x + 30 : r.x
+const ty = (r: R, i: number) => (r.side ? r.y - (lines(r) - 1) * 8 + 5 + i * 16 : r.y + 37 + i * 16);
+const tx = (r: R) => (r.side ? r.x + 30 : r.x);
 // A small badge on a Task state: the service it calls.
-type Badge = { x: number, y: number, icon: string, at: number, dim?: Hi }
+type Badge = { x: number; y: number; icon: string; at: number; dim?: Hi };
 const badges: Badge[] = [
   { x: C1 + 80, y: A - 23, icon: 'AWSLambda', at: 1, dim: START },
   { x: C2 + 80, y: A - 23, icon: 'AmazonBedrock', at: 2, dim: START },
@@ -59,8 +143,8 @@ const badges: Badge[] = [
   { x: C2 + 80, y: B - 23, icon: 'AmazonBedrock', at: 4 },
   { x: C1 + 80, y: C - 23, icon: 'AWSLambda', at: 7 },
   { x: 560 + 55, y: C - 23, icon: 'AmazonSimpleNotificationService', at: 9 },
-]
-const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px'
+];
+const halo = 'paint-order: stroke; stroke: var(--page); stroke-width: 5px';
 
 const captions = [
   'IndexSource starts and watches 1 job; Bedrock does the indexing',
@@ -73,7 +157,7 @@ const captions = [
   'When the job ends, FinaliseResult decides the outcome',
   'A clean job records the last complete sync and releases the lock',
   'A failure sends 1 email through Amazon SNS; the run ends Failed',
-]
+];
 </script>
 
 <template>

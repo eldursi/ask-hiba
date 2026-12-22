@@ -6,17 +6,17 @@
 // The 2 input lists share 1 style; the combined column (hybrid search, what we use) gets the strong highlight.
 // Steps: 0 the question · 1 list by meaning · 2 list by keywords · 3 rows slide into the combined
 // ranking · 4 PAY-418 lands 2nd · 5 the top 12 go forward: "what HIBA uses".
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ACount from './ACount.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ACount from './ACount.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const COL = [15, 315, 615]
-const W = 270
-const rowY = (i: number) => 106 + i * 34
-const CODE = 'PAY-418 card declined'
+const COL = [15, 315, 615];
+const W = 270;
+const rowY = (i: number) => 106 + i * 34;
+const CODE = 'PAY-418 card declined';
 
 const semantic = [
   { r: '1', t: 'Card payment errors overview' },
@@ -26,14 +26,14 @@ const semantic = [
   { r: '5', t: '3-D Secure failures' },
   { r: '…', t: '' },
   { r: '9', t: CODE },
-]
+];
 const keyword = [
   { r: '1', t: CODE },
   { r: '2', t: 'Error code index' },
   { r: '3', t: 'Declined cards FAQ' },
   { r: '4', t: 'Release notes, October' },
   { r: '5', t: 'Refund error codes' },
-]
+];
 // Fused order (RRF, k = 60): FAQ 1/62+1/63, PAY-418 1/69+1/61, index 1/72+1/62, overview 1/61, timeouts 1/63.
 // `from`: the list column and row each one slides in from.
 const fused = [
@@ -42,16 +42,15 @@ const fused = [
   { t: 'Error code index', from: [1, 1] },
   { t: 'Card payment errors overview', from: [0, 0] },
   { t: 'Payment provider timeouts', from: [0, 2] },
-]
-const pos = (f: { from: number[] }, i: number) => s.value >= 3
-  ? { x: COL[2], y: rowY(i) }
-  : { x: COL[f.from[0]], y: rowY(f.from[1]) }
+];
+const pos = (f: { from: number[] }, i: number) =>
+  s.value >= 3 ? { x: COL[2], y: rowY(i) } : { x: COL[f.from[0]], y: rowY(f.from[1]) };
 
-const isCode = (t: string) => t === CODE
+const isCode = (t: string) => t === CODE;
 // chart-animation: siblings enter 50 ms apart; fused rows glide 70 ms apart.
-const enter = (i: number, at: number) => ({ transitionDelay: s.value === at ? `${i * 50}ms` : '0ms' })
+const enter = (i: number, at: number) => ({ transitionDelay: s.value === at ? `${i * 50}ms` : '0ms' });
 // The source lists are context while the fused list forms (steps 3 and 4); the last step shows all.
-const listOpacity = (li: number) => (s.value < li + 1 ? 0 : s.value === 3 || s.value === 4 ? 0.35 : 1)
+const listOpacity = (li: number) => (s.value < li + 1 ? 0 : s.value === 3 || s.value === 4 ? 0.35 : 1);
 
 const captions = [
   'An exact code like PAY-418 carries little meaning for a vector',
@@ -60,7 +59,7 @@ const captions = [
   'S3 Vectors merges the 2 lists: a page high in either list rises',
   'PAY-418 rises to 2nd: top in 1 list, present in both',
   'Hybrid search: the top 12 of the combined ranking go to the prompt',
-]
+];
 </script>
 
 <template>

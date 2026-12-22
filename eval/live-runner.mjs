@@ -17,24 +17,28 @@ import { join } from 'node:path';
 
 // Validate the RAW value, then parse: `''.replace(/\/?$/, '/')` is '/', which is truthy, so a guard
 // on the normalised value could never fire. Returns `{ baseUrl }` (ends with 1 slash) or `{ error }`.
-export function parseBaseUrl(raw) {
+export const parseBaseUrl = (raw) => {
   const value = (raw ?? '').trim();
   if (!value) {
-    return { error: 'RAG_BASE_URL is required (the /query REST API base, e.g. https://xxxx.execute-api.eu-west-1.amazonaws.com/prod/)' };
+    return {
+      error:
+        'RAG_BASE_URL is required (the /query REST API base, e.g. https://xxxx.execute-api.eu-west-1.amazonaws.com/prod/)',
+    };
   }
   try {
     return { baseUrl: new URL(value).toString().replace(/\/?$/, '/') };
   } catch {
     return { error: `RAG_BASE_URL is not a valid URL: ${value}` };
   }
-}
+};
 
 // The files a run uses: the deployer's company file in `<evalDir>/company/` when it exists,
 // else the sample file in `evalDir`. `exists` is the caller's file check: this module reads no files.
-export function evalSetFiles(evalDir, exists) {
-  const pick = (name) => (exists(join(evalDir, 'company', name)) ? join(evalDir, 'company', name) : join(evalDir, name));
+export const evalSetFiles = (evalDir, exists) => {
+  const pick = (name) =>
+    exists(join(evalDir, 'company', name)) ? join(evalDir, 'company', name) : join(evalDir, name);
   return { evaluationSet: pick('evaluation_set.json'), passMarks: pick('pass_marks.json') };
-}
+};
 
 // An evaluation run that can hang is not a regression signal. The server's own budget is 25s
 // (Lambda) behind a 29s API Gateway cap, so 35s means "the server has definitively stopped".
@@ -44,30 +48,32 @@ export const REQUEST_TIMEOUT_MS = 35_000;
 // as "expected source not cited" would record an outage as a retrieval regression - a number that
 // then gets believed. `kind` is the error body's `kind`, when the API sent one. Returns '' for a
 // status that needs no explanation (a 2xx, or a 4xx the caller checks itself).
-export function diagnose(status, kind) {
+export const diagnose = (status, kind) => {
   if (status === 0) return 'no response - network, DNS, or the request timed out';
   // Mode `none` only: in `secret-header` a client without the header gets 403.
-  if (status === 403) return 'the API refused the request (access denied; API mode `secret-header` refuses a client without the header)';
+  if (status === 403)
+    return 'the API refused the request (access denied; API mode `secret-header` refuses a client without the header)';
   if (status === 429) {
     if (kind === 'cost/over-cap') return 'the org-wide DAILY CAP is exhausted (cost/over-cap)';
     if (kind === 'cost/spend-stop') return 'the Spend stop is engaged (cost/spend-stop)';
     // The API Gateway stage throttle answers 429 before the Lambda runs.
-    if (kind === 'request/rate-limited') return 'the API stage throttle limited the request (request/rate-limited) - slow down and retry';
+    if (kind === 'request/rate-limited')
+      return 'the API stage throttle limited the request (request/rate-limited) - slow down and retry';
     return 'the org-wide DAILY CAP is exhausted, the Spend stop is engaged, or the API stage throttle limited the request';
   }
   if (status === 503) return 'service unavailable: try again shortly';
   if (status >= 500) return 'a backend failure - check the query Lambda logs and the traceId';
   return '';
-}
+};
 
 // Citation match: the cited URI ends with the expected source (a path suffix) on a path boundary,
 // so `a/b.md` matches `.../a/b.md` but not `.../xa/b.md`. A trailing slash on the URI is ignored.
 // `eval/scoring.ts` calls this function, so the rule exists once.
-export function citesSource(uri, expectSource) {
+export const citesSource = (uri, expectSource) => {
   if (!uri || !expectSource) return false;
   const u = uri.replace(/\/$/, '');
   return u === expectSource || u.endsWith(`/${expectSource}`);
-}
+};
 
 /**
  * Reads one audit record by traceId through a CloudWatch Logs `FilterLogEvents` call supplied by
@@ -75,7 +81,11 @@ export function citesSource(uri, expectSource) {
  * the response, so a miss is retried before it is reported as missing. Within 1 attempt it follows
  * `nextToken`: CloudWatch Logs can return an empty page with a token while a later page holds the event.
  */
-export function cloudWatchAuditReader(filterLogEvents, logGroupName, { startTime, attempts = 4, delayMs = 2_000 } = {}) {
+export const cloudWatchAuditReader = (
+  filterLogEvents,
+  logGroupName,
+  { startTime, attempts = 4, delayMs = 2_000 } = {},
+) => {
   return async (traceId) => {
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       let nextToken;
@@ -95,13 +105,13 @@ export function cloudWatchAuditReader(filterLogEvents, logGroupName, { startTime
     }
     return null;
   };
-}
+};
 
 const CATEGORIES = ['factual', 'exact-identifier', 'multi-hop', 'refusal'];
 
 // Stops a run on a set the runner and the scorer cannot read, before any request spends the daily
 // cap. The company set lives only in the company copy, so this is the only place its shape is checked.
-function assertEvaluationSet(cases) {
+const assertEvaluationSet = (cases) => {
   const problems = [];
   if (!Array.isArray(cases) || cases.length === 0) {
     problems.push('the set has no "cases" list, or it is empty');
@@ -123,14 +133,14 @@ function assertEvaluationSet(cases) {
     });
   }
   if (problems.length > 0) throw new Error(`The evaluation set is not valid:\n- ${problems.join('\n- ')}`);
-}
+};
 
 /**
  * Runs the evaluation cases through /query. `passMarks` maps category -> minimum pass rate; a category
  * without a numeric pass mark is reported but does not fail the run. Returns the exit code the CLI uses:
  * 0 every category with a pass mark meets it, 1 below its pass mark (measured), 2 inconclusive (not measured).
  */
-export async function runLiveEval({
+export const runLiveEval = async ({
   baseUrl,
   cases,
   passMarks,
@@ -138,7 +148,7 @@ export async function runLiveEval({
   fetchImpl = fetch,
   log = console.log,
   timeoutMs = REQUEST_TIMEOUT_MS,
-}) {
+}) => {
   assertEvaluationSet(cases);
   const observations = [];
   const byCat = {};
@@ -169,7 +179,10 @@ export async function runLiveEval({
     }
     const b = await res.json().catch(() => null);
     if (
-      !b || typeof b.answer !== 'string' || typeof b.refused !== 'boolean' || !Array.isArray(b.citations) ||
+      !b ||
+      typeof b.answer !== 'string' ||
+      typeof b.refused !== 'boolean' ||
+      !Array.isArray(b.citations) ||
       !b.citations.every((x) => x && typeof x.sourceUri === 'string')
     ) {
       inconclusive += 1;
@@ -183,7 +196,9 @@ export async function runLiveEval({
     } else if (b.refused) {
       why = 'refused an answerable question';
     } else {
-      why = b.citations.some((x) => citesSource(x.sourceUri, c.expectSource)) ? '' : `expected source ${c.expectSource} not cited`;
+      why = b.citations.some((x) => citesSource(x.sourceUri, c.expectSource))
+        ? ''
+        : `expected source ${c.expectSource} not cited`;
     }
     observations.push({
       id: c.id,
@@ -227,11 +242,15 @@ export async function runLiveEval({
   const document = { version: 1, cases: observations };
   if (inconclusive > 0) {
     log(`\nINCONCLUSIVE: ${inconclusive}/${cases.length} case(s) never produced an answer.`);
-    log('A 403/429/503/timeout or an unreadable or invalid answer body is an access, budget, service or transport result - not answer quality.');
+    log(
+      'A 403/429/503/timeout or an unreadable or invalid answer body is an access, budget, service or transport result - not answer quality.',
+    );
     log(`Scored ${cases.length - inconclusive}/${cases.length}; no overall rate is published for a partial run.`);
     return { exitCode: 2, observations: document };
   }
   const pass = Object.values(byCat).reduce((n, v) => n + v.p, 0);
-  log(`\nOVERALL: ${pass}/${cases.length}  GATE: ${belowPassMark ? 'FAILED (a category is below its pass mark)' : 'PASSED'}`);
+  log(
+    `\nOVERALL: ${pass}/${cases.length}  GATE: ${belowPassMark ? 'FAILED (a category is below its pass mark)' : 'PASSED'}`,
+  );
   return { exitCode: belowPassMark ? 1 : 0, observations: document };
-}
+};

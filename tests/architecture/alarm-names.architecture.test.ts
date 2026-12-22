@@ -42,17 +42,22 @@ const EXPECTED = [
   'QueryApiQueryFnThrottlesAlarm',
 ].sort();
 
-function alarmIds(): string[] {
-  const { ingestionTemplate, retrievalTemplate } = synthStacks({ gitlabProjects: 'team/repo-a', confluenceSpaces: 'ENG' });
-  return [ingestionTemplate, retrievalTemplate].flatMap((template) => {
-    const alarms = template.findResources('AWS::CloudWatch::Alarm');
-    return Object.entries(alarms).map(([logicalId, r]) => {
-      // A hand-set name would bypass the logical-id pin; it must be pinned here instead.
-      expect((r.Properties as { AlarmName?: unknown }).AlarmName, logicalId).toBeUndefined();
-      return logicalId.replace(/[0-9A-F]{8}$/, '');
-    });
-  }).sort();
-}
+const alarmIds = (): string[] => {
+  const { ingestionTemplate, retrievalTemplate } = synthStacks({
+    gitlabProjects: 'team/repo-a',
+    confluenceSpaces: 'ENG',
+  });
+  return [ingestionTemplate, retrievalTemplate]
+    .flatMap((template) => {
+      const alarms = template.findResources('AWS::CloudWatch::Alarm');
+      return Object.entries(alarms).map(([logicalId, r]) => {
+        // A hand-set name would bypass the logical-id pin; it must be pinned here instead.
+        expect((r.Properties as { AlarmName?: unknown }).AlarmName, logicalId).toBeUndefined();
+        return logicalId.replace(/[0-9A-F]{8}$/, '');
+      });
+    })
+    .sort();
+};
 
 describe('architecture: the alarm set is pinned by name', () => {
   const ids = alarmIds();
@@ -67,7 +72,10 @@ describe('architecture: the alarm set is pinned by name', () => {
     const named = [...runbook.matchAll(/`([A-Z]\w*Alarm)(?:-<source>)?`/g)].map((m) => m[1]!);
     expect(named.length).toBeGreaterThanOrEqual(7);
     for (const name of new Set(named)) {
-      expect(ids.some((id) => id.includes(name)), `${name} is in the runbook but not in the synth`).toBe(true);
+      expect(
+        ids.some((id) => id.includes(name)),
+        `${name} is in the runbook but not in the synth`,
+      ).toBe(true);
     }
   });
 

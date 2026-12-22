@@ -62,7 +62,9 @@ describe('vendored web fonts are used', () => {
     expect(declaredFamilies.filter((family) => !styles.includes(family))).toEqual([]);
 
     const declaredFiles = new Set([...fontsCss.matchAll(/url\('fonts\/([^']+)'\)/g)].map((m) => m[1]!));
-    const diskFiles = readdirSync(repoPath('docs/stylesheets/fonts')).filter((f) => f.endsWith('.woff2')).sort();
+    const diskFiles = readdirSync(repoPath('docs/stylesheets/fonts'))
+      .filter((f) => f.endsWith('.woff2'))
+      .sort();
     expect(diskFiles).toEqual([...declaredFiles].sort());
   });
 });

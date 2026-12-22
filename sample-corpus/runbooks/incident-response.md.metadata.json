@@ -1,1 +1,16 @@
-{"metadataAttributes":{"commit":{"value":{"stringValue":"seed0000000000000000000000000000000000000","type":"STRING"}},"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},"identifiers":{"value":{"stringListValue":["jira-key#SRE-204"],"type":"STRING_LIST"}},"modified_at":{"value":{"numberValue":1723161600,"type":"NUMBER"}},"source":{"value":{"stringValue":"gitlab","type":"STRING"}},"title":{"value":{"stringValue":"Incident Response Runbook","type":"STRING"}},"url":{"value":{"stringValue":"https://gitlab.example.com/meridian/handbook/-/blob/main/runbooks/incident-response.md","type":"STRING"}}}}
+{
+  "metadataAttributes": {
+    "commit": { "value": { "stringValue": "seed0000000000000000000000000000000000000", "type": "STRING" } },
+    "deprecated": { "value": { "booleanValue": false, "type": "BOOLEAN" } },
+    "identifiers": { "value": { "stringListValue": ["jira-key#SRE-204"], "type": "STRING_LIST" } },
+    "modified_at": { "value": { "numberValue": 1723161600, "type": "NUMBER" } },
+    "source": { "value": { "stringValue": "gitlab", "type": "STRING" } },
+    "title": { "value": { "stringValue": "Incident Response Runbook", "type": "STRING" } },
+    "url": {
+      "value": {
+        "stringValue": "https://gitlab.example.com/meridian/handbook/-/blob/main/runbooks/incident-response.md",
+        "type": "STRING"
+      }
+    }
+  }
+}

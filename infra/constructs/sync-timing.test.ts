@@ -4,29 +4,47 @@ import { describe, it, expect } from 'vitest';
 import type { RetryProps } from 'aws-cdk-lib/aws-stepfunctions';
 import { SYNC_SOURCES, TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import {
-  SYNC_TIMING, IMPORT_LOCK, INDEX_LOCK, IMPORT_THROTTLE_RETRY, CONTROL_RETRY, SEND_RETRY,
-  INDEX_CAPACITY_RETRY, TRANSIENT_INDEX_READ_ERRORS, SYNC_SCHEDULE_HOURS_UTC, SYNC_SCHEDULE_EXPRESSION, DYNAMO_LOCK_RETRY,
-  checkImportPayload, sourceImportSettings, SOURCE_IMPORT_DEFAULTS, STATE_DATA_LIMIT_BYTES,
-  IMPORT_DURATION_ALARM, IMPORT_STEP_HEADROOM_SECONDS, IMPORT_TIME_MARGIN, IMPORT_REQUESTS_PER_DOCUMENT,
-  MAX_IMPORT_CONCURRENCY, importStepSeconds,
+  SYNC_TIMING,
+  IMPORT_LOCK,
+  INDEX_LOCK,
+  IMPORT_THROTTLE_RETRY,
+  CONTROL_RETRY,
+  SEND_RETRY,
+  INDEX_CAPACITY_RETRY,
+  TRANSIENT_INDEX_READ_ERRORS,
+  SYNC_SCHEDULE_HOURS_UTC,
+  SYNC_SCHEDULE_EXPRESSION,
+  DYNAMO_LOCK_RETRY,
+  checkImportPayload,
+  sourceImportSettings,
+  SOURCE_IMPORT_DEFAULTS,
+  STATE_DATA_LIMIT_BYTES,
+  IMPORT_DURATION_ALARM,
+  IMPORT_STEP_HEADROOM_SECONDS,
+  IMPORT_TIME_MARGIN,
+  IMPORT_REQUESTS_PER_DOCUMENT,
+  MAX_IMPORT_CONCURRENCY,
+  importStepSeconds,
 } from './sync-timing.js';
 
 /** The longest total wait of a retrier: every interval at its maximum (no jitter), capped by maxDelay. */
-function retryWaitSeconds(r: RetryProps): number {
+const retryWaitSeconds = (r: RetryProps): number => {
   let total = 0;
   for (let i = 0; i < (r.maxAttempts ?? 3); i++) {
     const wait = (r.interval?.toSeconds() ?? 1) * (r.backoffRate ?? 2) ** i;
     total += r.maxDelay ? Math.min(wait, r.maxDelay.toSeconds()) : wait;
   }
   return total;
-}
+};
 
 describe('sync timing', () => {
   it('ImportSource times out after 12 h, IndexSource after 24 h; the importer Task timeout is above the Lambda timeout', () => {
     expect(SYNC_TIMING.importTimeout.toSeconds()).toBe(43_200);
     expect(SYNC_TIMING.indexTimeout.toSeconds()).toBe(86_400);
     expect(SYNC_TIMING.importerLambdaTimeout.toSeconds()).toBe(900);
-    expect(SYNC_TIMING.importBatchTaskTimeout.toSeconds()).toBeGreaterThan(SYNC_TIMING.importerLambdaTimeout.toSeconds());
+    expect(SYNC_TIMING.importBatchTaskTimeout.toSeconds()).toBeGreaterThan(
+      SYNC_TIMING.importerLambdaTimeout.toSeconds(),
+    );
   });
 
   // Fixed expiries, never extended.
@@ -96,16 +114,24 @@ describe('sync timing', () => {
     const names = (n: number) => Array.from({ length: n }, (_, i) => `company/team-${i % 40}/project-${i}`);
     expect(() => checkImportPayload('gitlab', names(960))).not.toThrow();
     // 960 paths of 48 characters fit; 1,200 do not.
-    const paths48 = (n: number) => Array.from({ length: n }, (_, i) => `company/${'d'.repeat(32)}/p-${String(i).padStart(5, '0')}`);
+    const paths48 = (n: number) =>
+      Array.from({ length: n }, (_, i) => `company/${'d'.repeat(32)}/p-${String(i).padStart(5, '0')}`);
     expect(paths48(1)[0]).toHaveLength(48);
     expect(() => checkImportPayload('gitlab', paths48(960))).not.toThrow();
     expect(() => checkImportPayload('gitlab', paths48(1_200))).toThrow(/over 200000/);
     // The estimate covers the largest parent state: the list once (before the Map) or the results, which name each item.
     const list = names(960);
     const state = {
-      source: 'gitlab', functionArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'importer'.repeat(8)}`,
-      cleanupArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'cleanup'.repeat(8)}`, concurrency: 40,
-      acquired: true, results: list.map((projectOrSpace) => ({ projectOrSpace, status: 'unsafe', error: 'Lambda.TooManyRequestsException' })),
+      source: 'gitlab',
+      functionArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'importer'.repeat(8)}`,
+      cleanupArn: `arn:aws:lambda:eu-west-1:123456789012:function:${'cleanup'.repeat(8)}`,
+      concurrency: 40,
+      acquired: true,
+      results: list.map((projectOrSpace) => ({
+        projectOrSpace,
+        status: 'unsafe',
+        error: 'Lambda.TooManyRequestsException',
+      })),
       cleanup: { status: 'done', deferred: 0 },
     };
     const estimate = 4096 + Buffer.byteLength(JSON.stringify(list)) + list.length * 120;
@@ -133,7 +159,9 @@ describe('import step time', () => {
   it('the defaults pass', () => {
     for (const source of SYNC_SOURCES) {
       expect(() => sourceImportSettings(undefined, source)).not.toThrow();
-      expect(importStepSeconds(source, SOURCE_IMPORT_DEFAULTS[source])).toBeLessThanOrEqual(IMPORT_STEP_HEADROOM_SECONDS);
+      expect(importStepSeconds(source, SOURCE_IMPORT_DEFAULTS[source])).toBeLessThanOrEqual(
+        IMPORT_STEP_HEADROOM_SECONDS,
+      );
     }
   });
 
@@ -143,20 +171,32 @@ describe('import step time', () => {
   });
 
   it('a concurrency that is too high for the default rate is refused, naming the setting', () => {
-    expect(() => sourceImportSettings({ gitlab: { concurrency: 5 } }, 'gitlab')).toThrow(/sourceImport\.gitlab\.concurrency/);
-    expect(() => sourceImportSettings({ confluence: { concurrency: 40 } }, 'confluence')).toThrow(/sourceImport\.confluence\.concurrency/);
+    expect(() => sourceImportSettings({ gitlab: { concurrency: 5 } }, 'gitlab')).toThrow(
+      /sourceImport\.gitlab\.concurrency/,
+    );
+    expect(() => sourceImportSettings({ confluence: { concurrency: 40 } }, 'confluence')).toThrow(
+      /sourceImport\.confluence\.concurrency/,
+    );
     expect(MAX_IMPORT_CONCURRENCY).toBe(40);
   });
 
   it('the boundary: 60 s passes and the next concurrency is refused', () => {
     expect(sourceImportSettings({ gitlab: { concurrency: 4 } }, 'gitlab').concurrency).toBe(4);
-    expect(() => sourceImportSettings({ gitlab: { concurrency: 5 } }, 'gitlab')).toThrow(/75 s.*use concurrency 4 or less/);
+    expect(() => sourceImportSettings({ gitlab: { concurrency: 5 } }, 'gitlab')).toThrow(
+      /75 s.*use concurrency 4 or less/,
+    );
     expect(sourceImportSettings({ confluence: { concurrency: 12 } }, 'confluence').concurrency).toBe(12);
-    expect(() => sourceImportSettings({ confluence: { concurrency: 13 } }, 'confluence')).toThrow(/sourceImport\.confluence\.concurrency/);
+    expect(() => sourceImportSettings({ confluence: { concurrency: 13 } }, 'confluence')).toThrow(
+      /sourceImport\.confluence\.concurrency/,
+    );
   });
 
   it('a requestsPerMinute that is too low for the concurrency is refused, and a higher rate allows more concurrency', () => {
-    expect(() => sourceImportSettings({ gitlab: { requestsPerMinute: 20 } }, 'gitlab')).toThrow(/sourceImport\.gitlab\.concurrency/);
-    expect(sourceImportSettings({ gitlab: { requestsPerMinute: 2000, concurrency: 40 } }, 'gitlab').concurrency).toBe(40);
+    expect(() => sourceImportSettings({ gitlab: { requestsPerMinute: 20 } }, 'gitlab')).toThrow(
+      /sourceImport\.gitlab\.concurrency/,
+    );
+    expect(sourceImportSettings({ gitlab: { requestsPerMinute: 2000, concurrency: 40 } }, 'gitlab').concurrency).toBe(
+      40,
+    );
   });
 });

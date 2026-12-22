@@ -41,14 +41,17 @@ const NOT_REPO_PATHS = new Set([
 /** Extra search roots for docs that cite paths relative to a package or sub-area. */
 const SUB_ROOTS: Record<string, readonly string[]> = {
   'docs/call-the-api-by-hand.md': ['bruno/rag-system'],
-  'docs/system/chat-widget.md': ['frontend/packages/backstage-plugin-rag', 'frontend/packages/backstage-plugin-rag-backend'],
+  'docs/system/chat-widget.md': [
+    'frontend/packages/backstage-plugin-rag',
+    'frontend/packages/backstage-plugin-rag-backend',
+  ],
   'frontend/AGENTS.md': ['frontend/packages/backstage-plugin-rag', 'frontend/packages/backstage-plugin-rag-backend'],
   'frontend/README.md': ['frontend/packages/backstage-plugin-rag', 'frontend/packages/backstage-plugin-rag-backend'],
   'src/AGENTS.md': ['src/core', 'src/implementations'],
 };
 
 /** Every backticked repo path in a page, with the leading ../ or ./ removed. */
-function citedPaths(text: string): string[] {
+const citedPaths = (text: string): string[] => {
   const out: string[] = [];
   for (const [, raw] of text.matchAll(/`([^`\n]+)`/g)) {
     const path = raw!.trim().replace(/^(\.\.?\/)+/, '');
@@ -57,7 +60,7 @@ function citedPaths(text: string): string[] {
     if (TOP_FOLDERS.test(path) || looksLikeFile) out.push(path);
   }
   return out;
-}
+};
 
 // Non-ignored repo paths (tracked or new untracked files not excluded by .gitignore / .git/info/exclude),
 // so citing a local git-ignored file fails locally instead of only failing on a clean checkout.
@@ -74,14 +77,14 @@ const NON_IGNORED_DIRS = new Set(
   }),
 );
 
-function nonIgnoredExists(absPath: string): boolean {
+const nonIgnoredExists = (absPath: string): boolean => {
   if (!existsSync(absPath)) return false;
   const rel = relative(REPO, absPath).split('\\').join('/').replace(/\/+$/, '');
   return NON_IGNORED_FILES.has(rel) || NON_IGNORED_DIRS.has(rel);
-}
+};
 
 /** A cited path exists at repo root, relative to the page's folder, under a documented sub-root, or as an architecture test shorthand. */
-function pathExists(page: string, path: string): boolean {
+const pathExists = (page: string, path: string): boolean => {
   if (nonIgnoredExists(repoPath(path))) return true;
   const pageDir = dirname(page);
   if (pageDir !== '.' && nonIgnoredExists(repoPath(join(pageDir, path)))) return true;
@@ -90,7 +93,7 @@ function pathExists(page: string, path: string): boolean {
     if (nonIgnoredExists(repoPath(join(root, path)))) return true;
   }
   return false;
-}
+};
 
 describe('pages that cite files cite only files that exist', () => {
   it('finds paths to check across the live docs (a matcher that finds nothing would pass silently)', () => {

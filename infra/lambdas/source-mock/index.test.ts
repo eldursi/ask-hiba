@@ -26,7 +26,10 @@ describe('SourceMock GitLab', () => {
     vi.useFakeTimers();
     vi.stubEnv('MOCK_SLOW_GITLAB', 'true');
     let completed = false;
-    const gitlab = call(PROJECT).then((response) => { completed = true; return response; });
+    const gitlab = call(PROJECT).then((response) => {
+      completed = true;
+      return response;
+    });
     expect((await call('/confluence/wiki/api/v2/spaces', { keys: 'ENG' })).status).toBe(200);
     expect(completed).toBe(false);
     await vi.advanceTimersByTimeAsync(20_000);
@@ -49,7 +52,9 @@ describe('SourceMock GitLab', () => {
 
 describe('SourceMock Confluence', () => {
   it('answers the space, page listing, labels and page reads for ENG', async () => {
-    expect((await call('/confluence/wiki/api/v2/spaces', { keys: 'ENG' })).body).toEqual({ results: [{ id: '100', key: 'ENG' }] });
+    expect((await call('/confluence/wiki/api/v2/spaces', { keys: 'ENG' })).body).toEqual({
+      results: [{ id: '100', key: 'ENG' }],
+    });
     const pages = (await call('/confluence/wiki/api/v2/spaces/100/pages', { status: 'current', limit: '250' })).body;
     expect((pages.results as { id: string }[]).map((p) => p.id)).toEqual(['1001', '1002']);
     expect((await call('/confluence/wiki/api/v2/spaces/100/content/labels')).body).toEqual({ results: [] });
@@ -69,7 +74,8 @@ describe('SourceMock 429 windows', () => {
   });
 
   it('sets the switches only from their context keys', () => {
-    const fns = (context: Record<string, string>) => JSON.stringify(Object.values(synthIngestion(context).findResources('AWS::Lambda::Function')));
+    const fns = (context: Record<string, string>) =>
+      JSON.stringify(Object.values(synthIngestion(context).findResources('AWS::Lambda::Function')));
     const base = { gitlabProjects: 'meridian/handbook', sourceMock: 'true' };
     expect(fns(base)).not.toContain('MOCK_RETRY_AFTER_SECONDS');
     const on = fns({ ...base, sourceMockLatencyMs: '500', sourceMockRetryAfterSeconds: '900' });
@@ -80,13 +86,18 @@ describe('SourceMock 429 windows', () => {
 
 describe('SourceMock wiring', () => {
   const importerEnv = (context: Record<string, string>) => {
-    const fns = Object.values(synthIngestion(context).findResources('AWS::Lambda::Function')) as { Properties: { Environment?: { Variables?: Record<string, unknown> } } }[];
-    return fns.map((f) => f.Properties.Environment?.Variables ?? {}).filter((v) => 'REQUESTS_PER_MINUTE' in v) // the importers, not the cleanup Lambdas;
+    const fns = Object.values(synthIngestion(context).findResources('AWS::Lambda::Function')) as {
+      Properties: { Environment?: { Variables?: Record<string, unknown> } };
+    }[];
+    return fns.map((f) => f.Properties.Environment?.Variables ?? {}).filter((v) => 'REQUESTS_PER_MINUTE' in v); // the importers, not the cleanup Lambdas;
   };
 
   it('points both importers at the mock only with the flag', () => {
     const off = importerEnv({ gitlabProjects: 'meridian/handbook', confluenceSpaces: 'ENG' });
-    expect(off.map((v) => v.GITLAB_BASE_URL ?? v.CONFLUENCE_BASE_URL)).toEqual(['https://gitlab.com', 'https://example.atlassian.net']);
+    expect(off.map((v) => v.GITLAB_BASE_URL ?? v.CONFLUENCE_BASE_URL)).toEqual([
+      'https://gitlab.com',
+      'https://example.atlassian.net',
+    ]);
     const on = importerEnv({ gitlabProjects: 'meridian/handbook', confluenceSpaces: 'ENG', sourceMock: 'true' });
     expect(JSON.stringify(on)).toContain('/gitlab');
     expect(JSON.stringify(on)).toContain('/confluence');
@@ -98,8 +109,15 @@ describe('SourceMock wiring', () => {
   });
 
   it('enables the GitLab delay only when requested for the dev mock', () => {
-    const template = synthIngestion({ gitlabProjects: 'meridian/handbook', confluenceSpaces: 'ENG', sourceMock: 'true', sourceMockSlowGitlab: 'true' });
-    const fns = Object.values(template.findResources('AWS::Lambda::Function')) as { Properties: { Environment?: { Variables?: Record<string, unknown> } } }[];
+    const template = synthIngestion({
+      gitlabProjects: 'meridian/handbook',
+      confluenceSpaces: 'ENG',
+      sourceMock: 'true',
+      sourceMockSlowGitlab: 'true',
+    });
+    const fns = Object.values(template.findResources('AWS::Lambda::Function')) as {
+      Properties: { Environment?: { Variables?: Record<string, unknown> } };
+    }[];
     expect(fns.some((f) => f.Properties.Environment?.Variables?.MOCK_SLOW_GITLAB === 'true')).toBe(true);
   });
 });

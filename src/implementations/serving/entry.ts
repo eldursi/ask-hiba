@@ -2,7 +2,12 @@
 // dispatches on the API Gateway resource: POST /feedback -> the feedback handler, everything else
 // -> the /query handler. The AWS clients make no calls until a request arrives.
 import { createProductionApp } from '../../compose.js';
-import { makeQueryHandler, makeFeedbackHandler, type ApiGatewayProxyEvent, type LambdaInvocationContext } from './lambda-handler.js';
+import {
+  makeQueryHandler,
+  makeFeedbackHandler,
+  type ApiGatewayProxyEvent,
+  type LambdaInvocationContext,
+} from './lambda-handler.js';
 
 const app = createProductionApp();
 const browserPolicy = { trustedOrigins: app.trustedOrigins };

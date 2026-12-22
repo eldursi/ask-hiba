@@ -16,7 +16,7 @@ export interface FakeAppOptions {
   readonly freshnessState?: FakeFreshnessState;
 }
 
-export function createFakeAnswerPath(opts: FakeAppOptions = {}): AnswerPath {
+export const createFakeAnswerPath = (opts: FakeAppOptions = {}): AnswerPath => {
   return new AnswerPath({
     generation: new FakeAnswerGeneration(),
     conversation: new Conversation(new FakeConversationStore(), 6),
@@ -24,4 +24,4 @@ export function createFakeAnswerPath(opts: FakeAppOptions = {}): AnswerPath {
     freshnessCheck: new FakeFreshnessCheck(opts.freshnessState),
     answerPolicy: new AnswerPolicy(new FakeGrounding(opts.grounded ?? true, opts.groundingSteps)),
   });
-}
+};

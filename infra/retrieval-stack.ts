@@ -11,13 +11,25 @@ import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import type { Construct } from 'constructs';
 import { QueryApiConstruct } from './constructs/query-api-construct.js';
 import { CostControlConstruct } from './constructs/cost-control-construct.js';
-import { ObservabilityConstruct, parseRefusalAlarmSetting, type ModelCost } from './constructs/observability-construct.js';
+import {
+  ObservabilityConstruct,
+  parseRefusalAlarmSetting,
+  type ModelCost,
+} from './constructs/observability-construct.js';
 import { EvaluationScheduleConstruct } from './constructs/evaluation-schedule-construct.js';
 import { InvocationLoggingConstruct } from './constructs/invocation-logging-construct.js';
 import { FeedbackNotifyConstruct } from './constructs/feedback-notify-construct.js';
 import {
-  ENV, COST_TAG_KEY, COST_TAG_VALUE, assertEuModelArn, parseRerankerModelArn, priceKeyOf, unitPrices,
-  parseBoolean, parseOnOff, parseOptionalPositiveInteger,
+  ENV,
+  COST_TAG_KEY,
+  COST_TAG_VALUE,
+  assertEuModelArn,
+  parseRerankerModelArn,
+  priceKeyOf,
+  unitPrices,
+  parseBoolean,
+  parseOnOff,
+  parseOptionalPositiveInteger,
 } from './config.js';
 import { parseQueryContext } from '../contracts/query-settings.js';
 import { assertEuWest1 } from './region.js';
@@ -52,9 +64,12 @@ export class RetrievalStack extends Stack {
     // The stack copies each source profile into an application inference profile tagged
     // project=rag-system, so the budget sees model spend. The query Lambda calls the copy.
     const generationProfile = modelArn ? taggedProfile(this, 'GenerationProfile', 'generation', modelArn) : undefined;
-    const nonAnswerCheckProfile = nonAnswerCheckModelArn && nonAnswerCheckModelArn !== modelArn
-      ? taggedProfile(this, 'NonAnswerCheckProfile', 'non-answer-check', nonAnswerCheckModelArn)
-      : generationProfile && nonAnswerCheckModelArn ? generationProfile : undefined;
+    const nonAnswerCheckProfile =
+      nonAnswerCheckModelArn && nonAnswerCheckModelArn !== modelArn
+        ? taggedProfile(this, 'NonAnswerCheckProfile', 'non-answer-check', nonAnswerCheckModelArn)
+        : generationProfile && nonAnswerCheckModelArn
+          ? generationProfile
+          : undefined;
 
     // Follow-up conversations: 1 item per session (pk sessionId) holding its last
     // turns (context conversationWindowTurns, default 6), deleted by TTL 24 h after its last turn. Read and written by key only (GetItem, PutItem):
@@ -117,7 +132,8 @@ export class RetrievalStack extends Stack {
       modelCosts: modelCosts(this, [
         modelArn ? { sourceArn: modelArn, profile: generationProfile } : undefined,
         nonAnswerCheckModelArn && nonAnswerCheckModelArn !== modelArn
-          ? { sourceArn: nonAnswerCheckModelArn, profile: nonAnswerCheckProfile } : undefined,
+          ? { sourceArn: nonAnswerCheckModelArn, profile: nonAnswerCheckProfile }
+          : undefined,
       ]),
       guardrails: queryApi.guardrails,
       refusalAlarm: {
@@ -133,7 +149,11 @@ export class RetrievalStack extends Stack {
       opsTopic: props.opsTopic,
       dailyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('dailyBudgetUsd'), 'dailyBudgetUsd'),
       monthlyBudgetUsd: parseOptionalPositiveInteger(this.node.tryGetContext('monthlyBudgetUsd'), 'monthlyBudgetUsd'),
-      organizationManagementAccount: parseBoolean(this.node.tryGetContext('organizationManagementAccount'), false, 'organizationManagementAccount'),
+      organizationManagementAccount: parseBoolean(
+        this.node.tryGetContext('organizationManagementAccount'),
+        false,
+        'organizationManagementAccount',
+      ),
       anomalyMonitorArn: (this.node.tryGetContext('anomalyMonitorArn') as string | undefined) || undefined,
     });
 
@@ -161,7 +181,12 @@ export class RetrievalStack extends Stack {
 // already an application profile (a deployer made one by hand) passes through unwrapped.
 // The name holds a hash of the source: CloudFormation replaces the profile when its source changes,
 // and it cannot create the new profile under a name the old one still holds.
-function taggedProfile(scope: Stack, id: string, role: string, sourceArn: string): { arn: string; id: string; source: string } | undefined {
+const taggedProfile = (
+  scope: Stack,
+  id: string,
+  role: string,
+  sourceArn: string,
+): { arn: string; id: string; source: string } | undefined => {
   if (sourceArn.includes(':application-inference-profile/')) return undefined;
   const hash = createHash('sha256').update(sourceArn).digest('hex').slice(0, 8);
   const profile = new CfnApplicationInferenceProfile(scope, id, {
@@ -170,15 +195,15 @@ function taggedProfile(scope: Stack, id: string, role: string, sourceArn: string
     tags: [{ key: COST_TAG_KEY, value: COST_TAG_VALUE }],
   });
   return { arn: profile.attrInferenceProfileArn, id: profile.attrInferenceProfileId, source: sourceArn };
-}
+};
 
 // The priced profiles for the cost widgets. Bedrock publishes token metrics per application profile
 // id (ModelId dimension). The price comes from deployment/unit-prices.json by source model. One
 // unpriced model leaves the widgets out: a partial cost would read as the whole cost.
-function modelCosts(
+const modelCosts = (
   scope: Stack,
   models: ReadonlyArray<{ sourceArn: string; profile?: { id: string } } | undefined>,
-): ModelCost[] {
+): ModelCost[] => {
   const present = models.filter((m): m is { sourceArn: string; profile?: { id: string } } => m !== undefined);
   if (present.length === 0) return [];
   const prices = unitPrices().models;
@@ -195,10 +220,10 @@ function modelCosts(
     costs.push({ profileId: m.profile.id, ...price });
   }
   return costs;
-}
+};
 
 // Kept separate from buildApp() so tests can build the pair cheaply.
-export function buildRetrievalStack(app: App, ingestion: IngestionStack, isProd: boolean): RetrievalStack {
+export const buildRetrievalStack = (app: App, ingestion: IngestionStack, isProd: boolean): RetrievalStack => {
   // The `Rag*` stack name avoids a collision in the shared dev account (see app.ts).
   return new RetrievalStack(app, 'RagRetrievalStack', {
     env: ENV,
@@ -210,4 +235,4 @@ export function buildRetrievalStack(app: App, ingestion: IngestionStack, isProd:
     embeddingModelArn: ingestion.embeddingModelArn,
     opsTopic: ingestion.opsTopic,
   });
-}
+};

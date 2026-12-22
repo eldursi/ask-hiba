@@ -21,7 +21,6 @@ export type GenerationError =
 // The deadline on the whole answer path, set by the AnswerPath, whichever step was running.
 export type AnsweringError = { kind: 'answering/timeout'; message: string };
 
-
 export type CostGuardError =
   | { kind: 'cost/over-cap'; reason: string } // org-wide daily query-count cap hit
   | { kind: 'cost/spend-stop'; reason: string } // the Spend stop item is engaged
@@ -57,13 +56,7 @@ export const errorName = (e: unknown): string => (e as { name?: string } | null)
 // The union the AnswerPath surfaces to the serving layer. NonAnswerCheckError is not in it: the
 // Answer policy consumes it and lets the request continue unchecked.
 export type AppError =
-  | RetrievalError
-  | GenerationError
-  | AnsweringError
-  | CostGuardError
-  | GroundingError
-  | AuditLogError
-  | ServingError;
+  RetrievalError | GenerationError | AnsweringError | CostGuardError | GroundingError | AuditLogError | ServingError;
 
 // The runtime form of `AppError['kind']`, pinned against `contracts/query-response.contract.json`.
 // The 2 compile-time checks below fail if this list and the union disagree in either direction.

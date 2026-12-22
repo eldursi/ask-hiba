@@ -19,82 +19,96 @@ const failures = [];
 const note = (m) => console.log(`  ${m}`);
 
 // Pack one plugin and inspect what a host would receive.
-function checkPlugin(pluginDir) {
-const work = mkdtempSync(join(tmpdir(), 'rag-plugin-portability-'));
-try {
-  // 1. Produce the real deliverable, exactly as a release would.
-  const packed = execFileSync('pnpm', ['pack', '--pack-destination', work], {
-    cwd: pluginDir,
-    encoding: 'utf8',
-  }).trim().split('\n').pop();
-  const tarball = resolve(work, packed); // pnpm prints an absolute path
-  note(`packed ${tarball}`);
+const checkPlugin = (pluginDir) => {
+  const work = mkdtempSync(join(tmpdir(), 'rag-plugin-portability-'));
+  try {
+    // 1. Produce the real deliverable, exactly as a release would.
+    const packed = execFileSync('pnpm', ['pack', '--pack-destination', work], {
+      cwd: pluginDir,
+      encoding: 'utf8',
+    })
+      .trim()
+      .split('\n')
+      .pop();
+    const tarball = resolve(work, packed); // pnpm prints an absolute path
+    note(`packed ${tarball}`);
 
-  // 2. Unpack it where the source sibling does not exist.
-  const extracted = join(work, 'host');
-  execFileSync('mkdir', ['-p', extracted]);
-  execFileSync('tar', ['-xzf', tarball, '-C', extracted]);
-  const root = join(extracted, 'package');
+    // 2. Unpack it where the source sibling does not exist.
+    const extracted = join(work, 'host');
+    execFileSync('mkdir', ['-p', extracted]);
+    execFileSync('tar', ['-xzf', tarball, '-C', extracted]);
+    const root = join(extracted, 'package');
 
-  const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  const bundled = new Set(manifest.bundleDependencies ?? manifest.bundledDependencies ?? []);
+    const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+    const bundled = new Set(manifest.bundleDependencies ?? manifest.bundledDependencies ?? []);
 
-  // 3. No dependency may point at a path that only exists in this repository, unless the tarball
-  //    carries that package itself.
-  for (const [name, spec] of Object.entries(manifest.dependencies ?? {})) {
-    if (typeof spec === 'string' && /^(file:|link:|\.\.?\/)/.test(spec) && !bundled.has(name)) {
-      failures.push(`dependency ${name}="${spec}" cannot resolve outside this repo and is not bundled`);
-    }
-  }
-
-  // 4. Nothing the host runs may import a package the host was not given.
-  const walk = (dir) => readdirSync(dir).flatMap((entry) => {
-    const full = join(dir, entry);
-    return statSync(full).isDirectory() ? walk(full) : [full];
-  });
-  const shipped = walk(root).filter((f) => /\.(js|mjs|cjs|d\.ts)$/.test(f) && !f.includes('/node_modules/'));
-  const specifier = /(?:from|import|require)\s*\(?\s*['"]([^'".][^'"]*)['"]/g;
-  // Relative specifiers must point at something the tarball actually carries.
-  const relSpecifier = /(?:from|import|require)\s*\(?\s*['"](\.[^'"]*)['"]/g;
-
-  const declared = new Set([
-    ...Object.keys(manifest.dependencies ?? {}),
-    ...Object.keys(manifest.peerDependencies ?? {}),
-  ]);
-  // Strip comments first: a usage example in a doc block is documentation, not a dependency.
-  const stripComments = (text) =>
-    text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
-  for (const file of shipped) {
-    const text = stripComments(readFileSync(file, 'utf8'));
-    for (const [, spec] of text.matchAll(specifier)) {
-      if (spec.startsWith('node:')) continue; // Node builtins ship with the host
-      const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
-      if (!declared.has(pkg)) {
-        failures.push(`${relative(root, file)} imports "${spec}", which the manifest never declares`);
-        continue;
+    // 3. No dependency may point at a path that only exists in this repository, unless the tarball
+    //    carries that package itself.
+    for (const [name, spec] of Object.entries(manifest.dependencies ?? {})) {
+      if (typeof spec === 'string' && /^(file:|link:|\.\.?\/)/.test(spec) && !bundled.has(name)) {
+        failures.push(`dependency ${name}="${spec}" cannot resolve outside this repo and is not bundled`);
       }
-      if (bundled.has(pkg)) {
-        try {
-          statSync(join(root, 'node_modules', pkg, 'package.json'));
-        } catch {
-          failures.push(`${relative(root, file)} imports bundled "${pkg}", but the tarball carries no node_modules/${pkg}`);
+    }
+
+    // 4. Nothing the host runs may import a package the host was not given.
+    const walk = (dir) =>
+      readdirSync(dir).flatMap((entry) => {
+        const full = join(dir, entry);
+        return statSync(full).isDirectory() ? walk(full) : [full];
+      });
+    const shipped = walk(root).filter((f) => /\.(js|mjs|cjs|d\.ts)$/.test(f) && !f.includes('/node_modules/'));
+    const specifier = /(?:from|import|require)\s*\(?\s*['"]([^'".][^'"]*)['"]/g;
+    // Relative specifiers must point at something the tarball actually carries.
+    const relSpecifier = /(?:from|import|require)\s*\(?\s*['"](\.[^'"]*)['"]/g;
+
+    const declared = new Set([
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+    ]);
+    // Strip comments first: a usage example in a doc block is documentation, not a dependency.
+    const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
+    for (const file of shipped) {
+      const text = stripComments(readFileSync(file, 'utf8'));
+      for (const [, spec] of text.matchAll(specifier)) {
+        if (spec.startsWith('node:')) continue; // Node builtins ship with the host
+        const pkg = spec.startsWith('@') ? spec.split('/').slice(0, 2).join('/') : spec.split('/')[0];
+        if (!declared.has(pkg)) {
+          failures.push(`${relative(root, file)} imports "${spec}", which the manifest never declares`);
+          continue;
+        }
+        if (bundled.has(pkg)) {
+          try {
+            statSync(join(root, 'node_modules', pkg, 'package.json'));
+          } catch {
+            failures.push(
+              `${relative(root, file)} imports bundled "${pkg}", but the tarball carries no node_modules/${pkg}`,
+            );
+          }
+        }
+      }
+      for (const [, spec] of text.matchAll(relSpecifier)) {
+        const target = join(dirname(file), spec);
+        const candidates = [target, `${target}.js`, `${target}.d.ts`, join(target, 'index.js')];
+        if (
+          !candidates.some((c) => {
+            try {
+              statSync(c);
+              return true;
+            } catch {
+              return false;
+            }
+          })
+        ) {
+          failures.push(`${relative(root, file)} imports "${spec}", which the tarball does not contain`);
         }
       }
     }
-    for (const [, spec] of text.matchAll(relSpecifier)) {
-      const target = join(dirname(file), spec);
-      const candidates = [target, `${target}.js`, `${target}.d.ts`, join(target, 'index.js')];
-      if (!candidates.some((c) => { try { statSync(c); return true; } catch { return false; } })) {
-        failures.push(`${relative(root, file)} imports "${spec}", which the tarball does not contain`);
-      }
-    }
-  }
 
-  note(`inspected ${shipped.length} shipped files`);
-} finally {
-  rmSync(work, { recursive: true, force: true });
-}
-}
+    note(`inspected ${shipped.length} shipped files`);
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+};
 
 checkPlugin(frontendDir);
 checkPlugin(backendDir);

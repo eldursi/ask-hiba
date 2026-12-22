@@ -18,8 +18,15 @@ import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import { CleanupLambda } from './cleanup-lambda.js';
 import {
-  ALLOWED_PROJECTS_FILE, ALLOWED_SPACES_FILE, CONFLUENCE_PREFIX, GITLAB_PREFIX, HELD_BACK_LOG_TERM,
-  LAST_COMPLETE_SYNC_PK_PREFIX, LOCK_PK_PREFIX, PROJECT_STALE_LOG_TERM, STATE_ROOT,
+  ALLOWED_PROJECTS_FILE,
+  ALLOWED_SPACES_FILE,
+  CONFLUENCE_PREFIX,
+  GITLAB_PREFIX,
+  HELD_BACK_LOG_TERM,
+  LAST_COMPLETE_SYNC_PK_PREFIX,
+  LOCK_PK_PREFIX,
+  PROJECT_STALE_LOG_TERM,
+  STATE_ROOT,
 } from '../../contracts/runtime-constants.js';
 import { INGESTION_ENV } from '../../contracts/ingestion-env.js';
 import { allowlistJson, IMPORT_MEMORY_MB, ingestionFunction } from './ingestion-function.js';
@@ -101,17 +108,22 @@ export class ImporterLambda extends Construct {
     });
     this.fn = fn;
     this.cleanupFn = new CleanupLambda(this, 'Cleanup', {
-      source: props.source, allowlist: props.allowlist, corpusBucket: props.corpusBucket, controlTable: props.controlTable,
+      source: props.source,
+      allowlist: props.allowlist,
+      corpusBucket: props.corpusBucket,
+      controlTable: props.controlTable,
     }).fn;
 
     // Only the S3 actions the importer calls: GetObject and HeadObject (s3:GetObject), PutObject and DeleteObject.
     // ListBucket has no s3:prefix condition: with it, S3 answers a GET or HEAD of a missing key with 404, not 403,
     // and a HEAD request carries no prefix to match.
     fn.addToRolePolicy(new PolicyStatement({ actions: ['s3:ListBucket'], resources: [props.corpusBucket.bucketArn] }));
-    fn.addToRolePolicy(new PolicyStatement({
-      actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
-      resources: spec.objectKeyPatterns.map((pattern) => props.corpusBucket.arnForObjects(pattern)),
-    }));
+    fn.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+        resources: spec.objectKeyPatterns.map((pattern) => props.corpusBucket.arnForObjects(pattern)),
+      }),
+    );
     props.secret.grantRead(fn);
     grantSourceLock(fn, props.controlTable, props.source);
     addImporterLogAlarms(this, fn, props.opsTopic, props.source);
@@ -138,7 +150,7 @@ interface ImporterFunctionProps {
 // (tests/architecture/stack-ownership.architecture.test.ts).
 const IMPORT_TIMEOUT = SYNC_TIMING.importerLambdaTimeout;
 
-function importerFunction(scope: Construct, props: ImporterFunctionProps): LambdaFunction {
+const importerFunction = (scope: Construct, props: ImporterFunctionProps): LambdaFunction => {
   const fn = ingestionFunction(scope, props.fnId, {
     entryFile: props.entryFile,
     bundledFiles: props.bundledFiles,
@@ -169,15 +181,19 @@ function importerFunction(scope: Construct, props: ImporterFunctionProps): Lambd
   });
 
   return fn;
-}
-
+};
 
 // The importer logs 1 line per event (ingestion/core/scope-run.ts) without failing the run, so neither
 // the Errors alarm nor the freshness alarm moves: these filters count the lines and page ops.
 // HELD_BACK_LOG_TERM: a document was skipped (not UTF-8, metadata over the budget, malformed metadata or 3 unread runs).
 // PROJECT_STALE_LOG_TERM: a GitLab project or Confluence space could not be listed after retries; its documents are kept.
-function addImporterLogAlarms(scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void {
-  const common = { topic: opsTopic, logGroup: fn.logGroup, metricNamespace: INGESTION_METRIC_NAMESPACE, period: Duration.minutes(5) };
+const addImporterLogAlarms = (scope: Construct, fn: LambdaFunction, opsTopic: ITopic, source: SyncSource): void => {
+  const common = {
+    topic: opsTopic,
+    logGroup: fn.logGroup,
+    metricNamespace: INGESTION_METRIC_NAMESPACE,
+    period: Duration.minutes(5),
+  };
   logEventAlarm(scope, 'HeldBack', {
     ...common,
     event: HELD_BACK_LOG_TERM,
@@ -190,18 +206,18 @@ function addImporterLogAlarms(scope: Construct, fn: LambdaFunction, opsTopic: IT
     metricName: `StaleProjects-${source}`,
     alarmDescription: `${source} import could not read a project or space - see ${PROJECT_STALE_LOG_TERM} in its log for which`,
   });
-}
+};
 
 // grantSourceLock: each importer may only READ its OWN ownership record, `lock#<source>` (the owner check before
 // each write; the acceptance Lambda and ImportSource write it), and its own last complete sync, `source#<source>`.
 // It cannot write the last complete sync: only FinaliseResult commits. Never a `lock#*` wildcard, never the whole control
 // table: it also holds the Spend stop and the other source's record.
-function grantSourceLock(
-  fn: LambdaFunction,
-  controlTable: ITable,
-  source: SyncSource,
-): void {
-  fn.addToRolePolicy(new PolicyStatement({
-    actions: ['dynamodb:GetItem'], resources: [controlTable.tableArn], conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${source}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`]),
-  }));
-}
+const grantSourceLock = (fn: LambdaFunction, controlTable: ITable, source: SyncSource): void => {
+  fn.addToRolePolicy(
+    new PolicyStatement({
+      actions: ['dynamodb:GetItem'],
+      resources: [controlTable.tableArn],
+      conditions: leadingKeysCondition([`${LOCK_PK_PREFIX}${source}`, `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`]),
+    }),
+  );
+};

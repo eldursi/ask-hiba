@@ -133,11 +133,11 @@ describe('every file the secrets procedure writes a token into is git-ignored', 
    * Files the doc redirects a token-bearing printf into (`printf '{"token":…}' > gl.json`).
    * A redirect to a file descriptor (`>&2`, a prompt on stderr) writes no file, so it is not a match.
    */
-  function tokenFilesWrittenByTheDoc(): string[] {
+  const tokenFilesWrittenByTheDoc = (): string[] => {
     const names = [...doc.matchAll(/printf\s+'[^']*token[^']*'[^>]*>\s*(?!&)(\S+)/g)].map((m) => m[1]!);
     expect(names.length, 'no token-bearing redirect found - docs/deploy/hand-over.md changed shape').toBeGreaterThan(0);
     return [...new Set(names)];
-  }
+  };
 
   it.each(tokenFilesWrittenByTheDoc())('%s is ignored by git', (file) => {
     // `git check-ignore` exits 0 only when a rule actually matches the path.

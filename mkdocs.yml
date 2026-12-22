@@ -117,8 +117,8 @@ nav:
       - Operations: operations.md
       - Failure modes:
           - Failure modes: system/failure-modes.md
-          - 'Failure modes: document path': system/failure-modes-document-path.md
-          - 'Failure modes: question path': system/failure-modes-question-path.md
+          - "Failure modes: document path": system/failure-modes-document-path.md
+          - "Failure modes: question path": system/failure-modes-question-path.md
       - Personal data and retention: system/data-flow-inventory.md
   - Decide:
       - Status, risks and owner actions: system/status-and-risks.md

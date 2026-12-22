@@ -11,16 +11,19 @@ import type { RagAnswer } from '../../src/chat/types.js';
  * internal error text must not reach the reader.
  */
 
-const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl: (async () => new Response('{}')) as typeof fetch });
+const client = new RagClient({
+  apiBaseUrl: () => 'https://api.example.com',
+  fetchImpl: (async () => new Response('{}')) as typeof fetch,
+});
 
-function answerWith(text: string): RagAnswer {
+const answerWith = (text: string): RagAnswer => {
   return {
     answer: text,
     citations: [{ title: 'Sky FAQ', sourceUri: 'https://docs.example.com/sky' }],
     refused: false,
     traceId: 't-1',
   };
-}
+};
 
 afterEach(() => {
   vi.useRealTimers();
@@ -47,19 +50,19 @@ describe('AnswerView links', () => {
       render(<AnswerView answer={answerWith(`Click [here](${url}) please.`)} client={client} />);
       expect(screen.queryByRole('link', { name: 'here' })).not.toBeInTheDocument();
       expect(screen.getByText('here')).toBeInTheDocument();
-    }
+    },
   );
 });
 
 describe('ragErrorMessage for a network failure', () => {
-  it.each(['Unexpected token < in JSON at position 0', "<!DOCTYPE html><html>502</html>", 'Failed to fetch'])(
+  it.each(['Unexpected token < in JSON at position 0', '<!DOCTYPE html><html>502</html>', 'Failed to fetch'])(
     'does not show the raw text %s',
     (raw) => {
       const message = ragErrorMessage({ error: raw, kind: RAG_ERROR_KIND.network });
       expect(message).not.toContain(raw);
       expect(message).toMatch(/connect|network/i);
       expect(toErrorView({ error: raw, kind: RAG_ERROR_KIND.network }).message).toBe(message);
-    }
+    },
   );
 });
 
@@ -67,11 +70,23 @@ describe('Copy answer button', () => {
   it('sets no timer when the copy finishes after the answer is gone', async () => {
     vi.useFakeTimers();
     let finish: () => void = () => {};
-    vi.stubGlobal('navigator', { clipboard: { writeText: () => new Promise<void>((resolve) => { finish = resolve; }) } });
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        writeText: () =>
+          new Promise<void>((resolve) => {
+            finish = resolve;
+          }),
+      },
+    });
     const { unmount } = render(<AnswerView answer={answerWith('Blue.')} client={client} />);
-    act(() => { screen.getByRole('button', { name: 'Copy answer' }).click(); });
+    act(() => {
+      screen.getByRole('button', { name: 'Copy answer' }).click();
+    });
     unmount();
-    await act(async () => { finish(); await Promise.resolve(); });
+    await act(async () => {
+      finish();
+      await Promise.resolve();
+    });
     expect(vi.getTimerCount()).toBe(0);
   });
 });

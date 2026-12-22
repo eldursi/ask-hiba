@@ -16,7 +16,7 @@ const alertText = (type: Theme['palette']['type'], color: string) =>
  * The `--rag-chat-*` custom properties (see `src/chat/styles.css`) for a Material-UI theme.
  * Inline values on the `.rag-chat` root win over the stylesheet's light and dark defaults.
  */
-export function ragChatThemeVars(theme: Theme): Record<`--rag-chat-${string}`, string> {
+export const ragChatThemeVars = (theme: Theme): Record<`--rag-chat-${string}`, string> => {
   const { palette } = theme;
   return {
     '--rag-chat-bg': palette.background.paper,
@@ -36,15 +36,15 @@ export function ragChatThemeVars(theme: Theme): Record<`--rag-chat-${string}`, s
     '--rag-chat-radius': `${theme.shape.borderRadius}px`,
     '--rag-chat-font': theme.typography.fontFamily ?? 'inherit',
   };
-}
+};
 
 /**
  * `<RagChat>` with a client from Backstage's APIs and colours from the host theme. The wrapper
  * carries `data-theme` (`light` or `dark`) from `theme.palette.type`, for host CSS and tests.
  */
-export function ThemedRagChat({
+export const ThemedRagChat = ({
   onNewConversationChange,
-}: Pick<RagChatProps, 'onNewConversationChange'>): React.JSX.Element {
+}: Pick<RagChatProps, 'onNewConversationChange'>): React.JSX.Element => {
   const theme = useTheme<Theme>();
   const client = useRagClient();
   const style = useMemo(() => ragChatThemeVars(theme) as CSSProperties, [theme]);
@@ -54,4 +54,4 @@ export function ThemedRagChat({
       <RagChat client={client} style={style} onNewConversationChange={onNewConversationChange} />
     </div>
   );
-}
+};

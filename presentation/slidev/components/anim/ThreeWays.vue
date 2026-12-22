@@ -4,36 +4,71 @@
 // from a prepared index · 3 the chosen approach: RAG. An option's frame appears with its contents: no empty frames.
 // RAG is named only on the last step, so the audience reaches it with the speaker.
 // No answer path here runs an agentic loop (AGENTS.md rule 5, D-142).
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const A = 150, B = 460, C = 770
+const A = 150,
+  B = 460,
+  C = 770;
 const cols = [
-  { x: A, at: 0, n: 'Option 1', t: 'Paste into the context', notes: ['+ simple for a few documents', '– many files, many repositories', '– the model sorts out what matters', '– cost grows with every question'] },
-  { x: B, at: 1, n: 'Option 2', t: 'An agent with search tools', notes: ['+ flexible', '– how will it search? which words?', '– it may or may not find it', '– repeated calls: cost, latency'] },
-  { x: C, at: 2, n: 'Option 3', t: 'Retrieve from an index', notes: ['+ finds documents you did not name', '+ 1 search per question', '+ answers can cite their source', '– the index must stay up to date'] },
-]
+  {
+    x: A,
+    at: 0,
+    n: 'Option 1',
+    t: 'Paste into the context',
+    notes: [
+      '+ simple for a few documents',
+      '– many files, many repositories',
+      '– the model sorts out what matters',
+      '– cost grows with every question',
+    ],
+  },
+  {
+    x: B,
+    at: 1,
+    n: 'Option 2',
+    t: 'An agent with search tools',
+    notes: [
+      '+ flexible',
+      '– how will it search? which words?',
+      '– it may or may not find it',
+      '– repeated calls: cost, latency',
+    ],
+  },
+  {
+    x: C,
+    at: 2,
+    n: 'Option 3',
+    t: 'Retrieve from an index',
+    notes: [
+      '+ finds documents you did not name',
+      '+ 1 search per question',
+      '+ answers can cite their source',
+      '– the index must stay up to date',
+    ],
+  },
+];
 // Focus + context: the option being explained is at full strength; earlier ones fade back to 0.35.
 // The last step lights the chosen option and fades the other 2.
 const colOp = (x: number, at: number) => {
-  if (s.value < at) return 0
-  if (s.value === 3) return x === C ? 1 : 0.35
-  return s.value === at ? 1 : 0.35
-}
-const stag = (at: number, i: number) => ({ transitionDelay: s.value === at ? `${i * 60}ms` : '0ms' })
+  if (s.value < at) return 0;
+  if (s.value === 3) return x === C ? 1 : 0.35;
+  return s.value === at ? 1 : 0.35;
+};
+const stag = (at: number, i: number) => ({ transitionDelay: s.value === at ? `${i * 60}ms` : '0ms' });
 
 const captions = [
   'Option 1: put the documents straight into the context window',
   'Option 2: give an agent tools to search the documentation',
   'Option 3: retrieve the relevant chunks from a prepared index',
   'My chosen approach: option 3, retrieval-augmented generation (RAG)',
-]
+];
 </script>
 
 <template>

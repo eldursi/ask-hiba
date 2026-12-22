@@ -37,7 +37,9 @@ describe('.gitlab-ci.yml production jobs', () => {
 
   it('installs a pinned AWS CLI v2 and verifies its SHA-256 before unzipping', () => {
     expect(installer, 'job template .awscli-v2-setup is missing').not.toBe('');
-    expect(installer).toMatch(/awscli-exe-linux-\$\{?\w*\}?-\$\{?AWSCLI_VERSION\}?\.zip|awscli-exe-linux-\S*\d+\.\d+\.\d+\.zip/);
+    expect(installer).toMatch(
+      /awscli-exe-linux-\$\{?\w*\}?-\$\{?AWSCLI_VERSION\}?\.zip|awscli-exe-linux-\S*\d+\.\d+\.\d+\.zip/,
+    );
     expect(installer).not.toMatch(/awscli-exe-linux-\$\(uname -m\)\.zip/); // the unversioned URL moves
     expect(ci).toMatch(/AWSCLI_VERSION:\s*"?\d+\.\d+\.\d+"?/);
     expect([...ci.matchAll(/AWSCLI_SHA256_(?:X86_64|AARCH64):\s*"?([0-9a-f]{64})"?/g)]).toHaveLength(2);

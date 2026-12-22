@@ -7,9 +7,9 @@ import { stableJson, utcIso } from './formats.js';
 import { parseEpoch, serializeMetadata, typedAttributes } from './metadata.js';
 
 const GOLDEN =
-  '{"metadataAttributes":{"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},'
-  + '"modified_at":{"value":{"numberValue":123,"type":"NUMBER"}},'
-  + '"title":{"value":{"stringValue":"Doc","type":"STRING"}}}}';
+  '{"metadataAttributes":{"deprecated":{"value":{"booleanValue":false,"type":"BOOLEAN"}},' +
+  '"modified_at":{"value":{"numberValue":123,"type":"NUMBER"}},' +
+  '"title":{"value":{"stringValue":"Doc","type":"STRING"}}}}';
 
 // The metadata SHA gates re-embedding, so identical metadata must serialize to identical bytes:
 // keys sorted at every level, no spaces, insertion order ignored.

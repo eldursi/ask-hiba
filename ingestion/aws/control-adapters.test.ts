@@ -3,15 +3,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlingException as BedrockThrottling } from '@aws-sdk/client-bedrock-agent';
 import {
-  DynamoDBServiceException, InternalServerError, ProvisionedThroughputExceededException,
-  RequestLimitExceeded, ResourceNotFoundException,
+  DynamoDBServiceException,
+  InternalServerError,
+  ProvisionedThroughputExceededException,
+  RequestLimitExceeded,
+  ResourceNotFoundException,
 } from '@aws-sdk/client-dynamodb';
 import { ExecutionDoesNotExist } from '@aws-sdk/client-sfn';
 import { bedrockAgentClient, cloudWatchClient, dynamoDocumentClient, stepFunctionsClient } from './clients.js';
 import { publishFreshness } from './freshness-metric.js';
-import {
-  TransientAwsError, isAwsCallError, isTransientAwsError, retryableAsTransient,
-} from './transient.js';
+import { TransientAwsError, isAwsCallError, isTransientAwsError, retryableAsTransient } from './transient.js';
 import { TRANSIENT_ERROR_NAME } from '../../contracts/runtime-constants.js';
 import { InvalidEvent, lastCompleteSyncItem, parseExecution, parseMoment } from '../core/source-record.js';
 import { requiredInt } from '../core/env.js';
@@ -19,7 +20,12 @@ import { FakeMetrics, cancelled, conditionalFailure, quietLogs } from '../tests/
 
 const meta = { $metadata: {} };
 const withStatus = (httpStatusCode: number): DynamoDBServiceException =>
-  new DynamoDBServiceException({ name: 'SomethingElse', $fault: 'server', $metadata: { httpStatusCode }, message: 'x' });
+  new DynamoDBServiceException({
+    name: 'SomethingElse',
+    $fault: 'server',
+    $metadata: { httpStatusCode },
+    message: 'x',
+  });
 const connection = (code: string): Error => Object.assign(new Error(code), { code });
 
 beforeEach(() => {
@@ -33,12 +39,19 @@ describe('transient errors', () => {
       new ProvisionedThroughputExceededException({ message: 'x', ...meta }),
       new RequestLimitExceeded({ message: 'x', ...meta }),
       new InternalServerError({ message: 'x', ...meta }),
-      withStatus(503), withStatus(429),
+      withStatus(503),
+      withStatus(429),
       // The retry middleware sets `$retryable` after the constructor.
-      Object.assign(new DynamoDBServiceException({ name: 'Other', $fault: 'client', $metadata: {}, message: 'x' }), { $retryable: { throttling: true } }),
-      Object.assign(new Error('t'), { name: 'TimeoutError' }), Object.assign(new Error('n'), { name: 'NetworkingError' }),
-      connection('ECONNRESET'), connection('ETIMEDOUT'), connection('EAI_AGAIN'),
-      cancelled(['TransactionConflict', 'None']), cancelled(['None', 'ThrottlingError']),
+      Object.assign(new DynamoDBServiceException({ name: 'Other', $fault: 'client', $metadata: {}, message: 'x' }), {
+        $retryable: { throttling: true },
+      }),
+      Object.assign(new Error('t'), { name: 'TimeoutError' }),
+      Object.assign(new Error('n'), { name: 'NetworkingError' }),
+      connection('ECONNRESET'),
+      connection('ETIMEDOUT'),
+      connection('EAI_AGAIN'),
+      cancelled(['TransactionConflict', 'None']),
+      cancelled(['None', 'ThrottlingError']),
       cancelled(['ProvisionedThroughputExceeded', 'None']),
     ];
     for (const error of transient) expect(isTransientAwsError(error), String((error as Error).name)).toBe(true);
@@ -46,9 +59,20 @@ describe('transient errors', () => {
 
   it('an answer or a coding error is not transient', () => {
     const answers: unknown[] = [
-      conditionalFailure(), new ResourceNotFoundException({ message: 'x', ...meta }), new ExecutionDoesNotExist({ message: 'x', ...meta }),
-      withStatus(400), withStatus(404), cancelled(['ConditionalCheckFailed', 'None']), cancelled(['None']),
-      new TypeError('x'), new Error('plain'), connection('EACCES'), 'a string', null, undefined, { name: 'ThrottlingException' },
+      conditionalFailure(),
+      new ResourceNotFoundException({ message: 'x', ...meta }),
+      new ExecutionDoesNotExist({ message: 'x', ...meta }),
+      withStatus(400),
+      withStatus(404),
+      cancelled(['ConditionalCheckFailed', 'None']),
+      cancelled(['None']),
+      new TypeError('x'),
+      new Error('plain'),
+      connection('EACCES'),
+      'a string',
+      null,
+      undefined,
+      { name: 'ThrottlingException' },
     ];
     for (const error of answers) expect(isTransientAwsError(error), JSON.stringify(error) ?? String(error)).toBe(false);
   });
@@ -57,14 +81,19 @@ describe('transient errors', () => {
     expect(isAwsCallError(conditionalFailure())).toBe(true);
     expect(isAwsCallError(connection('ECONNRESET'))).toBe(true);
     expect(isAwsCallError(Object.assign(new Error('t'), { name: 'TimeoutError' }))).toBe(true);
-    for (const error of [new TypeError('x'), new RangeError('x'), 'text', null, { $fault: 'client' }]) expect(isAwsCallError(error)).toBe(false);
+    for (const error of [new TypeError('x'), new RangeError('x'), 'text', null, { $fault: 'client' }])
+      expect(isAwsCallError(error)).toBe(false);
   });
 
   it('a transient error leaves as TransientAwsError with its cause and a plain error passes', async () => {
     const throttled = new BedrockThrottling({ message: 'Rate exceeded', ...meta });
     const wrapped = await retryableAsTransient(() => Promise.reject(throttled)).catch((e: unknown) => e);
     expect(wrapped).toBeInstanceOf(TransientAwsError);
-    expect(wrapped).toMatchObject({ name: 'TransientAwsError', message: 'ThrottlingException: Rate exceeded', cause: throttled });
+    expect(wrapped).toMatchObject({
+      name: 'TransientAwsError',
+      message: 'ThrottlingException: Rate exceeded',
+      cause: throttled,
+    });
     expect(TRANSIENT_ERROR_NAME).toBe('TransientAwsError');
     const answer = conditionalFailure();
     await expect(retryableAsTransient(() => Promise.reject(answer))).rejects.toBe(answer);
@@ -83,7 +112,12 @@ describe('freshness metric', () => {
 
   it('a failure is logged with the literal term the log filter reads and changes nothing else', async () => {
     const logs = quietLogs();
-    const failed = await publishFreshness(new FakeMetrics(connection('ECONNRESET')), 'RagIngestion/Sync', 'LastCompleteSyncUpdated', 'gitlab');
+    const failed = await publishFreshness(
+      new FakeMetrics(connection('ECONNRESET')),
+      'RagIngestion/Sync',
+      'LastCompleteSyncUpdated',
+      'gitlab',
+    );
     expect(failed).toBe(false);
     expect(String(logs.error.mock.calls[0]?.[0])).toContain('RAG_SYNC_METRIC_FAILED gitlab');
   });
@@ -106,9 +140,17 @@ describe('events', () => {
   });
 
   it('the last complete sync refuses an incomplete import and a missing job id', () => {
-    const request = { source: 'gitlab', importId: 'r', snapshotCapturedAt: '2026-11-18T03:00:00Z', importComplete: false, partial: false };
+    const request = {
+      source: 'gitlab',
+      importId: 'r',
+      snapshotCapturedAt: '2026-11-18T03:00:00Z',
+      importComplete: false,
+      partial: false,
+    };
     expect(() => lastCompleteSyncItem('gitlab', request, 'job', 'x')).toThrow(/not complete/);
-    expect(() => lastCompleteSyncItem('gitlab', { ...request, importComplete: true }, '', 'x')).toThrow(/no ingestion job id/);
+    expect(() => lastCompleteSyncItem('gitlab', { ...request, importComplete: true }, '', 'x')).toThrow(
+      /no ingestion job id/,
+    );
   });
 });
 

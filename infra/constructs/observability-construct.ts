@@ -3,9 +3,7 @@
 // the first `cost/over-cap`, `retrieval/permanent` or `generation/permanent` record). Each metric filter reads a JSON field
 // that `query-handler.ts` writes, so a metric and the audit trail cannot disagree.
 import { Duration } from 'aws-cdk-lib';
-import {
-  Dashboard, GraphWidget, MathExpression, Metric, type IMetric,
-} from 'aws-cdk-lib/aws-cloudwatch';
+import { Dashboard, GraphWidget, MathExpression, Metric, type IMetric } from 'aws-cdk-lib/aws-cloudwatch';
 import { FilterPattern, MetricFilter, QueryDefinition, QueryString, type ILogGroup } from 'aws-cdk-lib/aws-logs';
 import type { RestApi } from 'aws-cdk-lib/aws-apigateway';
 import type { Function as LambdaFunction } from 'aws-cdk-lib/aws-lambda';
@@ -52,7 +50,11 @@ export interface ObservabilityConstructProps {
 }
 
 // 1 refusal alarm setting: unset gives the default; a value outside the range is refused, naming the key.
-export function parseRefusalAlarmSetting(key: keyof typeof REFUSAL_ALARM_SETTINGS, value: unknown, name: string = key): number {
+export const parseRefusalAlarmSetting = (
+  key: keyof typeof REFUSAL_ALARM_SETTINGS,
+  value: unknown,
+  name: string = key,
+): number => {
   const { fallback, min, max } = REFUSAL_ALARM_SETTINGS[key];
   if (value === undefined || value === null || value === '') return fallback;
   const n = typeof value === 'number' ? value : Number(String(value).trim());
@@ -60,13 +62,17 @@ export function parseRefusalAlarmSetting(key: keyof typeof REFUSAL_ALARM_SETTING
     throw new Error(`${name} must be a whole number from ${min} to ${max} (got ${JSON.stringify(value)})`);
   }
   return n;
-}
+};
 
 export class ObservabilityConstruct extends Construct {
   constructor(scope: Construct, id: string, props: ObservabilityConstructProps) {
     super(scope, id);
     const period = Duration.minutes(5);
-    const fromAudit = (metricName: string, filterPattern: ReturnType<typeof FilterPattern.exists>, metricValue = '1') => {
+    const fromAudit = (
+      metricName: string,
+      filterPattern: ReturnType<typeof FilterPattern.exists>,
+      metricValue = '1',
+    ) => {
       const filter = new MetricFilter(this, `${metricName}Filter`, {
         logGroup: props.auditLogGroup,
         metricNamespace: QUERY_METRICS_NAMESPACE,
@@ -106,10 +112,17 @@ export class ObservabilityConstruct extends Construct {
     const refused = fromAudit('Refused', outcomeIs('refused'));
     const errors = fromAudit('Errors', outcomeIs('error'));
     const latency = fromAudit('Latency', FilterPattern.exists(field('latencyMs')), field('latencyMs'));
-    const contextUsage = fromAudit('ContextUsagePercent', FilterPattern.exists(field('contextUsagePercent')), field('contextUsagePercent'));
+    const contextUsage = fromAudit(
+      'ContextUsagePercent',
+      FilterPattern.exists(field('contextUsagePercent')),
+      field('contextUsagePercent'),
+    );
     // The error kinds that stop every question, read from `errorKind` in the audit record.
     const capReached = fromAudit('CapReached', errorKindIs('cost/over-cap'));
-    const permanentFailures = fromAudit('PermanentFailures', FilterPattern.any(errorKindIs('retrieval/permanent'), errorKindIs('generation/permanent')));
+    const permanentFailures = fromAudit(
+      'PermanentFailures',
+      FilterPattern.any(errorKindIs('retrieval/permanent'), errorKindIs('generation/permanent')),
+    );
     // The grounding check itself failed (guardrail missing, no GROUNDING filter ran, ApplyGuardrail error).
     // The API error alarm needs 5 errors per period, so a quiet system would see this late.
     const groundingUnavailable = fromAudit('GroundingUnavailable', errorKindIs('grounding/backend-unavailable'));
@@ -123,7 +136,8 @@ export class ObservabilityConstruct extends Construct {
       metricNamespace: QUERY_METRICS_NAMESPACE,
       metricName: 'AuditDeliveryFailed',
       period,
-      alarmDescription: 'Query audit records not delivered (a rejected-request write failed, or an answered query failed closed)',
+      alarmDescription:
+        'Query audit records not delivered (a rejected-request write failed, or an answered query failed closed)',
     });
 
     // Refusals per answered-or-refused query, in percent, for the dashboard only; an hour with no
@@ -161,10 +175,7 @@ export class ObservabilityConstruct extends Construct {
           graph('Bedrock throttles', [bedrockThrottles]),
         ],
         [
-          graph('Query Lambda', [
-            props.queryFn.metricErrors({ period }),
-            props.queryFn.metricThrottles({ period }),
-          ]),
+          graph('Query Lambda', [props.queryFn.metricErrors({ period }), props.queryFn.metricThrottles({ period })]),
           graph('API 4xx / 5xx', [
             props.api.metricClientError({ period, statistic: 'Sum' }),
             props.api.metricServerError({ period, statistic: 'Sum' }),
@@ -193,68 +204,91 @@ export class ObservabilityConstruct extends Construct {
       topic,
       metric: capReached,
       threshold: STOP_EVERY_QUESTION_ALARM_THRESHOLD,
-      alarmDescription: 'cost/over-cap: the org-wide daily question cap is reached; every user gets 429 until 00:00 UTC',
+      alarmDescription:
+        'cost/over-cap: the org-wide daily question cap is reached; every user gets 429 until 00:00 UTC',
     });
     opsAlarm(this, 'PermanentFailuresAlarm', {
       topic,
       metric: permanentFailures,
       threshold: STOP_EVERY_QUESTION_ALARM_THRESHOLD,
-      alarmDescription: 'retrieval/permanent or generation/permanent: Bedrock refuses every question (Legacy or revoked model, a missing vector index, or denied access); every user gets 502',
+      alarmDescription:
+        'retrieval/permanent or generation/permanent: Bedrock refuses every question (Legacy or revoked model, a missing vector index, or denied access); every user gets 502',
     });
     opsAlarm(this, 'GroundingUnavailableAlarm', {
       topic,
       metric: groundingUnavailable,
       threshold: STOP_EVERY_QUESTION_ALARM_THRESHOLD,
-      alarmDescription: 'grounding/backend-unavailable: the grounding check fails (guardrail missing or misprovisioned, or ApplyGuardrail errors); no answer goes out',
+      alarmDescription:
+        'grounding/backend-unavailable: the grounding check fails (guardrail missing or misprovisioned, or ApplyGuardrail errors); no answer goes out',
     });
   }
 }
 
-function graph(title: string, left: IMetric[]): GraphWidget {
+const graph = (title: string, left: IMetric[]): GraphWidget => {
   return new GraphWidget({ title, left, width: 8 });
-}
+};
 
 // Model cost per day and per answered question, and guardrail text units per day. Model cost comes
 // from Bedrock's token metrics per application profile. Guardrail units stay counts: the
 // per-guardrail metric has no policy split, and the policies have different prices.
-function costWidgets(
+const costWidgets = (
   answered: IMetric,
   modelCosts: readonly ModelCost[],
   guardrails: ReadonlyArray<{ readonly arn: string; readonly version: string }>,
-): GraphWidget[] {
+): GraphWidget[] => {
   const day = Duration.days(1);
   const widgets: GraphWidget[] = [];
   if (modelCosts.length > 0) {
     const tokens: Record<string, IMetric> = {};
     const terms = modelCosts.map((m, i) => {
-      const metric = (metricName: string) => new Metric({
-        namespace: 'AWS/Bedrock', metricName, dimensionsMap: { ModelId: m.profileId }, statistic: 'Sum', period: day,
-      });
+      const metric = (metricName: string) =>
+        new Metric({
+          namespace: 'AWS/Bedrock',
+          metricName,
+          dimensionsMap: { ModelId: m.profileId },
+          statistic: 'Sum',
+          period: day,
+        });
       tokens[`in${i}`] = metric('InputTokenCount');
       tokens[`out${i}`] = metric('OutputTokenCount');
       return `FILL(in${i},0)*${m.inputUsdPerMillion}+FILL(out${i},0)*${m.outputUsdPerMillion}`;
     });
     const cost = `(${terms.join('+')})/1000000`;
     widgets.push(
-      graph('Model cost per day (USD)', [new MathExpression({
-        expression: cost, usingMetrics: tokens, period: day, label: 'Model cost per day (USD)',
-      })]),
-      graph('Model cost per answered question (USD)', [new MathExpression({
-        expression: `IF(FILL(a,0) > 0, ${cost}/FILL(a,0), 0)`,
-        usingMetrics: { ...tokens, a: answered },
-        period: day,
-        label: 'Model cost per answered question (USD)',
-      })]),
+      graph('Model cost per day (USD)', [
+        new MathExpression({
+          expression: cost,
+          usingMetrics: tokens,
+          period: day,
+          label: 'Model cost per day (USD)',
+        }),
+      ]),
+      graph('Model cost per answered question (USD)', [
+        new MathExpression({
+          expression: `IF(FILL(a,0) > 0, ${cost}/FILL(a,0), 0)`,
+          usingMetrics: { ...tokens, a: answered },
+          period: day,
+          label: 'Model cost per answered question (USD)',
+        }),
+      ]),
     );
   }
   if (guardrails.length > 0) {
-    widgets.push(graph('Guardrail text units per day (count, not USD)', guardrails.map((g) => new Metric({
-      namespace: 'AWS/Bedrock/Guardrails',
-      metricName: 'TextUnitCount',
-      dimensionsMap: { GuardrailArn: g.arn, GuardrailVersion: g.version },
-      statistic: 'Sum',
-      period: day,
-    }))));
+    widgets.push(
+      graph(
+        'Guardrail text units per day (count, not USD)',
+        guardrails.map(
+          (g) =>
+            new Metric({
+              namespace: 'AWS/Bedrock/Guardrails',
+              metricName: 'TextUnitCount',
+              dimensionsMap: { GuardrailArn: g.arn, GuardrailVersion: g.version },
+              statistic: 'Sum',
+              period: day,
+            }),
+        ),
+      ),
+    );
   }
   return widgets;
-}
+};

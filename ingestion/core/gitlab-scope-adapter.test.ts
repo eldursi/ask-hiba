@@ -22,8 +22,12 @@ const PROJECT = 'team/repo';
 const BASE = 'https://gitlab.example.com';
 const never = (): boolean => false;
 const blob = (text: string): string => contentSha(text);
-const diff = (newPath: string, o: { old?: string; renamed?: boolean; deleted?: boolean } = {}) =>
-  ({ old_path: o.old ?? newPath, new_path: newPath, renamed_file: o.renamed ?? false, deleted_file: o.deleted ?? false });
+const diff = (newPath: string, o: { old?: string; renamed?: boolean; deleted?: boolean } = {}) => ({
+  old_path: o.old ?? newPath,
+  new_path: newPath,
+  renamed_file: o.renamed ?? false,
+  deleted_file: o.deleted ?? false,
+});
 const epoch = (iso: string): number => Math.floor(Date.parse(iso) / 1000);
 const record = (v: string): DocRecord => ({ v, body: { sha: 's', etag: '"e"' }, meta: { sha: 'm', etag: '"f"' } });
 
@@ -32,7 +36,12 @@ afterEach(() => vi.unstubAllGlobals());
 type Intercept = (url: URL, n: number) => Response | undefined;
 
 /** A fake GitLab, a client over it (optionally with a request interceptor) and an adapter factory. */
-function make(projects: Record<string, Record<string, FileContent>>, options: GitLabApiOptions = {}, retry: RetryPolicy = noWaitRetry(), intercept?: Intercept) {
+const make = (
+  projects: Record<string, Record<string, FileContent>>,
+  options: GitLabApiOptions = {},
+  retry: RetryPolicy = noWaitRetry(),
+  intercept?: Intercept,
+) => {
   const api = new GitLabApi(projects, options);
   let n = 0;
   const fetchFn = (async (input: string | URL | Request, init?: RequestInit) =>
@@ -40,23 +49,31 @@ function make(projects: Record<string, Record<string, FileContent>>, options: Gi
   vi.stubGlobal('fetch', fetchFn);
   const source = new GitLabHttpSource({ baseUrl: BASE, token: 't', retry });
   return { api, source, adapter: (project = PROJECT) => new GitLabScopeAdapter(source, project) };
-}
+};
 
-const stateAt = (sha: string, patch: Partial<ScopeState> = {}): ScopeState =>
-  ({ ...emptyState('gitlab', PROJECT), cursor: { branch: 'main', sha }, ...patch });
+const stateAt = (sha: string, patch: Partial<ScopeState> = {}): ScopeState => ({
+  ...emptyState('gitlab', PROJECT),
+  cursor: { branch: 'main', sha },
+  ...patch,
+});
 const listingOf = (outcome: Awaited<ReturnType<GitLabScopeAdapter['list']>>): Listing => {
   if (!('done' in outcome)) throw new Error(`not a finished listing: ${JSON.stringify(outcome)}`);
   return outcome.done;
 };
 const FILES = { 'a.md': '# A\nbody a', 'b.md': '# B\nbody b', 'c.md': '# C\nbody c' };
 const waiting = (): RetryPolicy => noSleepRetry();
-const treeRequest = (page: string): Intercept => (url) => (url.pathname.endsWith('/repository/tree') && url.searchParams.get('page') === page ? errorResponse(503) : undefined);
+const treeRequest =
+  (page: string): Intercept =>
+  (url) =>
+    url.pathname.endsWith('/repository/tree') && url.searchParams.get('page') === page ? errorResponse(503) : undefined;
 
 describe('an unchanged project', () => {
   it('costs exactly 2 calls and names nothing: an empty delta at the cursor', async () => {
     const { api, adapter } = make({ [PROJECT]: FILES });
     const state = stateAt(api.headSha(PROJECT), { docs: { 'a.md': record(blob(FILES['a.md'])) } });
-    expect(await adapter().list(state, PROJECT, null, never)).toEqual({ done: { kind: 'delta', target: state.cursor, refs: [], removals: [] } });
+    expect(await adapter().list(state, PROJECT, null, never)).toEqual({
+      done: { kind: 'delta', target: state.cursor, refs: [], removals: [] },
+    });
     expect(api.kinds()).toEqual(['project', 'branches']);
   });
 });
@@ -71,8 +88,13 @@ describe('a changed head on the same branch: a compare is a delta', () => {
   it('a new or changed .md path is a ref with no blob id; the target is the head', async () => {
     const { api, out } = await changed([diff('a.md'), diff('dir/new.md')]);
     expect(out).toEqual({
-      kind: 'delta', target: { branch: 'main', sha: api.headSha(PROJECT) }, removals: [],
-      refs: [{ key: 'a.md', path: 'a.md', v: null }, { key: 'dir/new.md', path: 'dir/new.md', v: null }],
+      kind: 'delta',
+      target: { branch: 'main', sha: api.headSha(PROJECT) },
+      removals: [],
+      refs: [
+        { key: 'a.md', path: 'a.md', v: null },
+        { key: 'dir/new.md', path: 'dir/new.md', v: null },
+      ],
     });
     expect(api.kinds()).toEqual(['project', 'branches', 'compare']);
     expect(new URL(api.urls[2]!).searchParams.get('straight')).toBe('true');
@@ -92,7 +114,8 @@ describe('a changed head on the same branch: a compare is a delta', () => {
 
   it('a path that is not .md fetches nothing and removes nothing; each side of a rename is judged alone', async () => {
     const { out } = await changed([
-      diff('notes.txt'), diff('image.png', { deleted: true }),
+      diff('notes.txt'),
+      diff('image.png', { deleted: true }),
       diff('moved.md', { old: 'was.txt', renamed: true }), // old side out of scope: no removal
       diff('now.txt', { old: 'was.md', renamed: true }), // new side out of scope: no ref
     ]);
@@ -122,12 +145,19 @@ describe('the tree walk: a complete inventory', () => {
 
   it('no cursor: every file is a ref with its blob id; the target is the walked head', async () => {
     const { out, api } = await walked(emptyState('gitlab', PROJECT));
-    expect(out).toEqual({ kind: 'inventory', target: { branch: 'main', sha: api.headSha(PROJECT) }, refs: all, removals: [] });
+    expect(out).toEqual({
+      kind: 'inventory',
+      target: { branch: 'main', sha: api.headSha(PROJECT) },
+      refs: all,
+      removals: [],
+    });
     expect(api.kinds()).toEqual(['project', 'branches', 'tree']);
   });
 
   it('a changed default branch walks the tree, with no compare', async () => {
-    const { out, api } = await walked(stateAt('1'.repeat(40), { cursor: { branch: 'old-branch', sha: '1'.repeat(40) } }));
+    const { out, api } = await walked(
+      stateAt('1'.repeat(40), { cursor: { branch: 'old-branch', sha: '1'.repeat(40) } }),
+    );
     expect(out.kind).toBe('inventory');
     expect(api.kinds()).not.toContain('compare');
   });
@@ -139,7 +169,9 @@ describe('the tree walk: a complete inventory', () => {
   });
 
   it('a compare with compare_timeout walks the tree', async () => {
-    const { out } = await walked(stateAt('1'.repeat(40)), { compare: { compare_timeout: true, diffs: [diff('a.md')] } });
+    const { out } = await walked(stateAt('1'.repeat(40)), {
+      compare: { compare_timeout: true, diffs: [diff('a.md')] },
+    });
     expect(out.kind).toBe('inventory');
     expect(out.refs).toHaveLength(3);
   });
@@ -163,7 +195,12 @@ describe('the tree walk: a complete inventory', () => {
 
   it('refs are new, changed or refetch keys; removals are stored keys missing from the tree; non-.md is ignored', async () => {
     const made = make({ [PROJECT]: { ...FILES, 'logo.png': 'png' } });
-    const docs = { 'a.md': record(blob(FILES['a.md'])), 'b.md': record('old-blob'), 'gone.md': record('x'), 'old.txt': record('y') };
+    const docs = {
+      'a.md': record(blob(FILES['a.md'])),
+      'b.md': record('old-blob'),
+      'gone.md': record('x'),
+      'old.txt': record('y'),
+    };
     const state = stateAt('1'.repeat(40), { docs, refetch: ['a.md'] });
     const out = listingOf(await made.adapter().list({ ...state, cursor: null }, PROJECT, null, never));
     expect(out.refs).toEqual(all); // a (refetch), b (blob differs), c (new)
@@ -186,19 +223,40 @@ describe('a paused tree walk and the waits', () => {
   it('pauses after a page when the time is up, and a new adapter resumes at the saved page with the same listing', async () => {
     const { api, adapter } = make({ [PROJECT]: PAGED }, { pageSize: 1 });
     const paused = await adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, () => true);
-    expect(paused).toEqual({ paused: {
-      stage: 'listing', kind: 'inventory', target: target(api), phase: 'tree', next: '2', found: [['a.md', blob(FILES['a.md'])]],
-    } });
+    expect(paused).toEqual({
+      paused: {
+        stage: 'listing',
+        kind: 'inventory',
+        target: target(api),
+        phase: 'tree',
+        next: '2',
+        found: [['a.md', blob(FILES['a.md'])]],
+      },
+    });
     expect(api.kinds()).toEqual(['project', 'branches', 'tree']);
-    const resumed = await adapter().list(emptyState('gitlab', PROJECT), PROJECT, (paused as { paused: never }).paused, never);
-    const whole = await make({ [PROJECT]: PAGED }, { pageSize: 1 }).adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, never);
+    const resumed = await adapter().list(
+      emptyState('gitlab', PROJECT),
+      PROJECT,
+      (paused as { paused: never }).paused,
+      never,
+    );
+    const whole = await make({ [PROJECT]: PAGED }, { pageSize: 1 })
+      .adapter()
+      .list(emptyState('gitlab', PROJECT), PROJECT, null, never);
     expect(listingOf(resumed)).toEqual(listingOf(whole));
     expect(api.kinds()).toEqual(['project', 'branches', 'tree', 'tree', 'tree']); // the resume made no head call
   });
 
   it('a resumed walk asks for the saved page and the following ones only, and not the head', async () => {
     const { api, adapter } = make({ [PROJECT]: PAGED }, { pageSize: 1 });
-    const saved = { stage: 'listing', kind: 'inventory', target: target(api), phase: 'tree', next: '2', found: [['a.md', blob(FILES['a.md'])]] } as const;
+    const saved = {
+      stage: 'listing',
+      kind: 'inventory',
+      target: target(api),
+      phase: 'tree',
+      next: '2',
+      found: [['a.md', blob(FILES['a.md'])]],
+    } as const;
     const out = listingOf(await adapter().list(emptyState('gitlab', PROJECT), PROJECT, saved, never));
     expect(api.kinds()).toEqual(['tree', 'tree']);
     expect(api.urls.map((u) => new URL(u).searchParams.get('page'))).toEqual(['2', '3']);
@@ -207,45 +265,93 @@ describe('a paused tree walk and the waits', () => {
 
   it('the first request of a call is made even when the time is up, so every call moves forward', async () => {
     const { api, adapter } = make({ [PROJECT]: PAGED }, { pageSize: 1 });
-    const saved = { stage: 'listing', kind: 'inventory', target: target(api), phase: 'tree', next: '2', found: [['a.md', blob(FILES['a.md'])]] } as const;
+    const saved = {
+      stage: 'listing',
+      kind: 'inventory',
+      target: target(api),
+      phase: 'tree',
+      next: '2',
+      found: [['a.md', blob(FILES['a.md'])]],
+    } as const;
     const out = await adapter().list(emptyState('gitlab', PROJECT), PROJECT, saved, () => true);
-    expect(out).toMatchObject({ paused: { next: '3', found: [['a.md', blob(FILES['a.md'])], ['b.md', blob(FILES['b.md'])]] } });
+    expect(out).toMatchObject({
+      paused: {
+        next: '3',
+        found: [
+          ['a.md', blob(FILES['a.md'])],
+          ['b.md', blob(FILES['b.md'])],
+        ],
+      },
+    });
   });
 
   it('a long Retry-After in a tree page pauses with the wait and the saved page', async () => {
-    const intercept: Intercept = (url) => (url.searchParams.get('page') === '2' ? new Response('x', { status: 429, headers: { 'retry-after': '120' } }) : undefined);
+    const intercept: Intercept = (url) =>
+      url.searchParams.get('page') === '2'
+        ? new Response('x', { status: 429, headers: { 'retry-after': '120' } })
+        : undefined;
     const { api, adapter } = make({ [PROJECT]: PAGED }, { pageSize: 1 }, waiting(), intercept);
     const out = await adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, never);
-    expect(out).toEqual({ wait: 120, saved: {
-      stage: 'listing', kind: 'inventory', target: target(api), phase: 'tree', next: '2', found: [['a.md', blob(FILES['a.md'])]],
-    } });
+    expect(out).toEqual({
+      wait: 120,
+      saved: {
+        stage: 'listing',
+        kind: 'inventory',
+        target: target(api),
+        phase: 'tree',
+        next: '2',
+        found: [['a.md', blob(FILES['a.md'])]],
+      },
+    });
   });
 
   it('a long Retry-After at the head or at the compare has nothing to save: the wait comes with a null listing', async () => {
-    const asked = (kind: string): Intercept => (url) => (url.pathname.includes(kind) ? new Response('x', { status: 429, headers: { 'retry-after': '90' } }) : undefined);
+    const asked =
+      (kind: string): Intercept =>
+      (url) =>
+        url.pathname.includes(kind) ? new Response('x', { status: 429, headers: { 'retry-after': '90' } }) : undefined;
     const atHead = make({ [PROJECT]: PAGED }, {}, waiting(), asked('/api/v4/projects/team%2Frepo'));
-    expect(await atHead.adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, never)).toEqual({ wait: 90, saved: null });
+    expect(await atHead.adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, never)).toEqual({
+      wait: 90,
+      saved: null,
+    });
     const atCompare = make({ [PROJECT]: PAGED }, {}, waiting(), asked('/repository/compare'));
-    expect(await atCompare.adapter().list(stateAt('1'.repeat(40)), PROJECT, null, never)).toEqual({ wait: 90, saved: null });
+    expect(await atCompare.adapter().list(stateAt('1'.repeat(40)), PROJECT, null, never)).toEqual({
+      wait: 90,
+      saved: null,
+    });
   });
 });
 
 describe('a failed listing is ListingUnavailable, never a partial set', () => {
   it('a failed second tree page throws and returns nothing', async () => {
     const { adapter } = make({ [PROJECT]: FILES }, { pageSize: 1 }, noWaitRetry(), treeRequest('2'));
-    const error = await adapter().list(emptyState('gitlab', PROJECT), PROJECT, null, never).catch((e: unknown) => e);
+    const error = await adapter()
+      .list(emptyState('gitlab', PROJECT), PROJECT, null, never)
+      .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ListingUnavailable);
   });
 
   it('a failed head throws', async () => {
     const { adapter } = make({ [PROJECT]: FILES }, { failing: { [PROJECT]: 503 } });
-    await expect(adapter().list(stateAt('1'.repeat(40)), PROJECT, null, never)).rejects.toBeInstanceOf(ListingUnavailable);
+    await expect(adapter().list(stateAt('1'.repeat(40)), PROJECT, null, never)).rejects.toBeInstanceOf(
+      ListingUnavailable,
+    );
   });
 
   it('a failed page in a resumed walk throws', async () => {
     const { api, adapter } = make({ [PROJECT]: FILES }, { pageSize: 1 }, noWaitRetry(), treeRequest('2'));
-    const saved = { stage: 'listing', kind: 'inventory', target: { branch: 'main', sha: api.headSha(PROJECT) }, phase: 'tree', next: '2', found: [] } as const;
-    await expect(adapter().list(emptyState('gitlab', PROJECT), PROJECT, saved, never)).rejects.toBeInstanceOf(ListingUnavailable);
+    const saved = {
+      stage: 'listing',
+      kind: 'inventory',
+      target: { branch: 'main', sha: api.headSha(PROJECT) },
+      phase: 'tree',
+      next: '2',
+      found: [],
+    } as const;
+    await expect(adapter().list(emptyState('gitlab', PROJECT), PROJECT, saved, never)).rejects.toBeInstanceOf(
+      ListingUnavailable,
+    );
   });
 
   it('the run keeps every stored document and records the scope unreadable', async () => {
@@ -289,7 +395,8 @@ describe('read', () => {
   });
 
   it('a resumed read asks 1 project call for the web address and no branch call, so a renamed default branch cannot fail it', async () => {
-    const intercept: Intercept = (url) => (url.pathname.includes('/repository/branches/') ? new Response('gone', { status: 404 }) : undefined);
+    const intercept: Intercept = (url) =>
+      url.pathname.includes('/repository/branches/') ? new Response('gone', { status: 404 }) : undefined;
     const { api, adapter } = make({ [PROJECT]: FILES }, {}, undefined, intercept);
     const result = await adapter().read({ key: 'a.md', path: 'a.md', v: null }, target);
     expect(result.kind).toBe('read');
@@ -299,40 +406,63 @@ describe('read', () => {
   it('a read that fails after retries is unread with the blob id of a tree entry', async () => {
     const { api, adapter } = make({ [PROJECT]: FILES });
     api.failures.set('a.md', null);
-    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'blob-1' }, target)).toMatchObject({ kind: 'unread', v: 'blob-1' });
+    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'blob-1' }, target)).toMatchObject({
+      kind: 'unread',
+      v: 'blob-1',
+    });
   });
 
   it('a compare path that fails to read is unread under commit:<head sha>', async () => {
     const { api, adapter } = make({ [PROJECT]: FILES });
     api.failures.set('a.md', null);
-    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).toMatchObject({ kind: 'unread', v: `commit:${'a'.repeat(40)}` });
+    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).toMatchObject({
+      kind: 'unread',
+      v: `commit:${'a'.repeat(40)}`,
+    });
   });
 
   it('an unreadable project head makes the read unread, never a throw', async () => {
     const { adapter } = make({ [PROJECT]: FILES }, { failing: { [PROJECT]: 503 } });
-    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'b1' }, target)).toMatchObject({ kind: 'unread', v: 'b1' });
+    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'b1' }, target)).toMatchObject({
+      kind: 'unread',
+      v: 'b1',
+    });
   });
 
   it('a file that is not UTF-8 is permanent with its blob id (the only permanent reason)', async () => {
     const { adapter } = make({ [PROJECT]: { 'l.md': { blobId: 'blob-l', raw: new Uint8Array([0x61, 0xff, 0x62]) } } });
-    expect(await adapter().read({ key: 'l.md', path: 'l.md', v: null }, target)).toEqual({ kind: 'permanent', v: 'blob-l', reason: 'not-utf8' });
+    expect(await adapter().read({ key: 'l.md', path: 'l.md', v: null }, target)).toEqual({
+      kind: 'permanent',
+      v: 'blob-l',
+      reason: 'not-utf8',
+    });
   });
 
   it('a long Retry-After on a file read is a WaitRequired for the scope run', async () => {
-    const intercept: Intercept = (url) => (url.pathname.includes('/repository/files/') ? new Response('x', { status: 429, headers: { 'retry-after': '77' } }) : undefined);
+    const intercept: Intercept = (url) =>
+      url.pathname.includes('/repository/files/')
+        ? new Response('x', { status: 429, headers: { 'retry-after': '77' } })
+        : undefined;
     const { adapter } = make({ [PROJECT]: FILES }, {}, waiting(), intercept);
-    await expect(adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).rejects.toMatchObject({ name: 'WaitRequired', seconds: 77 });
+    await expect(adapter().read({ key: 'a.md', path: 'a.md', v: null }, target)).rejects.toMatchObject({
+      name: 'WaitRequired',
+      seconds: 77,
+    });
   });
 
   it('an answer with no blob id for a compare path is read under commit:<head sha>, never an empty identity', async () => {
     const answer = { content: Buffer.from('# T\nbody').toString('base64'), last_commit_id: 'c1' };
     const { adapter } = make({ [PROJECT]: { 'x.md': answer } });
-    expect(await adapter().read({ key: 'x.md', path: 'x.md', v: null }, target)).toMatchObject({ kind: 'read', v: `commit:${'a'.repeat(40)}` });
+    expect(await adapter().read({ key: 'x.md', path: 'x.md', v: null }, target)).toMatchObject({
+      kind: 'read',
+      v: `commit:${'a'.repeat(40)}`,
+    });
   });
 });
 
 describe('modified_at is the last commit date of the file (D-282)', () => {
-  const metadataOf = (bucket: Bucket, key: string) => JSON.parse(bucket.text(`gitlab/${PROJECT}/${key}.metadata.json`)!).metadataAttributes;
+  const metadataOf = (bucket: Bucket, key: string) =>
+    JSON.parse(bucket.text(`gitlab/${PROJECT}/${key}.metadata.json`)!).metadataAttributes;
 
   it('equals the epoch of committed_date and replaces a front-matter date', async () => {
     const bucket = new Bucket('gitlab');
@@ -363,14 +493,29 @@ describe('modified_at is the last commit date of the file (D-282)', () => {
     const { api, adapter } = make({ [PROJECT]: { 'a.md': '# A\nbody' } });
     api.commits.set(api.headSha(PROJECT), 'last Tuesday');
     const target: GitlabCursor = { branch: 'main', sha: 'f'.repeat(40) };
-    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'b1' }, target)).toMatchObject({ kind: 'unread', v: 'b1' });
+    expect(await adapter().read({ key: 'a.md', path: 'a.md', v: 'b1' }, target)).toMatchObject({
+      kind: 'unread',
+      v: 'b1',
+    });
   });
 
   it('the metadata budget still holds with 10 long identifiers and the extra number key', () => {
-    const identifiers = Array.from({ length: 10 }, (_, i) => ({ kind: 'service-repo', value: `a-quite-long-service-repository-name-${i}`.repeat(2) }));
-    const text = buildMetadata({
-      path: 'a.md', repo: PROJECT, commitSha: 'c'.repeat(40), content: '# A', url: `${BASE}/${PROJECT}/-/blob/main/a.md`, title: 'A', identifiers,
-    }, 1_767_323_045);
+    const identifiers = Array.from({ length: 10 }, (_, i) => ({
+      kind: 'service-repo',
+      value: `a-quite-long-service-repository-name-${i}`.repeat(2),
+    }));
+    const text = buildMetadata(
+      {
+        path: 'a.md',
+        repo: PROJECT,
+        commitSha: 'c'.repeat(40),
+        content: '# A',
+        url: `${BASE}/${PROJECT}/-/blob/main/a.md`,
+        title: 'A',
+        identifiers,
+      },
+      1_767_323_045,
+    );
     expect(checkBudget(text)).toBeNull();
     expect(JSON.parse(text).metadataAttributes.modified_at.value.numberValue).toBe(1_767_323_045);
   });
@@ -378,17 +523,29 @@ describe('modified_at is the last commit date of the file (D-282)', () => {
 
 describe('the real scope run with the GitLab adapter (fakes only)', () => {
   it('3 projects, 2 runs: run 1 writes, run 2 writes 0 objects and costs 2 calls each', async () => {
-    const projects = { 'g/one': { 'README.md': '# One\nx', 'docs/a.md': '# A\nx' }, 'g/two': { 'README.md': '# Two\nx' }, 'g/three': { 'x/y/z.md': '# Z\nx' } };
+    const projects = {
+      'g/one': { 'README.md': '# One\nx', 'docs/a.md': '# A\nx' },
+      'g/two': { 'README.md': '# Two\nx' },
+      'g/three': { 'x/y/z.md': '# Z\nx' },
+    };
     const bucket = new Bucket('gitlab');
     const { api, adapter } = make(projects);
-    for (const p of Object.keys(projects)) expect(await bucket.run(adapter(p), p, 1)).toEqual({ status: 'complete', partial: false });
+    for (const p of Object.keys(projects))
+      expect(await bucket.run(adapter(p), p, 1)).toEqual({ status: 'complete', partial: false });
     expect(bucket.corpusKeys()).toEqual([
-      'gitlab/g/one/README.md', 'gitlab/g/one/README.md.metadata.json', 'gitlab/g/one/docs/a.md', 'gitlab/g/one/docs/a.md.metadata.json',
-      'gitlab/g/three/x/y/z.md', 'gitlab/g/three/x/y/z.md.metadata.json', 'gitlab/g/two/README.md', 'gitlab/g/two/README.md.metadata.json',
+      'gitlab/g/one/README.md',
+      'gitlab/g/one/README.md.metadata.json',
+      'gitlab/g/one/docs/a.md',
+      'gitlab/g/one/docs/a.md.metadata.json',
+      'gitlab/g/three/x/y/z.md',
+      'gitlab/g/three/x/y/z.md.metadata.json',
+      'gitlab/g/two/README.md',
+      'gitlab/g/two/README.md.metadata.json',
     ]);
     const puts = bucket.s3.puts.length;
     const calls = api.urls.length;
-    for (const p of Object.keys(projects)) expect(await bucket.run(adapter(p), p, 2)).toEqual({ status: 'complete', partial: false });
+    for (const p of Object.keys(projects))
+      expect(await bucket.run(adapter(p), p, 2)).toEqual({ status: 'complete', partial: false });
     expect(bucket.s3.puts.length).toBe(puts);
     expect(api.urls.length - calls).toBe(6);
     expect(api.kinds().slice(calls)).toEqual(['project', 'branches', 'project', 'branches', 'project', 'branches']);
@@ -423,7 +580,9 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
 
   it('a non-UTF-8 file is held back with its blob id, and not read again while the blob is the same', async () => {
     const bucket = new Bucket('gitlab');
-    const { api, adapter } = make({ [PROJECT]: { 'l.md': { blobId: 'blob-l', raw: new Uint8Array([0x61, 0xff]) }, 'ok.md': '# Ok\nx' } });
+    const { api, adapter } = make({
+      [PROJECT]: { 'l.md': { blobId: 'blob-l', raw: new Uint8Array([0x61, 0xff]) }, 'ok.md': '# Ok\nx' },
+    });
     expect(await bucket.run(adapter(), PROJECT, 1)).toEqual({ status: 'complete', partial: true });
     expect(bucket.state(PROJECT).heldBack['l.md']).toMatchObject({ v: 'blob-l', reason: 'not-utf8' });
     const reads = api.fileReads.length;
@@ -435,7 +594,9 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     const bucket = new Bucket('gitlab');
     const { api, adapter } = make({ [PROJECT]: { 'bad.md': '# old text' } });
     api.options.compare = 404; // every changed head walks the tree, as with compare=false
-    const flag = (): boolean => JSON.parse(bucket.text(`gitlab/${PROJECT}/bad.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue;
+    const flag = (): boolean =>
+      JSON.parse(bucket.text(`gitlab/${PROJECT}/bad.md.metadata.json`)!).metadataAttributes.deprecated.value
+        .booleanValue;
     await bucket.run(adapter(), PROJECT, 1);
     expect(flag()).toBe(false);
     api.projects[PROJECT]!['bad.md'] = { blobId: 'blob-bad', raw: new Uint8Array([0xff]) };
@@ -449,7 +610,9 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
 
   it('a not-UTF-8 hold whose listed blob is unchanged is not read again on a tree walk', async () => {
     const bucket = new Bucket('gitlab');
-    const { api, adapter } = make({ [PROJECT]: { 'l.md': { blobId: 'blob-l', raw: new Uint8Array([0x61, 0xff]) }, 'ok.md': '# Ok\nx' } });
+    const { api, adapter } = make({
+      [PROJECT]: { 'l.md': { blobId: 'blob-l', raw: new Uint8Array([0x61, 0xff]) }, 'ok.md': '# Ok\nx' },
+    });
     api.options.compare = 404;
     await bucket.run(adapter(), PROJECT, 1);
     api.projects[PROJECT]!['ok.md'] = '# Ok\nchanged'; // a new head, so run 2 walks the tree
@@ -460,7 +623,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
 
   describe('failing reads over runs (identity, hold back, release)', () => {
     /** Run 1 writes a.md and b.md; then b.md changes in a new commit whose read fails for good. */
-    async function failingCompare() {
+    const failingCompare = async () => {
       const bucket = new Bucket('gitlab');
       const made = make({ [PROJECT]: { 'a.md': '# A\nx', 'b.md': '# B\nx' } });
       await bucket.run(made.adapter(), PROJECT, 1);
@@ -468,7 +631,7 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       made.api.options.compare = { diffs: [diff('b.md')] };
       made.api.failures.set('b.md', null);
       return { ...made, bucket, head2: made.api.headSha(PROJECT) };
-    }
+    };
 
     // From run 3 the failure record makes the listing a tree walk, so the later reads carry the blob id.
     it('a compare-named file fails under commit:<head sha>, then on tree walks under its blob id; held back in run 4; a new commit releases it', async () => {
@@ -498,7 +661,9 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
 
     it('an unread newer version keeps the old one live in runs 2 and 3; held back in run 4, the old one is deprecated; a readable version clears it', async () => {
       const { api, adapter, bucket } = await failingCompare();
-      const flag = (): boolean => JSON.parse(bucket.text(`gitlab/${PROJECT}/b.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue;
+      const flag = (): boolean =>
+        JSON.parse(bucket.text(`gitlab/${PROJECT}/b.md.metadata.json`)!).metadataAttributes.deprecated.value
+          .booleanValue;
       for (const run of [2, 3]) {
         await bucket.run(adapter(), PROJECT, run);
         expect(flag()).toBe(false); // unread: kept
@@ -509,7 +674,10 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
       expect(flag()).toBe(true); // but retrieval filters it out
       expect(bucket.corpusPuts(puts)).toEqual([`gitlab/${PROJECT}/b.md.metadata.json`]);
       expect(bucket.errors.filter((l) => l.startsWith('RAG_INGEST_HELD_BACK'))).toHaveLength(1);
-      expect(JSON.parse(bucket.text(`gitlab/${PROJECT}/a.md.metadata.json`)!).metadataAttributes.deprecated.value.booleanValue).toBe(false);
+      expect(
+        JSON.parse(bucket.text(`gitlab/${PROJECT}/a.md.metadata.json`)!).metadataAttributes.deprecated.value
+          .booleanValue,
+      ).toBe(false);
 
       api.failures.delete('b.md');
       api.projects[PROJECT]!['b.md'] = '# B\nfixed';
@@ -575,7 +743,9 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     it('a file that fails once and then reverts to its stored blob does not block later imports', async () => {
       const bucket = new Bucket('gitlab');
       const { api, adapter } = make({ [PROJECT]: { 'a.md': '# A\nx', 'c.md': '# C\nx' } });
-      const commit = (n: number) => { api.options.sha = String(n).repeat(40); };
+      const commit = (n: number) => {
+        api.options.sha = String(n).repeat(40);
+      };
       commit(1);
       await bucket.run(adapter(), PROJECT, 1); // blob A stored
       commit(2);
@@ -613,14 +783,14 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
 
   describe('a held-back retry that the compare also names', () => {
     const heldRecord = { v: 'commit:old', reason: 'unread-3-runs', at: '2026-12-03T01:00:00Z', run: owner(1) } as const;
-    async function withHeldBack() {
+    const withHeldBack = async () => {
       const bucket = new Bucket('gitlab');
       const made = make({ [PROJECT]: { 'a.md': '# A\nx', 'c.md': '# C\nx' } });
       await bucket.run(made.adapter(), PROJECT, 1);
       const state = bucket.state(PROJECT);
       bucket.seed({ ...state, heldBack: { 'c.md': heldRecord } });
       return { ...made, bucket };
-    }
+    };
 
     it('(a) a key the compare names while it is due for retry is read once', async () => {
       const { api, adapter, bucket } = await withHeldBack();
@@ -660,12 +830,17 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     const bucket = new Bucket('gitlab');
     const { adapter } = make({ [PROJECT]: FILES }, { pageSize: 1 });
     let stop = true;
-    const shouldStop = (): boolean => { const was = stop; stop = !stop; return was; }; // true, false, true, false ...
+    const shouldStop = (): boolean => {
+      const was = stop;
+      stop = !stop;
+      return was;
+    }; // true, false, true, false ...
     const first = await bucket.run(adapter(), PROJECT, 1, { shouldStop });
     expect(first).toEqual({ status: 'more' });
     expect(bucket.state(PROJECT).listing).toMatchObject({ stage: 'listing', phase: 'tree', next: '2' });
     let result = first;
-    for (let n = 0; result.status === 'more' && n < 10; n++) result = await bucket.run(adapter(), PROJECT, 1, { shouldStop });
+    for (let n = 0; result.status === 'more' && n < 10; n++)
+      result = await bucket.run(adapter(), PROJECT, 1, { shouldStop });
     expect(result).toEqual({ status: 'complete', partial: false });
     expect(Object.keys(bucket.state(PROJECT).docs)).toEqual(['a.md', 'b.md', 'c.md']);
   });
@@ -680,7 +855,11 @@ describe('the real scope run with the GitLab adapter (fakes only)', () => {
     let checks = 0;
     const stopAfterOneRead = (): boolean => ++checks > 1; // the run checks the time before each read: a.md, then stop
     expect(await bucket.run(adapter(), PROJECT, 2, { shouldStop: stopAfterOneRead })).toEqual({ status: 'more' });
-    expect(bucket.state(PROJECT).listing).toMatchObject({ stage: 'fetching', kind: 'delta', pending: [{ key: 'b.md', path: 'b.md', v: null }] });
+    expect(bucket.state(PROJECT).listing).toMatchObject({
+      stage: 'fetching',
+      kind: 'delta',
+      pending: [{ key: 'b.md', path: 'b.md', v: null }],
+    });
     const urls = api.urls.length;
     expect(await bucket.run(adapter(), PROJECT, 2)).toEqual({ status: 'complete', partial: false });
     expect(api.kinds().slice(urls)).toEqual(['project', 'files', 'commits']); // 1 project read (for the web address), then b.md

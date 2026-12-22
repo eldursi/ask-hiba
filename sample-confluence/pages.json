@@ -2,25 +2,113 @@
   "note": "Hand-written Confluence sample pages (fictional Meridian company, like sample-corpus/). bodies/<id>.html is the page body in the style of the Confluence Cloud REST v2 body-format=export_view. It is hand-written, not captured from a live site. `pnpm run gen:confluence-samples` (scripts/gen-confluence-samples.ts) runs each page through the real importer (ConfluenceHttpSource.readPage, ConfluenceAdapter and the engine) and writes corpus/. Each page tests 1 or more Confluence features listed in 'features'.",
   "site": "https://meridian.atlassian.net/wiki",
   "pages": [
-    {"space": "ENG", "id": "98001", "title": "Payments platform ports and endpoints", "version": 7, "updated_at": "2026-10-02T09:14:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["table with th and rowspan", "toc macro", "status lozenge", "headings with ids"]},
-    {"space": "ENG", "id": "98002", "title": "Checkout API deployment commands", "version": 12, "updated_at": "2026-11-03T15:40:00.000Z", "parent_id": "98001", "deprecated": false,
-     "features": ["code macro bash and yaml, multi-line", "escaped < > & in code", "expand macro"]},
-    {"space": "ENG", "id": "98003", "title": "Ledger reconciliation design", "version": 4, "updated_at": "2026-09-18T11:02:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["long prose", "image with alt text", "info panel", "note panel"]},
-    {"space": "ENG", "id": "98004", "title": "Auth token lifetimes", "version": 9, "updated_at": "2026-10-27T08:30:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["page properties (details) macro", "Jira issue macro with 'Getting issue details...' placeholder", "excerpt macro"]},
-    {"space": "ENG", "id": "98005", "title": "Payments on-call rota", "version": 31, "updated_at": "2026-11-24T17:05:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["user mentions", "task list", "date macro", "excerpt-include rendered inline"]},
-    {"space": "ENG", "id": "98006", "title": "Feature flag service API (v1)", "version": 3, "updated_at": "2025-03-11T10:00:00.000Z", "parent_id": "", "deprecated": true,
-     "features": ["deprecated label", "warning panel"]},
-    {"space": "OPS", "id": "99001", "title": "SEV levels and paging matrix", "version": 15, "updated_at": "2026-08-21T13:45:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["table with colspan", "lists and br inside cells", "status lozenges in cells"]},
-    {"space": "OPS", "id": "99002", "title": "Payments database failover runbook", "version": 6, "updated_at": "2026-10-14T07:20:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["numbered steps", "sql code macro", "warning panel", "non-ASCII text and entities"]},
-    {"space": "OPS", "id": "99003", "title": "Payment vendor contacts", "version": 5, "updated_at": "2026-07-30T12:00:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["Forge macro export error text (CONFCLOUD-85030)", "malformed <table tag from Content Report Table (CONFCLOUD-85125)", "mailto links"]},
-    {"space": "OPS", "id": "99004", "title": "Release calendar 2026", "version": 22, "updated_at": "2026-11-20T16:10:00.000Z", "parent_id": "", "deprecated": false,
-     "features": ["children display macro", "large table (whole-table retrieval)"]}
+    {
+      "space": "ENG",
+      "id": "98001",
+      "title": "Payments platform ports and endpoints",
+      "version": 7,
+      "updated_at": "2026-10-02T09:14:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["table with th and rowspan", "toc macro", "status lozenge", "headings with ids"]
+    },
+    {
+      "space": "ENG",
+      "id": "98002",
+      "title": "Checkout API deployment commands",
+      "version": 12,
+      "updated_at": "2026-11-03T15:40:00.000Z",
+      "parent_id": "98001",
+      "deprecated": false,
+      "features": ["code macro bash and yaml, multi-line", "escaped < > & in code", "expand macro"]
+    },
+    {
+      "space": "ENG",
+      "id": "98003",
+      "title": "Ledger reconciliation design",
+      "version": 4,
+      "updated_at": "2026-09-18T11:02:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["long prose", "image with alt text", "info panel", "note panel"]
+    },
+    {
+      "space": "ENG",
+      "id": "98004",
+      "title": "Auth token lifetimes",
+      "version": 9,
+      "updated_at": "2026-10-27T08:30:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": [
+        "page properties (details) macro",
+        "Jira issue macro with 'Getting issue details...' placeholder",
+        "excerpt macro"
+      ]
+    },
+    {
+      "space": "ENG",
+      "id": "98005",
+      "title": "Payments on-call rota",
+      "version": 31,
+      "updated_at": "2026-11-24T17:05:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["user mentions", "task list", "date macro", "excerpt-include rendered inline"]
+    },
+    {
+      "space": "ENG",
+      "id": "98006",
+      "title": "Feature flag service API (v1)",
+      "version": 3,
+      "updated_at": "2025-03-11T10:00:00.000Z",
+      "parent_id": "",
+      "deprecated": true,
+      "features": ["deprecated label", "warning panel"]
+    },
+    {
+      "space": "OPS",
+      "id": "99001",
+      "title": "SEV levels and paging matrix",
+      "version": 15,
+      "updated_at": "2026-08-21T13:45:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["table with colspan", "lists and br inside cells", "status lozenges in cells"]
+    },
+    {
+      "space": "OPS",
+      "id": "99002",
+      "title": "Payments database failover runbook",
+      "version": 6,
+      "updated_at": "2026-10-14T07:20:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["numbered steps", "sql code macro", "warning panel", "non-ASCII text and entities"]
+    },
+    {
+      "space": "OPS",
+      "id": "99003",
+      "title": "Payment vendor contacts",
+      "version": 5,
+      "updated_at": "2026-07-30T12:00:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": [
+        "Forge macro export error text (CONFCLOUD-85030)",
+        "malformed <table tag from Content Report Table (CONFCLOUD-85125)",
+        "mailto links"
+      ]
+    },
+    {
+      "space": "OPS",
+      "id": "99004",
+      "title": "Release calendar 2026",
+      "version": 22,
+      "updated_at": "2026-11-20T16:10:00.000Z",
+      "parent_id": "",
+      "deprecated": false,
+      "features": ["children display macro", "large table (whole-table retrieval)"]
+    }
   ]
 }

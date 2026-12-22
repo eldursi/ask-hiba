@@ -38,7 +38,12 @@ const EU_PROFILE = /^(?:arn:aws:bedrock:[a-z0-9-]+:\d{12}:inference-profile\/)?e
 const FENCE = /^```(?:json)?\s*\n([\s\S]*)\n```$/;
 const PAGE_KINDS = ['factual', 'exact-identifier'];
 const PAIR_KINDS = ['comparison', 'multi-part'];
-const CATEGORY: Record<string, string> = { factual: 'factual', 'exact-identifier': 'exact-identifier', comparison: 'multi-hop', 'multi-part': 'multi-hop' };
+const CATEGORY: Record<string, string> = {
+  factual: 'factual',
+  'exact-identifier': 'exact-identifier',
+  comparison: 'multi-hop',
+  'multi-part': 'multi-hop',
+};
 const ID_PREFIX: Record<string, string> = { factual: 'cf', 'exact-identifier': 'ce', 'multi-hop': 'cm' };
 
 const DRAFT_SYSTEM = [
@@ -76,22 +81,23 @@ export interface Candidate {
   readonly reason: string;
 }
 
-export function checkModelArn(value: string | undefined): string {
+export const checkModelArn = (value: string | undefined): string => {
   const arn = (value ?? '').trim();
-  if (!EU_PROFILE.test(arn)) throw new Error(`${MODEL_ENV} must be an eu. inference profile ARN or id (got ${JSON.stringify(value ?? null)})`);
+  if (!EU_PROFILE.test(arn))
+    throw new Error(`${MODEL_ENV} must be an eu. inference profile ARN or id (got ${JSON.stringify(value ?? null)})`);
   return arn;
-}
+};
 
-export function checkOutPath(path: string): string {
+export const checkOutPath = (path: string): string => {
   if (PROTECTED_NAMES.includes(basename(path))) {
     throw new Error(`refusing to write ${path}: drafts go to a separate file, the owner approves each case`);
   }
   return path;
-}
+};
 
 const readText = (path: string): string => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 
-function frontMatter(text: string): Record<string, string> {
+const frontMatter = (text: string): Record<string, string> => {
   if (!text.startsWith('---\n')) return {};
   const end = text.indexOf('\n---', 4);
   const lines = end > 0 ? text.slice(4, end).split('\n') : [];
@@ -103,10 +109,10 @@ function frontMatter(text: string): Record<string, string> {
     if (value) out[key] = value;
   }
   return out;
-}
+};
 
 /** The text a reader sees on a rendered HTML page: no tags, no script or style bodies. */
-export function htmlText(html: string): string {
+export const htmlText = (html: string): string => {
   const parts: string[] = [];
   let skipping = 0;
   const parser = new Parser(
@@ -127,27 +133,32 @@ export function htmlText(html: string): string {
   );
   parser.write(html);
   parser.end();
-  return parts.join('').split(/\s+/).filter(Boolean).join(' ').replace(/ ([.,;:!?)])/g, '$1');
-}
+  return parts
+    .join('')
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ')
+    .replace(/ ([.,;:!?)])/g, '$1');
+};
 
 /**
  * The `expectSource` of a page: a citation is its metadata `url`, so the path is taken from it. A Confluence page: the
  * URL from `spaces/` on. A GitLab page: the file path after `/-/blob/<branch>/`. Else `rel`.
  */
-function sourcePath(url: string, rel: string): string {
+const sourcePath = (url: string, rel: string): string => {
   if (url.includes('/spaces/')) return url.slice(url.indexOf('spaces/'));
   if (url.includes('/-/blob/')) return partition(url.split('/-/blob/')[1] ?? '', '/')[1] || rel;
   return rel;
-}
+};
 
 type MetadataValue = { value?: { stringValue?: string; booleanValue?: boolean; stringListValue?: string[] } };
 
-function partition(text: string, sep: string): [string, string] {
+const partition = (text: string, sep: string): [string, string] => {
   const i = text.indexOf(sep);
   return i < 0 ? [text, ''] : [text.slice(0, i), text.slice(i + sep.length)];
-}
+};
 
-function listFiles(dir: string): string[] {
+const listFiles = (dir: string): string[] => {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .filter((f) => (f.endsWith('.md') || f.endsWith('.html')) && statSync(join(dir, f)).isFile())
     .map((f) => f.split(sep).join('/'))
@@ -157,9 +168,9 @@ function listFiles(dir: string): string[] {
       for (let i = 0; i < Math.min(pa.length, pb.length); i += 1) if (pa[i] !== pb[i]) return pa[i]! < pb[i]! ? -1 : 1;
       return pa.length - pb.length;
     });
-}
+};
 
-export function loadPages(corpus: string): Page[] {
+export const loadPages = (corpus: string): Page[] => {
   const pages: Page[] = [];
   for (const file of listFiles(corpus)) {
     const full = join(corpus, file);
@@ -168,7 +179,9 @@ export function loadPages(corpus: string): Page[] {
     let text = readText(full);
     const front = frontMatter(text);
     const metadataFile = `${full}.metadata.json`;
-    const attrs: Record<string, MetadataValue> = existsSync(metadataFile) ? JSON.parse(readText(metadataFile)).metadataAttributes : {};
+    const attrs: Record<string, MetadataValue> = existsSync(metadataFile)
+      ? JSON.parse(readText(metadataFile)).metadataAttributes
+      : {};
     if (file.endsWith('.html')) text = htmlText(text);
     rel = sourcePath(attrs.url?.value?.stringValue ?? '', rel);
     if (front.status === 'deprecated' || attrs.deprecated?.value?.booleanValue) continue;
@@ -184,10 +197,10 @@ export function loadPages(corpus: string): Page[] {
     pages.push({ path: rel, text, identifiers: pairs.map(([kind, value]) => `${value} (${kind})`) });
   }
   return pages;
-}
+};
 
 /** Mulberry32: a small seeded generator. The same seed gives the same sequence. */
-export function seededRng(seed: number): () => number {
+export const seededRng = (seed: number): (() => number) => {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -196,23 +209,29 @@ export function seededRng(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
+};
 
 /** `k` distinct items in random order (partial Fisher-Yates). */
-function pick<T>(items: readonly T[], k: number, rng: () => number): T[] {
+const pick = <T>(items: readonly T[], k: number, rng: () => number): T[] => {
   const copy = [...items];
   for (let i = 0; i < k; i += 1) {
     const j = i + Math.floor(rng() * (copy.length - i));
     [copy[i], copy[j]] = [copy[j]!, copy[i]!];
   }
   return copy.slice(0, k);
-}
+};
 
-export function sample(pages: readonly Page[], options: { pagesCap: number | null; pairs: number; rng: () => number }): { pages: Page[]; pairs: [Page, Page][] } {
+export const sample = (
+  pages: readonly Page[],
+  options: { pagesCap: number | null; pairs: number; rng: () => number },
+): { pages: Page[]; pairs: [Page, Page][] } => {
   const { pagesCap, pairs, rng } = options;
-  const chosen = pagesCap && pagesCap < pages.length ? pick(pages, pagesCap, rng).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) : [...pages];
+  const chosen =
+    pagesCap && pagesCap < pages.length
+      ? pick(pages, pagesCap, rng).sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+      : [...pages];
   if (pairs === 0) return { pages: chosen, pairs: [] };
-  const total = chosen.length * (chosen.length - 1) / 2;
+  const total = (chosen.length * (chosen.length - 1)) / 2;
   // Floyd's sampling: distinct indexes with storage proportional to the requested count.
   const indexes = new Set<number>();
   for (let i = total - Math.min(pairs, total); i < total; i += 1) {
@@ -229,12 +248,14 @@ export function sample(pages: readonly Page[], options: { pagesCap: number | nul
     sampled.push([chosen[first]!, chosen[first + index + 1]!]);
   }
   return { pages: chosen, pairs: sampled };
-}
+};
 
 const pageBlock = (page: Page): string => `<page path="${page.path}">\n${page.text.trim()}\n</page>`;
 
-function pagePrompt(page: Page): string {
-  const asks = ['- "factual": 1 concrete fact on this page (a number, a time limit, an owner, a rule) that an employee would need while working.'];
+const pagePrompt = (page: Page): string => {
+  const asks = [
+    '- "factual": 1 concrete fact on this page (a number, a time limit, an owner, a rule) that an employee would need while working.',
+  ];
   if (page.identifiers.length > 0) {
     asks.push(
       '- "exact-identifier": a question that contains 1 of the identifiers above exactly as written, the way someone asks after seeing it in an alert, a log, a ticket or a config file.',
@@ -246,9 +267,9 @@ function pagePrompt(page: Page): string {
     `Write ${asks.length} candidate(s), 1 of each kind:\n${asks.join('\n')}\n\n` +
     'Reply with exactly this JSON shape:\n{"candidates": [{"kind": "factual", "query": "...", "expectAnswerContains": "...", "rationale": "..."}]}'
   );
-}
+};
 
-function pairPrompt(a: Page, b: Page): string {
+const pairPrompt = (a: Page, b: Page): string => {
   return (
     `${pageBlock(a)}\n\n${pageBlock(b)}\n\n` +
     'Write 1 question that an employee can answer only by reading BOTH pages. Pick the kind that fits:\n' +
@@ -257,9 +278,9 @@ function pairPrompt(a: Page, b: Page): string {
     'If the pages share nothing an employee would connect, write the most natural question you can and say so in the rationale. Take expectAnswerContains from the page that holds the final answer.\n\n' +
     'Reply with exactly this JSON shape:\n{"kind": "comparison", "query": "...", "expectAnswerContains": "...", "rationale": "..."}'
   );
-}
+};
 
-function critiquePrompt(c: Candidate, pages: readonly Page[]): string {
+const critiquePrompt = (c: Candidate, pages: readonly Page[]): string => {
   const both = pages.length > 1 ? ' The question needs every page above, not only 1.' : '';
   return (
     `${pages.map(pageBlock).join('\n\n')}\n\n` +
@@ -270,24 +291,26 @@ function critiquePrompt(c: Candidate, pages: readonly Page[]): string {
     `3. not trivial: the question does not copy the page's wording or a heading, its answer is not the page title, and a real employee could plausibly ask it.${both}\n\n` +
     'Reply with exactly this JSON shape:\n{"verdict": "keep" or "drop", "reason": "1 line; for a drop, name the failed check"}'
   );
-}
+};
 
 /** The JSON object in a reply, bare or in 1 ``` fence; null for anything else. */
-export function parseReply(text: string): Record<string, unknown> | null {
+export const parseReply = (text: string): Record<string, unknown> | null => {
   const body = text.trim();
   const fenced = FENCE.exec(body);
   try {
     const value: unknown = JSON.parse(fenced ? fenced[1]! : body);
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+    return value !== null && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
   } catch {
     return null;
   }
-}
+};
 
 /** The client's settings: SDK retries cover throttling only (5 attempts in all); a reply that is not JSON is never retried. */
-function createClient(region: string): BedrockRuntimeClient {
+const createClient = (region: string): BedrockRuntimeClient => {
   return new BedrockRuntimeClient({ region, maxAttempts: 5, retryMode: 'adaptive' });
-}
+};
 
 interface ConverseClient {
   send(command: ConverseCommand): Promise<{
@@ -320,7 +343,7 @@ class Converse {
   }
 }
 
-function toCandidate(item: unknown, kinds: readonly string[], sources: readonly string[]): Candidate | null {
+const toCandidate = (item: unknown, kinds: readonly string[], sources: readonly string[]): Candidate | null => {
   if (item === null || typeof item !== 'object') return null;
   const o = item as Record<string, unknown>;
   if (typeof o.kind !== 'string' || !kinds.includes(o.kind)) return null;
@@ -328,10 +351,14 @@ function toCandidate(item: unknown, kinds: readonly string[], sources: readonly 
   if (!fields.every((f): f is string => typeof f === 'string' && f.trim() !== '')) return null;
   const [query, answer, rationale] = fields.map((f) => f.trim()) as [string, string, string];
   return { kind: o.kind, category: CATEGORY[o.kind]!, query, sources, answer, rationale, verdict: '', reason: '' };
-}
+};
 
 /** Candidates in draft order, and the count of skipped (unparseable) replies or items. */
-async function draft(pages: readonly Page[], pairs: readonly (readonly [Page, Page])[], llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
+const draft = async (
+  pages: readonly Page[],
+  pairs: readonly (readonly [Page, Page])[],
+  llm: Converse,
+): Promise<{ candidates: Candidate[]; skipped: number }> => {
   const candidates: Candidate[] = [];
   let skipped = 0;
   for (const page of pages) {
@@ -360,13 +387,18 @@ async function draft(pages: readonly Page[], pairs: readonly (readonly [Page, Pa
     else candidates.push(c);
   }
   return { candidates, skipped };
-}
+};
 
 // a line break on the page is not a difference
 const squash = (s: string): string => s.toLowerCase().split(/\s+/).filter(Boolean).join(' ');
-const onPage = (answer: string, pages: readonly Page[]): boolean => pages.some((p) => squash(p.text).includes(squash(answer)));
+const onPage = (answer: string, pages: readonly Page[]): boolean =>
+  pages.some((p) => squash(p.text).includes(squash(answer)));
 
-async function critique(candidates: readonly Candidate[], byPath: ReadonlyMap<string, Page>, llm: Converse): Promise<{ candidates: Candidate[]; skipped: number }> {
+const critique = async (
+  candidates: readonly Candidate[],
+  byPath: ReadonlyMap<string, Page>,
+  llm: Converse,
+): Promise<{ candidates: Candidate[]; skipped: number }> => {
   const out: Candidate[] = [];
   let skipped = 0;
   for (const c of candidates) {
@@ -375,7 +407,9 @@ async function critique(candidates: readonly Candidate[], byPath: ReadonlyMap<st
       out.push({ ...c, verdict: 'drop', reason: 'answer text not found in the cited page' });
       continue;
     }
-    const reply = parseReply(await llm.ask(CRITIC_SYSTEM, critiquePrompt(c, pages), { maxTokens: 200, temperature: 0 }));
+    const reply = parseReply(
+      await llm.ask(CRITIC_SYSTEM, critiquePrompt(c, pages), { maxTokens: 200, temperature: 0 }),
+    );
     let verdict = reply?.verdict;
     let reason = reply?.reason;
     if ((verdict !== 'keep' && verdict !== 'drop') || typeof reason !== 'string') {
@@ -386,11 +420,14 @@ async function critique(candidates: readonly Candidate[], byPath: ReadonlyMap<st
     out.push({ ...c, verdict: verdict as string, reason: (reason as string).trim() });
   }
   return { candidates: out, skipped };
-}
+};
 
 const cell = (text: string): string => text.split(/\s+/).filter(Boolean).join(' ').replaceAll('|', '\\|');
 
-function render(candidates: readonly Candidate[], o: { corpus: string; model: string; seed: number; pages: number; pairs: number; today: string }): string {
+const render = (
+  candidates: readonly Candidate[],
+  o: { corpus: string; model: string; seed: number; pages: number; pairs: number; today: string },
+): string => {
   const lines = [
     '# Evaluation set candidates (model drafts for owner review)',
     '',
@@ -413,7 +450,7 @@ function render(candidates: readonly Candidate[], o: { corpus: string; model: st
     lines.push(`| ${cells.map(cell).join(' | ')} |`);
   }
   return `${lines.join('\n')}\n`;
-}
+};
 
 interface DraftDeps {
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -423,7 +460,7 @@ interface DraftDeps {
   readonly today?: string;
 }
 
-export async function main(argv: string[], deps: DraftDeps = {}): Promise<number> {
+export const main = async (argv: string[], deps: DraftDeps = {}): Promise<number> => {
   const env = deps.env ?? process.env;
   const out = deps.out ?? console.log;
   const err = deps.err ?? console.error;
@@ -484,11 +521,13 @@ export async function main(argv: string[], deps: DraftDeps = {}): Promise<number
     }),
   );
   const keeps = reviewed.candidates.filter((c) => c.verdict === 'keep').length;
-  out(`wrote ${outPath}: ${reviewed.candidates.length} candidates (${keeps} keep, ${reviewed.candidates.length - keeps} drop) from ${pages.length} pages and ${pairs.length} pairs`);
+  out(
+    `wrote ${outPath}: ${reviewed.candidates.length} candidates (${keeps} keep, ${reviewed.candidates.length - keeps} drop) from ${pages.length} pages and ${pairs.length} pairs`,
+  );
   out(`unparseable replies: ${drafted.skipped + reviewed.skipped} (skipped, no retry)`);
   out(`input tokens: ${llm.inputTokens}, output tokens: ${llm.outputTokens}`);
   return 0;
-}
+};
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.exitCode = await main(process.argv.slice(2));

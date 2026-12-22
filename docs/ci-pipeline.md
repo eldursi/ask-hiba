@@ -1,6 +1,6 @@
 # GitLab CI pipeline
 
-In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. Five validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
+In order to check every change before it reaches production, we run a GitLab CI pipeline defined in `.gitlab-ci.yml`. Six validation jobs run on every push to a branch, and 2 manual jobs review and deploy to production.
 
 The repository remote is GitHub, and the Owner sets up the company GitLab project that runs the pipeline, its runner and its CI/CD variables, as [Set up the GitLab project](deploy/deploy.md#set-up-the-gitlab-project) describes.
 
@@ -10,10 +10,11 @@ The pipeline runs 3 stages in order: `validate` (checks code with no AWS credent
 
 | Job | Stage | Image | Runs | When |
 |-----|-------|-------|------|------|
-| `backend` | validate | `node:24-bookworm` | `pnpm install --frozen-lockfile`, then `pnpm run check` (typecheck, lint, mermaid lint, vitest, `cdk synth`) | every push to a branch |
+| `backend` | validate | `node:24-bookworm` | `pnpm install --frozen-lockfile`, `pnpm run check` (format check, typecheck, Biome lint, mermaid lint, vitest, `cdk synth`), and `pnpm run synth:cfn` (synthesizes the 3 CloudFormation lint contexts as artifacts) | every push to a branch |
+| `cfn-lint` | validate | `python:3.14` | `python -m pip install -r requirements-cfn.txt`, then `cfn-lint cdk.out-cfn/*/*.template.json` against `eu-west-1` (`.cfnlintrc.yaml`) | every push to a branch, needs `backend` artifacts |
 | `eval-gate` | validate | `node:24-bookworm` | `pnpm run eval:score` must exit 1 on the below-pass-mark fixture (a stored test input); if `EVAL_OBSERVATIONS` is set, it scores that file and reports the result; the score blocks nothing | every push to a branch |
 | `documentation` | validate | `python:3.14` | `python -m pip install -r requirements-docs.txt`, then `zensical build --clean --strict` | every push to a branch |
-| `frontend` | validate | `node:24-bookworm` | in `frontend/`: install, `lint`, `typecheck`, `test`, `pack:check` (packs both Backstage plugin tarballs and fails if one imports something it does not declare or ship) | every push to a branch |
+| `frontend` | validate | `node:24-bookworm` | in `frontend/`: install, `format:check`, `lint`, `typecheck`, `test`, `pack:check` (packs both Backstage plugin tarballs and fails if one imports something it does not declare or ship) | every push to a branch |
 | `dependency-audit` | validate | `node:24-bookworm` | `pnpm audit --prod --audit-level=high` in the repository root, then the same in `frontend/`; fails on any high or critical advisory in production dependencies | every push to a branch |
 | `deployment:review` | review | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:review`; writes `deployment-review.json`, the review artifact, a file that the deploy job reads | manual, with the production rules (below) |
 | `deployment:production` | deploy | `node:24-bookworm` | installs AWS CLI v2 and pnpm, then `pnpm run deploy:production` with the review artifact | manual, with the production rules (below), needs `deployment:review` |
@@ -52,7 +53,7 @@ The pipeline file cannot set the runner, the protected branch, the protected env
 
 ## Run the same checks locally
 
-The `frontend` and `dependency-audit` jobs run the commands in the job table above in the same way on a laptop, in `frontend/` and in the repository root. The `backend` job runs `pnpm run check`, which also runs the ingestion tests, and the `documentation` job runs `zensical build --strict` after `python -m pip install --disable-pip-version-check -r requirements-docs.txt`. To run the toolchain check and these commands on a laptop in the order we run them, see the Commands section of the [rules for developers and agents](agent-rules.md#commands).
+The `frontend` and `dependency-audit` jobs run the commands in the job table above in the same way on a laptop, in `frontend/` and in the repository root. The `backend` job runs `pnpm run check`, which also runs the ingestion tests, `cfn-lint` runs locally via `pnpm run lint:cfn` after `python -m pip install --disable-pip-version-check -r requirements-cfn.txt`, and the `documentation` job runs `zensical build --strict` after `python -m pip install --disable-pip-version-check -r requirements-docs.txt`. To run the toolchain check and these commands on a laptop in the order we run them, see the Commands section of the [rules for developers and agents](agent-rules.md#commands).
 
 `deploy:validate` checks `deployment/production.json` and makes no AWS call. No CI job runs it, so run it on your machine before you push. `deploy:review` produces the review artifact, and the job `deployment:review` runs it:
 

@@ -49,7 +49,10 @@ export class CloudWatchAuditLog implements AuditLog {
   private async createStreamIfMissing(): Promise<void> {
     try {
       await this.client.send(
-        new CreateLogStreamCommand({ logGroupName: this.config.logGroupName, logStreamName: this.config.logStreamName }),
+        new CreateLogStreamCommand({
+          logGroupName: this.config.logGroupName,
+          logStreamName: this.config.logStreamName,
+        }),
       );
     } catch (e) {
       if (errorName(e) !== 'ResourceAlreadyExistsException') throw e;
@@ -73,9 +76,8 @@ export class CloudWatchAuditLog implements AuditLog {
     }
     return ok(undefined);
   }
-
 }
 
-function unavailable(e: unknown): Result<void, AuditLogError> {
+const unavailable = (e: unknown): Result<void, AuditLogError> => {
   return err({ kind: 'audit/backend-unavailable', message: errorMessage(e) });
-}
+};

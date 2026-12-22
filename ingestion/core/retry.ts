@@ -23,12 +23,21 @@ const RUN_BUDGET_SECONDS = 180;
 /** The `cause.code` values of a `fetch` failure that a retry can cure: a reset or broken connection, and every
  * timeout. */
 const TRANSIENT_CAUSE_CODES: ReadonlySet<string> = new Set([
-  'ECONNRESET', 'UND_ERR_SOCKET', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT', 'UND_ERR_CONNECT_TIMEOUT', 'ETIMEDOUT',
+  'ECONNRESET',
+  'UND_ERR_SOCKET',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'ETIMEDOUT',
 ]);
 
 /** A source answer with a status outside 2xx. `headers` gives `Retry-After`. */
 export class HttpError extends Error {
-  constructor(readonly status: number, readonly url: string, readonly headers: Headers = new Headers()) {
+  constructor(
+    readonly status: number,
+    readonly url: string,
+    readonly headers: Headers = new Headers(),
+  ) {
     super(`HTTP ${status} from ${url}`);
     this.name = 'HttpError';
   }
@@ -53,19 +62,26 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 const IMF_FIXDATE = /^[A-Z][a-z]{2}, (\d{2}) ([A-Z][a-z]{2}) (\d{4}) (\d{2}):(\d{2}):(\d{2}) GMT$/;
 
 /** `Retry-After` as seconds: a whole number of seconds (a safe integer), or an IMF-fixdate relative to `now`. Null when it is neither. */
-export function retryAfterSeconds(value: string, now: Date): number | null {
+export const retryAfterSeconds = (value: string, now: Date): number | null => {
   const text = value.trim();
   if (/^[0-9]+$/.test(text)) return Number.isSafeInteger(Number(text)) ? Number(text) : null;
   const m = IMF_FIXDATE.exec(text);
   const month = m ? MONTHS.indexOf(m[2]!) : -1;
   if (!m || month < 0) return null;
-  const [day, year, hour, minute, second] = [m[1], m[3], m[4], m[5], m[6]].map(Number) as [number, number, number, number, number];
+  const [day, year, hour, minute, second] = [m[1], m[3], m[4], m[5], m[6]].map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   const at = new Date(Date.UTC(year, month, day, hour, minute, second));
   if (at.getUTCMonth() !== month || at.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return null;
   return Math.max(0, (at.getTime() - now.getTime()) / 1000);
-}
+};
 
-const causeOf = (e: unknown): { code?: unknown; name?: unknown } => (e as { cause?: { code?: unknown; name?: unknown } }).cause ?? {};
+const causeOf = (e: unknown): { code?: unknown; name?: unknown } =>
+  (e as { cause?: { code?: unknown; name?: unknown } }).cause ?? {};
 
 /**
  * A reply that is not valid HTTP: undici's `HTTPParserError`, whose
@@ -75,18 +91,18 @@ const isBrokenResponse = (cause: { code?: unknown; name?: unknown }): boolean =>
   cause.name === 'HTTPParserError' || String(cause.code).startsWith('HPE_');
 
 /** The 1 transient rule: 429, 5xx, a timeout, a reset or broken connection, or a broken response. */
-export function isTransient(e: unknown): boolean {
+export const isTransient = (e: unknown): boolean => {
   if (e instanceof HttpError) return e.status === 429 || e.status >= 500;
   if (e instanceof Error && e.name === 'TimeoutError') return true; // AbortSignal.timeout
   if (!(e instanceof TypeError)) return false;
   const cause = causeOf(e);
   return TRANSIENT_CAUSE_CODES.has(String(cause.code)) || isBrokenResponse(cause);
-}
+};
 
-function retryAfterOf(e: unknown): number | null {
+const retryAfterOf = (e: unknown): number | null => {
   const value = e instanceof HttpError ? e.headers.get('retry-after') : null;
   return value ? retryAfterSeconds(value, new Date()) : null;
-}
+};
 
 export interface RetryOptions {
   /** Undefined: no rate limit. */

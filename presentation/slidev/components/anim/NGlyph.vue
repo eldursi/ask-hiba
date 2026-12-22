@@ -3,16 +3,36 @@
 // third-party picture (owner-feedback.md: third-party pictures never go on a slide): a plain shape that
 // says what the thing is (a chat, a terminal, a document), always next to the product name as text.
 // Drawn in a 24 x 24 box, centred at (x, y), `size` px wide, in the colour of `kind` (step.ts).
-import { computed } from 'vue'
-import { stroke, tint, type Kind } from './step'
+import { computed } from 'vue';
+import { stroke, tint, type Kind } from './step';
 
-export type Glyph = 'browser' | 'terminal' | 'mcp' | 'chat' | 'chats' | 'repo' | 'pages' | 'diagram'
-  | 'folder' | 'clip' | 'image' | 'checklist' | 'bars' | 'decide'
+export type Glyph =
+  | 'browser'
+  | 'terminal'
+  | 'mcp'
+  | 'chat'
+  | 'chats'
+  | 'repo'
+  | 'pages'
+  | 'diagram'
+  | 'folder'
+  | 'clip'
+  | 'image'
+  | 'checklist'
+  | 'bars'
+  | 'decide';
 
-const props = withDefaults(defineProps<{ x: number, y: number, type: Glyph, size?: number, kind?: Kind, lit?: boolean }>(), {
-  size: 44, kind: 'x', lit: false,
-})
-const t = computed(() => `translate(${props.x - props.size / 2} ${props.y - props.size / 2}) scale(${props.size / 24})`)
+const props = withDefaults(
+  defineProps<{ x: number; y: number; type: Glyph; size?: number; kind?: Kind; lit?: boolean }>(),
+  {
+    size: 44,
+    kind: 'x',
+    lit: false,
+  },
+);
+const t = computed(
+  () => `translate(${props.x - props.size / 2} ${props.y - props.size / 2}) scale(${props.size / 24})`,
+);
 </script>
 
 <template>

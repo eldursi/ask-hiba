@@ -17,7 +17,9 @@ export const GUARDRAIL_BLOCK_TEXT = "I can't help with this request.";
 // Resolves internal Evidence citations into caller-facing ResponseCitations. Drops a citation whose
 // passageRef does not resolve to a real passage, and lists each supporting source once however
 // many answer spans reference it.
-function resolveCitations(evidence: Evidence): { citations: ResponseCitation[]; markers: { end: number; number: number }[] } {
+const resolveCitations = (
+  evidence: Evidence,
+): { citations: ResponseCitation[]; markers: { end: number; number: number }[] } => {
   const seen = new Map<string, number>();
   const out: ResponseCitation[] = [];
   const markers: { end: number; number: number }[] = [];
@@ -39,7 +41,7 @@ function resolveCitations(evidence: Evidence): { citations: ResponseCitation[]; 
     if (!markers.some((m) => m.end === c.endIndex && m.number === number)) markers.push({ end: c.endIndex, number });
   }
   return { citations: out, markers };
-}
+};
 
 // On a failed check it returns a Refusal (a valid Answer with refused=true), never an
 // ungrounded answer.
@@ -64,14 +66,21 @@ export class AnswerPolicy {
 
     // A repeated passage would bill grounding text units again, so each distinct header + body
     // counts once. The header (title and edit date) is what the model saw, so the check sees it too.
-    const evidenceText = [...new Set(evidence.passages.map((p) => [passageHeader(p), p.text].filter(Boolean).join('\n')))].join('\n\n');
+    const evidenceText = [
+      ...new Set(evidence.passages.map((p) => [passageHeader(p), p.text].filter(Boolean).join('\n'))),
+    ].join('\n\n');
     // Contextual grounding needs all 3 inputs: source, question, answer.
     const checked = await this.grounding.check(question, answerText, evidenceText);
     if (!checked.ok) return checked;
 
     const groundedSteps = after(evidence.steps, checked.value.steps);
     if (!checked.value.grounded) {
-      return ok({ text: REFUSAL_TEXT, citations: [], refused: true, ...(groundedSteps ? { steps: groundedSteps } : {}) });
+      return ok({
+        text: REFUSAL_TEXT,
+        citations: [],
+        refused: true,
+        ...(groundedSteps ? { steps: groundedSteps } : {}),
+      });
     }
 
     // Grounding confirmed the answer is faithful, but a faithful "I couldn't find this in the docs"
@@ -93,22 +102,27 @@ export class AnswerPolicy {
         return ok({ text: addMarkers(answerText, markers), citations, refused: false, ...(steps ? { steps } : {}) });
       }
     }
-    return ok({ text: addMarkers(answerText, markers), citations, refused: false, ...(groundedSteps ? { steps: groundedSteps } : {}) });
+    return ok({
+      text: addMarkers(answerText, markers),
+      citations,
+      refused: false,
+      ...(groundedSteps ? { steps: groundedSteps } : {}),
+    });
   }
 }
 
 // The Draft's own steps (a guardrail intervention, session steps) go first in the audit record; the policy's
 // steps follow, numbered on from them.
-function after(prior: readonly Step[] | undefined, own: readonly Step[] | undefined): readonly Step[] | undefined {
+const after = (prior: readonly Step[] | undefined, own: readonly Step[] | undefined): readonly Step[] | undefined => {
   if (!prior?.length) return own?.length ? own : undefined;
   if (!own?.length) return prior;
   return [...prior, ...own.map((s) => ({ ...s, step: s.step + prior.length }))];
-}
+};
 
-function addMarkers(text: string, markers: readonly { end: number; number: number }[]): string {
+const addMarkers = (text: string, markers: readonly { end: number; number: number }[]): string => {
   let result = text;
   for (const marker of [...markers].sort((a, b) => a.end - b.end).reverse()) {
     result = `${result.slice(0, marker.end)} [${marker.number}]${result.slice(marker.end)}`;
   }
   return result;
-}
+};

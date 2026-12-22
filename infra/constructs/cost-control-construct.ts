@@ -86,10 +86,13 @@ export class CostControlConstruct extends Construct {
         EXPECTED_ACCOUNT_ID: account,
       },
     });
-    watcher.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:PutItem'], resources: [props.systemStateTable.tableArn],
-      conditions: leadingKeysCondition([SPEND_STOP_KEY]),
-    }));
+    watcher.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:PutItem'],
+        resources: [props.systemStateTable.tableArn],
+        conditions: leadingKeysCondition([SPEND_STOP_KEY]),
+      }),
+    );
     topic.addSubscription(new LambdaSubscription(watcher));
 
     // AWS Budgets must be allowed to publish to the topic (the service, not an account principal).
@@ -136,8 +139,7 @@ export class CostControlConstruct extends Construct {
       ...watcherEvent,
       event: SPEND_STOP_SET_LOG_EVENT,
       metricName: 'SpendStopSet',
-      alarmDescription:
-        'Spend stop SET - every /query call is now refused until it is manually reset',
+      alarmDescription: 'Spend stop SET - every /query call is now refused until it is manually reset',
     });
     // A delivery the Budget watcher cannot parse returns success: the errors alarm below stays OK and the
     // Spend stop never trips. The Budget watcher logs BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT instead.
@@ -179,7 +181,9 @@ export class CostControlConstruct extends Construct {
       },
       notificationsWithSubscribers: [
         notify('ACTUAL', 100, topic.topicArn),
-        notify('ACTUAL', 50, ops), notify('ACTUAL', 80, ops), notify('FORECASTED', 100, ops),
+        notify('ACTUAL', 50, ops),
+        notify('ACTUAL', 80, ops),
+        notify('FORECASTED', 100, ops),
       ],
     });
 
@@ -197,17 +201,20 @@ export class CostControlConstruct extends Construct {
     // Cost Anomaly Detection. "Cost monitors for ... cost allocation tags ... can only be created in
     // the management account" (AWS), so a member account watches AWS services. An account holds at
     // most 1 AWS-services monitor: a deploy fails if the account already has one.
-    const monitorArn = props.anomalyMonitorArn ?? (props.organizationManagementAccount
-      ? new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
-          monitorName: `${COST_TAG_KEY}-${COST_TAG_VALUE}`,
-          monitorType: 'CUSTOM',
-          monitorSpecification: JSON.stringify({ Tags: { Key: COST_TAG_KEY, Values: [COST_TAG_VALUE] } }),
-        })
-      : new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
-          monitorName: `${COST_TAG_VALUE}-aws-services`,
-          monitorType: 'DIMENSIONAL',
-          monitorDimension: 'SERVICE',
-        })).attrMonitorArn;
+    const monitorArn =
+      props.anomalyMonitorArn ??
+      (props.organizationManagementAccount
+        ? new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
+            monitorName: `${COST_TAG_KEY}-${COST_TAG_VALUE}`,
+            monitorType: 'CUSTOM',
+            monitorSpecification: JSON.stringify({ Tags: { Key: COST_TAG_KEY, Values: [COST_TAG_VALUE] } }),
+          })
+        : new CfnAnomalyMonitor(this, 'AnomalyMonitor', {
+            monitorName: `${COST_TAG_VALUE}-aws-services`,
+            monitorType: 'DIMENSIONAL',
+            monitorDimension: 'SERVICE',
+          })
+      ).attrMonitorArn;
     new CfnAnomalySubscription(this, 'AnomalySubscription', {
       subscriptionName: `${COST_TAG_VALUE}-anomalies`,
       monitorArnList: [monitorArn],

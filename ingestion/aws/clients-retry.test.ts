@@ -2,7 +2,12 @@
 // The SDK's standard retry mode makes 3 attempts and the DynamoDB client 4; the CloudWatch client (a best-effort metric) makes 2.
 import { describe, expect, it } from 'vitest';
 import {
-  bedrockAgentClient, cloudWatchClient, dynamoDocumentClient, s3Client, secretsClient, stepFunctionsClient,
+  bedrockAgentClient,
+  cloudWatchClient,
+  dynamoDocumentClient,
+  s3Client,
+  secretsClient,
+  stepFunctionsClient,
 } from './clients.js';
 
 const attempts = async (client: unknown): Promise<number> =>

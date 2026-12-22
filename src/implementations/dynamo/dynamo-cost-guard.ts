@@ -22,7 +22,11 @@ const MAX_THROTTLE_RETRIES = 2;
 // Full jitter: wait random(0,1) x BASE x 2^retry, that is up to 50 ms, then up to 100 ms.
 const THROTTLE_BACKOFF_BASE_MS = 50;
 // The DynamoDB throttling error names (HTTP 400, "OK to retry? Yes").
-const THROTTLING_ERRORS = new Set(['ThrottlingException', 'ProvisionedThroughputExceededException', 'RequestLimitExceeded']);
+const THROTTLING_ERRORS = new Set([
+  'ThrottlingException',
+  'ProvisionedThroughputExceededException',
+  'RequestLimitExceeded',
+]);
 
 interface DynamoCostGuardConfig {
   readonly tableName: string;
@@ -32,7 +36,7 @@ interface DynamoCostGuardConfig {
 
 // Resolves true after `ms`, or false at once when `signal` aborts first. Removes its listener and
 // timer either way.
-function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<boolean> {
+const abortableSleep = (ms: number, signal: AbortSignal | undefined): Promise<boolean> => {
   if (signal?.aborted) return Promise.resolve(false);
   return new Promise((resolve) => {
     const onAbort = (): void => {
@@ -45,7 +49,7 @@ function abortableSleep(ms: number, signal: AbortSignal | undefined): Promise<bo
     }, ms);
     signal?.addEventListener('abort', onAbort, { once: true });
   });
-}
+};
 
 export class DynamoCostGuard implements CostGuard {
   // `client` sends the counter update (1 SDK attempt). `readClient` sends the Spend stop read

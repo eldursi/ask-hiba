@@ -35,8 +35,14 @@ export const ALLOWED_SPACES_FILE = 'allowed-spaces.json';
 export const SYNC_SOURCES = ['gitlab', 'confluence'] as const;
 export type SyncSource = (typeof SYNC_SOURCES)[number];
 // The corpus prefix and the allowlist file of each source.
-export const SOURCE_PREFIXES: Readonly<Record<SyncSource, string>> = { gitlab: GITLAB_PREFIX, confluence: CONFLUENCE_PREFIX };
-export const ALLOWLIST_FILES: Readonly<Record<SyncSource, string>> = { gitlab: ALLOWED_PROJECTS_FILE, confluence: ALLOWED_SPACES_FILE };
+export const SOURCE_PREFIXES: Readonly<Record<SyncSource, string>> = {
+  gitlab: GITLAB_PREFIX,
+  confluence: CONFLUENCE_PREFIX,
+};
+export const ALLOWLIST_FILES: Readonly<Record<SyncSource, string>> = {
+  gitlab: ALLOWED_PROJECTS_FILE,
+  confluence: ALLOWED_SPACES_FILE,
+};
 
 // The control-table key prefixes of the source record: `lock#<source>` and `source#<source>`
 // (contracts/source-record.contract.json). Ingestion writes them, infra scopes the IAM policies and

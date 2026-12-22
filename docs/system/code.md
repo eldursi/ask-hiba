@@ -32,7 +32,7 @@ A second generation path is one new class and a switch in the wiring file, and `
 | The 9 interface files | `src/modules/interfaces/`: `answer-generation.ts`, `retriever.ts`, `cost-guard.ts`, `freshness-check.ts`, `grounding.ts`, `non-answer-check.ts`, `audit-log.ts`, `conversation-store.ts`, `feedback.ts` |
 | Domain types and `Result` | `src/core/entities/entities.ts`, `src/core/result/result.ts` |
 | AWS SDK use | `src/implementations/**` |
-| The 2 checks | ESLint `no-restricted-imports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
+| The 2 checks | Biome `noRestrictedImports`, `tests/architecture/no-aws-in-core.architecture.test.ts` (AGENTS.md rule 3) |
 | Fakes | `src/implementations/fake/`; `FakeAnswerGeneration` |
 | Wiring and retriever | `src/compose.ts`; generation in `src/implementations/bedrock/`; `Retriever`, `hybridRetriever` |
 | Swappable rule | [ADR-0012](../adr/0012-a-port-is-a-real-seam-only-with-2-production-adapters.md) |

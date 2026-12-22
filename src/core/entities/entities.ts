@@ -95,4 +95,3 @@ export interface Answer {
   // request continue unchecked. Audit record only, never the response.
   readonly steps?: readonly Step[];
 }
-

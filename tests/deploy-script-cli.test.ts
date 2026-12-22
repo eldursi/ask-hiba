@@ -16,7 +16,7 @@ const SCRIPT = join(REPO, 'scripts', 'deploy-production.ts');
 const run = promisify(execFile);
 
 /** Spawn the real CLI and capture how it failed, the way a terminal would show it. */
-async function runCli(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ code: number; stderr: string }> {
+const runCli = async (args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ code: number; stderr: string }> => {
   try {
     await run('pnpm', ['exec', 'tsx', SCRIPT, ...args], { cwd: REPO, env: { ...process.env, ...env } });
     return { code: 0, stderr: '' };
@@ -24,7 +24,7 @@ async function runCli(args: string[], env: NodeJS.ProcessEnv = {}): Promise<{ co
     const e = error as { code?: number; stderr?: string };
     return { code: e.code ?? -1, stderr: e.stderr ?? '' };
   }
-}
+};
 
 // A stack frame, as Node prints it. Asserting on its ABSENCE is the whole point: the message was
 // always there, buried.

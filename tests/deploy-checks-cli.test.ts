@@ -77,27 +77,36 @@ case "$1 $2" in
 esac
 `;
 
-function setup(): { PATH: string; log: string } {
+const setup = (): { PATH: string; log: string } => {
   const dir = mkdtempSync(join(tmpdir(), 'rag-fake-aws-'));
   writeFileSync(join(dir, 'aws'), FAKE_AWS);
   chmodSync(join(dir, 'aws'), 0o755);
   return { PATH: `${dir}:${process.env.PATH}`, log: join(dir, 'calls.log') };
-}
+};
 
-async function runChecks(args: string[], env: Record<string, string> = {}) {
+const runChecks = async (args: string[], env: Record<string, string> = {}) => {
   const { PATH, log } = setup();
   writeFileSync(log, '');
   try {
     const { stdout, stderr } = await run('bash', [SCRIPT, ...args], {
       cwd: REPO,
-      env: { ...process.env, PATH, FAKE_AWS_LOG: log, MODEL_ARN: '', NON_ANSWER_CHECK_MODEL_ARN: '', MODEL_PROFILE_ID: '', OPS_ALERT_EMAIL: '', ...env },
+      env: {
+        ...process.env,
+        PATH,
+        FAKE_AWS_LOG: log,
+        MODEL_ARN: '',
+        NON_ANSWER_CHECK_MODEL_ARN: '',
+        MODEL_PROFILE_ID: '',
+        OPS_ALERT_EMAIL: '',
+        ...env,
+      },
     });
     return { code: 0, stdout, stderr, calls: readFileSync(log, 'utf8') };
   } catch (error) {
     const e = error as { code?: number; stdout?: string; stderr?: string };
     return { code: e.code ?? -1, stdout: e.stdout ?? '', stderr: e.stderr ?? '', calls: readFileSync(log, 'utf8') };
   }
-}
+};
 
 const GOOD = ['--checks', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'];
 const fixLines = (out: string) => out.split('\n').filter((l) => l.trim().startsWith('fix:'));
@@ -110,7 +119,10 @@ describe('deploy-dev.sh --checks', () => {
     expect(stdout).not.toContain('FAIL');
     // The model Region check runs through the existing function on the resolved profile ARN.
     expect(stdout).toContain('model Region check: every destination region is allowed');
-    const verbs = calls.split('\n').filter(Boolean).map((l) => l.split(' ').slice(0, 2).join(' '));
+    const verbs = calls
+      .split('\n')
+      .filter(Boolean)
+      .map((l) => l.split(' ').slice(0, 2).join(' '));
     expect(stdout).toContain('PASS modelArn: anthropic.fake-v1:0 lifecycle ACTIVE');
     expect(stdout).toMatch(/PASS modelArn: probe of \S+ answered \(cost about 1 output token/);
     expect(calls).toContain('bedrock get-foundation-model --model-identifier anthropic.fake-v1:0');
@@ -118,7 +130,10 @@ describe('deploy-dev.sh --checks', () => {
     expect(probes).toHaveLength(1);
     expect(probes[0]).toContain(`--model-id ${PROFILE_ARN}`);
     expect(probes[0]).toContain('"maxTokens":1');
-    for (const v of verbs) expect(v).toMatch(/^(sts get-caller-identity|cloudformation describe-stacks|cloudformation describe-stack-resources|bedrock get-[a-z-]+|bedrock-runtime converse|ce list-cost-allocation-tags|ce get-anomaly-monitors|sns list-topics|sns list-subscriptions-by-topic)$/);
+    for (const v of verbs)
+      expect(v).toMatch(
+        /^(sts get-caller-identity|cloudformation describe-stacks|cloudformation describe-stack-resources|bedrock get-[a-z-]+|bedrock-runtime converse|ce list-cost-allocation-tags|ce get-anomaly-monitors|sns list-topics|sns list-subscriptions-by-topic)$/,
+      );
   });
 
   it('skips the probe with CHECKS_SKIP_MODEL_PROBE=1', async () => {
@@ -139,7 +154,9 @@ describe('deploy-dev.sh --checks', () => {
   it('fails with the service message when the probe call is refused', async () => {
     const { code, stdout } = await runChecks(GOOD, { FAKE_PROBE: 'denied' });
     expect(code).toBe(1);
-    expect(stdout).toContain(`FAIL modelArn: probe of ${PROFILE_ARN} refused: An error occurred (ResourceNotFoundException)`);
+    expect(stdout).toContain(
+      `FAIL modelArn: probe of ${PROFILE_ARN} refused: An error occurred (ResourceNotFoundException)`,
+    );
     expect(stdout).toContain('Access denied. This Model is marked by provider as Legacy');
     expect(stdout).toContain('pre-deploy checks: 1 failed');
   });
@@ -151,7 +168,11 @@ describe('deploy-dev.sh --checks', () => {
   });
 
   it('fails with 3 fix lines for a wrong account, a missing bootstrap and an unavailable base model', async () => {
-    const { code, stdout } = await runChecks(GOOD, { FAKE_ACCOUNT: '999999999999', FAKE_BOOTSTRAP: 'no', FAKE_AGREEMENT: 'NOT_AVAILABLE' });
+    const { code, stdout } = await runChecks(GOOD, {
+      FAKE_ACCOUNT: '999999999999',
+      FAKE_BOOTSTRAP: 'no',
+      FAKE_AGREEMENT: 'NOT_AVAILABLE',
+    });
     expect(code).toBe(1);
     expect(fixLines(stdout)).toHaveLength(3);
     expect(stdout).toContain('FAIL account 999999999999 is not expectedAccountId 123456789012');
@@ -174,7 +195,10 @@ describe('deploy-dev.sh --checks', () => {
   });
 
   it('accepts expectedAccountId and opsAlertEmail from the environment', async () => {
-    const { code } = await runChecks(['--checks'], { EXPECTED_ACCOUNT_ID: ACCOUNT, OPS_ALERT_EMAIL: 'ops@example.com' });
+    const { code } = await runChecks(['--checks'], {
+      EXPECTED_ACCOUNT_ID: ACCOUNT,
+      OPS_ALERT_EMAIL: 'ops@example.com',
+    });
     expect(code).toBe(0);
   });
 
@@ -225,7 +249,10 @@ describe('deploy-dev.sh --checks', () => {
   });
 
   it('passes with an existing monitor when anomalyMonitorArn or organizationManagementAccount=true is set', async () => {
-    for (const extra of [['--context', `anomalyMonitorArn=${MONITOR_ARN}`], ['--context', 'organizationManagementAccount=true']]) {
+    for (const extra of [
+      ['--context', `anomalyMonitorArn=${MONITOR_ARN}`],
+      ['--context', 'organizationManagementAccount=true'],
+    ]) {
       const { code, stdout } = await runChecks([...GOOD, ...extra], { FAKE_MONITORS: 'service' });
       expect(code).toBe(0);
       expect(stdout).toContain('PASS Cost Anomaly monitor');
@@ -244,7 +271,9 @@ describe('deploy-dev.sh --checks', () => {
   it('warns when the existing OpsAlerts email subscription is still PendingConfirmation', async () => {
     const { code, stdout, calls } = await runChecks(GOOD, { FAKE_OPS_TOPIC: 'pending' });
     expect(code).toBe(0);
-    expect(stdout).toContain('WARN ops alert email subscription on RagIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234 is PendingConfirmation');
+    expect(stdout).toContain(
+      'WARN ops alert email subscription on RagIngestionStack-OpsAlerts0A1B2C3D-AbCdEfGh1234 is PendingConfirmation',
+    );
     expect(stdout).toContain('click the AWS Notifications email');
     expect(calls).toContain(`sns list-subscriptions-by-topic --topic-arn ${OPS_TOPIC_ARN}`);
   });
@@ -272,7 +301,10 @@ describe('deploy-dev.sh --checks', () => {
   // The optional reranker (context rerankerModelArn) goes through the same model Region check, which refuses
   // any Region except eu-central-1, where the Rerank client calls.
   it('checks rerankerModelArn: eu-central-1 passes, a non-EU or other EU Region fails with a fix', async () => {
-    const reranker = (region: string) => ['--context', `rerankerModelArn=arn:aws:bedrock:${region}::foundation-model/amazon.rerank-v1:0`];
+    const reranker = (region: string) => [
+      '--context',
+      `rerankerModelArn=arn:aws:bedrock:${region}::foundation-model/amazon.rerank-v1:0`,
+    ];
     const good = await runChecks([...GOOD, ...reranker('eu-central-1')]);
     expect(good.code).toBe(0);
     expect(good.stdout).toContain('PASS model Region check: every destination region is allowed');
@@ -290,14 +322,18 @@ describe('deploy-dev.sh --checks', () => {
     it('passes as a first deploy when RagRetrievalStack does not exist yet', async () => {
       const { code, stdout, calls } = await runChecks(GOOD);
       expect(code).toBe(0);
-      expect(stdout).toContain('PASS no RagRetrievalStack yet (first deploy): CDK creates the tagged application inference profile');
+      expect(stdout).toContain(
+        'PASS no RagRetrievalStack yet (first deploy): CDK creates the tagged application inference profile',
+      );
       expect(calls).toContain('cloudformation describe-stack-resources --stack-name RagRetrievalStack');
     });
 
     it('passes when the deployed stack holds its profile', async () => {
       const { code, stdout } = await runChecks(GOOD, { FAKE_STACK_PROFILE: 'present' });
       expect(code).toBe(0);
-      expect(stdout).toContain(`PASS RagRetrievalStack holds its tagged application inference profile arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/abc123`);
+      expect(stdout).toContain(
+        `PASS RagRetrievalStack holds its tagged application inference profile arn:aws:bedrock:eu-west-1:${ACCOUNT}:application-inference-profile/abc123`,
+      );
     });
 
     it('warns, and does not fail, when the deployed stack has no profile', async () => {
@@ -317,7 +353,13 @@ describe('deploy-dev.sh --checks', () => {
   });
 
   it('--deploy refuses to continue when the pre-deploy checks fail', async () => {
-    const { code, stdout, stderr } = await runChecks(['--deploy', '--context', 'expectedAccountId=999999999999', '--context', 'opsAlertEmail=ops@example.com']);
+    const { code, stdout, stderr } = await runChecks([
+      '--deploy',
+      '--context',
+      'expectedAccountId=999999999999',
+      '--context',
+      'opsAlertEmail=ops@example.com',
+    ]);
     expect(code).toBe(1);
     expect(stderr).toContain('pre-deploy checks failed');
     expect(stdout).not.toContain('cdk deploy');
@@ -335,22 +377,35 @@ describe('deploy-dev.sh passes opsAlertEmail to CDK', () => {
   const ENV_EMAIL = 'from-env@example.com';
   const FLAG_EMAIL = 'from-flag@example.com';
 
-  async function diff(args: string[], env: Record<string, string> = {}) {
+  const diff = async (args: string[], env: Record<string, string> = {}) => {
     const { PATH, log } = setup();
     const dir = dirname(log);
     const cdkLog = join(dir, 'cdk.log');
     writeFileSync(log, '');
     writeFileSync(cdkLog, '');
-    writeFileSync(join(dir, 'pnpm'), `#!/usr/bin/env bash
+    writeFileSync(
+      join(dir, 'pnpm'),
+      `#!/usr/bin/env bash
 if [ "$1 $2" = "exec cdk" ]; then shift 2; echo "$*" >> "$FAKE_CDK_LOG"; exit 0; fi
 exec "${REAL_PNPM}" "$@"
-`);
+`,
+    );
     chmodSync(join(dir, 'pnpm'), 0o755);
     let result: { code: number; stdout: string; stderr: string };
     try {
       const { stdout, stderr } = await run('bash', [SCRIPT, ...args], {
         cwd: REPO,
-        env: { ...process.env, PATH, FAKE_AWS_LOG: log, FAKE_CDK_LOG: cdkLog, MODEL_ARN: PROFILE_ARN, NON_ANSWER_CHECK_MODEL_ARN: '', MODEL_PROFILE_ID: '', OPS_ALERT_EMAIL: '', ...env },
+        env: {
+          ...process.env,
+          PATH,
+          FAKE_AWS_LOG: log,
+          FAKE_CDK_LOG: cdkLog,
+          MODEL_ARN: PROFILE_ARN,
+          NON_ANSWER_CHECK_MODEL_ARN: '',
+          MODEL_PROFILE_ID: '',
+          OPS_ALERT_EMAIL: '',
+          ...env,
+        },
       });
       result = { code: 0, stdout, stderr };
     } catch (error) {
@@ -358,7 +413,7 @@ exec "${REAL_PNPM}" "$@"
       result = { code: e.code ?? -1, stdout: e.stdout ?? '', stderr: e.stderr ?? '' };
     }
     return { ...result, cdk: readFileSync(cdkLog, 'utf8'), calls: readFileSync(log, 'utf8') };
-  }
+  };
   const count = (text: string, needle: string) => text.split(needle).length - 1;
 
   it('passes OPS_ALERT_EMAIL to CDK as --context opsAlertEmail when no --context is given', async () => {
@@ -410,13 +465,19 @@ exec "${REAL_PNPM}" "$@"
   it('looks up the model profile with get-inference-profile, not a list query', async () => {
     const { code, cdk, calls } = await diff([], { MODEL_ARN: '' });
     expect(code).toBe(0);
-    expect(calls).toContain('bedrock get-inference-profile --inference-profile-identifier eu.anthropic.claude-haiku-4-5-20251001-v1:0');
+    expect(calls).toContain(
+      'bedrock get-inference-profile --inference-profile-identifier eu.anthropic.claude-haiku-4-5-20251001-v1:0',
+    );
     expect(calls).not.toContain('list-inference-profiles');
     expect(cdk).toContain(`modelArn=${PROFILE_ARN}`);
   });
 
   it('stops with the fix when the profile cannot be read', async () => {
-    const { code, stderr } = await diff([], { MODEL_ARN: '', MODEL_PROFILE_ID: 'eu.not-a-profile', FAKE_PROFILE: 'missing' });
+    const { code, stderr } = await diff([], {
+      MODEL_ARN: '',
+      MODEL_PROFILE_ID: 'eu.not-a-profile',
+      FAKE_PROFILE: 'missing',
+    });
     expect(code).toBe(1);
     expect(stderr).toContain('could not read the eu.not-a-profile inference-profile ARN');
   });
@@ -439,7 +500,14 @@ exec "${REAL_PNPM}" "$@"
   // CloudFormation cannot see the grounding guardrail tier, so after the CDK deploy the script reads the published version
   // back, as the production deploy does. The fake `aws` cannot answer that read, so the read-back fails: exit 1 after CDK.
   it('reads the grounding guardrail back after a deploy and fails when it cannot be verified', async () => {
-    const { code, stdout, stderr, cdk, calls } = await diff(['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com']);
+    const { code, stdout, stderr, cdk, calls } = await diff([
+      '--deploy',
+      '--yes',
+      '--context',
+      `expectedAccountId=${ACCOUNT}`,
+      '--context',
+      'opsAlertEmail=ops@example.com',
+    ]);
     expect(cdk).toMatch(/^deploy RagIngestionStack RagRetrievalStack /);
     expect(calls).toContain('cloudformation list-stack-resources --stack-name RagRetrievalStack');
     expect(code).toBe(1);
@@ -448,7 +516,10 @@ exec "${REAL_PNPM}" "$@"
   });
 
   it('skips the guardrail read-back when the deploy does not include RagRetrievalStack', async () => {
-    const { code, calls, cdk } = await diff(['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'], { DEPLOY_STACKS: 'RagIngestionStack' });
+    const { code, calls, cdk } = await diff(
+      ['--deploy', '--yes', '--context', `expectedAccountId=${ACCOUNT}`, '--context', 'opsAlertEmail=ops@example.com'],
+      { DEPLOY_STACKS: 'RagIngestionStack' },
+    );
     expect(cdk).toMatch(/^deploy RagIngestionStack --require-approval never /);
     expect(code).toBe(0);
     expect(calls).not.toContain('list-stack-resources');
@@ -461,7 +532,9 @@ exec "${REAL_PNPM}" "$@"
   });
 
   it('also fails on a difference in --checks mode, before any AWS call', async () => {
-    const { code, stderr, calls } = await diff(['--checks', '--context', `opsAlertEmail=${FLAG_EMAIL}`], { OPS_ALERT_EMAIL: ENV_EMAIL });
+    const { code, stderr, calls } = await diff(['--checks', '--context', `opsAlertEmail=${FLAG_EMAIL}`], {
+      OPS_ALERT_EMAIL: ENV_EMAIL,
+    });
     expect(code).not.toBe(0);
     expect(stderr).toContain('differ');
     expect(calls).toBe('');

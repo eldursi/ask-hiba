@@ -11,44 +11,59 @@ import { METADATA_MAX_BYTES } from './metadata.js';
 const SAMPLE_CORPORA = ['sample-corpus', 'sample-confluence'];
 const LONG_TITLE = 'Token Audience Mismatch (AUTH-4031): Diagnosis, Mitigation and Escalation Runbook';
 
-function gitlab(repo: string, path: string, title: string): string {
+const gitlab = (repo: string, path: string, title: string): string => {
   const sha = 'a'.repeat(40);
-  return buildMetadata({
-    path, repo, commitSha: sha, content: `---\ntitle: ${title}\ndate: 2026-09-24\n---\nbody`,
-    url: `https://gitlab.example.com/${repo}/-/blob/${sha}/${path}`, title,
-  }, 1793491200);
-}
+  return buildMetadata(
+    {
+      path,
+      repo,
+      commitSha: sha,
+      content: `---\ntitle: ${title}\ndate: 2026-09-24\n---\nbody`,
+      url: `https://gitlab.example.com/${repo}/-/blob/${sha}/${path}`,
+      title,
+    },
+    1793491200,
+  );
+};
 
-function confluence(space: string, pageId: string, title: string): string {
+const confluence = (space: string, pageId: string, title: string): string => {
   return buildPageMetadata({
-    space, pageId, title, version: 137,
+    space,
+    pageId,
+    title,
+    version: 137,
     url: `https://company.atlassian.net/wiki/spaces/${space}/pages/${pageId}/${title.replaceAll(' ', '+')}`,
-    bodyHtml: '', updatedAt: '2026-09-01T10:00:00.000Z',
+    bodyHtml: '',
+    updatedAt: '2026-09-01T10:00:00.000Z',
   });
-}
+};
 
 const CASES: Record<string, string> = {
   'gitlab, smallest document': gitlab('a', 'b.md', 'c'),
   'gitlab, realistic document': gitlab(
     'company/platform/core-services/identity/auth-platform',
     'documentation/operations/runbooks/incidents/authentication/token-audience-mismatch-auth-4031.md',
-    LONG_TITLE),
+    LONG_TITLE,
+  ),
   'gitlab, deep path and long title': gitlab(
     'company/platform/core-services/identity/auth-platform',
-    'documentation/operations/runbooks/incidents/authentication/severity-one/'
-    + 'token-audience-mismatch-auth-4031-diagnosis-and-escalation.md',
-    LONG_TITLE),
+    'documentation/operations/runbooks/incidents/authentication/severity-one/' +
+      'token-audience-mismatch-auth-4031-diagnosis-and-escalation.md',
+    LONG_TITLE,
+  ),
   'confluence, realistic page': confluence('ENGINEERING', '123456789', 'Incident Response Runbook'),
   // The title is charged twice: on its own and inside the page URL.
   'confluence, long title and long space key': confluence(
-    'PLATFORM-ENGINEERING', '987654321012',
-    'Payments Platform Incident Response and Escalation Runbook for Tier One Services'),
+    'PLATFORM-ENGINEERING',
+    '987654321012',
+    'Payments Platform Incident Response and Escalation Runbook for Tier One Services',
+  ),
 };
 
-function sizeAndKeys(metadataJson: string): [number, number] {
+const sizeAndKeys = (metadataJson: string): [number, number] => {
   const attrs = (JSON.parse(metadataJson) as { metadataAttributes: Record<string, unknown> }).metadataAttributes;
   return [Buffer.byteLength(metadataJson, 'utf8'), Object.keys(attrs).length];
-}
+};
 
 describe('MetadataFitsTheBudget', () => {
   it('every case fits the metadata budget', () => {
@@ -59,7 +74,9 @@ describe('MetadataFitsTheBudget', () => {
   });
 
   it('every committed sample metadata file fits the metadata budget', () => {
-    const files = SAMPLE_CORPORA.flatMap((root) => walkFiles(repoPath(root), (name) => name.endsWith('.metadata.json')));
+    const files = SAMPLE_CORPORA.flatMap((root) =>
+      walkFiles(repoPath(root), (name) => name.endsWith('.metadata.json')),
+    );
     expect(files.length, 'no sample metadata files found').toBeGreaterThan(0);
     for (const f of files) {
       const [size] = sizeAndKeys(readFileSync(f, 'utf8'));

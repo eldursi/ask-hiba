@@ -25,30 +25,32 @@ export interface SessionBinding {
 const SEPARATOR = '~';
 const KEY_LABEL = 'rag-session-binding-v1';
 
-function seal(sessionId: string, { owner, secret }: SessionBinding): string {
+const seal = (sessionId: string, { owner, secret }: SessionBinding): string => {
   const key = createHmac('sha256', secret).update(KEY_LABEL).digest();
   // JSON keeps the 2 fields apart whatever characters the owner holds.
-  return createHmac('sha256', key).update(JSON.stringify([owner, sessionId])).digest('hex');
-}
+  return createHmac('sha256', key)
+    .update(JSON.stringify([owner, sessionId]))
+    .digest('hex');
+};
 
 // The token the caller gets back instead of the raw session id.
-export function signSession(sessionId: string, binding: SessionBinding): string {
+export const signSession = (sessionId: string, binding: SessionBinding): string => {
   return `${sessionId}${SEPARATOR}${seal(sessionId, binding)}`;
-}
+};
 
 // The session id inside a token signed for this owner under this secret; otherwise undefined.
-export function openSession(token: string, binding: SessionBinding): string | undefined {
+export const openSession = (token: string, binding: SessionBinding): string | undefined => {
   const at = token.lastIndexOf(SEPARATOR);
   if (at <= 0) return undefined;
   const sessionId = token.slice(0, at);
   const given = Buffer.from(token.slice(at + 1), 'utf8');
   const expected = Buffer.from(seal(sessionId, binding), 'utf8');
   return given.length === expected.length && timingSafeEqual(given, expected) ? sessionId : undefined;
-}
+};
 
 // The audit value for a session: the lowercase hex SHA-256 of the session id. It groups the turns of
 // one conversation, and it cannot be sent back to continue it. Unkeyed on purpose: the Conversation
 // mints the id as a random UUID, so it is not a guessable value, and an Owner can hash an id a user reports.
-export function sessionHash(sessionId: string): string {
+export const sessionHash = (sessionId: string): string => {
   return createHash('sha256').update(sessionId, 'utf8').digest('hex');
-}
+};

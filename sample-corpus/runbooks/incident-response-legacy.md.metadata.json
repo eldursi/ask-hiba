@@ -1,1 +1,16 @@
-{"metadataAttributes":{"commit":{"value":{"stringValue":"seed0000000000000000000000000000000000000","type":"STRING"}},"deprecated":{"value":{"booleanValue":true,"type":"BOOLEAN"}},"identifiers":{"value":{"stringListValue":["jira-key#SRE-101"],"type":"STRING_LIST"}},"modified_at":{"value":{"numberValue":1763769600,"type":"NUMBER"}},"source":{"value":{"stringValue":"gitlab","type":"STRING"}},"title":{"value":{"stringValue":"Incident Response Runbook (LEGACY - superseded)","type":"STRING"}},"url":{"value":{"stringValue":"https://gitlab.example.com/meridian/handbook/-/blob/main/runbooks/incident-response-legacy.md","type":"STRING"}}}}
+{
+  "metadataAttributes": {
+    "commit": { "value": { "stringValue": "seed0000000000000000000000000000000000000", "type": "STRING" } },
+    "deprecated": { "value": { "booleanValue": true, "type": "BOOLEAN" } },
+    "identifiers": { "value": { "stringListValue": ["jira-key#SRE-101"], "type": "STRING_LIST" } },
+    "modified_at": { "value": { "numberValue": 1763769600, "type": "NUMBER" } },
+    "source": { "value": { "stringValue": "gitlab", "type": "STRING" } },
+    "title": { "value": { "stringValue": "Incident Response Runbook (LEGACY - superseded)", "type": "STRING" } },
+    "url": {
+      "value": {
+        "stringValue": "https://gitlab.example.com/meridian/handbook/-/blob/main/runbooks/incident-response-legacy.md",
+        "type": "STRING"
+      }
+    }
+  }
+}

@@ -37,7 +37,7 @@ interface UseRagQueryResult {
  *    `loading === false` (`setLoading(true)` has not flushed yet), so the component-level guard
  *    cannot stop the second. A monotonic request id decides which response is allowed to land.
  */
-export function useRagQuery(client: RagClient): UseRagQueryResult {
+export const useRagQuery = (client: RagClient): UseRagQueryResult => {
   const [loading, setLoading] = useState(false);
 
   /** Monotonic: only the response whose id is still the latest may write state. */
@@ -97,11 +97,11 @@ export function useRagQuery(client: RagClient): UseRagQueryResult {
         if (requestId === latestRequestId.current) setLoading(false);
       }
     },
-    [client]
+    [client],
   );
 
   return { ask, cancel, dropInFlight, loading };
-}
+};
 
 /** What `useRagConversation` returns. */
 interface UseRagConversationResult {
@@ -126,7 +126,7 @@ interface UseRagConversationResult {
  * A reset bumps a generation counter, so an answer still in flight when the reader starts a new
  * conversation is dropped instead of landing in the new, empty thread.
  */
-export function useRagConversation(client: RagClient): UseRagConversationResult {
+export const useRagConversation = (client: RagClient): UseRagConversationResult => {
   const { ask: askOnce, cancel, dropInFlight, loading } = useRagQuery(client);
   const [conversation, setConversation] = useState<RagConversation>(NEW_CONVERSATION);
   /** The latest conversation, read at ask time: a quick second question still sees the newest session. */
@@ -143,7 +143,7 @@ export function useRagConversation(client: RagClient): UseRagConversationResult 
       setConversation(latest.current);
       return next;
     },
-    [askOnce]
+    [askOnce],
   );
 
   const reset = useCallback(() => {
@@ -154,7 +154,7 @@ export function useRagConversation(client: RagClient): UseRagConversationResult 
   }, [dropInFlight]);
 
   return { ask, cancel, reset, loading, conversation };
-}
+};
 
 /** Where a feedback post is: not sent, in flight, sent or failed. */
 type UseRagFeedbackState = 'idle' | 'sending' | 'sent' | 'error';
@@ -172,7 +172,7 @@ interface UseRagFeedbackResult {
  * state afterwards) but no deadline: a report that takes a while is still worth landing, and
  * there is no spinner blocking the user on it.
  */
-export function useRagFeedback(client: RagClient): UseRagFeedbackResult {
+export const useRagFeedback = (client: RagClient): UseRagFeedbackResult => {
   const [state, setState] = useState<UseRagFeedbackState>('idle');
   const inFlight = useRef<AbortController | null>(null);
 
@@ -199,8 +199,8 @@ export function useRagFeedback(client: RagClient): UseRagFeedbackResult {
         if (inFlight.current === controller) inFlight.current = null;
       }
     },
-    [client]
+    [client],
   );
 
   return { submit, state };
-}
+};

@@ -12,7 +12,8 @@ import { queryLambda, synthRetrieval } from './support/synth.js';
 const router = readFileSync(repoPath('frontend/packages/backstage-plugin-rag-backend/src/router.ts'), 'utf8');
 const client = readFileSync(repoPath('frontend/packages/backstage-plugin-rag/src/chat/client.ts'), 'utf8');
 
-const literalOf = (src: string, name: string): string | undefined => new RegExp(`const ${name}\\s*=\\s*'([^']+)'`).exec(src)?.[1];
+const literalOf = (src: string, name: string): string | undefined =>
+  new RegExp(`const ${name}\\s*=\\s*'([^']+)'`).exec(src)?.[1];
 
 describe('the Backstage plugins use the header names of contracts/http-headers.ts', () => {
   it.each([
@@ -48,8 +49,12 @@ describe('the error kinds the backend plugin emits are in contracts/query-respon
 // minus 2 slots left for other callers) and how long a lost question may still run (the Lambda timeout plus 5 s).
 // There is no runtime link, so this reads router.ts as text and compares the numbers with the synthesized Lambda.
 describe('the backend plugin limits follow the query Lambda', () => {
-  const numberOf = (name: string): number => Number(new RegExp(`const ${name}\\s*=\\s*([0-9_]+)`).exec(router)?.[1]?.replaceAll('_', ''));
-  const lambda = queryLambda(synthRetrieval({ opsAlertEmail: 'ops@example.test' })).Properties as unknown as { ReservedConcurrentExecutions: number; Timeout: number };
+  const numberOf = (name: string): number =>
+    Number(new RegExp(`const ${name}\\s*=\\s*([0-9_]+)`).exec(router)?.[1]?.replaceAll('_', ''));
+  const lambda = queryLambda(synthRetrieval({ opsAlertEmail: 'ops@example.test' })).Properties as unknown as {
+    ReservedConcurrentExecutions: number;
+    Timeout: number;
+  };
 
   it('MAX_IN_FLIGHT_TOTAL leaves 2 of the reserved slots free', () => {
     expect(numberOf('MAX_IN_FLIGHT_TOTAL')).toBe(lambda.ReservedConcurrentExecutions - 2);

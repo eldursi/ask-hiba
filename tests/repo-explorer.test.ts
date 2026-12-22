@@ -13,13 +13,21 @@ import { REPO, repoPath, walkFiles } from './support/repo.js';
 
 type Citation = { path: string; anchor: string };
 type Item = { id: string; citations: Citation[] };
-const codePath = JSON.parse(readFileSync(repoPath('scripts/repo-explorer/code-path-map.json'), 'utf8')) as { nodes: Item[]; edges: Item[] };
-const citations = [...codePath.nodes, ...codePath.edges].flatMap((item) => item.citations.map((c) => ({ owner: item.id, ...c })));
+const codePath = JSON.parse(readFileSync(repoPath('scripts/repo-explorer/code-path-map.json'), 'utf8')) as {
+  nodes: Item[];
+  edges: Item[];
+};
+const citations = [...codePath.nodes, ...codePath.edges].flatMap((item) =>
+  item.citations.map((c) => ({ owner: item.id, ...c })),
+);
 const map = JSON.parse(readFileSync(repoPath('scripts/repo-explorer/map.json'), 'utf8')) as { path: string }[];
 const mapped = new Set(map.map((entry) => entry.path.replace(/\/$/, '')));
 // The files of the working tree: tracked files and files not yet added (not ignored), so a new file is
 // checked before it is staged. A tracked file deleted in the working tree is gone, so it is left out.
-const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: REPO, encoding: 'utf8' })
+const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
+  cwd: REPO,
+  encoding: 'utf8',
+})
   .trim()
   .split('\n')
   .filter((file, i, all) => all.indexOf(file) === i && existsSync(repoPath(file)));
@@ -29,7 +37,7 @@ const trackedFolders = new Set(
   tracked.flatMap((file) => {
     const parts = file.split('/');
     return parts.slice(1).map((_, i) => parts.slice(0, i + 1).join('/'));
-  })
+  }),
 );
 
 describe('repo explorer', () => {
@@ -44,7 +52,8 @@ describe('repo explorer', () => {
 
   it('the page holds the map as data', () => {
     const page = readFileSync(PAGE, 'utf8');
-    const data = (name: string) => JSON.parse(page.match(new RegExp(`const ${name} = (.*);\\n`))![1]!.replace(/<\\\/script/gi, '</script'));
+    const data = (name: string) =>
+      JSON.parse(page.match(new RegExp(`const ${name} = (.*);\\n`))![1]!.replace(/<\\\/script/gi, '</script'));
     expect(data('MAP')).toEqual(map);
   });
 
@@ -55,7 +64,9 @@ describe('repo explorer', () => {
   it('the committed player copies equal the build (run node scripts/repo-explorer/build.mjs)', () => {
     const files = PLAYER_FILES as { source: string; copy: string }[];
     expect(files.map((f) => f.source)).toEqual(['players.js', 'players.css']);
-    expect(files.filter((f) => readFileSync(f.copy, 'utf8') !== buildPlayerFile(f.source)).map((f) => f.copy)).toEqual([]);
+    expect(files.filter((f) => readFileSync(f.copy, 'utf8') !== buildPlayerFile(f.source)).map((f) => f.copy)).toEqual(
+      [],
+    );
   });
 
   it('the code path map cites code', () => {
@@ -65,7 +76,9 @@ describe('repo explorer', () => {
   it('every code path map citation anchor occurs on exactly 1 line of its file (fix the anchor in scripts/repo-explorer/code-path-map.json)', () => {
     const wrong = citations.flatMap((c) => {
       const found = anchorLines(c.path, c.anchor) as number[] | undefined;
-      return found?.length === 1 ? [] : [`${c.owner} ${c.path} ${JSON.stringify(c.anchor)}: ${found ? `${found.length} lines` : 'file missing'}`];
+      return found?.length === 1
+        ? []
+        : [`${c.owner} ${c.path} ${JSON.stringify(c.anchor)}: ${found ? `${found.length} lines` : 'file missing'}`];
     });
     expect(wrong).toEqual([]);
   });
@@ -111,7 +124,10 @@ describe('repo explorer', () => {
         }
         const rawSteps = /\bdata-steps="([^"]+)"/.exec(tag)?.[1];
         if (rawSteps) {
-          for (const stepId of rawSteps.split(',').map((s) => s.trim()).filter(Boolean)) {
+          for (const stepId of rawSteps
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)) {
             if (!validSteps.has(stepId)) badEmbeds.push(`${rel}: unknown step "${stepId}" for player "${player}"`);
           }
         }
@@ -221,7 +237,12 @@ describe('repo explorer', () => {
           rawHtml = html;
           el.children = [];
           if (html.includes('class="controls"')) {
-            el.children.push(makeEl('div', 'chips'), makeEl('div', 'controls'), makeEl('div', 'diagram'), makeEl('div', 'steppanel'));
+            el.children.push(
+              makeEl('div', 'chips'),
+              makeEl('div', 'controls'),
+              makeEl('div', 'diagram'),
+              makeEl('div', 'steppanel'),
+            );
           } else if (html.includes('data-a="play"')) {
             for (const m of html.matchAll(/<button[^>]*data-a="([^"]+)"[^>]*>([^<]*)<\/button>/g)) {
               const btn = makeEl('button', 'btn');

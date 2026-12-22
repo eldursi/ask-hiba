@@ -1,11 +1,7 @@
 // `RagClient`: calls `/query` and `/feedback` and turns every outcome into a value (`RagResult`).
 // It never rejects, and it validates the wire shape here so the Chat UI renders without guards.
 // Pinned against the backend by `contracts/query-response.contract.json`.
-import {
-  RAG_ERROR_KIND,
-  RAG_TIMEOUT_ABORT_REASON,
-  type RagClientErrorKind,
-} from './errors.js';
+import { RAG_ERROR_KIND, RAG_TIMEOUT_ABORT_REASON, type RagClientErrorKind } from './errors.js';
 import { BUSY_TITLE } from './answer-view-model.js';
 import { RAG_BACKEND_ERROR_KINDS } from './types.js';
 import type {
@@ -146,10 +142,7 @@ export class RagClient {
   }
 
   /** POST `/feedback`. Resolves to `{ok:true}` on a 2xx response, `{ok:false}` otherwise - never rejects. */
-  async submitFeedback(
-    input: RagFeedbackInput,
-    opts?: RagRequestOptions
-  ): Promise<RagFeedbackResult> {
+  async submitFeedback(input: RagFeedbackInput, opts?: RagRequestOptions): Promise<RagFeedbackResult> {
     const signal = opts?.signal;
     if (signal?.aborted) return { ok: false };
     try {
@@ -175,7 +168,7 @@ export class RagClient {
  * abort listener is removed once `promise` settles, and a rejection of `promise` after an abort
  * is swallowed here, so it is not reported as unhandled.
  */
-function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+const raceAbort = <T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> => {
   if (!signal) return promise;
   return new Promise<T>((resolve, reject) => {
     if (signal.aborted) {
@@ -193,18 +186,18 @@ function raceAbort<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
       (err: unknown) => {
         signal.removeEventListener('abort', onAbort);
         reject(err);
-      }
+      },
     );
   });
-}
+};
 
-function normalizeBaseUrl(apiBaseUrl: string): string {
+const normalizeBaseUrl = (apiBaseUrl: string): string => {
   return apiBaseUrl.replace(/\/+$/, '');
-}
+};
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null;
-}
+};
 
 /**
  * Turn a `/query` body into a complete `RagAnswer`, or null if it is not an answer at all.
@@ -214,7 +207,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * render, and the Chat UI mounts no error boundary). Fields the Chat UI does not use are dropped, so a
  * backend change cannot leak an unvalidated value into the UI.
  */
-function toRagAnswer(body: unknown): RagAnswer | null {
+const toRagAnswer = (body: unknown): RagAnswer | null => {
   if (!isRecord(body) || typeof body.answer !== 'string') return null;
   return {
     answer: body.answer,
@@ -224,24 +217,28 @@ function toRagAnswer(body: unknown): RagAnswer | null {
     traceId: typeof body.traceId === 'string' ? body.traceId : '',
     ...(typeof body.sessionId === 'string' && body.sessionId !== '' ? { sessionId: body.sessionId } : {}),
   };
-}
+};
 
 /**
  * `index` is all-or-nothing: an object missing any of its three fields, or with a wrong type, is
  * dropped, so the UI never shows an age or a warning built from a half-read value. No `index`
  * reads as "no index line", not as an error.
  */
-function toRagIndex(value: unknown): RagIndexStatus | undefined {
+const toRagIndex = (value: unknown): RagIndexStatus | undefined => {
   if (!isRecord(value)) return undefined;
   const { updatedAt, stale, partial } = value;
-  if ((typeof updatedAt !== 'string' && updatedAt !== null) || typeof stale !== 'boolean' || typeof partial !== 'boolean') {
+  if (
+    (typeof updatedAt !== 'string' && updatedAt !== null) ||
+    typeof stale !== 'boolean' ||
+    typeof partial !== 'boolean'
+  ) {
     return undefined;
   }
   return { updatedAt, stale, partial };
-}
+};
 
 /** Citations are evidence: a malformed entry is dropped rather than rendered as a broken card. */
-function toRagCitations(value: unknown): RagCitation[] {
+const toRagCitations = (value: unknown): RagCitation[] => {
   if (!Array.isArray(value)) return [];
   const citations: RagCitation[] = [];
   for (const entry of value) {
@@ -255,18 +252,18 @@ function toRagCitations(value: unknown): RagCitation[] {
     citations.push(citation);
   }
   return citations;
-}
+};
 
 // A kind this build does not recognise narrows to 'unknown_error', which `errorTone` treats as
 // 'broken'. The backend may ship a new kind before the client is redeployed; that must become broken,
 // not throw.
-function toRagErrorKind(value: unknown): RagErrorKind {
+const toRagErrorKind = (value: unknown): RagErrorKind => {
   if (typeof value !== 'string') return 'unknown_error';
   if ((RAG_BACKEND_ERROR_KINDS as readonly string[]).includes(value)) return value as RagErrorKind;
   return 'unknown_error';
-}
+};
 
-function toRagError(body: unknown, status: number, retryAfter: string | null): RagError {
+const toRagError = (body: unknown, status: number, retryAfter: string | null): RagError => {
   if (isRecord(body) && typeof body.error === 'string') {
     return {
       error: body.error,
@@ -279,7 +276,7 @@ function toRagError(body: unknown, status: number, retryAfter: string | null): R
   if (isBackendRefusal(status)) return toNotAllowedError(status);
   if (isBusy(status)) return { error: busyMessage(retryAfter), kind: 'request/rate-limited' };
   return { error: `Request failed with status ${status}`, kind: 'unknown_error' };
-}
+};
 
 /**
  * True for the statuses of a busy or failing gateway. API Gateway answers a throttle, a gateway
@@ -288,27 +285,27 @@ function toRagError(body: unknown, status: number, retryAfter: string | null): R
  * with a contract body, and any other 500 is a fault, not a busy service.
  * A non-JSON body does not reach this function (it stays `network_error`).
  */
-function isBusy(status: number): boolean {
+const isBusy = (status: number): boolean => {
   return status === 429 || status === 502 || status === 503 || status === 504;
-}
+};
 
 /**
  * The sentence for a busy service. `Retry-After` in seconds names the wait; an HTTP date, or a
  * header a cross-origin response hides, falls back to "a few seconds".
  */
-function busyMessage(retryAfter: string | null): string {
+const busyMessage = (retryAfter: string | null): string => {
   const seconds = retryAfter !== null && /^\d+$/.test(retryAfter.trim()) ? Number(retryAfter.trim()) : 0;
   const wait = seconds > 0 ? `${seconds} second${seconds === 1 ? '' : 's'}` : 'a few seconds';
   return `${BUSY_TITLE}. Try again in ${wait}.`;
-}
+};
 
 /**
  * True for the statuses the Backstage backend uses to refuse a request. In its default mode the API has no
  * authentication, so only the Backstage backend, in front of it, sends these.
  */
-function isBackendRefusal(status: number): boolean {
+const isBackendRefusal = (status: number): boolean => {
   return status === 401 || status === 403;
-}
+};
 
 /**
  * A 401 or 403 with no `{error}` to relay: the Backstage backend refused the request.
@@ -318,20 +315,20 @@ function isBackendRefusal(status: number): boolean {
  * reader. `error` holds the technical cause; the sentence a user reads comes from
  * `ragErrorMessage`, which owns the copy for every client-produced kind.
  */
-function toNotAllowedError(status: number): RagError {
+const toNotAllowedError = (status: number): RagError => {
   return { error: `refused before it reached HIBA (HTTP ${status})`, kind: RAG_ERROR_KIND.notAllowed };
-}
+};
 
-function toNetworkError(err: unknown, fallbackMessage = 'Network error'): RagError {
+const toNetworkError = (err: unknown, fallbackMessage = 'Network error'): RagError => {
   const message = err instanceof Error ? err.message : fallbackMessage;
   return { error: message, kind: RAG_ERROR_KIND.network };
-}
+};
 
 /**
  * Map a failed request to an error, telling an abort apart from a genuine network failure: a dead
  * connection, a Stop press and the client's own deadline need 3 different sentences.
  */
-function toRequestError(err: unknown, signal?: AbortSignal, fallbackMessage?: string): RagError {
+const toRequestError = (err: unknown, signal?: AbortSignal, fallbackMessage?: string): RagError => {
   const abortKind = abortKindOf(err, signal);
   if (abortKind === RAG_ERROR_KIND.timeout) {
     return { error: 'The request timed out.', kind: abortKind };
@@ -340,10 +337,10 @@ function toRequestError(err: unknown, signal?: AbortSignal, fallbackMessage?: st
     return { error: 'The request was cancelled.', kind: abortKind };
   }
   return toNetworkError(err, fallbackMessage);
-}
+};
 
 /** `'timeout'` / `'cancelled'` if this failure was an abort, `null` if it was a real failure. */
-function abortKindOf(err: unknown, signal?: AbortSignal): RagClientErrorKind | null {
+const abortKindOf = (err: unknown, signal?: AbortSignal): RagClientErrorKind | null => {
   const errName = nameOf(err);
   // The signal is the authority: a host `fetchImpl` may reject with its own wrapper error rather
   // than the spec'd AbortError, so an aborted signal counts even when the name says otherwise.
@@ -354,8 +351,8 @@ function abortKindOf(err: unknown, signal?: AbortSignal): RagClientErrorKind | n
   const isTimeout =
     errName === 'TimeoutError' || signal?.reason === RAG_TIMEOUT_ABORT_REASON || err === RAG_TIMEOUT_ABORT_REASON;
   return isTimeout ? RAG_ERROR_KIND.timeout : RAG_ERROR_KIND.cancelled;
-}
+};
 
-function nameOf(value: unknown): string {
+const nameOf = (value: unknown): string => {
   return isRecord(value) && typeof value.name === 'string' ? value.name : '';
-}
+};

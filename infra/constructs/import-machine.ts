@@ -26,8 +26,20 @@ import { CfnSchedule } from 'aws-cdk-lib/aws-scheduler';
 import { Queue, type IQueue } from 'aws-cdk-lib/aws-sqs';
 import type { ITopic } from 'aws-cdk-lib/aws-sns';
 import {
-  Choice, Condition, DefinitionBody, DistributedMap, Fail, LogLevel, Pass, ProvideItems, QueryLanguage, StateMachine,
-  StateMachineType, Succeed, Wait, WaitTime,
+  Choice,
+  Condition,
+  DefinitionBody,
+  DistributedMap,
+  Fail,
+  LogLevel,
+  Pass,
+  ProvideItems,
+  QueryLanguage,
+  StateMachine,
+  StateMachineType,
+  Succeed,
+  Wait,
+  WaitTime,
 } from 'aws-cdk-lib/aws-stepfunctions';
 import { LambdaInvoke, SqsSendMessage } from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { TaskInput, Timeout } from 'aws-cdk-lib/aws-stepfunctions';
@@ -36,10 +48,24 @@ import sourceRecord from '../../contracts/source-record.contract.json' with { ty
 import { opsLogGroup } from './log-retention.js';
 import { executionAlarms, opsAlarm } from './ops-alarm.js';
 import { buildImportProcessor } from './import-batch-steps.js';
-import { EXECUTION, IMPORT_OWNER, INDEX_REQUEST, ISO_SECONDS, jsonataState, notify, syncMachineIdentity } from './sync-steps.js';
 import {
-  checkImportPayload, CONTROL_RETRY, DYNAMO_LOCK_RETRY, IMPORT_THROTTLE_RETRY, SEND_RETRY, SYNC_SCHEDULE_EXPRESSION,
-  SYNC_TIMING, type SourceImportSettings,
+  EXECUTION,
+  IMPORT_OWNER,
+  INDEX_REQUEST,
+  ISO_SECONDS,
+  jsonataState,
+  notify,
+  syncMachineIdentity,
+} from './sync-steps.js';
+import {
+  checkImportPayload,
+  CONTROL_RETRY,
+  DYNAMO_LOCK_RETRY,
+  IMPORT_THROTTLE_RETRY,
+  SEND_RETRY,
+  SYNC_SCHEDULE_EXPRESSION,
+  SYNC_TIMING,
+  type SourceImportSettings,
 } from './sync-timing.js';
 import { LOCK_PK_PREFIX, type SyncSource } from '../../contracts/runtime-constants.js';
 import { leadingKeysCondition } from './leading-keys.js';
@@ -71,9 +97,10 @@ const RESULTS = '$states.input.results';
 const CLEANUP = '$states.input.cleanup';
 const isCount = (v: string) => `($type(${v}) = 'number' and ${v} >= 0 and ${v} = $floor(${v}))`;
 /** Every child answered (complete or failed, ADR-0022 child contract) and cleanup finished with nothing deferred. */
-const VALID = `$type(${RESULTS}) = 'array' and $count(${RESULTS}) > 0 and ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)}`
-  + ` and ${CLEANUP}.deferred = 0`
-  + ` and $count(${RESULTS}[status != 'complete' and status != 'failed']) = 0`;
+const VALID =
+  `$type(${RESULTS}) = 'array' and $count(${RESULTS}) > 0 and ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)}` +
+  ` and ${CLEANUP}.deferred = 0` +
+  ` and $count(${RESULTS}[status != 'complete' and status != 'failed']) = 0`;
 const LISTING = "(status = 'failed' and error = 'ListingUnavailable')";
 /** Unreadable projects or spaces are excluded, so the import stays complete but becomes partial. */
 const IMPORT_COMPLETE = `$count(${RESULTS}[status = 'complete' or ${LISTING}]) = $count(${RESULTS})`;
@@ -92,26 +119,37 @@ export class ImportSource extends Construct {
     const importFailed = Fail.jsonata(this, 'ImportFailed', { error: 'ImportFailed' });
     const skipped = Succeed.jsonata(this, 'Skipped');
     const requestSent = Succeed.jsonata(this, 'RequestSent');
-    const notifyFailure = notify(this, 'NotifyFailure', { topic, subject: 'RAG sync: import failed', source: '{% $states.input.source %}' });
+    const notifyFailure = notify(this, 'NotifyFailure', {
+      topic,
+      subject: 'RAG sync: import failed',
+      source: '{% $states.input.source %}',
+    });
     notifyFailure.addCatch(importFailed).next(importFailed);
     const keepInput = '{% $states.input %}';
     const assignError = { error: '{% $states.errorOutput.Error %}' };
 
     // Native release on the owner condition. A record that another owner holds is left alone; the email still goes.
     const release = jsonataState(this, 'Release', {
-      Type: 'Task', Resource: 'arn:aws:states:::dynamodb:deleteItem',
+      Type: 'Task',
+      Resource: 'arn:aws:states:::dynamodb:deleteItem',
       Arguments: {
-        TableName: controlTable.tableName, Key: LOCK_KEY, ConditionExpression: RELEASE_CONDITION,
+        TableName: controlTable.tableName,
+        Key: LOCK_KEY,
+        ConditionExpression: RELEASE_CONDITION,
         ExpressionAttributeValues: { ':me': { S: IMPORT_OWNER } },
       },
-      Output: keepInput, TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
+      Output: keepInput,
+      TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
     });
     release.addRetry(DYNAMO_LOCK_RETRY);
     release.addCatch(notifyFailure, { errors: ['DynamoDB.ConditionalCheckFailedException'], outputs: keepInput });
     // Every route here has set `$error`: the email keeps it and adds that Release failed (ADR-0022).
     release.addCatch(notifyFailure, {
       outputs: keepInput,
-      assign: { error: "{% $error & ' (Release failed with ' & $states.errorOutput.Error & ': the source lock may still be held)' %}" },
+      assign: {
+        error:
+          "{% $error & ' (Release failed with ' & $states.errorOutput.Error & ': the source lock may still be held)' %}",
+      },
     });
     release.next(notifyFailure);
 
@@ -119,17 +157,23 @@ export class ImportSource extends Construct {
     const drain = Wait.jsonata(this, 'DrainBeforeRelease', { time: WaitTime.duration(SYNC_TIMING.drainWait) });
     drain.next(release);
     const markDraining = jsonataState(this, 'MarkDraining', {
-      Type: 'Task', Resource: 'arn:aws:states:::dynamodb:updateItem',
+      Type: 'Task',
+      Resource: 'arn:aws:states:::dynamodb:updateItem',
       Arguments: {
-        TableName: controlTable.tableName, Key: LOCK_KEY,
+        TableName: controlTable.tableName,
+        Key: LOCK_KEY,
         UpdateExpression: 'SET draining = :true, drainUntil = :until',
         ConditionExpression: RELEASE_CONDITION,
         ExpressionAttributeValues: {
-          ':me': { S: IMPORT_OWNER }, ':true': { BOOL: true },
-          ':until': { S: `{% $fromMillis($toMillis($now()) + ${SYNC_TIMING.drainWait.toMilliseconds()}, ${ISO_SECONDS}) %}` },
+          ':me': { S: IMPORT_OWNER },
+          ':true': { BOOL: true },
+          ':until': {
+            S: `{% $fromMillis($toMillis($now()) + ${SYNC_TIMING.drainWait.toMilliseconds()}, ${ISO_SECONDS}) %}`,
+          },
         },
       },
-      Output: keepInput, TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
+      Output: keepInput,
+      TimeoutSeconds: SYNC_TIMING.shortTaskTimeout.toSeconds(),
     });
     markDraining.addRetry(DYNAMO_LOCK_RETRY);
     // Not marked: a wait would fence no importer call that starts late, so keep ownership and email; the next
@@ -152,9 +196,12 @@ export class ImportSource extends Construct {
       importComplete: `{% ${IMPORT_COMPLETE} %}`,
       partial: `{% ${PARTIAL} %}`,
     };
-    if (Object.keys(body).join() !== INDEX_REQUEST.keys.join()) throw new Error('the indexing request does not match the contract keys');
+    if (Object.keys(body).join() !== INDEX_REQUEST.keys.join())
+      throw new Error('the indexing request does not match the contract keys');
     const sendRequest = SqsSendMessage.jsonata(this, 'SendIndexRequest', {
-      queue: requestQueue, messageBody: TaskInput.fromObject(body), outputs: keepInput,
+      queue: requestQueue,
+      messageBody: TaskInput.fromObject(body),
+      outputs: keepInput,
     });
     sendRequest.addRetry(SEND_RETRY);
     sendRequest.addCatch(release, { outputs: keepInput, assign: assignError }); // every call has returned: no drain
@@ -163,8 +210,12 @@ export class ImportSource extends Construct {
     // Cleanup of removed projects or spaces, after the Map, under ownership, before the request. It continues on
     // `more` with no round cap: the execution-history quota is the backstop, and saved progress survives.
     const cleanup = jsonataState(this, 'CleanupRemovedContent', {
-      Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke',
-      Arguments: { FunctionName: '{% $states.input.cleanupArn %}', Payload: { source: '{% $states.input.source %}', owner: IMPORT_OWNER } },
+      Type: 'Task',
+      Resource: 'arn:aws:states:::lambda:invoke',
+      Arguments: {
+        FunctionName: '{% $states.input.cleanupArn %}',
+        Payload: { source: '{% $states.input.source %}', owner: IMPORT_OWNER },
+      },
       TimeoutSeconds: SYNC_TIMING.importBatchTaskTimeout.toSeconds(),
       Output: '{% $merge([$states.input, {"cleanup": $states.result.Payload}]) %}',
     });
@@ -176,9 +227,15 @@ export class ImportSource extends Construct {
     })
       .when(Condition.jsonata(`{% ${CLEANUP}.status = 'more' %}`), cleanup)
       // Done, but a removed scope is deferred: it is still in the corpus, so no indexing request.
-      .when(Condition.jsonata(`{% ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)} and ${CLEANUP}.deferred > 0 %}`), markDraining, {
-        assign: { error: 'CleanupDeferred' },
-      })
+      .when(
+        Condition.jsonata(
+          `{% ${CLEANUP}.status = 'done' and ${isCount(`${CLEANUP}.deferred`)} and ${CLEANUP}.deferred > 0 %}`,
+        ),
+        markDraining,
+        {
+          assign: { error: 'CleanupDeferred' },
+        },
+      )
       .when(Condition.jsonata(`{% ${VALID} and $not(${ALL_UNREADABLE}) %}`), sendRequest)
       .otherwise(release);
     cleanup.next(result);
@@ -189,29 +246,40 @@ export class ImportSource extends Construct {
     const importItems = DistributedMap.jsonata(this, 'ImportProjectsOrSpaces', {
       items: ProvideItems.jsonata('{% $states.input.projectsOrSpaces %}'),
       itemSelector: {
-        functionArn: '{% $states.input.functionArn %}', source: '{% $states.input.source %}',
-        projectOrSpace: '{% $states.context.Map.Item.Value %}', owner: IMPORT_OWNER,
+        functionArn: '{% $states.input.functionArn %}',
+        source: '{% $states.input.source %}',
+        projectOrSpace: '{% $states.context.Map.Item.Value %}',
+        owner: IMPORT_OWNER,
       },
       mapExecutionType: StateMachineType.STANDARD,
       jsonataMaxConcurrency: '{% $states.input.concurrency %}',
       label: 'ImportProjectsOrSpaces',
       // Drop the list: each result names its item, so the state data carries the names once (STATE_DATA_LIMIT_BYTES).
-      outputs: '{% $merge([$sift($states.input, function($v, $k) { $k != "projectsOrSpaces" }), {"results": $states.result}]) %}',
+      outputs:
+        '{% $merge([$sift($states.input, function($v, $k) { $k != "projectsOrSpaces" }), {"results": $states.result}]) %}',
     }).itemProcessor(buildImportProcessor(this));
     importItems.addCatch(markDraining, { outputs: keepInput, assign: assignError });
     // Cleanup runs only after a clean Map: any `unsafe` child (a write that may still run, or a scope or lock error)
     // goes to the failure path and cleanup does not run. Any other result shape is validated after cleanup.
     const mapClean = Choice.jsonata(this, 'ImportSafe?')
-      .when(Condition.jsonata(`{% $type(${RESULTS}) = 'array' and $count(${RESULTS}[status = 'unsafe']) > 0 %}`), markDraining, {
-        assign: { error: `{% ${RESULTS}[status = 'unsafe'][0].error %}` },
-      })
+      .when(
+        Condition.jsonata(`{% $type(${RESULTS}) = 'array' and $count(${RESULTS}[status = 'unsafe']) > 0 %}`),
+        markDraining,
+        {
+          assign: { error: `{% ${RESULTS}[status = 'unsafe'][0].error %}` },
+        },
+      )
       .otherwise(cleanup);
     importItems.next(mapClean);
 
     // The scheduled ownership check (ADR-0022): acquire, or skip this schedule without an email.
     const acquire = LambdaInvoke.jsonata(this, 'AcquireImport', {
       lambdaFunction: acceptFn,
-      payload: TaskInput.fromObject({ action: 'acquireImport', source: '{% $states.input.source %}', execution: EXECUTION }),
+      payload: TaskInput.fromObject({
+        action: 'acquireImport',
+        source: '{% $states.input.source %}',
+        execution: EXECUTION,
+      }),
       retryOnServiceExceptions: false,
       taskTimeout: Timeout.duration(SYNC_TIMING.shortTaskTimeout),
       outputs: '{% $merge([$states.input, {"acquired": $states.result.Payload.acquired}]) %}',
@@ -219,7 +287,11 @@ export class ImportSource extends Construct {
     acquire.addRetry(CONTROL_RETRY);
     // An earlier attempt may have written the record: release (owner condition), no drain, email.
     acquire.addCatch(release, { outputs: keepInput, assign: assignError });
-    acquire.next(Choice.jsonata(this, 'Acquired?').when(Condition.jsonata('{% $states.input.acquired = true %}'), importItems).otherwise(skipped));
+    acquire.next(
+      Choice.jsonata(this, 'Acquired?')
+        .when(Condition.jsonata('{% $states.input.acquired = true %}'), importItems)
+        .otherwise(skipped),
+    );
 
     // SelectSource: the configuration of each source is fixed at synth. An unknown source has no entry,
     // so the lookup is undefined and the state fails with States.QueryEvaluationError before any call.
@@ -227,8 +299,11 @@ export class ImportSource extends Construct {
     for (const { source: name, importFn, cleanupFn, projectsOrSpaces, settings } of sources) {
       checkImportPayload(name, projectsOrSpaces);
       config[name] = {
-        source: name, functionArn: importFn.functionArn, cleanupArn: cleanupFn.functionArn,
-        projectsOrSpaces: [...projectsOrSpaces], concurrency: settings.concurrency,
+        source: name,
+        functionArn: importFn.functionArn,
+        cleanupArn: cleanupFn.functionArn,
+        projectsOrSpaces: [...projectsOrSpaces],
+        concurrency: settings.concurrency,
       };
     }
     const select = Pass.jsonata(this, 'SelectSource', {
@@ -247,16 +322,26 @@ export class ImportSource extends Construct {
     // policy and has no option to skip it, so drop that 1 statement (the Start, Describe and Stop grants stay).
     const mapPolicy = this.stateMachine.node.findChild('DistributedMapPolicy') as Policy;
     const mapStatements = (mapPolicy.document as unknown as { statements: PolicyStatement[] }).statements;
-    mapStatements.splice(0, mapStatements.length, ...mapStatements.filter((s) => !s.actions.includes('states:RedriveExecution')));
+    mapStatements.splice(
+      0,
+      mapStatements.length,
+      ...mapStatements.filter((s) => !s.actions.includes('states:RedriveExecution')),
+    );
     // Each execution calls its own importer and cleanup by ARN, so the grant names every one.
-    this.stateMachine.addToRolePolicy(new PolicyStatement({
-      actions: ['lambda:InvokeFunction'], resources: sources.flatMap((s) => [s.importFn.functionArn, s.cleanupFn.functionArn]),
-    }));
+    this.stateMachine.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['lambda:InvokeFunction'],
+        resources: sources.flatMap((s) => [s.importFn.functionArn, s.cleanupFn.functionArn]),
+      }),
+    );
     // The ownership records only.
-    this.stateMachine.addToRolePolicy(new PolicyStatement({
-      actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'], resources: [controlTable.tableArn],
-      conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.source}`)),
-    }));
+    this.stateMachine.addToRolePolicy(
+      new PolicyStatement({
+        actions: ['dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+        resources: [controlTable.tableArn],
+        conditions: leadingKeysCondition(sources.map((s) => `${LOCK_PK_PREFIX}${s.source}`)),
+      }),
+    );
     executionAlarms(this, this.stateMachine, topic, 'ImportSource');
 
     // 1 EventBridge Scheduler schedule per source, UTC, flexible window off, 2 retries inside 1 h,
@@ -269,7 +354,9 @@ export class ImportSource extends Construct {
         conditions: { StringEquals: { 'aws:SourceAccount': Stack.of(this).account } },
       }),
     });
-    role.addToPolicy(new PolicyStatement({ actions: ['states:StartExecution'], resources: [this.stateMachine.stateMachineArn] }));
+    role.addToPolicy(
+      new PolicyStatement({ actions: ['states:StartExecution'], resources: [this.stateMachine.stateMachineArn] }),
+    );
     role.addToPolicy(new PolicyStatement({ actions: ['sqs:SendMessage'], resources: [dlq.queueArn] }));
     for (const { source: name } of sources) {
       const schedule = new CfnSchedule(this, `Schedule-${name}`, {

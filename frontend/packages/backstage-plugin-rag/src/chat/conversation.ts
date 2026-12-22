@@ -28,8 +28,8 @@ export const NEW_CONVERSATION: RagConversation = { turns: [] };
  *   it; an answer with no session clears it, so the next question starts fresh;
  * - an error or a cancellation never reached the conversation's memory, so the session stays.
  */
-export function addTurn(conversation: RagConversation, question: string, result: RagResult): RagConversation {
+export const addTurn = (conversation: RagConversation, question: string, result: RagResult): RagConversation => {
   const turns = [...conversation.turns, { question, result }];
   const sessionId = result.ok ? result.answer.sessionId : conversation.sessionId;
   return sessionId !== undefined ? { turns, sessionId } : { turns };
-}
+};

@@ -15,7 +15,7 @@ interface SubmitKeyInput {
  * True when the keystroke submits the question: Enter, or Cmd/Ctrl+Enter. Shift+Enter adds a
  * line. An IME keystroke never submits, because a half-typed question still costs a daily-cap unit.
  */
-export function isSubmitKey(event: SubmitKeyInput): boolean {
+export const isSubmitKey = (event: SubmitKeyInput): boolean => {
   if (event.isComposing || event.key !== 'Enter') return false;
   return event.metaKey || event.ctrlKey || !event.shiftKey;
-}
+};

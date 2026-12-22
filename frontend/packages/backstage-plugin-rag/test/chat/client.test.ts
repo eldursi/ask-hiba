@@ -10,9 +10,7 @@ interface RecordedCall {
   init: RequestInit | undefined;
 }
 
-function fakeFetch(
-  handler: (call: RecordedCall) => Response
-): { fetchImpl: typeof fetch; calls: RecordedCall[] } {
+const fakeFetch = (handler: (call: RecordedCall) => Response): { fetchImpl: typeof fetch; calls: RecordedCall[] } => {
   const calls: RecordedCall[] = [];
   const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const call: RecordedCall = { url: String(input), init };
@@ -20,14 +18,14 @@ function fakeFetch(
     return handler(call);
   }) as typeof fetch;
   return { fetchImpl, calls };
-}
+};
 
-function jsonResponse(status: number, body: unknown): Response {
+const jsonResponse = (status: number, body: unknown): Response => {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
   });
-}
+};
 
 const sampleAnswer: RagAnswer = {
   answer: 'The sky is blue because of Rayleigh scattering.',
@@ -70,9 +68,7 @@ describe('RagClient.query', () => {
   });
 
   it('returns a synthetic error on an HTTP 502 with a non-JSON body', async () => {
-    const { fetchImpl } = fakeFetch(
-      () => new Response('<html>bad gateway</html>', { status: 502 })
-    );
+    const { fetchImpl } = fakeFetch(() => new Response('<html>bad gateway</html>', { status: 502 }));
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
 
     const result = await client.query('hello');
@@ -170,9 +166,7 @@ describe('RagClient.submitFeedback', () => {
     }) as typeof fetch;
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
 
-    await expect(
-      client.submitFeedback({ traceId: 't-1', verdict: 'down' })
-    ).resolves.toEqual({ ok: false });
+    await expect(client.submitFeedback({ traceId: 't-1', verdict: 'down' })).resolves.toEqual({ ok: false });
   });
 });
 
@@ -289,7 +283,7 @@ describe('a bodiless 401 or 403 from a proxy tells the reader what to do about i
     }
   });
 
-  it("does NOT override a 403 the Lambda itself explained", async () => {
+  it('does NOT override a 403 the Lambda itself explained', async () => {
     // `request/disallowed-origin` is a real backend 403 WITH a caller-safe sentence. Replacing it
     // with advice about the plugin would be wrong: the plugin is fine, the page's origin is not allowed.
     const body = { error: 'browser origin is not allowed', kind: 'request/disallowed-origin', traceId: 't-403' };
@@ -344,7 +338,7 @@ describe('a 429, 502, 503 or 504 without an error field reads as busy', () => {
         new Response(JSON.stringify({ message: 'Too Many Requests' }), {
           status: 429,
           headers: { 'content-type': 'application/json', 'retry-after': '5' },
-        })
+        }),
     );
     const client = new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl });
 
@@ -409,7 +403,9 @@ describe('RagClient.query: index', () => {
 describe('RagClient.query: conversation session', () => {
   it('sends x-rag-session-id when a session is given', async () => {
     const { fetchImpl, calls } = fakeFetch(() => jsonResponse(200, sampleAnswer));
-    await new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }).query('and for prod?', { sessionId: 'sess-1' });
+    await new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }).query('and for prod?', {
+      sessionId: 'sess-1',
+    });
     expect((calls[0]?.init?.headers as Record<string, string>)['x-rag-session-id']).toBe('sess-1');
   });
 
@@ -421,7 +417,7 @@ describe('RagClient.query: conversation session', () => {
 
   it('parses sessionId on an answer, and drops a non-string one', async () => {
     const { fetchImpl } = fakeFetch((call) =>
-      jsonResponse(200, { ...sampleAnswer, sessionId: call.url.includes('bad') ? 42 : 'sess-2' })
+      jsonResponse(200, { ...sampleAnswer, sessionId: call.url.includes('bad') ? 42 : 'sess-2' }),
     );
     const good = await new RagClient({ apiBaseUrl: () => 'https://api.example.com', fetchImpl }).query('q');
     const bad = await new RagClient({ apiBaseUrl: () => 'https://bad.example.com', fetchImpl }).query('q');

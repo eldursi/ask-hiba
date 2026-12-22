@@ -29,25 +29,31 @@ const numberOf = (raw: unknown): number => {
 };
 
 // An integer in [min, max].
-function int(min: number, max?: number): Codec<number> {
+const int = (min: number, max?: number): Codec<number> => {
   return {
     parse(raw, name) {
       const n = numberOf(raw);
       if (!Number.isInteger(n) || n < min || (max !== undefined && n > max)) {
-        const range = max !== undefined ? `an integer from ${min} to ${max}` : min === 1 ? 'a positive integer' : `an integer of at least ${min}`;
+        const range =
+          max !== undefined
+            ? `an integer from ${min} to ${max}`
+            : min === 1
+              ? 'a positive integer'
+              : `an integer of at least ${min}`;
         throw new Error(`${name} must be ${range} (got ${JSON.stringify(raw)})`);
       }
       return n;
     },
     encode: String,
   };
-}
+};
 
 // A number in [0, 1]: a generation temperature.
 const zeroToOne: Codec<number> = {
   parse(raw, name) {
     const n = numberOf(raw);
-    if (!Number.isFinite(n) || n < 0 || n > 1) throw new Error(`${name} must be a number from 0 to 1 inclusive (got ${JSON.stringify(raw)})`);
+    if (!Number.isFinite(n) || n < 0 || n > 1)
+      throw new Error(`${name} must be a number from 0 to 1 inclusive (got ${JSON.stringify(raw)})`);
     return n;
   },
   encode: String,
@@ -60,7 +66,9 @@ const unit: Codec<number> = {
   parse(raw, name) {
     const n = numberOf(raw);
     if (!Number.isFinite(n) || n <= 0 || n > 1) {
-      throw new Error(`${name} must be a number in (0, 1] - 0 disables grounding while looking enabled (got ${JSON.stringify(raw)})`);
+      throw new Error(
+        `${name} must be a number in (0, 1] - 0 disables grounding while looking enabled (got ${JSON.stringify(raw)})`,
+      );
     }
     return n;
   },
@@ -86,7 +94,7 @@ const onOff: Codec<boolean> = {
   encode: (value) => (value ? 'on' : 'off'),
 };
 
-function oneOf<const T extends string>(allowed: readonly T[]): Codec<T> {
+const oneOf = <const T extends string>(allowed: readonly T[]): Codec<T> => {
   return {
     parse(raw, name) {
       if (typeof raw === 'string' && (allowed as readonly string[]).includes(raw)) return raw as T;
@@ -94,7 +102,7 @@ function oneOf<const T extends string>(allowed: readonly T[]): Codec<T> {
     },
     encode: (value) => value,
   };
-}
+};
 
 // A non-empty string: a name, an id or an ARN. At synth it is often a CDK token, so the format
 // is checked where the value is known: `assertEuModelArn` (infra/config.ts) and the production
@@ -117,17 +125,32 @@ const csv: Codec<readonly string[]> = {
 // Browser origins: each a bare http(s) origin. Paths, credentials and wildcards would make a precise
 // CORS and admission policy impossible to reason about.
 const origins: Codec<readonly string[]> = {
-  parse: (raw, name) => [...new Set(csv.parse(raw, name).map((entry) => {
-    let url: URL;
-    try { url = new URL(entry); } catch {
-      throw new Error(`${name} entries must be absolute http(s) origins (got ${JSON.stringify(entry)})`);
-    }
-    if ((url.protocol !== 'http:' && url.protocol !== 'https:') || url.username || url.password ||
-      url.pathname !== '/' || url.search || url.hash || entry.includes('*')) {
-      throw new Error(`${name} entries must be bare http(s) origins without wildcards (got ${JSON.stringify(entry)})`);
-    }
-    return url.origin;
-  }))],
+  parse: (raw, name) => [
+    ...new Set(
+      csv.parse(raw, name).map((entry) => {
+        let url: URL;
+        try {
+          url = new URL(entry);
+        } catch {
+          throw new Error(`${name} entries must be absolute http(s) origins (got ${JSON.stringify(entry)})`);
+        }
+        if (
+          (url.protocol !== 'http:' && url.protocol !== 'https:') ||
+          url.username ||
+          url.password ||
+          url.pathname !== '/' ||
+          url.search ||
+          url.hash ||
+          entry.includes('*')
+        ) {
+          throw new Error(
+            `${name} entries must be bare http(s) origins without wildcards (got ${JSON.stringify(entry)})`,
+          );
+        }
+        return url.origin;
+      }),
+    ),
+  ],
   encode: csv.encode,
 };
 
@@ -163,29 +186,62 @@ interface Row<T> {
   readonly omitDefault?: true;
   readonly readBy: string;
 }
-const row = <T, const R extends Omit<Row<T>, 'codec'>>(codec: Codec<T>, rest: R): R & { codec: Codec<T> } => ({ ...rest, codec });
+const row = <T, const R extends Omit<Row<T>, 'codec'>>(codec: Codec<T>, rest: R): R & { codec: Codec<T> } => ({
+  ...rest,
+  codec,
+});
 
 // In env order: toQueryLambdaEnv writes the variables in this order.
 export const QUERY_SETTINGS = {
-  systemStateTableName: row(text, { env: 'SYSTEM_STATE_TABLE_NAME', presence: 'required', readBy: 'DynamoCostGuard, DynamoFreshnessCheck' }),
-  dailyCap: row(int(1), { env: 'DAILY_CAP', context: 'dailyCap', presence: 'required', default: DEFAULT_DAILY_CAP, readBy: 'DynamoCostGuard' }),
+  systemStateTableName: row(text, {
+    env: 'SYSTEM_STATE_TABLE_NAME',
+    presence: 'required',
+    readBy: 'DynamoCostGuard, DynamoFreshnessCheck',
+  }),
+  dailyCap: row(int(1), {
+    env: 'DAILY_CAP',
+    context: 'dailyCap',
+    presence: 'required',
+    default: DEFAULT_DAILY_CAP,
+    readBy: 'DynamoCostGuard',
+  }),
   // Set by the stack from context gitlabProjects and confluenceSpaces.
   freshnessRequiredSources: row(csv, {
-    env: 'FRESHNESS_REQUIRED_SOURCES', presence: 'optional', coldStartDefault: [],
+    env: 'FRESHNESS_REQUIRED_SOURCES',
+    presence: 'optional',
+    coldStartDefault: [],
     readBy: 'DynamoFreshnessCheck (empty = no source: the index age reads unknown)',
   }),
   // An index older than this many hours is reported `stale` on every /query response. It never
   // blocks answering; unreadable status reports an unknown age.
-  indexWarnAfterHours: row(int(1), { env: 'INDEX_WARN_AFTER_HOURS', context: 'indexWarnAfterHours', presence: 'required', default: 48, readBy: 'DynamoFreshnessCheck' }),
+  indexWarnAfterHours: row(int(1), {
+    env: 'INDEX_WARN_AFTER_HOURS',
+    context: 'indexWarnAfterHours',
+    presence: 'required',
+    default: 48,
+    readBy: 'DynamoFreshnessCheck',
+  }),
   feedbackTableName: row(text, { env: 'FEEDBACK_TABLE_NAME', presence: 'required', readBy: 'DynamoFeedback' }),
-  conversationTableName: row(text, { env: 'CONVERSATION_TABLE_NAME', presence: 'required', readBy: 'DynamoConversationStore (follow-ups)' }),
+  conversationTableName: row(text, {
+    env: 'CONVERSATION_TABLE_NAME',
+    presence: 'required',
+    readBy: 'DynamoConversationStore (follow-ups)',
+  }),
   conversationWindowTurns: row(int(1, 20), {
-    env: 'CONVERSATION_WINDOW_TURNS', context: 'conversationWindowTurns', presence: 'required', default: DEFAULT_CONVERSATION_WINDOW_TURNS,
+    env: 'CONVERSATION_WINDOW_TURNS',
+    context: 'conversationWindowTurns',
+    presence: 'required',
+    default: DEFAULT_CONVERSATION_WINDOW_TURNS,
     readBy: 'Conversation, DynamoConversationStore',
   }),
   // Direct browser access is opt-in: no origin, no variable.
   allowedOrigins: row(origins, {
-    env: 'TRUSTED_ORIGINS', context: 'allowedOrigins', presence: 'optional', default: [], coldStartDefault: [], omitDefault: true,
+    env: 'TRUSTED_ORIGINS',
+    context: 'allowedOrigins',
+    presence: 'optional',
+    default: [],
+    coldStartDefault: [],
+    omitDefault: true,
     readBy: 'src/implementations/serving/entry.ts (browser origin check) and the API CORS route',
   }),
   guardrailId: row(text, { env: 'GUARDRAIL_ID', presence: 'required', readBy: 'GuardrailsGrounding' }),
@@ -197,37 +253,120 @@ export const QUERY_SETTINGS = {
   auditLogStream: row(text, { env: 'AUDIT_LOG_STREAM', presence: 'required', readBy: 'CloudWatchAuditLog' }),
   // The stack writes the ARN of its tagged application inference profile, copied from context
   // modelArn; an application profile ARN in modelArn passes through as it is.
-  modelArn: row(text, { env: 'MODEL_ARN', context: 'modelArn', presence: 'required-at-cold-start', readBy: 'ConverseGeneration, BedrockNonAnswerCheck' }),
+  modelArn: row(text, {
+    env: 'MODEL_ARN',
+    context: 'modelArn',
+    presence: 'required-at-cold-start',
+    readBy: 'ConverseGeneration, BedrockNonAnswerCheck',
+  }),
   // Absent = MODEL_ARN. A different model gets its own tagged copy, as MODEL_ARN does.
   nonAnswerCheckModelArn: row(text, {
-    env: 'NON_ANSWER_CHECK_MODEL_ARN', context: 'nonAnswerCheckModelArn', presence: 'optional',
+    env: 'NON_ANSWER_CHECK_MODEL_ARN',
+    context: 'nonAnswerCheckModelArn',
+    presence: 'optional',
     readBy: 'BedrockNonAnswerCheck and the ConverseGeneration follow-up rewrite',
   }),
-  nonAnswerCheck: row(onOff, { env: 'NON_ANSWER_CHECK', context: 'nonAnswerCheck', presence: 'optional', coldStartDefault: true, readBy: 'BedrockNonAnswerCheck (`off` removes the non-answer check)' }),
+  nonAnswerCheck: row(onOff, {
+    env: 'NON_ANSWER_CHECK',
+    context: 'nonAnswerCheck',
+    presence: 'optional',
+    coldStartDefault: true,
+    readBy: 'BedrockNonAnswerCheck (`off` removes the non-answer check)',
+  }),
   // 0 retrieves nothing, so every question would refuse. Absent at cold start = 12 passages.
-  numberOfResults: row(int(1, 100), { env: 'NUMBER_OF_RESULTS', context: 'numberOfResults', presence: 'optional', coldStartDefault: 12, readBy: 'hybridRetriever' }),
-  suppressDeprecated: row(bool, { env: 'SUPPRESS_DEPRECATED', context: 'suppressDeprecated', presence: 'optional', coldStartDefault: true, readBy: 'hybridRetriever' }),
+  numberOfResults: row(int(1, 100), {
+    env: 'NUMBER_OF_RESULTS',
+    context: 'numberOfResults',
+    presence: 'optional',
+    coldStartDefault: 12,
+    readBy: 'hybridRetriever',
+  }),
+  suppressDeprecated: row(bool, {
+    env: 'SUPPRESS_DEPRECATED',
+    context: 'suppressDeprecated',
+    presence: 'optional',
+    coldStartDefault: true,
+    readBy: 'hybridRetriever',
+  }),
   // Both apply only with a reranker. Without one, numberOfResults is the whole retrieval.
-  rerankCandidates: row(int(1, 100), { env: 'RERANK_CANDIDATES', context: 'rerankCandidates', presence: 'optional', default: DEFAULT_RERANK_CANDIDATES, coldStartDefault: DEFAULT_RERANK_CANDIDATES, readBy: 'compose (the retriever size with a reranker)' }),
-  passagesToModel: row(int(1), { env: 'PASSAGES_TO_MODEL', context: 'passagesToModel', presence: 'optional', default: DEFAULT_PASSAGES_TO_MODEL, coldStartDefault: DEFAULT_PASSAGES_TO_MODEL, readBy: 'ConverseGeneration (the Rerank result size)' }),
+  rerankCandidates: row(int(1, 100), {
+    env: 'RERANK_CANDIDATES',
+    context: 'rerankCandidates',
+    presence: 'optional',
+    default: DEFAULT_RERANK_CANDIDATES,
+    coldStartDefault: DEFAULT_RERANK_CANDIDATES,
+    readBy: 'compose (the retriever size with a reranker)',
+  }),
+  passagesToModel: row(int(1), {
+    env: 'PASSAGES_TO_MODEL',
+    context: 'passagesToModel',
+    presence: 'optional',
+    default: DEFAULT_PASSAGES_TO_MODEL,
+    coldStartDefault: DEFAULT_PASSAGES_TO_MODEL,
+    readBy: 'ConverseGeneration (the Rerank result size)',
+  }),
   // Temperature may be 0 (deterministic). Absent at cold start = the Bedrock defaults.
-  generationTemperature: row(zeroToOne, { env: 'GENERATION_TEMPERATURE', context: 'generationTemperature', presence: 'optional', default: 0.2, readBy: 'ConverseGeneration' }),
-  generationMaxTokens: row(int(64, 4096), { env: 'GENERATION_MAX_TOKENS', context: 'generationMaxTokens', presence: 'optional', default: 800, readBy: 'ConverseGeneration' }),
+  generationTemperature: row(zeroToOne, {
+    env: 'GENERATION_TEMPERATURE',
+    context: 'generationTemperature',
+    presence: 'optional',
+    default: 0.2,
+    readBy: 'ConverseGeneration',
+  }),
+  generationMaxTokens: row(int(64, 4096), {
+    env: 'GENERATION_MAX_TOKENS',
+    context: 'generationMaxTokens',
+    presence: 'optional',
+    default: 800,
+    readBy: 'ConverseGeneration',
+  }),
   // eu-central-1. Set, it turns the Rerank step on.
-  rerankerModelArn: row(text, { env: 'RERANKER_MODEL_ARN', context: 'rerankerModelArn', presence: 'optional', readBy: 'ConverseGeneration (absent = no Rerank step)' }),
-  vectorIndexArn: row(text, { env: 'VECTOR_INDEX_ARN', presence: 'required', readBy: 'hybridRetriever (the IngestionStack index)' }),
-  embeddingModelArn: row(text, { env: 'EMBEDDING_MODEL_ARN', presence: 'required', readBy: 'hybridRetriever (the embedding model the KB uses, from IngestionStack)' }),
+  rerankerModelArn: row(text, {
+    env: 'RERANKER_MODEL_ARN',
+    context: 'rerankerModelArn',
+    presence: 'optional',
+    readBy: 'ConverseGeneration (absent = no Rerank step)',
+  }),
+  vectorIndexArn: row(text, {
+    env: 'VECTOR_INDEX_ARN',
+    presence: 'required',
+    readBy: 'hybridRetriever (the IngestionStack index)',
+  }),
+  embeddingModelArn: row(text, {
+    env: 'EMBEDDING_MODEL_ARN',
+    presence: 'required',
+    readBy: 'hybridRetriever (the embedding model the KB uses, from IngestionStack)',
+  }),
   apiProtection: row(oneOf(API_PROTECTION_MODES), {
-    env: 'API_PROTECTION', context: 'apiProtection', presence: 'optional', default: 'none', coldStartDefault: 'none', omitDefault: true,
+    env: 'API_PROTECTION',
+    context: 'apiProtection',
+    presence: 'optional',
+    default: 'none',
+    coldStartDefault: 'none',
+    omitDefault: true,
     readBy: 'compose and QueryApiConstruct',
   }),
-  apiProtectionSecretArn: row(text, { env: 'API_PROTECTION_SECRET_ARN', presence: 'optional', readBy: 'extensionSecret (required in secret-header mode)' }),
+  apiProtectionSecretArn: row(text, {
+    env: 'API_PROTECTION_SECRET_ARN',
+    presence: 'optional',
+    readBy: 'extensionSecret (required in secret-header mode)',
+  }),
   // Synth-only settings of the query API: they shape the guardrails, not the Lambda env.
   // Contextual-grounding threshold. Provisional until an Evaluation calibrates it.
-  groundingThreshold: row(unit, { context: 'groundingThreshold', presence: 'optional', default: 0.7, readBy: 'createQueryGuardrails (the grounding guardrail)' }),
+  groundingThreshold: row(unit, {
+    context: 'groundingThreshold',
+    presence: 'optional',
+    default: 0.7,
+    readBy: 'createQueryGuardrails (the grounding guardrail)',
+  }),
   // The input-output guardrail's tier; `standard` routes it through the EU guardrail profile. The grounding
   // guardrail is always Standard (D-291).
-  guardrailTier: row(oneOf(GUARDRAIL_TIERS), { context: 'guardrailTier', presence: 'optional', default: 'classic', readBy: 'createQueryGuardrails (the input-output guardrail)' }),
+  guardrailTier: row(oneOf(GUARDRAIL_TIERS), {
+    context: 'guardrailTier',
+    presence: 'optional',
+    default: 'classic',
+    readBy: 'createQueryGuardrails (the input-output guardrail)',
+  }),
 } as const;
 
 type Rows = typeof QUERY_SETTINGS;
@@ -247,29 +386,33 @@ export type QueryResources = {
 };
 // The query Lambda's settings at cold start: a required or defaulted variable is always set.
 type QuerySettings = {
-  readonly [K in EnvKeys]: Optional<ValueOf<K>, Rows[K]['presence'] extends 'optional' ? Has<K, 'coldStartDefault'> : true>;
+  readonly [K in EnvKeys]: Optional<
+    ValueOf<K>,
+    Rows[K]['presence'] extends 'optional' ? Has<K, 'coldStartDefault'> : true
+  >;
 };
 
 const ROWS = Object.entries(QUERY_SETTINGS) as [QuerySettingKey, Row<unknown>][];
 const isUnset = (raw: unknown): boolean => raw === undefined || raw === null || raw === '';
 // The name in every message: both names when the setting has both, so the operator sees the context
 // key and the Lambda log shows the variable.
-const label = (r: Row<unknown>): string => [r.context, r.env && r.context ? `(${r.env})` : r.env].filter(Boolean).join(' ');
+const label = (r: Row<unknown>): string =>
+  [r.context, r.env && r.context ? `(${r.env})` : r.env].filter(Boolean).join(' ');
 
 // The parser of 1 setting, for a reader that has its own source (the production config).
-export function parseQuerySetting<K extends QuerySettingKey>(key: K, raw: unknown, name: string): ValueOf<K> {
+export const parseQuerySetting = <K extends QuerySettingKey>(key: K, raw: unknown, name: string): ValueOf<K> => {
   return (QUERY_SETTINGS[key].codec as Codec<ValueOf<K>>).parse(raw, name);
-}
+};
 
 // The reranker keeps at most the candidates it is given.
-function checkRerankSizes(candidates: unknown, kept: unknown): void {
+const checkRerankSizes = (candidates: unknown, kept: unknown): void => {
   if (typeof candidates === 'number' && typeof kept === 'number' && kept > candidates) {
     throw new Error(`passagesToModel (${kept}) must not be more than rerankCandidates (${candidates})`);
   }
-}
+};
 
 // Synth: every operator setting from the CDK context (`node.tryGetContext`).
-export function parseQueryContext(get: (contextKey: string) => unknown): QueryContext {
+export const parseQueryContext = (get: (contextKey: string) => unknown): QueryContext => {
   const settings: Record<string, unknown> = {};
   for (const [key, r] of ROWS) {
     if (!r.context) continue;
@@ -278,13 +421,13 @@ export function parseQueryContext(get: (contextKey: string) => unknown): QueryCo
   }
   checkRerankSizes(settings.rerankCandidates, settings.passagesToModel);
   return settings as QueryContext;
-}
+};
 
 // The application environment variables, declared by the settings rows.
 export const QUERY_ENV_NAMES: readonly string[] = ROWS.flatMap(([, r]) => (r.env ? [r.env] : []));
 
 // Synth: the query Lambda environment from the settings and the stacks' resources.
-export function toQueryLambdaEnv(settings: QueryContext, resources: QueryResources): Record<string, string> {
+export const toQueryLambdaEnv = (settings: QueryContext, resources: QueryResources): Record<string, string> => {
   const values: Record<string, unknown> = { ...settings, ...resources };
   const env: Record<string, string> = {};
   for (const [key, r] of ROWS) {
@@ -295,11 +438,11 @@ export function toQueryLambdaEnv(settings: QueryContext, resources: QueryResourc
     env[r.env] = encoded;
   }
   return env;
-}
+};
 
 // Cold start: the settings from the environment. A missing required variable is named; a bad value
 // fails with the same message as at synth; a variable no row lists is ignored (the runtime sets many).
-export function readQuerySettings(env: Readonly<Record<string, string | undefined>>): QuerySettings {
+export const readQuerySettings = (env: Readonly<Record<string, string | undefined>>): QuerySettings => {
   const settings: Record<string, unknown> = {};
   for (const [key, r] of ROWS) {
     if (!r.env) continue;
@@ -313,4 +456,4 @@ export function readQuerySettings(env: Readonly<Record<string, string | undefine
   }
   checkRerankSizes(settings.rerankCandidates, settings.passagesToModel);
   return settings as QuerySettings;
-}
+};

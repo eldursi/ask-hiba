@@ -47,8 +47,13 @@ const linksFrom = (page: string): Set<string> => {
     for (const target of linkTargets(readFileSync(source, 'utf8'))) {
       if (/^[a-z]+:/i.test(target) || target.startsWith('#')) continue;
       const path = target.split('#')[0]!;
-      const resolved = relative(DOCS, normalize(join(dirname(source), path))).split('\\').join('/');
-      const asPage = resolved.endsWith('.html') && existsSync(join(DOCS, resolved.replace(/\.html$/, '.md'))) ? resolved.replace(/\.html$/, '.md') : resolved;
+      const resolved = relative(DOCS, normalize(join(dirname(source), path)))
+        .split('\\')
+        .join('/');
+      const asPage =
+        resolved.endsWith('.html') && existsSync(join(DOCS, resolved.replace(/\.html$/, '.md')))
+          ? resolved.replace(/\.html$/, '.md')
+          : resolved;
       if (pages.includes(asPage) && asPage !== page) out.add(asPage);
     }
   }
@@ -73,7 +78,11 @@ describe('the docs site links every page', () => {
   it('every page is linked from the docs home (add a row to its section in docs/index.md)', () => {
     const home = linksFrom(HOME);
     // The ADRs are listed on the ADR index, which the docs home links.
-    expect(pages.filter((page) => page !== HOME && !page.startsWith('adr/0') && page !== 'adr/template.md' && !home.has(page))).toEqual([]);
+    expect(
+      pages.filter(
+        (page) => page !== HOME && !page.startsWith('adr/0') && page !== 'adr/template.md' && !home.has(page),
+      ),
+    ).toEqual([]);
   });
 
   it('every page has a link from another page besides the menu and the docs home (link it from a related page)', () => {
@@ -141,7 +150,10 @@ const pageAnchors = (page: string): Set<string> => {
 };
 
 describe('published docs URLs and anchors stay stable (tests/fixtures/docs-url-manifest.json)', () => {
-  const manifest = JSON.parse(readFileSync(repoPath('tests/fixtures/docs-url-manifest.json'), 'utf8')) as Record<string, string[]>;
+  const manifest = JSON.parse(readFileSync(repoPath('tests/fixtures/docs-url-manifest.json'), 'utf8')) as Record<
+    string,
+    string[]
+  >;
 
   it('tracks every current docs page in the URL manifest', () => {
     const untracked = pages.filter((p) => !(p in manifest));
@@ -158,7 +170,10 @@ describe('published docs URLs and anchors stay stable (tests/fixtures/docs-url-m
         if (!live.has(anchor)) missingAnchors.push(`${page}#${anchor}`);
       }
     }
-    expect({ missingPages, missingAnchors }, 'Preserve removed headings with <a id="..."> compatibility anchors or intentionally update tests/fixtures/docs-url-manifest.json').toEqual({
+    expect(
+      { missingPages, missingAnchors },
+      'Preserve removed headings with <a id="..."> compatibility anchors or intentionally update tests/fixtures/docs-url-manifest.json',
+    ).toEqual({
       missingPages: [],
       missingAnchors: [],
     });

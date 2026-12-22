@@ -4,14 +4,14 @@
 // 2 configured projects and spaces pass into the import · 3 the rest stays outside; the corpus is shared.
 // It plays on its own when the slide is shown (useAutoStep); print and export show step 3.
 // Project and space names are illustrative.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
-import AToken from './AToken.vue'
-import { useAutoStep } from './useAutoStep'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
+import AToken from './AToken.vue';
+import { useAutoStep } from './useAutoStep';
 
-const s = useAutoStep(3)
+const s = useAutoStep(3);
 const items = [
   { y: 78, t: 'payments-api', ok: true },
   { y: 124, t: 'platform-docs', ok: true },
@@ -19,25 +19,36 @@ const items = [
   { y: 262, t: 'PAY space', ok: true },
   { y: 308, t: 'ENG space', ok: true },
   { y: 354, t: 'HR-CASES space', ok: false },
-]
-const GATE = 390
+];
+const GATE = 390;
 // The configuration wall, with an opening at each configured item.
 const wall = computed(() => {
-  const open = items.filter(i => i.ok).map(i => i.y).sort((a, b) => a - b)
-  let y = 30, d = ''
-  for (const o of open) { d += `M${GATE},${y} L${GATE},${o - 17} `; y = o + 17 }
-  return d + `M${GATE},${y} L${GATE},385`
-})
+  const open = items
+    .filter((i) => i.ok)
+    .map((i) => i.y)
+    .sort((a, b) => a - b);
+  let y = 30,
+    d = '';
+  for (const o of open) {
+    d += `M${GATE},${y} L${GATE},${o - 17} `;
+    y = o + 17;
+  }
+  return d + `M${GATE},${y} L${GATE},385`;
+});
 const bucket = (x: number, y: number, w: number, h: number) => {
-  const x0 = x - w / 2, x1 = x + w / 2, y0 = y - h / 2, y1 = y + h / 2, e = 10
-  return `M${x0},${y0 + e} A${w / 2},${e} 0 0 1 ${x1},${y0 + e} L${x1},${y1 - e} A${w / 2},${e} 0 0 1 ${x0},${y1 - e} Z M${x0},${y0 + e} A${w / 2},${e} 0 0 0 ${x1},${y0 + e}`
-}
+  const x0 = x - w / 2,
+    x1 = x + w / 2,
+    y0 = y - h / 2,
+    y1 = y + h / 2,
+    e = 10;
+  return `M${x0},${y0 + e} A${w / 2},${e} 0 0 1 ${x1},${y0 + e} L${x1},${y1 - e} A${w / 2},${e} 0 0 1 ${x0},${y1 - e} Z M${x0},${y0 + e} A${w / 2},${e} 0 0 0 ${x1},${y0 + e}`;
+};
 const captions = [
   'GitLab projects and Confluence spaces: not every one is for everyone',
   'The deployment configuration names the projects and spaces to import',
   'Only configured projects and spaces are imported',
   'The rest stays outside; there is no per-document access control',
-]
+];
 </script>
 
 <template>

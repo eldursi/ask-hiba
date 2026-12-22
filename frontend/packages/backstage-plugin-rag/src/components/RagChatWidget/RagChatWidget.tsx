@@ -39,7 +39,7 @@ const useStyles = makeStyles(
       overflow: 'hidden',
     },
   }),
-  { name: 'RagChatWidget' }
+  { name: 'RagChatWidget' },
 );
 
 /**
@@ -48,7 +48,7 @@ const useStyles = makeStyles(
  * keeps the answer and any request in flight. On a screen narrower than 600 px the panel is full
  * width.
  */
-export function RagChatWidget(): React.JSX.Element {
+export const RagChatWidget = (): React.JSX.Element => {
   const classes = useStyles();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -122,4 +122,4 @@ export function RagChatWidget(): React.JSX.Element {
       </Drawer>
     </>
   );
-}
+};

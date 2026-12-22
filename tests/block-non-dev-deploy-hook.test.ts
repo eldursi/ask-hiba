@@ -8,14 +8,14 @@ import { repoPath } from './support/repo.js';
 
 const HOOK = repoPath('scripts/block-non-dev-deploy.sh');
 
-function hook(command: string) {
+const hook = (command: string) => {
   // Run it directly, not via bash, as Claude Code does: a lost executable bit then fails here.
   const r = spawnSync(HOOK, [], {
     input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }),
     encoding: 'utf8',
   });
   return { code: r.status, err: r.stderr };
-}
+};
 
 describe('block-non-dev-deploy hook', () => {
   it.each([

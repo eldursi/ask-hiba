@@ -25,7 +25,7 @@ const SOURCE = example.commit.request.source;
 // One hour after the example run was indexed: inside the 48-hour warning threshold.
 const NOW = Date.parse(example.commit.indexedAt) + 60 * 60 * 1_000;
 
-function gateOver(item: Record<string, unknown>): DynamoFreshnessCheck {
+const gateOver = (item: Record<string, unknown>): DynamoFreshnessCheck => {
   const client: AwsSendClient = {
     async send() {
       return { Responses: { control: [item] } };
@@ -36,11 +36,16 @@ function gateOver(item: Record<string, unknown>): DynamoFreshnessCheck {
     requiredSources: [SOURCE],
     indexWarnAfterHours: 48,
   });
-}
+};
 
 describe('source-record contract: the TypeScript reader', () => {
-  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(NOW); });
-  afterEach(() => { vi.useRealTimers(); });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('reads the key the ingestion writer writes', () => {
     expect(example.item[CONTRACT.partitionKey]).toBe(`${CONTRACT.lastCompleteSync.pkPrefix}${SOURCE}`);
@@ -50,7 +55,11 @@ describe('source-record contract: the TypeScript reader', () => {
   // The reader dates the index from `snapshotCapturedAt` and reads `partial` as written.
   it('reads the last complete sync item the ingestion writer produces, partial included', async () => {
     expect(await gateOver(example.item).readIndex()).toEqual({
-      index: { updatedAt: new Date(String(example.item.snapshotCapturedAt)).toISOString(), stale: false, partial: example.item.partial },
+      index: {
+        updatedAt: new Date(String(example.item.snapshotCapturedAt)).toISOString(),
+        stale: false,
+        partial: example.item.partial,
+      },
     });
   });
 

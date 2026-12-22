@@ -71,24 +71,29 @@ export class JudgeError extends Error {
 }
 
 /** The expected answer of an evaluation set case, or null when the case states none. */
-export function referenceAnswer(testCase: JudgeCase): string | null {
+export const referenceAnswer = (testCase: JudgeCase): string | null => {
   const fragment = testCase.expectAnswerContains;
   return fragment ? `The answer states: ${fragment}.` : null;
-}
+};
 
-const hexId = (seed: string, length: number): string => createHash('sha256').update(seed).digest('hex').slice(0, length);
+const hexId = (seed: string, length: number): string =>
+  createHash('sha256').update(seed).digest('hex').slice(0, length);
 
 type SpanDocument = Record<string, unknown>;
 
 /** 3 spans in 1 trace: agent turn, search (tool call) and model call. */
-export function agentcoreSpans(
+export const agentcoreSpans = (
   testCase: JudgeCase,
   observation: JudgeObservation,
   options: { sessionId: string; startNs: number },
-): SpanDocument[] {
+): SpanDocument[] => {
   const { sessionId, startNs } = options;
   const traceId = hexId(`${sessionId}/${testCase.id}`, 32);
-  const [agentId, toolId, chatId] = ['agent', 'tool', 'chat'].map((n) => hexId(`${traceId}/${n}`, 16)) as [string, string, string];
+  const [agentId, toolId, chatId] = ['agent', 'tool', 'chat'].map((n) => hexId(`${traceId}/${n}`, 16)) as [
+    string,
+    string,
+    string,
+  ];
   const question = testCase.query ?? '';
   const answer = observation.answer ?? '';
   const passages =
@@ -97,7 +102,14 @@ export function agentcoreSpans(
       .map((c, i) => `[${i + 1}] ${c.snippet}`)
       .join('\n\n') || 'No passages found.';
 
-  const span = (spanId: string, name: string, start: number, end: number, attributes: SpanDocument, parent?: string): SpanDocument => ({
+  const span = (
+    spanId: string,
+    name: string,
+    start: number,
+    end: number,
+    attributes: SpanDocument,
+    parent?: string,
+  ): SpanDocument => ({
     traceId,
     spanId,
     name,
@@ -138,15 +150,22 @@ export function agentcoreSpans(
       startNs + 5 * second,
       {
         'gen_ai.operation.name': 'chat',
-        'gen_ai.input.messages': JSON.stringify([{ role: 'user', content: `Question: ${question}\n\nPassages:\n${passages}` }]),
+        'gen_ai.input.messages': JSON.stringify([
+          { role: 'user', content: `Question: ${question}\n\nPassages:\n${passages}` },
+        ]),
         'gen_ai.output.messages': JSON.stringify([{ role: 'assistant', content: answer }]),
       },
       agentId,
     ),
   ];
-}
+};
 
-async function evaluate(client: EvaluateClient, evaluatorId: string, spans: SpanDocument[], reference?: SpanDocument): Promise<EvaluationResult & { value: number }> {
+const evaluate = async (
+  client: EvaluateClient,
+  evaluatorId: string,
+  spans: SpanDocument[],
+  reference?: SpanDocument,
+): Promise<EvaluationResult & { value: number }> => {
   let results: readonly EvaluationResult[];
   try {
     const response = await client.send(
@@ -166,10 +185,10 @@ async function evaluate(client: EvaluateClient, evaluatorId: string, spans: Span
     throw new JudgeError(`${evaluatorId}: no score (${result.errorMessage || 'empty result'})`);
   }
   return result as EvaluationResult & { value: number };
-}
+};
 
 /** A judge over a `BedrockAgentCoreClient` (or a fake with the same `send` method). */
-export function agentcoreJudge(client: EvaluateClient): Judge {
+export const agentcoreJudge = (client: EvaluateClient): Judge => {
   return async (testCase, observation) => {
     const sessionId = `eval-${testCase.id}-${randomUUID().replaceAll('-', '')}`; // 33+ characters, like an AgentCore session id
     const spans = agentcoreSpans(testCase, observation, { sessionId, startNs: Date.now() * 1_000_000 });
@@ -192,9 +211,9 @@ export function agentcoreJudge(client: EvaluateClient): Judge {
       refusal: refusal.label ?? null,
     };
   };
-}
+};
 
 /** The real judge. */
-export function bedrockAgentcoreJudge(region = 'eu-west-1'): Judge {
+export const bedrockAgentcoreJudge = (region = 'eu-west-1'): Judge => {
   return agentcoreJudge(new BedrockAgentCoreClient({ region }) as unknown as EvaluateClient);
-}
+};

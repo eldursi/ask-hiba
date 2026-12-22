@@ -2,35 +2,35 @@
 // Walkthrough: how we import: webhooks considered, a scheduled sync twice a day chosen for simplicity (D-211; schedule: infra/constructs/sync-timing.ts,
 // SYNC_SCHEDULE_HOURS_UTC = [3, 12], so the longest gap is 15 h). Steps: 0 the 2 options ·
 // 1 the event-driven flow · 2 its costs · 3 the scheduled flow and its cost.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import ANode from './ANode.vue'
-import AEdge from './AEdge.vue'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import ANode from './ANode.vue';
+import AEdge from './AEdge.vue';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 const ev = [
   { y: 90, t: 'Source', sub: 'GitLab, Confluence' },
   { y: 170, t: 'Webhook', sub: 'per change' },
   { y: 250, t: 'Public endpoint', sub: 'receiver' },
   { y: 330, t: 'Queue', sub: 'then import' },
-]
+];
 const sc = [
   { y: 90, t: 'Scheduler', sub: '03:00, 12:00 UTC' },
   { y: 170, t: 'Full listing', sub: 'each project or space' },
   { y: 250, t: 'Reconcile', sub: 'changes and deletions' },
   { y: 330, t: 'Corpus bucket', sub: 'documents' },
-]
+];
 const risks = [
   { y: 84, a: 'Confluence: needs an app;', b: 'no feed reports deletions' },
   { y: 244, a: 'Needs a public receiver;', b: 'our token is read-only' },
-]
+];
 const captions = [
   'We considered 2 ways to learn what changed in GitLab and Confluence',
   'Webhooks: each change calls a public endpoint',
   'Their cost: a public receiver, a Confluence app, and no deletion events',
   'For simplicity: a scheduled sync twice a day, at 03:00 and 12:00 UTC',
-]
+];
 </script>
 
 <template>

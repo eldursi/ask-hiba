@@ -21,8 +21,15 @@ import type { ConfluenceSource, PageSummary } from './confluence-source.js';
 import { WaitRequired } from './retry.js';
 import type { ListOutcome, Listing, ReadResult, Ref, ScopeAdapter } from './scope-adapter.js';
 import type {
-  ConfluenceCursor, ConfluenceLabelListing, ConfluenceLabelPagesListing, ConfluencePagesListing, ConfluenceRef, Cursor, FoundPage,
-  ListingStage, ScopeState,
+  ConfluenceCursor,
+  ConfluenceLabelListing,
+  ConfluenceLabelPagesListing,
+  ConfluencePagesListing,
+  ConfluenceRef,
+  Cursor,
+  FoundPage,
+  ListingStage,
+  ScopeState,
 } from './state.js';
 
 /** The saved listing of a Confluence space, in the phase it is in. */
@@ -36,9 +43,17 @@ export const pageToken = (version: number, deprecated: boolean, title: string): 
 const keyOf = (pageId: string): string => `${pageId}.html`;
 
 export class ConfluenceScopeAdapter implements ScopeAdapter {
-  constructor(private readonly source: ConfluenceSource, private readonly space: string) {}
+  constructor(
+    private readonly source: ConfluenceSource,
+    private readonly space: string,
+  ) {}
 
-  async list(state: ScopeState, scope: string, resume: ListingStage | null, shouldStop: () => boolean): Promise<ListOutcome> {
+  async list(
+    state: ScopeState,
+    scope: string,
+    resume: ListingStage | null,
+    shouldStop: () => boolean,
+  ): Promise<ListOutcome> {
     if (scope !== this.space) throw new RangeError(`this adapter reads ${this.space}, not ${scope}`);
     let current: Stage;
     let started = false;
@@ -47,7 +62,7 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
         current = resume as Stage; // the state parser accepts only these phases for Confluence
       } else {
         const known = (state.cursor as ConfluenceCursor | null)?.spaceId;
-        const spaceId = known ?? await this.source.spaceId(this.space);
+        const spaceId = known ?? (await this.source.spaceId(this.space));
         started = known === undefined; // resolving the space id was a request
         current = { stage: 'listing', kind: 'inventory', target: { spaceId }, phase: 'pages', next: null, found: [] };
       }
@@ -71,7 +86,9 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
   }
 
   /** 1 request of the phase `current` is in, and the listing after it: the next stage, or the finished set. */
-  private async step(current: Stage): Promise<{ stage: Stage } | { done: { found: readonly FoundPage[]; labelled: readonly string[] } }> {
+  private async step(
+    current: Stage,
+  ): Promise<{ stage: Stage } | { done: { found: readonly FoundPage[]; labelled: readonly string[] } }> {
     const { target, found } = current;
     const { spaceId } = target;
     const base = { stage: 'listing', kind: 'inventory', target } as const;
@@ -86,7 +103,12 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     if (current.phase === 'pages') {
       const [batch, next] = await this.source.listSpacePage(this.space, spaceId, current.next);
       const all = [...found, ...batch.map((p: PageSummary): FoundPage => [p.pageId, p.version, p.title])];
-      return { stage: next === null ? { ...base, phase: 'label', next: null, found: all, labelIds: [] } : { ...base, phase: 'pages', next, found: all } };
+      return {
+        stage:
+          next === null
+            ? { ...base, phase: 'label', next: null, found: all, labelIds: [] }
+            : { ...base, phase: 'pages', next, found: all },
+      };
     }
     const page = await this.source.findDeprecatedLabel(this.space, spaceId, current.next);
     const labelIds = [...current.labelIds, ...page.labelIds];
@@ -96,7 +118,12 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
   }
 
   /** Refs: new, changed, refetch or held-back-unread pages, and held-back pages listed at another token. Removals: stored keys the space did not report. */
-  private inventory(state: ScopeState, found: readonly FoundPage[], labelledIds: readonly string[], target: Cursor): Listing {
+  private inventory(
+    state: ScopeState,
+    found: readonly FoundPage[],
+    labelledIds: readonly string[],
+    target: Cursor,
+  ): Listing {
     const labelled = new Set(labelledIds);
     const refetch = new Set(state.refetch);
     const refs = new Map<string, Ref>();
@@ -105,12 +132,22 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
       const v = pageToken(version, labelled.has(pageId), title);
       const held = state.heldBack[key];
       // A held-back page listed at another token than the held-back one is read again, even at its stored token.
-      if (state.docs[key]?.v !== v || refetch.has(key) || held?.reason === 'unread-3-runs' || (held !== undefined && held.v !== v)) {
+      if (
+        state.docs[key]?.v !== v ||
+        refetch.has(key) ||
+        held?.reason === 'unread-3-runs' ||
+        (held !== undefined && held.v !== v)
+      ) {
         refs.set(key, { key, pageId, title, v });
       }
     }
     const listed = new Set(found.map(([pageId]) => keyOf(pageId)));
-    return { kind: 'inventory', target, refs: [...refs.values()], removals: Object.keys(state.docs).filter((key) => !listed.has(key)) };
+    return {
+      kind: 'inventory',
+      target,
+      refs: [...refs.values()],
+      removals: Object.keys(state.docs).filter((key) => !listed.has(key)),
+    };
   }
 
   async read(ref: Ref, _target: Cursor): Promise<ReadResult> {
@@ -118,7 +155,13 @@ export class ConfluenceScopeAdapter implements ScopeAdapter {
     if (v === null) throw new RangeError(`${ref.key}: a Confluence ref carries the token of its listing`);
     const { pageId, title } = ref as ConfluenceRef;
     // The client takes the version and title of the listing only as fallbacks for a missing field of the answer.
-    const summary: PageSummary = { space: this.space, pageId, version: Number.parseInt(v, 10), title, deprecated: v.split(':')[1] === '1' };
+    const summary: PageSummary = {
+      space: this.space,
+      pageId,
+      version: Number.parseInt(v, 10),
+      title,
+      deprecated: v.split(':')[1] === '1',
+    };
     const page = await this.source.readPage(summary);
     if (page === null) return { kind: 'unread', v, reason: 'page read failed after retries' };
     return { kind: 'read', doc: { body: pageText(page), metadata: buildPageMetadata(page) }, v };

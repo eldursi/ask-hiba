@@ -18,7 +18,12 @@ const OBS = {
   traceId: 't-1',
   refused: false,
   answer: 'Application logs are retained for 90 days.',
-  citations: [{ sourceUri: 's3://corpus/gitlab/meridian/handbook/security/data-classification.md', snippet: 'Application logs: 90 days.' }],
+  citations: [
+    {
+      sourceUri: 's3://corpus/gitlab/meridian/handbook/security/data-classification.md',
+      snippet: 'Application logs: 90 days.',
+    },
+  ],
 };
 
 type Span = Record<string, any>;
@@ -44,7 +49,11 @@ describe('agentcoreSpans', () => {
   });
   it('every span uses the generic scope and names its role', () => {
     expect(SCOPE_NAME.startsWith('opentelemetry.instrumentation.')).toBe(true);
-    expect(spans.map((s) => s.attributes['gen_ai.operation.name']).sort()).toEqual(['chat', 'execute_tool', 'invoke_agent']);
+    expect(spans.map((s) => s.attributes['gen_ai.operation.name']).sort()).toEqual([
+      'chat',
+      'execute_tool',
+      'invoke_agent',
+    ]);
     for (const s of spans) expect(s.scope.name).toBe(SCOPE_NAME);
   });
   it('the agent span holds question and answer', () => {
@@ -54,7 +63,11 @@ describe('agentcoreSpans', () => {
     expect(agent).not.toHaveProperty('parentSpanId');
   });
   it('an answer without snippets gets no passages', () => {
-    const s = agentcoreSpans(CASE, { ...OBS, citations: [{ sourceUri: 's3://corpus/x.md' }] }, { sessionId: 'eval-f1-0002', startNs: 1_000_000_000 }) as Span[];
+    const s = agentcoreSpans(
+      CASE,
+      { ...OBS, citations: [{ sourceUri: 's3://corpus/x.md' }] },
+      { sessionId: 'eval-f1-0002', startNs: 1_000_000_000 },
+    ) as Span[];
     expect(role(s, 'execute_tool').attributes['gen_ai.tool.call.result']).toBe('No passages found.');
   });
   it('the passages reach the judge as a tool result', () => {
@@ -80,7 +93,14 @@ const DEFAULT: Record<string, [number, string]> = {
 
 type Input = { evaluatorId: string; evaluationInput: { sessionSpans: Span[] }; evaluationReferenceInputs?: Span[] };
 
-function fakeClient(opts: { scores?: Record<string, [number, string]>; error?: Error; errors?: Record<string, object>; empty?: boolean } = {}) {
+const fakeClient = (
+  opts: {
+    scores?: Record<string, [number, string]>;
+    error?: Error;
+    errors?: Record<string, object>;
+    empty?: boolean;
+  } = {},
+) => {
   const scores = { ...DEFAULT, ...opts.scores };
   const calls: Input[] = [];
   const client = {
@@ -90,13 +110,14 @@ function fakeClient(opts: { scores?: Record<string, [number, string]>; error?: E
       if (opts.error) throw opts.error;
       if (opts.empty) return { evaluationResults: [] };
       const evaluator = input.evaluatorId;
-      if (opts.errors?.[evaluator]) return { evaluationResults: [{ evaluatorId: evaluator, ...opts.errors[evaluator] }] };
+      if (opts.errors?.[evaluator])
+        return { evaluationResults: [{ evaluatorId: evaluator, ...opts.errors[evaluator] }] };
       const [value, label] = scores[evaluator]!;
       return { evaluationResults: [{ evaluatorId: evaluator, value, label, explanation: `${evaluator} explained` }] };
     },
   };
   return { client, calls };
-}
+};
 
 describe('agentcoreJudge', () => {
   it('calls the 4 built-in judges 1 per call by id', async () => {
@@ -114,7 +135,9 @@ describe('agentcoreJudge', () => {
     }
   });
   it('returns the scores and labels', async () => {
-    const { client } = fakeClient({ scores: { 'Builtin.Faithfulness': [0.75, 'Generally Yes'], 'Builtin.Refusal': [1, 'Yes'] } });
+    const { client } = fakeClient({
+      scores: { 'Builtin.Faithfulness': [0.75, 'Generally Yes'], 'Builtin.Refusal': [1, 'Yes'] },
+    });
     expect(await agentcoreJudge(client)(CASE, OBS)).toEqual({
       faithfulness: 0.75,
       correctness: 1,
@@ -135,7 +158,8 @@ describe('agentcoreJudge', () => {
   it('the other judges get no reference input', async () => {
     const { client, calls } = fakeClient();
     await agentcoreJudge(client)(CASE, OBS);
-    for (const c of calls) if (c.evaluatorId !== 'Builtin.Correctness') expect(c).not.toHaveProperty('evaluationReferenceInputs');
+    for (const c of calls)
+      if (c.evaluatorId !== 'Builtin.Correctness') expect(c).not.toHaveProperty('evaluationReferenceInputs');
   });
   it('a case without an expected answer skips correctness', async () => {
     const { client, calls } = fakeClient();
@@ -155,7 +179,9 @@ describe('agentcoreJudge', () => {
     expect(sessions[0]).not.toBe(sessions[4]);
   });
   it('a client error is a judge error', async () => {
-    await expect(agentcoreJudge(fakeClient({ error: new Error('AccessDenied') }).client)(CASE, OBS)).rejects.toBeInstanceOf(JudgeError);
+    await expect(
+      agentcoreJudge(fakeClient({ error: new Error('AccessDenied') }).client)(CASE, OBS),
+    ).rejects.toBeInstanceOf(JudgeError);
   });
   it('a result without a value is a judge error, never a zero', async () => {
     const { client } = fakeClient({ errors: { 'Builtin.Faithfulness': { errorMessage: 'model throttled' } } });

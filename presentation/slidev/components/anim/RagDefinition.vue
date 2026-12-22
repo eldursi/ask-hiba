@@ -3,20 +3,26 @@
 // Sources: Lewis et al. 2020 (arXiv 2005.11401, the term); AWS "What is RAG?" (definition, augment step);
 // Gao et al. 2023 (arXiv 2312.10997, naive RAG: indexing, retrieval, generation).
 // Steps: 0 the term · 1 retrieval · 2 augmented · 3 generation · 4 the definition and what it gives us.
-import { computed } from 'vue'
-import AnimStage from './AnimStage.vue'
-import { stroke, tint, type Kind } from './step'
+import { computed } from 'vue';
+import AnimStage from './AnimStage.vue';
+import { stroke, tint, type Kind } from './step';
 
-const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 })
-const s = computed(() => props.step)
+const props = withDefaults(defineProps<{ step?: number }>(), { step: 0 });
+const s = computed(() => props.step);
 
-const words: { w: string, at: number, k: Kind, what: string, how: string }[] = [
-  { w: 'Retrieval', at: 1, k: 'p', what: 'Find the chunks that match the question', how: 'in a knowledge source outside the model' },
+const words: { w: string; at: number; k: Kind; what: string; how: string }[] = [
+  {
+    w: 'Retrieval',
+    at: 1,
+    k: 'p',
+    what: 'Find the chunks that match the question',
+    how: 'in a knowledge source outside the model',
+  },
   { w: 'Augmented', at: 2, k: 'x', what: 'Add those chunks to the prompt', how: 'together with the question' },
   { w: 'Generation', at: 3, k: 'q', what: 'The LLM writes the answer', how: 'from the chunks it was given' },
-]
-const X = (i: number) => 160 + i * 290
-const gives = ['knowledge beyond its training', 'kept current, no retraining', 'answers that name sources']
+];
+const X = (i: number) => 160 + i * 290;
+const gives = ['knowledge beyond its training', 'kept current, no retraining', 'answers that name sources'];
 
 const captions = [
   'Retrieval-augmented generation: 3 words, 3 steps',
@@ -24,7 +30,7 @@ const captions = [
   'Augmented: put them in the prompt with the question',
   'Generation: the model answers from them',
   '', // step 4: the definition on the slide says it; no caption (owner, 2026-12-03)
-]
+];
 </script>
 
 <template>

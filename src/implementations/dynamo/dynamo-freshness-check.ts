@@ -34,10 +34,12 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
     if (this.sources.length === 0) return { index: unknown };
     const keys = this.sources.map((source) => ({ pk: `${LAST_COMPLETE_SYNC_PK_PREFIX}${source}` }));
     try {
-      const response = (await this.client.send(new BatchGetCommand({
-        // Read the latest committed source records.
-        RequestItems: { [this.config.tableName]: { Keys: keys, ConsistentRead: true } },
-      }))) as {
+      const response = (await this.client.send(
+        new BatchGetCommand({
+          // Read the latest committed source records.
+          RequestItems: { [this.config.tableName]: { Keys: keys, ConsistentRead: true } },
+        }),
+      )) as {
         Responses?: Record<string, FreshnessItem[]>;
         UnprocessedKeys?: Record<string, { Keys?: unknown[] }>;
       };
@@ -68,12 +70,17 @@ export class DynamoFreshnessCheck implements FreshnessCheck {
     for (const source of this.sources) {
       const item = byKey.get(`${LAST_COMPLETE_SYNC_PK_PREFIX}${source}`);
       if (item?.partial === true) partial = true;
-      const capturedAt = typeof item?.snapshotCapturedAt === 'string' ? Date.parse(item.snapshotCapturedAt) : Number.NaN;
+      const capturedAt =
+        typeof item?.snapshotCapturedAt === 'string' ? Date.parse(item.snapshotCapturedAt) : Number.NaN;
       const indexedAt = typeof item?.indexedAt === 'string' ? Date.parse(item.indexedAt) : Number.NaN;
       const hasJob = typeof item?.jobId === 'string' && item.jobId.trim().length > 0;
       if (
-        !Number.isFinite(capturedAt) || !Number.isFinite(indexedAt) || !hasJob ||
-        capturedAt > now + CLOCK_SKEW_MS || indexedAt > now + CLOCK_SKEW_MS || indexedAt + CLOCK_SKEW_MS < capturedAt
+        !Number.isFinite(capturedAt) ||
+        !Number.isFinite(indexedAt) ||
+        !hasJob ||
+        capturedAt > now + CLOCK_SKEW_MS ||
+        indexedAt > now + CLOCK_SKEW_MS ||
+        indexedAt + CLOCK_SKEW_MS < capturedAt
       ) {
         unknown = true;
       } else if (oldest === null || capturedAt < oldest) {

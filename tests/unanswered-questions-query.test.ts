@@ -39,14 +39,30 @@ describe('unanswered-questions saved query', () => {
     const guard = new RegExp(/@message not like \/([^/]+)\//.exec(q)![1]!);
     const written = async (steps: Step[]): Promise<string> => {
       const messages: string[] = [];
-      const client = { send: async (cmd: { input: { logEvents?: { message: string }[] } }) => { messages.push(...(cmd.input.logEvents ?? []).map((e) => e.message)); return {}; } };
-      await new CloudWatchAuditLog(client as never, { logGroupName: 'g', logStreamName: 's' })
-        .recordQuery({ timestamp: '2026-12-16T00:00:00.000Z', queryText: 'q "type":"no-evidence"', outcome: 'refused', status: 200, steps });
+      const client = {
+        send: async (cmd: { input: { logEvents?: { message: string }[] } }) => {
+          messages.push(...(cmd.input.logEvents ?? []).map((e) => e.message));
+          return {};
+        },
+      };
+      await new CloudWatchAuditLog(client as never, { logGroupName: 'g', logStreamName: 's' }).recordQuery({
+        timestamp: '2026-12-16T00:00:00.000Z',
+        queryText: 'q "type":"no-evidence"',
+        outcome: 'refused',
+        status: 200,
+        steps,
+      });
       return messages[0]!;
     };
-    const late = await written([{ step: 0, type: 'session-read-failed' }, { step: 1, type: 'non-answer-check', detail: 'NO_ANSWER' }]);
+    const late = await written([
+      { step: 0, type: 'session-read-failed' },
+      { step: 1, type: 'non-answer-check', detail: 'NO_ANSWER' },
+    ]);
     expect(reason.test(late) && !guard.test(late)).toBe(true);
-    const masked = await written([{ step: 0, type: 'guardrail-intervened/output', detail: 'INTERVENED' }, { step: 1, type: 'no-evidence' }]);
+    const masked = await written([
+      { step: 0, type: 'guardrail-intervened/output', detail: 'INTERVENED' },
+      { step: 1, type: 'no-evidence' },
+    ]);
     expect(guard.test(masked)).toBe(true);
     // The question text itself contains the reason string; only a step may satisfy the filter.
     expect(reason.test(await written([{ step: 0, type: 'grounding-block' }]))).toBe(false);

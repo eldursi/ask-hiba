@@ -3,14 +3,19 @@
 // (`:step="$clicks"`); children read it through `useAnimStep()` and decide what shows,
 // what is highlighted and which token travels. Print and PDF export pass the last click,
 // so the final state is a complete static diagram.
-import { computed, provide } from 'vue'
-import { ANIM_STEP } from './step'
+import { computed, provide } from 'vue';
+import { ANIM_STEP } from './step';
 
-const props = withDefaults(defineProps<{ step?: number, w?: number, h?: number, caption?: string[] }>(), {
-  step: 0, w: 900, h: 420,
-})
-provide(ANIM_STEP, computed(() => props.step))
-const line = computed(() => props.caption?.[Math.min(props.step, (props.caption?.length ?? 1) - 1)] ?? '')
+const props = withDefaults(defineProps<{ step?: number; w?: number; h?: number; caption?: string[] }>(), {
+  step: 0,
+  w: 900,
+  h: 420,
+});
+provide(
+  ANIM_STEP,
+  computed(() => props.step),
+);
+const line = computed(() => props.caption?.[Math.min(props.step, (props.caption?.length ?? 1) - 1)] ?? '');
 </script>
 
 <template>

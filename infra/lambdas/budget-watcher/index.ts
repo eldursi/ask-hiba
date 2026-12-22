@@ -28,8 +28,7 @@ export interface BudgetNotificationExpectation {
 }
 
 export type BudgetNotificationCheck =
-  | { readonly ok: true; readonly budgetName: string }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly budgetName: string } | { readonly ok: false; readonly reason: string };
 
 export interface BudgetWatcherConfig {
   readonly spendStop: SpendStopConfig;
@@ -37,12 +36,11 @@ export interface BudgetWatcherConfig {
 }
 
 export type BudgetWatcherOutcome =
-  | { readonly engaged: true; readonly budgetName: string }
-  | { readonly engaged: false; readonly reason: string };
+  { readonly engaged: true; readonly budgetName: string } | { readonly engaged: false; readonly reason: string };
 
 // Idempotent: engaging an already-engaged switch is a harmless overwrite. Records who/when for the
 // audit trail and the Spend stop runbook (manual reset clears `engaged`).
-export async function setSpendStop(client: SendClient, config: SpendStopConfig): Promise<void> {
+export const setSpendStop = async (client: SendClient, config: SpendStopConfig): Promise<void> => {
   await client.send(
     new PutCommand({
       TableName: config.tableName,
@@ -54,17 +52,17 @@ export async function setSpendStop(client: SendClient, config: SpendStopConfig):
       },
     }),
   );
-}
+};
 
-function asObject(value: unknown): Record<string, unknown> | undefined {
+const asObject = (value: unknown): Record<string, unknown> | undefined => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-}
+};
 
-function asString(value: unknown): string | undefined {
+const asString = (value: unknown): string | undefined => {
   return typeof value === 'string' ? value : undefined;
-}
+};
 
 // Identifies the budget a Budgets notification refers to, or undefined if the body is not
 // recognisably a Budgets notification for `accountId`.
@@ -80,21 +78,21 @@ function asString(value: unknown): string | undefined {
 // wording, this returns undefined and the Budget watcher declines to engage (see the fail-safe note at the
 // top of the file) - a missed trip is recoverable from the cost dashboards; a spurious trip is an
 // outage. The budget's own CloudWatch/Budgets alerting remains the backstop's backstop.
-function identifyBudgetMessage(message: string, accountId: string): string | undefined {
+const identifyBudgetMessage = (message: string, accountId: string): string | undefined => {
   if (!/AWS\s+Budget\s+Notification/i.test(message)) return undefined;
   if (!message.includes(accountId)) return undefined;
   const name = /\b(?:Budget Name|for budget):[ \t]*([^\n]*)/i.exec(message)?.[1];
   return name?.trim().replace(/\.$/, '').trim() || undefined;
-}
+};
 
 // Returns ok:true ONLY when every record in the event is an SNS delivery from the expected topic
 // carrying a Budgets notification for the expected account. Anything else - a different topic, a
 // different account, a non-SNS invoke, a hand-rolled test publish - is ok:false with a reason for the logs.
 // CostControlConstruct always sets the expected topic and account.
-export function identifyBudgetNotification(
+export const identifyBudgetNotification = (
   event: unknown,
   expected: BudgetNotificationExpectation,
-): BudgetNotificationCheck {
+): BudgetNotificationCheck => {
   const records = asObject(event)?.Records;
   if (!Array.isArray(records) || records.length === 0) return { ok: false, reason: 'event carries no SNS Records' };
 
@@ -114,19 +112,21 @@ export function identifyBudgetNotification(
     budgetName ??= name;
   }
   return { ok: true, budgetName: budgetName! };
-}
+};
 
 // Validate-then-engage. Exported (client-injected) so the decision is unit-testable without AWS.
 // The engage path logs SPEND_STOP_SET_LOG_EVENT: CostControlConstruct alarms on that term, so a
 // trip is never silent.
-export async function handleBudgetEvent(
+export const handleBudgetEvent = async (
   client: SendClient,
   config: BudgetWatcherConfig,
   event: unknown,
-): Promise<BudgetWatcherOutcome> {
+): Promise<BudgetWatcherOutcome> => {
   const check = identifyBudgetNotification(event, config.expected);
   if (!check.ok) {
-    console.warn(`${BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT} ${JSON.stringify({ event: 'budget-notification-not-engaged', reason: check.reason })}`);
+    console.warn(
+      `${BUDGET_WATCHER_UNRECOGNISED_LOG_EVENT} ${JSON.stringify({ event: 'budget-notification-not-engaged', reason: check.reason })}`,
+    );
     return { engaged: false, reason: check.reason };
   }
   await setSpendStop(client, config.spendStop);
@@ -139,18 +139,18 @@ export async function handleBudgetEvent(
     })}`,
   );
   return { engaged: true, budgetName: check.budgetName };
-}
+};
 
 // The construct sets all 3; an empty value would weaken the sender check, so a missing one fails the call.
-function requiredEnv(name: string): string {
+const requiredEnv = (name: string): string => {
   const value = process.env[name];
   if (!value) throw new Error(`${name} not set`);
   return value;
-}
+};
 const doc = DynamoDBDocumentClient.from(new DynamoDBClient({}));
 
 // SNS-triggered entry point. Thin wrapper: read env, delegate to the injectable core.
-export async function handler(event: unknown): Promise<void> {
+export const handler = async (event: unknown): Promise<void> => {
   await handleBudgetEvent(
     doc,
     {
@@ -162,4 +162,4 @@ export async function handler(event: unknown): Promise<void> {
     },
     event,
   );
-}
+};

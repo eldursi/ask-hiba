@@ -125,7 +125,12 @@ export class InvalidEvent extends Error {
  * an unreadable project or space, D-74); the next commit without them clears it, because the Put replaces
  * the item.
  */
-export function lastCompleteSyncItem(source: string, request: IndexRequest, jobId: string, indexedAt: string): LastCompleteSyncItem {
+export const lastCompleteSyncItem = (
+  source: string,
+  request: IndexRequest,
+  jobId: string,
+  indexedAt: string,
+): LastCompleteSyncItem => {
   if (request.importComplete !== true) {
     throw new InvalidEvent(`refusing to record a last complete sync for ${source}: the import was not complete`);
   }
@@ -137,20 +142,21 @@ export function lastCompleteSyncItem(source: string, request: IndexRequest, jobI
     jobId,
     partial: request.partial,
   };
-}
+};
 
 /** An ISO-8601 UTC time: a stored expiry, or a Step Functions context time with milliseconds. */
-export function parseMoment(text: string): Date {
+export const parseMoment = (text: string): Date => {
   const moment = new Date(text);
   if (Number.isNaN(moment.getTime())) throw new InvalidEvent(`not a time: ${JSON.stringify(text)}`);
   return moment;
-}
+};
 
 /** The `$$.Execution` object of the event, with the 3 fields the lock reads. */
-export function parseExecution(value: unknown): Execution {
+export const parseExecution = (value: unknown): Execution => {
   const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   for (const field of ['Id', 'Name', 'StartTime'] as const) {
-    if (typeof record[field] !== 'string' || record[field] === '') throw new InvalidEvent(`the event execution needs a ${field}`);
+    if (typeof record[field] !== 'string' || record[field] === '')
+      throw new InvalidEvent(`the event execution needs a ${field}`);
   }
   return record as unknown as Execution;
-}
+};

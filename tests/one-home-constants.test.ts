@@ -67,14 +67,21 @@ describe('1 home per constant', () => {
   // The ingestion Lambda env var names: home contracts/ingestion-env.ts. Constructs write them, handlers read
   // them. A bare name or a dotted read such as `process.env.NAME` is a copy; only `INGESTION_ENV.NAME` is the import.
   const ENV_FILES = [
-    'infra/constructs/importer-lambda.ts', 'infra/constructs/cleanup-lambda.ts',
-    'infra/constructs/index-machine.ts', 'infra/ingestion-stack.ts',
-    'ingestion/handlers/cleanup-removed-content.ts', 'ingestion/handlers/accept-index-request.ts',
-    'ingestion/handlers/finalise-index.ts', 'ingestion/handlers/index-consumer.ts',
-    'ingestion/handlers/run-import.ts', 'ingestion/handlers/importer-config.ts',
+    'infra/constructs/importer-lambda.ts',
+    'infra/constructs/cleanup-lambda.ts',
+    'infra/constructs/index-machine.ts',
+    'infra/ingestion-stack.ts',
+    'ingestion/handlers/cleanup-removed-content.ts',
+    'ingestion/handlers/accept-index-request.ts',
+    'ingestion/handlers/finalise-index.ts',
+    'ingestion/handlers/index-consumer.ts',
+    'ingestion/handlers/run-import.ts',
+    'ingestion/handlers/importer-config.ts',
   ];
   it.each(ENV_FILES)('%s repeats no ingestion env var name', (file) => {
-    const copies = Object.values(INGESTION_ENV).filter((name) => new RegExp(`(?<!INGESTION_ENV\\.)(?<!\\w)${name}(?!\\w)`).test(source(file)));
+    const copies = Object.values(INGESTION_ENV).filter((name) =>
+      new RegExp(`(?<!INGESTION_ENV\\.)(?<!\\w)${name}(?!\\w)`).test(source(file)),
+    );
     expect(copies).toEqual([]);
   });
 

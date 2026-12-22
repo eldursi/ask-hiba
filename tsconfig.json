@@ -15,6 +15,14 @@
     "outDir": "dist",
     "rootDir": "."
   },
-  "include": ["src/**/*.ts", "contracts/**/*.ts", "ingestion/**/*.ts", "infra/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts", "eval/**/*.ts"],
+  "include": [
+    "src/**/*.ts",
+    "contracts/**/*.ts",
+    "ingestion/**/*.ts",
+    "infra/**/*.ts",
+    "scripts/**/*.ts",
+    "tests/**/*.ts",
+    "eval/**/*.ts"
+  ],
   "exclude": ["node_modules", "cdk.out", "dist"]
 }

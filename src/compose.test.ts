@@ -35,7 +35,12 @@ describe('wiring file', () => {
     { options: { dailyCap: 0 }, status: 429, body: { kind: 'cost/over-cap' } },
     { options: { freshnessState: 'stale' }, status: 200, body: { index: { stale: true } } },
   ])('builds and runs the fake answer path with $options, zero AWS', async ({ options, status, body }) => {
-    const res = await handleQuery(createFakeAnswerPath(options), new FakeAuditLog(), { text: 'How long are logs retained?' }, { deadlineMs: TEST_DEADLINE_MS });
+    const res = await handleQuery(
+      createFakeAnswerPath(options),
+      new FakeAuditLog(),
+      { text: 'How long are logs retained?' },
+      { deadlineMs: TEST_DEADLINE_MS },
+    );
     expect(res.status).toBe(status);
     expect(res.body).toMatchObject(body);
   });
@@ -85,7 +90,17 @@ describe('wiring file', () => {
 describe('the cold-start settings read', () => {
   it('names each missing required variable at cold start', () => {
     // MODEL_ARN is `required-at-cold-start`: synth may omit it, the Lambda may not.
-    for (const name of ['SYSTEM_STATE_TABLE_NAME', 'DAILY_CAP', 'AUDIT_LOG_STREAM', 'INDEX_WARN_AFTER_HOURS', 'CONVERSATION_WINDOW_TURNS', 'FEEDBACK_TABLE_NAME', 'MODEL_ARN', 'IO_GUARDRAIL_ID', 'IO_GUARDRAIL_VERSION']) {
+    for (const name of [
+      'SYSTEM_STATE_TABLE_NAME',
+      'DAILY_CAP',
+      'AUDIT_LOG_STREAM',
+      'INDEX_WARN_AFTER_HOURS',
+      'CONVERSATION_WINDOW_TURNS',
+      'FEEDBACK_TABLE_NAME',
+      'MODEL_ARN',
+      'IO_GUARDRAIL_ID',
+      'IO_GUARDRAIL_VERSION',
+    ]) {
       const { [name]: _omit, ...partial } = FULL_ENV;
       expect(() => createProductionApp(partial)).toThrow(new RegExp(`missing required env var: ${name}`));
     }
@@ -97,8 +112,10 @@ describe('the cold-start settings read', () => {
 
   it('hands the trusted origins to the API entry, and none by default', () => {
     expect(createProductionApp(FULL_ENV).trustedOrigins).toEqual([]);
-    expect(createProductionApp({ ...FULL_ENV, TRUSTED_ORIGINS: 'https://a.example.test,https://b.example.test' }).trustedOrigins)
-      .toEqual(['https://a.example.test', 'https://b.example.test']);
+    expect(
+      createProductionApp({ ...FULL_ENV, TRUSTED_ORIGINS: 'https://a.example.test,https://b.example.test' })
+        .trustedOrigins,
+    ).toEqual(['https://a.example.test', 'https://b.example.test']);
   });
 });
 
@@ -107,13 +124,19 @@ describe('the cold-start settings read', () => {
 describe('non-answer check model selection', () => {
   const JUDGE = 'arn:aws:bedrock:eu-west-1:000000000000:inference-profile/eu.judge';
   const judgeOf = (env: NodeJS.ProcessEnv): { config: { modelArn: string } } | undefined =>
-    (createProductionApp(env).answerPath as unknown as { deps: { answerPolicy: { nonAnswerCheck?: { config: { modelArn: string } } } } })
-      .deps.answerPolicy.nonAnswerCheck;
+    (
+      createProductionApp(env).answerPath as unknown as {
+        deps: { answerPolicy: { nonAnswerCheck?: { config: { modelArn: string } } } };
+      }
+    ).deps.answerPolicy.nonAnswerCheck;
 
   // The 1 window setting reaches both the Conversation module and the store's retry.
   it.each(['2', '6'])('passes CONVERSATION_WINDOW_TURNS=%s to the Conversation and its store', (value) => {
-    const conversation = (createProductionApp({ ...FULL_ENV, CONVERSATION_WINDOW_TURNS: value }).answerPath as unknown as
-      { deps: { conversation: { windowTurns: number; store: { config: { windowTurns: number } } } } }).deps.conversation;
+    const conversation = (
+      createProductionApp({ ...FULL_ENV, CONVERSATION_WINDOW_TURNS: value }).answerPath as unknown as {
+        deps: { conversation: { windowTurns: number; store: { config: { windowTurns: number } } } };
+      }
+    ).deps.conversation;
     expect(conversation.windowTurns).toBe(Number(value));
     expect(conversation.store.config.windowTurns).toBe(Number(value));
   });
@@ -148,7 +171,9 @@ describe('API protection mode', () => {
     const arn = 'arn:aws:secretsmanager:eu-west-1:111122223333:secret:x';
     const app = createProductionApp({ ...FULL_ENV, API_PROTECTION: 'secret-header', API_PROTECTION_SECRET_ARN: arn });
     expect(app.sharedSecret).toBeTypeOf('function');
-    expect(() => createProductionApp({ ...FULL_ENV, API_PROTECTION: 'secret-header' })).toThrow(/API_PROTECTION_SECRET_ARN/);
+    expect(() => createProductionApp({ ...FULL_ENV, API_PROTECTION: 'secret-header' })).toThrow(
+      /API_PROTECTION_SECRET_ARN/,
+    );
   });
 
   it('fails fast on an unknown mode', () => {
@@ -163,7 +188,9 @@ describe('the generation implementation', () => {
 
   it('wires the Converse implementation, with or without a reranker', () => {
     expect(generationOf(FULL_ENV)).toBeInstanceOf(ConverseGeneration);
-    expect(generationOf({ ...FULL_ENV, RERANKER_MODEL_ARN: 'arn:aws:bedrock:eu-central-1::foundation-model/r' })).toBeInstanceOf(ConverseGeneration);
+    expect(
+      generationOf({ ...FULL_ENV, RERANKER_MODEL_ARN: 'arn:aws:bedrock:eu-central-1::foundation-model/r' }),
+    ).toBeInstanceOf(ConverseGeneration);
   });
 });
 
@@ -171,7 +198,8 @@ describe('the generation implementation', () => {
 // model. The input-output guardrail is applied on this path too.
 describe('retrieval wiring', () => {
   const configOf = (env: NodeJS.ProcessEnv): ConverseGenerationConfig =>
-    (createProductionApp(env).answerPath as unknown as { deps: { generation: { config: ConverseGenerationConfig } } }).deps.generation.config;
+    (createProductionApp(env).answerPath as unknown as { deps: { generation: { config: ConverseGenerationConfig } } })
+      .deps.generation.config;
 
   it('passes the input-output guardrail to ConverseGeneration', () => {
     expect(configOf(FULL_ENV).inputOutputGuardrail).toEqual({ guardrailId: 'gr-io', guardrailVersion: '1' });

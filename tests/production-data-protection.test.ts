@@ -20,17 +20,20 @@ const STATEFUL = [
 type Res = { Type: string; DeletionPolicy?: string; UpdateReplacePolicy?: string };
 const SOURCES = { gitlabProjects: 'group/repo', confluenceSpaces: 'ENG' };
 
-function statefulResources(isProd: boolean): { stacks: Stack[]; entries: [string, Res][] } {
+const statefulResources = (isProd: boolean): { stacks: Stack[]; entries: [string, Res][] } => {
   const { ingestion, retrieval, ingestionTemplate, retrievalTemplate } = synthStacks(SOURCES, isProd);
   const entries: [string, Res][] = [];
-  for (const [stack, template] of [[ingestion, ingestionTemplate], [retrieval, retrievalTemplate]] as const) {
+  for (const [stack, template] of [
+    [ingestion, ingestionTemplate],
+    [retrieval, retrievalTemplate],
+  ] as const) {
     const resources = (template.toJSON() as { Resources: Record<string, Res> }).Resources;
     for (const [id, r] of Object.entries(resources)) {
       if (STATEFUL.includes(r.Type)) entries.push([`${stack.stackName}/${id}`, r]);
     }
   }
   return { stacks: [ingestion, retrieval], entries };
-}
+};
 
 describe('production retains its data; dev stays disposable', () => {
   it('retains every stateful resource in production, on delete AND on replacement', () => {
@@ -38,11 +41,11 @@ describe('production retains its data; dev stays disposable', () => {
     // Without this floor the filter below would pass on an empty set.
     expect(entries.length).toBeGreaterThanOrEqual(8);
     expect(new Set(entries.map(([, r]) => r.Type)).size).toBeGreaterThanOrEqual(4);
-    const unprotected = entries.filter(
-      ([, r]) => r.DeletionPolicy !== 'Retain' || r.UpdateReplacePolicy !== 'Retain',
-    );
+    const unprotected = entries.filter(([, r]) => r.DeletionPolicy !== 'Retain' || r.UpdateReplacePolicy !== 'Retain');
     expect(
-      unprotected.map(([id, r]) => `${id} (${r.Type}) Deletion=${r.DeletionPolicy} UpdateReplace=${r.UpdateReplacePolicy}`),
+      unprotected.map(
+        ([id, r]) => `${id} (${r.Type}) Deletion=${r.DeletionPolicy} UpdateReplace=${r.UpdateReplacePolicy}`,
+      ),
       'A stateful resource without Retain can be destroyed by a stack replacement, not just by ' +
         'cdk destroy: an immutable index change REPLACES the knowledge base.',
     ).toEqual([]);
@@ -73,7 +76,9 @@ describe('the corpus bucket keeps prior versions of the sync state', () => {
     const versioned = buckets.filter((b) => b.Properties?.VersioningConfiguration?.Status === 'Enabled');
     expect(versioned).toHaveLength(1);
     const rules = versioned[0]!.Properties!.LifecycleConfiguration?.Rules ?? [];
-    expect(rules.some((r: any) => r.Status === 'Enabled' && r.NoncurrentVersionExpiration?.NoncurrentDays > 0)).toBe(true);
+    expect(rules.some((r: any) => r.Status === 'Enabled' && r.NoncurrentVersionExpiration?.NoncurrentDays > 0)).toBe(
+      true,
+    );
   });
 });
 
@@ -85,7 +90,7 @@ describe('the corpus bucket keeps prior versions of the sync state', () => {
 describe('point-in-time recovery on the tables that cannot be rebuilt', () => {
   const TABLES = ['FeedbackTable', 'FreshnessTable', 'ConversationTable'];
 
-  function pitrByTable(isProd: boolean): Record<string, boolean> {
+  const pitrByTable = (isProd: boolean): Record<string, boolean> => {
     const { ingestionTemplate, retrievalTemplate } = synthStacks(SOURCES, isProd);
     const out: Record<string, boolean> = {};
     for (const template of [ingestionTemplate, retrievalTemplate]) {
@@ -99,7 +104,7 @@ describe('point-in-time recovery on the tables that cannot be rebuilt', () => {
       }
     }
     return out;
-  }
+  };
 
   it('turns PITR on for FeedbackTable and FreshnessTable in production only', () => {
     expect(pitrByTable(true)).toEqual({

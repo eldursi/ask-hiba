@@ -8,10 +8,10 @@ import { queryLambda, queryLambdaEnv, synthIngestion, synthRetrieval, synthStack
 
 const SOURCES = { gitlabProjects: 'group/repo', confluenceSpaces: 'ENG' };
 
-function templates() {
+const templates = () => {
   const { ingestionTemplate, retrievalTemplate } = synthStacks(SOURCES);
   return { ingestion: ingestionTemplate, retrieval: retrievalTemplate };
-}
+};
 
 describe('deployed-shape limits', () => {
   it('denies plaintext access to the corpus bucket (enforceSSL)', () => {
@@ -29,7 +29,9 @@ describe('deployed-shape limits', () => {
   });
 
   it('caps query Lambda concurrency, so the throttles alarm has something to report', () => {
-    const query = queryLambda(templates().retrieval) as unknown as { Properties: { ReservedConcurrentExecutions?: number } };
+    const query = queryLambda(templates().retrieval) as unknown as {
+      Properties: { ReservedConcurrentExecutions?: number };
+    };
     expect(query.Properties.ReservedConcurrentExecutions, 'the query Lambda has no concurrency cap').toBe(20);
   });
 
@@ -83,8 +85,14 @@ describe('generation settings context', () => {
     queryLambdaEnv(synthRetrieval({ ...SOURCES, ...context }));
 
   it('writes configured values, and accepts temperature 0 and 1', () => {
-    expect(env({ generationTemperature: '0', generationMaxTokens: '64' })).toMatchObject({ GENERATION_TEMPERATURE: '0', GENERATION_MAX_TOKENS: '64' });
-    expect(env({ generationTemperature: '1', generationMaxTokens: '4096' })).toMatchObject({ GENERATION_TEMPERATURE: '1', GENERATION_MAX_TOKENS: '4096' });
+    expect(env({ generationTemperature: '0', generationMaxTokens: '64' })).toMatchObject({
+      GENERATION_TEMPERATURE: '0',
+      GENERATION_MAX_TOKENS: '64',
+    });
+    expect(env({ generationTemperature: '1', generationMaxTokens: '4096' })).toMatchObject({
+      GENERATION_TEMPERATURE: '1',
+      GENERATION_MAX_TOKENS: '4096',
+    });
   });
 });
 
@@ -94,9 +102,11 @@ describe('generation settings context', () => {
 describe('the ingestion stack fetches from the host it was told to', () => {
   const ingestionEnv = (context: Record<string, string>): Record<string, unknown>[] => {
     const fns = synthIngestion({ ...SOURCES, ...context }).findResources('AWS::Lambda::Function');
-    const envs = Object.values(fns).map((r) =>
-      (r as { Properties?: { Environment?: { Variables?: Record<string, unknown> } } })
-        .Properties?.Environment?.Variables ?? {});
+    const envs = Object.values(fns).map(
+      (r) =>
+        (r as { Properties?: { Environment?: { Variables?: Record<string, unknown> } } }).Properties?.Environment
+          ?.Variables ?? {},
+    );
     expect(envs.length, 'no Lambdas in the ingestion stack - it changed shape').toBeGreaterThan(0);
     return envs;
   };
@@ -133,9 +143,10 @@ describe('the production corpus bucket keeps the protections it declares', () =>
 
   it('blocks public access on all four settings, not three of them', () => {
     expect(corpusBucket().PublicAccessBlockConfiguration).toEqual({
-      BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true,
+      BlockPublicAcls: true,
+      BlockPublicPolicy: true,
+      IgnorePublicAcls: true,
+      RestrictPublicBuckets: true,
     });
   });
-
 });
-

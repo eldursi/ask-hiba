@@ -6,8 +6,15 @@ import { StateConflict } from '../core/errors.js';
 import { StateStore } from './state-store.js';
 import { conditionalConflict, FakeS3, md5Etag, preconditionFailed } from '../tests/support/fake-s3.js';
 
-const fresh = () => { const s3 = new FakeS3(); return { s3, store: new StateStore(s3, 'corpus') }; };
-const names = async <T,>(gen: AsyncIterable<T>) => { const out: T[] = []; for await (const n of gen) out.push(n); return out; };
+const fresh = () => {
+  const s3 = new FakeS3();
+  return { s3, store: new StateStore(s3, 'corpus') };
+};
+const names = async <T>(gen: AsyncIterable<T>) => {
+  const out: T[] = [];
+  for await (const n of gen) out.push(n);
+  return out;
+};
 
 describe('StateStore read and write', () => {
   it('a missing state file reads as body null', async () => {
@@ -61,7 +68,9 @@ describe('StateStore read and write', () => {
     const { s3, store } = fresh();
     s3.failNextWrite = preconditionFailed('SlowDown', 503);
     await expect(store.write('gitlab', 'p', 'x', null)).rejects.toMatchObject({ name: 'SlowDown' });
-    const denied = new CorpusSender(new S3ServiceException({ name: 'AccessDenied', $fault: 'client', $metadata: { httpStatusCode: 403 } }));
+    const denied = new CorpusSender(
+      new S3ServiceException({ name: 'AccessDenied', $fault: 'client', $metadata: { httpStatusCode: 403 } }),
+    );
     await expect(new StateStore(denied, 'corpus').read('gitlab', 'p')).rejects.toMatchObject({ name: 'AccessDenied' });
   });
 });
@@ -72,11 +81,13 @@ describe('StateStore key and listStateFiles', () => {
     await store.write('gitlab', 'a/b', 'one', null);
     await store.write('confluence', 'ENG', 'two', null);
     await store.write('gitlab', 'a/b-2', 'three', null);
-    expect(new Set(s3.objects.keys())).toEqual(new Set([
-      'ingestion-state/gitlab/a%2Fb.json',
-      'ingestion-state/confluence/ENG.json',
-      'ingestion-state/gitlab/a%2Fb-2.json',
-    ]));
+    expect(new Set(s3.objects.keys())).toEqual(
+      new Set([
+        'ingestion-state/gitlab/a%2Fb.json',
+        'ingestion-state/confluence/ENG.json',
+        'ingestion-state/gitlab/a%2Fb-2.json',
+      ]),
+    );
   });
 
   it('listStateFiles decodes a%2Fb to a/b and lists only that source', async () => {
@@ -96,7 +107,9 @@ describe('StateStore key and listStateFiles', () => {
   });
 
   it('a listing with no Contents field, as real S3 answers for an empty prefix, is no scopes', async () => {
-    expect(await names(new StateStore({ send: async () => ({}) } as never, 'corpus').listStateFiles('gitlab'))).toEqual([]);
+    expect(await names(new StateStore({ send: async () => ({}) } as never, 'corpus').listStateFiles('gitlab'))).toEqual(
+      [],
+    );
   });
 });
 
@@ -106,12 +119,20 @@ describe('StateStore for the cleanup: listStateFiles and deleteIfMatch', () => {
     const { s3, store } = fresh();
     s3.pageSize = 2;
     await store.write('gitlab', 'a/b', 'one', null);
-    for (const key of ['ingestion-state/gitlab/readme.txt', 'ingestion-state/gitlab/.json', 'ingestion-state/gitlab/a/b.json', 'ingestion-state/gitlab/%E0%A4%A.json']) {
+    for (const key of [
+      'ingestion-state/gitlab/readme.txt',
+      'ingestion-state/gitlab/.json',
+      'ingestion-state/gitlab/a/b.json',
+      'ingestion-state/gitlab/%E0%A4%A.json',
+    ]) {
       s3.objects.set(key, { body: new Uint8Array(), etag: '"e"' });
     }
     expect(await names(store.listStateFiles('gitlab'))).toEqual([
-      { invalidKey: 'ingestion-state/gitlab/%E0%A4%A.json' }, { invalidKey: 'ingestion-state/gitlab/.json' }, { scope: 'a/b' },
-      { invalidKey: 'ingestion-state/gitlab/a/b.json' }, { invalidKey: 'ingestion-state/gitlab/readme.txt' },
+      { invalidKey: 'ingestion-state/gitlab/%E0%A4%A.json' },
+      { invalidKey: 'ingestion-state/gitlab/.json' },
+      { scope: 'a/b' },
+      { invalidKey: 'ingestion-state/gitlab/a/b.json' },
+      { invalidKey: 'ingestion-state/gitlab/readme.txt' },
     ]);
   });
 
@@ -130,5 +151,7 @@ describe('StateStore for the cleanup: listStateFiles and deleteIfMatch', () => {
 /** An S3 sender whose every call throws one error. */
 class CorpusSender {
   constructor(private readonly error: Error) {}
-  readonly send = (async () => { throw this.error; }) as unknown as FakeS3['send'];
+  readonly send = (async () => {
+    throw this.error;
+  }) as unknown as FakeS3['send'];
 }

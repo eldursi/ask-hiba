@@ -24,7 +24,9 @@ describe('model configuration on the retrieval stack', () => {
   });
 
   it('lets the query role invoke the non-answer check model', () => {
-    const policies = JSON.stringify(synth({ modelArn: GEN, nonAnswerCheckModelArn: JUDGE }).findResources('AWS::IAM::Policy'));
+    const policies = JSON.stringify(
+      synth({ modelArn: GEN, nonAnswerCheckModelArn: JUDGE }).findResources('AWS::IAM::Policy'),
+    );
     expect(policies).toContain(JUDGE);
   });
 
@@ -54,11 +56,15 @@ describe('reranker model configuration on the retrieval stack', () => {
   });
 
   it('refuses a non-EU reranker at synth', () => {
-    expect(() => synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0' })).toThrow(/rerankerModelArn/);
+    expect(() =>
+      synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:us-west-2::foundation-model/amazon.rerank-v1:0' }),
+    ).toThrow(/rerankerModelArn/);
   });
 
   it('refuses an EU reranker outside eu-central-1, which the Rerank client cannot call', () => {
-    expect(() => synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.rerank-v1:0' })).toThrow(/eu-central-1/);
+    expect(() =>
+      synth({ modelArn: GEN, rerankerModelArn: 'arn:aws:bedrock:eu-west-1::foundation-model/amazon.rerank-v1:0' }),
+    ).toThrow(/eu-central-1/);
   });
 
   it('refuses a value that is not a foundation-model ARN', () => {
@@ -72,7 +78,9 @@ describe('embedding model configuration on the ingestion stack', () => {
   const kbEmbeddingModel = (context: Record<string, unknown>): unknown => {
     const kb = Object.values(synthIngestion(context).findResources('AWS::Bedrock::KnowledgeBase'));
     expect(kb).toHaveLength(1);
-    return JSON.stringify((kb[0] as any).Properties.KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn);
+    return JSON.stringify(
+      (kb[0] as any).Properties.KnowledgeBaseConfiguration.VectorKnowledgeBaseConfiguration.EmbeddingModelArn,
+    );
   };
 
   it('is required: a synth without it fails', () => {
@@ -85,8 +93,14 @@ describe('embedding model configuration on the ingestion stack', () => {
   });
 
   it('refuses an embedding model outside eu-west-1 or that is not a foundation model', () => {
-    expect(() => kbEmbeddingModel({ embeddingModelArn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0' })).toThrow(/embeddingModelArn/);
-    expect(() => kbEmbeddingModel({ embeddingModelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.x' })).toThrow(/embeddingModelArn/);
+    expect(() =>
+      kbEmbeddingModel({
+        embeddingModelArn: 'arn:aws:bedrock:us-east-1::foundation-model/amazon.titan-embed-text-v2:0',
+      }),
+    ).toThrow(/embeddingModelArn/);
+    expect(() =>
+      kbEmbeddingModel({ embeddingModelArn: 'arn:aws:bedrock:eu-west-1:111122223333:inference-profile/eu.x' }),
+    ).toThrow(/embeddingModelArn/);
   });
 });
 
@@ -95,7 +109,8 @@ describe('embedding model configuration on the ingestion stack', () => {
 // `project=rag-system`, and the query Lambda calls that copy, so the budget sees model spend.
 describe('the tagged application inference profile is part of the stack', () => {
   const APP_PROFILE = 'arn:aws:bedrock:eu-west-1:111122223333:application-inference-profile/a1b2c3d4e5f6';
-  const profiles = (template: Template) => Object.entries(template.findResources('AWS::Bedrock::ApplicationInferenceProfile')) as [string, any][];
+  const profiles = (template: Template) =>
+    Object.entries(template.findResources('AWS::Bedrock::ApplicationInferenceProfile')) as [string, any][];
   const arnOf = (logicalId: string) => ({ 'Fn::GetAtt': [logicalId, 'InferenceProfileArn'] });
 
   it('copies modelArn into 1 profile tagged project=rag-system, and MODEL_ARN points at it', () => {
@@ -151,7 +166,8 @@ describe('the tagged application inference profile is part of the stack', () => 
       .flatMap((s) => [s.Resource].flat());
     expect(invokeResources).toContainEqual(arnOf(id));
     expect(invokeResources).toContain(GEN);
-    for (const region of EU_INFERENCE_REGIONS) expect(invokeResources).toContain(`arn:aws:bedrock:${region}::foundation-model/*`);
+    for (const region of EU_INFERENCE_REGIONS)
+      expect(invokeResources).toContain(`arn:aws:bedrock:${region}::foundation-model/*`);
   });
 
   // The name changes with the source: CloudFormation replaces the profile when ModelSource

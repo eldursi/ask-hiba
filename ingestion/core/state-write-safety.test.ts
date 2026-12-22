@@ -19,30 +19,60 @@ const NOW = new Date('2026-12-03T03:00:00Z');
 const TARGET: GitlabCursor = { branch: 'main', sha: 'b'.repeat(40) };
 const NOTHING_TO_FETCH: ListOutcome = { done: { kind: 'delta', target: TARGET, refs: [], removals: [] } };
 
-function seedState(s3: FakeS3, scope: string, patch: Record<string, unknown> = {}): void {
+const seedState = (s3: FakeS3, scope: string, patch: Record<string, unknown> = {}): void => {
   const body = new TextEncoder().encode(serializeState({ ...emptyState('gitlab', scope), ...patch }));
   s3.objects.set(stateKey('gitlab', scope), { body, etag: md5Etag(body) });
-}
+};
 
 const adapter = (list: () => ListOutcome): ScopeAdapter => ({
-  async list() { return list(); },
-  async read() { throw new Error('no document is read here'); },
+  async list() {
+    return list();
+  },
+  async read() {
+    throw new Error('no document is read here');
+  },
   retryRef: (key) => ({ key, path: key, v: null }),
 });
 
-const importCall = (s3: FakeS3, list: () => ListOutcome) => runScope({
-  source: 'gitlab', invocation: 'call-1', states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'),
-  adapter: adapter(list), assertOwner: async () => {}, clock: () => NOW, remainingMs: () => 900_000, shouldStop: () => false,
-  lastGoodSync: async () => null, log: { info: () => {}, error: () => {} },
-}, { scope: SCOPE, owner: 'import#run-1' }).catch((error: unknown) => error);
+const importCall = (s3: FakeS3, list: () => ListOutcome) =>
+  runScope(
+    {
+      source: 'gitlab',
+      invocation: 'call-1',
+      states: new StateStore(s3, 'corpus'),
+      corpus: new CorpusStore(s3, 'corpus'),
+      adapter: adapter(list),
+      assertOwner: async () => {},
+      clock: () => NOW,
+      remainingMs: () => 900_000,
+      shouldStop: () => false,
+      lastGoodSync: async () => null,
+      log: { info: () => {}, error: () => {} },
+    },
+    { scope: SCOPE, owner: 'import#run-1' },
+  ).catch((error: unknown) => error);
 
-const cleanupCall = (s3: FakeS3, removed: string) => cleanupByPrefix({
-  source: 'gitlab', owner: 'import#run-1', allowlist: ['g/kept'], states: new StateStore(s3, 'corpus'), corpus: new CorpusStore(s3, 'corpus'),
-  assertOwner: async () => {}, clock: () => NOW, remainingMs: () => 120_000, shouldStop: () => false, log: { info: () => {}, error: () => {} },
-}).then((result) => ({ result, removed }));
+const cleanupCall = (s3: FakeS3, removed: string) =>
+  cleanupByPrefix({
+    source: 'gitlab',
+    owner: 'import#run-1',
+    allowlist: ['g/kept'],
+    states: new StateStore(s3, 'corpus'),
+    corpus: new CorpusStore(s3, 'corpus'),
+    assertOwner: async () => {},
+    clock: () => NOW,
+    remainingMs: () => 120_000,
+    shouldStop: () => false,
+    log: { info: () => {}, error: () => {} },
+  }).then((result) => ({ result, removed }));
 
 const serverError = (name: string, status: number) =>
-  new S3ServiceException({ name, $fault: 'server', $metadata: { httpStatusCode: status }, message: 'the answer is lost' });
+  new S3ServiceException({
+    name,
+    $fault: 'server',
+    $metadata: { httpStatusCode: status },
+    message: 'the answer is lost',
+  });
 const timeout = Object.assign(new Error('the request timed out'), { name: 'TimeoutError', code: 'ETIMEDOUT' });
 const reset = Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' });
 
@@ -51,7 +81,10 @@ describe('import: a state write whose file is gone (404 NoSuchKey with If-Match)
     const s3 = new FakeS3();
     seedState(s3, SCOPE, { cursor: { branch: 'main', sha: 'a'.repeat(40) } });
     // The state file is deleted between the read and the write (the cleanup removed the scope).
-    const error = await importCall(s3, () => { s3.objects.delete(KEY); return NOTHING_TO_FETCH; });
+    const error = await importCall(s3, () => {
+      s3.objects.delete(KEY);
+      return NOTHING_TO_FETCH;
+    });
     expect(error).toBeInstanceOf(ScopeOwned);
     expect((error as ScopeOwned).cause).toMatchObject({ name: 'StateConflict' });
     expect(s3.puts).toHaveLength(1);
@@ -86,10 +119,22 @@ describe('cleanup: the owner mark write of a removed scope', () => {
     const states = new StateStore(s3, 'corpus');
     const original = states.read.bind(states);
     // The file is read, then deleted before the owner mark write.
-    states.read = async (source, scope) => { const stored = await original(source, scope); s3.objects.delete(stateKey('gitlab', 'g/removed')); return stored; };
+    states.read = async (source, scope) => {
+      const stored = await original(source, scope);
+      s3.objects.delete(stateKey('gitlab', 'g/removed'));
+      return stored;
+    };
     const { result } = await cleanupByPrefix({
-      source: 'gitlab', owner: 'import#run-1', allowlist: ['g/kept'], states, corpus: new CorpusStore(s3, 'corpus'),
-      assertOwner: async () => {}, clock: () => NOW, remainingMs: () => 120_000, shouldStop: () => false, log: { info: () => {}, error: () => {} },
+      source: 'gitlab',
+      owner: 'import#run-1',
+      allowlist: ['g/kept'],
+      states,
+      corpus: new CorpusStore(s3, 'corpus'),
+      assertOwner: async () => {},
+      clock: () => NOW,
+      remainingMs: () => 120_000,
+      shouldStop: () => false,
+      log: { info: () => {}, error: () => {} },
     }).then((r) => ({ result: r }));
     expect(result).toEqual({ status: 'done', deferred: 1 });
     expect(s3.puts).toHaveLength(1);

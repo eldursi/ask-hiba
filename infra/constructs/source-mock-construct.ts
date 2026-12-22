@@ -22,7 +22,11 @@ export class SourceMock extends Construct {
   readonly confluenceSecret: ISecret;
 
   /** Scenario switches (dev only): `slowGitlab`, `latencyMs` per answer (at most 20 s), `retryAfterSeconds` 429 windows. */
-  constructor(scope: Construct, id: string, switches: { slowGitlab: boolean; latencyMs: number | undefined; retryAfterSeconds: number | undefined }) {
+  constructor(
+    scope: Construct,
+    id: string,
+    switches: { slowGitlab: boolean; latencyMs: number | undefined; retryAfterSeconds: number | undefined },
+  ) {
     super(scope, id);
     const fn = new NodejsFunction(this, 'Fn', {
       runtime: Runtime.NODEJS_24_X,
@@ -40,7 +44,9 @@ export class SourceMock extends Construct {
     this.gitlabBaseUrl = `${api.apiEndpoint}/gitlab`;
     this.confluenceBaseUrl = `${api.apiEndpoint}/confluence`;
     // Fake values on purpose: the mock checks no credentials.
-    this.gitlabSecret = new Secret(this, 'GitlabToken', { secretStringValue: SecretValue.unsafePlainText('mock-token') });
+    this.gitlabSecret = new Secret(this, 'GitlabToken', {
+      secretStringValue: SecretValue.unsafePlainText('mock-token'),
+    });
     this.confluenceSecret = new Secret(this, 'ConfluenceToken', {
       secretStringValue: SecretValue.unsafePlainText('{"email":"mock@example.com","token":"mock-token"}'),
     });

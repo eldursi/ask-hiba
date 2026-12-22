@@ -9,16 +9,23 @@ const ALARMED: string[] = [constants.HELD_BACK_LOG_TERM, constants.PROJECT_STALE
 const LOG_ONLY: string[] = [constants.SCOPE_DONE_LOG_TERM];
 const SOURCES = ['gitlab', 'confluence'];
 
-type Props = Record<string, unknown> & { FilterPattern?: string; MetricTransformations?: { MetricName: string; MetricNamespace: string }[] };
+type Props = Record<string, unknown> & {
+  FilterPattern?: string;
+  MetricTransformations?: { MetricName: string; MetricNamespace: string }[];
+};
 
 describe('importer log terms and their alarms', () => {
   const template = synthIngestion({ gitlabProjects: 'group/repo', confluenceSpaces: 'ENG' });
   const filters = Object.values(template.findResources('AWS::Logs::MetricFilter')).map((r) => r.Properties as Props);
-  const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm')).map((r) => r.Properties as { MetricName?: string; Namespace?: string });
+  const alarms = Object.values(template.findResources('AWS::CloudWatch::Alarm')).map(
+    (r) => r.Properties as { MetricName?: string; Namespace?: string },
+  );
   const filtersFor = (term: string) => filters.filter((f) => f.FilterPattern === `"${term}"`);
 
   it('every log term in the contracts is classified as alarmed or log-only', () => {
-    const exported = Object.entries(constants).filter(([name]) => name.endsWith('_LOG_TERM')).map(([, value]) => value as string);
+    const exported = Object.entries(constants)
+      .filter(([name]) => name.endsWith('_LOG_TERM'))
+      .map(([, value]) => value as string);
     expect(exported.sort()).toEqual([...ALARMED, ...LOG_ONLY].sort());
   });
 
@@ -28,8 +35,10 @@ describe('importer log terms and their alarms', () => {
     expect(new Set(found.map((f) => JSON.stringify(f.LogGroupName))).size).toBe(SOURCES.length);
     for (const filter of found) {
       const metric = filter.MetricTransformations![0]!;
-      expect(alarms.some((a) => a.MetricName === metric.MetricName && a.Namespace === metric.MetricNamespace),
-        `no alarm on ${metric.MetricName}`).toBe(true);
+      expect(
+        alarms.some((a) => a.MetricName === metric.MetricName && a.Namespace === metric.MetricNamespace),
+        `no alarm on ${metric.MetricName}`,
+      ).toBe(true);
     }
   });
 

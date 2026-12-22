@@ -11,9 +11,9 @@ import { ENV, EU_INFERENCE_REGIONS, parseRerankerModelArn } from './config.js';
 // construct and the deploy check both build its ARN from this constant, so they cannot drift.
 export const EU_GUARDRAIL_PROFILE_ID = 'eu.guardrail.v1:0';
 
-export function guardrailProfileArn(region: string, account: string): string {
+export const guardrailProfileArn = (region: string, account: string): string => {
   return `arn:aws:bedrock:${region}:${account}:guardrail-profile/${EU_GUARDRAIL_PROFILE_ID}`;
-}
+};
 
 // GetInferenceProfile cannot resolve a guardrail profile, so its destinations come from the
 // documented table, keyed by source region (the lists differ per source):
@@ -24,15 +24,18 @@ const GUARDRAIL_PROFILE_DESTINATIONS: Readonly<Record<string, Readonly<Record<st
 
 // The documented destination regions of the EU guardrail profile from one source region. The query
 // role needs bedrock:ApplyGuardrail on the profile ARN in each of them (guardrail-profiles-permissions).
-export function guardrailProfileDestinations(sourceRegion: string): readonly string[] {
+export const guardrailProfileDestinations = (sourceRegion: string): readonly string[] => {
   const documented = GUARDRAIL_PROFILE_DESTINATIONS[EU_GUARDRAIL_PROFILE_ID][sourceRegion];
-  if (!documented) throw new Error(`no documented destinations for guardrail profile ${EU_GUARDRAIL_PROFILE_ID} from ${sourceRegion}`);
+  if (!documented)
+    throw new Error(`no documented destinations for guardrail profile ${EU_GUARDRAIL_PROFILE_ID} from ${sourceRegion}`);
   return documented;
-}
+};
 
 // Resolver interface. Contract: GetInferenceProfile returns `models[].modelArn`; the
 // destination regions are the region segments of those model ARNs.
-export interface ResolvedInferenceProfile { readonly modelArns: readonly string[]; }
+export interface ResolvedInferenceProfile {
+  readonly modelArns: readonly string[];
+}
 export type InferenceProfileResolver = (arn: string) => ResolvedInferenceProfile;
 
 export interface ModelUnderCheck {
@@ -43,18 +46,26 @@ export interface ModelUnderCheck {
   readonly reranker?: boolean;
 }
 
-export interface ModelRegionResult { readonly name: string; readonly arn: string; readonly destinations: readonly string[]; }
+export interface ModelRegionResult {
+  readonly name: string;
+  readonly arn: string;
+  readonly destinations: readonly string[];
+}
 
 const BEDROCK_ARN = /^arn:aws:bedrock:([a-z0-9-]+):(\d*):([a-z-]+)\/(.+)$/;
 
-function regionOf(arn: string): string {
+const regionOf = (arn: string): string => {
   const match = BEDROCK_ARN.exec(arn);
   if (!match) throw new Error(`not a Bedrock ARN: ${arn}`);
   return match[1];
-}
+};
 
 // Returns the destination regions of one model, or throws with the reason it is refused.
-function destinationsOf(model: ModelUnderCheck, resolve: InferenceProfileResolver, allowed: readonly string[]): string[] {
+const destinationsOf = (
+  model: ModelUnderCheck,
+  resolve: InferenceProfileResolver,
+  allowed: readonly string[],
+): string[] => {
   const match = BEDROCK_ARN.exec(model.arn);
   const [region, kind, id] = match ? [match[1], match[3], match[4]] : ['', '', ''];
   let destinations: string[];
@@ -77,14 +88,14 @@ function destinationsOf(model: ModelUnderCheck, resolve: InferenceProfileResolve
   const outside = destinations.filter((r) => !allowed.includes(r));
   if (outside.length) throw new Error(`destination regions outside the allowed set: ${outside.join(', ')}`);
   return destinations.sort();
-}
+};
 
 // Checks every model and names every refusal at once, so one run lists all the problems.
-export function checkModelRegion(
+export const checkModelRegion = (
   models: readonly ModelUnderCheck[],
   resolve: InferenceProfileResolver,
   allowed: readonly string[] = EU_INFERENCE_REGIONS,
-): ModelRegionResult[] {
+): ModelRegionResult[] => {
   const results: ModelRegionResult[] = [];
   const problems: string[] = [];
   for (const model of models) {
@@ -95,31 +106,47 @@ export function checkModelRegion(
     }
   }
   if (problems.length) {
-    throw new Error(`model Region check refused ${problems.length} model(s); allowed regions: ${allowed.join(', ')}\n` +
-      problems.map((p) => `  - ${p}`).join('\n'));
+    throw new Error(
+      `model Region check refused ${problems.length} model(s); allowed regions: ${allowed.join(', ')}\n` +
+        problems.map((p) => `  - ${p}`).join('\n'),
+    );
   }
   return results;
-}
+};
 
-export function modelRegionReport(results: readonly ModelRegionResult[]): string {
+export const modelRegionReport = (results: readonly ModelRegionResult[]): string => {
   return results.map((r) => `${r.name}: ${r.arn}\n  destination regions: ${r.destinations.join(', ')}`).join('\n');
-}
+};
 
-export function parseGetInferenceProfile(json: string): ResolvedInferenceProfile {
+export const parseGetInferenceProfile = (json: string): ResolvedInferenceProfile => {
   const body = JSON.parse(json) as { models?: unknown };
   if (!Array.isArray(body.models) || body.models.some((m) => typeof m?.modelArn !== 'string')) {
     throw new Error('GetInferenceProfile response has no models[].modelArn list');
   }
   return { modelArns: body.models.map((m: { modelArn: string }) => m.modelArn) };
-}
+};
 
 // Production implementation: the AWS CLI, as the other deploy scripts use (no Bedrock control-plane SDK
 // dependency). Needs bedrock:GetInferenceProfile on each profile.
-export function awsCliInferenceProfileResolver(region: string): InferenceProfileResolver {
-  return (arn) => parseGetInferenceProfile(execFileSync('aws', [
-    'bedrock', 'get-inference-profile', '--inference-profile-identifier', arn, '--region', region, '--output', 'json',
-  ], { encoding: 'utf8' }));
-}
+export const awsCliInferenceProfileResolver = (region: string): InferenceProfileResolver => {
+  return (arn) =>
+    parseGetInferenceProfile(
+      execFileSync(
+        'aws',
+        [
+          'bedrock',
+          'get-inference-profile',
+          '--inference-profile-identifier',
+          arn,
+          '--region',
+          region,
+          '--output',
+          'json',
+        ],
+        { encoding: 'utf8' },
+      ),
+    );
+};
 
 // CLI for scripts/deploy-dev.sh: `tsx infra/model-region-check.ts <name>=<arn> [<name>=<arn> ...]`.
 // A name starting with `reranker` marks a reranker ARN. Exits 1 on any refusal.

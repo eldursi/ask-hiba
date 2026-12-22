@@ -17,7 +17,7 @@ const RAG_PLUGIN_ID = 'rag';
  * - `fetchApi.fetch` carries the user's Backstage identity token, which the backend plugin
  *   requires. It is wrapped rather than passed by reference: a detached method loses its `this`.
  */
-export function useRagClient(): RagClient {
+export const useRagClient = (): RagClient => {
   const discoveryApi = useApi(discoveryApiRef);
   const fetchApi = useApi(fetchApiRef);
 
@@ -27,6 +27,6 @@ export function useRagClient(): RagClient {
         apiBaseUrl: () => discoveryApi.getBaseUrl(RAG_PLUGIN_ID),
         fetchImpl: (input, init) => fetchApi.fetch(input, init),
       }),
-    [discoveryApi, fetchApi]
+    [discoveryApi, fetchApi],
   );
-}
+};

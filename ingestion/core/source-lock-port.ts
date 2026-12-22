@@ -19,7 +19,6 @@ export interface SourceLockPort extends LockHolderPort {
   lastSnapshot(source: string): Promise<string>;
 }
 
-
 /** An import owner: `import#` with a run name after it. */
 export const isImportOwner = (owner: unknown): owner is string =>
   typeof owner === 'string' && owner.startsWith(IMPORT_PREFIX) && owner.length > IMPORT_PREFIX.length;
@@ -28,13 +27,23 @@ export const isImportOwner = (owner: unknown): owner is string =>
  * Throws `LockLost` unless `owner` holds the record of `source`, its expiry is whole-second UTC and later than
  * the clock read after the lock read and it is not draining.
  */
-export async function assertOwner(lock: LockHolderPort, source: string, owner: string, clock: () => Date): Promise<void> {
+export const assertOwner = async (
+  lock: LockHolderPort,
+  source: string,
+  owner: string,
+  clock: () => Date,
+): Promise<void> => {
   const held = await lock.holder(source);
   if (held[OWNER_ATTR] !== owner) throw new LockLost(`${owner} does not hold the ${source} lock; writing nothing more`);
   const expiry = held[EXPIRES_ATTR];
-  if (typeof expiry !== 'string' || !UTC_SECONDS_ISO.test(expiry) || Number.isNaN(Date.parse(expiry)) || utcIso(new Date(expiry)) !== expiry) {
+  if (
+    typeof expiry !== 'string' ||
+    !UTC_SECONDS_ISO.test(expiry) ||
+    Number.isNaN(Date.parse(expiry)) ||
+    utcIso(new Date(expiry)) !== expiry
+  ) {
     throw new LockLost(`${source} lock has an invalid expiry; writing nothing more`);
   }
   if (expiry <= utcIso(clock())) throw new LockLost(`${owner} has expired; writing nothing more`);
   if (held[DRAINING_ATTR]) throw new LockLost(`${owner}'s ${source} import is draining; writing nothing more`);
-}
+};

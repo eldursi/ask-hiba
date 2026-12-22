@@ -3,7 +3,12 @@
 // (an object that already holds the bytes we meant to write) is not here: the scope run applies it,
 // with `head` and the MD5 of its own bytes. An ETag is passed on exactly as S3 returns it, in double quotes.
 import {
-  DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand,
+  DeleteObjectCommand,
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { PreconditionRefused } from '../core/errors.js';
 import { isMissingKey, refusalStatus, type S3Sender } from './s3-conditional.js';
@@ -14,15 +19,18 @@ type PutCondition = { ifNoneMatch: true } | { ifMatch: string };
 type DeleteCondition = { ifMatch: string };
 
 /** The corpus keys are `.md` (any case, as the GitLab filter), `.html` and `.json` (a metadata file) only. */
-function contentTypeFor(key: string): string {
+const contentTypeFor = (key: string): string => {
   if (key.toLowerCase().endsWith('.md')) return 'text/markdown; charset=utf-8';
   if (key.endsWith('.html')) return 'text/html; charset=utf-8';
   if (key.endsWith('.json')) return 'application/json';
   throw new Error(`no content type for ${key}: the corpus holds only .md, .html and .json objects`);
-}
+};
 
 export class CorpusStore {
-  constructor(private readonly s3: S3Sender, private readonly bucket: string) {}
+  constructor(
+    private readonly s3: S3Sender,
+    private readonly bucket: string,
+  ) {}
 
   /** The object's bytes, or `null` when the key is not there. */
   async get(key: string): Promise<Uint8Array | null> {
@@ -55,12 +63,17 @@ export class CorpusStore {
   /** Delete the keys in 1 request; the caller passes at most 1,000, the S3 limit (`CLEANUP_BATCH`). A key that S3 reports as failed raises an error that names it. */
   async deleteMany(keys: string[]): Promise<void> {
     if (keys.length === 0) return;
-    const out = await this.s3.send(new DeleteObjectsCommand({
-      Bucket: this.bucket, Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
-    }));
+    const out = await this.s3.send(
+      new DeleteObjectsCommand({
+        Bucket: this.bucket,
+        Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
     const failed = out.Errors ?? [];
     if (failed.length > 0) {
-      throw new Error(`DeleteObjects failed for ${failed.length} key(s): ${failed.map((f) => `${f.Key} (${f.Code})`).join(', ')}`);
+      throw new Error(
+        `DeleteObjects failed for ${failed.length} key(s): ${failed.map((f) => `${f.Key} (${f.Code})`).join(', ')}`,
+      );
     }
   }
 
@@ -68,10 +81,15 @@ export class CorpusStore {
   async put(key: string, bytes: Uint8Array, condition: PutCondition): Promise<string> {
     const hadIfMatch = 'ifMatch' in condition;
     try {
-      const out = await this.s3.send(new PutObjectCommand({
-        Bucket: this.bucket, Key: key, Body: bytes, ContentType: contentTypeFor(key),
-        ...(hadIfMatch ? { IfMatch: condition.ifMatch } : { IfNoneMatch: '*' }),
-      }));
+      const out = await this.s3.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: contentTypeFor(key),
+          ...(hadIfMatch ? { IfMatch: condition.ifMatch } : { IfNoneMatch: '*' }),
+        }),
+      );
       return out.ETag!;
     } catch (e) {
       const status = refusalStatus(e, hadIfMatch);

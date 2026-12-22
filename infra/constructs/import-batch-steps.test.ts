@@ -8,15 +8,23 @@ import { definitions, simulate, TaskFailure, type TaskCall } from '../../tests/s
 import { testApp } from '../../tests/support/test-app.js';
 
 const stack = new Stack(testApp(), 'ImportProcessorTest');
-new StateMachine(stack, 'Machine', { queryLanguage: QueryLanguage.JSONATA, definitionBody: DefinitionBody.fromChainable(buildImportProcessor(stack)) });
+new StateMachine(stack, 'Machine', {
+  queryLanguage: QueryLanguage.JSONATA,
+  definitionBody: DefinitionBody.fromChainable(buildImportProcessor(stack)),
+});
 const definition = Object.values(definitions(Template.fromStack(stack)))[0]!;
 const input = { source: 'gitlab', projectOrSpace: 'group/project', functionArn: 'worker', owner: 'import#run' };
 const run = (answer: (call: TaskCall) => unknown) => simulate(definition, answer, { input });
 
 describe('ImportBatch child', () => {
   it('has the 5 approved states', () => {
-    expect(Object.keys(definition.States).sort())
-      .toEqual(['ImportBatch', 'ImportComplete?', 'ReturnImportResult', 'ReturnUnsafeWrites', 'WaitForRetryAfter']);
+    expect(Object.keys(definition.States).sort()).toEqual([
+      'ImportBatch',
+      'ImportComplete?',
+      'ReturnImportResult',
+      'ReturnUnsafeWrites',
+      'WaitForRetryAfter',
+    ]);
   });
 
   it('keeps starting batches while the importer reports more, then returns the completed import', () => {
@@ -29,7 +37,9 @@ describe('ImportBatch child', () => {
 
   it('waits for the full requested delay without a separate wait cap', () => {
     let calls = 0;
-    const result = run(() => ({ Payload: ++calls === 1 ? { status: 'retry', retryAfterSeconds: 7200 } : { status: 'complete', partial: true } }));
+    const result = run(() => ({
+      Payload: ++calls === 1 ? { status: 'retry', retryAfterSeconds: 7200 } : { status: 'complete', partial: true },
+    }));
     expect(result.visited).toContain('WaitForRetryAfter');
     expect(result.output).toEqual({ projectOrSpace: 'group/project', status: 'complete', partial: true });
   });
@@ -40,9 +50,18 @@ describe('ImportBatch child', () => {
     expect(result.output).toEqual({ projectOrSpace: 'group/project', status: 'failed', error: 'DocumentReadFailed' });
   });
 
-  for (const error of ['States.Timeout', 'Sandbox.Timedout', 'ScopeOwned', 'CorpusWriteRefused', 'LockLost', 'StateCorruptError']) {
+  for (const error of [
+    'States.Timeout',
+    'Sandbox.Timedout',
+    'ScopeOwned',
+    'CorpusWriteRefused',
+    'LockLost',
+    'StateCorruptError',
+  ]) {
     it(`returns unsafe writes after ${error}, without repeating the document-writing invocation`, () => {
-      const result = run(() => { throw new TaskFailure(error); });
+      const result = run(() => {
+        throw new TaskFailure(error);
+      });
       expect(result.calls).toHaveLength(1);
       expect(result.output).toEqual({ projectOrSpace: 'group/project', status: 'unsafe', error });
     });
@@ -60,7 +79,10 @@ describe('ImportBatch child', () => {
 
   for (const response of [{ status: 'busy' }, { status: 'complete' }, { status: 'retry', retryAfterSeconds: -1 }]) {
     it(`handles an unexpected response safely: ${JSON.stringify(response)}`, () => {
-      expect(run(() => ({ Payload: response })).output).toMatchObject({ status: 'unsafe', error: 'InvalidImportResult' });
+      expect(run(() => ({ Payload: response })).output).toMatchObject({
+        status: 'unsafe',
+        error: 'InvalidImportResult',
+      });
     });
   }
 });

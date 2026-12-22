@@ -57,12 +57,12 @@ type SharedSecret = () => Promise<string>;
 
 // Constant-time comparison. Hashing first gives both sides the same length, so neither the
 // comparison nor a length check leaks how much of the secret a guess got right.
-async function hasSharedSecret(event: ApiGatewayProxyEvent, sharedSecret: SharedSecret): Promise<boolean> {
+const hasSharedSecret = async (event: ApiGatewayProxyEvent, sharedSecret: SharedSecret): Promise<boolean> => {
   const given = header(event, SHARED_SECRET_HEADER);
   if (!given) return false;
   const digest = (v: string) => createHash('sha256').update(v, 'utf8').digest();
   return timingSafeEqual(digest(given), digest(await sharedSecret()));
-}
+};
 
 // The hard Lambda timeout is 25 s. Keep 4 s for serialisation and the required audit write after
 // cancellation, rather than letting the runtime stop the process mid-request.
@@ -80,7 +80,7 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 // A rejected request is audited best effort, so its failed write never changes the response; an
 // answered one refuses the request. This wrapper logs 1 line per failed or thrown write on both paths,
 // so the audit-failure alarm sees the one that withholds answers too.
-function reportingDeliveryFailure(auditLog: AuditLog): AuditLog {
+const reportingDeliveryFailure = (auditLog: AuditLog): AuditLog => {
   return {
     recordQuery: async (event) => {
       try {
@@ -93,7 +93,7 @@ function reportingDeliveryFailure(auditLog: AuditLog): AuditLog {
       }
     },
   };
-}
+};
 
 interface EdgeRejection {
   readonly status: number;
@@ -107,34 +107,45 @@ interface EdgeRejection {
 // CORS only stops an untrusted page from reading a response, not from starting paid work, so a
 // browser Origin is rejected before routing. A request without Origin is kept for the Backstage
 // backend plugin and other non-browser callers.
-async function apiEntryChecks(
+const apiEntryChecks = async (
   event: ApiGatewayProxyEvent,
   browserPolicy: BrowserRequestPolicy,
   sharedSecret: SharedSecret | undefined,
-): Promise<Result<object, EdgeRejection>> {
+): Promise<Result<object, EdgeRejection>> => {
   if (sharedSecret && !(await hasSharedSecret(event, sharedSecret))) {
     return err({ status: 403, error: 'forbidden', note: 'missing or wrong shared secret', kind: 'request/forbidden' });
   }
   const origin = header(event, 'origin');
   if (origin && !browserPolicy.trustedOrigins.includes(origin)) {
-    return err({ status: 403, error: 'browser origin is not allowed', note: 'disallowed origin', kind: 'request/disallowed-origin' });
+    return err({
+      status: 403,
+      error: 'browser origin is not allowed',
+      note: 'disallowed origin',
+      kind: 'request/disallowed-origin',
+    });
   }
   if (!isJsonContentType(header(event, 'content-type'))) {
-    return err({ status: 415, error: 'content-type must be application/json', note: 'unsupported content type', kind: 'request/unsupported-media-type' });
+    return err({
+      status: 415,
+      error: 'content-type must be application/json',
+      note: 'unsupported content type',
+      kind: 'request/unsupported-media-type',
+    });
   }
   const body = parseJsonObjectBody(event);
-  if (!body.ok) return err({ status: 400, error: body.error.message, note: body.error.note, kind: 'request/malformed' });
+  if (!body.ok)
+    return err({ status: 400, error: body.error.message, note: body.error.note, kind: 'request/malformed' });
   return body;
-}
+};
 
 // Builds the /query Lambda handler over a composed AnswerPath and AuditLog, so tests run it with
 // fakes and the production entry supplies real implementations.
-export function makeQueryHandler(
+export const makeQueryHandler = (
   answerPath: AnswerPath,
   auditLog: AuditLog,
   browserPolicy: BrowserRequestPolicy,
   sharedSecret?: SharedSecret, // set only in secret-header mode
-): (event: ApiGatewayProxyEvent, context: LambdaInvocationContext) => Promise<ApiGatewayProxyResult> {
+): ((event: ApiGatewayProxyEvent, context: LambdaInvocationContext) => Promise<ApiGatewayProxyResult>) => {
   const reportedAuditLog = reportingDeliveryFailure(auditLog);
   return async (event, context) => {
     const sourceIp = event.requestContext?.identity?.sourceIp;
@@ -151,7 +162,9 @@ export function makeQueryHandler(
     // cannot continue starts a new session, never a 4xx. In secret-header mode the session is bound
     // to the caller (`session-binding.ts`).
     const sessionId = header(event, SESSION_HEADER)?.trim();
-    const binding = sharedSecret ? { owner: header(event, USER_HEADER)?.trim() ?? '', secret: await sharedSecret() } : undefined;
+    const binding = sharedSecret
+      ? { owner: header(event, USER_HEADER)?.trim() ?? '', secret: await sharedSecret() }
+      : undefined;
 
     // handleQuery validates the text and audits a rejected one.
     const response = await handleQuery(answerPath, reportedAuditLog, body.value, {
@@ -163,23 +176,24 @@ export function makeQueryHandler(
     });
     return json(response.status, response.body, origin, browserPolicy);
   };
-}
+};
 
 // /feedback edge. Feedback never touches retrieval, cost or the answer path, and a rejection is
 // not audited. handleFeedback validates every field of the decoded body.
-export function makeFeedbackHandler(
+export const makeFeedbackHandler = (
   feedback: Feedback,
   browserPolicy: BrowserRequestPolicy,
   sharedSecret?: SharedSecret, // set only in secret-header mode
-): (event: ApiGatewayProxyEvent) => Promise<ApiGatewayProxyResult> {
+): ((event: ApiGatewayProxyEvent) => Promise<ApiGatewayProxyResult>) => {
   return async (event) => {
     const origin = header(event, 'origin');
     const body = await apiEntryChecks(event, browserPolicy, sharedSecret);
-    if (!body.ok) return json(body.error.status, { error: body.error.error, kind: body.error.kind }, origin, browserPolicy);
+    if (!body.ok)
+      return json(body.error.status, { error: body.error.error, kind: body.error.kind }, origin, browserPolicy);
     const response = await handleFeedback(feedback, body.value);
     return json(response.status, response.body, origin, browserPolicy);
   };
-}
+};
 
 // Why a body could not be read: `message` goes to the caller, `note` to the /query audit record.
 interface BodyError {
@@ -190,8 +204,9 @@ interface BodyError {
 // Decodes (API Gateway may base64-encode it) and parses the body, shared by both edges so a
 // malformed body is a 400, not a 500. It must be a non-null object before fields are read:
 // JSON.parse of "null"/"1"/'"x"' yields a non-object, and `null.text` would throw.
-function parseJsonObjectBody(event: ApiGatewayProxyEvent): Result<object, BodyError> {
-  const raw = event.body == null ? '' : event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+const parseJsonObjectBody = (event: ApiGatewayProxyEvent): Result<object, BodyError> => {
+  const raw =
+    event.body == null ? '' : event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
   let parsed: unknown;
   try {
     parsed = raw === '' ? {} : JSON.parse(raw);
@@ -202,30 +217,30 @@ function parseJsonObjectBody(event: ApiGatewayProxyEvent): Result<object, BodyEr
     return err({ message: 'body must be a JSON object', note: 'body not a JSON object' });
   }
   return ok(parsed);
-}
+};
 
-function header(event: ApiGatewayProxyEvent, name: string): string | undefined {
+const header = (event: ApiGatewayProxyEvent, name: string): string | undefined => {
   const headers = event.headers ?? {};
   // HTTP headers are case-insensitive; API Gateway preserves case, so scan case-insensitively.
   for (const [k, v] of Object.entries(headers)) {
     if (k.toLowerCase() === name && typeof v === 'string') return v;
   }
   return undefined;
-}
+};
 
-function isJsonContentType(value: string | undefined): boolean {
+const isJsonContentType = (value: string | undefined): boolean => {
   return value?.split(';', 1)[0]?.trim().toLowerCase() === 'application/json';
-}
+};
 
-
-function json(
+const json = (
   statusCode: number,
   body: unknown,
   origin: string | undefined,
   browserPolicy: BrowserRequestPolicy,
-): ApiGatewayProxyResult {
-  const corsHeaders: Record<string, string> = origin && browserPolicy.trustedOrigins.includes(origin)
-    ? { 'access-control-allow-origin': origin, vary: 'Origin' }
-    : {};
+): ApiGatewayProxyResult => {
+  const corsHeaders: Record<string, string> =
+    origin && browserPolicy.trustedOrigins.includes(origin)
+      ? { 'access-control-allow-origin': origin, vary: 'Origin' }
+      : {};
   return { statusCode, headers: { ...JSON_HEADERS, ...corsHeaders }, body: JSON.stringify(body) };
-}
+};

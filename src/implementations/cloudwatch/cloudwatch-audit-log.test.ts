@@ -15,7 +15,10 @@ const EVENT: QueryAuditEvent = {
 };
 
 // Records sent commands by class name so tests can assert PutLogEvents vs CreateLogStream order.
-function mockClient(handlers: { put?: (i: any) => unknown; create?: (i: any) => unknown }): LogsClient & { calls: string[] } {
+const mockClient = (handlers: {
+  put?: (i: any) => unknown;
+  create?: (i: any) => unknown;
+}): LogsClient & { calls: string[] } => {
   const calls: string[] = [];
   return {
     calls,
@@ -26,13 +29,18 @@ function mockClient(handlers: { put?: (i: any) => unknown; create?: (i: any) => 
       return handlers.put ? handlers.put(command.input) : {};
     },
   };
-}
+};
 
 describe('CloudWatchAuditLog (mock client, no AWS calls)', () => {
   // Happy path: one PutLogEvents with the event serialised as the message + parsed timestamp.
   it('writes the audit event as a log event', async () => {
     let captured: any;
-    const client = mockClient({ put: (i) => { captured = i; return {}; } });
+    const client = mockClient({
+      put: (i) => {
+        captured = i;
+        return {};
+      },
+    });
     const res = await new CloudWatchAuditLog(client, CFG).recordQuery(EVENT);
     expect(res.ok).toBe(true);
     expect(client.calls).toEqual(['PutLogEventsCommand']);
@@ -66,7 +74,9 @@ describe('CloudWatchAuditLog (mock client, no AWS calls)', () => {
         if (putCalls === 1) throw Object.assign(new Error('no stream'), { name: 'ResourceNotFoundException' });
         return {};
       },
-      create: () => { throw Object.assign(new Error('exists'), { name: 'ResourceAlreadyExistsException' }); },
+      create: () => {
+        throw Object.assign(new Error('exists'), { name: 'ResourceAlreadyExistsException' });
+      },
     });
     const res = await new CloudWatchAuditLog(client, CFG).recordQuery(EVENT);
     expect(res.ok).toBe(true);
@@ -83,7 +93,11 @@ describe('CloudWatchAuditLog (mock client, no AWS calls)', () => {
 
   // Invariant #4, request-refused support: a failure becomes a typed AuditLogError, no throw.
   it('maps a failure to audit/backend-unavailable without throwing', async () => {
-    const client: LogsClient = { async send() { throw Object.assign(new Error('denied'), { name: 'AccessDeniedException' }); } };
+    const client: LogsClient = {
+      async send() {
+        throw Object.assign(new Error('denied'), { name: 'AccessDeniedException' });
+      },
+    };
     const res = await new CloudWatchAuditLog(client, CFG).recordQuery(EVENT);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.error.kind).toBe('audit/backend-unavailable');

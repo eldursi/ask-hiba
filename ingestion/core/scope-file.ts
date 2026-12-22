@@ -18,8 +18,13 @@ import { finish, plan, type Run } from './plan.js';
 import { MAX_REQUESTED_WAIT_SECONDS } from './retry.js';
 import type { ListOutcome, Ref, ScopeAdapter } from './scope-adapter.js';
 import {
-  emptyState, parseState, serializeState,
-  type Cursor, type OwnerMark, type ListingKind, type ScopeState,
+  emptyState,
+  parseState,
+  serializeState,
+  type Cursor,
+  type OwnerMark,
+  type ListingKind,
+  type ScopeState,
 } from './state.js';
 
 // The log terms live in contracts/runtime-constants.ts; each such line starts with its term. Only
@@ -80,7 +85,10 @@ export interface CallStats {
 }
 
 /** What `openScope` and `takeOwnerMark` need: the cleanup reuses them with `invocation` `cleanup:<import owner>`. */
-export type OwnerMarkDeps = Pick<ScopeRunDeps, 'source' | 'invocation' | 'states' | 'assertOwner' | 'clock' | 'remainingMs' | 'log'>;
+export type OwnerMarkDeps = Pick<
+  ScopeRunDeps,
+  'source' | 'invocation' | 'states' | 'assertOwner' | 'clock' | 'remainingMs' | 'log'
+>;
 
 /** The open state file of 1 scope: the state as last read or written, and its ETag (`null`: no file yet). */
 export interface ScopeFile {
@@ -96,7 +104,12 @@ export interface ScopeFile {
 }
 
 /** The documents of 1 call by outcome. A held-back count is the number of `RAG_INGEST_HELD_BACK` lines. */
-export interface DocCounts { written: number; removed: number; unread: number; heldBack: number }
+export interface DocCounts {
+  written: number;
+  removed: number;
+  unread: number;
+  heldBack: number;
+}
 export const noCounts = (): DocCounts => ({ written: 0, removed: 0, unread: 0, heldBack: 0 });
 
 /** The call's answer to ImportSource (`contracts/sync-protocol.contract.json`). */
@@ -133,32 +146,46 @@ export interface ScopeRequest {
 const byteLength = (text: string): number => new TextEncoder().encode(text).length;
 
 /** `expiresAt`: now plus the remaining time (the Lambda deadline) plus the margin, rounded up to a second. */
-function ownerMarkEnd(deps: OwnerMarkDeps): string {
+const ownerMarkEnd = (deps: OwnerMarkDeps): string => {
   const end = deps.clock().getTime() + deps.remainingMs() + OWNER_MARK_MARGIN_MS;
   return utcIso(new Date(Math.ceil(end / 1000) * 1000));
-}
+};
 
 /** An owner mark that blocks this call: another invocation's, not past its `expiresAt`. */
 const foreignLive = (ownerMark: OwnerMark | null, deps: OwnerMarkDeps): boolean =>
-  ownerMark !== null && ownerMark.invocation !== deps.invocation && Date.parse(ownerMark.expiresAt) >= deps.clock().getTime();
+  ownerMark !== null &&
+  ownerMark.invocation !== deps.invocation &&
+  Date.parse(ownerMark.expiresAt) >= deps.clock().getTime();
 
 /**
  * Read the state file with its ETag. A missing file is an empty state; a bad file throws `StateCorruptError`;
  * a live owner mark of another invocation throws `ScopeOwned`. An owner mark past its `expiresAt` is taken over by the
  * next write.
  */
-export async function openScope(deps: OwnerMarkDeps, scope: string): Promise<ScopeFile> {
+export const openScope = async (deps: OwnerMarkDeps, scope: string): Promise<ScopeFile> => {
   const stored = await deps.states.read(deps.source, scope);
-  if (stored.body === null) return { scope, state: emptyState(deps.source, scope), etag: null, bytes: 0, holdsOwnerMark: false, counts: noCounts() };
+  if (stored.body === null)
+    return {
+      scope,
+      state: emptyState(deps.source, scope),
+      etag: null,
+      bytes: 0,
+      holdsOwnerMark: false,
+      counts: noCounts(),
+    };
   const state = parseState(deps.source, scope, stored.body);
   if (foreignLive(state.ownerMark, deps)) {
-    throw new ScopeOwned(deps.source, scope, `owner mark held by ${state.ownerMark!.invocation} until ${state.ownerMark!.expiresAt}`);
+    throw new ScopeOwned(
+      deps.source,
+      scope,
+      `owner mark held by ${state.ownerMark!.invocation} until ${state.ownerMark!.expiresAt}`,
+    );
   }
   return { scope, state, etag: stored.etag, bytes: byteLength(stored.body), holdsOwnerMark: false, counts: noCounts() };
-}
+};
 
 /** The 1 state write: the owner check, then a write conditional on the previous ETag. */
-async function write(deps: OwnerMarkDeps, file: ScopeFile, next: ScopeState): Promise<number> {
+const write = async (deps: OwnerMarkDeps, file: ScopeFile, next: ScopeState): Promise<number> => {
   await deps.assertOwner();
   const body = serializeState(next);
   try {
@@ -168,18 +195,20 @@ async function write(deps: OwnerMarkDeps, file: ScopeFile, next: ScopeState): Pr
     // keeps its name for ImportSource and the ops email. The call ends here either way and writes nothing more.
     if (refusedBeforeApply(cause)) throw cause;
     // Refused (412, 409, 404) or the answer was lost: either way the stored ETag is no longer ours.
-    throw new ScopeOwned(deps.source, file.scope, 'state write refused or its answer lost; writing nothing more', { cause });
+    throw new ScopeOwned(deps.source, file.scope, 'state write refused or its answer lost; writing nothing more', {
+      cause,
+    });
   }
   file.state = next;
   file.bytes = byteLength(body);
   return file.bytes;
-}
+};
 
 /**
  * Take the owner mark: the first state write of the call. It also moves the in-flight keys of a stopped
  * call into `refetch` and logs `RAG_INGEST_RECOVERED`. Returns `stateBytes`.
  */
-export async function takeOwnerMark(deps: OwnerMarkDeps, file: ScopeFile): Promise<number> {
+export const takeOwnerMark = async (deps: OwnerMarkDeps, file: ScopeFile): Promise<number> => {
   const { inFlight, refetch } = file.state;
   const next: ScopeState = {
     ...file.state,
@@ -190,50 +219,77 @@ export async function takeOwnerMark(deps: OwnerMarkDeps, file: ScopeFile): Promi
   const bytes = await write(deps, file, next);
   file.holdsOwnerMark = true;
   if (inFlight.length > 0) {
-    deps.log.info(`${RECOVERED_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, refetch: inFlight })}`);
+    deps.log.info(
+      `${RECOVERED_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, refetch: inFlight })}`,
+    );
   }
   return bytes;
-}
+};
 
-function checkOwnerMarkHeld(deps: ScopeRunDeps, file: ScopeFile): void {
-  if (!file.holdsOwnerMark) throw new Error(`${deps.source} scope ${file.scope}: no owner mark taken; the owner mark comes before the first state write`);
-}
+const checkOwnerMarkHeld = (deps: ScopeRunDeps, file: ScopeFile): void => {
+  if (!file.holdsOwnerMark)
+    throw new Error(
+      `${deps.source} scope ${file.scope}: no owner mark taken; the owner mark comes before the first state write`,
+    );
+};
 
 /** Write the state under the owner mark this call holds. Returns `stateBytes`. */
-export async function saveState(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState): Promise<number> {
+export const saveState = async (deps: ScopeRunDeps, file: ScopeFile, state: ScopeState): Promise<number> => {
   checkOwnerMarkHeld(deps, file);
   return write(deps, file, { ...state, ownerMark: file.state.ownerMark });
-}
+};
 
 /** The last state write of a normal exit: the state with the owner mark cleared. Returns `stateBytes`. */
-export async function releaseOwnerMark(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState = file.state): Promise<number> {
+export const releaseOwnerMark = async (
+  deps: ScopeRunDeps,
+  file: ScopeFile,
+  state: ScopeState = file.state,
+): Promise<number> => {
   checkOwnerMarkHeld(deps, file);
   const bytes = await write(deps, file, { ...state, ownerMark: null });
   file.holdsOwnerMark = false;
   return bytes;
-}
+};
 
 /**
  * End the call with `result`, writing `state` with the owner mark cleared. A call that holds no owner mark has no in-flight
  * keys, so it writes once: the ETag condition still refuses the write when another call wrote first.
  */
-async function exit(deps: ScopeRunDeps, file: ScopeFile, state: ScopeState, result: ScopeRunResult): Promise<Started> {
-  const stateBytes = file.holdsOwnerMark ? await releaseOwnerMark(deps, file, state) : await write(deps, file, { ...state, ownerMark: null });
+const exit = async (
+  deps: ScopeRunDeps,
+  file: ScopeFile,
+  state: ScopeState,
+  result: ScopeRunResult,
+): Promise<Started> => {
+  const stateBytes = file.holdsOwnerMark
+    ? await releaseOwnerMark(deps, file, state)
+    : await write(deps, file, { ...state, ownerMark: null });
   return { result, stateBytes };
-}
+};
 
 /**
  * The listing failed after retries: keep everything, record `unreadable`, alarm ops. `listing` is the saved progress
  * to keep (default: the file's own).
  */
-async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUnavailable, listing: ScopeState['listing'] = file.state.listing): Promise<Started> {
+const unreadable = async (
+  deps: ScopeRunDeps,
+  file: ScopeFile,
+  error: ListingUnavailable,
+  listing: ScopeState['listing'] = file.state.listing,
+): Promise<Started> => {
   const now = utcIso(deps.clock());
   const old = file.state.unreadable;
   const lastGoodSync = old ? old.lastGoodSync : await deps.lastGoodSync();
-  deps.log.error(`${PROJECT_STALE_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, reason: error.reason, lastGoodSync })}`);
-  const state: ScopeState = { ...file.state, listing, unreadable: { reason: error.reason, since: old ? old.since : now, lastGoodSync } };
+  deps.log.error(
+    `${PROJECT_STALE_LOG_TERM} ${JSON.stringify({ source: deps.source, projectOrSpace: file.scope, reason: error.reason, lastGoodSync })}`,
+  );
+  const state: ScopeState = {
+    ...file.state,
+    listing,
+    unreadable: { reason: error.reason, since: old ? old.since : now, lastGoodSync },
+  };
   return exit(deps, file, state, { status: 'failed', error: 'ListingUnavailable' });
-}
+};
 
 /**
  * The first part of 1 call: owner check, state read, listing, plan. Returns the call's result when the listing
@@ -241,7 +297,7 @@ async function unreadable(deps: ScopeRunDeps, file: ScopeFile, error: ListingUna
  * A call with in-flight keys takes the owner mark first, so the listing sees them in `refetch`; every other call
  * lists first and takes the owner mark only when it must write (for both sources).
  */
-export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Promise<Started> {
+export const startScope = async (deps: ScopeRunDeps, request: ScopeRequest): Promise<Started> => {
   await deps.assertOwner();
   const file = await openScope(deps, request.scope);
   const run: Run = { id: request.owner, at: utcIso(deps.clock()) };
@@ -250,7 +306,12 @@ export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Pro
   const saved = file.state.listing;
   if (saved?.stage === 'fetching') {
     if (!file.holdsOwnerMark) await takeOwnerMark(deps, file);
-    return { work: { kind: saved.kind, target: saved.target, removals: [], pending: saved.pending }, planned: file.state, file, run };
+    return {
+      work: { kind: saved.kind, target: saved.target, removals: [], pending: saved.pending },
+      planned: file.state,
+      file,
+      run,
+    };
   }
 
   let outcome: ListOutcome;
@@ -267,7 +328,12 @@ export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Pro
       const reason = `the source asked to wait ${outcome.wait} s, more than the limit of ${MAX_REQUESTED_WAIT_SECONDS} s`;
       return unreadable(deps, file, new ListingUnavailable(reason), outcome.saved);
     }
-    return exit(deps, file, { ...file.state, listing: outcome.saved }, { status: 'retry', retryAfterSeconds: outcome.wait });
+    return exit(
+      deps,
+      file,
+      { ...file.state, listing: outcome.saved },
+      { status: 'retry', retryAfterSeconds: outcome.wait },
+    );
   }
 
   const planned = plan(file.state, outcome, run);
@@ -276,11 +342,16 @@ export async function startScope(deps: ScopeRunDeps, request: ScopeRequest): Pro
   const state: ScopeState = { ...planned.state, unreadable: null };
   if (planned.removals.length > 0 || pending.length > 0) {
     if (!file.holdsOwnerMark) await takeOwnerMark(deps, file);
-    return { work: { kind: outcome.done.kind, target, removals: planned.removals, pending }, planned: state, file, run };
+    return {
+      work: { kind: outcome.done.kind, target, removals: planned.removals, pending },
+      planned: state,
+      file,
+      run,
+    };
   }
   const finished = finish(state, target, []);
   if (!file.holdsOwnerMark && stableJson(finished.state) === stableJson(file.state)) {
     return { result: { status: 'complete', partial: finished.partial }, stateBytes: file.bytes };
   }
   return exit(deps, file, finished.state, { status: 'complete', partial: finished.partial });
-}
+};

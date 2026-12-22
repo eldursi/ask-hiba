@@ -7,7 +7,7 @@ import { parseAllowlist, required, type Env } from '../core/env.js';
 export const bundleDir = (env: Env): string => required('LAMBDA_TASK_ROOT', env);
 
 /** Throws `ConfigError` on a missing, empty or malformed file (D-121, ADR-0010). */
-export function loadAllowlist(filename: string, baseDir: string): readonly string[] {
+export const loadAllowlist = (filename: string, baseDir: string): readonly string[] => {
   let text: string | null;
   try {
     text = readFileSync(join(baseDir, filename), 'utf8');
@@ -16,4 +16,4 @@ export function loadAllowlist(filename: string, baseDir: string): readonly strin
     text = null;
   }
   return parseAllowlist(filename, text);
-}
+};
