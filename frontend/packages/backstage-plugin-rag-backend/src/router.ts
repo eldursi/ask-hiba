@@ -268,9 +268,7 @@ export const createRouter = (options: RagRouterOptions): express.Router => {
       const fields = isRecord(parsed) ? parsed : {};
       // Only API Gateway's exact body: an object whose single field is that message.
       const gatewayThrottle =
-        response.status === 500 &&
-        Object.keys(fields).length === 1 &&
-        fields.message === GATEWAY_THROTTLE_BODY;
+        response.status === 500 && Object.keys(fields).length === 1 && fields.message === GATEWAY_THROTTLE_BODY;
       return {
         status: response.status,
         body: text,
