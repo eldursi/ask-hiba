@@ -20,6 +20,6 @@ The chat runs only inside Backstage. There is no separate chat page.
 - pnpm at the version in the `packageManager` field of `package.json`. CI installs it with Corepack and the pinned hash. On your computer, `scripts/toolchain-check.sh` prints the install command.
 - Run `pnpm install --frozen-lockfile` in `frontend/` before the first check.
 
-To check your work, run `pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check`.
+To check your work, run `pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check` (use `pnpm run format` to format).
 `pack:check` packs both plugin tarballs and fails if one imports a file or package that it does not ship or declare.
 `pnpm run build` writes each plugin's `dist/`.

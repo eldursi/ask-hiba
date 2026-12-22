@@ -80,7 +80,7 @@ In order to confirm the production path, which no laptop can run, we make these 
 
 - `corepack enable` works on `node:24-bookworm`, and Corepack downloads the pinned pnpm and accepts its hash.
 - AWS CLI v2 installs on `node:24-bookworm` and the offline command check passes.
-- `pnpm run check` and `cdk synth` pass on a clean runner, and the `frontend` job passes its install, lint, typecheck, test and `pack:check` steps in that order.
+- `pnpm run check`, `cdk synth` and `cfn-lint` pass on a clean runner, and the `frontend` job passes its install, `format:check`, `lint`, `typecheck`, `test` and `pack:check` steps in that order.
 - The protected variable, protected environment and manual approval behave as described.
 - The AWS identity assumes the intended role and `deploy:review` sees the right account.
 

@@ -99,7 +99,8 @@ Each top-level folder owns one part of the system, and the source, ingestion, in
 | `eval/` | The Evaluation: the evaluation set, the pass marks, the live runner, the offline scorer and the opt-in Eval judge |
 | `contracts/` | Values and file formats that 2 or more folders share: JSON files and pure TypeScript modules |
 | `tests/` | Tests that span folders: CDK synth tests, architecture tests, script and doc tests. Unit tests sit next to the code they test |
-| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the production deploy, the quick check, the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
+| `scripts/` | The toolchain check, the dev deploy and pre-deploy checks, the production deploy, the quick check, the CloudFormation linter (`lint-cfn.mjs`), the function-declaration codemod (`fix-function-declarations.mjs`), the dev wizard and the repo explorer builder (`scripts/repo-explorer/`); `infra/AGENTS.md` lists the deploy and check scripts |
+| `rules/` | Custom Biome GritQL lint rules shared by root and `frontend/` (`no-function-declaration.grit`) |
 | `deployment/` | The reviewed production configuration, `production.json`, with no secrets |
 | `skills/` | The agent skill `ask-hiba`: it sends 1 question to `POST /query` and returns the cited answer |
 | `bruno/` | The Bruno collection that calls the deployed API by hand ([Query the API directly](../call-the-api-by-hand.md)) |

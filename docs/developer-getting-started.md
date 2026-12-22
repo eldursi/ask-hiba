@@ -4,7 +4,7 @@ In order to let a developer change HIBA from the first day, we set up the machin
 
 ## Set up the machine
 
-In order to work on the code, we need Node.js 24 or newer, pnpm at the version that `packageManager` in `package.json` pins, Python 3.11 or newer for the documentation build, the AWS CLI and git. We clone the repository, then check the tools with one script that prints a PASS or FAIL line per tool, with the fix under each FAIL.
+In order to work on the code, we need Node.js 24 or newer, pnpm at the version that `packageManager` in `package.json` pins, Python 3.11 or newer for the documentation build and CloudFormation linter, the AWS CLI and git. We clone the repository, then check the tools with one script that prints a PASS or FAIL line per tool, with the fix under each FAIL.
 
 1. Clone the repository and go into it. The repository address comes from the person who gave you access.
 
@@ -19,32 +19,34 @@ In order to work on the code, we need Node.js 24 or newer, pnpm at the version t
     ./scripts/toolchain-check.sh
     ```
 
-    On a fresh clone the `cdk` line and the documentation packages line fail until the next step installs them.
+    On a fresh clone the `cdk`, documentation packages and `cfn-lint` packages lines fail until the next step installs them.
 
 3. Install the packages.
 
     ```bash
     pnpm install --frozen-lockfile
     python3 -m pip install -r requirements-docs.txt
+    python3 -m pip install -r requirements-cfn.txt
     ```
 
     Run the toolchain check again. It must print no FAIL line.
 
 ## Run the green checkpoint
 
-In order to know that a change is complete, we run 2 commands, one at a time, because the suite is not safe to run in parallel. Neither command needs AWS credentials.
+In order to know that a change is complete, we run 3 commands, one at a time, because the suite is not safe to run in parallel. None of them needs AWS credentials.
 
 ```bash
 pnpm run check
+pnpm run lint:cfn
 zensical build --strict
 ```
 
-`pnpm run check` runs the type check, the lint, the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
+`pnpm run check` runs Biome format check, the type check, Biome lint (including the arrow-function GritQL rule), the Mermaid diagram lint, the unit and architecture tests and the CDK synth. `pnpm run lint:cfn` synthesizes the `default`, `configured` and `protected-eval` CDK contexts and runs `cfn-lint` against `eu-west-1`. `zensical build --strict` is the only check of documentation links. Read the test count of the test run and not only the exit code: "no tests" means a broken install, and `pnpm install --frozen-lockfile` fixes it.
 
 A change to the frontend also runs this line:
 
 ```bash
-(cd frontend  && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check)
+(cd frontend && pnpm install --frozen-lockfile && pnpm run format:check && pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run pack:check)
 ```
 
 ## Deploy a change to dev

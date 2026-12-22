@@ -195,11 +195,11 @@ In order to keep the code testable and the documents correct, we meet the requir
 | CODE-1 | Only the AWS code folders may import AWS packages. | A lint rule and an architecture test check the imports. | Architecture test of the AWS import rule |
 | CODE-2 | Every outside service must sit behind 1 interface with 1 production version and 1 fake. | Each interface has 1 production version and 1 fake, and both pass 1 shared suite. | Architecture test of interface fakes |
 | CODE-3 | The architecture rules must run as tests: 19 test suites. | The suites named architecture test hold the rules, and they change only with a new decision. | The architecture tests |
-| CODE-4 | One checkpoint must check every change: 2 commands, run 1 at a time. | The `pnpm run check` command, then the strict documentation build. | not checked yet |
+| CODE-4 | One checkpoint must check every change: 3 commands, run 1 at a time. | `pnpm run check`, `pnpm run lint:cfn` and the strict documentation build. | not checked yet |
 | CODE-5 | The question path must run end to end with fakes and no AWS. | A test builder wires the whole query path on fakes. | Test of the wiring of the question path |
 | CODE-6 | The sync tests must run with no AWS calls. The live suites are opt-in. | The tests use in-memory fakes, and a live suite skips without its variable. | not checked yet |
 | CODE-7 | A dependency must be added only when it removes more code than it adds or does platform work. | We keep the dependencies to the CDK, the test and build tools, the AWS clients and an HTML parser. | not checked yet |
-| CODE-8 | CI must run the checkpoint on every change. | The CI file defines 5 validate jobs. | not checked yet |
+| CODE-8 | CI must run the checkpoint on every change. | The CI file defines 6 validate jobs. | not checked yet |
 | CODE-9 | Decisions must be recorded, in line with the documents and the glossary. | Decisions live in the architecture decision records, and a record wins over prose. | not checked yet |
 | CODE-10 | The API response and the source record must each have 1 contract file that both sides test against. | One contract file describes the response and one the source record. | Architecture test of the response contract |
 | CODE-11 | The documents must build with no broken links, state the numbers the code uses and use plain words. | No automatic check covers plain words. | not checked yet |
