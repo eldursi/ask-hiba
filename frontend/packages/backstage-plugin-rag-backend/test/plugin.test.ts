@@ -27,16 +27,16 @@ afterEach(async () => {
   await new Promise<void>((resolve) => api.close(() => resolve()));
 });
 
-/** Starts a backend with the plugin, posts 1 question with `authorization`, and stops the backend. */
-const ask = async (authorization: string): Promise<number> => {
+/** Starts a backend with the plugin, POSTs `body` to `route` with `authorization`, and stops the backend. */
+const post = async (route: string, body: unknown, authorization: string): Promise<number> => {
   const backend = await startTestBackend({
     features: [ragPlugin, mockServices.rootConfig.factory({ data: { rag: { apiBaseUrl } } })],
   });
   try {
-    const response = await fetch(`http://localhost:${backend.server.port()}/api/rag/query`, {
+    const response = await fetch(`http://localhost:${backend.server.port()}/api/rag/${route}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization },
-      body: JSON.stringify({ text: 'how do I roll back?' }),
+      body: JSON.stringify(body),
     });
     await response.arrayBuffer();
     return response.status;
@@ -45,9 +45,12 @@ const ask = async (authorization: string): Promise<number> => {
   }
 };
 
-describe('rag backend plugin in a Backstage backend', () => {
+describe.each([
+  { route: 'query', body: { text: 'how do I roll back?' } },
+  { route: 'feedback', body: { traceId: 't-1', verdict: 'up' } },
+])('rag backend plugin in a Backstage backend, POST /api/rag/$route', ({ route, body }) => {
   it('forwards a signed-in user to the API', async () => {
-    const status = await ask(mockCredentials.user.header('user:default/ada'));
+    const status = await post(route, body, mockCredentials.user.header('user:default/ada'));
 
     expect(status).toBe(200);
     expect(apiCalls).toBe(1);
@@ -56,14 +59,14 @@ describe('rag backend plugin in a Backstage backend', () => {
   // The test backend reads a request with no header as its default user, so "no credential" is
   // sent as the header the test utilities define for an unauthenticated caller.
   it('refuses a request without a credential with 401 and does not call the API', async () => {
-    const status = await ask(mockCredentials.none.header());
+    const status = await post(route, body, mockCredentials.none.header());
 
     expect(status).toBe(401);
     expect(apiCalls).toBe(0);
   });
 
   it('refuses a service credential with 403 and does not call the API', async () => {
-    const status = await ask(mockCredentials.service.header());
+    const status = await post(route, body, mockCredentials.service.header());
 
     expect(status).toBe(403);
     expect(apiCalls).toBe(0);
