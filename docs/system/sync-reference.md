@@ -232,7 +232,7 @@ A call that times out or crashes does not resume inside the same run. The child 
 
 ### The index request queue
 
-The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
+Why the import hands over through a queue is in [Importing and indexing](importing-and-indexing.md#why-the-import-hands-over-through-a-queue). The index request goes to one shared SQS queue, with a visibility timeout of 180 s. A consumer Lambda, the function that reads the queue, takes one message at a time and starts one IndexSource run named after the source and the import id, or a hash when the name is over 80 characters. A duplicate message with the same input starts nothing new, while the same name with another input fails the message. After 5 failed receives, the message goes to the dead-letter queue. SQS delivery within 30 minutes is not guaranteed, so a late request can fail, and then the next schedule imports again.
 
 | Item | Exact name |
 |---|---|

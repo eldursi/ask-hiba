@@ -150,6 +150,18 @@ The write rules and held-back conditions are in [The state file of a scope](sync
 
 ## How IndexSource indexes the source
 
+### Why the import hands over through a queue
+
+ImportSource does not start the indexing itself. It puts 1 index request on an SQS queue when the whole import of its source has ended, and we use the queue for 3 reasons:
+
+- **Indexing never reads half an import.** The importer writes a document before its metadata file, so a Bedrock job that started during an import would index part of it. The request goes out only after every project or space of the source has finished, and the source lock keeps the source closed until IndexSource has indexed it.
+- **A failure in one source stays in that source.** Each source sends its own request, for its own data source, so a GitLab import that fails or runs late does not hold up Confluence. The request also says whether the import was complete (`importComplete`) and whether any document was held back (`partial`). IndexSource indexes whatever the import wrote, but `FinaliseResult` advances the last complete sync only for a complete import, so a partly failed source still shows its true age in the chat.
+- **The request survives a failed hand-over.** When the consumer cannot start IndexSource, SQS delivers the request again, up to 5 times, and then moves it to the dead-letter queue `IndexSourceDlq`. An alarm fires when a request waits more than 1 hour, and another when a request reaches the dead-letter queue.
+
+The queue does not make the 2 sources take turns on the Knowledge Base. Bedrock runs 1 ingestion job at a time, and IndexSource handles that limit when it starts the job.
+
+### How the index run works
+
 In order to index imported documents and advance the last complete sync, a consumer Lambda takes 1 index request at a time from SQS and starts an IndexSource run named after the source and import. IndexSource takes over the source lock, starts 1 Bedrock Ingestion job and polls it every 60 s until completion. Both sources share 1 Knowledge Base, so Bedrock refuses a second concurrent start and IndexSource retries 3 times, 300 s apart. When the job ends, `FinaliseResult` commits the last complete sync on a clean job after a complete import, releases the lock on an incomplete or superseded run, and emails `"ask-hiba sync: index failed"` on any other ending ([The outcomes of FinaliseResult](sync-reference.md#the-outcomes-of-finaliseresult)). The queue is described in [The index request queue](sync-reference.md#the-index-request-queue).
 
 ??? example "The consumer starts IndexSource, which owns the source lock and runs the ingestion job"
